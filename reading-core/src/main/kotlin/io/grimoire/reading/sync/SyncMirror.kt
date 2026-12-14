@@ -20,7 +20,7 @@ interface SyncMirror {
      * [record] was stored. Writes it to the app's tables, except where an edit still
      * queued for the record says otherwise: the device's own choice stays until the
      * service has answered it. An edit the service has just answered is no longer
-     * queued.
+     * queued. One it refused has its answer too, though it stays in the queue.
      */
     suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord)
 
@@ -33,7 +33,8 @@ interface SyncMirror {
 
     /**
      * Called last in every transaction. What the mirror itself wrote to the app's
-     * tables since [collect] is not a change to queue.
+     * tables since [collect] is not a change to queue. A mirror may still leave
+     * itself word that a row is to be compared with sync in the next [collect].
      */
     suspend fun settle(sql: SyncSql)
 }

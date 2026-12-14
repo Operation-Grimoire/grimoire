@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.api.model.novel.*
 import io.grimoire.app.data.local.entity.*
+import io.grimoire.app.data.sync.MIGRATION_36_37
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
 import io.grimoire.app.data.tts.TtsChapterInput
@@ -48,7 +49,7 @@ class ReadingStateTest {
     private val legacy = StoredChapterContent("Original\u001c<b>Original</b>", 1)
     @After fun cleanup() { opened?.close(); context.deleteDatabase(name) }
     private fun open(migration: Migration = MIGRATION_35_36) {
-        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingStateDao(db, saved)
     }
     private suspend fun seed() {
@@ -750,7 +751,7 @@ class ReadingStateTest {
         val oldDefinitions: List<String>
         lateinit var oldRows: Map<String, List<List<Pair<Int, String?>>>>
         fun snapshot(query: (String) -> android.database.Cursor): Map<String, List<List<Pair<Int, String?>>>> {
-            val names = query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata','reading_states','reading_state_receipts') ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
+            val names = query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata','reading_states','reading_state_receipts') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
             return names.associateWith { name -> query("SELECT * FROM \"$name\" ORDER BY rowid").use { c -> buildList { while(c.moveToNext()) add((0 until c.columnCount).map { c.getType(it) to c.getString(it) }) } } }
         }
         SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { raw ->
@@ -775,13 +776,13 @@ class ReadingStateTest {
             assertEquals(35, raw.version)
             raw.rawQuery("SELECT count(*) FROM sqlite_master WHERE name='reading_states'", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
         }
-        open(); assertEquals(36, db.openHelper.writableDatabase.version)
+        open(); assertEquals(37, db.openHelper.writableDatabase.version)
         assertEquals(metadata.copy(read = true, firstReadAt = 789), db.chapterDao().getByUrl(1, key.url)); assertEquals(legacy, db.chapterDao().getContent(1))
         assertEquals(oldCheckpoint, db.readingCheckpointStateDao().find(1)!!.state)
         assertEquals("receipt", db.chapterDownloadStateDao().find(1)!!.committedAttemptId)
         assertEquals("cache", db.chapterDownloadStateDao().find(1)!!.cacheRevision)
         assertNull(db.readingStateStorageDao().find(1)); dao.read(key); assertNull(db.readingStateStorageDao().find(1))
-        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity') ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
+        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
         assertEquals(oldDefinitions, after); assertEquals(oldRows, snapshot { db.openHelper.readableDatabase.query(it) }); prepare()
         assertEquals(oldRows, snapshot { db.openHelper.readableDatabase.query(it) })
         assertEquals(metadata.copy(read = true, firstReadAt = 789), db.chapterDao().getByUrl(1, key.url))

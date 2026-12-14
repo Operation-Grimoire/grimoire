@@ -39,6 +39,11 @@ import java.util.Random
  * **From sync to the app.** [stored] writes a record over its row, except a value
  * that an edit still queued sets. A novel the service holds in the library gets a row
  * here if it has none. [removed] takes back a record the service has no longer.
+ * Only chapters of a novel in the library here are written.
+ *
+ * **An edit the service refused** has its answer: it holds no value back, and sync
+ * does not count it as known. When its row is next compared with sync, the edit is
+ * dropped and what the row says then is queued in its place.
  *
  * **A novel that enters the library**, here or on the service, keeps what the user set
  * on it on this device and takes the rest from sync. That holds for its chapters too,
@@ -52,6 +57,18 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
 
     /** The chapter rows of a novel by URL, read once in a transaction: `chapters` has no index on the URL. */
     private val chapterRows = HashMap<Long, Map<String, List<Long>>>()
+
+    /** The rows of the novels in the library by sync id, worked out once in a transaction. */
+    private var libraryRows: Map<String, Long>? = null
+
+    /** Novel rows sync put in the library in this transaction. The next [collect] weighs them; until then they are not written. */
+    private val entering = HashSet<Long>()
+
+    private fun forget() {
+        chapterRows.clear()
+        libraryRows = null
+        entering.clear()
+    }
 
     /**
      * Starts noting changes to the library. The first time, it notes the whole library
@@ -88,7 +105,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
     ) { it.text(0)!! to it.text(1) }.toMap()
 
     override suspend fun collect(sql: SyncSql, sync: SyncTransaction) {
-        chapterRows.clear()
+        forget()
         before = sql.query("SELECT COALESCE(MAX(id), 0) FROM sync_changes") { it.long(0)!! }.single()
         // Without a sync state nothing can be stamped: the notes wait.
         if (before == 0L || sync.state() == null) return
@@ -131,7 +148,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
     }
 
     override suspend fun settle(sql: SyncSql) {
-        chapterRows.clear()
+        forget()
         sql.execute("DELETE FROM sync_changes WHERE id > ? AND field != '$ENTERED'", listOf(before))
     }
 
@@ -191,6 +208,9 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
 
         /** The fields a queued edit sets. */
         val waiting = HashSet<String>()
+
+        /** The fields of edits the service refused, dropped now: the row is asked about them again. */
+        val refused = HashSet<String>()
     }
 
     private class KnownCategory(val name: String?, val order: Int?, val hidden: Boolean?)
@@ -229,12 +249,43 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         private fun categoryIdOf(localId: Long): String? =
             sql.query("SELECT id FROM sync_category_rows WHERE localId = ?", listOf(localId)) { it.text(0)!! }.firstOrNull()
 
+        /** The row of a novel in the library here, by its sync id. */
+        private fun libraryRow(novelId: String): Long? {
+            val rows = libraryRows ?: sql.query(
+                "SELECT id, sourceId, url FROM novels WHERE favorite = 1 AND sourceId != $LOCAL_SOURCE_ID",
+            ) { SyncIds.novelId(it.long(1)!!, it.text(2)!!) to it.long(0)!! }.toMap().also { libraryRows = it }
+            return rows[novelId]
+        }
+
         // ---- What sync knows ----
 
-        private suspend fun known(novelId: String): KnownNovel {
+        /**
+         * The edits queued for a record: first those that wait for the service's
+         * answer, then those it refused. A refused edit has its answer. With
+         * [weighing], the row is being compared with sync, and what it says now
+         * takes the place of the refused edits: they leave the queue.
+         */
+        private suspend fun queued(ref: RecordRef, weighing: Boolean = false): Pair<List<SyncEdit>, List<SyncEdit>> {
+            val (refused, waiting) = sync.queuedFor(ref, 0).partition { it.rejection != null }
+            if (weighing && refused.isNotEmpty()) sync.dequeue(refused.map { it.position })
+            return waiting.map { it.edit } to refused.map { it.edit }
+        }
+
+        private suspend fun waiting(ref: RecordRef, weighing: Boolean = false): List<SyncEdit> = queued(ref, weighing).first
+
+        private suspend fun known(novelId: String, weighing: Boolean = false): KnownNovel {
             val known = KnownNovel(records.novel(novelId))
-            for (entry in sync.queuedFor(RecordRef(RecordKind.NOVEL, novelId), 0)) {
-                val edit = entry.edit as? SyncEdit.PutNovel ?: continue
+            val (waiting, refused) = queued(RecordRef(RecordKind.NOVEL, novelId), weighing)
+            if (weighing) {
+                for (edit in refused.filterIsInstance<SyncEdit.PutNovel>()) {
+                    if (edit.membership != null) known.refused += MEMBERSHIP
+                    if (edit.category != null) known.refused += IN_CATEGORY
+                    if (edit.rating != null) known.refused += RATING
+                    if (edit.overrides != null) known.refused += OVERRIDES
+                }
+            }
+            for (edit in waiting) {
+                if (edit !is SyncEdit.PutNovel) continue
                 edit.membership?.let { known.inLibrary = it.inLibrary; known.waiting += MEMBERSHIP }
                 edit.category?.let { known.category = (it as? Choice.Set)?.value; known.waiting += IN_CATEGORY }
                 edit.rating?.let { known.rating = (it as? Choice.Set)?.value; known.waiting += RATING }
@@ -246,8 +297,8 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         /** Null when neither the service nor the queue has the category, or the queue deletes it. */
         private suspend fun knownCategory(id: String): KnownCategory? {
             var known = records.category(id)?.let { KnownCategory(it.name, it.order, it.hidden) }
-            for (entry in sync.queuedFor(RecordRef(RecordKind.CATEGORY, id), 0)) {
-                known = when (val edit = entry.edit) {
+            for (edit in waiting(RecordRef(RecordKind.CATEGORY, id), weighing = true)) {
+                known = when (edit) {
                     is SyncEdit.PutCategory ->
                         KnownCategory(edit.name ?: known?.name, edit.order ?: known?.order, edit.hidden ?: known?.hidden)
                     is SyncEdit.DeleteCategory -> null
@@ -264,17 +315,19 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
             val row = novelRow("n.id = ?", localId) ?: return
             if (row.sourceId == LOCAL_SOURCE_ID) return
             val id = SyncIds.novelId(row.sourceId, row.url)
-            val known = known(id)
+            val known = known(id, weighing = true)
             val nothing = SyncEdit.PutNovel(id, row.sourceId, row.url)
+            // What the user changed here, and what the service refused: both are asked about.
+            val asked = fields + known.refused
             if (!row.inLibrary) {
-                if (MEMBERSHIP in fields && known.inLibrary) {
+                if (MEMBERSHIP in asked && known.inLibrary) {
                     sync.queue(nothing.copy(membership = Membership(false, known.revision)), at)
                 }
                 return
             }
             val entering = MEMBERSHIP in fields || ENTERED in fields
             // The user set it here: it changed, or the novel comes in with a value of its own.
-            fun mine(field: String, unset: Boolean) = field in fields || (entering && !unset)
+            fun mine(field: String, unset: Boolean) = field in asked || (entering && !unset)
             var edit = nothing
             // In the library here and not on the service: said with whatever else there is to say.
             if (!known.inLibrary) {
@@ -321,7 +374,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         suspend fun novelLeft(sourceId: Long, url: String, at: Long) {
             if (novelRow("n.sourceId = ? AND n.url = ?", sourceId, url)?.inLibrary == true) return
             val id = SyncIds.novelId(sourceId, url)
-            val known = known(id)
+            val known = known(id, weighing = true)
             if (known.inLibrary) sync.queue(SyncEdit.PutNovel(id, sourceId, url, Membership(false, known.revision)), at)
         }
 
@@ -378,8 +431,8 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
             val record = records.chapterState(id)
             var read = record?.read ?: false
             var firstReadAt = record?.firstReadAt
-            for (entry in sync.queuedFor(RecordRef(RecordKind.CHAPTER_STATE, id), 0)) {
-                val edit = entry.edit as? SyncEdit.PutChapterState ?: continue
+            for (edit in waiting(RecordRef(RecordKind.CHAPTER_STATE, id), weighing = true)) {
+                if (edit !is SyncEdit.PutChapterState) continue
                 edit.read?.let { read = it.read }
                 firstReadAt = earliest(firstReadAt, edit.firstReadAt)
             }
@@ -422,15 +475,20 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
                         record.snapshot?.author, category, record.rating?.toLong(), overrides.title, overrides.author,
                     ),
                 )
+                libraryRows = null
                 return
             }
             if (MEMBERSHIP !in waiting && row.inLibrary != record.inLibrary) {
                 sql.execute("UPDATE novels SET favorite = ? WHERE id = ?", listOf(if (record.inLibrary) 1L else 0L, row.localId))
+                libraryRows = null
                 // What the row holds of its own is weighed against sync in the next transaction.
-                if (record.inLibrary) sql.execute("$NOTE VALUES ('$NOVEL', ?, '$ENTERED', $NOW, NULL, NULL)", listOf(row.localId))
+                if (record.inLibrary) {
+                    sql.execute("$NOTE VALUES ('$NOVEL', ?, '$ENTERED', $NOW, NULL, NULL)", listOf(row.localId))
+                    entering += row.localId
+                }
                 return
             }
-            if (!row.inLibrary) return
+            if (!row.inLibrary || row.localId in entering) return
             if (IN_CATEGORY !in waiting && row.category != category) {
                 sql.execute("UPDATE novels SET categoryId = ? WHERE id = ?", listOf(category, row.localId))
             }
@@ -446,7 +504,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         }
 
         suspend fun show(record: SyncRecord.Category) {
-            val queued = sync.queuedFor(record.ref, 0).map { it.edit }
+            val queued = waiting(record.ref)
             // Deleted here: the service has not heard yet.
             if (queued.any { it is SyncEdit.DeleteCategory }) return
             val row = categoryRowOf(record.categoryId)?.let(::categoryRow)
@@ -483,16 +541,13 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         }
 
         suspend fun show(record: SyncRecord.ChapterState) {
-            // Without the novel's record there is no telling which novel it is; its chapters follow when it enters.
-            val novel = records.novel(record.novelId) ?: return
-            val novelRow = sql.query(
-                "SELECT id FROM novels WHERE sourceId = ? AND url = ? AND favorite = 1", listOf(novel.sourceId, novel.novelUrl),
-            ) { it.long(0)!! }.firstOrNull() ?: return
+            // Outside the library a novel's chapters are not sync's to write. They are weighed when it enters.
+            val novelRow = libraryRow(record.novelId)?.takeIf { it !in entering } ?: return
             val rows = chapterRows.getOrPut(novelRow) {
                 sql.query("SELECT url, id FROM chapters WHERE novelId = ?", listOf(novelRow)) { it.text(0)!! to it.long(1)!! }
                     .groupBy({ it.first }, { it.second })
             }[record.chapterUrl] ?: return
-            val waiting = sync.queuedFor(record.ref, 0).mapNotNull { it.edit as? SyncEdit.PutChapterState }
+            val waiting = waiting(record.ref).filterIsInstance<SyncEdit.PutChapterState>()
             for (localId in rows) {
                 val row = sql.query("SELECT id, url, read, firstReadAt FROM chapters WHERE id = ?", listOf(localId), ::chapterRow)
                     .firstOrNull() ?: continue

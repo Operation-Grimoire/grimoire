@@ -17,6 +17,7 @@ import io.grimoire.reading.sync.ReadCause
 import io.grimoire.reading.sync.ReadIntent
 import io.grimoire.reading.sync.RecordKind
 import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.Rejection
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncDevice
@@ -65,6 +66,8 @@ class LibraryMirrorTest {
                 )
             }
             is SyncEdit.PutCategory -> {
+                // A delete is final: the answer to a later edit is the deletion.
+                (service[edit.target] as? SyncRecord.Deleted)?.let { return it }
                 val old = service[edit.target] as? SyncRecord.Category
                 SyncRecord.Category(
                     edit.categoryId, edit.name ?: old!!.name, edit.order ?: old?.order ?: 0, edit.hidden ?: old?.hidden ?: false,
@@ -502,6 +505,49 @@ class LibraryMirrorTest {
         // Leaving is a change from the queued choice, based on the revision the device has seen.
         a.exec("UPDATE novels SET favorite = 0 WHERE id = 1")
         assertEquals(first + set + unset + read + put(1).copy(membership = Membership(false, 0)), a.edits())
+    }
+
+    @Test fun anEditTheServiceRefusedHoldsNothingBackAndGoesWhenItsRowChanges() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy"))
+        for (n in 1..2) a.save(novel(n))
+        a.sent()
+        val id = a.categoryId(fantasy)!!
+
+        a.exec("UPDATE novels SET userRating = 5 WHERE id = 1")
+        a.exec("UPDATE novels SET userRating = 6 WHERE id = 2")
+        a.save(CategoryEntity(id = fantasy, name = "Refused"))
+        a.save(novel(3))
+        a.sync { for (entry in queued(0, 100)) replace(entry.copy(rejection = Rejection.QUOTA_EXCEEDED)) }
+        val refused = a.edits()
+        assertEquals(
+            listOf(
+                put(1).copy(rating = Choice.Set(5)), put(2).copy(rating = Choice.Set(6)),
+                SyncEdit.PutCategory(id, name = "Refused"), entered(3),
+            ),
+            refused,
+        )
+
+        // The service's record is the row when it next arrives. The refused edits stay, for a retry.
+        a.pull(novelRecord(1, rating = 8), categoryRecord(id, "Theirs"))
+        assertEquals("1|1|null|8|null|null", a.novels()[0])
+        assertEquals(listOf("2|Theirs|0|0"), a.categories())
+        assertEquals(refused, a.edits())
+
+        // A row that changes is asked again about what was refused: the old edit goes, and
+        // what the row says now is queued.
+        a.exec("UPDATE novels SET overrideTitle = 'Mine' WHERE id = 2")
+        val again = put(2).copy(rating = Choice.Set(6), overrides = NovelOverrides("Mine"))
+        assertEquals(listOf(refused[0], refused[2], refused[3], again), a.edits())
+
+        // Taken out again: the service never had it, and a retry of the refused add cannot bring it back.
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = 3")
+        assertEquals(listOf(refused[0], refused[2], again), a.edits())
+
+        // A category deleted here: the delete is queued, the refused rename is not.
+        a.exec("DELETE FROM categories WHERE id = ?", fantasy)
+        assertEquals(listOf(refused[0], again, SyncEdit.DeleteCategory(id)), a.edits())
+        assertEquals(emptyList<String>(), a.notes())
     }
 
     @Test fun aChangeMadeAndUndoneQueuesNothing() {
@@ -959,12 +1005,17 @@ class LibraryMirrorTest {
         val a = Device()
         val novel = a.save(novel(1).copy(userRating = 5))
         a.save(chapter(novel, 1, read = true, firstReadAt = T))
+        a.save(chapter(novel, 2))
         a.sent()
 
-        a.pull(novelRecord(1, inLibrary = false, revision = 2, rating = 9), chapterRecord(1, 1, read = false))
-        // Out of the library, sync leaves the row and its chapters as they are.
+        a.pull(
+            chapterRecord(1, 2, firstReadAt = T),
+            novelRecord(1, inLibrary = false, revision = 2, rating = 9), chapterRecord(1, 1, read = false),
+        )
+        // Out of the library, sync leaves the row and its chapters as they are: the chapter
+        // state that came before the removal is written, the one after it is not.
         assertEquals(listOf("1|0|null|5|null|null"), a.novels())
-        assertEquals(listOf("1|1|$T"), a.chapters())
+        assertEquals(listOf("1|1|$T", "2|1|$T"), a.chapters())
         a.assertQuiet()
 
         // A record that is not in the library makes no row either.
@@ -990,6 +1041,44 @@ class LibraryMirrorTest {
         assertEquals(listOf("1|1|null|4|Theirs|null"), a.novels())
         assertEquals(listOf("1|1|$T", "2|1|${T + 1}"), a.chapters())
         a.assertQuiet()
+
+        // All in one pull, the novel first: nothing of the row is written before it is weighed.
+        val two = a.save(novel(2, favorite = false).copy(userRating = 4))
+        a.save(chapter(two, 1, read = true, firstReadAt = T))
+        a.pull(novelRecord(2, category = "cat_x", rating = 9), categoryRecord("cat_x", "X"), chapterRecord(2, 1, read = false))
+        assertEquals("2|1|null|4|null|null", a.novels()[1])
+        assertEquals("3|1|$T", a.chapters()[2])
+        assertEquals(
+            listOf(put(2).copy(rating = Choice.Set(4)), state(2, 1).copy(read = read(ReadCause.BULK), firstReadAt = T)),
+            a.sent(),
+        )
+        assertEquals("2|1|2|4|null|null", a.novels()[1])
+        assertEquals("3|1|$T", a.chapters()[2])
+        a.assertQuiet()
+        // Weighed, the row is sync's to write again.
+        a.pull(novelRecord(2, category = "cat_x", rating = 7), chapterRecord(2, 1, read = false))
+        assertEquals("2|1|2|7|null|null", a.novels()[1])
+        assertEquals("3|0|null", a.chapters()[2])
+    }
+
+    @Test fun aChapterStateIsWrittenWheneverItsNovelIsInTheLibraryHere() {
+        val a = Device()
+        // Of a novel that is not here: nothing to write. What the library held then is not remembered.
+        a.pull(chapterRecord(1, 1, read = false))
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1))
+        a.save(chapter(novel, 2, read = true, firstReadAt = T))
+        // The novel's own edit still waits: the store has no record of the novel.
+        val waiting = a.edits()
+        assertEquals(listOf(entered(1), state(1, 2).copy(read = read(ReadCause.BULK), firstReadAt = T)), waiting)
+
+        a.pull(chapterRecord(1, 1, firstReadAt = T + 1))
+        assertEquals(listOf("1|1|${T + 1}", "2|1|$T"), a.chapters())
+        // And it is taken back the same way.
+        a.sync { remove(RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 1))) }
+        assertEquals(listOf("1|0|null", "2|1|$T"), a.chapters())
+        assertEquals(waiting, a.edits())
+        assertEquals(emptyList<String>(), a.notes())
     }
 
     @Test fun aNovelWithNothingSetHereTakesAllThatSyncHas() {
@@ -1022,6 +1111,19 @@ class LibraryMirrorTest {
         assertEquals(listOf("1|1|null|null|null|null", "2|1|3|null|null|null"), a.novels())
         assertNull(a.categoryId(2))
         assertEquals(listOf("1|Default|0|1|0", "3|Two|0|0|0"), a.database.rows("categories"))
+        a.assertQuiet()
+
+        // A rename of the other category still waits when the service deletes that one too.
+        a.save(CategoryEntity(id = 3, name = "Renamed"))
+        assertEquals(listOf(SyncEdit.PutCategory("cat_two", name = "Renamed")), a.edits())
+        val gone = SyncRecord.Deleted(RecordRef(RecordKind.CATEGORY, "cat_two"), ++seq, STAMP)
+        service[gone.ref] = gone
+        a.sync { remove(gone.ref) }
+        assertEquals(emptyList<String>(), a.categories())
+        // A delete is final on the service: its answer to the rename is the deletion, and nothing comes back.
+        assertEquals(1, a.sent().size)
+        assertEquals(emptyList<String>(), a.categories())
+        assertEquals(listOf("1|1|null|null|null|null", "2|1|null|null|null|null"), a.novels())
         a.assertQuiet()
     }
 

@@ -135,19 +135,31 @@ queues only the fields that changed.
 the same transaction. A value that a queued edit sets is left alone until the
 service has answered that edit. A novel the service holds in the library gets a row
 if the device has none; its chapters take their read state in the first sync
-after the app loads the chapter list. A category sync has not heard of is sent the moment a novel needs
-its id.
+after the app loads the chapter list. Only chapters of a novel in the library on
+this device are written. A category sync has not heard of is sent the moment a
+novel needs its id.
+
+**A refused edit holds nothing back.** A refusal is the service's answer, so the
+row follows the record when it next arrives, and sync does not count the refused
+value as known. The edit stays queued for `SyncEngine.retryRejected`. When its row
+next changes, the edit is dropped and the row is compared with sync afresh, so a
+retry cannot bring back a choice the user has since undone.
 
 **A novel that enters the library,** on this device or on the service, keeps what
-the user set on it here and takes the rest from sync. A rating set here is sent;
-with no rating here, the rating in sync is shown. The same holds for its chapters:
-one that is read here is sent as read, and an unread one takes the read state sync
-has.
+the user set on it here and takes the rest from sync. A rating set here is sent,
+and so is one the user cleared on the way in; a novel with no rating here, and
+none cleared, shows the rating in sync. The same holds for its chapters: one that
+is read here is sent as read, and an unread one takes the read state sync has. A
+row that sync puts in the library is weighed in the next transaction, and nothing
+is written to it before that.
 
 **A record the service no longer has** is taken back: the category is deleted, the
-novel leaves the library and keeps its row, the chapter is unread. This happens
-when a category is deleted on another device and when the account is restored to
-an earlier point.
+novel leaves the library and keeps its row, and a chapter of a novel in the library
+here is unread with no first read. This happens when a category is deleted on
+another device and when the account is restored to an earlier point. Deleting a
+category is final on the service: an edit to it that still waited is answered with
+the deletion. A novel that leaves keeps its chapters as they are, as any novel
+outside the library does. If the user adds it again, what is read here is sent.
 
 **The first sync** sends the library as it is. `install` notes every novel in the
 library and every category the first time it runs. If the account already has
