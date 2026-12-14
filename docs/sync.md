@@ -61,9 +61,11 @@ flowchart LR
 - **A refused edit is set aside.** It stays queued, does not block later edits, and
   is sent again only after `SyncEngine.retryRejected`. A refused library choice is
   dropped once the service accepts a later choice for the same novel.
-- **A push the service cannot read is taken apart.** Each of its edits goes alone,
-  and the ones still refused are set aside. If the service reads none of them, the
-  fault is not in the edits: nothing is set aside and the sync stops.
+- **A push the service cannot read is taken apart.** Its edits go one at a time,
+  and if need be the edits after them, until the service reads one. That shows the
+  service can read, so the edits it refused alone are at fault and are set aside.
+  If it reads none, nothing shows the fault is in the edits: none is set aside, the
+  pull still runs, and the sync fails. Nothing is saved until this is decided.
 
 ## Not here yet
 

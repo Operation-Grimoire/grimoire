@@ -394,8 +394,11 @@ class SyncEngineTest {
 
     @Test fun aServiceThatReadsNoEditSetsNothingAside() = runBlocking {
         val a = Device()
+        val b = Device()
+        b.queue(b.membership(9, true)); b.sync()
         repeat(60) { a.queue(chapter(1, it, true)) }
-        service.unreadable = { true }
+        service.unreadable = { it is SyncEdit.PutChapterState }
+        val before = service.pushes.size
         repeat(2) {
             try { a.sync(); fail("The failure was hidden") }
             catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.INVALID, failure.failure) }
@@ -404,7 +407,9 @@ class SyncEngineTest {
             assertTrue(a.store.outbox.values.all { it.rejection == null && it.batch == null })
         }
         // A push of forty, then each of its edits alone, twice over.
-        assertEquals(82, service.pushes.size)
+        assertEquals(82, service.pushes.size - before)
+        // A refusal is an answer, so the pull still ran.
+        assertTrue(novel(9) in a.store.records)
 
         service.unreadable = { false }
         assertEquals(60, a.sync().pushed)
@@ -426,16 +431,60 @@ class SyncEngineTest {
         assertEquals(bad, a.store.outbox.values.single().edit)
     }
 
-    @Test fun aLoneEditTheServiceCannotReadDoesNotHoldUpTheQueue() = runBlocking {
+    @Test fun aLoneUnreadableEditStopsNeitherThePullNorLaterEdits() = runBlocking {
         val a = Device()
+        val b = Device()
+        b.queue(b.membership(9, true)); b.sync()
         val bad = chapter(1, 0, true)
         service.unreadable = { it == bad }
         a.queue(bad)
-        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), a.sync())
-        assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
+        // With nothing to compare it with, the edit is not set aside. The pull still runs.
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.INVALID, failure.failure) }
+        assertNull(a.store.outbox.values.single().rejection)
+        assertTrue(novel(9) in a.store.records)
 
+        // The service reads the next edit, which shows the fault is in the first.
         a.queue(chapter(1, 1, true))
-        assertEquals(SyncReport(pushed = 1, pulled = 1), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1), a.sync())
+        assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
+    }
+
+    @Test fun theSearchForUnreadableEditsGoesPastAShortPush() = runBlocking {
+        val a = Device()
+        // Two unreadable edits, then a second choice for the same novel. A push holds
+        // one choice per novel, so the refused push is only the first two.
+        val first = chapter(1, 0, true)
+        val removal = a.membership(1, false)
+        service.unreadable = { it == first || it == removal }
+        a.queue(first)
+        a.queue(removal)
+        a.queue(a.membership(1, true))
+
+        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2, fullResync = true), a.sync())
+        assertEquals(listOf(2, 1, 1, 1), service.pushes.map { it.edits.size })
+        assertTrue(inLibrary(1))
+        // Both are set aside. The removal's choice is dropped: a later one was taken.
+        val kept = a.store.outbox.values.toList()
+        assertEquals(listOf(first, removal.copy(membership = null)), kept.map { it.edit })
+        assertTrue(kept.all { it.rejection == Rejection.INVALID })
+
+        service.unreadable = { false }
+        assertEquals(2, a.engine.retryRejected())
+        a.sync()
+        assertTrue(inLibrary(1))
+    }
+
+    @Test fun anEditMadeBeforeTheFirstAnswerIsDatedByTheService() = runBlocking {
+        val a = Device()
+        // The device has never heard from the service, and its clock is an hour ahead.
+        a.clock.now += HOUR
+        val queued = a.queue(chapter(1, 1, true))
+        assertNull(queued.notBefore)
+
+        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true), a.sync())
+        assertEquals(Hlc(START, 1, a.state.deviceId), service.pushes.last().edits.single().hlc)
+        assertTrue(a.store.outbox.isEmpty())
     }
 
     @Test fun aFullPullThatExpiresAgainStopsAndStartsOverNextTime() = runBlocking {

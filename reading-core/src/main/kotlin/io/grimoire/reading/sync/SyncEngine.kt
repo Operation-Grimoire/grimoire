@@ -74,8 +74,11 @@ class SyncEngine(
         val deviceId = store.transaction { open() }.deviceId
         var report = SyncReport()
         for (round in 1..MAX_ROUNDS) {
-            report = push(deviceId, report)
-            report = pull(deviceId, report)
+            val pushed = push(deviceId, report)
+            report = pull(deviceId, pushed.report)
+            // The service could not read what was sent. That is an answer, so the
+            // pull above was safe to run; the sync still fails.
+            pushed.refused?.let { throw it }
             // An edit queued meanwhile goes in the next round.
             if (store.transaction { sendable(1) }.isEmpty()) break
         }
@@ -124,28 +127,53 @@ class SyncEngine(
         }
     }
 
-    private suspend fun push(deviceId: String, start: SyncReport): SyncReport {
+    private class Pushed(val report: SyncReport, val refused: SyncRemoteException? = null)
+
+    /**
+     * The service refused a push as unreadable, so the fault may be in one of its
+     * edits. They go one at a time, and if need be the edits after them, until the
+     * service reads one. That shows it can read, so the edits it refused alone are
+     * at fault and are set aside. If it reads none, nothing shows the fault is in
+     * the edits, and none is set aside. Nothing is written until that is decided.
+     */
+    private class Search(var must: Int, val refused: SyncRemoteException) {
+        /** Positions of the edits refused alone. */
+        val unread = LinkedHashSet<Long>()
+
+        /** Membership choices the service took meanwhile, by novel: the position of the latest. */
+        val taken = HashMap<RecordRef, Long>()
+        var read = false
+        var tried = 0
+
+        /** Counts one edit sent alone. True when the search is over. */
+        fun over(wasRead: Boolean): Boolean {
+            tried++
+            if (must > 0) must--
+            if (wasRead) read = true
+            return must == 0 && (read || tried >= MAX_BATCH)
+        }
+    }
+
+    private suspend fun push(deviceId: String, start: SyncReport): Pushed {
         var report = start
         var restamps = 0
         var retokened = false
-        // When the service cannot read a push, its edits go one at a time to find
-        // the ones at fault. `alone` counts the edits still to go, `unread` holds
-        // those the service refused alone, and `readOne` says it read another.
-        var alone = 0
-        var readOne = false
-        val unread = ArrayList<QueuedEdit>()
+        var search: Search? = null
 
-        suspend fun putBack() = store.transaction { unread.forEach { replace(it.copy(batch = null)) } }
-
-        fun setAside() {
-            report = report.copy(pushed = report.pushed + unread.size, rejected = report.rejected + unread.size)
-            unread.clear()
-            readOne = false
+        /** Ends a search. Returns what to stop the push with, or null to go on. */
+        suspend fun close(found: Search): Pushed? {
+            search = null
+            if (!found.read) return Pushed(report, found.refused)
+            val aside = store.transaction { setAside(found) }
+            report = report.copy(pushed = report.pushed + aside, rejected = report.rejected + aside)
+            return null
         }
 
         while (true) {
-            val batch = store.transaction { nextBatch(if (alone > 0) 1 else MAX_BATCH) }
-            if (batch.isEmpty()) return report
+            val found = search
+            val batch = store.transaction { nextBatch(if (found == null) MAX_BATCH else 1, found?.unread.orEmpty()) }
+            // A search that runs out of edits has nothing left to compare with.
+            if (batch.isEmpty()) return Pushed(report, found?.refused)
             val token = checkNotNull(batch.first().batch)
             val response = try {
                 val answer = call(deviceId) { remote.push(deviceId, token, batch.map { StampedEdit(it.edit, it.hlc) }) }
@@ -161,42 +189,47 @@ class SyncEngine(
                         retokened = true
                         store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
                     }
-                    failure.failure == RemoteFailure.INVALID && batch.size > 1 -> {
-                        alone = batch.size
-                        store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
-                    }
                     failure.failure == RemoteFailure.INVALID -> {
-                        val edit = batch.single()
-                        store.transaction { replace(edit.copy(batch = null, rejection = Rejection.INVALID)) }
-                        unread += edit
-                        if (alone > 0) alone--
-                        if (alone == 0) {
-                            // Not one edit of the push could be read, so the fault is
-                            // not in the edits: none is set aside, and the sync stops.
-                            // A push of one has nothing to compare with, and is set
-                            // aside so that it cannot hold up the queue for good.
-                            if (!readOne && unread.size > 1) {
-                                putBack()
-                                throw failure
-                            }
-                            setAside()
+                        store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                        if (batch.size > 1) {
+                            search = Search(batch.size, failure)
+                        } else {
+                            val active = found ?: Search(1, failure).also { search = it }
+                            active.unread += batch.single().position
+                            if (active.over(wasRead = false)) close(active)?.let { return it }
                         }
                     }
-                    else -> {
-                        if (!readOne) putBack()
-                        throw failure
-                    }
+                    else -> throw failure
                 }
                 continue
             }
             val settled = store.transaction { settle(batch, response, park = restamps >= MAX_RESTAMPS) }
             if (settled.restamped) restamps++
             report = report.copy(pushed = report.pushed + settled.answered, rejected = report.rejected + settled.parked)
-            if (alone > 0) {
-                readOne = true
-                if (--alone == 0) setAside()
+            if (found != null) {
+                val edit = batch.single()
+                val choice = (edit.edit as? SyncEdit.PutNovel)?.membership
+                if (choice != null && edit.position in settled.taken) found.taken[edit.edit.target] = edit.position
+                if (found.over(wasRead = true)) close(found)?.let { return it }
             }
         }
+    }
+
+    /** Marks the edits a search found. Returns how many. */
+    private suspend fun SyncTransaction.setAside(found: Search): Int {
+        var count = 0
+        for (position in found.unread) {
+            val entry = queued(position - 1, 1).firstOrNull()?.takeIf { it.position == position } ?: continue
+            val parked = entry.copy(batch = null, rejection = Rejection.INVALID)
+            replace(parked)
+            count++
+            val edit = entry.edit
+            // A later choice for the same novel was taken during the search.
+            if (edit is SyncEdit.PutNovel && edit.membership != null && (found.taken[edit.target] ?: 0) > position) {
+                dropChoice(parked)
+            }
+        }
+        return count
     }
 
     /**
@@ -204,8 +237,8 @@ class SyncEngine(
      * edits, with a token saved on each. A push holds one membership choice per
      * novel, so each later choice is sent knowing how the one before it went.
      */
-    private suspend fun SyncTransaction.nextBatch(limit: Int): List<QueuedEdit> {
-        val head = sendable(MAX_BATCH)
+    private suspend fun SyncTransaction.nextBatch(limit: Int, skip: Set<Long>): List<QueuedEdit> {
+        val head = sendable(MAX_BATCH + skip.size).filter { it.position !in skip }
         val waiting = head.firstOrNull()?.batch
         if (waiting != null) return head.takeWhile { it.batch == waiting }
         val token = SyncIds.random(random)
@@ -220,7 +253,7 @@ class SyncEngine(
         return batch
     }
 
-    private class Settled(val answered: Int, val parked: Int, val restamped: Boolean)
+    private class Settled(val answered: Int, val parked: Int, val restamped: Boolean, val taken: List<Long>)
 
     private suspend fun SyncTransaction.settle(batch: List<QueuedEdit>, response: PushResponse, park: Boolean): Settled {
         val current = checkNotNull(state())
@@ -254,7 +287,7 @@ class SyncEngine(
         )
         ahead?.let { next = restamp(next, it) }
         saveState(next)
-        return Settled(done.size + parked, parked, ahead != null)
+        return Settled(done.size + parked, parked, ahead != null, done)
     }
 
     private suspend fun SyncTransaction.keep(record: SyncRecord, generation: Long) {
@@ -285,14 +318,18 @@ class SyncEngine(
             val queued = other.edit as? SyncEdit.PutNovel ?: continue
             val membership = queued.membership ?: continue
             if (other.position < sent.position) {
-                if (other.rejection == null) continue
-                val rest = queued.copy(membership = null)
-                if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(other.position))
-                else replace(other.copy(edit = rest))
+                if (other.rejection != null) dropChoice(other)
             } else if (other.position > sent.position && held && membership.baseRevision < record.membershipRevision) {
                 replace(other.copy(edit = queued.copy(membership = membership.copy(baseRevision = record.membershipRevision))))
             }
         }
+    }
+
+    /** Takes an out-of-date membership choice out of a queued edit, and the edit too if nothing else is in it. */
+    private suspend fun SyncTransaction.dropChoice(entry: QueuedEdit) {
+        val rest = (entry.edit as SyncEdit.PutNovel).copy(membership = null)
+        if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(entry.position))
+        else replace(entry.copy(edit = rest))
     }
 
     /**
