@@ -75,7 +75,7 @@ internal fun decodeEdit(text: String): SyncEdit {
     require(json.required("format").int() == FORMAT) { "A queued edit in a format this version does not read" }
     return when (val type = json.required("type").string()) {
         "novel" -> SyncEdit.PutNovel(
-            novelId = json.only("id", "source", "url", "membership", "snapshot", "overrides", "category", "rating")
+            novelId = json.edit("id", "source", "url", "membership", "snapshot", "overrides", "category", "rating")
                 .required("id").string(),
             sourceId = json.required("source").long(),
             novelUrl = json.required("url").string(),
@@ -90,14 +90,14 @@ internal fun decodeEdit(text: String): SyncEdit {
             rating = json.choice("rating") { it.int() },
         )
         "category" -> SyncEdit.PutCategory(
-            categoryId = json.only("id", "name", "order", "hidden").required("id").string(),
+            categoryId = json.edit("id", "name", "order", "hidden").required("id").string(),
             name = json.text("name"),
             order = json["order"]?.int(),
             hidden = json["hidden"]?.flag(),
         )
-        "deleteCategory" -> SyncEdit.DeleteCategory(json.only("id").required("id").string())
+        "deleteCategory" -> SyncEdit.DeleteCategory(json.edit("id").required("id").string())
         "chapter" -> SyncEdit.PutChapterState(
-            chapterId = json.only("id", "novel", "url", "read", "firstReadAt", "progress").required("id").string(),
+            chapterId = json.edit("id", "novel", "url", "read", "firstReadAt", "progress").required("id").string(),
             novelId = json.required("novel").string(),
             chapterUrl = json.required("url").string(),
             read = json.group("read", "value", "cause")?.let {
@@ -134,9 +134,12 @@ private fun JsonObject.text(name: String): String? = get(name)?.string()
  * the service with part of the change missing.
  */
 private fun JsonObject.only(vararg names: String): JsonObject {
-    (keys - names.toSet() - "format" - "type").firstOrNull()?.let { unreadable("\"$it\"") }
+    (keys - names.toSet()).firstOrNull()?.let { unreadable("\"$it\"") }
     return this
 }
+
+/** The keys of an edit: the two every edit has, and its own. */
+private fun JsonObject.edit(vararg names: String): JsonObject = only("format", "type", *names)
 
 private fun JsonObject.group(name: String, vararg fields: String): JsonObject? =
     get(name)?.let { (it as? JsonObject ?: unreadable(it)).only(*fields) }

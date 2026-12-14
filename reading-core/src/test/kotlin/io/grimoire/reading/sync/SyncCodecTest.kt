@@ -1,5 +1,9 @@
 package io.grimoire.reading.sync
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -36,16 +40,27 @@ class SyncCodecTest {
 
     @Test fun aKeyThisVersionDoesNotWriteIsRefused() {
         // Read without it, the edit would be sent with part of the change missing.
+        fun JsonObject.with(key: String) = JsonObject(this + (key to JsonPrimitive(1)))
         for (edit in edits) {
-            val written = encodeEdit(edit)
-            refused(written.replaceFirst("{", "{\"later\":1,"), ::decodeEdit)
-            for (group in listOf("membership", "snapshot", "overrides", "read", "progress")) {
-                val start = "\"$group\":{"
-                if (start in written) refused(written.replace(start, "$start\"later\":1,"), ::decodeEdit)
+            val written = Json.parseToJsonElement(encodeEdit(edit)).jsonObject
+            assertEquals(edit, decodeEdit(written.toString()))
+            refused(written.with("later").toString(), ::decodeEdit)
+            for ((name, group) in written) {
+                if (group !is JsonObject) continue
+                // "format" and "type" are keys of an edit, not of a group in it.
+                for (key in listOf("later", "format", "type")) {
+                    refused(JsonObject(written + (name to group.with(key))).toString(), ::decodeEdit)
+                }
             }
         }
         val named = encodeEdit(SyncEdit.PutCategory("category", order = 3))
         refused(named.replace("\"order\"", "\"ordr\""), ::decodeEdit)
+    }
+
+    @Test fun aCauseThisVersionDoesNotKnowIsRefused() {
+        val written = encodeEdit(SyncEdit.PutChapterState(chapter, novel, "/c/1", ReadIntent(true, ReadCause.AUTOMATIC)))
+        assertTrue("\"cause\":\"AUTOMATIC\"" in written)
+        refused(written.replace("\"cause\":\"AUTOMATIC\"", "\"cause\":\"LATER\""), ::decodeEdit)
     }
 
     @Test fun aStampReadsBackAsItWasWritten() {
