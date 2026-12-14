@@ -107,6 +107,9 @@ Legacy completion writes invalidate old Android bindings; Android reader explici
 read/unread, Next, visual and TTS completion use the shared facade/command queue.
 See [`docs/reading-state-storage.md`](docs/reading-state-storage.md) for
 migration, receipt replay and rollback boundaries.
+`reading-core` also holds the account sync engine (`io.grimoire.reading.sync`):
+ids, stamps, the edit queue and the push/pull loop behind `SyncStore` and
+`SyncRemote` ports. No app code calls it yet; see [`docs/sync.md`](docs/sync.md).
 
 ```bash
 ./gradlew :app:compileDebugKotlin            # fast typecheck
