@@ -77,8 +77,8 @@ flowchart LR
 - The Room and JDBC adapters and their schema migration.
 - The `SyncRemote` over the generated service client.
 - A way past 40 unreadable edits in a row. The search above stops there, so that
-  a service that reads nothing costs a device 41 requests a sync and not its
-  whole queue. Until the service reads one of them, the edits behind such a run
+  a service that reads nothing costs a device about 40 requests a sync and not
+  its whole queue. Until the service reads one of them, the edits behind such a run
   wait. To be settled with the service client (#505).
 - Sign-in, account switching and the first upload of an existing library.
 - Reading positions and installed sources. The engine passes over records of a kind

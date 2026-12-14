@@ -508,6 +508,27 @@ class SyncEngineTest {
         assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID })
     }
 
+    @Test fun aSearchStopsAtFortyEditsAlsoInsideARefusedWaitingPush() = runBlocking {
+        val a = Device()
+        val bad = chapter(1, 0, true)
+        a.setAside(bad)
+        // A push of forty never arrives. Then the service reads nothing.
+        repeat(40) { a.queue(chapter(2, it, true)) }
+        service.failPush = service.pushes.size + 1
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, failure.failure) }
+        service.unreadable = { true }
+        assertEquals(1, a.engine.retryRejected())
+        val before = service.pushes.size
+
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.INVALID, failure.failure) }
+        // The freed edit alone, the waiting push whole, then 39 of its edits: forty alone in all.
+        assertEquals(listOf(1, 40) + List(39) { 1 }, service.pushes.drop(before).map { it.edits.size })
+        assertEquals(41, a.store.outbox.size)
+        assertTrue(a.store.outbox.values.all { it.rejection == null && it.batch == null })
+    }
+
     @Test fun aLoneUnreadableEditStopsNeitherThePullNorLaterEdits() = runBlocking {
         val a = Device()
         val b = Device()

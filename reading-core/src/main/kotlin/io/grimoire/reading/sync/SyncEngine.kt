@@ -144,7 +144,7 @@ class SyncEngine(
      *
      * A push that follows is one edit, except a push still waiting for its answer:
      * that one goes whole, as it was first sent. If it is refused too, its edits
-     * join the ones that go alone.
+     * join the ones that go alone, within the same limit.
      */
     private class Search(val refused: SyncRemoteException) {
         /** Positions of the edits that still have to go alone. */
@@ -163,7 +163,7 @@ class SyncEngine(
             tried++
             push.forEach { must -= it.position }
             if (wasRead) read = true
-            return must.isEmpty() && (read || tried >= MAX_BATCH)
+            return if (read) must.isEmpty() else tried >= MAX_BATCH
         }
     }
 
