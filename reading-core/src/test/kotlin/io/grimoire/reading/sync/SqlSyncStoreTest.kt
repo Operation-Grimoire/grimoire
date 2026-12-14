@@ -136,11 +136,13 @@ class SqlSyncStoreTest {
             SyncRecord.Novel(novel, 7, "/n/1", true, 6, NovelSnapshot("Title"), NovelOverrides(), seq = 7, hlc = stamp),
             SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, progress = ChapterProgress(1.0), seq = 8, hlc = stamp),
         )
+        val kept = HashMap<RecordRef, SyncRecord>()
         for (records in listOf(bare, full, between, bare)) {
             store.transaction { records.forEach { put(it, 1) } }
-            assertEquals(records.associateBy { it.ref }, store.records.filterKeys { key -> records.any { it.ref == key } })
+            kept += records.associateBy { it.ref }
+            assertEquals(kept, store.records)
         }
-        assertEquals(3, store.records.size)
+        assertEquals(3, kept.size)
     }
 
     @Test fun recordsLeaveOneByOneOrByGeneration() = runBlocking {

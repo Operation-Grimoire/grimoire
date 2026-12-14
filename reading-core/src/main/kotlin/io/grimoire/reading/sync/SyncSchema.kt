@@ -61,7 +61,6 @@ object SyncSchema {
             generation INTEGER NOT NULL
         )
         """,
-        "CREATE INDEX IF NOT EXISTS sync_novels_source ON sync_novels (sourceId, url)",
         """
         CREATE TABLE IF NOT EXISTS sync_categories (
             id TEXT PRIMARY KEY NOT NULL,
@@ -87,6 +86,5 @@ object SyncSchema {
             generation INTEGER NOT NULL
         )
         """,
-        "CREATE INDEX IF NOT EXISTS sync_chapter_states_novel ON sync_chapter_states (novelId)",
     ).map { it.trimIndent() }
 }

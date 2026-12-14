@@ -22,7 +22,7 @@ flowchart LR
 | `Hlc` | The stamp on every edit. The newest stamp wins: time, then counter, then device id. |
 | `SyncEdit`, `SyncRecord` | An edit is "set this value". A record is what the service holds after it merged every edit. |
 | `SyncStore` | Storage. It reads and writes inside transactions the engine composes, and decides nothing. |
-| `SqlSyncStore` | The `SyncStore` both apps use, in the SQLite tables of `SyncSchema`. A platform gives it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
+| `SqlSyncStore` | The `SyncStore` both apps will use, in the SQLite tables of `SyncSchema`. A platform will give it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
 | `SyncRemote` | The service: register, push, pull. It retries nothing. |
 | `SyncEngine` | The queue, the cursor and the push/pull loop. |
 
@@ -80,7 +80,7 @@ flowchart LR
 | Table | Holds |
 | --- | --- |
 | `sync_state` | One row: account, device id, cursor, "full pull under way", generation, and the stamps and times new edits are stamped from. |
-| `sync_outbox` | The queue. One row for each edit: its position, record, stamp, the token of its push, and the reason if the service refused it. A position is never used twice. |
+| `sync_outbox` | The queue. One row for each edit: its position, its record, the edit as text, its stamp, the bound it can be re-stamped from (`notBefore`), the token of its push, and the reason if the service refused it. A position is never used twice. |
 | `sync_novels`, `sync_categories`, `sync_chapter_states` | Each record as the service returned it, with the generation it was confirmed under. |
 
 A queued edit and a stamp are stored as text. The text of an edit carries a format

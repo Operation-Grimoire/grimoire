@@ -9,7 +9,11 @@ interface SyncSqlDatabase {
     suspend fun <T> transaction(block: suspend (SyncSql) -> T): T
 }
 
-/** Statements inside one transaction. An argument is a String, a Long, a Double or null. */
+/**
+ * Statements inside one transaction, all on the connection that holds it: the store
+ * reads `last_insert_rowid()` and `changes()` after a statement. An argument is a
+ * String, a Long, a Double or null.
+ */
 interface SyncSql {
     fun execute(sql: String, args: List<Any?> = emptyList())
 

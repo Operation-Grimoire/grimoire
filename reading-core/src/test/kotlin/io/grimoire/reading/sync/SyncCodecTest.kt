@@ -39,15 +39,50 @@ class SyncCodecTest {
         }
     }
 
-    @Test fun textThisVersionCannotReadIsRefused() {
-        val written = encodeEdit(SyncEdit.DeleteCategory("category"))
-        assertTrue("\"format\":1" in written)
-        for (text in listOf(written.replace("\"format\":1", "\"format\":2"), written.replace("deleteCategory", "merge"), "{}", "1:2")) {
-            try {
-                if (text == "1:2") decodeHlc(text) else decodeEdit(text)
-                fail("Read $text")
-            } catch (expected: RuntimeException) {
-            }
+    private fun refused(what: String, read: (String) -> Any) {
+        try {
+            read(what)
+            fail("Read $what")
+        } catch (expected: IllegalArgumentException) {
         }
+    }
+
+    @Test fun anEditThisVersionCannotReadIsRefused() {
+        val written = encodeEdit(SyncEdit.PutCategory("category", "Fantasy", 3, true))
+        assertEquals("""{"format":1,"type":"category","id":"category","name":"Fantasy","order":3,"hidden":true}""", written)
+        val changed = listOf(
+            // A format or a type from another version.
+            "\"format\":1" to "\"format\":2",
+            "\"type\":\"category\"" to "\"type\":\"merge\"",
+            // A field that is missing, or is not what was written.
+            "\"id\":\"category\"," to "",
+            "\"id\":\"category\"" to "\"id\":7",
+            "\"name\":\"Fantasy\"" to "\"name\":null",
+            "\"order\":3" to "\"order\":\"3\"",
+            "\"order\":3" to "\"order\":true",
+            "\"hidden\":true" to "\"hidden\":1",
+        )
+        for ((old, new) in changed) {
+            assertTrue(old in written)
+            refused(written.replace(old, new), ::decodeEdit)
+        }
+        for (text in listOf("{}", "[]", "7", "not json")) refused(text, ::decodeEdit)
+    }
+
+    @Test fun aChoiceIsSetOrClearedAndNothingElse() {
+        val novel = SyncEdit.PutNovel(novel, 7, "/n/1", category = Choice.Clear, rating = Choice.Set(7))
+        val written = encodeEdit(novel)
+        assertTrue("\"category\":{}" in written && "\"rating\":{\"set\":7}" in written)
+        for ((old, new) in listOf(
+            "\"category\":{}" to "\"category\":{\"unset\":true}",
+            "\"category\":{}" to "\"category\":null",
+            "\"rating\":{\"set\":7}" to "\"rating\":{\"set\":7,\"more\":1}",
+            "\"rating\":{\"set\":7}" to "\"rating\":{\"set\":\"7\"}",
+            "\"rating\":{\"set\":7}" to "\"rating\":7",
+        )) refused(written.replace(old, new), ::decodeEdit)
+    }
+
+    @Test fun textThatIsNotAStampIsRefused() {
+        for (text in listOf("1:2", "x:1:device", "1:x:device", "1:70000:device", "-1:0:device", "")) refused(text, ::decodeHlc)
     }
 }

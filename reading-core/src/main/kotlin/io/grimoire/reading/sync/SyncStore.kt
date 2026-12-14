@@ -65,7 +65,7 @@ data class QueuedEdit(
 )
 
 /**
- * Storage for sync. [SqlSyncStore] is the one the apps use. A store holds no sync
+ * Storage for sync. [SqlSyncStore] is the one meant for the apps. A store holds no sync
  * logic. It reads and writes what it is told inside one transaction, and the engine
  * decides what to write.
  */

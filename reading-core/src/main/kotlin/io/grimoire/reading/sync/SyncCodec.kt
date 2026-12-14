@@ -2,20 +2,21 @@ package io.grimoire.reading.sync
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 // How SqlSyncStore writes stamps and queued edits as text. A key that is absent is
 // a null field. The format number changes when an old reader would misread the text.
+// Text that does not read as written is refused with IllegalArgumentException, and
+// never read as something else.
 
 private const val FORMAT = 1
 
@@ -70,41 +71,39 @@ internal fun encodeEdit(edit: SyncEdit): String = buildJsonObject {
 }.toString()
 
 internal fun decodeEdit(text: String): SyncEdit {
-    val json = Json.parseToJsonElement(text).jsonObject
-    require(json.getValue("format").jsonPrimitive.int == FORMAT) { "A queued edit in a format this version does not read" }
-    return when (val type = json.string("type")) {
+    val json = Json.parseToJsonElement(text) as? JsonObject ?: unreadable(text)
+    require(json.required("format").int() == FORMAT) { "A queued edit in a format this version does not read" }
+    return when (val type = json.required("type").string()) {
         "novel" -> SyncEdit.PutNovel(
-            novelId = json.string("id"),
-            sourceId = json.getValue("source").jsonPrimitive.long,
-            novelUrl = json.string("url"),
+            novelId = json.required("id").string(),
+            sourceId = json.required("source").long(),
+            novelUrl = json.required("url").string(),
             membership = json.group("membership")?.let {
-                Membership(it.getValue("inLibrary").jsonPrimitive.boolean, it.getValue("base").jsonPrimitive.long)
+                Membership(it.required("inLibrary").flag(), it.required("base").long())
             },
             snapshot = json.group("snapshot")?.let {
-                NovelSnapshot(it.string("title"), it.text("author"), it.text("cover"), it.text("sourceName"))
+                NovelSnapshot(it.required("title").string(), it.text("author"), it.text("cover"), it.text("sourceName"))
             },
             overrides = json.group("overrides")?.let { NovelOverrides(it.text("title"), it.text("author")) },
-            category = json.choice("category") { it.jsonPrimitive.content },
-            rating = json.choice("rating") { it.jsonPrimitive.int },
+            category = json.choice("category") { it.string() },
+            rating = json.choice("rating") { it.int() },
         )
         "category" -> SyncEdit.PutCategory(
-            categoryId = json.string("id"),
+            categoryId = json.required("id").string(),
             name = json.text("name"),
-            order = json["order"]?.jsonPrimitive?.int,
-            hidden = json["hidden"]?.jsonPrimitive?.boolean,
+            order = json["order"]?.int(),
+            hidden = json["hidden"]?.flag(),
         )
-        "deleteCategory" -> SyncEdit.DeleteCategory(json.string("id"))
+        "deleteCategory" -> SyncEdit.DeleteCategory(json.required("id").string())
         "chapter" -> SyncEdit.PutChapterState(
-            chapterId = json.string("id"),
-            novelId = json.string("novel"),
-            chapterUrl = json.string("url"),
+            chapterId = json.required("id").string(),
+            novelId = json.required("novel").string(),
+            chapterUrl = json.required("url").string(),
             read = json.group("read")?.let {
-                ReadIntent(it.getValue("value").jsonPrimitive.boolean, ReadCause.valueOf(it.string("cause")))
+                ReadIntent(it.required("value").flag(), ReadCause.valueOf(it.required("cause").string()))
             },
-            firstReadAt = json["firstReadAt"]?.jsonPrimitive?.long,
-            progress = json.group("progress")?.let {
-                ChapterProgress(it.getValue("fraction").jsonPrimitive.double, it.text("anchor"))
-            },
+            firstReadAt = json["firstReadAt"]?.long(),
+            progress = json.group("progress")?.let { ChapterProgress(it.required("fraction").double(), it.text("anchor")) },
         )
         else -> throw IllegalArgumentException("A queued edit of a type this version does not read: $type")
     }
@@ -116,17 +115,39 @@ private fun JsonObjectBuilder.text(name: String, value: String?) {
     if (value != null) put(name, value)
 }
 
+/** A choice is `{"set": value}`, or `{}` to clear. */
 private fun <T> JsonObjectBuilder.choice(name: String, choice: Choice<T>, value: (T) -> JsonElement) = group(name) {
     if (choice is Choice.Set) put("set", value(choice.value))
 }
 
-private fun JsonObject.string(name: String): String = getValue(name).jsonPrimitive.content
+private fun unreadable(what: Any?): Nothing = throw IllegalArgumentException("Not what a queued edit holds: $what")
 
-private fun JsonObject.text(name: String): String? = get(name)?.jsonPrimitive?.content
+private fun JsonObject.required(name: String): JsonElement = get(name) ?: unreadable("no \"$name\"")
 
-private fun JsonObject.group(name: String): JsonObject? = get(name)?.jsonObject
+private fun JsonObject.text(name: String): String? = get(name)?.string()
+
+private fun JsonObject.group(name: String): JsonObject? = get(name)?.let { it as? JsonObject ?: unreadable(it) }
 
 private fun <T> JsonObject.choice(name: String, value: (JsonElement) -> T): Choice<T>? {
     val group = group(name) ?: return null
-    return group["set"]?.let { Choice.Set(value(it)) } ?: Choice.Clear
+    return when (group.keys) {
+        emptySet<String>() -> Choice.Clear
+        setOf("set") -> Choice.Set(value(group.getValue("set")))
+        else -> unreadable(group)
+    }
 }
+
+/** Text, and not a number or a null that happens to print as text. */
+private fun JsonElement.string(): String = (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable(this)
+
+/** A number or a flag as JSON writes one, not as text. */
+private fun JsonElement.plain(): JsonPrimitive =
+    (this as? JsonPrimitive)?.takeUnless { it.isString || it is JsonNull } ?: unreadable(this)
+
+private fun JsonElement.int(): Int = plain().intOrNull ?: unreadable(this)
+
+private fun JsonElement.long(): Long = plain().longOrNull ?: unreadable(this)
+
+private fun JsonElement.double(): Double = plain().doubleOrNull ?: unreadable(this)
+
+private fun JsonElement.flag(): Boolean = plain().booleanOrNull ?: unreadable(this)

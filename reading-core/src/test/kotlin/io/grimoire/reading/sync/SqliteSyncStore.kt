@@ -42,8 +42,11 @@ class SqliteDatabase : SyncSqlDatabase {
         }
     }
 
-    private fun prepare(sql: String, args: List<Any?>): PreparedStatement =
-        connection.prepareStatement(sql).also { args.forEachIndexed { at, arg -> it.setObject(at + 1, arg) } }
+    private fun prepare(sql: String, args: List<Any?>): PreparedStatement {
+        // This SQLite takes more; the oldest one the Android app runs on does not.
+        require(args.size <= 999) { "More arguments than SQLite 3.18 takes in one statement" }
+        return connection.prepareStatement(sql).also { args.forEachIndexed { at, arg -> it.setObject(at + 1, arg) } }
+    }
 
     private class Row(private val rows: ResultSet) : SyncSqlRow {
         override fun text(column: Int): String? = rows.getString(column + 1)
