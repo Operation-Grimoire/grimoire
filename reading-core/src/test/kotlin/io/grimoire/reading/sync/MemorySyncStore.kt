@@ -1,0 +1,71 @@
+package io.grimoire.reading.sync
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.TreeMap
+
+/** A [SyncStore] in memory. A failed transaction leaves it as it was. */
+class MemorySyncStore : SyncStore {
+    private val lock = Mutex()
+    var state: SyncState? = null
+    var outbox = TreeMap<Long, QueuedEdit>()
+
+    /** Records the service has confirmed. */
+    var records = HashMap<RecordRef, SyncRecord>()
+    private var generations = HashMap<RecordRef, Long>()
+    private var position = 0L
+
+    override suspend fun <T> transaction(block: suspend SyncTransaction.() -> T): T = lock.withLock {
+        val saved = listOf(state, TreeMap(outbox), HashMap(records), HashMap(generations), position)
+        try {
+            transaction.block()
+        } catch (failure: Throwable) {
+            @Suppress("UNCHECKED_CAST")
+            run {
+                state = saved[0] as SyncState?
+                outbox = saved[1] as TreeMap<Long, QueuedEdit>
+                records = saved[2] as HashMap<RecordRef, SyncRecord>
+                generations = saved[3] as HashMap<RecordRef, Long>
+                position = saved[4] as Long
+            }
+            throw failure
+        }
+    }
+
+    private val transaction = object : SyncTransaction {
+        override suspend fun state() = state
+        override suspend fun saveState(state: SyncState) { this@MemorySyncStore.state = state }
+
+        override suspend fun enqueue(edit: SyncEdit, hlc: Hlc, notBefore: Long): QueuedEdit =
+            QueuedEdit(++position, edit, hlc, notBefore).also { outbox[it.position] = it }
+
+        override suspend fun queued(after: Long, limit: Int) = outbox.tailMap(after, false).values.take(limit)
+        override suspend fun sendable(limit: Int) = outbox.values.filter { it.rejection == null }.take(limit)
+        override suspend fun queuedFor(target: RecordRef, after: Long) =
+            outbox.tailMap(after, false).values.filter { it.edit.target == target }
+
+        override suspend fun replace(edit: QueuedEdit) {
+            check(outbox.replace(edit.position, edit) != null) { "No queued edit at ${edit.position}" }
+        }
+
+        override suspend fun dequeue(positions: Collection<Long>) { positions.forEach(outbox::remove) }
+
+        override suspend fun put(record: SyncRecord, generation: Long) {
+            check(record !is SyncRecord.Deleted && record !is SyncRecord.Other)
+            records[record.ref] = record
+            generations[record.ref] = generation
+        }
+
+        override suspend fun remove(ref: RecordRef) {
+            records.remove(ref)
+            generations.remove(ref)
+        }
+
+        override suspend fun removeOlderThan(generation: Long) {
+            generations.filterValues { it < generation }.keys.forEach {
+                records.remove(it)
+                generations.remove(it)
+            }
+        }
+    }
+}

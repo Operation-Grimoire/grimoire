@@ -1,0 +1,74 @@
+package io.grimoire.reading.sync
+
+/** What a device tells the service about itself. */
+data class SyncDevice(val platform: Platform, val appVersion: String, val displayName: String? = null) {
+    enum class Platform { ANDROID, DESKTOP_WINDOWS, DESKTOP_MACOS, DESKTOP_LINUX }
+}
+
+/** An edit with the stamp it was made at. */
+data class StampedEdit(val edit: SyncEdit, val hlc: Hlc)
+
+/** One result per edit, in the order sent. [serverTime] is epoch milliseconds. */
+data class PushResponse(val results: List<EditResult>, val serverTime: Long)
+
+/** Changes after a cursor, oldest first. Ask again with [cursor] until [upToDate]. */
+data class PullResponse(
+    val changes: List<SyncRecord>,
+    val cursor: String,
+    val upToDate: Boolean,
+    val serverTime: Long,
+)
+
+enum class RemoteFailure {
+    /** The cursor is too old to continue from. Pull again from the start. */
+    CURSOR_EXPIRED,
+
+    /** A push with the same token is still being processed. */
+    REQUEST_IN_FLIGHT,
+
+    /** The token was used before with a different request. */
+    TOKEN_MISMATCH,
+
+    /** The service does not know this device, or it was removed. */
+    DEVICE_NOT_REGISTERED,
+
+    /** No session, or one the service refused. */
+    SIGNED_OUT,
+
+    /** The account is not ready, or is being deleted. */
+    ACCOUNT_UNAVAILABLE,
+
+    /** The account is at a limit. */
+    QUOTA_EXCEEDED,
+
+    /** The network or the service failed; trying again later may work. */
+    UNAVAILABLE,
+
+    /** The service refused the request as invalid; sending it again fails the same way. */
+    INVALID,
+}
+
+class SyncRemoteException(
+    val failure: RemoteFailure,
+    message: String? = null,
+    cause: Throwable? = null,
+) : Exception(message ?: failure.name, cause)
+
+/**
+ * The sync service as the engine uses it. An implementation maps these calls to the
+ * service's client and reports every failure as a [SyncRemoteException]. It keeps no
+ * state and retries nothing: the engine decides what to send again.
+ */
+interface SyncRemote {
+    /** Registers the device, or updates its details. Safe to repeat. */
+    suspend fun register(deviceId: String, device: SyncDevice)
+
+    /**
+     * Sends up to [SyncEngine.MAX_BATCH] edits. Sending the same [clientToken] and
+     * edits again returns the first response, so a retry cannot apply an edit twice.
+     */
+    suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse
+
+    /** A null [cursor] asks for every record. */
+    suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse
+}

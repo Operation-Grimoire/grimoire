@@ -1,0 +1,181 @@
+package io.grimoire.reading.sync
+
+enum class RecordKind { NOVEL, CATEGORY, CHAPTER_STATE, RESUME, SOURCE }
+
+/** One synced record, by kind and sync id. */
+data class RecordRef(val kind: RecordKind, val id: String)
+
+/** Display metadata a device without the source installed can still show. */
+data class NovelSnapshot(
+    val title: String,
+    val author: String? = null,
+    val coverUrl: String? = null,
+    val sourceName: String? = null,
+)
+
+/** The user's own edits to a novel's metadata. An absent field shows the source's value. */
+data class NovelOverrides(val title: String? = null, val author: String? = null)
+
+/** [fraction] is 0 at the start of the chapter and 1 at the end. */
+data class ChapterProgress(val fraction: Double, val anchor: String? = null)
+
+/**
+ * A record as the service holds it. The service merges every edit and returns the
+ * result; a device stores that result as is and never merges by hand.
+ */
+sealed interface SyncRecord {
+    val ref: RecordRef
+
+    /** The record's place in the account's change sequence. */
+    val seq: Long
+
+    /** The newest stamp applied to the record. */
+    val hlc: Hlc
+
+    data class Novel(
+        val novelId: String,
+        val sourceId: Long,
+        val novelUrl: String,
+        val inLibrary: Boolean,
+        val membershipRevision: Long,
+        val snapshot: NovelSnapshot? = null,
+        val overrides: NovelOverrides? = null,
+        val categoryId: String? = null,
+        val rating: Int? = null,
+        override val seq: Long,
+        override val hlc: Hlc,
+    ) : SyncRecord {
+        override val ref get() = RecordRef(RecordKind.NOVEL, novelId)
+    }
+
+    data class Category(
+        val categoryId: String,
+        val name: String,
+        val order: Int,
+        val hidden: Boolean,
+        override val seq: Long,
+        override val hlc: Hlc,
+    ) : SyncRecord {
+        override val ref get() = RecordRef(RecordKind.CATEGORY, categoryId)
+    }
+
+    data class ChapterState(
+        val chapterId: String,
+        val novelId: String,
+        val chapterUrl: String,
+        val read: Boolean,
+        /** Epoch milliseconds of the earliest first read. Sync never clears it. */
+        val firstReadAt: Long? = null,
+        val progress: ChapterProgress? = null,
+        override val seq: Long,
+        override val hlc: Hlc,
+    ) : SyncRecord {
+        override val ref get() = RecordRef(RecordKind.CHAPTER_STATE, chapterId)
+    }
+
+    /** The record was deleted. */
+    data class Deleted(override val ref: RecordRef, override val seq: Long, override val hlc: Hlc) : SyncRecord
+
+    /** A kind this version does not keep. Its stamp still counts; its content is skipped. */
+    data class Other(override val ref: RecordRef, override val seq: Long, override val hlc: Hlc) : SyncRecord
+}
+
+/** Set a value, or clear it. */
+sealed interface Choice<out T> {
+    data class Set<T>(val value: T) : Choice<T>
+    data object Clear : Choice<Nothing>
+}
+
+/**
+ * A library membership intent. [baseRevision] is the membership revision this
+ * device had seen when the user made the choice, 0 if none. The service compares
+ * it so that a removal beats an add made without seeing it.
+ */
+data class Membership(val inLibrary: Boolean, val baseRevision: Long)
+
+enum class ReadCause { EXPLICIT, AUTOMATIC, BULK }
+
+data class ReadIntent(val read: Boolean, val cause: ReadCause)
+
+/**
+ * An edit made on this device: "set this value", never an increment, so sending it
+ * twice changes nothing. A field group left null is not touched.
+ */
+sealed interface SyncEdit {
+    val target: RecordRef
+
+    data class PutNovel(
+        val novelId: String,
+        val sourceId: Long,
+        val novelUrl: String,
+        val membership: Membership? = null,
+        val snapshot: NovelSnapshot? = null,
+        val overrides: NovelOverrides? = null,
+        val category: Choice<String>? = null,
+        val rating: Choice<Int>? = null,
+    ) : SyncEdit {
+        override val target get() = RecordRef(RecordKind.NOVEL, novelId)
+    }
+
+    /** Creates the category when it is new; a new one needs [name]. */
+    data class PutCategory(
+        val categoryId: String,
+        val name: String? = null,
+        val order: Int? = null,
+        val hidden: Boolean? = null,
+    ) : SyncEdit {
+        override val target get() = RecordRef(RecordKind.CATEGORY, categoryId)
+    }
+
+    /** Final for ordinary edits: a new category needs a new id. */
+    data class DeleteCategory(val categoryId: String) : SyncEdit {
+        override val target get() = RecordRef(RecordKind.CATEGORY, categoryId)
+    }
+
+    data class PutChapterState(
+        val chapterId: String,
+        val novelId: String,
+        val chapterUrl: String,
+        val read: ReadIntent? = null,
+        /** Epoch milliseconds. The service refuses a value after the edit's own stamp. */
+        val firstReadAt: Long? = null,
+        val progress: ChapterProgress? = null,
+    ) : SyncEdit {
+        override val target get() = RecordRef(RecordKind.CHAPTER_STATE, chapterId)
+    }
+}
+
+/** Why the service refused one edit. Nothing was written for it. */
+enum class Rejection {
+    /** The stamp is too far ahead of the service's time. The engine re-stamps and sends again. */
+    CLOCK_AHEAD,
+    INVALID_FIRST_READ,
+    ID_MISMATCH,
+    BASE_REVISION_REQUIRED,
+    CATEGORY_NAME_REQUIRED,
+    RECORD_TOO_LARGE,
+    QUOTA_EXCEEDED,
+
+    /** A reason this version does not know. */
+    OTHER,
+}
+
+/** What the service did with one edit. */
+sealed interface EditResult {
+    enum class Outcome {
+        /** The edit changed the record. */
+        APPLIED,
+
+        /** The record already held this value. */
+        ALREADY_APPLIED,
+
+        /** A newer or stronger state won. */
+        SUPERSEDED,
+    }
+
+    /** [record] is the record after this push, whichever edit won. */
+    data class Accepted(val outcome: Outcome, val record: SyncRecord) : EditResult
+
+    /** [serverTime] comes with [Rejection.CLOCK_AHEAD]: the time to re-stamp against. */
+    data class Rejected(val reason: Rejection, val serverTime: Long? = null) : EditResult
+}
