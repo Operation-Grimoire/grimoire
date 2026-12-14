@@ -56,12 +56,15 @@ class SqliteDatabase : SyncSqlDatabase {
 }
 
 /** [SqlSyncStore] on SQLite in memory. */
-class SqliteSyncStore(val database: SqliteDatabase = SqliteDatabase()) : TestSyncStore, SyncStore by SqlSyncStore(database) {
+class SqliteSyncStore(
+    val database: SqliteDatabase = SqliteDatabase(),
+    mirror: SyncMirror? = null,
+) : TestSyncStore, SyncStore by SqlSyncStore(database, mirror) {
     override val state: SyncState? get() = runBlocking { transaction { state() } }
 
     override val outbox: SortedMap<Long, QueuedEdit>
         get() = runBlocking { transaction { queued(0, Int.MAX_VALUE) } }.associateByTo(TreeMap()) { it.position }
 
     override val records: Map<RecordRef, SyncRecord>
-        get() = runBlocking { database.transaction { SqlSyncStore.records(it) } }.associateBy { it.ref }
+        get() = runBlocking { database.transaction { SyncRecords(it).all() } }.associateBy { it.ref }
 }

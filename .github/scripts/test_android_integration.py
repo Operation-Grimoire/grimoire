@@ -87,6 +87,7 @@ class IntegrationResultTest(unittest.TestCase):
                           patch.object(runner, "run_cold_launch_smoke", return_value={"pid": 123}),
                           patch.object(runner, "run_checkpoint_interruptions", return_value={}),
                           patch.object(runner, "run_checkpoint_competition", return_value={}),
+                          patch.object(runner, "run_sync_storage", return_value=list(runner.SYNC_TESTS)),
                           contextlib.redirect_stdout(io.StringIO())):
                         self.assertEqual(1, runner.main())
                     report = json.loads((root / "report.json").read_text(encoding="utf-8"))
@@ -182,6 +183,20 @@ class IntegrationResultTest(unittest.TestCase):
                     self.assertEqual(["during-debounce", "before-commit", "before-ack"], list(result))
                     self.assertEqual([1, 1, 3], [case["reopened"]["ordinal"] for case in result.values()])
                     self.assertEqual(6, len(list(root.glob("*.json"))))
+
+    def test_sync_storage_requires_every_named_test_of_its_class(self):
+        calls = []
+
+        def adb(*args, **kwargs):
+            calls.append(args)
+            return events(runner.SYNC_CLASS, runner.SYNC_TESTS) if "instrument" in args else ""
+
+        self.assertEqual(sorted(runner.SYNC_TESTS), runner.run_sync_storage(adb))
+        self.assertEqual(runner.SYNC_CLASS, calls[-1][calls[-1].index("class") + 1])
+        for output in (events(runner.SYNC_CLASS, runner.SYNC_TESTS[:-1]), events(),
+                       events(runner.SYNC_CLASS, runner.SYNC_TESTS).replace("OK (", "FAILURES!!! (")):
+            with self.assertRaises(ValueError):
+                runner.run_sync_storage(lambda *args, **kwargs: output if "instrument" in args else "")
 
     def test_competing_checkpoint_proof_requires_distinct_pids_and_exact_outcome(self):
         sha = "a" * 40

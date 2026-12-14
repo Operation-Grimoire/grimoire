@@ -1,0 +1,231 @@
+package io.grimoire.app.data.sync
+
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
+import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.Membership
+import io.grimoire.reading.sync.NovelSnapshot
+import io.grimoire.reading.sync.ReadCause
+import io.grimoire.reading.sync.ReadIntent
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Sync's tables and its store on the app's real database: Room, on the device's SQLite. */
+@RunWith(AndroidJUnit4::class)
+class SyncStorageTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private var database: AppDatabase? = null
+
+    /** The app's database as the app builds it, with the one migration a version 36 file needs. */
+    private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, NAME)
+        .addMigrations(MIGRATION_36_37)
+        .addCallback(DOWNLOAD_SCHEMA_CALLBACK)
+        .addCallback(SYNC_SCHEMA_CALLBACK)
+        .build()
+        .also { database = it }
+
+    @Before fun setup() {
+        context.deleteDatabase(NAME)
+    }
+
+    @After fun cleanup() {
+        database?.close()
+        context.deleteDatabase(NAME)
+    }
+
+    private fun AppDatabase.schema(prefix: String): List<String> =
+        openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE name LIKE '$prefix%' ORDER BY name").use { rows ->
+            buildList { while (rows.moveToNext()) add(rows.getString(0)) }
+        }
+
+    private fun AppDatabase.count(table: String): Long =
+        openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getLong(0) }
+
+    private suspend fun AppDatabase.library() =
+        Triple(novelDao().getAll(), categoryDao().getAllOnce(), novelDao().getAll().flatMap { chapterDao().getChaptersOnce(it.id) })
+
+    @Test fun theUpgradeFromTheVersionBeforeSyncKeepsTheLibrary() = runBlocking {
+        var db = open()
+        val category = db.categoryDao().upsert(CategoryEntity(name = "Fantasy", order = 2, isHidden = true))
+        val novel = db.novelDao().upsert(
+            NovelEntity(
+                sourceId = SOURCE, url = "/n/1", title = "One", author = "Author", favorite = true, categoryId = category,
+                userRating = 8, overrideTitle = "Mine", lastReadAt = 5, notifyOnNewChapters = true,
+            ),
+        )
+        db.novelDao().upsert(NovelEntity(sourceId = SOURCE, url = "/n/2", title = "Two"))
+        db.chapterDao().insertAll(
+            listOf(
+                ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1", read = true, firstReadAt = T, readProgress = 1f),
+                ChapterEntity(novelId = novel, url = "/c/2", name = "Chapter 2", wordCount = 900),
+            ),
+        )
+        val library = db.library()
+        val tables = db.schema("sync_")
+        assertEquals(TABLES, tables.filterNot { it.startsWith("sync_outbox_") }.toSet())
+        db.close()
+
+        // The file as the version before sync left it: its version number, and no table of sync's.
+        SQLiteDatabase.openDatabase(context.getDatabasePath(NAME).path, null, SQLiteDatabase.OPEN_READWRITE).use { old ->
+            for (table in TABLES) old.execSQL("DROP TABLE $table")
+            old.version = 36
+        }
+
+        db = open()
+        assertEquals(library, db.library())
+        assertEquals(37, db.openHelper.readableDatabase.version)
+        assertEquals(tables, db.schema("sync_"))
+        for (table in TABLES) assertEquals(table, 0L, db.count(table))
+        // Nothing notes a change until sync is set up.
+        assertEquals(emptyList<String>(), db.schema(LibraryMirror.PREFIX))
+        db.novelDao().setLibraryMembership(SOURCE, "/n/2", true)
+        assertEquals(0L, db.count("sync_changes"))
+    }
+
+    @Test fun aSyncTransactionIsARoomTransaction() = runBlocking {
+        val db = open()
+        val sync = RoomSyncDatabase(db)
+        try {
+            sync.transaction { sql ->
+                sql.execute("INSERT INTO categories (name, `order`, isDefault, isHidden) VALUES (?, ?, 0, ?)", listOf("Gone", 1L, 0L))
+                throw IllegalStateException("stop")
+            }
+            fail("The failure was swallowed")
+        } catch (expected: IllegalStateException) {
+            assertEquals("stop", expected.message)
+        }
+        assertEquals(emptyList<CategoryEntity>(), db.categoryDao().getAllOnce())
+
+        val read = sync.transaction { sql ->
+            sql.execute(
+                "INSERT INTO novels (sourceId, url, title, author, genres, status, favorite, lastUpdated, chapterSortOrder, " +
+                    "lastReadAt, lastAccessedAt, rating, readerTextAlign, notifyOnNewChapters, notifyOnNewLockedChapters, " +
+                    "autoDownloadNewChapters) VALUES (?, ?, ?, ?, '', 0, 1, 0, 0, 0, 0, ?, 0, 0, 0, 0)",
+                listOf(SOURCE, "/n/1", "One", null, 4.5),
+            )
+            val id = sql.query("SELECT last_insert_rowid()") { it.long(0) }.single()
+            sql.execute("UPDATE novels SET title = ? WHERE sourceId = ?", listOf("Renamed", SOURCE))
+            val changed = sql.query("SELECT changes()") { it.long(0) }.single()
+            sql.query("SELECT id, title, author, rating, userRating FROM novels WHERE url = ?", listOf("/n/1")) {
+                listOf(it.long(0) == id, it.text(1), it.text(2), it.double(3), it.long(4), changed)
+            }
+        }
+        assertEquals(listOf(listOf(true, "Renamed", null, 4.5, null, 1L)), read)
+        assertEquals("Renamed", db.novelDao().getBySourceUrl(SOURCE, "/n/1")?.title)
+    }
+
+    @Test fun whatTheAppWritesIsQueuedAndWhatTheServiceSendsIsShown() = runBlocking {
+        val db = open()
+        val sync = RoomSyncDatabase(db)
+        val mirror = LibraryMirror()
+        val store = SqlSyncStore(sync, mirror)
+        sync.transaction { mirror.install(it) }
+        store.transaction { saveState(SyncState("owner", "dev_a")) }
+
+        // Through the app's own DAOs.
+        val novel = db.novelDao().upsert(NovelEntity(sourceId = SOURCE, url = "/n/1", title = "One", author = "Author"))
+        db.chapterDao().insertAll((1..3).map { ChapterEntity(novelId = novel, url = "/c/$it", name = "Chapter $it", chapterNumber = it.toFloat()) })
+        db.novelDao().setLibraryMembership(SOURCE, "/n/1", true)
+        db.novelDao().upsert(db.novelDao().getById(novel)!!.copy(lastUpdated = 9))
+        db.chapterDao().markAllBeforeRaw(novel, 2f, true)
+        val novelId = SyncIds.novelId(SOURCE, "/n/1")
+        val queued = store.transaction { queued(0, 100) }
+        val firstRead = db.chapterDao().getChaptersOnce(novel).map { it.firstReadAt }
+        assertEquals(
+            listOf(
+                SyncEdit.PutNovel(novelId, SOURCE, "/n/1", Membership(true, 0), NovelSnapshot("One", "Author")),
+                chapter(novelId, 1).copy(read = ReadIntent(true, ReadCause.EXPLICIT), firstReadAt = firstRead[0]),
+                chapter(novelId, 2).copy(read = ReadIntent(true, ReadCause.EXPLICIT), firstReadAt = firstRead[1]),
+            ),
+            queued.map { it.edit },
+        )
+        assertTrue(firstRead[0] != null && firstRead[2] == null)
+        // The store reads its own writes back on the same connection.
+        assertEquals(listOf(1L, 2L, 3L), queued.map { it.position })
+        store.transaction {
+            replace(queued[0].copy(batch = "token"))
+            assertEquals("token", queued(0, 1).single().batch)
+            dequeue(queued.map { it.position })
+        }
+
+        // A record from the service is in the app's tables, and Room tells whoever watches them.
+        val favorites = db.novelDao().getFavorites()
+        val started = CompletableDeferred<List<NovelEntity>>()
+        val watching = async(Dispatchers.IO) {
+            withTimeout(10_000) { favorites.onEach { started.complete(it) }.first { it.size == 2 } }
+        }
+        // The watcher has seen the library as it was before sync writes to it.
+        assertEquals(listOf("One"), withTimeout(10_000) { started.await() }.map { it.title })
+        val stamp = Hlc(T, 0, "dev_other")
+        store.transaction {
+            put(SyncRecord.Category("cat_one", "Fantasy", 3, true, 1, stamp), 1)
+            put(
+                SyncRecord.Novel(
+                    SyncIds.novelId(SOURCE, "/n/2"), SOURCE, "/n/2", true, 1, NovelSnapshot("Two"), categoryId = "cat_one",
+                    rating = 7, seq = 2, hlc = stamp,
+                ),
+                1,
+            )
+            put(SyncRecord.Novel(novelId, SOURCE, "/n/1", true, 1, seq = 3, hlc = stamp), 1)
+            put(SyncRecord.ChapterState(SyncIds.chapterId(novelId, "/c/3"), novelId, "/c/3", true, T, seq = 4, hlc = stamp), 1)
+        }
+        assertEquals(listOf("One", "Two"), watching.await().map { it.title })
+        val category = db.categoryDao().getAllOnce().single()
+        assertEquals(CategoryEntity(category.id, "Fantasy", 3, isDefault = false, isHidden = true), category)
+        val two = db.novelDao().getBySourceUrl(SOURCE, "/n/2")!!
+        assertEquals(NovelEntity(two.id, SOURCE, "/n/2", "Two", favorite = true, categoryId = category.id, userRating = 7), two)
+        assertEquals(listOf(true, true, true), db.chapterDao().getChaptersOnce(novel).map { it.read })
+        assertEquals(T, db.chapterDao().getByUrl(novel, "/c/3")?.firstReadAt)
+        // What sync wrote is not a change to send.
+        assertEquals(emptyList<SyncEdit>(), store.transaction { queued(0, 100) }.map { it.edit })
+        assertEquals(0L, db.count("sync_changes"))
+
+        // A full pull returns only the first novel: the rest is taken back, and the rows stay.
+        store.transaction {
+            put(SyncRecord.Novel(novelId, SOURCE, "/n/1", true, 1, seq = 3, hlc = stamp), 2)
+            removeOlderThan(2)
+        }
+        assertEquals(emptyList<CategoryEntity>(), db.categoryDao().getAllOnce())
+        assertEquals(listOf("One"), db.novelDao().getFavorites().first().map { it.title })
+        assertEquals(two.copy(favorite = false, categoryId = null), db.novelDao().getBySourceUrl(SOURCE, "/n/2"))
+        assertEquals(listOf(true, true, false), db.chapterDao().getChaptersOnce(novel).map { it.read })
+        assertEquals(null, db.chapterDao().getByUrl(novel, "/c/3")?.firstReadAt)
+        assertEquals(emptyList<SyncEdit>(), store.transaction { queued(0, 100) }.map { it.edit })
+        assertEquals(0L, db.count("sync_changes"))
+    }
+
+    private fun chapter(novelId: String, c: Int) = SyncEdit.PutChapterState(SyncIds.chapterId(novelId, "/c/$c"), novelId, "/c/$c")
+
+    private companion object {
+        const val NAME = "sync-storage-test.db"
+        const val SOURCE = 17L
+        const val T = 1_700_000_000_000L
+        val TABLES = setOf(
+            "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_changes", "sync_category_rows",
+        )
+    }
+}
