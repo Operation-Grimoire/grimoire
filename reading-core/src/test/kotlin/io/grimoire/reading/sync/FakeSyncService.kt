@@ -31,6 +31,9 @@ class FakeSyncService(private val clock: () -> Long) {
     var beforePull: (suspend () -> Unit)? = null
     var beforePush: (() -> Unit)? = null
 
+    /** The push with this number, counting from 1, fails before anything is applied. */
+    var failPush: Int? = null
+
     /** Each coming push fails with the next of these, before anything is applied. */
     val failPushes = ArrayDeque<RemoteFailure>()
 
@@ -66,10 +69,12 @@ class FakeSyncService(private val clock: () -> Long) {
             beforePush?.invoke()
             pushes += Push(clientToken, edits)
             failPushes.removeFirstOrNull()?.let { throw SyncRemoteException(it) }
+            if (pushes.size == failPush) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
             if (deviceId !in devices) throw SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
-            if (edits.any { unreadable(it.edit) }) throw SyncRemoteException(RemoteFailure.INVALID)
             val receipt = receipts[clientToken]
             if (receipt != null && receipt.first != edits) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
+            // A push answered before is answered the same way again, whatever has changed since.
+            if (receipt == null && edits.any { unreadable(it.edit) }) throw SyncRemoteException(RemoteFailure.INVALID)
             val now = clock()
             val response = receipt?.second
                 ?: PushResponse(edits.map { apply(it, now) }, now).also { receipts[clientToken] = edits to it }

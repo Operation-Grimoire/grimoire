@@ -37,9 +37,10 @@ flowchart LR
   them. If the answer is lost, the same token and edits go again and the service
   returns its first answer.
 - **No pull runs while a push is unanswered,** so a repeated answer is never older
-  than the service state the device has stored. An edit queued since is not in that
-  answer: the record shows the service's value until that edit is sent, later in
-  the same sync.
+  than the service state the device has stored. An edit queued while the push was
+  unanswered is not in that answer: the record shows the service's value until that
+  edit goes in the next push, before the pull. An edit queued later, during the last
+  pull of a sync, waits for the next sync.
 - **A new stamp is above every change the device has seen,** even when its clock is
   behind another device's.
 - **A stamp from a wrong clock is replaced.** The service refuses a stamp more than
@@ -58,10 +59,11 @@ flowchart LR
   record the pull did not return. "Full pull under way" is saved with the cursor, so
   a restart continues it.
 - **A refused edit is set aside.** It stays queued, does not block later edits, and
-  is sent again only after `SyncEngine.retryRejected`. When the service cannot read
-  a whole push, each of its edits goes alone, so only the unreadable one is set
-  aside. A refused library choice is dropped once a later choice for the same novel
-  is answered.
+  is sent again only after `SyncEngine.retryRejected`. A refused library choice is
+  dropped once the service accepts a later choice for the same novel.
+- **A push the service cannot read is taken apart.** Each of its edits goes alone,
+  and the ones still refused are set aside. If the service reads none of them, the
+  fault is not in the edits: nothing is set aside and the sync stops.
 
 ## Not here yet
 

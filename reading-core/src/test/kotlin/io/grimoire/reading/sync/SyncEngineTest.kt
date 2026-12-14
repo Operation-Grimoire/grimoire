@@ -214,14 +214,17 @@ class SyncEngineTest {
         a.queue(a.membership(1, true)); a.sync()
         a.queue(a.membership(1, false)); a.sync()
         // b adds it twice. The first add loses, and so must the second: it had not
-        // seen the removal either.
-        b.queue(b.membership(1, true))
-        b.queue(b.membership(1, true))
+        // seen the removal either. The first also carries the newest title, so the
+        // service reports that edit as applied although its membership lost.
+        b.clock.now += 1000
+        b.queue(b.membership(1, true).copy(snapshot = NovelSnapshot("Renamed")))
+        b.queue(b.membership(1, true).copy(snapshot = null))
         val before = service.pushes.size
         assertEquals(SyncReport(pushed = 2, pulled = 1), b.sync())
 
         assertEquals(listOf(1, 1), service.pushes.drop(before).map { it.edits.size })
         assertFalse(inLibrary(1))
+        assertEquals("Renamed", (service.record(novel(1)) as SyncRecord.Novel).snapshot?.title)
         assertEquals(service.live(), b.store.records)
         a.sync()
         assertEquals(service.live(), a.store.records)
@@ -374,40 +377,114 @@ class SyncEngineTest {
         assertEquals(1, a.store.outbox.size)
     }
 
-    @Test fun anEditTheServiceCannotReadIsFoundAndSetAside() = runBlocking {
+    @Test fun editsTheServiceCannotReadAreFoundAndSetAside() = runBlocking {
         val a = Device()
         repeat(5) { a.queue(chapter(1, it, true)) }
-        val bad = chapter(1, 2, true)
-        service.unreadable = { it == bad }
+        // One in the middle and the last two: the search ends on edits it cannot read.
+        val bad = listOf(1, 3, 4).map { chapter(1, it, true) }
+        service.unreadable = { it in bad }
 
-        assertEquals(SyncReport(pushed = 5, pulled = 4, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 5, pulled = 2, rejected = 3, fullResync = true), a.sync())
         // The push of five is refused whole, then each edit goes alone.
         assertEquals(listOf(5, 1, 1, 1, 1, 1), service.pushes.map { it.edits.size })
-        val kept = a.store.outbox.values.single()
-        assertEquals(bad, kept.edit)
-        assertEquals(Rejection.INVALID, kept.rejection)
-        assertEquals(4, a.store.records.size)
+        assertEquals(bad, a.store.outbox.values.map { it.edit })
+        assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID && it.batch == null })
+        assertEquals(2, a.store.records.size)
     }
 
-    @Test fun aServiceThatReadsNoEditStopsTheSync() = runBlocking {
+    @Test fun aServiceThatReadsNoEditSetsNothingAside() = runBlocking {
         val a = Device()
         repeat(60) { a.queue(chapter(1, it, true)) }
         service.unreadable = { true }
+        repeat(2) {
+            try { a.sync(); fail("The failure was hidden") }
+            catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.INVALID, failure.failure) }
+            // The fault is not in the edits: all are still queued to go, in order.
+            assertEquals(60, a.store.outbox.size)
+            assertTrue(a.store.outbox.values.all { it.rejection == null && it.batch == null })
+        }
+        // A push of forty, then each of its edits alone, twice over.
+        assertEquals(82, service.pushes.size)
+
+        service.unreadable = { false }
+        assertEquals(60, a.sync().pushed)
+        assertTrue(a.store.outbox.isEmpty())
+    }
+
+    @Test fun aFailureWhileLookingForAnUnreadableEditSetsNothingAside() = runBlocking {
+        val a = Device()
+        repeat(3) { a.queue(chapter(1, it, true)) }
+        val bad = chapter(1, 0, true)
+        service.unreadable = { it == bad }
+        // The push of three is refused, the first edit is refused alone, then the network fails.
+        service.failPush = 3
         try { a.sync(); fail("The failure was hidden") }
-        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.INVALID, failure.failure) }
-        // Nothing is lost: every edit is still queued.
-        assertEquals(60, a.store.outbox.size)
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, failure.failure) }
+        assertTrue(a.store.outbox.values.all { it.rejection == null })
+
+        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1, fullResync = true), a.sync())
+        assertEquals(bad, a.store.outbox.values.single().edit)
+    }
+
+    @Test fun aLoneEditTheServiceCannotReadDoesNotHoldUpTheQueue() = runBlocking {
+        val a = Device()
+        val bad = chapter(1, 0, true)
+        service.unreadable = { it == bad }
+        a.queue(bad)
+        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
+
+        a.queue(chapter(1, 1, true))
+        assertEquals(SyncReport(pushed = 1, pulled = 1), a.sync())
+    }
+
+    @Test fun aFullPullThatExpiresAgainStopsAndStartsOverNextTime() = runBlocking {
+        val a = Device()
+        val store = MemorySyncStore()
+        val first = SyncIds.newCategoryId(Random(1))
+        val second = SyncIds.newCategoryId(Random(2))
+        a.queue(SyncEdit.PutCategory(first, name = "Fantasy"))
+        repeat(3) { a.queue(a.membership(it, true)) }
+        a.sync(); Device(store).sync()
+        a.queue(SyncEdit.DeleteCategory(first))
+        a.sync()
+        service.prune()
+
+        // The old cursor is refused and a full pull starts. Before its second page,
+        // another deletion is made and dropped, so that page's cursor is refused too.
+        service.pageSize = 2
+        val start = service.pulls
+        service.beforePull = {
+            if (service.pulls == start + 2) {
+                service.beforePull = null
+                a.queue(SyncEdit.PutCategory(second, name = "Short-lived"))
+                a.queue(SyncEdit.DeleteCategory(second))
+                a.sync()
+                service.prune()
+            }
+        }
+        try { Device(store).sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.CURSOR_EXPIRED, failure.failure) }
+        val stopped = checkNotNull(store.state)
+        assertTrue(stopped.fullResync)
+        assertEquals(2L, stopped.generation)
+
+        assertTrue(Device(store).sync().fullResync)
+        assertEquals(service.live(), store.records)
+        assertEquals(3L, checkNotNull(store.state).generation)
     }
 
     @Test fun anAnsweredChoiceRetiresAnEarlierRefusedOne() = runBlocking {
         val a = Device()
+        // The service cannot read two removals. It reads the edit sent with them.
         val removal = a.membership(1, false)
-        service.unreadable = { it == removal }
+        service.unreadable = { it is SyncEdit.PutNovel && it.membership?.inLibrary == false }
         a.queue(removal)
         a.queue(SyncEdit.PutNovel(novel(2).id, SOURCE, "/n/2", Membership(false, 0)))
-        service.unreadable = { it is SyncEdit.PutNovel && it.membership?.inLibrary == false }
+        a.queue(chapter(3, 1, true))
         a.sync()
         assertEquals(2, a.store.outbox.values.count { it.rejection == Rejection.INVALID })
+        assertEquals(2, a.store.outbox.size)
 
         // The user adds both novels after the refused removals.
         service.unreadable = { false }

@@ -38,7 +38,8 @@ class SyncAccountException(message: String) : IllegalStateException(message)
  * - **No pull runs while a push is unanswered.** A repeated answer can be old. It
  *   is still at least as new as the service state stored here, because only a pull
  *   brings newer state, and the pull that follows corrects what is left. An edit
- *   queued since is not in the answer; it is sent next, in the same [sync].
+ *   queued while the push was unanswered is not in the answer; it goes in the
+ *   next push, before that pull.
  * - **Storage decides nothing.** [SyncStore] reads and writes inside transactions
  *   this class composes.
  *
@@ -81,7 +82,11 @@ class SyncEngine(
         report
     }
 
-    /** Lets edits the service refused be sent again. Returns how many. */
+    /**
+     * Lets edits the service refused be sent again. Returns how many. An app calls
+     * it when a refusal may no longer hold: after an update, or when the account has
+     * room again.
+     */
     suspend fun retryRejected(): Int = store.transaction {
         owned(state() ?: return@transaction 0)
         var count = 0
@@ -123,15 +128,31 @@ class SyncEngine(
         var report = start
         var restamps = 0
         var retokened = false
+        // When the service cannot read a push, its edits go one at a time to find
+        // the ones at fault. `alone` counts the edits still to go, `unread` holds
+        // those the service refused alone, and `readOne` says it read another.
         var alone = 0
-        var unreadable = 0
+        var readOne = false
+        val unread = ArrayList<QueuedEdit>()
+
+        suspend fun putBack() = store.transaction { unread.forEach { replace(it.copy(batch = null)) } }
+
+        fun setAside() {
+            report = report.copy(pushed = report.pushed + unread.size, rejected = report.rejected + unread.size)
+            unread.clear()
+            readOne = false
+        }
+
         while (true) {
             val batch = store.transaction { nextBatch(if (alone > 0) 1 else MAX_BATCH) }
             if (batch.isEmpty()) return report
-            if (alone > 0) alone--
             val token = checkNotNull(batch.first().batch)
             val response = try {
-                call(deviceId) { remote.push(deviceId, token, batch.map { StampedEdit(it.edit, it.hlc) }) }
+                val answer = call(deviceId) { remote.push(deviceId, token, batch.map { StampedEdit(it.edit, it.hlc) }) }
+                if (answer.results.size != batch.size) {
+                    throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "${answer.results.size} results for ${batch.size} edits")
+                }
+                answer
             } catch (failure: SyncRemoteException) {
                 when {
                     // The edits no longer read as they did under this token. They are
@@ -140,28 +161,41 @@ class SyncEngine(
                         retokened = true
                         store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
                     }
-                    // The service could not read the push, so one edit in it is at
-                    // fault. Each goes alone, so only that one is set aside and the
-                    // queue is not held up for good.
                     failure.failure == RemoteFailure.INVALID && batch.size > 1 -> {
                         alone = batch.size
                         store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
                     }
-                    // If edit after edit cannot be read, the fault is not in the edits.
-                    failure.failure == RemoteFailure.INVALID && unreadable++ < MAX_BATCH -> {
-                        store.transaction { replace(batch.single().copy(batch = null, rejection = Rejection.INVALID)) }
-                        report = report.copy(pushed = report.pushed + 1, rejected = report.rejected + 1)
+                    failure.failure == RemoteFailure.INVALID -> {
+                        val edit = batch.single()
+                        store.transaction { replace(edit.copy(batch = null, rejection = Rejection.INVALID)) }
+                        unread += edit
+                        if (alone > 0) alone--
+                        if (alone == 0) {
+                            // Not one edit of the push could be read, so the fault is
+                            // not in the edits: none is set aside, and the sync stops.
+                            // A push of one has nothing to compare with, and is set
+                            // aside so that it cannot hold up the queue for good.
+                            if (!readOne && unread.size > 1) {
+                                putBack()
+                                throw failure
+                            }
+                            setAside()
+                        }
                     }
-                    else -> throw failure
+                    else -> {
+                        if (!readOne) putBack()
+                        throw failure
+                    }
                 }
                 continue
-            }
-            if (response.results.size != batch.size) {
-                throw SyncRemoteException(RemoteFailure.INVALID, "${response.results.size} results for ${batch.size} edits")
             }
             val settled = store.transaction { settle(batch, response, park = restamps >= MAX_RESTAMPS) }
             if (settled.restamped) restamps++
             report = report.copy(pushed = report.pushed + settled.answered, rejected = report.rejected + settled.parked)
+            if (alone > 0) {
+                readOne = true
+                if (--alone == 0) setAside()
+            }
         }
     }
 
@@ -201,7 +235,7 @@ class SyncEngine(
                     floor = Hlc.newest(floor, result.record.hlc)
                     accepted = Hlc.newest(accepted, entry.hlc)
                     keep(result.record, current.generation)
-                    answered(entry, result)
+                    membershipTaken(entry, result.record)
                     done += entry.position
                 }
                 is EditResult.Rejected ->
@@ -232,20 +266,21 @@ class SyncEngine(
     }
 
     /**
-     * The service answered the membership choice in [sent]. Other choices queued for
-     * the same novel are brought in line with it:
+     * The service took the membership choice in [sent] and returned [record]. Other
+     * choices queued for the same novel are brought in line with it:
      * - A choice the service refused earlier is out of date, and is dropped. Sent
      *   again later, an old removal could undo the newer choice.
      * - A choice made after [sent] was made by a device that had seen [sent]. Its
-     *   base moves to the revision the service gave [sent]; without this the
-     *   service would read it as made before. Not when [sent] lost to a state this
-     *   device had not seen: the later choice had not seen that state either, and
-     *   must be judged the same way.
+     *   base moves to the revision in [record]; without this the service would read
+     *   it as made before. Not when [sent] lost to a state this device had not seen:
+     *   the later choice had not seen that state either, and must be judged the
+     *   same way. Whether it lost shows in [record], not in the edit's outcome,
+     *   which is "applied" when any other field of the edit won.
      */
-    private suspend fun SyncTransaction.answered(sent: QueuedEdit, result: EditResult.Accepted) {
+    private suspend fun SyncTransaction.membershipTaken(sent: QueuedEdit, record: SyncRecord) {
         val edit = sent.edit
-        val record = result.record
-        if (edit !is SyncEdit.PutNovel || edit.membership == null || record !is SyncRecord.Novel) return
+        if (edit !is SyncEdit.PutNovel || record !is SyncRecord.Novel) return
+        val held = record.inLibrary == (edit.membership ?: return).inLibrary
         for (other in queuedFor(edit.target, 0)) {
             val queued = other.edit as? SyncEdit.PutNovel ?: continue
             val membership = queued.membership ?: continue
@@ -254,9 +289,7 @@ class SyncEngine(
                 val rest = queued.copy(membership = null)
                 if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(other.position))
                 else replace(other.copy(edit = rest))
-            } else if (other.position > sent.position && result.outcome != EditResult.Outcome.SUPERSEDED &&
-                membership.baseRevision < record.membershipRevision
-            ) {
+            } else if (other.position > sent.position && held && membership.baseRevision < record.membershipRevision) {
                 replace(other.copy(edit = queued.copy(membership = membership.copy(baseRevision = record.membershipRevision))))
             }
         }
