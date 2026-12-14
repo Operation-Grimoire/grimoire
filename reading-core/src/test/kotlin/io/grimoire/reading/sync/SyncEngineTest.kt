@@ -5,14 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.util.Random
 
-class SyncEngineTest {
+/** The engine's rules, on the store [newStore] gives. */
+open class SyncEngineTest {
+    protected open fun newStore(): TestSyncStore = MemorySyncStore()
+
     private class Clock(var now: Long)
 
     private val server = Clock(START)
     private val service = FakeSyncService { server.now }
     private var seed = 0L
 
-    private inner class Device(val store: MemorySyncStore = MemorySyncStore(), account: String = "owner") {
+    private inner class Device(val store: TestSyncStore = newStore(), account: String = "owner") {
         val clock = Clock(START)
         val engine = SyncEngine(
             account, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, service.remote, { clock.now }, Random(++seed),
@@ -133,7 +136,7 @@ class SyncEngineTest {
 
     @Test fun aFullPullContinuesAfterARestartAndStillDropsWhatIsGone() = runBlocking {
         val a = Device()
-        val store = MemorySyncStore()
+        val store = newStore()
         val category = SyncIds.newCategoryId(Random(1))
         val ref = RecordRef(RecordKind.CATEGORY, category)
         a.queue(SyncEdit.PutCategory(category, name = "Fantasy"))
@@ -276,7 +279,7 @@ class SyncEngineTest {
     }
 
     @Test fun nothingIsQueuedBeforeSyncIsSetUp() = runBlocking {
-        val store = MemorySyncStore()
+        val store = newStore()
         assertNull(store.transaction { queue(chapter(1, 1, true), START) })
         assertTrue(store.outbox.isEmpty())
         assertNull(store.state)
@@ -587,7 +590,7 @@ class SyncEngineTest {
 
     @Test fun aFullPullThatExpiresAgainStopsAndStartsOverNextTime() = runBlocking {
         val a = Device()
-        val store = MemorySyncStore()
+        val store = newStore()
         val first = SyncIds.newCategoryId(Random(1))
         val second = SyncIds.newCategoryId(Random(2))
         a.queue(SyncEdit.PutCategory(first, name = "Fantasy"))

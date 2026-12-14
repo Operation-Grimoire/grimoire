@@ -65,9 +65,9 @@ data class QueuedEdit(
 )
 
 /**
- * Platform storage for sync: Room on Android, JDBC on desktop. The adapter holds no
- * sync logic. It reads and writes what it is told inside one transaction, and the
- * engine decides what to write.
+ * Storage for sync. [SqlSyncStore] is the one meant for the apps. A store holds no sync
+ * logic. It reads and writes what it is told inside one transaction, and the engine
+ * decides what to write.
  */
 interface SyncStore {
     /** Runs [block] in one storage transaction. If it throws, nothing it wrote is kept. */
