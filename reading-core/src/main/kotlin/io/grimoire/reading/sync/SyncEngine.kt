@@ -67,8 +67,10 @@ class SyncEngine(
 
     /**
      * Pushes the queue, then pulls. A failure of the service or the network throws
-     * [SyncRemoteException] and loses nothing: the queue and the cursor stay as they
-     * were, and the next call continues.
+     * [SyncRemoteException] and loses nothing: what the service had answered by then
+     * stays stored, the rest of the queue stays queued, and the next call continues.
+     * When the failure is a push the service could not read
+     * ([RemoteFailure.INVALID]), the pull has run and its cursor is stored.
      */
     suspend fun sync(): SyncReport = running.withLock {
         val deviceId = store.transaction { open() }.deviceId
@@ -131,12 +133,23 @@ class SyncEngine(
 
     /**
      * The service refused a push as unreadable, so the fault may be in one of its
-     * edits. They go one at a time, and if need be the edits after them, until the
-     * service reads one. That shows it can read, so the edits it refused alone are
-     * at fault and are set aside. If it reads none, nothing shows the fault is in
-     * the edits, and none is set aside. Nothing is written until that is decided.
+     * edits. They go one at a time, and after them the pushes that follow, until
+     * the service reads one. That shows it can read, so the edits it refused alone
+     * are at fault and are set aside. The search also ends, with no edit set aside,
+     * when the queue runs out or [MAX_BATCH] edits have gone alone and the service
+     * has read none: nothing then shows the fault is in the edits.
+     *
+     * What the service answers during the search is stored as always, and a refused
+     * edit loses its token. Only setting edits aside waits for the search to end.
+     *
+     * A push that follows is one edit, except a push still waiting for its answer:
+     * that one goes whole, as it was first sent. If it is refused too, its edits
+     * join the ones that go alone.
      */
-    private class Search(var must: Int, val refused: SyncRemoteException) {
+    private class Search(val refused: SyncRemoteException) {
+        /** Positions of the edits that still have to go alone. */
+        val must = HashSet<Long>()
+
         /** Positions of the edits refused alone. */
         val unread = LinkedHashSet<Long>()
 
@@ -145,12 +158,12 @@ class SyncEngine(
         var read = false
         var tried = 0
 
-        /** Counts one edit sent alone. True when the search is over. */
-        fun over(wasRead: Boolean): Boolean {
+        /** Counts a push the service answered, or an edit it refused alone. True when the search is over. */
+        fun over(push: List<QueuedEdit>, wasRead: Boolean): Boolean {
             tried++
-            if (must > 0) must--
+            push.forEach { must -= it.position }
             if (wasRead) read = true
-            return must == 0 && (read || tried >= MAX_BATCH)
+            return must.isEmpty() && (read || tried >= MAX_BATCH)
         }
     }
 
@@ -191,12 +204,13 @@ class SyncEngine(
                     }
                     failure.failure == RemoteFailure.INVALID -> {
                         store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                        val active = found ?: Search(failure).also { search = it }
                         if (batch.size > 1) {
-                            search = Search(batch.size, failure)
+                            // The fault may be in any of them: each goes alone.
+                            active.must += batch.map { it.position }
                         } else {
-                            val active = found ?: Search(1, failure).also { search = it }
                             active.unread += batch.single().position
-                            if (active.over(wasRead = false)) close(active)?.let { return it }
+                            if (active.over(batch, wasRead = false)) close(active)?.let { return it }
                         }
                     }
                     else -> throw failure
@@ -207,10 +221,11 @@ class SyncEngine(
             if (settled.restamped) restamps++
             report = report.copy(pushed = report.pushed + settled.answered, rejected = report.rejected + settled.parked)
             if (found != null) {
-                val edit = batch.single()
-                val choice = (edit.edit as? SyncEdit.PutNovel)?.membership
-                if (choice != null && edit.position in settled.taken) found.taken[edit.edit.target] = edit.position
-                if (found.over(wasRead = true)) close(found)?.let { return it }
+                for (entry in batch) {
+                    val choice = (entry.edit as? SyncEdit.PutNovel)?.membership
+                    if (choice != null && entry.position in settled.taken) found.taken[entry.edit.target] = entry.position
+                }
+                if (found.over(batch, wasRead = true)) close(found)?.let { return it }
             }
         }
     }
@@ -236,6 +251,7 @@ class SyncEngine(
      * The push still waiting for an answer, or else a new one: the first sendable
      * edits, with a token saved on each. A push holds one membership choice per
      * novel, so each later choice is sent knowing how the one before it went.
+     * A waiting push goes whole, whatever [limit] is.
      */
     private suspend fun SyncTransaction.nextBatch(limit: Int, skip: Set<Long>): List<QueuedEdit> {
         val head = sendable(MAX_BATCH + skip.size).filter { it.position !in skip }

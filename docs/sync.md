@@ -62,15 +62,21 @@ flowchart LR
   is sent again only after `SyncEngine.retryRejected`. A refused library choice is
   dropped once the service accepts a later choice for the same novel.
 - **A push the service cannot read is taken apart.** Its edits go one at a time,
-  and if need be the edits after them, until the service reads one. That shows the
-  service can read, so the edits it refused alone are at fault and are set aside.
-  If it reads none, nothing shows the fault is in the edits: none is set aside, the
-  pull still runs, and the sync fails. Nothing is saved until this is decided.
+  and after them the pushes that follow, until the service reads one. That shows
+  the service can read, so the edits it refused alone are at fault and are set
+  aside. If the queue runs out or 40 edits have gone alone, and the service has
+  read none, nothing shows the fault is in the edits: none is set aside, the pull
+  still runs, and the sync fails. What the service answers during the search is stored
+  as always. Only setting edits aside waits for the search to end.
 
 ## Not here yet
 
 - The Room and JDBC adapters and their schema migration.
 - The `SyncRemote` over the generated service client.
+- A way past 40 unreadable edits in a row. The search above stops there, so that
+  a service that reads nothing costs a device 41 requests a sync and not its
+  whole queue. Until the service reads one of them, the edits behind such a run
+  wait. To be settled with the service client (#505).
 - Sign-in, account switching and the first upload of an existing library.
 - Reading positions and installed sources. The engine passes over records of a kind
   it does not keep.

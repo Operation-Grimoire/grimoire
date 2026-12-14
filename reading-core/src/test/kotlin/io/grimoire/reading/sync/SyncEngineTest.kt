@@ -431,6 +431,80 @@ class SyncEngineTest {
         assertEquals(bad, a.store.outbox.values.single().edit)
     }
 
+    @Test fun aSearchThatStopsPartWayKeepsWhatTheServiceTook() = runBlocking {
+        val a = Device()
+        repeat(3) { a.queue(chapter(1, it, true)) }
+        val bad = chapter(1, 0, true)
+        service.unreadable = { it == bad }
+        // Refused whole, the first refused alone, the second read, then the network fails.
+        service.failPush = 4
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, failure.failure) }
+        // The edit the service took is stored and gone from the queue. No edit is set aside.
+        assertEquals(listOf(bad, chapter(1, 2, true)), a.store.outbox.values.map { it.edit })
+        assertTrue(a.store.outbox.values.all { it.rejection == null })
+        assertEquals(1, a.store.records.size)
+
+        // The next sync finds the same edit and finishes.
+        assertEquals(SyncReport(pushed = 2, pulled = 2, rejected = 1, fullResync = true), a.sync())
+        assertEquals(bad, a.store.outbox.values.single().edit)
+        assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
+        assertEquals(2, a.store.records.size)
+    }
+
+    /** Queues [bad] with an edit the service can read, so the sync sets [bad] aside as unreadable. */
+    private suspend fun Device.setAside(bad: SyncEdit) {
+        service.unreadable = { it == bad }
+        queue(bad)
+        queue(chapter(8, 0, true))
+        assertEquals(1, sync().rejected)
+    }
+
+    @Test fun aPushWaitingForItsAnswerGoesWholeDuringASearch() = runBlocking {
+        val a = Device()
+        val bad = chapter(1, 0, true)
+        a.setAside(bad)
+        // A push of two loses its answer. Then the refused edit, queued before it, is freed.
+        a.queue(chapter(1, 1, true))
+        a.queue(chapter(1, 2, true))
+        service.loseNextPushAnswer = true
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, failure.failure) }
+        val lost = service.pushes.last()
+        assertEquals(1, a.engine.retryRejected())
+        val before = service.pushes.size
+
+        // The freed edit is refused alone. The waiting push goes as it first went, and
+        // its answer shows the service can read.
+        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1), a.sync())
+        assertEquals(listOf(listOf(bad), lost.edits.map { it.edit }), service.pushes.drop(before).map { p -> p.edits.map { it.edit } })
+        assertEquals(lost.token, service.pushes.last().token)
+        assertEquals(bad, a.store.outbox.values.single().edit)
+        assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
+    }
+
+    @Test fun aWaitingPushRefusedDuringASearchIsTakenApartToo() = runBlocking {
+        val a = Device()
+        val bad = chapter(1, 0, true)
+        a.setAside(bad)
+        // A push of two never arrives; the service cannot read its second edit.
+        val worse = chapter(1, 2, true)
+        a.queue(chapter(1, 1, true))
+        a.queue(worse)
+        service.failPush = service.pushes.size + 1
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, failure.failure) }
+        service.unreadable = { it == bad || it == worse }
+        assertEquals(1, a.engine.retryRejected())
+        val before = service.pushes.size
+
+        // The freed edit alone, the waiting push whole, then its two edits alone.
+        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2), a.sync())
+        assertEquals(listOf(1, 2, 1, 1), service.pushes.drop(before).map { it.edits.size })
+        assertEquals(listOf(bad, worse), a.store.outbox.values.map { it.edit })
+        assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID })
+    }
+
     @Test fun aLoneUnreadableEditStopsNeitherThePullNorLaterEdits() = runBlocking {
         val a = Device()
         val b = Device()
