@@ -280,6 +280,9 @@ class SyncEngineTest {
         assertNull(store.transaction { queue(chapter(1, 1, true), START) })
         assertTrue(store.outbox.isEmpty())
         assertNull(store.state)
+        // Nor does freeing refused edits set sync up.
+        assertEquals(0, Device(store).engine.retryRejected())
+        assertNull(store.state)
     }
 
     @Test fun aNewEditIsStampedAboveEveryChangeSeen() = runBlocking {

@@ -66,8 +66,11 @@ flowchart LR
   the service can read, so the edits it refused alone are at fault and are set
   aside. If the queue runs out or 40 edits have gone alone, and the service has
   read none, nothing shows the fault is in the edits: none is set aside, the pull
-  still runs, and the sync fails. What the service answers during the search is stored
-  as always. Only setting edits aside waits for the search to end.
+  still runs, and the sync fails. What the service answers during the search is
+  stored as always. Only setting edits aside waits for the search to end. A push
+  that follows is one edit, with one exception: a push still waiting for its
+  answer goes whole, as it was first sent. If the service refuses that push too,
+  its edits go one at a time as well.
 
 ## Not here yet
 
