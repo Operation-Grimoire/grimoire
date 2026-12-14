@@ -14,9 +14,9 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 // How SqlSyncStore writes stamps and queued edits as text. A key that is absent is
-// a null field. The format number changes when an old reader would misread the text.
-// Text that does not read as written is refused with IllegalArgumentException, and
-// never read as something else.
+// a null field. Text that does not read as written is refused with
+// IllegalArgumentException and never read as something else. That includes a key, a
+// type or a format number this version does not know.
 
 private const val FORMAT = 1
 
@@ -75,35 +75,38 @@ internal fun decodeEdit(text: String): SyncEdit {
     require(json.required("format").int() == FORMAT) { "A queued edit in a format this version does not read" }
     return when (val type = json.required("type").string()) {
         "novel" -> SyncEdit.PutNovel(
-            novelId = json.required("id").string(),
+            novelId = json.only("id", "source", "url", "membership", "snapshot", "overrides", "category", "rating")
+                .required("id").string(),
             sourceId = json.required("source").long(),
             novelUrl = json.required("url").string(),
-            membership = json.group("membership")?.let {
+            membership = json.group("membership", "inLibrary", "base")?.let {
                 Membership(it.required("inLibrary").flag(), it.required("base").long())
             },
-            snapshot = json.group("snapshot")?.let {
+            snapshot = json.group("snapshot", "title", "author", "cover", "sourceName")?.let {
                 NovelSnapshot(it.required("title").string(), it.text("author"), it.text("cover"), it.text("sourceName"))
             },
-            overrides = json.group("overrides")?.let { NovelOverrides(it.text("title"), it.text("author")) },
+            overrides = json.group("overrides", "title", "author")?.let { NovelOverrides(it.text("title"), it.text("author")) },
             category = json.choice("category") { it.string() },
             rating = json.choice("rating") { it.int() },
         )
         "category" -> SyncEdit.PutCategory(
-            categoryId = json.required("id").string(),
+            categoryId = json.only("id", "name", "order", "hidden").required("id").string(),
             name = json.text("name"),
             order = json["order"]?.int(),
             hidden = json["hidden"]?.flag(),
         )
-        "deleteCategory" -> SyncEdit.DeleteCategory(json.required("id").string())
+        "deleteCategory" -> SyncEdit.DeleteCategory(json.only("id").required("id").string())
         "chapter" -> SyncEdit.PutChapterState(
-            chapterId = json.required("id").string(),
+            chapterId = json.only("id", "novel", "url", "read", "firstReadAt", "progress").required("id").string(),
             novelId = json.required("novel").string(),
             chapterUrl = json.required("url").string(),
-            read = json.group("read")?.let {
+            read = json.group("read", "value", "cause")?.let {
                 ReadIntent(it.required("value").flag(), ReadCause.valueOf(it.required("cause").string()))
             },
             firstReadAt = json["firstReadAt"]?.long(),
-            progress = json.group("progress")?.let { ChapterProgress(it.required("fraction").double(), it.text("anchor")) },
+            progress = json.group("progress", "fraction", "anchor")?.let {
+                ChapterProgress(it.required("fraction").double(), it.text("anchor"))
+            },
         )
         else -> throw IllegalArgumentException("A queued edit of a type this version does not read: $type")
     }
@@ -126,10 +129,20 @@ private fun JsonObject.required(name: String): JsonElement = get(name) ?: unread
 
 private fun JsonObject.text(name: String): String? = get(name)?.string()
 
-private fun JsonObject.group(name: String): JsonObject? = get(name)?.let { it as? JsonObject ?: unreadable(it) }
+/**
+ * Refuses a key this version does not write. Read without it, the edit would go to
+ * the service with part of the change missing.
+ */
+private fun JsonObject.only(vararg names: String): JsonObject {
+    (keys - names.toSet() - "format" - "type").firstOrNull()?.let { unreadable("\"$it\"") }
+    return this
+}
+
+private fun JsonObject.group(name: String, vararg fields: String): JsonObject? =
+    get(name)?.let { (it as? JsonObject ?: unreadable(it)).only(*fields) }
 
 private fun <T> JsonObject.choice(name: String, value: (JsonElement) -> T): Choice<T>? {
-    val group = group(name) ?: return null
+    val group = get(name)?.let { it as? JsonObject ?: unreadable(it) } ?: return null
     return when (group.keys) {
         emptySet<String>() -> Choice.Clear
         setOf("set") -> Choice.Set(value(group.getValue("set")))

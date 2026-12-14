@@ -9,28 +9,43 @@ class SyncCodecTest {
     private val novel = SyncIds.novelId(7, "/n/1")
     private val chapter = SyncIds.chapterId(novel, "/c/1")
 
+    private val edits = listOf(
+        SyncEdit.PutNovel(novel, 7, "/n/1"),
+        SyncEdit.PutNovel(
+            novel, 7, "/n/1", Membership(true, 3), NovelSnapshot("Title", "Author", "https://cover", "Source"),
+            NovelOverrides("Mine", null), Choice.Set("category"), Choice.Set(10),
+        ),
+        SyncEdit.PutNovel(
+            novel, -7, "/n/\"quoted\" \\ é \n", Membership(false, 0), NovelSnapshot("Title"),
+            NovelOverrides(), Choice.Clear, Choice.Clear,
+        ),
+        SyncEdit.PutCategory("category"),
+        SyncEdit.PutCategory("category", "Fantasy", 10_000, true),
+        SyncEdit.PutCategory("category", order = 0, hidden = false),
+        SyncEdit.DeleteCategory("category"),
+        SyncEdit.PutChapterState(chapter, novel, "/c/1"),
+        SyncEdit.PutChapterState(
+            chapter, novel, "/c/1", ReadIntent(true, ReadCause.AUTOMATIC), 1_700_000_000_000, ChapterProgress(0.1, "p3"),
+        ),
+        SyncEdit.PutChapterState(chapter, novel, "/c/1", ReadIntent(false, ReadCause.BULK), progress = ChapterProgress(1.0)),
+    )
+
     @Test fun everyEditReadsBackAsItWasWritten() {
-        val edits = listOf(
-            SyncEdit.PutNovel(novel, 7, "/n/1"),
-            SyncEdit.PutNovel(
-                novel, 7, "/n/1", Membership(true, 3), NovelSnapshot("Title", "Author", "https://cover", "Source"),
-                NovelOverrides("Mine", null), Choice.Set("category"), Choice.Set(10),
-            ),
-            SyncEdit.PutNovel(
-                novel, -7, "/n/\"quoted\" \\ é \n", Membership(false, 0), NovelSnapshot("Title"),
-                NovelOverrides(), Choice.Clear, Choice.Clear,
-            ),
-            SyncEdit.PutCategory("category"),
-            SyncEdit.PutCategory("category", "Fantasy", 10_000, true),
-            SyncEdit.PutCategory("category", order = 0, hidden = false),
-            SyncEdit.DeleteCategory("category"),
-            SyncEdit.PutChapterState(chapter, novel, "/c/1"),
-            SyncEdit.PutChapterState(
-                chapter, novel, "/c/1", ReadIntent(true, ReadCause.AUTOMATIC), 1_700_000_000_000, ChapterProgress(0.1, "p3"),
-            ),
-            SyncEdit.PutChapterState(chapter, novel, "/c/1", ReadIntent(false, ReadCause.BULK), progress = ChapterProgress(1.0)),
-        )
         for (edit in edits) assertEquals(edit, decodeEdit(encodeEdit(edit)))
+    }
+
+    @Test fun aKeyThisVersionDoesNotWriteIsRefused() {
+        // Read without it, the edit would be sent with part of the change missing.
+        for (edit in edits) {
+            val written = encodeEdit(edit)
+            refused(written.replaceFirst("{", "{\"later\":1,"), ::decodeEdit)
+            for (group in listOf("membership", "snapshot", "overrides", "read", "progress")) {
+                val start = "\"$group\":{"
+                if (start in written) refused(written.replace(start, "$start\"later\":1,"), ::decodeEdit)
+            }
+        }
+        val named = encodeEdit(SyncEdit.PutCategory("category", order = 3))
+        refused(named.replace("\"order\"", "\"ordr\""), ::decodeEdit)
     }
 
     @Test fun aStampReadsBackAsItWasWritten() {
