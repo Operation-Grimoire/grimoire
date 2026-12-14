@@ -36,7 +36,7 @@ class MemorySyncStore : SyncStore {
         override suspend fun state() = state
         override suspend fun saveState(state: SyncState) { this@MemorySyncStore.state = state }
 
-        override suspend fun enqueue(edit: SyncEdit, hlc: Hlc, notBefore: Long): QueuedEdit =
+        override suspend fun enqueue(edit: SyncEdit, hlc: Hlc, notBefore: Hlc?): QueuedEdit =
             QueuedEdit(++position, edit, hlc, notBefore).also { outbox[it.position] = it }
 
         override suspend fun queued(after: Long, limit: Int) = outbox.tailMap(after, false).values.take(limit)

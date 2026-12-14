@@ -2,8 +2,8 @@
 
 Sync keeps a signed-in person's library, categories and chapter read state the same
 on every device. This page covers the shared engine in `reading-core`. Nothing in
-the apps calls it yet: the storage adapters, the service client and sign-in are
-separate slices of #442.
+the apps calls it yet. The storage adapter (#504), the service client (#505) and
+sign-in are later slices of #442.
 
 ## Parts
 
@@ -37,13 +37,18 @@ flowchart LR
   them. If the answer is lost, the same token and edits go again and the service
   returns its first answer.
 - **No pull runs while a push is unanswered,** so a repeated answer is never older
-  than what the device holds.
+  than the service state the device has stored. An edit queued since is not in that
+  answer: the record shows the service's value until that edit is sent, later in
+  the same sync.
 - **A new stamp is above every change the device has seen,** even when its clock is
   behind another device's.
 - **A stamp from a wrong clock is replaced.** The service refuses a stamp more than
   two minutes ahead of its own time. The engine then gives each such edit a new
-  stamp, in queue order, one step above the later of two values: the latest service
-  time the device knew when it queued the edit, and the stamp of the edit before it.
+  stamp, in queue order, one step above the later of two values: the stamp of the
+  edit before it, and a bound saved when the edit was queued. The bound is the newer
+  of the latest service time the device knew and the newest change it had seen, so
+  the edit stays above every change it was made on top of. If the service still
+  refuses the stamp after two tries, the edit is set aside.
 - **One library choice per novel in a push.** The service compares the revision a
   choice was based on, so that a removal beats an add made without seeing it. A
   later choice for the same novel is sent after the earlier one was answered, based
@@ -53,7 +58,10 @@ flowchart LR
   record the pull did not return. "Full pull under way" is saved with the cursor, so
   a restart continues it.
 - **A refused edit is set aside.** It stays queued, does not block later edits, and
-  is sent again only after `SyncEngine.retryRejected`.
+  is sent again only after `SyncEngine.retryRejected`. When the service cannot read
+  a whole push, each of its edits goes alone, so only the unreadable one is set
+  aside. A refused library choice is dropped once a later choice for the same novel
+  is answered.
 
 ## Not here yet
 

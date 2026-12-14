@@ -36,8 +36,9 @@ class SyncAccountException(message: String) : IllegalStateException(message)
  *   with them. If the answer is lost, the same token and edits go again and the
  *   service returns its first answer, so nothing is applied twice.
  * - **No pull runs while a push is unanswered.** A repeated answer can be old. It
- *   is still at least as new as anything stored here, because only a pull brings
- *   newer state and the pull that follows corrects what is left.
+ *   is still at least as new as the service state stored here, because only a pull
+ *   brings newer state, and the pull that follows corrects what is left. An edit
+ *   queued since is not in the answer; it is sent next, in the same [sync].
  * - **Storage decides nothing.** [SyncStore] reads and writes inside transactions
  *   this class composes.
  *
@@ -82,6 +83,7 @@ class SyncEngine(
 
     /** Lets edits the service refused be sent again. Returns how many. */
     suspend fun retryRejected(): Int = store.transaction {
+        owned(state() ?: return@transaction 0)
         var count = 0
         scan { entry ->
             if (entry.rejection != null) {
@@ -94,8 +96,12 @@ class SyncEngine(
 
     private suspend fun SyncTransaction.open(): SyncState {
         val current = state() ?: return SyncState(account, SyncIds.newDeviceId(random)).also { saveState(it) }
-        if (current.account != account) throw SyncAccountException("The sync state on this device belongs to another account")
-        return current
+        return owned(current)
+    }
+
+    private fun owned(state: SyncState): SyncState {
+        if (state.account != account) throw SyncAccountException("The sync state on this device belongs to another account")
+        return state
     }
 
     /** Registers on the first call, and again if the service has forgotten the device. */
@@ -117,18 +123,37 @@ class SyncEngine(
         var report = start
         var restamps = 0
         var retokened = false
+        var alone = 0
+        var unreadable = 0
         while (true) {
-            val batch = store.transaction { nextBatch() }
+            val batch = store.transaction { nextBatch(if (alone > 0) 1 else MAX_BATCH) }
             if (batch.isEmpty()) return report
+            if (alone > 0) alone--
             val token = checkNotNull(batch.first().batch)
             val response = try {
                 call(deviceId) { remote.push(deviceId, token, batch.map { StampedEdit(it.edit, it.hlc) }) }
             } catch (failure: SyncRemoteException) {
-                // The edits no longer read as they did under this token. They are
-                // "set this value" edits, so they are safe to send as a new push.
-                if (failure.failure != RemoteFailure.TOKEN_MISMATCH || retokened) throw failure
-                retokened = true
-                store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                when {
+                    // The edits no longer read as they did under this token. They are
+                    // "set this value" edits, so they are safe to send as a new push.
+                    failure.failure == RemoteFailure.TOKEN_MISMATCH && !retokened -> {
+                        retokened = true
+                        store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                    }
+                    // The service could not read the push, so one edit in it is at
+                    // fault. Each goes alone, so only that one is set aside and the
+                    // queue is not held up for good.
+                    failure.failure == RemoteFailure.INVALID && batch.size > 1 -> {
+                        alone = batch.size
+                        store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                    }
+                    // If edit after edit cannot be read, the fault is not in the edits.
+                    failure.failure == RemoteFailure.INVALID && unreadable++ < MAX_BATCH -> {
+                        store.transaction { replace(batch.single().copy(batch = null, rejection = Rejection.INVALID)) }
+                        report = report.copy(pushed = report.pushed + 1, rejected = report.rejected + 1)
+                    }
+                    else -> throw failure
+                }
                 continue
             }
             if (response.results.size != batch.size) {
@@ -145,7 +170,7 @@ class SyncEngine(
      * edits, with a token saved on each. A push holds one membership choice per
      * novel, so each later choice is sent knowing how the one before it went.
      */
-    private suspend fun SyncTransaction.nextBatch(): List<QueuedEdit> {
+    private suspend fun SyncTransaction.nextBatch(limit: Int): List<QueuedEdit> {
         val head = sendable(MAX_BATCH)
         val waiting = head.firstOrNull()?.batch
         if (waiting != null) return head.takeWhile { it.batch == waiting }
@@ -154,7 +179,7 @@ class SyncEngine(
         val batch = ArrayList<QueuedEdit>()
         for (entry in head) {
             val edit = entry.edit
-            if (entry.batch != null) break
+            if (entry.batch != null || batch.size == limit) break
             if (edit is SyncEdit.PutNovel && edit.membership != null && !members.add(edit.novelId)) break
             batch += entry.copy(batch = token).also { replace(it) }
         }
@@ -176,7 +201,7 @@ class SyncEngine(
                     floor = Hlc.newest(floor, result.record.hlc)
                     accepted = Hlc.newest(accepted, entry.hlc)
                     keep(result.record, current.generation)
-                    if (result.outcome != EditResult.Outcome.SUPERSEDED) rebase(entry, result.record)
+                    answered(entry, result)
                     done += entry.position
                 }
                 is EditResult.Rejected ->
@@ -207,18 +232,32 @@ class SyncEngine(
     }
 
     /**
-     * A membership choice still queued for the same novel was made after [sent], so
-     * the device had seen [sent] when it made it. Its base moves to the revision the
-     * service gave [sent]; without this the service would read it as made before.
+     * The service answered the membership choice in [sent]. Other choices queued for
+     * the same novel are brought in line with it:
+     * - A choice the service refused earlier is out of date, and is dropped. Sent
+     *   again later, an old removal could undo the newer choice.
+     * - A choice made after [sent] was made by a device that had seen [sent]. Its
+     *   base moves to the revision the service gave [sent]; without this the
+     *   service would read it as made before. Not when [sent] lost to a state this
+     *   device had not seen: the later choice had not seen that state either, and
+     *   must be judged the same way.
      */
-    private suspend fun SyncTransaction.rebase(sent: QueuedEdit, record: SyncRecord) {
+    private suspend fun SyncTransaction.answered(sent: QueuedEdit, result: EditResult.Accepted) {
         val edit = sent.edit
+        val record = result.record
         if (edit !is SyncEdit.PutNovel || edit.membership == null || record !is SyncRecord.Novel) return
-        for (later in queuedFor(edit.target, sent.position)) {
-            val next = later.edit as? SyncEdit.PutNovel ?: continue
-            val membership = next.membership ?: continue
-            if (membership.baseRevision < record.membershipRevision) {
-                replace(later.copy(edit = next.copy(membership = membership.copy(baseRevision = record.membershipRevision))))
+        for (other in queuedFor(edit.target, 0)) {
+            val queued = other.edit as? SyncEdit.PutNovel ?: continue
+            val membership = queued.membership ?: continue
+            if (other.position < sent.position) {
+                if (other.rejection == null) continue
+                val rest = queued.copy(membership = null)
+                if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(other.position))
+                else replace(other.copy(edit = rest))
+            } else if (other.position > sent.position && result.outcome != EditResult.Outcome.SUPERSEDED &&
+                membership.baseRevision < record.membershipRevision
+            ) {
+                replace(other.copy(edit = queued.copy(membership = membership.copy(baseRevision = record.membershipRevision))))
             }
         }
     }
@@ -230,6 +269,10 @@ class SyncEngine(
      * and the stamp of the edit before it. That keeps the device's own edits in
      * order and within the service's limit, and never dates an edit later than the
      * device can prove. A re-stamped edit is sent as a new push.
+     *
+     * "The edit before it" is the newest of this device's stamps the service took
+     * when that edit has left the queue. For an edit set aside earlier, that can be
+     * an edit made after it, so a retried old edit may end the newer of the two.
      */
     private suspend fun SyncTransaction.restamp(state: SyncState, serverTime: Long): SyncState {
         val limit = serverTime + Hlc.MAX_AHEAD_MILLIS
@@ -241,9 +284,8 @@ class SyncEngine(
                 last = entry.hlc
                 return@scan
             }
-            val bound = if (entry.notBefore > 0) Hlc(entry.notBefore, 0, "") else null
             // With no bound at all, the device had never heard from the service: now is the best it can say.
-            val stamp = (Hlc.newest(previous, bound) ?: Hlc(serverTime, 0, "")).after(state.deviceId)
+            val stamp = (Hlc.newest(previous, entry.notBefore) ?: Hlc(serverTime, 0, "")).after(state.deviceId)
             val edit = entry.edit
             val dated = if (edit is SyncEdit.PutChapterState && edit.firstReadAt != null && edit.firstReadAt > stamp.wallMillis) {
                 edit.copy(firstReadAt = stamp.wallMillis)

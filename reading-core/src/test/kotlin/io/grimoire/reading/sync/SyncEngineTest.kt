@@ -213,9 +213,14 @@ class SyncEngineTest {
         // Both now see the novel out of the library at revision 2. Each changes it offline.
         a.queue(a.membership(1, true)); a.sync()
         a.queue(a.membership(1, false)); a.sync()
+        // b adds it twice. The first add loses, and so must the second: it had not
+        // seen the removal either.
         b.queue(b.membership(1, true))
-        assertEquals(SyncReport(pushed = 1, pulled = 1), b.sync())
+        b.queue(b.membership(1, true))
+        val before = service.pushes.size
+        assertEquals(SyncReport(pushed = 2, pulled = 1), b.sync())
 
+        assertEquals(listOf(1, 1), service.pushes.drop(before).map { it.edits.size })
         assertFalse(inLibrary(1))
         assertEquals(service.live(), b.store.records)
         a.sync()
@@ -257,7 +262,10 @@ class SyncEngineTest {
         val a = Device()
         a.queue(a.membership(1, true))
         val other = Device(a.store, account = "someone-else")
-        for (attempt in listOf<suspend () -> Any>({ other.sync() }, { other.queue(other.membership(2, true)) })) {
+        val attempts = listOf<suspend () -> Any>(
+            { other.sync() }, { other.queue(other.membership(2, true)) }, { other.engine.retryRejected() },
+        )
+        for (attempt in attempts) {
             try { attempt(); fail("Another account used this state") } catch (_: SyncAccountException) { }
         }
         assertEquals(0, service.registrations)
@@ -290,7 +298,7 @@ class SyncEngineTest {
     @Test fun aRecordOfAKindNotKeptStillCounts() = runBlocking {
         val a = Device()
         val stamp = Hlc(START + 90_000, 4, "dev_other")
-        service.insert { SyncRecord.Other(RecordRef(RecordKind.RESUME, novel(1).id), it, stamp) }
+        service.insertOther(RecordRef(RecordKind.RESUME, novel(1).id), stamp)
         assertEquals(SyncReport(pulled = 1, fullResync = true), a.sync())
         assertTrue(a.store.records.isEmpty())
         assertEquals(stamp, a.state.floor)
@@ -312,7 +320,113 @@ class SyncEngineTest {
         assertEquals(service.live(), a.store.records)
     }
 
+    @Test fun aReplacedStampStaysAboveAChangeTheDeviceHadSeen() = runBlocking {
+        val a = Device()
+        val b = Device()
+        // Four edits in one millisecond: the last carries counter 3.
+        repeat(3) { b.queue(chapter(1, it + 2, true)) }
+        val read = b.queue(chapter(1, 1, true))
+        assertEquals(3, read.hlc.counter)
+        b.sync(); a.sync()
+
+        // a marks the chapter unread after seeing b's edit, with a clock an hour ahead.
+        a.clock.now += HOUR
+        val unread = chapter(1, 1, false)
+        a.queue(unread)
+        assertEquals(SyncReport(pushed = 1, pulled = 1), a.sync())
+
+        val sent = service.pushes.last().edits.single()
+        assertEquals(read.hlc.after(a.state.deviceId), sent.hlc)
+        assertFalse((service.record(unread.target) as SyncRecord.ChapterState).read)
+    }
+
+    @Test fun aStampTheServiceKeepsRefusingIsSetAside() = runBlocking {
+        val a = Device()
+        a.sync()
+        a.clock.now += HOUR
+        a.queue(chapter(1, 1, true))
+        // The service's clock falls back before every push, so each new stamp is ahead again.
+        service.beforePush = { server.now -= HOUR }
+
+        assertEquals(SyncReport(pushed = 1, rejected = 1), a.sync())
+        assertEquals(3, service.pushes.size)
+        val kept = a.store.outbox.values.single()
+        assertEquals(Rejection.CLOCK_AHEAD, kept.rejection)
+        assertNull(kept.batch)
+    }
+
+    @Test fun editsThatNoLongerMatchTheirTokenGoAsANewPush() = runBlocking {
+        val a = Device()
+        a.queue(a.membership(1, true))
+        service.failPushes += RemoteFailure.TOKEN_MISMATCH
+        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true), a.sync())
+        assertEquals(2, service.pushes.size)
+        assertNotEquals(service.pushes[0].token, service.pushes[1].token)
+        assertEquals(service.pushes[0].edits, service.pushes[1].edits)
+        assertTrue(a.store.outbox.isEmpty())
+
+        // Refused again under the new token: the sync fails and the edit stays queued.
+        a.queue(a.membership(2, true))
+        service.failPushes += listOf(RemoteFailure.TOKEN_MISMATCH, RemoteFailure.TOKEN_MISMATCH)
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.TOKEN_MISMATCH, failure.failure) }
+        assertEquals(4, service.pushes.size)
+        assertEquals(1, a.store.outbox.size)
+    }
+
+    @Test fun anEditTheServiceCannotReadIsFoundAndSetAside() = runBlocking {
+        val a = Device()
+        repeat(5) { a.queue(chapter(1, it, true)) }
+        val bad = chapter(1, 2, true)
+        service.unreadable = { it == bad }
+
+        assertEquals(SyncReport(pushed = 5, pulled = 4, rejected = 1, fullResync = true), a.sync())
+        // The push of five is refused whole, then each edit goes alone.
+        assertEquals(listOf(5, 1, 1, 1, 1, 1), service.pushes.map { it.edits.size })
+        val kept = a.store.outbox.values.single()
+        assertEquals(bad, kept.edit)
+        assertEquals(Rejection.INVALID, kept.rejection)
+        assertEquals(4, a.store.records.size)
+    }
+
+    @Test fun aServiceThatReadsNoEditStopsTheSync() = runBlocking {
+        val a = Device()
+        repeat(60) { a.queue(chapter(1, it, true)) }
+        service.unreadable = { true }
+        try { a.sync(); fail("The failure was hidden") }
+        catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.INVALID, failure.failure) }
+        // Nothing is lost: every edit is still queued.
+        assertEquals(60, a.store.outbox.size)
+    }
+
+    @Test fun anAnsweredChoiceRetiresAnEarlierRefusedOne() = runBlocking {
+        val a = Device()
+        val removal = a.membership(1, false)
+        service.unreadable = { it == removal }
+        a.queue(removal)
+        a.queue(SyncEdit.PutNovel(novel(2).id, SOURCE, "/n/2", Membership(false, 0)))
+        service.unreadable = { it is SyncEdit.PutNovel && it.membership?.inLibrary == false }
+        a.sync()
+        assertEquals(2, a.store.outbox.values.count { it.rejection == Rejection.INVALID })
+
+        // The user adds both novels after the refused removals.
+        service.unreadable = { false }
+        a.queue(a.membership(1, true))
+        a.queue(a.membership(2, true))
+        a.sync()
+        // The old choices are dropped. What else the first edit carried is kept.
+        val kept = a.store.outbox.values.single().edit as SyncEdit.PutNovel
+        assertEquals(removal.copy(membership = null), kept)
+
+        assertEquals(1, a.engine.retryRejected())
+        a.sync()
+        assertTrue(inLibrary(1))
+        assertTrue(inLibrary(2))
+        assertTrue(a.store.outbox.isEmpty())
+    }
+
     private companion object {
+        const val HOUR = 60 * 60 * 1000L
         const val SOURCE = 17L
         const val START = 1_800_000_000_000L
     }

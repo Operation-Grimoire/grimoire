@@ -49,11 +49,13 @@ data class QueuedEdit(
     val hlc: Hlc,
 
     /**
-     * A time the edit was certainly not made before: the latest service time the
-     * device knew when it queued the edit. Used to re-stamp an edit made with a
-     * wrong clock. 0 when the device had not yet heard from the service.
+     * A stamp the edit was certainly made after: the newer of the latest service
+     * time the device knew and the newest change it had seen, when it queued the
+     * edit. Used to re-stamp an edit made with a wrong clock, so the edit stays
+     * above every change it was made on top of. Null when the device had not yet
+     * heard from the service.
      */
-    val notBefore: Long,
+    val notBefore: Hlc?,
 
     /** The client token of the push this edit was sent in, until the outcome is known. */
     val batch: String? = null,
@@ -78,7 +80,7 @@ interface SyncTransaction {
     suspend fun saveState(state: SyncState)
 
     /** Appends an edit after every edit already queued, at a position above 0. */
-    suspend fun enqueue(edit: SyncEdit, hlc: Hlc, notBefore: Long): QueuedEdit
+    suspend fun enqueue(edit: SyncEdit, hlc: Hlc, notBefore: Hlc?): QueuedEdit
 
     /** Queued edits after [after], by position. */
     suspend fun queued(after: Long, limit: Int): List<QueuedEdit>
@@ -121,5 +123,5 @@ suspend fun SyncTransaction.queue(edit: SyncEdit, wallNow: Long): QueuedEdit? {
     val state = state() ?: return null
     val stamp = Hlc.stamp(state.time(wallNow), state.deviceId, state.floor, state.lastQueued)
     saveState(state.copy(lastQueued = stamp))
-    return enqueue(edit, stamp, maxOf(state.serverTime ?: 0, state.floor?.wallMillis ?: 0))
+    return enqueue(edit, stamp, Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor))
 }

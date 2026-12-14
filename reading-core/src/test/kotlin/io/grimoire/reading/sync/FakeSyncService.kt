@@ -29,6 +29,13 @@ class FakeSyncService(private val clock: () -> Long) {
     /** The pull with this number, counting from 1, fails. */
     var failPull: Int? = null
     var beforePull: (suspend () -> Unit)? = null
+    var beforePush: (() -> Unit)? = null
+
+    /** Each coming push fails with the next of these, before anything is applied. */
+    val failPushes = ArrayDeque<RemoteFailure>()
+
+    /** A push holding an edit this accepts is refused whole, as one the service cannot read. */
+    var unreadable: (SyncEdit) -> Boolean = { false }
 
     fun record(ref: RecordRef): SyncRecord? = records[ref]
 
@@ -44,10 +51,9 @@ class FakeSyncService(private val clock: () -> Long) {
         pruneFloor = maxOf(pruneFloor, gone.maxOfOrNull { it.seq } ?: 0)
     }
 
-    /** Adds a record as another client would have. */
-    fun insert(make: (Long) -> SyncRecord) {
-        val record = make(++seq)
-        records[record.ref] = record
+    /** Adds a record of a kind the engine does not keep, as a newer client would have. */
+    fun insertOther(ref: RecordRef, hlc: Hlc) {
+        records[ref] = SyncRecord.Other(ref, ++seq, hlc)
     }
 
     val remote = object : SyncRemote {
@@ -57,8 +63,11 @@ class FakeSyncService(private val clock: () -> Long) {
         }
 
         override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+            beforePush?.invoke()
             pushes += Push(clientToken, edits)
+            failPushes.removeFirstOrNull()?.let { throw SyncRemoteException(it) }
             if (deviceId !in devices) throw SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
+            if (edits.any { unreadable(it.edit) }) throw SyncRemoteException(RemoteFailure.INVALID)
             val receipt = receipts[clientToken]
             if (receipt != null && receipt.first != edits) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
             val now = clock()

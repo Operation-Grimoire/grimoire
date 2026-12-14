@@ -17,7 +17,11 @@ data class NovelSnapshot(
 data class NovelOverrides(val title: String? = null, val author: String? = null)
 
 /** [fraction] is 0 at the start of the chapter and 1 at the end. */
-data class ChapterProgress(val fraction: Double, val anchor: String? = null)
+data class ChapterProgress(val fraction: Double, val anchor: String? = null) {
+    init {
+        require(fraction in 0.0..1.0) { "Progress is a fraction from 0 to 1" }
+    }
+}
 
 /**
  * A record as the service holds it. The service merges every edit and returns the
@@ -112,8 +116,13 @@ sealed interface SyncEdit {
         val snapshot: NovelSnapshot? = null,
         val overrides: NovelOverrides? = null,
         val category: Choice<String>? = null,
+        /** 1 to 10. */
         val rating: Choice<Int>? = null,
     ) : SyncEdit {
+        init {
+            require(rating !is Choice.Set || rating.value in 1..10) { "A rating is from 1 to 10" }
+        }
+
         override val target get() = RecordRef(RecordKind.NOVEL, novelId)
     }
 
@@ -124,6 +133,10 @@ sealed interface SyncEdit {
         val order: Int? = null,
         val hidden: Boolean? = null,
     ) : SyncEdit {
+        init {
+            require(order == null || order in 0..10_000) { "A category's order is from 0 to 10000" }
+        }
+
         override val target get() = RecordRef(RecordKind.CATEGORY, categoryId)
     }
 
@@ -155,6 +168,9 @@ enum class Rejection {
     CATEGORY_NAME_REQUIRED,
     RECORD_TOO_LARGE,
     QUOTA_EXCEEDED,
+
+    /** The service could not read the edit at all. */
+    INVALID,
 
     /** A reason this version does not know. */
     OTHER,
