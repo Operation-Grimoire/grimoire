@@ -2,16 +2,25 @@ package io.grimoire.reading.sync
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.SortedMap
 import java.util.TreeMap
 
-/** A [SyncStore] in memory. A failed transaction leaves it as it was. */
-class MemorySyncStore : SyncStore {
-    private val lock = Mutex()
-    var state: SyncState? = null
-    var outbox = TreeMap<Long, QueuedEdit>()
+/** A store a test can look into. */
+interface TestSyncStore : SyncStore {
+    val state: SyncState?
+    val outbox: SortedMap<Long, QueuedEdit>
 
     /** Records the service has confirmed. */
-    var records = HashMap<RecordRef, SyncRecord>()
+    val records: Map<RecordRef, SyncRecord>
+}
+
+/** A [SyncStore] in memory. A failed transaction leaves it as it was. */
+class MemorySyncStore : TestSyncStore {
+    private val lock = Mutex()
+    override var state: SyncState? = null
+    override var outbox = TreeMap<Long, QueuedEdit>()
+
+    override var records = HashMap<RecordRef, SyncRecord>()
     private var generations = HashMap<RecordRef, Long>()
     private var position = 0L
 

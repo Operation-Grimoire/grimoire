@@ -1,0 +1,184 @@
+package io.grimoire.reading.sync
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** What the engine's own tests do not reach in [SqlSyncStore]. */
+class SqlSyncStoreTest {
+    private val store = SqliteSyncStore()
+    private val device = "device"
+    private val novel = SyncIds.novelId(7, "/n/1")
+    private val stamp = Hlc(1_700_000_000_000, 2, device)
+
+    private fun category(n: Int) = SyncEdit.PutCategory("category$n", "Category $n")
+
+    @Test fun everyFieldOfTheStateIsKept() = runBlocking {
+        assertNull(store.state)
+        val first = SyncState("owner", device)
+        val full = SyncState(
+            "owner", device, cursor = "c1.1.9", fullResync = false, generation = 4, floor = stamp, lastQueued = stamp.after(device),
+            accepted = Hlc(5, 0, ""), serverTime = 1_700_000_000_500, wallAtServerTime = 1_600_000_000_000,
+        )
+        for (state in listOf(first, full, first)) {
+            store.transaction { saveState(state) }
+            assertEquals(state, store.state)
+        }
+    }
+
+    @Test fun aFailedTransactionKeepsNothing() = runBlocking {
+        store.transaction { saveState(SyncState("owner", device)); enqueue(category(1), stamp, null) }
+        try {
+            store.transaction {
+                saveState(SyncState("other", device))
+                enqueue(category(2), stamp, null)
+                dequeue(listOf(1))
+                put(SyncRecord.Category("category1", "Category 1", 0, false, 1, stamp), 1)
+                throw IllegalStateException("stop")
+            }
+            fail("The failure was hidden")
+        } catch (expected: IllegalStateException) {
+        }
+        assertEquals("owner", store.state?.account)
+        assertEquals(listOf(category(1)), store.outbox.values.map { it.edit })
+        assertTrue(store.records.isEmpty())
+    }
+
+    @Test fun aPositionIsNeverUsedTwice() = runBlocking {
+        val positions = store.transaction {
+            val first = enqueue(category(1), stamp, null)
+            val second = enqueue(category(2), stamp, stamp)
+            dequeue(listOf(first.position, second.position))
+            listOf(first.position, second.position, enqueue(category(3), stamp, null).position)
+        }
+        assertEquals(listOf(1L, 2L, 3L), positions)
+    }
+
+    @Test fun aQueuedEditIsReadAsItWasReplaced() = runBlocking {
+        val changed = store.transaction {
+            val queued = enqueue(category(1), stamp, null)
+            assertEquals(QueuedEdit(queued.position, category(1), stamp, null), queued)
+            queued.copy(
+                edit = SyncEdit.DeleteCategory("other"), hlc = stamp.after(device), notBefore = Hlc(9, 0, ""),
+                batch = "token", rejection = Rejection.QUOTA_EXCEEDED,
+            ).also { replace(it) }
+        }
+        store.transaction {
+            assertEquals(listOf(changed), queued(0, 10))
+            assertTrue(sendable(10).isEmpty())
+            // It moved to the record of its new edit.
+            assertEquals(listOf(changed), queuedFor(RecordRef(RecordKind.CATEGORY, "other"), 0))
+            assertTrue(queuedFor(category(1).target, 0).isEmpty())
+        }
+    }
+
+    @Test fun replacingAnEditThatIsGoneFails() = runBlocking {
+        try {
+            store.transaction { replace(QueuedEdit(5, category(1), stamp, null)) }
+            fail("Nothing was replaced")
+        } catch (expected: IllegalStateException) {
+        }
+    }
+
+    @Test fun theQueueIsReadInOrderAndInParts() = runBlocking {
+        store.transaction {
+            repeat(5) { enqueue(category(it % 2), stamp, null) }
+            replace(queued(1, 1).single().copy(rejection = Rejection.INVALID))
+            assertEquals(listOf(3L, 4L), queued(2, 2).map { it.position })
+            assertEquals(listOf(1L, 3L, 4L), sendable(3).map { it.position })
+            assertEquals(listOf(3L, 5L), queuedFor(category(0).target, 1).map { it.position })
+        }
+    }
+
+    @Test fun editsForARecordAreFoundByKindAndId() = runBlocking {
+        store.transaction {
+            val category = enqueue(SyncEdit.PutCategory("same", "Category"), stamp, null)
+            val chapter = enqueue(SyncEdit.PutChapterState("same", novel, "/c/1"), stamp, null)
+            assertEquals(listOf(category), queuedFor(RecordRef(RecordKind.CATEGORY, "same"), 0))
+            assertEquals(listOf(chapter), queuedFor(RecordRef(RecordKind.CHAPTER_STATE, "same"), 0))
+            assertTrue(queuedFor(RecordRef(RecordKind.NOVEL, "same"), 0).isEmpty())
+        }
+    }
+
+    @Test fun moreEditsLeaveTheQueueThanOneStatementTakes() = runBlocking {
+        store.transaction {
+            val positions = List(1_200) { enqueue(category(it), stamp, null).position }
+            dequeue(positions.drop(1))
+            assertEquals(listOf(1L), queued(0, 10).map { it.position })
+        }
+    }
+
+    @Test fun aReasonThisVersionDoesNotKnowReadsAsOther() = runBlocking {
+        store.transaction { enqueue(category(1), stamp, null) }
+        store.database.transaction { it.execute("UPDATE sync_outbox SET rejection = 'FROM_A_NEWER_VERSION'") }
+        assertEquals(Rejection.OTHER, store.outbox.values.single().rejection)
+    }
+
+    @Test fun everyFieldOfARecordIsKept() = runBlocking {
+        val bare = listOf(
+            SyncRecord.Novel(novel, 7, "/n/1", inLibrary = false, membershipRevision = 0, seq = 1, hlc = stamp),
+            SyncRecord.Category("category", "", 0, hidden = false, seq = 2, hlc = stamp),
+            SyncRecord.ChapterState("chapter", novel, "/c/1", read = false, seq = 3, hlc = stamp),
+        )
+        val full = listOf(
+            SyncRecord.Novel(
+                novel, 7, "/n/1", inLibrary = true, membershipRevision = 5, NovelSnapshot("Title", "Author", "https://cover", "Source"),
+                NovelOverrides(null, "Me"), "category", 10, seq = 4, hlc = stamp.after(device),
+            ),
+            SyncRecord.Category("category", "Fantasy", 10_000, hidden = true, seq = 5, hlc = stamp),
+            SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, 1_600_000_000_000, ChapterProgress(0.25, "p2"), 6, stamp),
+        )
+        // An empty group of overrides is not the same as none, and a snapshot may hold only a title.
+        val between = listOf(
+            SyncRecord.Novel(novel, 7, "/n/1", true, 6, NovelSnapshot("Title"), NovelOverrides(), seq = 7, hlc = stamp),
+            SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, progress = ChapterProgress(1.0), seq = 8, hlc = stamp),
+        )
+        for (records in listOf(bare, full, between, bare)) {
+            store.transaction { records.forEach { put(it, 1) } }
+            assertEquals(records.associateBy { it.ref }, store.records.filterKeys { key -> records.any { it.ref == key } })
+        }
+        assertEquals(3, store.records.size)
+    }
+
+    @Test fun recordsLeaveOneByOneOrByGeneration() = runBlocking {
+        val records = List(3) { SyncRecord.Category("category$it", "Category $it", it, false, it + 1L, stamp) } +
+            SyncRecord.Novel(novel, 7, "/n/1", true, 1, seq = 9, hlc = stamp) +
+            SyncRecord.ChapterState("chapter", novel, "/c/1", true, seq = 10, hlc = stamp)
+        store.transaction {
+            records.forEachIndexed { at, record -> put(record, generation = at + 1L) }
+            remove(records[0].ref)
+            // Absent, or of a kind not kept: nothing to do.
+            remove(records[0].ref)
+            remove(RecordRef(RecordKind.RESUME, "resume"))
+            remove(RecordRef(RecordKind.SOURCE, "source"))
+        }
+        assertEquals(records.drop(1).associateBy { it.ref }, store.records)
+
+        // Stored again, a record moves to the new generation. The others, of every kind, go.
+        store.transaction {
+            put(records[1], 6)
+            removeOlderThan(6)
+        }
+        assertEquals(mapOf(records[1].ref to records[1]), store.records)
+    }
+
+    @Test fun whatIsNotARecordToStoreIsRefused() = runBlocking {
+        for (record in listOf(SyncRecord.Deleted(RecordRef(RecordKind.NOVEL, novel), 1, stamp), SyncRecord.Other(RecordRef(RecordKind.RESUME, "r"), 1, stamp))) {
+            try {
+                store.transaction { put(record, 1) }
+                fail("Stored ${record.ref}")
+            } catch (expected: IllegalArgumentException) {
+            }
+        }
+    }
+
+    @Test fun creatingTheTablesAgainChangesNothing() = runBlocking {
+        store.transaction { saveState(SyncState("owner", device)); enqueue(category(1), stamp, null) }
+        store.database.transaction { sql -> SyncSchema.statements.forEach { sql.execute(it) } }
+        assertEquals("owner", store.state?.account)
+        assertEquals(1, store.outbox.size)
+    }
+}

@@ -1,16 +1,16 @@
 # Account sync
 
 Sync keeps a signed-in person's library, categories and chapter read state the same
-on every device. This page covers the shared engine in `reading-core`. Nothing in
-the apps calls it yet. The storage adapter (#504), the service client (#505) and
-sign-in are later slices of #442.
+on every device. This page covers the shared engine in `reading-core` and its SQL
+store. Nothing in the apps calls them yet. Wiring the store into the app databases
+(#504), the service client (#505) and sign-in are later slices of #442.
 
 ## Parts
 
 ```mermaid
 flowchart LR
     App[Local change] --> Queue[SyncTransaction.queue]
-    Queue --> Store[(SyncStore: Room or JDBC)]
+    Queue --> Store[(SyncStore: SQLite)]
     Engine[SyncEngine.sync] --> Store
     Engine --> Remote[SyncRemote]
     Remote --> Service[Sync service]
@@ -21,7 +21,8 @@ flowchart LR
 | `SyncIds` | Novel and chapter ids derived from the source id and URLs, so two devices that add the same novel offline arrive at one record. The service derives them again and refuses a mismatch. Category and device ids are random. |
 | `Hlc` | The stamp on every edit. The newest stamp wins: time, then counter, then device id. |
 | `SyncEdit`, `SyncRecord` | An edit is "set this value". A record is what the service holds after it merged every edit. |
-| `SyncStore` | Platform storage. It reads and writes inside transactions the engine composes, and decides nothing. |
+| `SyncStore` | Storage. It reads and writes inside transactions the engine composes, and decides nothing. |
+| `SqlSyncStore` | The `SyncStore` both apps use, in the SQLite tables of `SyncSchema`. A platform gives it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
 | `SyncRemote` | The service: register, push, pull. It retries nothing. |
 | `SyncEngine` | The queue, the cursor and the push/pull loop. |
 
@@ -72,9 +73,28 @@ flowchart LR
   answer goes whole, as it was first sent. If the service refuses that push too,
   its edits go one at a time as well.
 
+## Storage
+
+`SqlSyncStore` keeps sync in tables of its own and does not touch the app's tables.
+
+| Table | Holds |
+| --- | --- |
+| `sync_state` | One row: account, device id, cursor, "full pull under way", generation, and the stamps and times new edits are stamped from. |
+| `sync_outbox` | The queue. One row for each edit: its position, record, stamp, the token of its push, and the reason if the service refused it. A position is never used twice. |
+| `sync_novels`, `sync_categories`, `sync_chapter_states` | Each record as the service returned it, with the generation it was confirmed under. |
+
+A queued edit and a stamp are stored as text. The text of an edit carries a format
+number, and a version that does not know the number refuses to read it. The SQL
+stays within SQLite 3.18, the oldest version the Android app runs on.
+
+A platform runs `SyncSchema.statements` in the migration that adds sync, and when it
+creates a new database. The statements create what is missing and change nothing
+that exists.
+
 ## Not here yet
 
-- The Room and JDBC adapters and their schema migration.
+- Wiring `SqlSyncStore` into the Android and desktop databases: the migration, and
+  keeping the app's own tables in step with the stored records (#504).
 - The `SyncRemote` over the generated service client.
 - A way past 40 unreadable edits in a row. The search above stops there, so that
   a service that reads nothing costs a device about 40 requests a sync and not
