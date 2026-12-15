@@ -299,7 +299,7 @@ class SyncServiceTest {
 
     @Test fun unreadableEditsDoNotStopASyncHoweverManyThereAre() = runBlocking {
         val a = Device()
-        // Each in its own way: no name, a title too long, an empty author, a rating that is none, an id that is none.
+        // Each in its own way: no name, a title too long, an empty author, a chapter id that is none, a category id that is none.
         repeat(45) {
             a.queue(
                 when (it % 5) {

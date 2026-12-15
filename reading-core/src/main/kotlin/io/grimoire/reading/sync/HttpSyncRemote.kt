@@ -122,7 +122,8 @@ class HttpSyncRemote(
         }
         val said = error?.text("message") ?: "No message"
         // The service names each field it refused by its path: "mutations/3/putNovel/snapshot/author".
-        val unreadable = if (type != "ValidationException") emptyList() else {
+        // Only a request it found invalid names edits.
+        val unreadable = if (type != "ValidationException" || failure != RemoteFailure.INVALID) emptyList() else {
             (error["fieldList"] as? JsonArray).orEmpty()
                 .mapNotNull { field -> (field as? JsonObject)?.text("name")?.let(EDIT_FIELD::matchEntire) }
                 .mapNotNull { it.groupValues[1].toIntOrNull() }

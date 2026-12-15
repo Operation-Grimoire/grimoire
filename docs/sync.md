@@ -77,16 +77,19 @@ flowchart LR
 - **An edit the service names as unreadable is set aside at once.** The service
   refuses the whole push and says which of its edits are at fault. Those are set
   aside, and the rest go again as a new push.
-- **A push the service cannot read, with no edit named, is taken apart.** Its edits
-  go one at a time, and after them the pushes that follow, until the service reads
-  one or names an edit. That shows the service can read, so the edits it refused
-  alone are at fault and are set aside. If the queue runs out or 40 edits have
-  gone alone, and the service has read none, nothing shows the fault is in the
-  edits: none is set aside, the pull still runs, and the sync fails. What the
-  service answers during the search is stored as always. Only setting edits aside
-  waits for the search to end. A push that follows is one edit, with one
-  exception: a push still waiting for its answer goes whole, as it was first sent.
-  If the service refuses that push too, its edits go one at a time as well.
+- **A push the service cannot read, with no edit named, is taken apart.** Each of
+  its edits goes alone. If the service reads none of them, the edits that follow go
+  alone too, until it reads one: it accepts an edit, or it names the edits at
+  fault in a push. Once it has read one and every edit of the refused push has
+  gone alone, the search is over. The service can read, so the edits it refused
+  alone and did not name are at fault and are set aside. If the queue runs out or
+  40 edits have gone alone, and the service has read none, nothing shows the fault
+  is in the edits: none is set aside, the pull still runs, and the sync fails.
+  What the service answers during the search is stored as always, and an edit it
+  names is set aside at once. Only the edits refused alone with no name wait for
+  the search to end. A push that follows is one edit, with one exception: a push
+  still waiting for its answer goes whole, as it was first sent. If the service
+  refuses that push too and names no edit, its edits go one at a time as well.
 
 ## Storage
 

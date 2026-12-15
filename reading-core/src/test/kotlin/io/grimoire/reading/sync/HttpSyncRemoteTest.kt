@@ -356,6 +356,9 @@ class HttpSyncRemoteTest {
         for (body in none) assertEquals(body, emptyList<Int>(), refused(body).unreadable)
         // Only an invalid request names edits.
         assertEquals(emptyList<Int>(), refused(fields("\"mutations/1/name\"").replace("ValidationException", "ConflictException"), 409).unreadable)
+        val unregistered = refused(fields("\"mutations/1/name\"").replace("{\"__type\"", "{\"reason\":\"device_not_registered\",\"__type\""))
+        assertEquals(RemoteFailure.DEVICE_NOT_REGISTERED, unregistered.failure)
+        assertEquals(emptyList<Int>(), unregistered.unreadable)
     }
 
     @Test fun theTokenNeverCrossesANetworkInTheClear() = runBlocking {

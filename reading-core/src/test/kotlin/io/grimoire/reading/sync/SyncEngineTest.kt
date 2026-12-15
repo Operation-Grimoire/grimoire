@@ -468,7 +468,7 @@ open class SyncEngineTest {
         assertEquals(listOf(bad), a.store.outbox.values.map { it.edit })
     }
 
-    @Test fun aNameEndsASearchThatIsUnderWay() = runBlocking {
+    @Test fun editsNamedDuringASearchAreSetAsideAndTheRestStillGoAlone() = runBlocking {
         val a = Device()
         val bad = listOf(0, 1).map { chapter(1, it, true) }
         bad.forEach { a.queue(it) }
