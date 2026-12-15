@@ -42,6 +42,7 @@ BOOK_TESTS = (
     "aBookThatIsNotAddedLeavesNoFile",
     "anOldBookThatMayBeAnotherIsLeftAlone",
     "anOldBookThatListsADocumentTwiceTakesItsKey",
+    "anOldBookThatTakesItsKeyLeavesItsBrowsingEntryAndNoOther",
     "illustrationsAndCoverFollowTheBook",
     "aFailedImportKeepsOnlyTheFileOfABookInTheLibrary",
 )
