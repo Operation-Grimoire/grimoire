@@ -1,6 +1,7 @@
 package io.grimoire.app.data.epub
 
 import io.grimoire.app.data.book.BookPage
+import io.grimoire.app.data.book.withEachPlaceOnce
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +32,54 @@ class EpubParserTest {
         val parsed = EpubParser.parse(file, "Fallback.epub")
 
         assertEquals("Fallback", parsed.title)
+    }
+
+    private fun parse(vararg entries: Pair<String, String>) = temporary.newFile().let { file ->
+        ZipOutputStream(file.outputStream()).use { zip -> entries.forEach { (path, text) -> zip.entry(path) { text } } }
+        EpubParser.parse(file, null)
+    }
+
+    private fun container(opf: String) = "META-INF/container.xml" to "<container><rootfiles><rootfile full-path=\"$opf\"/></rootfiles></container>"
+    private fun page(text: String) = "<html><head><title>$text</title></head><body><p>$text</p></body></html>"
+
+    @Test fun `a chapter is placed by the first contents entry that opens its document`() {
+        val parsed = parse(
+            container("OEBPS/content.opf"),
+            "OEBPS/content.opf" to """<package><metadata/><manifest>
+                <item id="nav" href="toc/nav.xhtml" properties="scripted nav"/>
+                <item id="a" href="Text/ch%2001.xhtml"/><item id="b" href="Text/第1章.xhtml"/><item id="c" href="../c.xhtml"/>
+                <item id="d" href="Text/d.xhtml"/>
+                </manifest><spine><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/><itemref idref="nav"/><itemref idref="d"/>
+                <itemref idref="a"/></spine></package>""",
+            "OEBPS/toc/nav.xhtml" to """<html><body>
+                <nav epub:type="landmarks"><a href="../Text/d.xhtml#cover">Cover</a></nav>
+                <nav epub:type="toc"><a href="../Text/ch 01.xhtml#start">One</a><a href="../Text/ch%2001.xhtml#later">One, later</a>
+                <a href="../Text/第1章.xhtml#節 1">Two</a><a href="https://example.test/Text/d.xhtml#x">Elsewhere</a>
+                <a href="#here">Contents</a></nav></body></html>""",
+            "OEBPS/Text/ch 01.xhtml" to page("a"), "OEBPS/Text/第1章.xhtml" to page("b"), "c.xhtml" to page("c"), "OEBPS/Text/d.xhtml" to page("d"),
+        )
+        assertEquals(
+            listOf(
+                "OEBPS/Text/ch%2001.xhtml#start", "OEBPS/Text/%E7%AC%AC1%E7%AB%A0.xhtml#%E7%AF%80%201", "c.xhtml",
+                "OEBPS/toc/nav.xhtml#here", "OEBPS/Text/d.xhtml", "OEBPS/Text/ch%2001.xhtml#start",
+            ),
+            parsed.chapters.map { it.href },
+        )
+        assertEquals(5, parsed.withEachPlaceOnce().chapters.size)
+    }
+
+    @Test fun `an EPUB 2 places its chapters by the NCX`() {
+        val parsed = parse(
+            container("book.opf"),
+            "book.opf" to """<package><metadata/><manifest><item id="ncx" href="toc/toc.ncx" media-type="application/x-dtbncx+xml"/>
+                <item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/></manifest>
+                <spine toc="ncx"><itemref idref="a"/><itemref idref="b"/></spine></package>""",
+            "toc/toc.ncx" to """<ncx><navMap><navPoint><navLabel><text>One</text></navLabel><content src="../a.xhtml#p1"/></navPoint>
+                </navMap></ncx>""",
+            "a.xhtml" to page("a"), "b.xhtml" to page("b"),
+        )
+        assertEquals(listOf("a.xhtml#p1", "b.xhtml"), parsed.chapters.map { it.href })
+        assertEquals(listOf("One", "b"), parsed.chapters.map { it.title })
     }
 
     private fun writeMinimalEpub(file: File, title: String?) {

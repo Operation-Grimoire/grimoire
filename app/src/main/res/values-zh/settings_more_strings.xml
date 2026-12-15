@@ -158,6 +158,7 @@
     <string name="data_chapter_images">章节图片</string>
     <plurals name="data_chapter_images_summary"><item quantity="other">%1$s · %2$d 张图片</item></plurals>
     <string name="data_caches">缓存</string>
+    <string name="data_book_files">已导入的 EPUB 文件</string>
     <string name="data_cover_cache">封面缓存</string>
     <string name="data_database">数据库</string>
     <string name="data_installer_files">安装文件</string>

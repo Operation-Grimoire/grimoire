@@ -26,6 +26,13 @@ interface ReadingHistoryDao {
         upsert(entry.copy(id = id))
     }
 
+    /** A book that was re-keyed keeps its history. */
+    @Query("""
+        UPDATE OR REPLACE reading_history SET novelUrl = :toNovel, chapterUrl = :toChapter
+        WHERE sourcePackage = :source AND novelUrl = :novel AND chapterUrl = :chapter
+    """)
+    suspend fun rekey(source: String, novel: String, chapter: String, toNovel: String, toChapter: String)
+
     @Query("DELETE FROM reading_history WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 

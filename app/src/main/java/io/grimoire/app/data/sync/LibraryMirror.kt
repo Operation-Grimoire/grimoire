@@ -2,14 +2,19 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.reading.sync.Choice
+import io.grimoire.reading.sync.DEFAULT_SEED_CHUNK_SIZE
 import io.grimoire.reading.sync.EARLIEST_FIRST_READ
+import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.Membership
+import io.grimoire.reading.sync.MonotonicAnchor
 import io.grimoire.reading.sync.NovelOverrides
 import io.grimoire.reading.sync.NovelSnapshot
 import io.grimoire.reading.sync.ReadCause
 import io.grimoire.reading.sync.ReadIntent
 import io.grimoire.reading.sync.RecordKind
 import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncLimits
@@ -22,6 +27,7 @@ import io.grimoire.reading.sync.SyncTransaction
 import io.grimoire.reading.sync.queue
 import java.security.SecureRandom
 import java.util.Random
+import kotlin.math.abs
 
 /**
  * Keeps the library in the app's tables (`novels`, `categories`, `chapters`) and the
@@ -42,6 +48,7 @@ import java.util.Random
  * when, in `sync_changes`. [collect] compares each noted row with what sync knows of
  * it (the stored record with the queued edits applied) and queues an edit for what
  * differs, stamped with the time of the change. A change made and undone queues nothing.
+ * [seed] does the same in many short transactions, for a first sync.
  *
  * **From sync to the app.** [stored] writes a record over its row, except a value
  * that an edit still queued sets. A novel the service holds in the library gets a row
@@ -58,7 +65,12 @@ import java.util.Random
  *
  * One mirror per store. Its calls come one transaction at a time.
  */
-class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
+class LibraryMirror(
+    private val random: Random = SecureRandom(),
+    private val clock: SyncClock = SyncClock.SYSTEM,
+    /** The engine's anchor: with it, a wall clock that was set back does not date an edit too early. */
+    private val anchor: () -> MonotonicAnchor? = { null },
+) : SyncMirror {
     /** The newest note that was there when the transaction began. Later ones are this mirror's own writes. */
     private var before = 0L
 
@@ -117,17 +129,70 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         // Without a sync state nothing can be stamped: the notes wait.
         if (before == 0L || sync.state() == null) return
         val notes = notes(sql)
-        val pass = Pass(sql, sync, notes.filter { it.kind == CHAPTER }.mapTo(HashSet()) { it.localId })
-        for (note in notes) {
-            when {
-                note.left != null -> pass.novelLeft(note.left.first, note.left.second, note.at)
-                note.kind == NOVEL -> pass.novelChanged(note.localId, note.fields, note.at)
-                note.kind == CATEGORY -> pass.categoryChanged(note.localId, note.at)
-                note.kind == CHAPTER -> pass.chapterChanged(note.localId, READ in note.fields, note.at)
-            }
-        }
+        val pass = Pass(sql, sync, chaptersIn(notes))
+        for (note in notes) pass.take(note)?.let { pass.chaptersOf(it, note.at) }
         sql.execute("DELETE FROM sync_changes WHERE id <= ?", listOf(before))
     }
+
+    private fun chaptersIn(notes: Collection<Note>): Set<Long> =
+        notes.filter { it.kind == CHAPTER }.mapTo(HashSet()) { it.localId }
+
+    /**
+     * Queues what [collect] would, in transactions of at most about [chunkSize] edits.
+     * Call it before a sync: the first one sends the whole library, and in one
+     * transaction that would keep the app from its database for the whole time.
+     *
+     * A note is deleted with the last edit it led to, so a seed that stops half way is
+     * taken up again by the next one, and an edit already queued is not queued twice.
+     * A change made during the seed has a note of its own, for the next [collect].
+     */
+    suspend fun seed(store: SqlSyncStore, chunkSize: Int = DEFAULT_SEED_CHUNK_SIZE) {
+        var found: Seed? = null
+        store.seedInChunks(chunkSize) { sql, sync, limit ->
+            forget()
+            before = sql.query("SELECT COALESCE(MAX(id), 0) FROM sync_changes") { it.long(0)!! }.single()
+            if (before == 0L || sync.state() == null) return@seedInChunks false
+            val seed = found ?: notes(sql).let { Seed(ArrayDeque(it), chaptersIn(it)) }.also { found = it }
+            val pass = Pass(sql, sync, seed.noted)
+            val done = ArrayList<Long>()
+            var room = limit
+            while (room > 0) {
+                val note = seed.notes.firstOrNull() ?: break
+                val entered = seed.entered ?: pass.take(note).also { room-- }
+                if (entered != null) {
+                    val weighed = pass.chaptersOf(entered, note.at, seed.after, room)
+                    room -= weighed.count
+                    if (weighed.last != null) {
+                        seed.entered = entered
+                        seed.after = weighed.last
+                        continue
+                    }
+                }
+                seed.entered = null
+                seed.after = 0
+                seed.notes.removeFirst()
+                done += note.ids
+            }
+            settle(sql)
+            for (some in done.chunked(MAX_ARGUMENTS)) {
+                sql.execute("DELETE FROM sync_changes WHERE id IN (${some.joinToString { "?" }})", some)
+            }
+            seed.notes.isNotEmpty()
+        }
+    }
+
+    /** How far [seed] has come. It lives as long as the call. */
+    private class Seed(val notes: ArrayDeque<Note>, val noted: Set<Long>) {
+        /** The novel of the first note when its chapters are being weighed, and the last one that was. */
+        var entered: Entered? = null
+        var after = 0L
+    }
+
+    /** A novel that came into sync: its chapters are to be weighed too. */
+    private class Entered(val novelId: String, val localId: Long)
+
+    /** Chapters weighed in one go. [last] is the row to go on after, or null when there are no more. */
+    private class Weighed(val count: Int, val last: Long?)
 
     override suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord) {
         val pass = Pass(sql, sync, emptySet())
@@ -161,6 +226,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
 
     /** One row that changed: what changed in it, and when it last did. */
     private class Note(val kind: String, val localId: Long, val left: Pair<Long, String>?) {
+        val ids = ArrayList<Long>()
         val fields = HashSet<String>()
         var at = 0L
     }
@@ -169,7 +235,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
     private fun notes(sql: SyncSql): Collection<Note> {
         val notes = LinkedHashMap<Any, Note>()
         sql.query(
-            "SELECT kind, localId, field, at, sourceId, url FROM sync_changes WHERE id <= ? ORDER BY id", listOf(before),
+            "SELECT kind, localId, field, at, sourceId, url, id FROM sync_changes WHERE id <= ? ORDER BY id", listOf(before),
         ) { row ->
             val kind = row.text(0)!!
             val localId = row.long(1)!!
@@ -178,6 +244,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
             val left = if (field == LEFT) row.long(4)!! to row.text(5)!! else null
             val key: Any = left ?: (kind to localId)
             val note = notes.remove(key) ?: Note(kind, localId, left)
+            note.ids += row.long(6)!!
             note.fields += field
             note.at = maxOf(note.at, row.long(3)!!)
             notes[key] = note
@@ -327,10 +394,46 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
 
         // ---- From the app to sync ----
 
-        suspend fun novelChanged(localId: Long, fields: Set<String>, at: Long) {
+        /** Compares the row of [note] with sync. Returns the novel whose chapters are to be weighed next, if any. */
+        suspend fun take(note: Note): Entered? {
+            when {
+                note.left != null -> novelLeft(note.left.first, note.left.second, note.at)
+                note.kind == NOVEL -> return novelChanged(note.localId, note.fields, note.at)
+                note.kind == CATEGORY -> categoryChanged(note.localId, note.at)
+                note.kind == CHAPTER -> chapterChanged(note.localId, READ in note.fields, note.at)
+            }
+            return null
+        }
+
+        /**
+         * Queues [edit] with the time of the note it comes from. A note has only the wall
+         * clock's time, so its monotonic time is reckoned back from now by its age. An age
+         * below zero says the clock was set back since: the change is then taken as made now.
+         */
+        private suspend fun queue(edit: SyncEdit, at: Long) {
+            sync.queue(edit, at, monotonicAt(at), clock.generation(), anchor())
+        }
+
+        private fun monotonicAt(at: Long): Long? =
+            clock.monotonicMillis()?.let { it - (clock.wallMillis() - at).coerceAtLeast(0) }
+
+        /**
+         * A first read made now, by the service's time. The app dates it by the wall clock,
+         * which can be years off. One dated at another time than the change of its row is
+         * older than this change, and nothing is known of the clock it was dated by.
+         */
+        private suspend fun firstRead(shown: Long, changed: Boolean, at: Long): Long {
+            if (!changed || abs(at - shown) > SAME_MOMENT) return shown
+            val state = sync.state()?.takeIf { it.serverTime != null } ?: return shown
+            val off = state.time(at, monotonicAt(at), clock.generation(), anchor()) - at
+            return if (abs(off) > Hlc.MAX_AHEAD_MILLIS) shown + off else shown
+        }
+
+        /** Returns the novel when it came into sync, so that its chapters are weighed too. */
+        private suspend fun novelChanged(localId: Long, fields: Set<String>, at: Long): Entered? {
             // A row that is gone has said so in a note of its own.
-            val row = novelRow("n.id = ?", localId) ?: return
-            if (!row.synced) return
+            val row = novelRow("n.id = ?", localId) ?: return null
+            if (!row.synced) return null
             val id = SyncIds.novelId(row.sourceId, row.url)
             val known = known(id, weighing = true)
             val nothing = SyncEdit.PutNovel(id, row.sourceId, row.url)
@@ -338,9 +441,9 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
             val asked = fields + known.refused
             if (!row.inLibrary) {
                 if (MEMBERSHIP in asked && known.inLibrary) {
-                    sync.queue(nothing.copy(membership = Membership(false, known.revision)), at)
+                    queue(nothing.copy(membership = Membership(false, known.revision)), at)
                 }
-                return
+                return null
             }
             val entering = MEMBERSHIP in fields || ENTERED in fields
             // The user set it here: it changed, or the novel comes in with a value of its own.
@@ -378,31 +481,41 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
                     )
                 }
             }
-            if (edit != nothing) sync.queue(edit, at)
-            if (!entering) return
+            if (edit != nothing) queue(edit, at)
+            return if (entering) Entered(id, localId) else null
+        }
+
+        /**
+         * Weighs at most [limit] chapters of [novel], by row, from the one after [after].
+         * When sync holds no chapter of the novel, only those with something to say are read.
+         */
+        suspend fun chaptersOf(novel: Entered, at: Long, after: Long = 0, limit: Int = Int.MAX_VALUE): Weighed {
             val chapters = sql.query(
-                "SELECT id, url, read, firstReadAt FROM chapters WHERE novelId = ? ORDER BY id", listOf(localId), ::chapterRow,
+                "SELECT id, url, read, firstReadAt FROM chapters WHERE novelId = ? AND id > ? AND (read = 1 OR firstReadAt IS NOT NULL " +
+                    "OR EXISTS (SELECT 1 FROM sync_chapter_states WHERE novelId = ?)) ORDER BY id LIMIT ?",
+                listOf(novel.localId, after, novel.novelId, limit.toLong()), ::chapterRow,
             )
             // A chapter with its own note has its turn, at the time of its own change.
-            for (chapter in chapters) if (chapter.localId !in noted) chapterChanged(id, chapter, changed = false, at)
+            for (chapter in chapters) if (chapter.localId !in noted) chapterChanged(novel.novelId, chapter, changed = false, at)
+            return Weighed(chapters.size, if (chapters.size < limit) null else chapters.lastOrNull()?.localId ?: after)
         }
 
         /** A novel in the library lost its row, or its row now names another novel. */
-        suspend fun novelLeft(sourceId: Long, url: String, at: Long) {
+        private suspend fun novelLeft(sourceId: Long, url: String, at: Long) {
             if (novelRow("n.sourceId = ? AND n.url = ?", sourceId, url)?.inLibrary == true) return
             val id = SyncIds.novelId(sourceId, url)
             val known = known(id, weighing = true)
-            if (known.inLibrary) sync.queue(SyncEdit.PutNovel(id, sourceId, url, Membership(false, known.revision)), at)
+            if (known.inLibrary) queue(SyncEdit.PutNovel(id, sourceId, url, Membership(false, known.revision)), at)
         }
 
-        suspend fun categoryChanged(localId: Long, at: Long) {
+        private suspend fun categoryChanged(localId: Long, at: Long) {
             val row = categoryRow(localId)
             val id = categoryIdOf(localId)
             if (row == null) {
                 // Deleted, or made the default category.
                 id ?: return
                 sql.execute("DELETE FROM sync_category_rows WHERE localId = ?", listOf(localId))
-                if (knownCategory(id) != null) sync.queue(SyncEdit.DeleteCategory(id), at)
+                if (knownCategory(id) != null) queue(SyncEdit.DeleteCategory(id), at)
                 return
             }
             if (id == null) {
@@ -416,7 +529,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
                 order = row.order.takeIf { it != known?.order },
                 hidden = row.hidden.takeIf { it != known?.hidden },
             )
-            if (edit != nothing) sync.queue(edit, at)
+            if (edit != nothing) queue(edit, at)
         }
 
         /** The sync id of a category row. A category sync has not heard of is queued first. */
@@ -426,11 +539,11 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         private suspend fun create(row: CategoryRow, at: Long): String {
             val id = SyncIds.newCategoryId(random)
             sql.execute("INSERT INTO sync_category_rows (localId, id) VALUES (?, ?)", listOf(row.localId, id))
-            sync.queue(SyncEdit.PutCategory(id, row.name, row.order, row.hidden), at)
+            queue(SyncEdit.PutCategory(id, row.name, row.order, row.hidden), at)
             return id
         }
 
-        suspend fun chapterChanged(localId: Long, changed: Boolean, at: Long) {
+        private suspend fun chapterChanged(localId: Long, changed: Boolean, at: Long) {
             val found = sql.query(
                 "SELECT c.id, c.url, c.read, c.firstReadAt, n.sourceId, n.url FROM chapters c JOIN novels n ON n.id = c.novelId " +
                     "WHERE c.id = ? AND n.favorite = 1 AND n.sourceId != $LOCAL_SOURCE_ID",
@@ -464,13 +577,16 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
                 return
             }
             val known = firstReadAt
+            val shown = row.firstReadAt?.let { if (known == null) firstRead(it, changed, at) else it }
+            // The row says what is sent, or the wrong time would be sent again as the earlier one.
+            if (shown != row.firstReadAt) sql.execute("UPDATE chapters SET firstReadAt = ? WHERE id = ?", listOf(shown, row.localId))
             val edit = SyncEdit.PutChapterState(
                 id, novelId, row.url,
                 read = ReadIntent(row.read, if (changed) ReadCause.EXPLICIT else ReadCause.BULK).takeIf { row.read != read },
                 // The service keeps the earliest first read, and refuses one before the app existed.
-                firstReadAt = row.firstReadAt?.takeIf { it >= EARLIEST_FIRST_READ && (known == null || it < known) },
+                firstReadAt = shown?.takeIf { it >= EARLIEST_FIRST_READ && (known == null || it < known) },
             )
-            if (edit.read != null || edit.firstReadAt != null) sync.queue(edit, at)
+            if (edit.read != null || edit.firstReadAt != null) queue(edit, at)
         }
 
         // ---- From sync to the app ----
@@ -616,6 +732,12 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
 
         /** Epoch milliseconds, in SQL that SQLite 3.18 runs. */
         private const val NOW = "CAST((julianday('now') - 2440587.5) * 86400000.0 + 0.5 AS INTEGER)"
+
+        /** A first read is dated in the moment its row changes; more than this apart, they are two events. */
+        private const val SAME_MOMENT = 60_000L
+
+        /** SQLite takes at most 999 arguments in one statement before version 3.32. */
+        private const val MAX_ARGUMENTS = 500
 
         private const val NOTE = "INSERT INTO sync_changes (kind, localId, field, at, sourceId, url)"
 

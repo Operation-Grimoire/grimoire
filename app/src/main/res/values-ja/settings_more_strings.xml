@@ -159,6 +159,7 @@
     <string name="data_chapter_images">章の画像</string>
     <plurals name="data_chapter_images_summary"><item quantity="other">%1$s · 画像%2$d件</item></plurals>
     <string name="data_caches">キャッシュ</string>
+    <string name="data_book_files">インポートした EPUB ファイル</string>
     <string name="data_cover_cache">表紙のキャッシュ</string>
     <string name="data_database">データベース</string>
     <string name="data_installer_files">インストーラファイル</string>

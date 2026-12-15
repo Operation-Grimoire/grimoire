@@ -3,6 +3,7 @@ package io.grimoire.app.data.book
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.epub.EpubParser
 import io.grimoire.app.data.txt.TxtParser
@@ -10,15 +11,18 @@ import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.ChapterImageStore
-import io.grimoire.app.data.local.dao.ChapterDao
-import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.encodeChapterContent
 import io.grimoire.reading.StoredChapterContent
 import io.grimoire.reading.chapterWordCount
+import io.grimoire.reading.sync.SyncIds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,68 +52,118 @@ data class StagedBook(
     val coverBytes: ByteArray?,
     val chapterCount: Int,
     internal val parsed: ParsedBook,
+    /** The file of an EPUB, until [BookImporter.commit] keeps it or [BookImporter.discard] deletes it. */
+    internal val file: StagedFile? = null,
 )
 
 @Singleton
 class BookImporter @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val novelDao: NovelDao,
-    private val chapterDao: ChapterDao,
+    private val database: AppDatabase,
     private val chapterImageStore: ChapterImageStore,
+    private val files: BookFileStore,
 ) {
+    private val novelDao get() = database.novelDao()
+    private val chapterDao get() = database.chapterDao()
+
     /**
      * Reads and parses the book at [uri] without touching the library, so the
      * caller can show a metadata preview before the user decides to add it.
-     * The temporary copy made for parsing is removed before returning; the
-     * returned [StagedBook] retains everything needed by [commit].
+     * The returned [StagedBook] retains everything needed by [commit]. It holds a copy
+     * of an EPUB, so it has to end in [commit] or [discard].
+     *
+     * An EPUB is keyed by the SHA-256 of its file, so the same file is the same book on
+     * every device and at every import. A TXT file has a random key.
      */
     suspend fun stage(uri: Uri): Result<StagedBook> = withContext(Dispatchers.IO) {
         runCatching {
             val originalName = originalName(uri)
             val format = detectBookFormat(context.contentResolver.getType(uri), originalName)
-            val temp = File.createTempFile("import", ".${format.extension}", context.cacheDir)
-            try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    temp.outputStream().use { input.copyTo(it) }
-                } ?: error("Unable to open the selected file")
-
-                val parser = when (format) {
-                    BookFormat.EPUB -> EpubParser
-                    BookFormat.TXT -> TxtParser
+            val input = context.contentResolver.openInputStream(uri) ?: error("Unable to open the selected file")
+            input.use {
+                when (format) {
+                    BookFormat.EPUB -> stageEpub(it, originalName)
+                    BookFormat.TXT -> stageTxt(it, originalName)
                 }
-                val parsed = parser.parse(temp, originalName)
-                StagedBook(
-                    url = "${format.extension}:${UUID.randomUUID()}",
-                    title = parsed.title,
-                    author = parsed.author,
-                    description = parsed.description,
-                    genres = parsed.genres,
-                    coverBytes = parsed.cover?.bytes,
-                    chapterCount = parsed.chapters.size,
-                    parsed = parsed,
-                )
-            } finally {
-                temp.delete()
             }
         }
     }
 
+    private fun stageEpub(input: InputStream, originalName: String?): StagedBook {
+        val file = files.stage(input)
+        try {
+            val parsed = EpubParser.parse(file.file, originalName).withEachPlaceOnce()
+            return stagedBook(SyncIds.epubNovelUrl(file.sha256), parsed, file)
+        } catch (failure: Throwable) {
+            files.discard(file)
+            throw failure
+        }
+    }
+
+    private fun stageTxt(input: InputStream, originalName: String?): StagedBook {
+        val temp = File.createTempFile("import", ".txt", context.cacheDir)
+        try {
+            temp.outputStream().use { input.copyTo(it) }
+            return stagedBook("txt:${UUID.randomUUID()}", TxtParser.parse(temp, originalName), file = null)
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun stagedBook(url: String, parsed: ParsedBook, file: StagedFile?) = StagedBook(
+        url = url,
+        title = parsed.title,
+        author = parsed.author,
+        description = parsed.description,
+        genres = parsed.genres,
+        coverBytes = parsed.cover?.bytes,
+        chapterCount = parsed.chapters.size,
+        parsed = parsed,
+        file = file,
+    )
+
+    /** Lets go of a [staged] book that is not to be added. */
+    fun discard(staged: StagedBook) {
+        staged.file?.let(files::discard)
+    }
+
     /**
      * Persists a [staged] book as a favorited local book and marks it as just
-     * read, so it surfaces at the top of the library's "Last read" sort.
+     * read, so it surfaces at the top of the library's "Last read" sort. The file of
+     * an EPUB is kept.
+     *
+     * A book that is here already is refreshed and keeps its reading state. So does an
+     * EPUB imported before books were keyed by their file, when this file gives the
+     * same chapters: it takes the new key, and its file is kept from now on.
      */
     suspend fun commit(staged: StagedBook): Result<BookImportResult> =
         withContext(Dispatchers.IO) {
             runCatching {
-                persist(
-                    parsed = staged.parsed,
-                    sourceId = LOCAL_SOURCE_ID,
-                    url = staged.url,
-                    favorite = true,
-                    markRead = true,
-                )
-            }
+                // The file comes first: a book in the library with this key has its original.
+                val new = staged.file?.let(files::keep) ?: false
+                try {
+                    persist(
+                        parsed = staged.parsed,
+                        sourceId = LOCAL_SOURCE_ID,
+                        url = staged.url,
+                        favorite = true,
+                        markRead = true,
+                        keyed = staged.file != null,
+                    )
+                } catch (failure: Throwable) {
+                    withContext(NonCancellable) {
+                        if (new && novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url) == null) files.delete(staged.file!!.sha256)
+                    }
+                    throw failure
+                }
+            }.onFailure { discard(staged) }
         }
+
+    /** The one book imported before books were keyed by their file that this file is, if there is one. */
+    private suspend fun unkeyed(parsed: ParsedBook, wordCounts: List<Int>): NovelEntity? =
+        novelDao.getUnkeyedEpubs(parsed.title)
+            .filter { it.author == parsed.author && isSameBook(chapterDao.getChaptersOnce(it.id), parsed, wordCounts) }
+            .singleOrNull()
 
     /**
      * Stores [bytes] (a complete EPUB delivered by an extension source) as a
@@ -162,7 +216,9 @@ class BookImporter @Inject constructor(
      * Stores [parsed] as a fully-downloaded novel attributed to [sourceId] /
      * [url]. Re-importing the same (sourceId, url) replaces its chapters and
      * preserves existing user metadata and reading state. [favorite] applies
-     * to new rows; [markRead] updates the novel's last-read time.
+     * adds the book to the library and never removes it; [markRead] updates the
+     * novel's last-read time. [keyed] is for a local EPUB: [url] is its file's hash,
+     * and each chapter's URL is its place in the book.
      */
     private suspend fun persist(
         parsed: ParsedBook,
@@ -170,55 +226,76 @@ class BookImporter @Inject constructor(
         url: String,
         favorite: Boolean,
         markRead: Boolean,
+        keyed: Boolean = false,
     ): BookImportResult {
         val thumbnailUrl = parsed.cover?.let { cover ->
             val dir = File(context.filesDir, "epub_covers").apply { mkdirs() }
-            val out = File(dir, "${UUID.randomUUID()}.${cover.extension}")
+            // The same file has the same cover: imported again, it takes the place of the one here.
+            val name = if (keyed) url.substringAfterLast(':') else UUID.randomUUID().toString()
+            val out = File(dir, "$name.${cover.extension}")
             out.writeBytes(cover.bytes)
             Uri.fromFile(out).toString()
         }
 
-        val existing = novelDao.getBySourceUrl(sourceId, url)
-        novelDao.upsert(
-            mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
-                System.currentTimeMillis()),
-        )
-        // @Upsert returns -1 on the update path, so resolve the real row
-        // id explicitly — otherwise chapters get novelId = -1 and the
-        // insert fails with SQLITE_CONSTRAINT_FOREIGNKEY.
-        val novelId = existing?.id
-            ?: novelDao.getBySourceUrl(sourceId, url)?.id
-            ?: error("Imported novel row not found after upsert")
-
-        // Preserve per-chapter reading state across a re-import. Matching is
-        // title-first with a positional fallback (see matchPreviousBookChapters):
-        // URLs are positional ("$url/$index"), so keying on them would hand a
-        // chapter the wrong state whenever a new edition shifts the offsets.
-        val previous = chapterDao.getChaptersOnce(novelId)
-        val priorByIndex = matchPreviousBookChapters(previous, parsed.chapters.map { it.title })
-
-        val contents = ArrayList<StoredChapterContent>(parsed.chapters.size)
-        val entities = parsed.chapters.mapIndexed { index, ch ->
-            val chapterUrl = "$url/$index"
-            val prior = priorByIndex[index]
-            val novelPages = ch.pages.mapIndexed { pageIndex, page ->
+        val urls = bookChapterUrls(url, parsed, keyed)
+        val pages = parsed.chapters.map { ch ->
+            ch.pages.mapIndexed { pageIndex, page ->
                 when (page) {
                     is BookPage.Text -> NovelPage(pageIndex, PageContent.Text(page.text))
                     is BookPage.Image -> NovelPage(pageIndex, PageContent.Image(LOCAL_EMBEDDED_IMAGE_URL))
                 }
             }
-            val encoded = encodeChapterContent(novelPages)
-            contents += encoded
-            ChapterEntity(
-                novelId = novelId,
-                url = chapterUrl,
-                name = ch.title,
-                chapterNumber = (index + 1).toFloat(),
-                downloadStatus = ChapterDownloadStatus.DOWNLOADED.ordinal,
-                wordCount = chapterWordCount(novelPages),
-            ).withBookReadingState(prior)
         }
-        chapterDao.replaceChaptersWithContent(novelId, entities, contents)
+        val wordCounts = pages.map(::chapterWordCount)
+        val contents: List<StoredChapterContent> = pages.map(::encodeChapterContent)
+
+        var left = emptyList<String>()
+        // One transaction: a book is never seen with its new key and its old chapters.
+        val novelId = database.withTransaction {
+            val existing = novelDao.getBySourceUrl(sourceId, url) ?: if (keyed) unkeyed(parsed, wordCounts) else null
+            novelDao.upsert(
+                mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
+                    System.currentTimeMillis()),
+            )
+            // @Upsert returns -1 on the update path, so resolve the real row
+            // id explicitly — otherwise chapters get novelId = -1 and the
+            // insert fails with SQLITE_CONSTRAINT_FOREIGNKEY.
+            val id = existing?.id
+                ?: novelDao.getBySourceUrl(sourceId, url)?.id
+                ?: error("Imported novel row not found after upsert")
+
+            // Preserve per-chapter reading state across a re-import. Where URLs are
+            // positional ("$url/$index"), matching is title-first with a positional
+            // fallback (see matchPreviousBookChapters): keying on them would hand a
+            // chapter the wrong state whenever a new edition shifts the offsets.
+            val previous = chapterDao.getChaptersOnce(id)
+            // A book that takes its key was compared chapter by chapter already.
+            val before = if (existing != null && existing.url != url) previousRows(previous, parsed) else null
+            val priorByIndex = before?.map { it.firstOrNull() } ?: matchPreviousBookChapters(
+                previous, parsed.chapters.map { it.title }, if (keyed) urls else emptyList(),
+            )
+            val entities = parsed.chapters.mapIndexed { index, ch ->
+                ChapterEntity(
+                    novelId = id,
+                    url = urls[index],
+                    name = ch.title,
+                    chapterNumber = (index + 1).toFloat(),
+                    downloadStatus = ChapterDownloadStatus.DOWNLOADED.ordinal,
+                    wordCount = wordCounts[index],
+                ).withBookReadingState(priorByIndex[index])
+            }
+            chapterDao.replaceChaptersWithContent(id, entities, contents)
+            if (existing != null && before != null) {
+                // It is in the library from here on, so it is no longer a book only looked at.
+                database.browsingHistoryDao().deleteByNovel(LOCAL_PKG, existing.url)
+                before.forEachIndexed { index, rows ->
+                    // Of two entries for one chapter the last one stays: that of the row it takes its state from.
+                    rows.asReversed().forEach { database.readingHistoryDao().rekey(LOCAL_PKG, existing.url, it.url, url, urls[index]) }
+                }
+                left = previous.map { it.url }
+            }
+            id
+        }
 
         // Write each chapter's embedded illustration bytes to the same on-disk
         // layout DownloadManager uses for web-source images, so the reader's
@@ -228,9 +305,11 @@ class BookImporter @Inject constructor(
                 (page as? BookPage.Image)?.let { pageIndex to it.bytes }
             }
             if (images.isNotEmpty()) {
-                chapterImageStore.saveLocalImages(novelId, "$url/$index", images)
+                chapterImageStore.saveLocalImages(novelId, urls[index], images)
             }
         }
+        // The illustrations under the old chapter URLs have no chapter any more.
+        left.forEach { chapterImageStore.deleteChapter(novelId, it) }
 
         return BookImportResult(novelId, parsed.title)
     }

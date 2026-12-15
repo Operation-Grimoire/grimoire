@@ -30,7 +30,7 @@ class DebugSync @Inject constructor(
     client: OkHttpClient,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val runner: SyncRunner = appSyncRunner(database, client, scope)
+    private val runner: SyncRunner = appSyncRunner(context, database, client, scope)
     private val saved = DebugSyncSettings(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
 
     /** The saved connection starting again. A command waits for it, so that a broadcast that starts the app finds sync as it was left. */
@@ -42,7 +42,7 @@ class DebugSync @Inject constructor(
         val connection = saved.load() ?: return
         resuming = scope.launch {
             try {
-                runner.start(connection)
+                runner.start(connection.connection)
             } catch (failure: Exception) {
                 Log.w(TAG, "Sync did not start again: ${failure.message}")
             }
@@ -56,7 +56,8 @@ class DebugSync @Inject constructor(
             is DebugSyncCommand.Start -> {
                 // A start that is refused leaves sync off. The connection before it must not come back with the app.
                 saved.clear()
-                runner.start(command.connection)
+                // A developer who names another account after SYNC_LEAVE means this library.
+                runner.start(command.connection.connection, takeLibrary = true)
                 saved.save(command.connection)
                 "started: ${command.connection}"
             }
@@ -84,7 +85,7 @@ class DebugSync @Inject constructor(
             SyncStatus.Syncing -> "syncing"
             is SyncStatus.Synced -> "synced at ${status.at}: ${status.report}; next at ${status.next}"
             is SyncStatus.Failed ->
-                "failed at ${status.at} (${status.failure ?: "on the device"}): ${status.message}; " +
+                "failed at ${status.at} (${status.failure ?: "on the device"}${status.quotaCode?.let { ", $it" } ?: ""}): ${status.message}; " +
                     (status.next?.let { "next at $it" } ?: "waiting for ${DebugSyncCommand.NOW} or ${DebugSyncCommand.START}")
         }
     }

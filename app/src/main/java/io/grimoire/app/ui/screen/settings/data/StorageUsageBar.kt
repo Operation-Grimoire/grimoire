@@ -41,6 +41,7 @@ internal fun StorageUsageBar(
     val slices = listOf(
         StorageSlice(stringResource(R.string.data_chapter_text), breakdown.downloadedTextBytes, scheme.primary),
         StorageSlice(stringResource(R.string.data_chapter_images), breakdown.downloadedImageBytes, scheme.tertiary),
+        StorageSlice(stringResource(R.string.data_book_files), breakdown.bookFileBytes, scheme.inversePrimary),
         StorageSlice(stringResource(R.string.data_cover_cache), breakdown.coverCacheBytes, scheme.secondary),
         StorageSlice(stringResource(R.string.data_database), breakdown.databaseBytes, scheme.error),
         StorageSlice(stringResource(R.string.data_installer_files), breakdown.installerBytes, scheme.outline),

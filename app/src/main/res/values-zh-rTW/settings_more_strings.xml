@@ -159,6 +159,7 @@
     <string name="data_chapter_images">章節圖片</string>
     <plurals name="data_chapter_images_summary"><item quantity="other">%1$s · %2$d 張圖片</item></plurals>
     <string name="data_caches">快取</string>
+    <string name="data_book_files">已匯入的 EPUB 檔案</string>
     <string name="data_cover_cache">封面快取</string>
     <string name="data_database">資料庫</string>
     <string name="data_installer_files">安裝檔</string>

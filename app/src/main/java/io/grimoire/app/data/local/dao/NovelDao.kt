@@ -95,6 +95,13 @@ interface NovelDao {
     @Query("SELECT * FROM novels WHERE sourceId = :sourceId AND url = :url")
     suspend fun getBySourceUrl(sourceId: Long, url: String): NovelEntity?
 
+    /** Local EPUBs with this title from before a book was keyed by its file: `epub:<random>`. */
+    @Query("""
+        SELECT * FROM novels WHERE sourceId = 0 AND title = :title
+          AND url LIKE 'epub:%' AND url NOT LIKE 'epub:sha256:%'
+    """)
+    suspend fun getUnkeyedEpubs(title: String): List<NovelEntity>
+
     /** Membership writes must not copy stale metadata or modify categories/progress. */
     @Query("UPDATE novels SET favorite = :inLibrary WHERE sourceId = :sourceId AND url = :url")
     suspend fun setLibraryMembership(sourceId: Long, url: String, inLibrary: Boolean): Int

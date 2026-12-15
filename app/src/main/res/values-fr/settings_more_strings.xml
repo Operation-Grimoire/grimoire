@@ -159,6 +159,7 @@
     <string name="data_chapter_images">Images des chapitres</string>
     <plurals name="data_chapter_images_summary"><item quantity="one">%1$s · %2$d image</item><item quantity="many">%1$s · %2$d images</item><item quantity="other">%1$s · %2$d images</item></plurals>
     <string name="data_caches">Caches</string>
+    <string name="data_book_files">Fichiers EPUB importés</string>
     <string name="data_cover_cache">Cache des couvertures</string>
     <string name="data_database">Base de données</string>
     <string name="data_installer_files">Fichiers d’installation</string>

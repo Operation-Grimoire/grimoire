@@ -52,6 +52,12 @@ class SyncEngine(
     private val remote: SyncRemote,
     private val clock: SyncClock = SyncClock.SYSTEM,
     private val random: Random = SecureRandom(),
+    /**
+     * The [monotonicAnchor] of an engine before this one, if [clock] still counts from
+     * the same start. It is used only while it matches the stored server time and the
+     * clock's generation, so one that is out of date does nothing.
+     */
+    initialAnchor: MonotonicAnchor? = null,
 ) {
     constructor(
         account: String,
@@ -66,12 +72,12 @@ class SyncEngine(
     private var registered = false
 
     @Volatile
-    private var anchor: MonotonicAnchor? = null
+    private var anchor: MonotonicAnchor? = initialAnchor
 
     /**
      * The in-memory monotonic anchor `M` paired with the latest persisted server
-     * response, or null before any response in this process or when [clock] provides
-     * no monotonic reading.
+     * response, or null before any response or when [clock] provides no monotonic
+     * reading. Before this engine's first response it is the one it was given.
      */
     val monotonicAnchor: MonotonicAnchor? get() = anchor
 

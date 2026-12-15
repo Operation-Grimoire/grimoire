@@ -16,10 +16,14 @@ import io.grimoire.app.data.local.entity.ChapterEntity
  * only when the chapter count is unchanged, i.e. there is no evidence of a
  * shift. A chapter matched by neither rule inherits nothing rather than
  * guessing.
+ *
+ * [urls] are the chapters' URLs where a URL does not depend on position: in a local
+ * EPUB keyed by its file. Such a URL is the same chapter, whatever its title says.
  */
 internal fun matchPreviousBookChapters(
     previous: List<ChapterEntity>,
     titles: List<String>,
+    urls: List<String> = emptyList(),
 ): List<ChapterEntity?> {
     if (previous.isEmpty()) return List(titles.size) { null }
     // chapterNumber is index + 1 from the original import, so this restores
@@ -35,10 +39,17 @@ internal fun matchPreviousBookChapters(
         .mapValues { it.value.single() }
     val titleCounts = titles.groupingBy { it.trim() }.eachCount()
 
+    val prevIndexByUrl = if (urls.isEmpty()) emptyMap() else ordered.indices.associateBy { ordered[it].url }
+    urls.forEachIndexed { i, url ->
+        val at = prevIndexByUrl[url] ?: return@forEachIndexed
+        result[i] = ordered[at]
+        claimed[at] = true
+    }
+
     titles.forEachIndexed { i, raw ->
         val title = raw.trim()
-        if (title.isEmpty() || titleCounts[title] != 1) return@forEachIndexed
-        val at = prevIndexByTitle[title] ?: return@forEachIndexed
+        if (result[i] != null || title.isEmpty() || titleCounts[title] != 1) return@forEachIndexed
+        val at = prevIndexByTitle[title]?.takeUnless { claimed[it] } ?: return@forEachIndexed
         result[i] = ordered[at]
         claimed[at] = true
     }

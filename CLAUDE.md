@@ -40,7 +40,7 @@ data/
   tts/                 13 files — DeviceTts + ElevenLabs + PlaybackManager / Service / Notification
   novelupdates/        NU.com scraper (Client / Parser / Matcher / Endpoints / Models)
   update/              In-app GitHub release updater + Changelog parser
-  book/                BookImporter / neutral parsed model, Local source
+  book/                BookImporter / neutral parsed model, Local source, BookFileStore (original EPUBs, keyed by SHA-256)
   epub/                EpubParser / Exporter
   txt/                 TxtParser / encoding detection
   cache/               CoverPreloader
@@ -109,7 +109,8 @@ See [`docs/reading-state-storage.md`](docs/reading-state-storage.md) for
 migration, receipt replay and rollback boundaries.
 `reading-core` also holds the account sync engine (`io.grimoire.reading.sync`):
 ids, stamps, the edit queue and the push/pull loop behind `SyncStore` and
-`SyncRemote` ports. Android's `SyncRunner` drives it; only a debug build starts it
+`SyncRemote` ports. Android's `SyncRunner` drives it for a `SyncSession`, and its `leave` is
+the sign-out; only a debug build starts it
 (over `adb`), never a release build. See [`docs/sync.md`](docs/sync.md).
 
 ```bash

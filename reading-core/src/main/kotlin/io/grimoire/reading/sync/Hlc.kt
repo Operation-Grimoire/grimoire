@@ -46,8 +46,8 @@ data class Hlc(val wallMillis: Long, val counter: Int, val deviceId: String) : C
  *
  * [generation] identifies the monotonic epoch (for example Android's
  * `Settings.Global.BOOT_COUNT`). Whenever [generation] changes or [monotonicMillis]
- * returns null, any in-memory [MonotonicAnchor] is invalidated so a stale monotonic
- * reading is never reused.
+ * returns null, any [MonotonicAnchor] is invalidated so a stale monotonic reading is
+ * never reused.
  */
 interface SyncClock {
     /** Current wall-clock time in epoch milliseconds. */
@@ -77,12 +77,14 @@ interface SyncClock {
 }
 
 /**
- * In-memory monotonic anchor `M` paired with the persisted `(S, W)` anchor
- * (`serverTime`, `wallAtServerTime`) from the same server response.
+ * Monotonic anchor `M` paired with the persisted `(S, W)` anchor (`serverTime`,
+ * `wallAtServerTime`) from the same server response.
  *
- * Never persisted to disk: across a process restart or reboot it starts absent, and
- * if [generation] changes or the monotonic clock moves backwards it is ignored until
- * the next server response establishes a fresh anchor.
+ * [SyncStore] does not hold it. A platform whose monotonic clock outlives the process
+ * (Android's counts from the boot) may keep it and give it to the next [SyncEngine];
+ * one whose clock does not (`System.nanoTime`) must not. It is ignored when it belongs
+ * to another `(S, W)`, when [generation] changed, or when the monotonic clock moved
+ * backwards, until the next server response establishes a fresh anchor.
  */
 data class MonotonicAnchor(
     val serverTime: Long,

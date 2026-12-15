@@ -110,8 +110,12 @@ class LibraryViewModel @Inject constructor(
 
     /** Discard the staged book without adding it to the library. */
     fun cancelImport() {
+        // A book being added still needs its file.
+        if (!_importing.value) _pendingImport.value?.let(bookImporter::discard)
         _pendingImport.value = null
     }
+
+    override fun onCleared() = cancelImport()
 
     /** Persist the staged book as a favorited, just-read local book. */
     fun confirmImport() {
