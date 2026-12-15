@@ -96,6 +96,8 @@ class SyncRunnerServiceTest {
 
         fun syncNow(): SyncStatus {
             val asked = System.currentTimeMillis() + ahead
+            // An offline sync can fail within the millisecond, and its status has to be a later one.
+            Thread.sleep(2)
             assertTrue(runner.syncNow())
             return synced(asked)
         }

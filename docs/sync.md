@@ -158,7 +158,9 @@ twice is one chapter.
 **The Android importer** (`BookImporter`) keys a local EPUB this way, under source id
 0, and keeps the file as `files/books/<sha256>.epub` (`BookFileStore`). The same file
 imported again is the same book: it is refreshed, comes back to the library if it had
-left, and keeps its reading state. The file is not in Android's backup. An EPUB a
+left, and keeps its reading state. The file is not in Android's backup. It stays
+when the book leaves the library, as the book's text does, and the Data screen counts
+it. An EPUB a
 source delivers is the source's novel and keeps the URLs it had, and so does a text
 file.
 

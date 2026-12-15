@@ -133,6 +133,20 @@ class BookImportStateTest {
         assertFalse(isSameBook(listOf(row(0, "One", 10), row(1, "Two", 21)), book, words))
     }
 
+    @Test fun aBookThatListsADocumentTwiceHadARowForEach() {
+        fun row(n: Int, name: String, words: Int, read: Boolean = false) =
+            ChapterEntity(id = n.toLong(), novelId = 1, url = "epub:x/$n", name = name, chapterNumber = n + 1f, wordCount = words, read = read)
+        val file = parsed.copy(chapters = listOf("a" to "One", "b" to "Two", "a" to "Chapter 3").map { (href, title) -> BookChapter(title, emptyList(), href) })
+        val book = file.withEachPlaceOnce()
+        assertEquals(listOf("One", "Two"), book.chapters.map { it.title })
+        val rows = listOf(row(0, "One", 10), row(1, "Two", 20), row(2, "Chapter 3", 10, read = true))
+        assertTrue(isSameBook(rows, book, listOf(10, 20)))
+        assertFalse(isSameBook(rows.take(2), book, listOf(10, 20)))
+        assertEquals(listOf(listOf(2L, 0L), listOf(1L)), previousRows(rows, book).map { same -> same.map { it.id } })
+        // Nothing is listed twice: the chapters are the reading order.
+        assertNull(parsed.copy(chapters = file.chapters.take(2)).withEachPlaceOnce().listed)
+    }
+
     private companion object {
         const val HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

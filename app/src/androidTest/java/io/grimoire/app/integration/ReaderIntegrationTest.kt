@@ -459,7 +459,8 @@ class ReaderIntegrationTest {
             chapterNumber = 3f, locked = true, readProgress = 0.25f, readAnchorItemIndex = 4, readAnchorItemOffset = 12)
         val unrelated = hidden.copy(id = 4, novelId = 2, url = "/integration/other")
         io {
-            db.novelDao().upsert(NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = "local://other", title = "Other"))
+            // Just opened, so that the prune an earlier journey's onStop starts late does not take it.
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = "local://other", title = "Other", lastAccessedAt = System.currentTimeMillis()))
             db.chapterDao().insertAll(listOf(hidden, unrelated))
         }
         val sql = db.openHelper.writableDatabase
@@ -539,7 +540,7 @@ class ReaderIntegrationTest {
             // Both seeded chapters already have saved bodies. Give them a settled status before startup recovery.
             db.chapterDao().setDownloadStatusBatch(listOf(1L, 2L), ChapterDownloadStatus.DOWNLOADED.ordinal)
             db.novelDao().upsert(
-                NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = otherNovelUrl, title = "Other updates novel"),
+                NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = otherNovelUrl, title = "Other updates novel", lastAccessedAt = System.currentTimeMillis()),
             )
             db.chapterDao().insertAll(listOf(crossNovel))
             val second = requireNotNull(db.chapterDao().getByUrl(1, "/integration/second"))

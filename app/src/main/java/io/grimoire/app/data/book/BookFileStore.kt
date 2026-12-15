@@ -62,6 +62,9 @@ class BookFileStore internal constructor(private val root: File) {
     fun original(novelUrl: String): File? =
         KEYED.matchEntire(novelUrl)?.let { file(it.groupValues[1]) }?.takeIf { it.isFile }
 
+    /** Bytes of every original kept here. */
+    fun usage(): Long = root.listFiles { file -> file.isFile }.orEmpty().sumOf { it.length() }
+
     internal fun delete(sha256: String) {
         file(sha256).delete()
     }

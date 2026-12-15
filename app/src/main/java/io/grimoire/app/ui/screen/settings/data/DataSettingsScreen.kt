@@ -192,6 +192,14 @@ fun DataSettingsScreen(
                         },
                     )
                 }
+                item {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.data_book_files)) },
+                        supportingContent = {
+                            Text(if (b == null) "…" else bytes(b.bookFileBytes))
+                        },
+                    )
+                }
 
                 item { SettingsSectionHeader(stringResource(R.string.data_caches)) }
                 item {

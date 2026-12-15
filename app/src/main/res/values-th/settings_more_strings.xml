@@ -158,6 +158,7 @@
     <string name="data_chapter_images">รูปภาพในตอน</string>
     <plurals name="data_chapter_images_summary"><item quantity="other">%1$s · %2$d รูป</item></plurals>
     <string name="data_caches">แคช</string>
+    <string name="data_book_files">ไฟล์ EPUB ที่นำเข้า</string>
     <string name="data_cover_cache">แคชรูปปก</string>
     <string name="data_database">ฐานข้อมูล</string>
     <string name="data_installer_files">ไฟล์ติดตั้ง</string>

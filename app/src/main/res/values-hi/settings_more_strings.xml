@@ -159,6 +159,7 @@
     <string name="data_chapter_images">अध्यायों की इमेज</string>
     <plurals name="data_chapter_images_summary"><item quantity="one">%1$s · %2$d इमेज</item><item quantity="other">%1$s · %2$d इमेज</item></plurals>
     <string name="data_caches">कैश</string>
+    <string name="data_book_files">इंपोर्ट की गई EPUB फ़ाइलें</string>
     <string name="data_cover_cache">कवर कैश</string>
     <string name="data_database">डेटाबेस</string>
     <string name="data_installer_files">इंस्टॉलर फ़ाइलें</string>

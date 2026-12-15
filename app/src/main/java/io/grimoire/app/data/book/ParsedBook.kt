@@ -27,7 +27,14 @@ data class ParsedBook(
     val language: String?,
     val cover: BookCover?,
     val chapters: List<BookChapter>,
+    /**
+     * The reading order as the file lists it, when it lists a document more than once:
+     * the title of each entry and its place in [chapters]. Null when that is [chapters].
+     */
+    val listed: List<ListedChapter>? = null,
 )
+
+data class ListedChapter(val title: String, val chapter: Int)
 
 internal fun bookTitleFromFileName(fileName: String?): String? {
     val name = fileName

@@ -40,6 +40,10 @@ BOOK_TESTS = (
     "theSameFileAgainIsTheSameBookWithItsProgress",
     "aBookFromBeforeKeysWorksOnAndTakesItsKeyWhenTheFileComesBack",
     "aBookThatIsNotAddedLeavesNoFile",
+    "anOldBookThatMayBeAnotherIsLeftAlone",
+    "anOldBookThatListsADocumentTwiceTakesItsKey",
+    "illustrationsAndCoverFollowTheBook",
+    "aFailedImportKeepsOnlyTheFileOfABookInTheLibrary",
 )
 CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"

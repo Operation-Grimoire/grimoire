@@ -52,17 +52,40 @@ internal fun bookChapterUrls(novelUrl: String, parsed: ParsedBook, keyed: Boolea
     }
 
 /** A document the reading order lists twice is one chapter: its place is its identity. */
-internal fun ParsedBook.withEachPlaceOnce(): ParsedBook = copy(chapters = chapters.distinctBy { it.href })
+internal fun ParsedBook.withEachPlaceOnce(): ParsedBook {
+    val once = chapters.distinctBy { it.href }
+    if (once.size == chapters.size) return this
+    val places = once.withIndex().associate { (index, chapter) -> chapter.href to index }
+    return copy(chapters = once, listed = chapters.map { ListedChapter(it.title, places.getValue(it.href)) })
+}
+
+/** The reading order of the file, with a document it lists twice there twice. */
+internal fun ParsedBook.readingOrder(): List<ListedChapter> =
+    listed ?: chapters.mapIndexed { index, chapter -> ListedChapter(chapter.title, index) }
 
 /**
  * Whether [previous], the stored chapters of a book, are the chapters of [parsed]: the
  * same titles in the same order, with as many words in each. A count of 0 is from before
- * words were counted and says nothing.
+ * words were counted and says nothing. Such a book has a row for every entry of the
+ * reading order, also for a document listed twice.
  */
 internal fun isSameBook(previous: List<ChapterEntity>, parsed: ParsedBook, wordCounts: List<Int>): Boolean =
-    previous.size == parsed.chapters.size && previous.sortedBy { it.chapterNumber }.withIndex().all { (index, chapter) ->
-        chapter.name == parsed.chapters[index].title && (chapter.wordCount == 0 || chapter.wordCount == wordCounts[index])
+    parsed.readingOrder().let { order ->
+        previous.size == order.size && previous.sortedBy { it.chapterNumber }.zip(order).all { (chapter, entry) ->
+            chapter.name == entry.title && (chapter.wordCount == 0 || chapter.wordCount == wordCounts[entry.chapter])
+        }
     }
+
+/**
+ * For each chapter of [parsed], the rows among [previous] that were it, where
+ * [isSameBook] holds: more than one for a document the reading order lists twice. The
+ * one read furthest comes first.
+ */
+internal fun previousRows(previous: List<ChapterEntity>, parsed: ParsedBook): List<List<ChapterEntity>> {
+    val rows = List(parsed.chapters.size) { ArrayList<ChapterEntity>() }
+    previous.sortedBy { it.chapterNumber }.zip(parsed.readingOrder()).forEach { (chapter, entry) -> rows[entry.chapter] += chapter }
+    return rows.map { same -> same.sortedWith(compareByDescending<ChapterEntity> { it.read }.thenByDescending { it.readProgress }) }
+}
 
 internal fun ChapterEntity.withBookReadingState(previous: ChapterEntity?): ChapterEntity = copy(
     read = previous?.read ?: false,

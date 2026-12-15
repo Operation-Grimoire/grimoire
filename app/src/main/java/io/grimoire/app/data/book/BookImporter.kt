@@ -230,7 +230,9 @@ class BookImporter @Inject constructor(
     ): BookImportResult {
         val thumbnailUrl = parsed.cover?.let { cover ->
             val dir = File(context.filesDir, "epub_covers").apply { mkdirs() }
-            val out = File(dir, "${UUID.randomUUID()}.${cover.extension}")
+            // The same file has the same cover: imported again, it takes the place of the one here.
+            val name = if (keyed) url.substringAfterLast(':') else UUID.randomUUID().toString()
+            val out = File(dir, "$name.${cover.extension}")
             out.writeBytes(cover.bytes)
             Uri.fromFile(out).toString()
         }
@@ -267,7 +269,9 @@ class BookImporter @Inject constructor(
             // fallback (see matchPreviousBookChapters): keying on them would hand a
             // chapter the wrong state whenever a new edition shifts the offsets.
             val previous = chapterDao.getChaptersOnce(id)
-            val priorByIndex = matchPreviousBookChapters(
+            // A book that takes its key was compared chapter by chapter already.
+            val before = if (existing != null && existing.url != url) previousRows(previous, parsed) else null
+            val priorByIndex = before?.map { it.firstOrNull() } ?: matchPreviousBookChapters(
                 previous, parsed.chapters.map { it.title }, if (keyed) urls else emptyList(),
             )
             val entities = parsed.chapters.mapIndexed { index, ch ->
@@ -281,11 +285,12 @@ class BookImporter @Inject constructor(
                 ).withBookReadingState(priorByIndex[index])
             }
             chapterDao.replaceChaptersWithContent(id, entities, contents)
-            if (existing != null && existing.url != url) {
+            if (existing != null && before != null) {
                 // It is in the library from here on, so it is no longer a book only looked at.
                 database.browsingHistoryDao().deleteByNovel(LOCAL_PKG, existing.url)
-                priorByIndex.forEachIndexed { index, prior ->
-                    if (prior != null) database.readingHistoryDao().rekey(LOCAL_PKG, existing.url, prior.url, url, urls[index])
+                before.forEachIndexed { index, rows ->
+                    // Of two entries for one chapter the last one stays: that of the row it takes its state from.
+                    rows.asReversed().forEach { database.readingHistoryDao().rekey(LOCAL_PKG, existing.url, it.url, url, urls[index]) }
                 }
                 left = previous.map { it.url }
             }

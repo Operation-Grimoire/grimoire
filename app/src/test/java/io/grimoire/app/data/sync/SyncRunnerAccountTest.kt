@@ -7,6 +7,7 @@ import io.grimoire.reading.sync.DEFAULT_SEED_CHUNK_SIZE
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.MonotonicAnchor
 import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
@@ -304,7 +305,86 @@ class SyncRunnerAccountTest {
         assertEquals(null, saved)
     }
 
+    @Test fun theNextRunTakesUpTheSavedAnchor() = runTest {
+        var saved: MonotonicAnchor? = null
+        val anchors = object : AnchorStore {
+            override fun load() = saved
+            override fun save(anchor: MonotonicAnchor?) { saved = anchor }
+        }
+        var wall = 10 * HOUR
+        var elapsed = 5 * HOUR
+        fun clock() = AndroidSyncClock({ wall }, { elapsed }, { 4 })
+        val before = runner(clock = clock(), anchors = anchors)
+        before.start(connection)
+        runCurrent()
+        before.stop()
+        // The stand-in service says it is 0 o'clock. Ten minutes later the wall clock was set back an hour.
+        elapsed += 10 * MINUTE
+        wall += 10 * MINUTE - HOUR
+
+        addNovel(1)
+        install.exec("UPDATE sync_changes SET at = ?", wall)
+        runner(clock = clock(), anchors = anchors).start(connection)
+        runCurrent()
+        assertEquals(10 * MINUTE, remote.sent.single().hlc.wallMillis)
+    }
+
+    @Test fun theNextStartOffersRefusedEditsAgain() = runTest {
+        addNovel(1)
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(1L, count("sync_outbox WHERE rejection IS NOT NULL"))
+        runner.syncNow()
+        runCurrent()
+        assertEquals(listOf("register", "push 1", "pull", "pull"), remote.calls)
+        runner.stop()
+
+        remote.calls.clear()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(listOf("register", "push 1", "pull"), remote.calls)
+    }
+
+    @Test fun aFirstSyncCutOffInTheMiddleOfANovelIsTakenUpAgain() = runTest {
+        val read = DEFAULT_SEED_CHUNK_SIZE * 2 + 10
+        val id = addNovel(1)
+        repeat(read) { c ->
+            install.save(ChapterEntity(novelId = id, url = "/n/1/c/$c", name = "$c", chapterNumber = c.toFloat(), read = true))
+        }
+        var broken = true
+        // Fails, and rolls back, the second transaction that queues anything.
+        val failing = object : SyncSqlDatabase {
+            override suspend fun <T> transaction(block: suspend (SyncSql) -> T): T = install.database.transaction { sql ->
+                val before = count("sync_outbox")
+                block(sql).also { if (broken && before > 0 && count("sync_outbox") > before) error("cut off") }
+            }
+        }
+        val first = runner(failing)
+        first.start(connection)
+        runCurrent()
+        val queued = count("sync_outbox")
+        assertTrue("$queued", queued in 1..DEFAULT_SEED_CHUNK_SIZE.toLong())
+        assertEquals(emptyList<StampedEdit>(), remote.sent)
+        first.stop()
+
+        broken = false
+        remote.failures.add(RemoteFailure.ACCOUNT_NOT_PROVISIONED)
+        runner(failing).start(connection)
+        runCurrent()
+        assertEquals(read + 1L, count("sync_outbox"))
+        assertEquals(0L, count("sync_changes"))
+        remote.sent.clear()
+        runner(failing).start(connection)
+        runCurrent()
+        val chapters = remote.sent.mapNotNull { (it.edit as? SyncEdit.PutChapterState)?.chapterUrl }
+        assertEquals((0 until read).map { "/n/1/c/$it" }.toSet(), chapters.toSet())
+        assertEquals(read, chapters.size)
+    }
+
     private companion object {
+        const val MINUTE = 60_000L
+        const val HOUR = 60 * MINUTE
         const val ENDPOINT = "http://127.0.0.1:1"
         const val INTERVAL = 600_000L
         const val SETTLE = 5_000L

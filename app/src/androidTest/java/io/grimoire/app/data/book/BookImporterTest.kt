@@ -31,30 +31,38 @@ class BookImporterTest {
     private val root = File(context.cacheDir, "book-importer-test-${UUID.randomUUID()}").apply { mkdirs() }
     private val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
     private val files = BookFileStore(File(root, "books"))
-    private val importer = BookImporter(context, database, ChapterImageStore(context), files)
+    private val images = ChapterImageStore(context)
+    private val importer = BookImporter(context, database, images, files)
 
     @After fun cleanup() {
         database.close()
         root.deleteRecursively()
     }
 
-    private fun epub(text: String = "Some words here."): File = File(root, "${UUID.randomUUID()}.epub").also { file ->
+    private fun epub(text: String = "Some words here.", extra: String = "", illustrated: Boolean = false, twice: Boolean = true): File = File(root, "${UUID.randomUUID()}.epub").also { file ->
         ZipOutputStream(file.outputStream()).use { zip ->
-            fun entry(path: String, content: String) {
+            fun entry(path: String, content: ByteArray) {
                 // A fixed time, so that the same text gives the same bytes.
                 zip.putNextEntry(ZipEntry(path).apply { time = 0 })
-                zip.write(content.toByteArray())
+                zip.write(content)
                 zip.closeEntry()
             }
+            fun entry(path: String, content: String) = entry(path, content.toByteArray())
             entry("META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>")
             entry(
                 "OEBPS/content.opf",
                 """<package><metadata><title>A book</title><creator>Author</creator></metadata><manifest>
                 <item id="nav" href="nav.xhtml" properties="nav"/><item id="a" href="Text/ch%2001.xhtml"/><item id="b" href="Text/b.xhtml"/>
-                </manifest><spine><itemref idref="a"/><itemref idref="b"/><itemref idref="a"/></spine></package>""",
+                <item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/>
+                </manifest><spine><itemref idref="a"/><itemref idref="b"/>${if (twice) "<itemref idref=\"a\"/>" else ""}</spine></package>""",
             )
             entry("OEBPS/nav.xhtml", """<nav epub:type="toc"><a href="Text/ch%2001.xhtml#start">One</a><a href="Text/b.xhtml">Two</a></nav>""")
-            entry("OEBPS/Text/ch 01.xhtml", "<html><body><p>$text</p></body></html>")
+            entry("OEBPS/Text/ch 01.xhtml", "<html><body><p>$text</p>${if (illustrated) "<img src=\"../art.png\"/>" else ""}</body></html>")
+            if (illustrated) {
+                entry("OEBPS/art.png", PNG)
+                entry("OEBPS/cover.png", PNG)
+            }
+            if (extra.isNotEmpty()) entry("OEBPS/extra.txt", extra)
             entry("OEBPS/Text/b.xhtml", "<html><body><p>The end.</p></body></html>")
         }
     }
@@ -121,7 +129,7 @@ class BookImporterTest {
         assertNotEquals(id, other.id)
         assertEquals(old, database.novelDao().getById(id)?.url)
 
-        val file = epub()
+        val file = epub(twice = false)
         val keyed = import(file)
         assertEquals(id, keyed.id)
         assertEquals("epub:sha256:${file.sha256()}", keyed.url)
@@ -146,5 +154,89 @@ class BookImporterTest {
         val broken = File(root, "broken.epub").apply { writeText("not a zip") }
         assertTrue(importer.stage(Uri.fromFile(broken)).isFailure)
         assertEquals(emptyList<File>(), staged())
+    }
+
+    /** A book as it was stored before books were keyed by their file: a row for every entry of the reading order. */
+    private suspend fun old(author: String? = "Author", read: Int = -1, titles: List<String> = listOf("One", "Two", "One"), words: List<Int> = listOf(3, 2, 3)): NovelEntity {
+        val url = "epub:${UUID.randomUUID()}"
+        val id = database.novelDao().upsert(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = url, title = "A book", author = author, favorite = true))
+        database.chapterDao().insertAll(titles.mapIndexed { n, name ->
+            ChapterEntity(novelId = id, url = "$url/$n", name = name, chapterNumber = n + 1f, read = n == read, wordCount = words[n], downloadStatus = 3)
+        })
+        return database.novelDao().getById(id)!!
+    }
+
+    @Test fun anOldBookThatMayBeAnotherIsLeftAlone() = runBlocking {
+        val stranger = old(author = "Someone else")
+        val added = import(epub())
+        assertNotEquals(stranger.id, added.id)
+        assertEquals(stranger.url, database.novelDao().getById(stranger.id)?.url)
+
+        // Two that both match: nothing says which one the file is.
+        val twins = listOf(old(), old())
+        val third = import(epub(extra = "another file"))
+        assertEquals(twins.map { it.url }, twins.map { database.novelDao().getById(it.id)?.url })
+        assertTrue(third.id !in twins.map { it.id } + stranger.id + added.id)
+        assertEquals(5, database.novelDao().getAll().size)
+    }
+
+    @Test fun anOldBookThatListsADocumentTwiceTakesItsKey() = runBlocking {
+        // The second row of the repeated document is the one that was read.
+        val before = old(read = 2)
+        database.readingHistoryDao().upsert(
+            ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = before.id, novelUrl = before.url, novelTitle = "A book", chapterUrl = "${before.url}/2", chapterName = "One", openedAt = 1),
+        )
+        val keyed = import(epub())
+        assertEquals(before.id, keyed.id)
+        val chapters = database.chapterDao().getChaptersOnce(keyed.id)
+        assertEquals(listOf("One" to true, "Two" to false), chapters.map { it.name to it.read })
+        assertEquals(chapters[0].url, database.readingHistoryDao().getAll().first().single().chapterUrl)
+    }
+
+    @Test fun illustrationsAndCoverFollowTheBook() = runBlocking {
+        val before = old()
+        images.saveLocalImages(before.id, "${before.url}/0", listOf(1 to PNG))
+        val file = epub(illustrated = true)
+        val keyed = import(file)
+        try {
+            assertEquals(before.id, keyed.id)
+            val chapter = database.chapterDao().getChaptersOnce(keyed.id).first()
+            assertArrayEquals(PNG, (0..3).firstNotNullOf { images.localImageFile(keyed.id, chapter.url, it) }.readBytes())
+            assertEquals(null, images.localImageFile(keyed.id, "${before.url}/0", 1))
+            // Importing it again writes the cover in its place, not next to it.
+            val cover = File(Uri.parse(keyed.thumbnailUrl).path!!)
+            assertArrayEquals(PNG, cover.readBytes())
+            assertEquals(keyed.thumbnailUrl, import(file).thumbnailUrl)
+        } finally {
+            images.deleteNovel(keyed.id)
+            keyed.thumbnailUrl?.let { File(Uri.parse(it).path!!).delete() }
+        }
+    }
+
+    @Test fun aFailedImportKeepsOnlyTheFileOfABookInTheLibrary() = runBlocking {
+        val sql = database.openHelper.writableDatabase
+        fun fail() = sql.execSQL("CREATE TRIGGER fault BEFORE INSERT ON chapters BEGIN SELECT RAISE(ABORT, 'fault'); END")
+        val file = epub()
+        fail()
+        val refused = importer.stage(Uri.fromFile(file)).getOrThrow()
+        assertTrue(importer.commit(refused).isFailure)
+        assertEquals(null, files.original(refused.url))
+        assertEquals(emptyList<File>(), staged())
+        assertEquals(emptyList<NovelEntity>(), database.novelDao().getAll())
+
+        sql.execSQL("DROP TRIGGER fault")
+        val novel = import(file)
+        fail()
+        assertTrue(importer.commit(importer.stage(Uri.fromFile(file)).getOrThrow()).isFailure)
+        assertArrayEquals(file.readBytes(), files.original(novel.url)?.readBytes())
+        assertEquals(emptyList<File>(), staged())
+        assertEquals(2, database.chapterDao().getChaptersOnce(novel.id).size)
+    }
+
+    private companion object {
+        /** A 1x1 image. */
+        val PNG: ByteArray = android.util.Base64.decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", android.util.Base64.DEFAULT,
+        )
     }
 }

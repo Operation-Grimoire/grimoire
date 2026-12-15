@@ -159,6 +159,7 @@
     <string name="data_chapter_images">Bölüm görselleri</string>
     <plurals name="data_chapter_images_summary"><item quantity="one">%1$s · %2$d görsel</item><item quantity="other">%1$s · %2$d görsel</item></plurals>
     <string name="data_caches">Önbellekler</string>
+    <string name="data_book_files">İçe aktarılan EPUB dosyaları</string>
     <string name="data_cover_cache">Kapak önbelleği</string>
     <string name="data_database">Veritabanı</string>
     <string name="data_installer_files">Yükleyici dosyaları</string>

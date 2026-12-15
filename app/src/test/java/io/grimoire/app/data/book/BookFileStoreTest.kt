@@ -29,6 +29,8 @@ class BookFileStoreTest {
         assertTrue(files.keep(staged))
         assertArrayEquals(bytes, files.original(url)?.readBytes())
         assertEquals(listOf("$ABC.epub"), everything())
+        files.stage("not kept yet".toByteArray().inputStream())
+        assertEquals(3L, files.usage())
         for (other in listOf("epub:0f0e", "txt:sha256:$ABC", "epub:sha256:../$ABC", "$url/a.xhtml")) assertEquals(null, files.original(other))
     }
 

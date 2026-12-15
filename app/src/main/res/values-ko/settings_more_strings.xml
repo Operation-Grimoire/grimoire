@@ -159,6 +159,7 @@
     <string name="data_chapter_images">챕터 이미지</string>
     <plurals name="data_chapter_images_summary"><item quantity="other">%1$s · 이미지 %2$d개</item></plurals>
     <string name="data_caches">캐시</string>
+    <string name="data_book_files">가져온 EPUB 파일</string>
     <string name="data_cover_cache">표지 캐시</string>
     <string name="data_database">데이터베이스</string>
     <string name="data_installer_files">설치 파일</string>

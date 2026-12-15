@@ -214,6 +214,7 @@
         <item quantity="other">%1$s · %2$d obrazu</item>
     </plurals>
     <string name="data_caches">Pamięć podręczna</string>
+    <string name="data_book_files">Zaimportowane pliki EPUB</string>
     <string name="data_cover_cache">Pamięć podręczna okładek</string>
     <string name="data_database">Baza danych</string>
     <string name="data_installer_files">Pliki instalacyjne</string>

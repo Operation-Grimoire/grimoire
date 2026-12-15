@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.StatFs
 import coil.imageLoader
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.grimoire.app.data.book.BookFileStore
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.TransientNovelPruner
 import io.grimoire.app.data.local.dao.ChapterDao
@@ -23,6 +24,8 @@ data class StorageBreakdown(
     val downloadedTextBytes: Long,
     val downloadedImageCount: Int,
     val downloadedImageBytes: Long,
+    /** The original files of imported EPUBs. */
+    val bookFileBytes: Long,
     val coverCacheBytes: Long,
     val databaseBytes: Long,
     val installerCount: Int,
@@ -32,7 +35,7 @@ data class StorageBreakdown(
 ) {
     /** Total on-disk bytes Grimoire accounts for here (the sum of the byte buckets). */
     val appTotalBytes: Long
-        get() = downloadedTextBytes + downloadedImageBytes + coverCacheBytes +
+        get() = downloadedTextBytes + downloadedImageBytes + bookFileBytes + coverCacheBytes +
             databaseBytes + installerBytes
 }
 
@@ -47,6 +50,7 @@ class StorageManager @Inject constructor(
     private val novelDao: NovelDao,
     private val chapterDao: ChapterDao,
     private val chapterImageStore: ChapterImageStore,
+    private val bookFileStore: BookFileStore,
     private val transientNovelPruner: TransientNovelPruner,
 ) {
 
@@ -63,6 +67,7 @@ class StorageManager @Inject constructor(
             downloadedTextBytes = chapterStats.downloadedTextBytes,
             downloadedImageCount = imageUsage.fileCount,
             downloadedImageBytes = imageUsage.bytes,
+            bookFileBytes = bookFileStore.usage(),
             coverCacheBytes = context.imageLoader.diskCache?.size ?: 0L,
             databaseBytes = databaseBytes(),
             installerCount = installers.size,
