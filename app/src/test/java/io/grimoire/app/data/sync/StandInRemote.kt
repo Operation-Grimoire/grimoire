@@ -1,0 +1,53 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.reading.sync.EditResult
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncRemoteException
+import kotlinx.coroutines.CompletableDeferred
+
+/** The service as the runner's tests need it: it refuses every edit, holds no record, and fails when told. */
+internal class StandInRemote : SyncRemote {
+    val calls = ArrayList<String>()
+
+    /** Each sync call takes the next of these, and fails with it if it is not null. */
+    val failures = ArrayDeque<RemoteFailure?>()
+
+    /** In place of the next of [failures], with more in it than its kind. */
+    var refusal: SyncRemoteException? = null
+
+    /** Every edit sent, also one the service never answered. */
+    val sent = ArrayList<StampedEdit>()
+
+    /** When set, a pull waits for it. */
+    var hold: CompletableDeferred<Unit>? = null
+
+    private fun answer(call: String) {
+        calls += call
+        refusal?.let { refusal = null; throw it }
+        failures.removeFirstOrNull()?.let { throw SyncRemoteException(it) }
+    }
+
+    override suspend fun register(deviceId: String, device: SyncDevice) {
+        calls += "register"
+    }
+
+    override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+        sent += edits
+        answer("push ${edits.size}")
+        return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, 0)
+    }
+
+    override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+        answer("pull")
+        hold?.await()
+        return PullResponse(emptyList(), "cursor", upToDate = true, serverTime = 0)
+    }
+
+    fun pulls() = calls.count { it == "pull" }
+}

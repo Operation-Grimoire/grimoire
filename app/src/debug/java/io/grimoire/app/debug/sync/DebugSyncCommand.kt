@@ -4,7 +4,7 @@ import io.grimoire.app.data.sync.SyncConnection
 
 /** A command sent to the debug build over `adb shell am broadcast`. */
 internal sealed interface DebugSyncCommand {
-    data class Start(val connection: SyncConnection) : DebugSyncCommand
+    data class Start(val connection: DebugSyncConnection) : DebugSyncCommand
     data object Now : DebugSyncCommand
     data object Stop : DebugSyncCommand
     data object Leave : DebugSyncCommand
@@ -40,7 +40,7 @@ internal sealed interface DebugSyncCommand {
                     requireNotNull(it.toLongOrNull()) { "--es $INTERVAL_SECONDS is a whole number of seconds" }
                 }
                 Start(
-                    SyncConnection(
+                    DebugSyncConnection(
                         endpoint = endpoint,
                         token = token,
                         account = extra(ACCOUNT)?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_ACCOUNT,

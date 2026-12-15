@@ -6,8 +6,14 @@ sealed interface BookPage {
     data class Image(val bytes: ByteArray) : BookPage
 }
 
-/** One chapter extracted from a book: a title and its pages in document order. */
-data class BookChapter(val title: String, val pages: List<BookPage>)
+/**
+ * One chapter extracted from a book: a title and its pages in document order. [href] is
+ * where an EPUB holds it, or null for a format with no such places: the target of the
+ * first table-of-contents entry for its document, or the document itself when there is
+ * none, as `SyncIds.normalizeEpubChapterHref` writes it. It does not depend on how the
+ * parser numbers chapters.
+ */
+data class BookChapter(val title: String, val pages: List<BookPage>, val href: String? = null)
 
 /** Cover image bytes plus the file extension to store it under. */
 data class BookCover(val bytes: ByteArray, val extension: String)

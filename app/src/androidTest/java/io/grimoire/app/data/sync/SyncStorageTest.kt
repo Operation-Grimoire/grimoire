@@ -1,5 +1,6 @@
 package io.grimoire.app.data.sync
 
+import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,19 +10,30 @@ import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.EditResult
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.Membership
 import io.grimoire.reading.sync.NovelSnapshot
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
 import io.grimoire.reading.sync.ReadCause
 import io.grimoire.reading.sync.ReadIntent
+import io.grimoire.reading.sync.Rejection
 import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
@@ -216,6 +228,50 @@ class SyncStorageTest {
         assertEquals(null, db.chapterDao().getByUrl(novel, "/c/3")?.firstReadAt)
         assertEquals(emptyList<SyncEdit>(), store.transaction { queued(0, 100) }.map { it.edit })
         assertEquals(0L, db.count("sync_changes"))
+    }
+
+    /** The runner on the device's own clock and preferences, with a service that takes nothing. */
+    @Test fun signingOutKeepsTheLibraryAndForgetsTheRest() = runBlocking {
+        val db = open()
+        db.novelDao().upsert(NovelEntity(sourceId = SOURCE, url = "/n/1", title = "One", favorite = true))
+        val preferences = context.getSharedPreferences("sync-storage-test", Context.MODE_PRIVATE)
+        val anchors = PreferencesAnchorStore(preferences)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val remote = object : SyncRemote {
+            override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>) =
+                PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, T)
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int) = PullResponse(emptyList(), "c", true, T)
+        }
+        val clock = AndroidSyncClock(context)
+        val runner = SyncRunner(
+            RoomSyncDatabase(db), scope, SyncDevice(SyncDevice.Platform.ANDROID, "1"), { remote }, clock = clock, anchors = anchors,
+        )
+        try {
+            runner.start(SyncConnection(SyncSession("first", "https://sync.test") { "token" }))
+            withTimeout(10_000) { runner.status.first { it is SyncStatus.Synced } }
+            assertEquals(1L, db.count("sync_outbox"))
+            runner.stop()
+            // The boot count of this device, read by another clock than the runner's.
+            assertTrue(clock.generation() > 0)
+            assertEquals(AndroidSyncClock(context).generation(), anchors.load()?.generation)
+            assertEquals(T, anchors.load()?.serverTime)
+
+            val library = db.library()
+            runner.leave()
+            assertEquals(library, db.library())
+            assertEquals(null, anchors.load())
+            for (table in TABLES) assertEquals(table, 0L, db.count(table))
+            assertEquals(emptyList<String>(), db.schema(LibraryMirror.PREFIX))
+            try {
+                runner.start(SyncConnection(SyncSession("second", "https://sync.test") { "token" }))
+                fail("Took another account's library unasked")
+            } catch (_: LibraryOwnerException) {
+            }
+        } finally {
+            scope.cancel()
+            preferences.edit().clear().commit()
+        }
     }
 
     private fun chapter(novelId: String, c: Int) = SyncEdit.PutChapterState(SyncIds.chapterId(novelId, "/c/$c"), novelId, "/c/$c")

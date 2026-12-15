@@ -3,11 +3,15 @@ package io.grimoire.app.data.sync
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncAccountException
+import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEngine
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncReport
+import io.grimoire.reading.sync.SyncSchema
+import io.grimoire.reading.sync.SyncSession
+import io.grimoire.reading.sync.SyncSessionProvider
 import io.grimoire.reading.sync.SyncSqlDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,23 +38,19 @@ import java.security.SecureRandom
 import java.util.Random
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Where a device syncs, and as whom. [account] names the account on this device: the
- * store refuses to sync for another one until the device [left][SyncRunner.leave]
- * sync. [token] is the bearer token the service takes.
- */
-data class SyncConnection(
-    val endpoint: String,
-    val token: String,
-    val account: String,
-    val intervalMillis: Long = DEFAULT_INTERVAL,
-) {
+/** Where a device syncs, as whom, and how often. [session] gives the ID token of each request. */
+class SyncConnection(val session: SyncSession, val intervalMillis: Long = DEFAULT_INTERVAL) {
+    val endpoint: String get() = session.endpoint
+
+    /** The account on this device. The store refuses to sync for another one until the device [left][SyncRunner.leave] sync. */
+    val account: String get() = session.accountId
+
     init {
         require(account.isNotBlank()) { "The account has a name" }
         require(intervalMillis >= MIN_INTERVAL) { "A sync interval is at least $MIN_INTERVAL ms" }
     }
 
-    /** The token stays out of logs. */
+    /** Who the account is stays out of logs, but for its id. */
     override fun toString() = "SyncConnection(endpoint=$endpoint, account=$account, intervalMillis=$intervalMillis)"
 
     companion object {
@@ -58,6 +58,12 @@ data class SyncConnection(
         const val MIN_INTERVAL = 10_000L
     }
 }
+
+/**
+ * This device's library was last synced for another account, which has since left. To
+ * send it to this one is for the user to say: see [SyncRunner.start].
+ */
+class LibraryOwnerException : IllegalStateException("The library on this device was synced for another account")
 
 /** What the runner is doing. Times are epoch milliseconds of the runner's clock. */
 sealed interface SyncStatus {
@@ -73,9 +79,15 @@ sealed interface SyncStatus {
      * The last sync failed. [failure] is the service's answer, or null for a failure of
      * the device. With a [next] time it runs again then. Without one it waits for
      * [SyncRunner.syncNow] or a new [SyncRunner.start]: nothing changes until someone
-     * acts.
+     * acts. [quotaCode] names the limit the account is at, with [RemoteFailure.QUOTA_EXCEEDED].
      */
-    data class Failed(val failure: RemoteFailure?, val message: String, val at: Long, val next: Long?) : SyncStatus
+    data class Failed(
+        val failure: RemoteFailure?,
+        val message: String,
+        val at: Long,
+        val next: Long?,
+        val quotaCode: String? = null,
+    ) : SyncStatus
 }
 
 /**
@@ -88,9 +100,11 @@ sealed interface SyncStatus {
  * - The service or the network failed ([RemoteFailure.UNAVAILABLE],
  *   [RemoteFailure.REQUEST_IN_FLIGHT]): again after [RETRY_BASE], doubling up to the
  *   interval. Only [syncNow] cuts that wait short; a change of the library does not.
- * - Nobody is signed in, the service refused the sign-in, or the account is not
- *   available ([RemoteFailure.SIGNED_OUT], [RemoteFailure.ACCOUNT_UNAVAILABLE]), or the
- *   store belongs to another account: no more syncs until [syncNow] or [start].
+ *   A wait the service asked for ([SyncRemoteException.retryAfterSeconds]) is kept in
+ *   full, also by [syncNow], which then syncs when it is over.
+ * - Nobody is signed in, the service refused the sign-in, or the account takes no sync
+ *   ([HALTING]), or the store belongs to another account: no more syncs until
+ *   [syncNow] or [start]. The queue stays as it is.
  * - Anything else: again after the interval.
  *
  * [changes] emits when a table the library syncs may have changed. The runner then
@@ -103,9 +117,10 @@ class SyncRunner(
     private val database: SyncSqlDatabase,
     private val scope: CoroutineScope,
     private val device: SyncDevice,
-    private val remoteFor: (SyncConnection) -> SyncRemote,
+    private val remoteFor: (SyncSession) -> SyncRemote,
     private val changes: Flow<Any?> = emptyFlow(),
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: SyncClock = SyncClock.SYSTEM,
+    private val anchors: AnchorStore = AnchorStore.None,
     private val random: Random = SecureRandom(),
     private val settleMillis: Long = SETTLE,
 ) {
@@ -117,7 +132,13 @@ class SyncRunner(
     /** The connection of the running session, or null when off. */
     val connection: SyncConnection? get() = session?.connection
 
-    private inner class Session(val connection: SyncConnection, val engine: SyncEngine) {
+    private inner class Session(
+        val connection: SyncConnection,
+        val engine: SyncEngine,
+        private val store: SqlSyncStore,
+        private val mirror: LibraryMirror,
+        private var first: Boolean,
+    ) {
         val wake = Channel<Unit>(Channel.CONFLATED)
         val asked = AtomicBoolean(false)
         lateinit var job: Job
@@ -126,6 +147,25 @@ class SyncRunner(
         suspend fun awaitRequest() {
             do wake.receive() while (!asked.get())
         }
+
+        private var offered = false
+
+        /** One sync. The library's changes are queued first, in short transactions. */
+        suspend fun sync(): SyncReport {
+            if (first) {
+                // Makes the sync state. Without one the mirror leaves its notes alone.
+                engine.queueChunked(emptyList())
+                first = false
+            }
+            mirror.seed(store)
+            if (!offered) engine.retryRejected()
+            offered = true
+            return try {
+                engine.sync()
+            } finally {
+                anchors.save(engine.monotonicAnchor)
+            }
+        }
     }
 
     /**
@@ -133,19 +173,63 @@ class SyncRunner(
      * syncs at once. The first start on a device notes the whole library, so the first
      * sync sends it.
      *
-     * Throws [IllegalArgumentException] for an address the remote refuses and
-     * [SyncAccountException] when this device syncs for another account; sync is then
-     * off. Edits the service refused before are offered again.
+     * Sync stays off, and nothing is installed or sent, when this throws:
+     * - [IllegalArgumentException] for an address the remote refuses.
+     * - [SyncAccountException] when this device syncs for another account: it has to
+     *   [leave] first.
+     * - [LibraryOwnerException] when it left one, and the library it kept was that
+     *   account's. With [takeLibrary], which is the user's choice, the library is sent
+     *   to this account as it is now. What was queued for the other account is gone.
+     *
+     * Edits the service refused before are offered again.
      */
-    suspend fun start(connection: SyncConnection) = control.withLock {
+    suspend fun start(connection: SyncConnection, takeLibrary: Boolean = false) = control.withLock {
         stopSession()
-        val remote = remoteFor(connection)
-        val mirror = LibraryMirror(random)
-        val engine = SyncEngine(connection.account, device, SqlSyncStore(database, mirror), remote, clock, random)
-        // The account check comes first, so a device of another account installs nothing.
-        engine.retryRejected()
-        database.transaction { mirror.install(it) }
-        val started = Session(connection, engine)
+        begin(connection, takeLibrary)
+    }
+
+    /**
+     * Turns sync on for whoever is signed in, as the other [start] does. False, with
+     * sync off, when nobody is. When [sessions] later names another account or none,
+     * no token is sent any more: the sync halts as signed out, with its queue kept.
+     */
+    suspend fun start(
+        sessions: SyncSessionProvider,
+        intervalMillis: Long = SyncConnection.DEFAULT_INTERVAL,
+        takeLibrary: Boolean = false,
+    ): Boolean = control.withLock {
+        stopSession()
+        val session = sessions.current() ?: return@withLock false
+        begin(SyncConnection(BoundSession(session, sessions), intervalMillis), takeLibrary)
+        true
+    }
+
+    /** [session] for as long as [sessions] still names its account at its service. */
+    private class BoundSession(private val session: SyncSession, private val sessions: SyncSessionProvider) : SyncSession by session {
+        override suspend fun idToken(forceRefresh: Boolean): String? =
+            sessions.current()?.takeIf { it.accountId == session.accountId && it.endpoint == session.endpoint }?.idToken(forceRefresh)
+    }
+
+    private suspend fun begin(connection: SyncConnection, takeLibrary: Boolean) {
+        val remote = remoteFor(connection.session)
+        lateinit var engine: SyncEngine
+        val mirror = LibraryMirror(random, clock) { engine.monotonicAnchor }
+        val store = SqlSyncStore(database, mirror)
+        engine = SyncEngine(connection.account, device, store, remote, clock, random, anchors.load())
+        val first = database.transaction { sql ->
+            // The account checks come first, so a device of another account installs nothing.
+            val account = sql.query("SELECT account FROM sync_state") { it.text(0)!! }.firstOrNull()
+            if (account != null && account != connection.account) {
+                throw SyncAccountException("The sync state on this device belongs to another account")
+            }
+            sql.execute(LibrarySyncSchema.OWNER)
+            val owner = sql.query("SELECT account FROM sync_owner") { it.text(0)!! }.firstOrNull()
+            if (account == null && owner != null && owner != connection.account && !takeLibrary) throw LibraryOwnerException()
+            sql.execute("INSERT OR REPLACE INTO sync_owner (id, account) VALUES (1, ?)", listOf(connection.account))
+            mirror.install(sql)
+            account == null
+        }
+        val started = Session(connection, engine, store, mirror, first)
         started.job = scope.launch { run(started) }
         session = started
     }
@@ -157,20 +241,24 @@ class SyncRunner(
     suspend fun stop() = control.withLock { stopSession() }
 
     /**
-     * Turns sync off and forgets it on this device: the triggers, the notes, the queue
-     * and every stored record. The app's library stays as it is. The next [start],
-     * for any account, is a first sync.
+     * Turns sync off and forgets it on this device, for a sign-out: the triggers, the
+     * notes, the queue and every stored record go in one transaction. The app's library
+     * stays as it is, with the name of the account it was synced for. The next [start]
+     * is a first sync, and nothing queued before is ever sent.
      */
     suspend fun leave() = control.withLock {
         stopSession()
-        val mirror = LibraryMirror(random)
         database.transaction { sql ->
-            mirror.uninstall(sql)
-            STORE_TABLES.forEach { sql.execute("DELETE FROM $it") }
+            LibraryMirror(random).uninstall(sql)
+            SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
         }
+        anchors.save(null)
     }
 
-    /** Asks for a sync now, also after a failure that stopped the syncs. False when sync is off. */
+    /**
+     * Asks for a sync now, also after a failure that stopped the syncs. When the service
+     * asked for a wait, the sync comes at the end of it. False when sync is off.
+     */
     fun syncNow(): Boolean {
         val running = session ?: return false
         running.asked.set(true)
@@ -194,23 +282,29 @@ class SyncRunner(
         var wait: Long? = 0
         // The service did not answer: a change of the library would fail the same way and lengthen the wait.
         var backingOff = false
+        // The part of the wait the service asked for: nothing cuts it short.
+        var held = 0L
         while (true) {
-            when (val time = wait) {
+            delay(held)
+            when (val time = wait?.minus(held)) {
                 // A halted runner hears only a person, for the same reason.
                 null -> session.awaitRequest()
                 0L -> Unit
                 else -> withTimeoutOrNull(time) { if (backingOff) session.awaitRequest() else session.wake.receive() }
             }
+            // Whoever asked while the service's own wait ran is answered by this sync.
+            session.wake.tryReceive()
             session.asked.set(false)
             _status.value = SyncStatus.Syncing
             val outcome = try {
-                Result.success(session.engine.sync())
+                Result.success(session.sync())
             } catch (failure: Exception) {
                 // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.
                 currentCoroutineContext().ensureActive()
                 Result.failure(failure)
             }
-            val now = clock()
+            val now = clock.wallMillis()
+            held = 0
             val report = outcome.getOrNull()
             if (report != null) {
                 failures = 0
@@ -220,17 +314,23 @@ class SyncRunner(
                 continue
             }
             val failure = outcome.exceptionOrNull()!!
-            val remote = (failure as? SyncRemoteException)?.failure
+            val refusal = failure as? SyncRemoteException
+            val remote = refusal?.failure
             backingOff = remote == RemoteFailure.UNAVAILABLE || remote == RemoteFailure.REQUEST_IN_FLIGHT
             // Another kind of failure ends the row: the next backoff starts from the beginning.
             if (!backingOff) failures = 0
             wait = when {
                 failure is SyncAccountException -> null
-                remote == RemoteFailure.SIGNED_OUT || remote == RemoteFailure.ACCOUNT_UNAVAILABLE -> null
-                backingOff -> retryAfter(failures++, interval)
+                remote in HALTING -> null
+                backingOff -> {
+                    held = heldFor(refusal?.retryAfterSeconds)
+                    maxOf(held, retryAfter(failures++, interval))
+                }
                 else -> interval
             }
-            _status.value = SyncStatus.Failed(remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it })
+            _status.value = SyncStatus.Failed(
+                remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it }, refusal?.quotaCode,
+            )
         }
     }
 
@@ -261,7 +361,15 @@ class SyncRunner(
         internal fun retryAfter(failures: Int, interval: Long): Long =
             (RETRY_BASE shl failures.coerceAtMost(20)).coerceAtMost(interval)
 
-        /** The tables of the store, emptied when the device leaves sync. */
-        private val STORE_TABLES = listOf("sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_state")
+        /** The longest wait the service can ask for. A longer one is taken for a mistake. */
+        const val MAX_HELD = 24 * 60 * 60_000L
+
+        internal fun heldFor(seconds: Long?): Long = (seconds ?: 0).coerceIn(0, MAX_HELD / 1000) * 1000
+
+        /** What only a person can change: asking again by itself would get the same answer. */
+        val HALTING = setOf(
+            RemoteFailure.SIGNED_OUT, RemoteFailure.ACCOUNT_NOT_PROVISIONED, RemoteFailure.ACCOUNT_DELETING,
+            RemoteFailure.ACCOUNT_UNAVAILABLE,
+        )
     }
 }

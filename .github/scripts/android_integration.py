@@ -31,6 +31,15 @@ SYNC_TESTS = (
     "theUpgradeFromTheVersionBeforeSyncKeepsTheLibrary",
     "aSyncTransactionIsARoomTransaction",
     "whatTheAppWritesIsQueuedAndWhatTheServiceSendsIsShown",
+    "signingOutKeepsTheLibraryAndForgetsTheRest",
+)
+# Importing an EPUB into the app's real database and files.
+BOOK_CLASS = "io.grimoire.app.data.book.BookImporterTest"
+BOOK_TESTS = (
+    "anEpubIsKeyedByItsFileAndTheFileStays",
+    "theSameFileAgainIsTheSameBookWithItsProgress",
+    "aBookFromBeforeKeysWorksOnAndTakesItsKeyWhenTheFileComesBack",
+    "aBookThatIsNotAddedLeavesNoFile",
 )
 CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"
@@ -173,6 +182,13 @@ def run_sync_storage(adb):
     return parse_instrumentation(output, SYNC_CLASS, SYNC_TESTS)
 
 
+def run_book_import(adb):
+    adb("shell", "am", "force-stop", PACKAGE)
+    output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", BOOK_CLASS,
+                 PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner", timeout=120, log_name="book-import.log")
+    return parse_instrumentation(output, BOOK_CLASS, BOOK_TESTS)
+
+
 def run_checkpoint_competition(adb, root, sha):
     fixture = uuid.uuid4().hex
     boundary = "competing-writer"
@@ -261,6 +277,7 @@ def main():
         report["checkpointInterruptions"] = run_checkpoint_interruptions(adb, root, sha)
         report["checkpointCompetition"] = run_checkpoint_competition(adb, root, sha)
         report["syncStorage"] = run_sync_storage(adb)
+        report["bookImport"] = run_book_import(adb)
         report["result"] = "PASS"
     except Exception as failure:
         report["error"] = str(failure)
@@ -287,7 +304,7 @@ def main():
                         (root / name).write_bytes(adb("exec-out", "run-as", PACKAGE, "cat", "files/integration-evidence/" + name, binary=True))
             except Exception as failure:
                 report["screenshots"] = str(failure)
-        count = len(TESTS) + len(CHECKPOINT_BOUNDARIES) + 2 + len(SYNC_TESTS) if report["result"] == "PASS" else 1
+        count = len(TESTS) + len(CHECKPOINT_BOUNDARIES) + 2 + len(SYNC_TESTS) + len(BOOK_TESTS) if report["result"] == "PASS" else 1
         suite = ET.Element("testsuite", name=CLASS, tests=str(count), failures="0", errors="0" if report["result"] == "PASS" else "1", skipped="0")
         if report["result"] == "PASS":
             for name in TESTS:
@@ -298,6 +315,8 @@ def main():
             ET.SubElement(suite, "testcase", classname=CHECKPOINT_CLASS, name=COMPETE)
             for name in report["syncStorage"]:
                 ET.SubElement(suite, "testcase", classname=SYNC_CLASS, name=name)
+            for name in report["bookImport"]:
+                ET.SubElement(suite, "testcase", classname=BOOK_CLASS, name=name)
         else:
             case = ET.SubElement(suite, "testcase", classname=CLASS, name="integration_runner")
             ET.SubElement(case, "error", message=report.get("error", "Integration failed")).text = report.get("error")

@@ -6,6 +6,7 @@ import io.grimoire.app.data.book.BookPage
 import io.grimoire.app.data.book.BookParser
 import io.grimoire.app.data.book.ParsedBook
 import io.grimoire.app.data.book.bookTitleFromFileName
+import io.grimoire.reading.sync.SyncIds
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
@@ -25,12 +26,12 @@ object EpubParser : BookParser {
     override fun parse(file: File, originalName: String?): ParsedBook = ZipFile(file).use { zip ->
         val containerXml = zip.readText("META-INF/container.xml")
             ?: error("Not a valid EPUB: missing META-INF/container.xml")
-        val opfPath = Jsoup.parse(containerXml, "", Parser.xmlParser())
+        val rootfile = Jsoup.parse(containerXml, "", Parser.xmlParser())
             .selectFirst("rootfile")
             ?.attr("full-path")
             ?.takeIf { it.isNotBlank() }
-            ?.let(::percentDecode)
             ?: error("Not a valid EPUB: no rootfile in container.xml")
+        val opfPath = percentDecode(rootfile)
 
         val opfDir = opfPath.substringBeforeLast('/', "")
         val opf = Jsoup.parse(
@@ -71,10 +72,28 @@ object EpubParser : BookParser {
             ?.filter { it.isNotBlank() }
             .orEmpty()
 
+        // Where the table of contents first enters each document: canonical path -> canonical href.
+        val tocTargets = HashMap<String, String>()
+        fun tocTarget(tocPath: String, rawHref: String) {
+            val href = rawHref.trim()
+            if (ABSOLUTE.containsMatchIn(href)) return
+            // `#section` points into the document that holds the link.
+            val target = canonicalHref(tocPath, if (href.startsWith("#")) "/$tocPath$href" else href)
+            if (target != null) tocTargets.putIfAbsent(target.substringBefore('#'), target)
+        }
+        val navItem = manifest.values.firstOrNull { "nav" in it.properties.split(WHITESPACE) }
+        navItem?.let { nav ->
+            val tocPath = canonicalHref(rootfile, nav.href)?.substringBefore('#') ?: return@let
+            val navs = zip.readText(resolvePath(opfDir, nav.href))?.let { Jsoup.parse(it) }?.select("nav") ?: return@let
+            // The table of contents and not the landmarks or the page list, when the document marks it.
+            val marked = navs.firstOrNull { "toc" in it.attr("epub:type").split(WHITESPACE) }
+            (marked?.let { listOf(it) } ?: navs).forEach { el -> el.select("a[href]").forEach { tocTarget(tocPath, it.attr("href")) } }
+        }
+
         // Build href -> chapter title map from the navigation document.
         val tocTitles = HashMap<String, String>()
         // EPUB3 nav document.
-        manifest.values.firstOrNull { it.properties.contains("nav") }?.let { nav ->
+        navItem?.let { nav ->
             val navPath = resolvePath(opfDir, nav.href)
             zip.readText(navPath)?.let { html ->
                 val navDir = navPath.substringBeforeLast('/', "")
@@ -86,7 +105,9 @@ object EpubParser : BookParser {
             }
         }
         // EPUB2 NCX (referenced by spine `toc` attribute).
-        if (tocTitles.isEmpty()) {
+        if (tocTitles.isEmpty() || tocTargets.isEmpty()) {
+            val titled = tocTitles.isNotEmpty()
+            val placed = tocTargets.isNotEmpty()
             val ncxId = spineEl?.attr("toc")?.takeIf { it.isNotBlank() }
             val ncxItem = ncxId?.let { manifest[it] }
                 ?: manifest.values.firstOrNull { it.mediaType == "application/x-dtbncx+xml" }
@@ -94,11 +115,13 @@ object EpubParser : BookParser {
                 val ncxPath = resolvePath(opfDir, it.href)
                 zip.readText(ncxPath)?.let { xml ->
                     val ncxDir = ncxPath.substringBeforeLast('/', "")
+                    val tocPath = canonicalHref(rootfile, it.href)?.substringBefore('#')
                     Jsoup.parse(xml, "", Parser.xmlParser()).select("navPoint").forEach { np ->
                         val src = np.selectFirst("content")?.attr("src").orEmpty()
                         val href = resolvePath(ncxDir, src).substringBefore('#')
                         val t = np.selectFirst("navLabel > text")?.text()?.trim().orEmpty()
-                        if (href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, t)
+                        if (!titled && href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, t)
+                        if (!placed && tocPath != null && src.isNotBlank()) tocTarget(tocPath, src)
                     }
                 }
             }
@@ -141,7 +164,8 @@ object EpubParser : BookParser {
             val name = tocTitles[path]
                 ?: doc.title().trim().takeIf { it.isNotEmpty() }
                 ?: "Chapter ${index + 1}"
-            chapters += BookChapter(name, pages)
+            val place = canonicalHref(rootfile, item.href)?.substringBefore('#')
+            chapters += BookChapter(name, pages, place?.let { tocTargets[it] ?: it })
         }
         require(chapters.isNotEmpty()) { "EPUB contains no readable chapters" }
 
@@ -170,6 +194,17 @@ object EpubParser : BookParser {
             chapters = chapters,
         )
     }
+
+    /** Null for an address that names nothing in the archive. */
+    private fun canonicalHref(from: String, href: String): String? = try {
+        SyncIds.normalizeEpubChapterHref(from, href)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    /** An address with a scheme, or with a host: not a place in the archive. */
+    private val ABSOLUTE = Regex("^([A-Za-z][A-Za-z0-9+.-]*:|//)")
+    private val WHITESPACE = Regex("\\s+")
 
     private fun ZipFile.entryIgnoreCase(name: String) =
         getEntry(name) ?: entries().toList().firstOrNull { it.name.equals(name, ignoreCase = true) }

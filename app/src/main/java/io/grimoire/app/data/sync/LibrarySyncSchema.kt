@@ -33,6 +33,13 @@ internal object LibrarySyncSchema {
         )
         """,
     ).map { it.trimIndent() }
+
+    /**
+     * The account this device's library was last synced for. It stays when the device
+     * leaves sync, so the library is not sent to the next account unasked. The first
+     * start makes the table, as it makes the triggers: a device that never syncs has neither.
+     */
+    const val OWNER = "CREATE TABLE IF NOT EXISTS sync_owner (id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1), account TEXT NOT NULL)"
 }
 
 /** Empty expansion only: new tables, and no change to a table or row that exists. */

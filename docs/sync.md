@@ -3,8 +3,8 @@
 Sync keeps a signed-in person's library, categories and chapter read state the same
 on every device. This page covers the shared engine in `reading-core`, its SQL
 store, how it reaches the service, and how the Android app's database and HTTP client
-carry it. A release build never starts a sync: that and sign-in are later slices of
-#442. A debug build can sync with a service on the developer's computer; see
+carry it. A release build never starts a sync: sign-in and its screens are the next slice
+of #442. A debug build can sync with a service on the developer's computer; see
 [Local sync from a debug build](#local-sync-from-a-debug-build).
 
 ## Parts
@@ -59,8 +59,8 @@ flowchart LR
   edit goes in the next push, before the pull. An edit queued later, during the last
   pull of a sync, waits for the next sync.
 - **Dual-clock anchor `(S, W, M)` and clock rules.**
-  1. Each server response persists `S` (`serverTime`) and `W` (`wallAtServerTime`) in `sync_state`, and keeps the paired monotonic reading `M` in memory (`MonotonicAnchor`) via `SyncClock` (Android: `SystemClock.elapsedRealtime` + `BOOT_COUNT` generation; Desktop: `System.nanoTime` invalidated per JVM restart). While `M` is valid for the persisted `(S, W)` and generation, new edits stamp from `max(S + (wallNow - W), S + (monotonicNow - M))`.
-  2. Across reboots or process restarts (`M` absent, generation changed, or monotonic reading moved backward), a stale `M` is never reused: edits stamp from `S + (wallNow - W)` until the next server response establishes a fresh anchor.
+  1. Each server response persists `S` (`serverTime`) and `W` (`wallAtServerTime`) in `sync_state`, and keeps the paired monotonic reading `M` (`MonotonicAnchor`) via `SyncClock`. Android's is `SystemClock.elapsedRealtime` with `BOOT_COUNT` for its generation: it counts across processes, so the app keeps `M` and gives it to its next engine (`initialAnchor`). Desktop's is `System.nanoTime`, which means nothing in another JVM, so there `M` stays in memory. While `M` is valid for the persisted `(S, W)` and generation, new edits stamp from `max(S + (wallNow - W), S + (monotonicNow - M))`.
+  2. Across reboots, and on desktop process restarts (`M` absent or of another `(S, W)`, generation changed, or monotonic reading moved backward), a stale `M` is never reused: edits stamp from `S + (wallNow - W)` until the next server response establishes a fresh anchor.
   3. **Accepted-stamp-only floor:** `SyncState.floor` rises only from server-accepted stamps (`ListChanges` records and `applied`, `alreadyApplied`, or `superseded` push results) — never from the device's own unaccepted or rejected edits.
   4. **Stamp and immutable `notBefore`:** A new edit is stamped with `max(clockDerived, floor + 1, lastQueued + 1)` and persists `notBefore = max(S, floor)` in `sync_outbox`. Later responses update the anchor `(S, W, M)` without ever overwriting `notBefore` on already-queued edits.
   5. **`clock_ahead` re-stamping:** When the service refuses a stamp more than two minutes ahead of its `serverTime`, the engine re-stamps in outbox order every queued edit more than two minutes past that `serverTime` (both in the rejected batch and queued behind it) to `max(edit.notBefore, finalStampOfPreviousQueuedEdit) + 1 counter` — never using the current anchor. If the service still refuses the stamp after two tries, the edit is set aside.
@@ -147,6 +147,30 @@ same `nvl_` and `chp_` records without server coordination:
 - `SyncIds.epubNovelId(localSourceId, sha256Hex)` and
   `SyncIds.epubChapterId(novelId, epubNovelUrl, opfPath, rawHref)` delegate directly
   to `grimoire.novel.v1` and `grimoire.chapter.v1`.
+
+**Which `href` is a chapter's.** A chapter is a document of the spine. Its `href` is
+the target of the first table-of-contents entry that opens that document, with the
+fragment, read against the document that holds the table of contents. The table of
+contents is the EPUB 3 nav marked `toc`, or any nav when none is marked, or else the
+EPUB 2 NCX. A document no entry opens has its own path. A document the spine lists
+twice is one chapter.
+
+**The Android importer** (`BookImporter`) keys a local EPUB this way, under source id
+0, and keeps the file as `files/books/<sha256>.epub` (`BookFileStore`). The same file
+imported again is the same book: it is refreshed, comes back to the library if it had
+left, and keeps its reading state. The file is not in Android's backup. An EPUB a
+source delivers is the source's novel and keeps the URLs it had, and so does a text
+file.
+
+A book imported before this has `epub:<random UUID>` and numbered chapters, and no
+original. It works as before. When the user imports its file again, and the title, the
+author, the chapter titles and the words of each chapter are the same, the book takes
+the new key with everything the user set on it, and its file is kept from then on.
+When more than one old book matches, none is changed and a new one is added. An app
+backup made before that names the old key, so restoring it does not find the book.
+
+Local books are keyed but not synced yet: `LibraryMirror` passes over source id 0
+until the book locker (Phase 4).
 
 Shared deterministic test vectors (using `localSourceId = -1` and
 `sha256Hex = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`):
@@ -281,7 +305,11 @@ changes, in the transaction of the change. The migration does not add them: a
 device that does not sync has no triggers and pays nothing. When a sync
 transaction starts, the mirror takes each noted row, compares it with what sync
 knows (the stored record with every queued edit applied), and queues an edit for
-what differs, stamped with the time of the note. A change made and undone between
+what differs, stamped with the time of the note. A note holds the wall clock's time
+only. Its monotonic time is reckoned back from now by its age, so a wall clock that
+was set back does not date the edit too early. A first read noted in the same minute
+as its change is dated by the service's time when the device's clock is more than two
+minutes off, in the row too. A change made and undone between
 two syncs queues nothing. A full-row write, which is how Room updates a row,
 queues only the fields that changed.
 
@@ -332,7 +360,11 @@ category is final on the service: an edit to it that still waited is answered wi
 the deletion. A novel that leaves keeps its chapters as they are, as any novel
 outside the library does. If the user adds it again, what is read here is sent.
 
-**The first sync** sends the library as it is. `install` notes every novel in the
+**The first sync** sends the library as it is, in short transactions: before every
+sync the runner has the mirror work through its notes (`LibraryMirror.seed`, on
+`SqlSyncStore.seedInChunks`), about 200 edits at a time. A note goes with the last edit
+it led to, so a seed that was cut off is taken up again and queues nothing twice. No
+pull runs before the notes are worked through. `install` notes every novel in the
 library and every category the first time it runs. If the account already has
 records, the two are merged by the rule for a novel that enters: this device's
 values win where both have one. Two devices that each had a category of the same
@@ -360,9 +392,11 @@ Limits to know:
   the last change.
 - A first read is sent only when it is earlier than the one sync knows. A later one
   stays on the device until the record next arrives.
-- The first sync queues the whole library in one transaction.
+- A large change made while a sync runs is queued in one transaction.
 - `LibraryMirror.uninstall` drops the triggers, the notes and the category ids.
   `SyncRunner.leave` does that and empties the store's tables too.
+- A first sync on a device whose clock is wrong sends the first reads by that clock:
+  there is no service time to correct them with yet.
 
 **When a sync runs.** `SyncRunner` runs `SyncEngine.sync` while sync is on, one at
 a time:
@@ -380,14 +414,30 @@ either way (see `SyncEngine.sync`).
 | Failure | Next sync |
 | --- | --- |
 | `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` cuts the wait short; a change of the library does not |
-| `SIGNED_OUT`, `ACCOUNT_UNAVAILABLE`, or the store belongs to another account | None until `syncNow` or `start` |
-| Anything else, also a failure on the device | After the interval |
+| The same, with a wait the service asked for (`retryAfterSeconds`) | Not before that wait is over, also when it is longer than the interval. `syncNow` does not cut it short: the sync then comes at its end. More than a day is taken for a day |
+| `SIGNED_OUT`, `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE`, or the store belongs to another account | None until `syncNow` or `start`. The queue stays as it is |
+| Anything else, also a failure on the device | After the interval. `SyncStatus.Failed.quotaCode` names the limit of a `QUOTA_EXCEEDED` |
 
 `start` refuses an address `HttpSyncRemote` refuses, and an account other than
 the one the store holds. In both cases it installs nothing. `stop` cancels the sync
 under way and keeps the triggers, so changes made while sync is off go in the next
-sync. `leave` drops the triggers and empties every sync table; the library stays as
-it is. `start` also lets edits the service refused go again, as
+sync.
+
+**Whose session.** `start` takes a `SyncConnection` with a `SyncSession`, or a
+`SyncSessionProvider`, which is the one for sign-in: the runner then asks it before
+every token whether the same account is still signed in, and sends no token when it is
+not. A refused token is refreshed once for each request (`HttpSyncRemote.withRefresh`).
+
+**Sign-out** is `leave`. In one transaction it drops the triggers and empties every
+sync table, the queue with them, and it forgets the anchor; the library stays as it
+is. What was queued is gone and is never sent, for this account or another. The
+device still knows whose library it has (`sync_owner`, a table the first start makes).
+A `start` for another account throws `LibraryOwnerException` and sends nothing, until
+it is called with `takeLibrary = true`: whether this library goes to the new account is
+the user's choice, and the sign-in screen has to ask. The library then goes as it is,
+as a first sync. Keeping the two libraries apart is not possible yet.
+
+The first sync after a `start` also lets edits the service refused go again, as
 `SyncEngine.retryRejected` does. The runner runs only while the app's process does:
 background syncs come with sign-in.
 
@@ -437,16 +487,18 @@ build keeps the connection, with the token, in a private preferences file, so sy
 comes back on when the app starts again, until `SYNC_STOP`, `SYNC_LEAVE`, or a
 `SYNC_START` with an address or an account that is refused: that one leaves sync off.
 To sync with another account, or with a service that lost its store, send
-`SYNC_LEAVE` first.
+`SYNC_LEAVE` first. `SYNC_START` then takes the library for the account it names.
 
-`SyncRunnerTest` covers the schedule and each failure with a stand-in service.
-`SyncRunnerServiceTest` runs two runners against the service itself, and like
+`SyncRunnerTest` and `SyncRunnerAccountTest` cover the schedule, the account and each
+failure with a stand-in service. `SyncRunnerServiceTest` runs runners against the
+service itself: a first sign-in and a fresh install, offline edits, a clock that ran
+ahead, and a sign-out with edits still queued before another account signs in. Like
 `LibrarySyncServiceTest` runs only where `GRIMOIRE_SYNC_SERVICE` names the
 service's local build.
 
 ## Not here yet
 
-- Sync in a release build: sign-in and sign-out, the place the service's address
+- Sync in a release build: the sign-in and sync screens, the place the service's address
   comes from, and syncs while the app is not running.
 - The desktop app's database, in its own repository.
 - A way past 40 edits in a row that the service refuses without naming one. The
@@ -454,7 +506,8 @@ service's local build.
   about 40 requests a sync and not its whole queue. Until the service reads one of
   them, the edits behind such a run wait. The service names an edit whenever a
   field of it is at fault, so this is left only for a push it cannot take apart.
-- Account switching in the app UI (store cleanup `SyncStore.clear()` and chunked seeding helpers are in `reading-core`).
+- The question to the user when another account signs in (`LibraryOwnerException`).
+- Local books: the file locker, and the offer to upload books that have no original.
 - Merging categories of the same name from two devices.
 - Reading positions and installed sources. The engine passes over records of a kind
   it does not keep.
