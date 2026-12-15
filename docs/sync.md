@@ -135,10 +135,12 @@ never crosses a network in the clear.
 | No sign-in, or one it does not accept | `SIGNED_OUT` |
 | The account is not ready, or is being deleted | `ACCOUNT_UNAVAILABLE` |
 | The account is at a limit | `QUOTA_EXCEEDED` |
+| It is busy, or it failed | `UNAVAILABLE` |
 
-Any other refusal is read by its status. That covers an error of the service's
-that is not in the table, one a later service adds, and the answer of something
-between the device and the service:
+The service's name for the error decides these, not the status the answer came
+with. Any other refusal is read by its status. That covers an error of the
+service's that is not in the table, one a later service adds, and the answer of
+something between the device and the service:
 
 | Status | `RemoteFailure` |
 | --- | --- |

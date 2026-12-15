@@ -285,7 +285,10 @@ class HttpSyncRemoteTest {
             Triple(409, service("AnErrorFromALaterService", "cursor_expired"), RemoteFailure.UNAVAILABLE),
             Triple(402, service("AnErrorFromALaterService", null), RemoteFailure.UNAVAILABLE),
             Triple(422, service("AnErrorFromALaterService", null), RemoteFailure.INVALID),
-            Triple(400, service("ThrottlingException", null), RemoteFailure.INVALID),
+            // The service's own word for busy or failed counts for more than the status it came with.
+            Triple(400, service("ThrottlingException", null), RemoteFailure.UNAVAILABLE),
+            Triple(400, service("InternalServerException", null), RemoteFailure.UNAVAILABLE),
+            Triple(422, service("com.example.availability#ThrottlingException", null), RemoteFailure.UNAVAILABLE),
             // Not the service's own answers. Only a status that can be about what was sent is invalid.
             Triple(401, "", RemoteFailure.SIGNED_OUT),
             Triple(400, "Bad request", RemoteFailure.INVALID),

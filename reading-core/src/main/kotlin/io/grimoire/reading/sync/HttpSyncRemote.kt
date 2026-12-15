@@ -107,6 +107,8 @@ class HttpSyncRemote(
                 else -> RemoteFailure.UNAVAILABLE
             }
             "ServiceQuotaExceededException" -> RemoteFailure.QUOTA_EXCEEDED
+            // The service is busy or failed, whatever status that came with: nothing is wrong with the request.
+            "ThrottlingException", "InternalServerException" -> RemoteFailure.UNAVAILABLE
             // Another error of the service's, one a later service added, or the word
             // of something between here and it. Only a status that can be about what
             // the request holds reads as invalid: the engine may then send a push
