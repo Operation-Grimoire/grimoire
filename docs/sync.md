@@ -21,18 +21,21 @@ flowchart LR
 
 | Part | Role |
 | --- | --- |
-| `SyncIds` | Novel and chapter ids derived from the source id and URLs, so two devices that add the same novel offline arrive at one record. The service derives them again and refuses a mismatch. Category and device ids are random. |
-| `Hlc` | The stamp on every edit. The newest stamp wins: time, then counter, then device id. |
+| `SyncIds` | Novel and chapter ids derived from the source id and URLs (including canonical EPUB SHA-256 novel URLs and normalized TOC `href`s), so two devices that add the same novel offline arrive at one record. The service derives them again and refuses a mismatch. Category and device ids are random. |
+| `Hlc`, `SyncClock` | The stamp on every edit and the injectable wall + monotonic clock (`(S, W, M)` anchor). The newest stamp wins: time, then counter, then device id. |
 | `SyncEdit`, `SyncRecord` | An edit is "set this value". A record is what the service holds after it merged every edit. |
-| `SyncStore` | Storage. It reads and writes inside transactions the engine composes, and decides nothing. |
+| `SyncStore` | Storage. It reads and writes inside transactions the engine composes, clears all sync tables atomically on sign-out (`clear()`), and supports chunked initial seeding (`seedInChunks` / `queueChunked`). |
 | `SqlSyncStore` | The `SyncStore` both apps will use, in the SQLite tables of `SyncSchema`. A platform will give it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
 | `SyncMirror` | A platform's hook into `SqlSyncStore`: it queues the app's changes when a transaction starts, and writes each stored record to the app's own tables. |
 | `SyncRecords` | Reads the stored records, for a mirror. |
-| `SyncRemote` | The service as the engine uses it: register, push, pull. It retries nothing. |
-| `HttpSyncRemote` | The `SyncRemote` both apps use: the service's HTTP API. |
-| `SyncTransport` | Carries one HTTP request. A platform gives `HttpSyncRemote` the HTTP client it already has. |
+| `SyncSession`, `SyncSessionProvider` | Immutable session metadata (`accountId`, `endpoint`, `email`, `displayName`) and Cognito **ID token** accessor with `forceRefresh: Boolean`. |
+| `SyncRemote` | The service as the engine uses it: register, push, pull. |
+| `HttpSyncRemote` | The `SyncRemote` both apps use: the service's HTTP API, with optional 1-shot forced token refresh when backed by a `SyncSession`. |
+| `AccountRemote`, `HttpAccountRemote` | Account summary, registered device list/delete, and account deletion over `SyncTransport`, sharing endpoint validation, headers, 1-shot refresh, and error mapping with `HttpSyncRemote`. |
+| `AccountExport`, `exportAccount` | Shared deterministic v1 client-side JSON export paginating `SyncRemote.pull`. |
+| `SyncTransport` | Carries one HTTP request and returns status, body, and optional response headers. A platform gives `HttpSyncRemote` and `HttpAccountRemote` the HTTP client it already has. |
 | `SyncLimits` | The longest text and the longest address the service takes. A mirror fits what it reads to them. |
-| `SyncEngine` | The queue, the cursor and the push/pull loop. |
+| `SyncEngine` | The queue, the cursor, the dual-clock anchor, and the push/pull loop. |
 
 ## Rules
 
@@ -55,15 +58,12 @@ flowchart LR
   unanswered is not in that answer: the record shows the service's value until that
   edit goes in the next push, before the pull. An edit queued later, during the last
   pull of a sync, waits for the next sync.
-- **A new stamp is above every change the device has seen,** even when its clock is
-  behind another device's.
-- **A stamp from a wrong clock is replaced.** The service refuses a stamp more than
-  two minutes ahead of its own time. The engine then gives each such edit a new
-  stamp, in queue order, one step above the later of two values: the stamp of the
-  edit before it, and a bound saved when the edit was queued. The bound is the newer
-  of the latest service time the device knew and the newest change it had seen, so
-  the edit stays above every change it was made on top of. If the service still
-  refuses the stamp after two tries, the edit is set aside.
+- **Dual-clock anchor `(S, W, M)` and clock rules.**
+  1. Each server response persists `S` (`serverTime`) and `W` (`wallAtServerTime`) in `sync_state`, and keeps the paired monotonic reading `M` in memory (`MonotonicAnchor`) via `SyncClock` (Android: `SystemClock.elapsedRealtime` + `BOOT_COUNT` generation; Desktop: `System.nanoTime` invalidated per JVM restart). While `M` is valid for the persisted `(S, W)` and generation, new edits stamp from `max(S + (wallNow - W), S + (monotonicNow - M))`.
+  2. Across reboots or process restarts (`M` absent, generation changed, or monotonic reading moved backward), a stale `M` is never reused: edits stamp from `S + (wallNow - W)` until the next server response establishes a fresh anchor.
+  3. **Accepted-stamp-only floor:** `SyncState.floor` rises only from server-accepted stamps (`ListChanges` records and `applied`, `alreadyApplied`, or `superseded` push results) — never from the device's own unaccepted or rejected edits.
+  4. **Stamp and immutable `notBefore`:** A new edit is stamped with `max(clockDerived, floor + 1, lastQueued + 1)` and persists `notBefore = max(S, floor)` in `sync_outbox`. Later responses update the anchor `(S, W, M)` without ever overwriting `notBefore` on already-queued edits.
+  5. **`clock_ahead` re-stamping:** When the service refuses a stamp more than two minutes ahead of its `serverTime`, the engine re-stamps in outbox order every queued edit more than two minutes past that `serverTime` (both in the rejected batch and queued behind it) to `max(edit.notBefore, finalStampOfPreviousQueuedEdit) + 1 counter` — never using the current anchor. If the service still refuses the stamp after two tries, the edit is set aside.
 - **One library choice per novel in a push.** The service compares the revision a
   choice was based on, so that a removal beats an add made without seeing it. A
   later choice for the same novel is sent after the earlier one was answered, based
@@ -110,18 +110,84 @@ A platform runs `SyncSchema.statements` in the migration that adds sync, and whe
 creates a new database. The statements create what is missing and change nothing
 that exists.
 
+On sign-out or account reset, `SyncStore.clear()` deletes all five `SyncSchema`
+tables (`sync_state`, `sync_outbox`, `sync_novels`, `sync_categories`,
+`sync_chapter_states`) atomically in one transaction without invoking `SyncMirror`
+hooks. For initial seeding of large libraries, `SyncStore.queueChunked` /
+`SyncStore.seedInChunks` and `SqlSyncStore.seedInChunks` split seeding across bounded
+transactions (default 200 edits per chunk) so SQLite write locks stay short.
+
+## Canonical EPUB IDs and TOC `href` normalization
+
+Local EPUB books derive deterministic sync identities from their SHA-256 content
+digest and container-relative chapter `href`s so Android and Desktop arrive at the
+same `nvl_` and `chp_` records without server coordination:
+
+- `SyncIds.epubNovelUrl(sha256Hex)` validates exactly 64 hexadecimal characters and
+  returns `"epub:sha256:<64 lowercase hex>"`.
+- `SyncIds.normalizeEpubChapterHref(opfPath, rawHref)` normalizes a chapter `href`:
+  1. Trim whitespace from `rawHref` and split on the first `#` into `rawPath` and
+     optional `rawFragment`. Reject if `rawPath` is empty.
+  2. Replace `\` with `/` in both `opfPath` and `rawPath`.
+  3. Compute the OPF directory from `opfPath` (percent-decoding each segment,
+     collapsing `.` and `..`, dropping the trailing filename when `opfPath` does not
+     end with `/`).
+  4. If `rawPath` starts with `/`, resolve from the container root (stripping the
+     leading `/`); otherwise resolve relative to the OPF directory.
+  5. For each `/`-separated segment, percent-decode valid `%XX` hex pairs into raw
+     bytes (leaving `+` and malformed `%` literal), skip empty and `.` segments, pop
+     on `..` (clamped at root), and reject if the resulting path is empty.
+  6. Re-encode every byte outside RFC 3986 unreserved (`[A-Za-z0-9-._~]`) as
+     uppercase `%XX` per segment and join segments with `/`.
+  7. Omit `#` when `rawFragment` is absent or empty (`ch01.xhtml#` -> `ch01.xhtml`);
+     otherwise apply the same decode + uppercase `%XX` unreserved normalization to
+     `rawFragment` and append `#<fragment>`.
+- `SyncIds.epubChapterUrl(epubNovelUrl, opfPath, rawHref)` validates `epubNovelUrl`
+  and returns `"<epubNovelUrl>/<normalizedHref>"`.
+- `SyncIds.epubNovelId(localSourceId, sha256Hex)` and
+  `SyncIds.epubChapterId(novelId, epubNovelUrl, opfPath, rawHref)` delegate directly
+  to `grimoire.novel.v1` and `grimoire.chapter.v1`.
+
+Shared deterministic test vectors (using `localSourceId = -1` and
+`sha256Hex = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`):
+
+- `epubNovelUrl`: `epub:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+- `epubNovelId`: `nvl_gzyozwdbposdtd37cx6mhn3hth`
+
+| `opfPath` | `rawHref` | `normalizeEpubChapterHref` | `epubChapterId` |
+| --- | --- | --- | --- |
+| `OEBPS/content.opf` | `Text/ch01.xhtml` | `OEBPS/Text/ch01.xhtml` | `chp_ibtsis5awhpasygpy46soypboz` |
+| `OEBPS/content.opf` | `../Text/ch 01.xhtml#sec1` | `Text/ch%2001.xhtml#sec1` | `chp_s7irgbatuitvr4udlq2y4jqsxz` |
+| `OEBPS/content.opf` | `Text/第1章.xhtml#` | `OEBPS/Text/%E7%AC%AC1%E7%AB%A0.xhtml` | `chp_njzj22g26gubqpcbanf6yxc3fr` |
+| `OEBPS/content.opf` | `Text/第1章.xhtml#節 1` | `OEBPS/Text/%E7%AC%AC1%E7%AB%A0.xhtml#%E7%AF%80%201` | `chp_xu3xie7ip5thz4hpljmwcbbver` |
+
 ## The service over HTTP
 
-`HttpSyncRemote` is written by hand against the service's API, version
-`2026-12-01`, and has no dependency of its own: it builds and reads JSON, and a
-`SyncTransport` sends it. Every request carries the bearer token and the API
-version.
+`HttpSyncRemote` and `HttpAccountRemote` share one HTTP client written by hand
+against the service's API, version `2026-12-01`, with no HTTP-client dependency of
+their own: they build and read JSON, and a `SyncTransport` sends it. Every request
+carries the bearer **ID token** and the API version.
+
+When constructed with a `SyncSession` (or `HttpSyncRemote.withRefresh`), a request
+that fails with `RemoteFailure.SIGNED_OUT` (`403 unauthenticated` or `401`) calls
+`idToken(forceRefresh = true)` once and retries the request once; if the refresh
+returns null or the retry still fails with `SIGNED_OUT`, `SyncRemoteException` is
+thrown without looping.
 
 | Call | Request |
 | --- | --- |
 | Register | `PUT /v1/devices/{deviceId}` with the platform, app version and name |
 | Push | `POST /v1/sync/push` with the client token, the device id and the edits |
 | Pull | `GET /v1/sync/changes` with `deviceId`, `cursor` and `maxResults` |
+| Account summary | `GET /v1/account` -> `AccountSummary(status, createdAt, usage)` |
+| List devices | `GET /v1/devices` with `maxResults` (1..100) and optional `nextToken` -> `DeviceListPage` |
+| Delete device | `DELETE /v1/devices/{deviceId}` (204, idempotent) |
+| Delete account | `DELETE /v1/account` (2xx, idempotent) |
+
+`exportAccount(syncRemote, deviceId, pageSize = 500)` paginates `syncRemote.pull`
+from `cursor = null` until `upToDate`, deduplicates and applies tombstones seen
+mid-export, and serializes a deterministic v1 JSON bundle (`formatVersion`,
+`exportedAt`, `records: { categories, novels, chapterStates }`) sorted by record id.
 
 An edit and a record are an object with one key, which names its kind. A time is
 RFC 3339 text and a source id is decimal text. A field with no value is left out.
@@ -139,10 +205,12 @@ never crosses a network in the clear.
 | The token was used for another push | `TOKEN_MISMATCH` |
 | The device is not registered | `DEVICE_NOT_REGISTERED` |
 | Any other invalid request, with the edits it names | `INVALID` |
-| No sign-in, or one it does not accept | `SIGNED_OUT` |
-| The account is not ready, or is being deleted | `ACCOUNT_UNAVAILABLE` |
-| The account is at a limit | `QUOTA_EXCEEDED` |
-| It is busy (`ThrottlingException`), or it failed (`InternalServerException`) | `UNAVAILABLE` |
+| No sign-in, or one it does not accept (`AccessDeniedException` `unauthenticated`) | `SIGNED_OUT` |
+| Account not yet provisioned (`AccessDeniedException` `account_not_provisioned`) | `ACCOUNT_NOT_PROVISIONED` |
+| Account being deleted (`AccessDeniedException` `account_deleting`) | `ACCOUNT_DELETING` |
+| Any other `AccessDeniedException` reason | `ACCOUNT_UNAVAILABLE` |
+| The account is at a limit (`ServiceQuotaExceededException`, HTTP 402; populates `quotaCode`) | `QUOTA_EXCEEDED` |
+| It is busy (`ThrottlingException`, HTTP 429; populates `retryAfterSeconds` from body or `Retry-After` header), or it failed (`InternalServerException`) | `UNAVAILABLE` |
 
 The service's name for the error decides these, not the status the answer came
 with. Any other refusal is read by its status. That covers an error of the
@@ -306,7 +374,7 @@ Limits to know:
   about 40 requests a sync and not its whole queue. Until the service reads one of
   them, the edits behind such a run wait. The service names an edit whenever a
   field of it is at fault, so this is left only for a push it cannot take apart.
-- Account switching, and a first upload too large for one transaction.
+- Account switching in the app UI (store cleanup `SyncStore.clear()` and chunked seeding helpers are in `reading-core`).
 - Merging categories of the same name from two devices.
 - Reading positions and installed sources. The engine passes over records of a kind
   it does not keep.

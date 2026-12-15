@@ -7,6 +7,15 @@ package io.grimoire.reading.sync
  * The SQL stays within SQLite 3.18, the oldest version the Android app runs on.
  */
 object SyncSchema {
+    /** Every table owned by [SqlSyncStore]. Cleared atomically by [SqlSyncStore.clear]. */
+    val TABLES: List<String> = listOf(
+        "sync_state",
+        "sync_outbox",
+        "sync_novels",
+        "sync_categories",
+        "sync_chapter_states",
+    )
+
     val statements: List<String> = listOf(
         // One row: what the device remembers between syncs.
         """

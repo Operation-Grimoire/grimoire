@@ -9,7 +9,11 @@ class SyncHttpRequest(
 )
 
 /** What the service answered, whatever the status. */
-class SyncHttpResponse(val status: Int, val body: String)
+class SyncHttpResponse(
+    val status: Int,
+    val body: String,
+    val headers: Map<String, String> = emptyMap(),
+)
 
 /**
  * Carries one request to the sync service. A platform gives [HttpSyncRemote] the

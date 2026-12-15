@@ -39,6 +39,28 @@ data class SyncState(
         val server = serverTime ?: return wallNow
         return server + (wallNow - (wallAtServerTime ?: return wallNow))
     }
+
+    /**
+     * The service's time now using the dual-clock anchor `(S, W, M)`:
+     * `max(S + (wallNow - W), S + (monotonicNow - M))` while [anchor] matches this
+     * state's `(S, W)`, [generation] matches, and [monotonicNow] has not reset.
+     * Falls back to `S + (wallNow - W)` (or [wallNow] before any response) otherwise.
+     */
+    fun time(wallNow: Long, monotonicNow: Long?, generation: Long?, anchor: MonotonicAnchor?): Long {
+        val server = serverTime ?: return wallNow
+        val wallAt = wallAtServerTime ?: return wallNow
+        val wallEstimate = server + (wallNow - wallAt)
+        if (anchor == null || monotonicNow == null) return wallEstimate
+        if (anchor.serverTime != server || anchor.wallAtServerTime != wallAt) return wallEstimate
+        if (anchor.generation != generation) return wallEstimate
+        val elapsed = monotonicNow - anchor.monotonicAtServerTime
+        if (elapsed < 0) return wallEstimate
+        return maxOf(wallEstimate, server + elapsed)
+    }
+
+    /** The service's time now from [clock] and an optional in-memory [anchor]. */
+    fun time(clock: SyncClock, anchor: MonotonicAnchor? = null): Long =
+        time(clock.wallMillis(), clock.monotonicMillis(), clock.generation(), anchor)
 }
 
 /** An edit waiting to be sent. */
@@ -72,6 +94,12 @@ data class QueuedEdit(
 interface SyncStore {
     /** Runs [block] in one storage transaction. If it throws, nothing it wrote is kept. */
     suspend fun <T> transaction(block: suspend SyncTransaction.() -> T): T
+
+    /**
+     * Atomically clears all sync state, queued edits, and stored records inside one
+     * transaction (for sign-out or account reset).
+     */
+    suspend fun clear()
 }
 
 interface SyncTransaction {
@@ -122,11 +150,96 @@ interface SyncTransaction {
  * [wallNow] is the device's wall clock when the change was made. A first read
  * dated after the stamp is brought down to it: the device's clock ran ahead.
  */
-suspend fun SyncTransaction.queue(edit: SyncEdit, wallNow: Long): QueuedEdit? {
+suspend fun SyncTransaction.queue(edit: SyncEdit, wallNow: Long): QueuedEdit? =
+    queue(edit, wallNow, monotonicNow = null, generation = null, anchor = null)
+
+/**
+ * Stamps [edit] using [clock] and an optional in-memory [anchor] `(M)` paired with
+ * the persisted `(S, W)` anchor, then queues it. Returns null when sync is not set up.
+ */
+suspend fun SyncTransaction.queue(
+    edit: SyncEdit,
+    clock: SyncClock,
+    anchor: MonotonicAnchor? = null,
+): QueuedEdit? = queue(edit, clock.wallMillis(), clock.monotonicMillis(), clock.generation(), anchor)
+
+/**
+ * Stamps [edit] with dual-clock anchor `(S, W, M)` when [anchor] is valid and queues it.
+ * Persists `notBefore = max(anchor.S, floor)` and never raises [SyncState.floor].
+ */
+suspend fun SyncTransaction.queue(
+    edit: SyncEdit,
+    wallNow: Long,
+    monotonicNow: Long?,
+    generation: Long?,
+    anchor: MonotonicAnchor?,
+): QueuedEdit? {
     val state = state() ?: return null
-    val stamp = Hlc.stamp(state.time(wallNow), state.deviceId, state.floor, state.lastQueued)
+    val stamp = Hlc.stamp(state.time(wallNow, monotonicNow, generation, anchor), state.deviceId, state.floor, state.lastQueued)
     saveState(state.copy(lastQueued = stamp))
     return enqueue(edit.notAfter(stamp), stamp, Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor))
+}
+
+/** Default number of edits queued per transaction during chunked initial seeding. */
+const val DEFAULT_SEED_CHUNK_SIZE = 200
+
+/** One bounded batch of edits produced during chunked initial seeding. */
+data class SeedChunk(
+    val edits: List<SyncEdit>,
+    val hasMore: Boolean,
+)
+
+/**
+ * Seeds a [SyncStore] across bounded transactions of at most [chunkSize] edits each
+ * by repeatedly invoking [nextChunk] until [SeedChunk.hasMore] is false.
+ *
+ * Each chunk runs in its own [SyncStore.transaction] so seeding a large library does
+ * not hold one long-running write lock. Returns the total edits queued (0 if sync is
+ * not set up in the store).
+ */
+suspend fun SyncStore.seedInChunks(
+    chunkSize: Int = DEFAULT_SEED_CHUNK_SIZE,
+    clock: SyncClock = SyncClock.SYSTEM,
+    anchor: MonotonicAnchor? = null,
+    nextChunk: suspend SyncTransaction.(limit: Int) -> SeedChunk,
+): Int {
+    require(chunkSize > 0) { "Chunk size must be positive" }
+    var total = 0
+    while (true) {
+        val result = transaction {
+            if (state() == null) return@transaction null
+            val chunk = nextChunk(chunkSize)
+            var queuedInChunk = 0
+            for (edit in chunk.edits) {
+                if (queue(edit, clock, anchor) != null) queuedInChunk++
+            }
+            queuedInChunk to chunk.hasMore
+        } ?: return total
+        total += result.first
+        if (!result.second) return total
+    }
+}
+
+/**
+ * Queues [edits] across bounded transactions of at most [chunkSize] edits each.
+ * Returns the total edits queued (0 if sync is not set up in the store).
+ */
+suspend fun SyncStore.queueChunked(
+    edits: Iterable<SyncEdit>,
+    chunkSize: Int = DEFAULT_SEED_CHUNK_SIZE,
+    clock: SyncClock = SyncClock.SYSTEM,
+    anchor: MonotonicAnchor? = null,
+): Int {
+    require(chunkSize > 0) { "Chunk size must be positive" }
+    val iterator = edits.iterator()
+    if (!iterator.hasNext()) return 0
+    return seedInChunks(chunkSize, clock, anchor) { limit ->
+        val batch = ArrayList<SyncEdit>(limit)
+        while (batch.size < limit && iterator.hasNext()) {
+            batch += iterator.next()
+        }
+        SeedChunk(batch, hasMore = iterator.hasNext())
+    }
 }
 
 /** The service refuses a first read dated after the edit's own stamp. */

@@ -183,4 +183,83 @@ class SqlSyncStoreTest {
         assertEquals("owner", store.state?.account)
         assertEquals(1, store.outbox.size)
     }
+
+    @Test fun clearEmptiesAllSyncTablesAtomicallyWithoutInvokingMirror() = runBlocking {
+        var mirrorCalls = 0
+        val mirror = object : SyncMirror {
+            override suspend fun collect(sql: SyncSql, sync: SyncTransaction) { mirrorCalls++ }
+            override suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord) { mirrorCalls++ }
+            override suspend fun removed(sql: SyncSql, sync: SyncTransaction, record: SyncRecord) { mirrorCalls++ }
+            override suspend fun settle(sql: SyncSql) { mirrorCalls++ }
+        }
+        val mirrored = SqliteSyncStore(mirror = mirror)
+        mirrored.transaction {
+            saveState(SyncState("owner", device, cursor = "c1.1.3", floor = stamp))
+            enqueue(category(1), stamp, null)
+            put(SyncRecord.Novel(novel, 7, "/n/1", true, 1, seq = 1, hlc = stamp), 1)
+            put(SyncRecord.Category("category1", "Fantasy", 0, false, seq = 2, hlc = stamp), 1)
+            put(SyncRecord.ChapterState("chapter1", novel, "/c/1", true, seq = 3, hlc = stamp), 1)
+        }
+        val callsBefore = mirrorCalls
+        mirrored.clear()
+        assertEquals("clear() must not invoke mirror hooks", callsBefore, mirrorCalls)
+        assertNull(mirrored.state)
+        assertTrue(mirrored.outbox.isEmpty())
+        assertTrue(mirrored.records.isEmpty())
+    }
+
+    @Test fun largeLibrarySeedsAcrossBoundedTransactions() = runBlocking {
+        var transactions = 0
+        val baseDb = SqliteDatabase()
+        val countingDb = object : SyncSqlDatabase {
+            override suspend fun <T> transaction(block: suspend (SyncSql) -> T): T {
+                transactions++
+                return baseDb.transaction(block)
+            }
+        }
+        val sqlStore = SqlSyncStore(countingDb)
+        sqlStore.transaction { saveState(SyncState("owner", device)) }
+        transactions = 0
+
+        val edits = List(1_250) { i ->
+            SyncEdit.PutChapterState(
+                SyncIds.chapterId(novel, "/c/$i"),
+                novel,
+                "/c/$i",
+                ReadIntent(true, ReadCause.BULK),
+            )
+        }
+        val fixedClock = object : SyncClock {
+            override fun wallMillis(): Long = 1_700_000_000_000L
+            override fun monotonicMillis(): Long = 10_000L
+        }
+        val queued = sqlStore.queueChunked(edits, chunkSize = 200, clock = fixedClock)
+        assertEquals(1_250, queued)
+        assertEquals(7, transactions) // ceil(1250 / 200) = 7 bounded transactions
+
+        val allOutbox = sqlStore.transaction { queued(0, 2_000) }
+        assertEquals(1_250, allOutbox.size)
+        assertEquals(edits, allOutbox.map { it.edit })
+        // Stamps are strictly increasing across chunk boundaries.
+        for (i in 1 until allOutbox.size) {
+            assertTrue("Stamp at $i must exceed ${i - 1}", allOutbox[i].hlc > allOutbox[i - 1].hlc)
+        }
+
+        // SqlSyncStore.seedInChunks gives direct (sql, sync, limit) per bounded transaction.
+        sqlStore.clear()
+        sqlStore.transaction { saveState(SyncState("owner", device)) }
+        transactions = 0
+        var offset = 0
+        val chunksRun = sqlStore.seedInChunks(chunkSize = 250) { _, sync, limit ->
+            val end = minOf(offset + limit, edits.size)
+            for (i in offset until end) {
+                sync.queue(edits[i], fixedClock)
+            }
+            offset = end
+            offset < edits.size
+        }
+        assertEquals(5, chunksRun) // 1250 / 250 = 5
+        assertEquals(5, transactions)
+        assertEquals(1_250, sqlStore.transaction { queued(0, 2_000) }.size)
+    }
 }

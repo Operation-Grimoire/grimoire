@@ -140,6 +140,99 @@ internal fun readPull(json: JsonObject): PullResponse = PullResponse(
     serverTime = json.time("serverTime"),
 )
 
+internal fun readAccountSummary(json: JsonObject): AccountSummary {
+    val account = json.required("account").obj()
+    val status = when (account.string("status")) {
+        "active" -> AccountStatus.ACTIVE
+        "deleting" -> AccountStatus.DELETING
+        else -> AccountStatus.UNKNOWN
+    }
+    val usage = account.required("usage").obj()
+    return AccountSummary(
+        status = status,
+        createdAt = account.string("createdAt"),
+        usage = AccountUsage(
+            novels = usage.required("novels").long(),
+            chapterStates = usage.required("chapterStates").long(),
+            categories = usage.required("categories").long(),
+            sources = usage.required("sources").long(),
+            devices = usage.required("devices").long(),
+        ),
+    )
+}
+
+internal fun readDeviceListPage(json: JsonObject): DeviceListPage = DeviceListPage(
+    devices = json.list("devices").map { readRegisteredDevice(it.obj()) },
+    nextToken = json.textOrNull("nextToken"),
+)
+
+private fun readRegisteredDevice(json: JsonObject): RegisteredDevice = RegisteredDevice(
+    id = json.string("id"),
+    platform = when (json.string("platform")) {
+        "android" -> SyncDevice.Platform.ANDROID
+        "desktop_windows" -> SyncDevice.Platform.DESKTOP_WINDOWS
+        "desktop_macos" -> SyncDevice.Platform.DESKTOP_MACOS
+        "desktop_linux" -> SyncDevice.Platform.DESKTOP_LINUX
+        else -> null
+    },
+    appVersion = json.string("appVersion"),
+    displayName = json.textOrNull("displayName"),
+    createdAt = json.string("createdAt"),
+    lastPushAt = json.textOrNull("lastPushAt"),
+    lastPullAt = json.textOrNull("lastPullAt"),
+)
+
+internal fun novelRecordJson(record: SyncRecord.Novel): JsonObject = buildJsonObject {
+    put("novelId", record.novelId)
+    put("sourceId", record.sourceId.toString())
+    put("novelUrl", record.novelUrl)
+    put("inLibrary", record.inLibrary)
+    put("membershipRevision", record.membershipRevision)
+    record.snapshot?.let {
+        group("snapshot") {
+            put("title", it.title)
+            text("author", it.author)
+            text("coverUrl", it.coverUrl)
+            text("sourceName", it.sourceName)
+        }
+    }
+    record.overrides?.let {
+        group("overrides") {
+            text("title", it.title)
+            text("author", it.author)
+        }
+    }
+    text("categoryId", record.categoryId)
+    record.rating?.let { put("rating", it) }
+    put("seq", record.seq)
+    put("hlc", hlcJson(record.hlc))
+}
+
+internal fun categoryRecordJson(record: SyncRecord.Category): JsonObject = buildJsonObject {
+    put("categoryId", record.categoryId)
+    put("name", record.name)
+    put("order", record.order)
+    put("hidden", record.hidden)
+    put("seq", record.seq)
+    put("hlc", hlcJson(record.hlc))
+}
+
+internal fun chapterStateRecordJson(record: SyncRecord.ChapterState): JsonObject = buildJsonObject {
+    put("chapterId", record.chapterId)
+    put("novelId", record.novelId)
+    put("chapterUrl", record.chapterUrl)
+    put("read", record.read)
+    record.firstReadAt?.let { put("firstReadAt", timeText(it)) }
+    record.progress?.let {
+        group("progress") {
+            put("fraction", it.fraction)
+            text("anchor", it.anchor)
+        }
+    }
+    put("seq", record.seq)
+    put("hlc", hlcJson(record.hlc))
+}
+
 private fun readResult(json: JsonObject): EditResult {
     val (name, value) = json.member()
     val outcome = when (name) {

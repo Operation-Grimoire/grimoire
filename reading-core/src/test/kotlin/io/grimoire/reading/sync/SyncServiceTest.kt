@@ -352,6 +352,69 @@ class SyncServiceTest {
         assertEquals(ahead.wallMillis, stamp.wallMillis)
     }
 
+    @Test fun accountSummaryDeviceListDeleteAndExportWorkAgainstTheService() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val shelf = SyncIds.newCategoryId()
+        a.queue(
+            SyncEdit.PutCategory(shelf, "Shelf", 1, false),
+            a.membership(1, true).copy(category = Choice.Set(shelf), rating = Choice.Set(8)),
+            chapter(1, 1, firstReadAt = System.currentTimeMillis() - 60_000),
+            chapter(1, 2, progress = ChapterProgress(0.5, "p2")),
+        )
+        a.sync()
+        b.sync()
+
+        val accountWire = UrlTransport()
+        val session = SyncSession(accountId = "reading-core", endpoint = service.endpoint) { service.token }
+        val accountRemote = HttpAccountRemote(session, accountWire)
+
+        val summary = accountRemote.getAccount()
+        assertEquals(AccountStatus.ACTIVE, summary.status)
+        assertTrue(summary.createdAt.isNotBlank())
+        assertEquals(
+            AccountUsage(novels = 1, chapterStates = 2, categories = 1, sources = 0, devices = 2),
+            summary.usage,
+        )
+
+        // Paginate registered devices with maxResults = 1.
+        val page1 = accountRemote.listDevices(maxResults = 1)
+        assertEquals(1, page1.devices.size)
+        assertNotNull(page1.nextToken)
+        val page2 = accountRemote.listDevices(nextToken = page1.nextToken, maxResults = 1)
+        assertEquals(1, page2.devices.size)
+        assertNull(page2.nextToken)
+        val allDevices = (page1.devices + page2.devices).associateBy { it.id }
+        assertEquals(setOf(a.state.deviceId, b.state.deviceId), allDevices.keys)
+        val devA = allDevices.getValue(a.state.deviceId)
+        assertEquals(SyncDevice.Platform.ANDROID, devA.platform)
+        assertEquals("1.0", devA.appVersion)
+        assertEquals("Test device", devA.displayName)
+        assertNotNull(devA.lastPushAt)
+        assertNotNull(devA.lastPullAt)
+
+        // Delete device b twice (idempotent 204).
+        accountRemote.deleteDevice(b.state.deviceId)
+        accountRemote.deleteDevice(b.state.deviceId)
+        val remaining = accountRemote.listDevices()
+        assertEquals(listOf(a.state.deviceId), remaining.devices.map { it.id })
+        assertEquals(1L, accountRemote.getAccount().usage.devices)
+
+        // Shared client-side exportAccount across multiple pages matches stored records and is deterministic.
+        val syncRemote = HttpSyncRemote(session, UrlTransport())
+        val exportSmallPages = exportAccount(syncRemote, a.state.deviceId, pageSize = 1)
+        val exportSinglePage = exportAccount(syncRemote, a.state.deviceId, pageSize = 500)
+        assertEquals(AccountExport.FORMAT_VERSION, exportSmallPages.formatVersion)
+        assertEquals(1, exportSmallPages.categories.size)
+        assertEquals(1, exportSmallPages.novels.size)
+        assertEquals(2, exportSmallPages.chapterStates.size)
+        assertEquals(a.records, exportSmallPages.records.associateBy { it.ref })
+        assertEquals(
+            exportSmallPages.copy(exportedAt = "2026-12-15T00:00:00Z").toJson(),
+            exportSinglePage.copy(exportedAt = "2026-12-15T00:00:00Z").toJson(),
+        )
+    }
+
     private companion object {
         const val SOURCE = 4_812_735_000_123L
         const val HOUR = 3_600_000L

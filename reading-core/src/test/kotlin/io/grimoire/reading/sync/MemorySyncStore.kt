@@ -41,6 +41,14 @@ class MemorySyncStore : TestSyncStore {
         }
     }
 
+    override suspend fun clear() = lock.withLock {
+        state = null
+        outbox.clear()
+        records.clear()
+        generations.clear()
+        position = 0L
+    }
+
     private val transaction = object : SyncTransaction {
         override suspend fun state() = state
         override suspend fun saveState(state: SyncState) { this@MemorySyncStore.state = state }
