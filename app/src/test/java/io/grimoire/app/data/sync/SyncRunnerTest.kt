@@ -13,12 +13,16 @@ import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncReport
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -200,6 +204,43 @@ class SyncRunnerTest {
         assertEquals(synced.at + INTERVAL, synced.next)
     }
 
+    @Test fun aChangeDoesNotCutTheWaitForAFailingServiceShort() = runTest {
+        val runner = runner()
+        repeat(2) { remote.failures.add(RemoteFailure.UNAVAILABLE) }
+        runner.start(connection)
+        runCurrent()
+        val failed = runner.status.value
+        assertEquals(SyncRunner.RETRY_BASE, (failed as SyncStatus.Failed).next)
+        remote.calls.clear()
+
+        // Changes settle several times over before the next try.
+        repeat(3) { n ->
+            addNovel(n)
+            changes.emit(Unit)
+            advanceTimeBy(SETTLE + 1)
+        }
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(failed, runner.status.value)
+
+        // The next try comes when it was due, sends them, and is the second failure and no later one.
+        advanceTimeBy(SyncRunner.RETRY_BASE - testScheduler.currentTime + 1)
+        assertEquals(listOf("push 3"), remote.calls)
+        assertEquals(SyncRunner.RETRY_BASE * 3, (runner.status.value as SyncStatus.Failed).next)
+
+        // A person is heard at once.
+        assertTrue(runner.syncNow())
+        runCurrent()
+        assertEquals(listOf("push 3", "push 3", "pull"), remote.calls)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+
+        // With the service back, a change syncs once it settles again.
+        remote.calls.clear()
+        addNovel(4)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(listOf("push 1", "pull"), remote.calls)
+    }
+
     @Test fun theWaitAfterAFailureIsNeverLongerThanTheInterval() {
         assertEquals(SyncRunner.RETRY_BASE, SyncRunner.retryAfter(0, INTERVAL))
         assertEquals(SyncRunner.RETRY_BASE * 4, SyncRunner.retryAfter(2, INTERVAL))
@@ -254,6 +295,25 @@ class SyncRunnerTest {
         assertEquals(SyncStatus.Failed(null, "disk full", 0, INTERVAL), runner.status.value)
         broken = false
         advanceTimeBy(INTERVAL + 1)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun aTimeoutInsideTheRemoteIsAFailureAndDoesNotEndTheSyncs() = runTest {
+        var slow = true
+        val timing = object : SyncRemote by remote {
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+                if (slow) withTimeout(1_000) { awaitCancellation() }
+                return remote.pull(deviceId, cursor, limit)
+            }
+        }
+        val runner = runner { timing }
+        runner.start(connection)
+        advanceTimeBy(1_001)
+        val failed = runner.status.value as SyncStatus.Failed
+        assertEquals(null, failed.failure)
+        assertEquals(1_000 + INTERVAL, failed.next)
+        slow = false
+        advanceTimeBy(INTERVAL)
         assertTrue(runner.status.value is SyncStatus.Synced)
     }
 
@@ -319,6 +379,28 @@ class SyncRunnerTest {
         runner.start(connection)
         runCurrent()
         assertEquals(listOf("register", "push 1", "pull"), remote.calls)
+    }
+
+    @Test fun aStopWhoseCallerIsCancelledStillTurnsSyncOff() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+
+        // The stop waits for the session to end when its caller goes away.
+        val caller = launch(start = CoroutineStart.UNDISPATCHED) { runner.stop() }
+        assertTrue(caller.isActive)
+        caller.cancel()
+        runCurrent()
+        assertTrue(caller.isCancelled)
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertEquals(null, runner.connection)
+        advanceTimeBy(INTERVAL * 2)
+        assertEquals(1, remote.pulls())
+
+        runner.start(connection)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
     }
 
     @Test fun aSecondStartReplacesTheFirst() = runTest {

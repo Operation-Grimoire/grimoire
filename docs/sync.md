@@ -311,7 +311,7 @@ either way (see `SyncEngine.sync`).
 
 | Failure | Next sync |
 | --- | --- |
-| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time, up to the interval |
+| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time, up to the interval. `syncNow` cuts the wait short; a change of the library does not |
 | `SIGNED_OUT`, `ACCOUNT_UNAVAILABLE`, or the store belongs to another account | None until `syncNow` or `start` |
 | Anything else, also a failure on the device | After the interval |
 

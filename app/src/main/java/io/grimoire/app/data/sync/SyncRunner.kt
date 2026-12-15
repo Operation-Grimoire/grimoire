@@ -12,10 +12,13 @@ import io.grimoire.reading.sync.SyncSqlDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
 import java.util.Random
@@ -83,7 +87,7 @@ sealed interface SyncStatus {
  * [SyncEngine.sync]), so a failed sync is simply run again later:
  * - The service or the network failed ([RemoteFailure.UNAVAILABLE],
  *   [RemoteFailure.REQUEST_IN_FLIGHT]): again after [RETRY_BASE], doubling up to the
- *   interval.
+ *   interval. Only [syncNow] cuts that wait short; a change of the library does not.
  * - Nobody is signed in, the service refused the sign-in, or the account is not
  *   available ([RemoteFailure.SIGNED_OUT], [RemoteFailure.ACCOUNT_UNAVAILABLE]), or the
  *   store belongs to another account: no more syncs until [syncNow] or [start].
@@ -117,6 +121,11 @@ class SyncRunner(
         val wake = Channel<Unit>(Channel.CONFLATED)
         val asked = AtomicBoolean(false)
         lateinit var job: Job
+
+        /** Waits for [syncNow], and lets changes of the library pass. */
+        suspend fun awaitRequest() {
+            do wake.receive() while (!asked.get())
+        }
     }
 
     /**
@@ -169,8 +178,9 @@ class SyncRunner(
         return true
     }
 
-    private suspend fun stopSession() {
-        val running = session ?: return
+    /** Runs to its end even when the caller is cancelled, so that [status] is never left behind. */
+    private suspend fun stopSession() = withContext(NonCancellable) {
+        val running = session ?: return@withContext
         session = null
         running.job.cancelAndJoin()
         _status.value = SyncStatus.Off
@@ -182,38 +192,40 @@ class SyncRunner(
         var failures = 0
         // Milliseconds to the next sync of its own; null waits for a request.
         var wait: Long? = 0
+        // The service did not answer: a change of the library would fail the same way and lengthen the wait.
+        var backingOff = false
         while (true) {
             when (val time = wait) {
-                null -> session.wake.receive()
+                // A halted runner hears only a person, for the same reason.
+                null -> session.awaitRequest()
                 0L -> Unit
-                else -> withTimeoutOrNull(time) { session.wake.receive() }
+                else -> withTimeoutOrNull(time) { if (backingOff) session.awaitRequest() else session.wake.receive() }
             }
-            val asked = session.asked.getAndSet(false)
-            // A halted runner hears only a person: a change of the library would fail the same way.
-            if (wait == null && !asked) continue
+            session.asked.set(false)
             _status.value = SyncStatus.Syncing
             val outcome = try {
                 Result.success(session.engine.sync())
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             } catch (failure: Exception) {
+                // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.
+                currentCoroutineContext().ensureActive()
                 Result.failure(failure)
             }
             val now = clock()
             val report = outcome.getOrNull()
             if (report != null) {
                 failures = 0
+                backingOff = false
                 wait = interval
                 _status.value = SyncStatus.Synced(report, now, now + interval)
                 continue
             }
             val failure = outcome.exceptionOrNull()!!
             val remote = (failure as? SyncRemoteException)?.failure
+            backingOff = remote == RemoteFailure.UNAVAILABLE || remote == RemoteFailure.REQUEST_IN_FLIGHT
             wait = when {
                 failure is SyncAccountException -> null
                 remote == RemoteFailure.SIGNED_OUT || remote == RemoteFailure.ACCOUNT_UNAVAILABLE -> null
-                remote == RemoteFailure.UNAVAILABLE || remote == RemoteFailure.REQUEST_IN_FLIGHT ->
-                    retryAfter(failures++, interval)
+                backingOff -> retryAfter(failures++, interval)
                 else -> interval
             }
             _status.value = SyncStatus.Failed(remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it })

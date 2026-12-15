@@ -10,6 +10,7 @@ import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.app.data.sync.appSyncRunner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -32,11 +33,14 @@ class DebugSync @Inject constructor(
     private val runner: SyncRunner = appSyncRunner(database, client, scope)
     private val saved = DebugSyncSettings(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
 
+    /** The saved connection starting again. A command waits for it, so that a broadcast that starts the app finds sync as it was left. */
+    @Volatile private var resuming: Job? = null
+
     /** At the start of the app: logs each status, and turns sync back on if it was on. */
     fun resume() {
         scope.launch { runner.status.collect { Log.i(TAG, describe(it)) } }
         val connection = saved.load() ?: return
-        scope.launch {
+        resuming = scope.launch {
             try {
                 runner.start(connection)
             } catch (failure: Exception) {
@@ -46,24 +50,27 @@ class DebugSync @Inject constructor(
     }
 
     /** Carries out [command] and says what came of it. */
-    internal suspend fun handle(command: DebugSyncCommand): String = when (command) {
-        is DebugSyncCommand.Start -> {
-            runner.start(command.connection)
-            saved.save(command.connection)
-            "started: ${command.connection}"
+    internal suspend fun handle(command: DebugSyncCommand): String {
+        resuming?.join()
+        return when (command) {
+            is DebugSyncCommand.Start -> {
+                runner.start(command.connection)
+                saved.save(command.connection)
+                "started: ${command.connection}"
+            }
+            DebugSyncCommand.Now -> if (runner.syncNow()) "sync requested" else "sync is off; send ${DebugSyncCommand.START} first"
+            DebugSyncCommand.Stop -> {
+                runner.stop()
+                saved.clear()
+                "stopped"
+            }
+            DebugSyncCommand.Leave -> {
+                runner.leave()
+                saved.clear()
+                "left: sync is off and forgotten on this device"
+            }
+            DebugSyncCommand.Status -> "${runner.connection ?: "no connection"}; ${describe(runner.status.value)}"
         }
-        DebugSyncCommand.Now -> if (runner.syncNow()) "sync requested" else "sync is off; send ${DebugSyncCommand.START} first"
-        DebugSyncCommand.Stop -> {
-            runner.stop()
-            saved.clear()
-            "stopped"
-        }
-        DebugSyncCommand.Leave -> {
-            runner.leave()
-            saved.clear()
-            "left: sync is off and forgotten on this device"
-        }
-        DebugSyncCommand.Status -> "${runner.connection ?: "no connection"}; ${describe(runner.status.value)}"
     }
 
     companion object {
