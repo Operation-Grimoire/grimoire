@@ -135,7 +135,7 @@ never crosses a network in the clear.
 | No sign-in, or one it does not accept | `SIGNED_OUT` |
 | The account is not ready, or is being deleted | `ACCOUNT_UNAVAILABLE` |
 | The account is at a limit | `QUOTA_EXCEEDED` |
-| It is busy, or it failed | `UNAVAILABLE` |
+| It is busy (`ThrottlingException`), or it failed (`InternalServerException`) | `UNAVAILABLE` |
 
 The service's name for the error decides these, not the status the answer came
 with. Any other refusal is read by its status. That covers an error of the
