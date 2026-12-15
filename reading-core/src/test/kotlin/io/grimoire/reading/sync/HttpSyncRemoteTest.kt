@@ -359,6 +359,10 @@ class HttpSyncRemoteTest {
         val unregistered = refused(fields("\"mutations/1/name\"").replace("{\"__type\"", "{\"reason\":\"device_not_registered\",\"__type\""))
         assertEquals(RemoteFailure.DEVICE_NOT_REGISTERED, unregistered.failure)
         assertEquals(emptyList<Int>(), unregistered.unreadable)
+        // Nor does an error that is not the service's word for an invalid request, though its status reads as one.
+        val other = refused(fields("\"mutations/1/name\"").replace("ValidationException", "AnErrorFromALaterService"))
+        assertEquals(RemoteFailure.INVALID, other.failure)
+        assertEquals(emptyList<Int>(), other.unreadable)
     }
 
     @Test fun theTokenNeverCrossesANetworkInTheClear() = runBlocking {
