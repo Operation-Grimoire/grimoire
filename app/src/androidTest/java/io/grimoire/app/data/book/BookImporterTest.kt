@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.entity.BrowsingHistoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
@@ -191,6 +192,21 @@ class BookImporterTest {
         val chapters = database.chapterDao().getChaptersOnce(keyed.id)
         assertEquals(listOf("One" to true, "Two" to false), chapters.map { it.name to it.read })
         assertEquals(chapters[0].url, database.readingHistoryDao().getAll().first().single().chapterUrl)
+    }
+
+    @Test fun anOldBookThatTakesItsKeyLeavesItsBrowsingEntryAndNoOther() = runBlocking {
+        val before = old()
+        val browsing = database.browsingHistoryDao()
+        browsing.upsert(BrowsingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = before.id, novelUrl = before.url, novelTitle = "A book", openedAt = 1))
+        val other = BrowsingHistoryEntity(sourcePackage = "some.source", novelUrl = before.url, novelTitle = "Elsewhere", openedAt = 2)
+        browsing.upsert(other)
+        browsing.upsert(other.copy(sourcePackage = LOCAL_PKG, novelUrl = "epub:${UUID.randomUUID()}", novelTitle = "Another book"))
+        val keyed = import(epub())
+        assertEquals(before.id, keyed.id)
+        assertEquals(
+            listOf("Another book", "Elsewhere"),
+            browsing.getAll().first().map { it.novelTitle }.sorted(),
+        )
     }
 
     @Test fun illustrationsAndCoverFollowTheBook() = runBlocking {
