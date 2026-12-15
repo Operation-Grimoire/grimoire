@@ -3,9 +3,9 @@
 Sync keeps a signed-in person's library, categories and chapter read state the same
 on every device. This page covers the shared engine in `reading-core`, its SQL
 store, how it reaches the service, and how the Android app's database and HTTP client
-carry it. Nothing starts a sync in the app yet: that and sign-in are later slices of
-#442. Until then the Android database has the sync tables and nothing writes to
-them.
+carry it. A release build never starts a sync: that and sign-in are later slices of
+#442. A debug build can sync with a service on the developer's computer; see
+[Local sync from a debug build](#local-sync-from-a-debug-build).
 
 ## Parts
 
@@ -294,12 +294,91 @@ Limits to know:
   stays on the device until the record next arrives.
 - The first sync queues the whole library in one transaction.
 - `LibraryMirror.uninstall` drops the triggers, the notes and the category ids.
-  Emptying the store's tables when a device leaves sync comes with sign-out.
+  `SyncRunner.leave` does that and empties the store's tables too.
+
+**When a sync runs.** `SyncRunner` runs `SyncEngine.sync` while sync is on, one at
+a time:
+
+| When | |
+| --- | --- |
+| `start` | At once. The first start on a device installs the mirror, so the whole library goes in that sync. |
+| A change of `novels`, `categories` or `chapters` | 5 s after the last one, and only if the mirror noted something. |
+| Every interval | 15 minutes by default, counted from the last sync. |
+| `syncNow` | At once, or after the sync under way. |
+
+What the runner does after a failure depends on what failed. Nothing is lost
+either way (see `SyncEngine.sync`).
+
+| Failure | Next sync |
+| --- | --- |
+| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time, up to the interval |
+| `SIGNED_OUT`, `ACCOUNT_UNAVAILABLE`, or the store belongs to another account | None until `syncNow` or `start` |
+| Anything else, also a failure on the device | After the interval |
+
+`start` refuses an address `HttpSyncRemote` refuses, and an account other than
+the one the store holds. In both cases it installs nothing. `stop` cancels the sync
+under way and keeps the triggers, so changes made while sync is off go in the next
+sync. `leave` drops the triggers and empties every sync table; the library stays as
+it is. `start` also lets edits the service refused go again, as
+`SyncEngine.retryRejected` does. The runner runs only while the app's process does:
+background syncs come with sign-in.
+
+`appSyncRunner` makes the runner of the app's own database, the app's HTTP client
+and Room's change notices. Nothing in a release build makes one.
+
+### Local sync from a debug build
+
+A debug build has a receiver for `adb shell am broadcast` commands, and allows plain
+HTTP to `127.0.0.1` and `localhost` only. A release build has neither, and no code
+that starts a sync. The receiver is guarded by `android.permission.DUMP`, so only
+`adb shell` and the system can send a command; no app can.
+
+1. Start the service's local build on the computer. It prints its address and a
+   bearer token.
+2. Install a debug build and open the app once:
+   `./gradlew :app:installDebug`.
+3. Forward the device's port to the computer. Use the service's port on both sides:
+
+   ```sh
+   adb reverse tcp:8787 tcp:8787
+   ```
+
+4. Start sync. The device reaches the service at its own `127.0.0.1`:
+
+   ```sh
+   adb shell am broadcast -n io.grimoire.app/.debug.sync.DebugSyncReceiver \
+     -a io.grimoire.app.debug.SYNC_START \
+     --es endpoint http://127.0.0.1:8787 --es token "$TOKEN"
+   ```
+
+   Optional: `--es account <name>` (the account on this device, `local` by
+   default) and `--es interval <seconds>` (at least 10; 15 minutes by default).
+
+Other commands, with the same `-n`:
+
+| Action | Does |
+| --- | --- |
+| `io.grimoire.app.debug.SYNC_NOW` | Syncs now, also after a refused token |
+| `io.grimoire.app.debug.SYNC_STATUS` | Prints the connection and the last result |
+| `io.grimoire.app.debug.SYNC_STOP` | Turns sync off; changes are still noted |
+| `io.grimoire.app.debug.SYNC_LEAVE` | Turns sync off and forgets it on this device |
+
+`am broadcast` prints what came of a command as its result data. Each status goes to
+the log too: `adb logcat -s GrimoireSync`. The token is never logged. The debug
+build keeps the connection, with the token, in a private preferences file, so sync
+comes back on when the app starts again, until `SYNC_STOP` or `SYNC_LEAVE`. To sync
+with another account, or with a service that lost its store, send `SYNC_LEAVE`
+first.
+
+`SyncRunnerTest` covers the schedule and each failure with a stand-in service.
+`SyncRunnerServiceTest` runs two runners against the service itself, and like
+`LibrarySyncServiceTest` runs only where `GRIMOIRE_SYNC_SERVICE` names the
+service's local build.
 
 ## Not here yet
 
-- Anything that starts a sync on Android: sign-in and sign-out, the call to
-  `LibraryMirror.install`, and the place the service's address comes from.
+- Sync in a release build: sign-in and sign-out, the place the service's address
+  comes from, and syncs while the app is not running.
 - The desktop app's database, in its own repository.
 - A way past 40 edits in a row that the service refuses without naming one. The
   search above stops there, so that a service that reads nothing costs a device

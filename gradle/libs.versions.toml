@@ -7,6 +7,7 @@ json = "20240303"
 ksp = "2.2.10-2.0.2"
 coreKtx = "1.10.1"
 junit = "4.13.2"
+kotlinxCoroutinesTest = "1.9.0"
 junitVersion = "1.1.5"
 testCore = "1.5.0"
 testMonitor = "1.6.1"
@@ -37,6 +38,7 @@ securityCrypto = "1.1.0-beta01"
 json = { group = "org.json", name = "json", version.ref = "json" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqliteJdbc" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "testCore" }

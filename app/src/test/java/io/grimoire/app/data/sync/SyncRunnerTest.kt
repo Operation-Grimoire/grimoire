@@ -1,0 +1,379 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.EditResult
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.SyncAccountException
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncRemoteException
+import io.grimoire.reading.sync.SyncReport
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.util.Random
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SyncRunnerTest {
+    /** The service as the runner's tests need it: it refuses every edit, holds no record, and fails when told. */
+    private class Remote : SyncRemote {
+        val calls = ArrayList<String>()
+
+        /** Each sync call takes the next of these, and fails with it if it is not null. */
+        val failures = ArrayDeque<RemoteFailure?>()
+
+        /** When set, a pull waits for it. */
+        var hold: CompletableDeferred<Unit>? = null
+
+        private fun answer(call: String) {
+            calls += call
+            failures.removeFirstOrNull()?.let { throw SyncRemoteException(it) }
+        }
+
+        override suspend fun register(deviceId: String, device: SyncDevice) {
+            calls += "register"
+        }
+
+        override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+            answer("push ${edits.size}")
+            return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, 0)
+        }
+
+        override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+            answer("pull")
+            hold?.await()
+            return PullResponse(emptyList(), "cursor", upToDate = true, serverTime = 0)
+        }
+
+        fun pulls() = calls.count { it == "pull" }
+    }
+
+    private val remote = Remote()
+
+    /** The app's database with the sync tables. Its own engine is not used: the runner makes its own. */
+    private val install = LibraryInstall(remote, Random(1), Random(2))
+    private val database = install.database
+    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+    private val connection = SyncConnection("http://127.0.0.1:1", "token", "owner", intervalMillis = INTERVAL)
+
+    private fun TestScope.runner(remoteFor: (SyncConnection) -> SyncRemote = { remote }) = SyncRunner(
+        database = database,
+        scope = backgroundScope,
+        device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+        remoteFor = remoteFor,
+        changes = changes,
+        clock = { testScheduler.currentTime },
+        random = Random(1),
+        settleMillis = SETTLE,
+    )
+
+    private fun triggers(): Int = database.sql.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'") {
+        it.long(0)!!.toInt()
+    }.single()
+
+    private fun count(table: String): Long = database.sql.query("SELECT COUNT(*) FROM $table") { it.long(0)!! }.single()
+
+    private fun exec(sql: String, vararg args: Any?) = database.sql.execute(sql, args.toList())
+
+    private fun addNovel(n: Int, favorite: Boolean = true) =
+        install.save(NovelEntity(sourceId = 17, url = "/n/$n", title = "Novel $n", favorite = favorite))
+
+    @Test fun nothingRunsBeforeStart() = runTest {
+        val runner = runner()
+        assertFalse(runner.syncNow())
+        changes.emit(Unit)
+        advanceTimeBy(INTERVAL * 3)
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(0, triggers())
+        assertEquals(0L, count("sync_state"))
+    }
+
+    @Test fun startSyncsAtOnceAndThenEveryInterval() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertTrue(triggers() > 0)
+        assertEquals(listOf("register", "pull"), remote.calls)
+        assertEquals(SyncStatus.Synced(SyncReport(fullResync = true), 0, INTERVAL), runner.status.value)
+        assertEquals(connection, runner.connection)
+
+        advanceTimeBy(INTERVAL - 1)
+        assertEquals(1, remote.pulls())
+        advanceTimeBy(2)
+        assertEquals(2, remote.pulls())
+        advanceTimeBy(INTERVAL)
+        assertEquals(3, remote.pulls())
+    }
+
+    @Test fun theFirstStartSendsTheLibrary() = runTest {
+        addNovel(1)
+        addNovel(2)
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(listOf("register", "push 2", "pull"), remote.calls)
+        assertEquals(SyncReport(pushed = 2, rejected = 2, fullResync = true), (runner.status.value as SyncStatus.Synced).report)
+    }
+
+    @Test fun aChangeSyncsOnceItSettles() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        remote.calls.clear()
+
+        addNovel(1)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE - 1_000)
+        // More changes push the sync back until they stop.
+        addNovel(2)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE - 1)
+        assertEquals(emptyList<String>(), remote.calls)
+        advanceTimeBy(2)
+        assertEquals(listOf("push 2", "pull"), remote.calls)
+    }
+
+    @Test fun aChangeTheMirrorDidNotNoteSyncsNothing() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        remote.calls.clear()
+
+        // A table changed, but nothing sync keeps: a novel outside the library.
+        addNovel(9, favorite = false)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE * 2)
+        assertEquals(emptyList<String>(), remote.calls)
+    }
+
+    @Test fun aRequestDuringASyncRunsOneMoreAfterIt() = runTest {
+        val runner = runner()
+        val hold = CompletableDeferred<Unit>()
+        remote.hold = hold
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncStatus.Syncing, runner.status.value)
+
+        // Several requests while it syncs make one sync after it.
+        assertTrue(runner.syncNow())
+        assertTrue(runner.syncNow())
+        remote.hold = null
+        hold.complete(Unit)
+        runCurrent()
+        assertEquals(2, remote.pulls())
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun aFailingServiceIsAskedAgainLaterAndLater() = runTest {
+        val runner = runner()
+        repeat(3) { remote.failures.add(RemoteFailure.UNAVAILABLE) }
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncStatus.Failed(RemoteFailure.UNAVAILABLE, "UNAVAILABLE", 0, SyncRunner.RETRY_BASE), runner.status.value)
+
+        advanceTimeBy(SyncRunner.RETRY_BASE + 1)
+        assertEquals(2, remote.pulls())
+        assertEquals(SyncRunner.RETRY_BASE * 3, (runner.status.value as SyncStatus.Failed).next)
+
+        advanceTimeBy(SyncRunner.RETRY_BASE * 2)
+        assertEquals(3, remote.pulls())
+        assertEquals(SyncRunner.RETRY_BASE * 7, (runner.status.value as SyncStatus.Failed).next)
+
+        // It answers again: the schedule is back to the interval.
+        advanceTimeBy(SyncRunner.RETRY_BASE * 4)
+        assertEquals(4, remote.pulls())
+        val synced = runner.status.value as SyncStatus.Synced
+        assertEquals(synced.at + INTERVAL, synced.next)
+    }
+
+    @Test fun theWaitAfterAFailureIsNeverLongerThanTheInterval() {
+        assertEquals(SyncRunner.RETRY_BASE, SyncRunner.retryAfter(0, INTERVAL))
+        assertEquals(SyncRunner.RETRY_BASE * 4, SyncRunner.retryAfter(2, INTERVAL))
+        assertEquals(INTERVAL, SyncRunner.retryAfter(10, INTERVAL))
+        assertEquals(INTERVAL, SyncRunner.retryAfter(Int.MAX_VALUE, INTERVAL))
+    }
+
+    @Test fun aRefusedSignInStopsTheSyncsUntilSomeoneAsks() = runTest {
+        val runner = runner()
+        remote.failures.add(RemoteFailure.SIGNED_OUT)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncStatus.Failed(RemoteFailure.SIGNED_OUT, "SIGNED_OUT", 0, null), runner.status.value)
+
+        // Neither time nor a change of the library tries again.
+        addNovel(1)
+        changes.emit(Unit)
+        advanceTimeBy(INTERVAL * 3)
+        assertEquals(1, remote.pulls())
+
+        assertTrue(runner.syncNow())
+        runCurrent()
+        assertEquals(listOf("register", "pull", "push 1", "pull"), remote.calls)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        advanceTimeBy(INTERVAL + 1)
+        assertEquals(3, remote.pulls())
+    }
+
+    @Test fun aRefusalOfTheRequestWaitsForTheInterval() = runTest {
+        val runner = runner()
+        remote.failures.add(RemoteFailure.QUOTA_EXCEEDED)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(INTERVAL, (runner.status.value as SyncStatus.Failed).next)
+        advanceTimeBy(INTERVAL - 1)
+        assertEquals(1, remote.pulls())
+        advanceTimeBy(2)
+        assertEquals(2, remote.pulls())
+    }
+
+    @Test fun aFailureOnTheDeviceIsReportedAndTriedAgain() = runTest {
+        var broken = true
+        val failing = object : SyncRemote by remote {
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+                if (broken) throw IllegalStateException("disk full")
+                return remote.pull(deviceId, cursor, limit)
+            }
+        }
+        val runner = runner { failing }
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncStatus.Failed(null, "disk full", 0, INTERVAL), runner.status.value)
+        broken = false
+        advanceTimeBy(INTERVAL + 1)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun anAddressTheRemoteRefusesStartsNothing() = runTest {
+        val runner = runner { throw IllegalArgumentException("not this address") }
+        try {
+            runner.start(connection)
+            fail("Started")
+        } catch (refused: IllegalArgumentException) {
+            assertEquals("not this address", refused.message)
+        }
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertEquals(0, triggers())
+        assertFalse(runner.syncNow())
+    }
+
+    @Test fun anotherAccountIsRefusedUntilTheDeviceLeaves() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        runner.stop()
+        // A start installs every trigger again. One missing shows that nothing was installed.
+        val dropped = database.sql.query("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'") { it.text(0)!! }.first()
+        exec("DROP TRIGGER $dropped")
+        val triggersBefore = triggers()
+
+        try {
+            runner.start(connection.copy(account = "someone else"))
+            fail("Started for another account")
+        } catch (_: SyncAccountException) {
+        }
+        assertEquals(SyncStatus.Off, runner.status.value)
+        // Nothing was installed for the other account.
+        assertEquals(triggersBefore, triggers())
+
+        runner.leave()
+        runner.start(connection.copy(account = "someone else"))
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun stopCancelsAndTheNextStartSendsWhatChangedMeanwhile() = runTest {
+        val runner = runner()
+        val hold = CompletableDeferred<Unit>()
+        remote.hold = hold
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncStatus.Syncing, runner.status.value)
+
+        runner.stop()
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertEquals(null, runner.connection)
+        assertFalse(runner.syncNow())
+        remote.hold = null
+        remote.calls.clear()
+
+        // Changes while sync is off are noted, and nothing is sent.
+        addNovel(1)
+        changes.emit(Unit)
+        advanceTimeBy(INTERVAL * 2)
+        assertEquals(emptyList<String>(), remote.calls)
+
+        runner.start(connection)
+        runCurrent()
+        assertEquals(listOf("register", "push 1", "pull"), remote.calls)
+    }
+
+    @Test fun aSecondStartReplacesTheFirst() = runTest {
+        val other = Remote()
+        val runner = runner { if (it.endpoint.endsWith(":2")) other else remote }
+        runner.start(connection)
+        runCurrent()
+        runner.start(connection.copy(endpoint = "http://127.0.0.1:2"))
+        runCurrent()
+        advanceTimeBy(INTERVAL + 1)
+        assertEquals(1, remote.pulls())
+        assertEquals(2, other.pulls())
+    }
+
+    @Test fun leaveForgetsSyncAndKeepsTheLibrary() = runTest {
+        addNovel(1)
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(1L, count("sync_outbox"))
+        assertEquals(1L, count("sync_state"))
+
+        runner.leave()
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertEquals(0, triggers())
+        for (table in listOf("sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_changes", "sync_category_rows")) {
+            assertEquals(table, 0L, count(table))
+        }
+        assertEquals(1L, count("novels"))
+
+        // A start after it is a first sync: the library is sent again.
+        remote.calls.clear()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(listOf("register", "push 1", "pull"), remote.calls)
+    }
+
+    @Test fun theConnectionKeepsItsTokenOutOfText() {
+        val text = connection.copy(token = "secret-token").toString()
+        assertFalse(text, "secret-token" in text)
+        assertTrue(text, "127.0.0.1" in text)
+    }
+
+    @Test fun aConnectionHasAnAccountAndASaneInterval() {
+        for (bad in listOf({ connection.copy(account = " ") }, { connection.copy(intervalMillis = 1) })) {
+            try {
+                bad()
+                fail("Accepted")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
+
+    private companion object {
+        const val INTERVAL = 600_000L
+        const val SETTLE = 5_000L
+    }
+}

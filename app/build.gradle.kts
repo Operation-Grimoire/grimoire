@@ -165,6 +165,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.androidx.security.crypto)
     testImplementation(libs.junit)
+    // Virtual time for the sync runner's schedule.
+    testImplementation(libs.kotlinx.coroutines.test)
     // Real SQLite on the JVM for the chapter-content migration test.
     testImplementation(libs.sqlite.jdbc)
     // Starts the sync service's local build for the tests that run against it.
