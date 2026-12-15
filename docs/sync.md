@@ -225,7 +225,7 @@ it reads the row, before it compares it with sync:
 | --- | --- |
 | A title, author, override or category name of more than 500 characters | Its first 500 |
 | An empty author, cover or override | None |
-| An empty title | The novel's address |
+| An empty title | The novel's address, or its first 500 characters |
 | An empty category name | A space |
 | A cover address of more than 2048 characters | None |
 | A novel or a chapter with an empty address, or one of more than 2048 characters | Not synced |

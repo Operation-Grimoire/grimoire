@@ -37,17 +37,22 @@ class OkHttpSyncTransport(client: OkHttpClient) : SyncTransport {
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    continuation.resumeWithException(e)
+                    if (continuation.isActive) continuation.resumeWithException(e)
                 }
 
                 override fun onResponse(call: Call, response: Response) {
-                    val answer = try {
-                        response.use { SyncHttpResponse(it.code, read(it)) }
-                    } catch (failure: IOException) {
-                        continuation.resumeWithException(failure)
-                        return
+                    response.use {
+                        // Nobody waits for the answer of a sync that was cancelled: it is not read.
+                        if (!continuation.isActive) return
+                        val answer = try {
+                            SyncHttpResponse(it.code, read(it))
+                        } catch (failure: Throwable) {
+                            // Whatever went wrong, the sync hears of it. Left here, it would wait for ever.
+                            if (continuation.isActive) continuation.resumeWithException(failure)
+                            return
+                        }
+                        if (continuation.isActive) continuation.resume(answer)
                     }
-                    continuation.resume(answer)
                 }
             })
         }

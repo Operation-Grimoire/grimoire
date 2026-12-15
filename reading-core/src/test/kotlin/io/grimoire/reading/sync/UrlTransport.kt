@@ -21,6 +21,8 @@ class UrlTransport : SyncTransport {
         connection.connectTimeout = 10_000
         connection.readTimeout = 30_000
         connection.requestMethod = request.method
+        // As the app's transport: a redirect is an answer, and is not followed.
+        connection.instanceFollowRedirects = false
         request.headers.forEach(connection::setRequestProperty)
         request.body?.let { body ->
             connection.doOutput = true
