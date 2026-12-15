@@ -1,6 +1,7 @@
 package io.grimoire.reading.sync
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
@@ -120,7 +121,16 @@ class HttpSyncRemote(
             }
         }
         val said = error?.text("message") ?: "No message"
-        return SyncRemoteException(failure, "$said (HTTP ${response.status}${reason?.let { ", $it" } ?: ""})")
+        // The service names each field it refused by its path: "mutations/3/putNovel/snapshot/author".
+        val unreadable = if (type != "ValidationException") emptyList() else {
+            (error["fieldList"] as? JsonArray).orEmpty()
+                .mapNotNull { field -> (field as? JsonObject)?.text("name")?.let(EDIT_FIELD::matchEntire) }
+                .mapNotNull { it.groupValues[1].toIntOrNull() }
+                .distinct()
+        }
+        return SyncRemoteException(
+            failure, "$said (HTTP ${response.status}${reason?.let { ", $it" } ?: ""})", unreadable = unreadable,
+        )
     }
 
     companion object {
@@ -131,6 +141,8 @@ class HttpSyncRemote(
         private const val MAX_PAGE = 500
         private const val JSON = "application/json"
 
+        /** The path of a field inside one edit of a push. */
+        private val EDIT_FIELD = Regex("""mutations/(\d+)(/.*)?""")
         private val LOOPBACK_V4 = Regex("""127(\.\d{1,3}){3}""")
 
         private fun loopback(host: String): Boolean =

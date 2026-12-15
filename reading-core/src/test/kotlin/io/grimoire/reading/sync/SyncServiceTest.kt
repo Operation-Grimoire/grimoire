@@ -284,15 +284,41 @@ class SyncServiceTest {
         assertEquals(setOf(novel(2)), a.records.keys)
     }
 
-    @Test fun anEditTheServiceCannotReadIsFoundAndSetAside() = runBlocking {
+    @Test fun anEditTheServiceCannotReadIsNamedAndSetAside() = runBlocking {
         val a = Device()
-        // A name must have a character; the service refuses the whole push.
+        // A name must have a character; the service refuses the whole push and names the edit.
         a.queue(a.membership(1, true), SyncEdit.PutCategory(SyncIds.newCategoryId(), ""), a.membership(2, true))
         assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1, fullResync = true), a.sync())
 
         assertTrue(a.wire.answers.any { it.status == 400 && "field_validation_failed" in it.body })
+        // The push of three, then the two the service can read: nothing went alone.
+        assertEquals(2, a.pushes.size)
         assertEquals(listOf(Rejection.INVALID), a.store.outbox.values.map { it.rejection })
         assertEquals(setOf(novel(1), novel(2)), a.records.keys)
+    }
+
+    @Test fun unreadableEditsDoNotStopASyncHoweverManyThereAre() = runBlocking {
+        val a = Device()
+        // Each in its own way: no name, a title too long, an empty author, a rating that is none, an id that is none.
+        repeat(45) {
+            a.queue(
+                when (it % 5) {
+                    0 -> SyncEdit.PutCategory(SyncIds.newCategoryId(), "")
+                    1 -> a.membership(100 + it, true).copy(snapshot = NovelSnapshot("\u6f22".repeat(501)))
+                    2 -> a.membership(100 + it, true).copy(snapshot = NovelSnapshot("Title", author = ""))
+                    3 -> SyncEdit.PutChapterState("chp_no", novel(1).id, "/c/$it", ReadIntent(true, ReadCause.EXPLICIT))
+                    else -> SyncEdit.PutCategory("cat_" + "A".repeat(26), "Shelf")
+                },
+            )
+        }
+        a.queue(a.membership(1, true).copy(snapshot = NovelSnapshot("\u6f22".repeat(500))), chapter(1, 1))
+
+        assertEquals(SyncReport(pushed = 47, pulled = 2, rejected = 45, fullResync = true), a.sync())
+        // Forty named at once, then five more, then the two the service reads.
+        assertEquals(3, a.pushes.size)
+        assertEquals(45, a.store.outbox.size)
+        assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID })
+        assertEquals(setOf(novel(1), chapterRef(1, 1)), a.records.keys)
     }
 
     @Test fun recordsOfAKindThisVersionDoesNotKeepArePassedOver() = runBlocking {

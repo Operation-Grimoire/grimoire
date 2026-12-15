@@ -40,6 +40,14 @@ class FakeSyncService(private val clock: () -> Long) {
     /** A push holding an edit this accepts is refused whole, as one the service cannot read. */
     var unreadable: (SyncEdit) -> Boolean = { false }
 
+    /** The places the service names when it refuses a push as unreadable. It names none by default. */
+    var named: (List<StampedEdit>) -> List<Int> = { emptyList() }
+
+    /** The service names every edit it cannot read, as the real one does. */
+    fun nameTheUnreadable() {
+        named = { edits -> edits.indices.filter { unreadable(edits[it].edit) } }
+    }
+
     fun record(ref: RecordRef): SyncRecord? = records[ref]
 
     /** Every record that is not deleted. */
@@ -74,7 +82,9 @@ class FakeSyncService(private val clock: () -> Long) {
             val receipt = receipts[clientToken]
             if (receipt != null && receipt.first != edits) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
             // A push answered before is answered the same way again, whatever has changed since.
-            if (receipt == null && edits.any { unreadable(it.edit) }) throw SyncRemoteException(RemoteFailure.INVALID)
+            if (receipt == null && edits.any { unreadable(it.edit) }) {
+                throw SyncRemoteException(RemoteFailure.INVALID, unreadable = named(edits))
+            }
             val now = clock()
             val response = receipt?.second
                 ?: PushResponse(edits.map { apply(it, now) }, now).also { receipts[clientToken] = edits to it }

@@ -132,8 +132,9 @@ class SyncEngine(
     private class Pushed(val report: SyncReport, val refused: SyncRemoteException? = null)
 
     /**
-     * The service refused a push as unreadable, so the fault may be in one of its
-     * edits. They go one at a time, and after them the pushes that follow, until
+     * The service refused a push as unreadable and did not say which of its edits
+     * are at fault, so the fault may be in any of them. They go one at a time, and
+     * after them the pushes that follow, until
      * the service reads one. That shows it can read, so the edits it refused alone
      * are at fault and are set aside. The search also ends, with no edit set aside,
      * when the queue runs out or [MAX_BATCH] edits have gone alone and the service
@@ -157,6 +158,16 @@ class SyncEngine(
         val taken = HashMap<RecordRef, Long>()
         var read = false
         var tried = 0
+
+        /**
+         * The service named the edits at fault in a push, so it can read, and those
+         * edits need not go alone. True when the search is over.
+         */
+        fun named(positions: Collection<Long>): Boolean {
+            read = true
+            must -= positions.toSet()
+            return must.isEmpty()
+        }
 
         /** Counts a push the service answered, or an edit it refused alone. True when the search is over. */
         fun over(push: List<QueuedEdit>, wasRead: Boolean): Boolean {
@@ -203,7 +214,20 @@ class SyncEngine(
                         store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
                     }
                     failure.failure == RemoteFailure.INVALID -> {
-                        store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                        // A place that is not in this push names nothing.
+                        val named = failure.unreadable.filter { it in batch.indices }.toSet()
+                        store.transaction {
+                            batch.forEachIndexed { at, entry ->
+                                replace(entry.copy(batch = null, rejection = Rejection.INVALID.takeIf { at in named }))
+                            }
+                        }
+                        if (named.isNotEmpty()) {
+                            // The service said which edits are at fault. They are set aside
+                            // now, and the rest go again as a new push: nothing to search for.
+                            report = report.copy(pushed = report.pushed + named.size, rejected = report.rejected + named.size)
+                            if (found != null && found.named(named.map { batch[it].position })) close(found)?.let { return it }
+                            continue
+                        }
                         val active = found ?: Search(failure).also { search = it }
                         if (batch.size > 1) {
                             // The fault may be in any of them: each goes alone.

@@ -52,6 +52,12 @@ class SyncRemoteException(
     val failure: RemoteFailure,
     message: String? = null,
     cause: Throwable? = null,
+    /**
+     * With [RemoteFailure.INVALID] for a push: the edits the service named as the ones
+     * it could not read, each by its place in the push, counted from 0. Empty when it
+     * named none.
+     */
+    val unreadable: List<Int> = emptyList(),
 ) : Exception(message ?: failure.name, cause)
 
 /**

@@ -324,6 +324,40 @@ class HttpSyncRemoteTest {
         assertEquals("Why. (HTTP 409, cursor_expired)", failure { wire.remote.pull(DEVICE, "c1.0.0", 200) }.message)
     }
 
+    @Test fun aRefusedPushNamesTheEditsTheServiceCouldNotRead() {
+        fun refused(body: String, status: Int = 400): SyncRemoteException {
+            val wire = Wire()
+            wire.answer(body, status)
+            return failure { wire.remote.push(DEVICE, "push-1", listOf(StampedEdit(SyncEdit.DeleteCategory(CATEGORY), stamp))) }
+        }
+        // A recorded answer.
+        val named = refused(
+            """{"message":"mutations/0/putCategory/categoryId: must match the pattern ^cat_[a-z2-7]{26}${'$'} (and 1 more)","requestId":"r-1","reason":"field_validation_failed","fieldList":[{"name":"mutations/0/putCategory/categoryId","message":"must match the pattern ^cat_[a-z2-7]{26}${'$'}"},{"name":"mutations/1/putCategory/name","message":"length must be between 1 and 500, inclusive"}],"__type":"ValidationException"}""",
+        )
+        assertEquals(RemoteFailure.INVALID, named.failure)
+        assertEquals(listOf(0, 1), named.unreadable)
+
+        fun fields(vararg names: String) = names.joinToString(",", """{"__type":"ValidationException","fieldList":[""", "]}") {
+            """{"name":$it,"message":"Why."}"""
+        }
+        assertEquals(
+            listOf(12, 3, 39),
+            refused(fields("\"mutations/12/putNovel/snapshot/author\"", "\"mutations/3\"", "\"mutations/12/putNovel/rating\"", "\"mutations/39/x\"")).unreadable,
+        )
+        // Not the path of an edit: the service named none.
+        val none = listOf(
+            fields("\"\"", "\"mutations\"", "\"mutations/\"", "\"mutations/x/name\"", "\"mutations/-1/name\"", "\"deviceId\""),
+            fields("\"clientToken\"", "\"xmutations/1/name\"", "\"mutations/1x/name\"", "7", "null", "\"mutations/99999999999999999999\""),
+            """{"__type":"ValidationException","reason":"cannot_parse","fieldList":[{"name":"","message":"unknown variant"}]}""",
+            """{"__type":"ValidationException","reason":"field_validation_failed"}""",
+            """{"__type":"ValidationException","fieldList":{"name":"mutations/1"}}""",
+            """{"__type":"ValidationException","fieldList":["mutations/1", 1, null, []]}""",
+        )
+        for (body in none) assertEquals(body, emptyList<Int>(), refused(body).unreadable)
+        // Only an invalid request names edits.
+        assertEquals(emptyList<Int>(), refused(fields("\"mutations/1/name\"").replace("ValidationException", "ConflictException"), 409).unreadable)
+    }
+
     @Test fun theTokenNeverCrossesANetworkInTheClear() = runBlocking {
         val refused = listOf(
             "http://sync.example", "http://192.168.1.5:8080", "//sync.example", "//localhost:8080", "http://127.0.0.1.sync.example", "http://localhost.sync.example",
