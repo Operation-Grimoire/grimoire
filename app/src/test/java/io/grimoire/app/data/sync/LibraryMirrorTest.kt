@@ -782,6 +782,8 @@ class LibraryMirrorTest {
             novel(1).copy(title = long, author = "", thumbnailUrl = "", overrideTitle = "", overrideAuthor = long, categoryId = category),
         )
         a.save(novel(2).copy(title = "", author = null, thumbnailUrl = "https://covers.test/" + "c".repeat(2048)))
+        val far = "/n/" + "u".repeat(700)
+        a.save(novel(3).copy(url = far, title = ""))
         val sent = a.sent()
         assertEquals(
             listOf(
@@ -794,6 +796,11 @@ class LibraryMirrorTest {
                 ),
                 // With no title, the address is what a device shows.
                 put(2).copy(membership = Membership(true, 0), snapshot = NovelSnapshot("/n/2")),
+                // An address is cut like any title.
+                SyncEdit.PutNovel(
+                    SyncIds.novelId(SOURCE, far), SOURCE, far, Membership(true, 0),
+                    NovelSnapshot(far.take(500), "Author 3", "https://covers.test/3"),
+                ),
             ),
             sent,
         )
