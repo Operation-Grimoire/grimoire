@@ -311,7 +311,7 @@ either way (see `SyncEngine.sync`).
 
 | Failure | Next sync |
 | --- | --- |
-| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time, up to the interval. `syncNow` cuts the wait short; a change of the library does not |
+| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` cuts the wait short; a change of the library does not |
 | `SIGNED_OUT`, `ACCOUNT_UNAVAILABLE`, or the store belongs to another account | None until `syncNow` or `start` |
 | Anything else, also a failure on the device | After the interval |
 
@@ -366,9 +366,10 @@ Other commands, with the same `-n`:
 `am broadcast` prints what came of a command as its result data. Each status goes to
 the log too: `adb logcat -s GrimoireSync`. The token is never logged. The debug
 build keeps the connection, with the token, in a private preferences file, so sync
-comes back on when the app starts again, until `SYNC_STOP` or `SYNC_LEAVE`. To sync
-with another account, or with a service that lost its store, send `SYNC_LEAVE`
-first.
+comes back on when the app starts again, until `SYNC_STOP`, `SYNC_LEAVE`, or a
+`SYNC_START` with an address or an account that is refused: that one leaves sync off.
+To sync with another account, or with a service that lost its store, send
+`SYNC_LEAVE` first.
 
 `SyncRunnerTest` covers the schedule and each failure with a stand-in service.
 `SyncRunnerServiceTest` runs two runners against the service itself, and like

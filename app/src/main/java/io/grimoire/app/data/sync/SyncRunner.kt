@@ -222,6 +222,8 @@ class SyncRunner(
             val failure = outcome.exceptionOrNull()!!
             val remote = (failure as? SyncRemoteException)?.failure
             backingOff = remote == RemoteFailure.UNAVAILABLE || remote == RemoteFailure.REQUEST_IN_FLIGHT
+            // Another kind of failure ends the row: the next backoff starts from the beginning.
+            if (!backingOff) failures = 0
             wait = when {
                 failure is SyncAccountException -> null
                 remote == RemoteFailure.SIGNED_OUT || remote == RemoteFailure.ACCOUNT_UNAVAILABLE -> null

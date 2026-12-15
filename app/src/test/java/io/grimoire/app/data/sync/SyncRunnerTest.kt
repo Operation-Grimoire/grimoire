@@ -204,6 +204,22 @@ class SyncRunnerTest {
         assertEquals(synced.at + INTERVAL, synced.next)
     }
 
+    @Test fun anotherKindOfFailureStartsTheBackoffOver() = runTest {
+        val runner = runner()
+        remote.failures.addAll(
+            listOf(RemoteFailure.UNAVAILABLE, RemoteFailure.UNAVAILABLE, RemoteFailure.QUOTA_EXCEEDED, RemoteFailure.UNAVAILABLE),
+        )
+        runner.start(connection)
+        advanceTimeBy(SyncRunner.RETRY_BASE * 3 + 1)
+        val refused = runner.status.value as SyncStatus.Failed
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, refused.failure)
+
+        advanceTimeBy(INTERVAL)
+        val failed = runner.status.value as SyncStatus.Failed
+        assertEquals(RemoteFailure.UNAVAILABLE, failed.failure)
+        assertEquals(refused.next!! + SyncRunner.RETRY_BASE, failed.next)
+    }
+
     @Test fun aChangeDoesNotCutTheWaitForAFailingServiceShort() = runTest {
         val runner = runner()
         repeat(2) { remote.failures.add(RemoteFailure.UNAVAILABLE) }

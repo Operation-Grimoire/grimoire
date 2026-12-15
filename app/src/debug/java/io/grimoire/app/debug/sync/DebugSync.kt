@@ -54,6 +54,8 @@ class DebugSync @Inject constructor(
         resuming?.join()
         return when (command) {
             is DebugSyncCommand.Start -> {
+                // A start that is refused leaves sync off. The connection before it must not come back with the app.
+                saved.clear()
                 runner.start(command.connection)
                 saved.save(command.connection)
                 "started: ${command.connection}"
