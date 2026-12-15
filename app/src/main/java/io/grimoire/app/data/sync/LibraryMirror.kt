@@ -12,6 +12,7 @@ import io.grimoire.reading.sync.RecordKind
 import io.grimoire.reading.sync.RecordRef
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncLimits
 import io.grimoire.reading.sync.SyncMirror
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRecords
@@ -30,6 +31,12 @@ import java.util.Random
  * title and author the user gave it; each category; each chapter's read flag and
  * first read. Only novels in the library, and never a local book. The default
  * category belongs to the device: a novel in it has no category.
+ *
+ * **Text is read as the service takes it** ([SyncLimits]): a title, an author or a
+ * name of more than 500 characters is read as its first 500, and an empty author,
+ * cover or override as none. The row keeps what it holds until sync next writes
+ * it. A novel or a chapter whose address the service would refuse is not synced, as
+ * a local book is not.
  *
  * **From the app to sync.** [install] adds triggers that note which row changed, and
  * when, in `sync_changes`. [collect] compares each noted row with what sync knows of
@@ -183,6 +190,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         val sourceId: Long,
         val url: String,
         val inLibrary: Boolean,
+        /** The address when there is no title: what a device shows for a novel that came with none. */
         val title: String,
         val author: String?,
         val cover: String?,
@@ -191,8 +199,12 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         /** Null when the row holds a value that is not a rating. */
         val rating: Int?,
         val overrides: NovelOverrides,
-    )
+    ) {
+        /** A local book stays on the device, and so does a novel whose address the service would refuse. */
+        val synced get() = sourceId != LOCAL_SOURCE_ID && SyncLimits.url(url) != null
+    }
 
+    /** A category with an empty name has a space for one: the service takes no empty name. */
     private class CategoryRow(val localId: Long, val name: String, val order: Int, val hidden: Boolean)
 
     private class ChapterRow(val localId: Long, val url: String, val read: Boolean, val firstReadAt: Long?)
@@ -229,15 +241,20 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         ) {
             NovelRow(
                 localId = it.long(0)!!, sourceId = it.long(1)!!, url = it.text(2)!!, inLibrary = it.long(3) != 0L,
-                title = it.text(4)!!, author = it.text(5), cover = it.text(6), category = it.long(7),
+                title = SyncLimits.text(it.text(4)) ?: SyncLimits.text(it.text(2)).orEmpty(),
+                author = SyncLimits.text(it.text(5)), cover = SyncLimits.url(it.text(6)), category = it.long(7),
                 rating = it.long(8)?.takeIf { rating -> rating in 1..10 }?.toInt(),
-                overrides = NovelOverrides(it.text(9), it.text(10)),
+                overrides = NovelOverrides(SyncLimits.text(it.text(9)), SyncLimits.text(it.text(10))),
             )
         }.firstOrNull()
 
         private fun categoryRow(localId: Long): CategoryRow? = sql.query(
             "SELECT id, name, `order`, isHidden FROM categories WHERE id = ? AND isDefault = 0", listOf(localId),
-        ) { CategoryRow(it.long(0)!!, it.text(1)!!, it.long(2)!!.coerceIn(0, MAX_ORDER).toInt(), it.long(3) != 0L) }.firstOrNull()
+        ) {
+            CategoryRow(
+                it.long(0)!!, SyncLimits.text(it.text(1)) ?: NO_NAME, it.long(2)!!.coerceIn(0, MAX_ORDER).toInt(), it.long(3) != 0L,
+            )
+        }.firstOrNull()
 
         private fun chapterRow(row: SyncSqlRow) = ChapterRow(row.long(0)!!, row.text(1)!!, row.long(2) != 0L, row.long(3))
 
@@ -313,7 +330,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         suspend fun novelChanged(localId: Long, fields: Set<String>, at: Long) {
             // A row that is gone has said so in a note of its own.
             val row = novelRow("n.id = ?", localId) ?: return
-            if (row.sourceId == LOCAL_SOURCE_ID) return
+            if (!row.synced) return
             val id = SyncIds.novelId(row.sourceId, row.url)
             val known = known(id, weighing = true)
             val nothing = SyncEdit.PutNovel(id, row.sourceId, row.url)
@@ -418,8 +435,8 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
                 "SELECT c.id, c.url, c.read, c.firstReadAt, n.sourceId, n.url FROM chapters c JOIN novels n ON n.id = c.novelId " +
                     "WHERE c.id = ? AND n.favorite = 1 AND n.sourceId != $LOCAL_SOURCE_ID",
                 listOf(localId),
-            ) { chapterRow(it) to SyncIds.novelId(it.long(4)!!, it.text(5)!!) }.firstOrNull() ?: return
-            chapterChanged(found.second, found.first, changed, at)
+            ) { chapterRow(it) to SyncLimits.url(it.text(5))?.let { url -> SyncIds.novelId(it.long(4)!!, url) } }.firstOrNull() ?: return
+            chapterChanged(found.second ?: return, found.first, changed, at)
         }
 
         /**
@@ -427,6 +444,7 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
          * as a new row: one nobody has read here takes what sync knows.
          */
         private suspend fun chapterChanged(novelId: String, row: ChapterRow, changed: Boolean, at: Long) {
+            if (SyncLimits.url(row.url) == null) return
             val id = SyncIds.chapterId(novelId, row.url)
             val record = records.chapterState(id)
             var read = record?.read ?: false
@@ -589,6 +607,9 @@ class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
         // Of a chapter's row: its read state changed, or it is a row sync has not seen.
         private const val READ = "read"
         private const val NEW = "new"
+
+        /** What an empty category name is read as. */
+        private const val NO_NAME = " "
 
         /** The highest order the service takes for a category. */
         private const val MAX_ORDER = 10_000L

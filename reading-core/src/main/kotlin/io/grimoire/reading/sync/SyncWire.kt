@@ -240,10 +240,6 @@ internal fun timeMillis(text: String): Long = try {
     unreadable("a time: $text")
 }
 
-/** At most [max] characters as the service counts them: one for each code point. */
-private fun String.short(max: Int): String =
-    if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))
-
 private fun member(name: String, fields: JsonObjectBuilder.() -> Unit): JsonObject =
     buildJsonObject { put(name, buildJsonObject(fields)) }
 

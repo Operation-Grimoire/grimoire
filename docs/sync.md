@@ -2,8 +2,8 @@
 
 Sync keeps a signed-in person's library, categories and chapter read state the same
 on every device. This page covers the shared engine in `reading-core`, its SQL
-store, how it reaches the service, and how the Android app's database carries the
-store. Nothing starts a sync in the app yet: that and sign-in are later slices of
+store, how it reaches the service, and how the Android app's database and HTTP client
+carry it. Nothing starts a sync in the app yet: that and sign-in are later slices of
 #442. Until then the Android database has the sync tables and nothing writes to
 them.
 
@@ -31,6 +31,7 @@ flowchart LR
 | `SyncRemote` | The service as the engine uses it: register, push, pull. It retries nothing. |
 | `HttpSyncRemote` | The `SyncRemote` both apps use: the service's HTTP API. |
 | `SyncTransport` | Carries one HTTP request. A platform gives `HttpSyncRemote` the HTTP client it already has. |
+| `SyncLimits` | The longest text and the longest address the service takes. A mirror fits what it reads to them. |
 | `SyncEngine` | The queue, the cursor and the push/pull loop. |
 
 ## Rules
@@ -181,7 +182,8 @@ page. The service is not in this repository, so that test runs only where
 GRIMOIRE_SYNC_SERVICE=/path/to/the/service ./gradlew :reading-core:test --tests '*SyncServiceTest'
 ```
 
-Without the variable the test is skipped.
+Without the variable the test is skipped. `LibrarySyncServiceTest` in the app does
+the same with two whole installs; see [Android](#android).
 
 ## Android
 
@@ -214,6 +216,23 @@ knows (the stored record with every queued edit applied), and queues an edit for
 what differs, stamped with the time of the note. A change made and undone between
 two syncs queues nothing. A full-row write, which is how Room updates a row,
 queues only the fields that changed.
+
+**Text is read as the service takes it.** The service refuses a whole push that
+holds a value outside its limits (`SyncLimits`), so the mirror fits each value as
+it reads the row, before it compares it with sync:
+
+| In the row | Read as |
+| --- | --- |
+| A title, author, override or category name of more than 500 characters | Its first 500 |
+| An empty author, cover or override | None |
+| An empty title | The novel's address |
+| An empty category name | A space |
+| A cover address of more than 2048 characters | None |
+| A novel or a chapter with an empty address, or one of more than 2048 characters | Not synced |
+
+A character is counted as the service counts it: once, also where it takes two
+`Char`s. The row keeps what it holds until sync next writes it, and a change that
+reads the same is not sent.
 
 **From sync to the app.** Each record the store saves is written over its row, in
 the same transaction. A value that a queued edit sets is left alone until the
@@ -251,6 +270,22 @@ records, the two are merged by the rule for a novel that enters: this device's
 values win where both have one. Two devices that each had a category of the same
 name end with two categories.
 
+**The service is reached with the app's HTTP client.** `OkHttpSyncTransport` is the
+`SyncTransport`. It follows no redirect: the service sends none, and one would
+take the library and the sign-in to an address nobody checked. It gives up on an
+answer of more than 16 MiB.
+
+**Two installs against the service.** `LibrarySyncServiceTest` runs two installs
+against the service itself, with nothing standing in for a part: the app's
+tables, the mirror, the SQL store, the engine, `HttpSyncRemote` and
+`OkHttpSyncTransport`. Each install has a library before its first sync. Both then
+change it offline and end with the same library. Like `SyncServiceTest`, it runs
+only where `GRIMOIRE_SYNC_SERVICE` names the service's local build:
+
+```sh
+GRIMOIRE_SYNC_SERVICE=/path/to/the/service ./gradlew :app:testDebugUnitTest --tests '*LibrarySyncServiceTest'
+```
+
 Limits to know:
 
 - All fields of a novel that changed between two syncs share one stamp, that of
@@ -263,11 +298,8 @@ Limits to know:
 
 ## Not here yet
 
-- Anything that starts a sync on Android: a `SyncTransport` on the app's HTTP
-  client, sign-in and sign-out, and the call to `LibraryMirror.install`.
-- Text the service will not take. It refuses a push that holds an empty author or
-  a title of more than 500 characters, and the mirror does not yet fit what it
-  sends to those limits.
+- Anything that starts a sync on Android: sign-in and sign-out, the call to
+  `LibraryMirror.install`, and the place the service's address comes from.
 - The desktop app's database, in its own repository.
 - A way past 40 edits in a row that the service refuses without naming one. The
   search above stops there, so that a service that reads nothing costs a device
