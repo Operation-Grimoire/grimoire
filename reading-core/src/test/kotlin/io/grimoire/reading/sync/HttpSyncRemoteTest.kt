@@ -354,6 +354,23 @@ class HttpSyncRemoteTest {
         nonNumeric.answer("", status = 429, headers = mapOf("retry-after" to "Wed, 21 Oct 2026 07:28:00 GMT"))
         assertNull(failure { nonNumeric.remote.pull(DEVICE, null, 200) }.retryAfterSeconds)
 
+        // Negative retryAfterSeconds in body falls back to a valid Retry-After header; negative header yields null.
+        val negBodyFallback = Wire()
+        negBodyFallback.answer(
+            """{"message":"Slow down.","retryAfterSeconds":-5,"__type":"ThrottlingException"}""",
+            status = 429,
+            headers = mapOf("Retry-After" to "20"),
+        )
+        assertEquals(20L, failure { negBodyFallback.remote.pull(DEVICE, null, 200) }.retryAfterSeconds)
+
+        val negHeader = Wire()
+        negHeader.answer(
+            """{"message":"Slow down.","__type":"ThrottlingException"}""",
+            status = 429,
+            headers = mapOf("Retry-After" to "-3"),
+        )
+        assertNull(failure { negHeader.remote.pull(DEVICE, null, 200) }.retryAfterSeconds)
+
         // 402 ServiceQuotaExceededException with quotaCode.
         for (code in listOf("novels", "chapter_states", "categories", "sources", "devices")) {
             val quota = Wire()

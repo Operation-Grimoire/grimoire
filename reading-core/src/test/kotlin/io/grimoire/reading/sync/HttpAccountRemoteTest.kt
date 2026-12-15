@@ -203,6 +203,51 @@ class HttpAccountRemoteTest {
         assertTrue("chapterStates" in parsed.toString())
     }
 
+    @Test fun exportAccountRestartsOnceOnCursorExpiredAndStopsOnSecondExpiryOrStalledPull() = runBlocking {
+        val hlc = Hlc(1_700_000_000_000, 1, DEVICE)
+        val staleCat = SyncRecord.Category("cat_stale", "Stale", 1, false, 1, hlc)
+        val freshCat = SyncRecord.Category("cat_fresh", "Fresh", 1, false, 2, hlc)
+
+        // First pass returns staleCat then expires on cursor "c1"; restart from null discards staleCat.
+        var expiredOnce = false
+        val recoveringRemote = object : SyncRemote {
+            override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>) = error("unused")
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse = when {
+                cursor == null && !expiredOnce -> PullResponse(listOf(staleCat), "c1", upToDate = false, serverTime = 1_797_298_066_000)
+                cursor == "c1" && !expiredOnce -> {
+                    expiredOnce = true
+                    throw SyncRemoteException(RemoteFailure.CURSOR_EXPIRED)
+                }
+                cursor == null && expiredOnce -> PullResponse(listOf(freshCat), "c2", upToDate = true, serverTime = 1_797_298_066_500)
+                else -> error("unexpected cursor $cursor")
+            }
+        }
+        val recovered = exportAccount(recoveringRemote, DEVICE, pageSize = 10)
+        assertTrue(expiredOnce)
+        assertEquals(listOf(freshCat), recovered.categories)
+
+        // A second CURSOR_EXPIRED is rethrown instead of looping forever.
+        val alwaysExpiring = object : SyncRemote {
+            override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>) = error("unused")
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse =
+                if (cursor == null) PullResponse(listOf(staleCat), "c1", upToDate = false, serverTime = 1_797_298_066_000)
+                else throw SyncRemoteException(RemoteFailure.CURSOR_EXPIRED)
+        }
+        assertEquals(RemoteFailure.CURSOR_EXPIRED, failure { exportAccount(alwaysExpiring, DEVICE) }.failure)
+
+        // A pull that makes no progress throws INVALID.
+        val stalled = object : SyncRemote {
+            override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>) = error("unused")
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse =
+                if (cursor == null) PullResponse(emptyList(), "c1", upToDate = false, serverTime = 1_797_298_066_000)
+                else PullResponse(emptyList(), "c1", upToDate = false, serverTime = 1_797_298_066_000)
+        }
+        assertEquals(RemoteFailure.INVALID, failure { exportAccount(stalled, DEVICE) }.failure)
+    }
+
     private companion object {
         val DEVICE = "dev_" + "a".repeat(26)
     }
