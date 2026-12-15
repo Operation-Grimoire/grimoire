@@ -300,7 +300,9 @@ class SyncServiceTest {
         a.queue(a.membership(1, true))
         a.sync()
         val device = a.state.deviceId
-        val hlc = """{"wallMillis":${System.currentTimeMillis()},"counter":0,"deviceId":"$device"}"""
+        // Stamped a minute ahead of every clock here, which the service allows.
+        val ahead = Hlc(System.currentTimeMillis() + 60_000, 7, device)
+        val hlc = """{"wallMillis":${ahead.wallMillis},"counter":${ahead.counter},"deviceId":"$device"}"""
         val pushed = a.send(
             "POST", "/v1/sync/push",
             """
@@ -317,9 +319,11 @@ class SyncServiceTest {
         val b = Device()
         assertEquals(SyncReport(pulled = 3, fullResync = true), b.sync())
         assertEquals(a.records, b.records)
-        // A stamp made here is above the ones passed over.
+        // Their stamps still count: an edit made now, by a clock a minute behind them, is stamped above them.
         b.queue(b.membership(2, true))
-        assertTrue(b.store.outbox.values.single().hlc > Hlc(System.currentTimeMillis() - HOUR, 0, device))
+        val stamp = b.store.outbox.values.single().hlc
+        assertTrue("$stamp is not above $ahead", stamp > ahead)
+        assertEquals(ahead.wallMillis, stamp.wallMillis)
     }
 
     private companion object {

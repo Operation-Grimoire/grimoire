@@ -21,8 +21,11 @@ java {
 tasks.jar { archiveBaseName.set("reading-core") }
 
 tasks.test {
-    // SyncServiceTest runs only where this names the sync service's local build.
-    inputs.property("syncService", providers.environmentVariable("GRIMOIRE_SYNC_SERVICE").orElse(""))
+    // SyncServiceTest runs only where this names the sync service's local build. The
+    // binary is an input, so the tests run again when the service is built again.
+    val service = providers.environmentVariable("GRIMOIRE_SYNC_SERVICE").orElse("")
+    inputs.property("syncService", service)
+    inputs.files(service.map { if (it.isBlank()) emptyList() else listOf(it) }).withPropertyName("syncServiceBinary")
 }
 
 dependencies {

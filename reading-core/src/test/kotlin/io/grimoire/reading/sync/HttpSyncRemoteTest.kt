@@ -252,9 +252,9 @@ class HttpSyncRemoteTest {
         )
 
         wire.answer("""{"changes":[],"cursor":"c1.1.0","upToDate":true,"serverTime":"2026-12-15T01:27:46.592Z"}""")
-        wire.remote.pull(DEVICE, "a b&c=d/é", 0)
+        wire.remote.pull(DEVICE, "a b&c=d/é+%-._~Z9", 0)
         assertEquals(
-            "https://sync.example/v1/sync/changes?deviceId=$DEVICE&cursor=a%20b%26c%3Dd%2F%C3%A9&maxResults=1",
+            "https://sync.example/v1/sync/changes?deviceId=$DEVICE&cursor=a%20b%26c%3Dd%2F%C3%A9%2B%25-._~Z9&maxResults=1",
             wire.requests.last().url,
         )
     }
@@ -279,18 +279,31 @@ class HttpSyncRemoteTest {
             Triple(402, service("ServiceQuotaExceededException", null), RemoteFailure.QUOTA_EXCEEDED),
             Triple(429, service("ThrottlingException", null), RemoteFailure.UNAVAILABLE),
             Triple(500, service("InternalServerException", null), RemoteFailure.UNAVAILABLE),
-            Triple(404, service("ResourceNotFoundException", null), RemoteFailure.INVALID),
+            Triple(404, service("ResourceNotFoundException", null), RemoteFailure.UNAVAILABLE),
             Triple(409, service("org.grimoireapp.cloud#ConflictException", "cursor_expired"), RemoteFailure.CURSOR_EXPIRED),
-            // Not the service's own answers.
+            // An error a later service added: its status says what it can.
+            Triple(409, service("AnErrorFromALaterService", "cursor_expired"), RemoteFailure.UNAVAILABLE),
+            Triple(402, service("AnErrorFromALaterService", null), RemoteFailure.UNAVAILABLE),
+            Triple(422, service("AnErrorFromALaterService", null), RemoteFailure.INVALID),
+            Triple(400, service("ThrottlingException", null), RemoteFailure.INVALID),
+            // Not the service's own answers. Only a status that can be about what was sent is invalid.
             Triple(401, "", RemoteFailure.SIGNED_OUT),
-            Triple(403, "<html>Forbidden</html>", RemoteFailure.INVALID),
+            Triple(400, "Bad request", RemoteFailure.INVALID),
             Triple(413, "Too large", RemoteFailure.INVALID),
+            Triple(414, "", RemoteFailure.INVALID),
+            Triple(422, "{}", RemoteFailure.INVALID),
+            Triple(431, "", RemoteFailure.INVALID),
+            Triple(403, "<html>Forbidden</html>", RemoteFailure.UNAVAILABLE),
+            Triple(404, "Not found", RemoteFailure.UNAVAILABLE),
+            Triple(405, "", RemoteFailure.UNAVAILABLE),
             Triple(408, "", RemoteFailure.UNAVAILABLE),
+            Triple(409, "[]", RemoteFailure.UNAVAILABLE),
             Triple(429, "", RemoteFailure.UNAVAILABLE),
+            Triple(499, "", RemoteFailure.UNAVAILABLE),
             Triple(502, "Bad gateway", RemoteFailure.UNAVAILABLE),
             Triple(503, """{"__type":7,"reason":[]}""", RemoteFailure.UNAVAILABLE),
-            Triple(409, service("AnErrorFromALaterService", "cursor_expired"), RemoteFailure.INVALID),
             Triple(302, "", RemoteFailure.UNAVAILABLE),
+            Triple(199, "", RemoteFailure.UNAVAILABLE),
         )
         for ((status, body, expected) in cases) {
             val wire = Wire()
@@ -310,7 +323,7 @@ class HttpSyncRemoteTest {
 
     @Test fun theTokenNeverCrossesANetworkInTheClear() = runBlocking {
         val refused = listOf(
-            "http://sync.example", "http://192.168.1.5:8080", "http://127.0.0.1.sync.example", "http://localhost.sync.example",
+            "http://sync.example", "http://192.168.1.5:8080", "//sync.example", "//localhost:8080", "http://127.0.0.1.sync.example", "http://localhost.sync.example",
             "ftp://sync.example", "sync.example", "", "https://", "https://user:secret@sync.example",
             "https://sync.example?stage=one", "https://sync.example#top", "https://sync example",
         )
@@ -363,6 +376,8 @@ class HttpSyncRemoteTest {
             """{"results":[],"serverTime":"yesterday"}""", """{"results":[],"serverTime":1797298066612}""",
             """{"results":[7],$time}""", """{"results":[{}],$time}""",
             """{"results":[{"applied":{"record":{}},"rejected":{"reason":"id_mismatch"}}],$time}""",
+            // Two outcomes for one edit, of which the first reads.
+            """{"results":[{"rejected":{"reason":"id_mismatch"},"superseded":{"record":{}}}],$time}""",
             """{"results":[{"applied":{}}],$time}""", """{"results":[{"rejected":{}}],$time}""",
             """{"results":[{"applied":{"record":{"aKindFromALaterService":{}}}}],$time}""",
             """{"results":[{"applied":{"record":{"category":{$record,"hlc":${hlc()}}}}}],$time}""",
@@ -385,6 +400,8 @@ class HttpSyncRemoteTest {
             """{"changes":[],"upToDate":true,$time}""", """{"changes":[],"cursor":"c1.1.0",$time}""",
             """{"changes":[],"cursor":"c1.1.0","upToDate":"true",$time}""", """{"cursor":"c1.1.0","upToDate":true,$time}""",
             """{"changes":[{"tombstone":{"kind":"category","seq":2,"hlc":${hlc()}}}],"cursor":"c1.1.0","upToDate":true,$time}""",
+            // Two kinds for one record, of which the first reads.
+            """{"changes":[{"tombstone":{"kind":"category","id":"$CATEGORY","seq":2,"hlc":${hlc()}},"category":{}}],"cursor":"c1.1.0","upToDate":true,$time}""",
         )
         for (body in pulls) {
             val wire = Wire()
@@ -404,7 +421,10 @@ class HttpSyncRemoteTest {
         assertEquals(1_797_298_066_573, timeMillis("2026-12-15T01:27:46.573999Z"))
         assertEquals(1_797_298_066_573, timeMillis("2026-12-15T03:27:46.573+02:00"))
         assertEquals(1_797_298_066_573, timeMillis("2026-12-14T20:27:46.573-05:00"))
-        for (text in listOf("", "2026-12-15", "2026-12-15T01:27:46", "2026-13-15T01:27:46Z", "1797298066573", "+1000000000-01-01T00:00:00Z")) {
+        for (text in listOf("", "2026-12-15", "2026-12-15T01:27:46", "2026-13-15T01:27:46Z", "1797298066573", "+1000000000-01-01T00:00:00Z",
+            // A time that reads, and is too far off to count in milliseconds.
+            "+999999999-12-31T23:59:59Z", "-999999999-01-01T00:00:00Z",
+        )) {
             assertThrows(text, IllegalArgumentException::class.java) { timeMillis(text) }
         }
     }

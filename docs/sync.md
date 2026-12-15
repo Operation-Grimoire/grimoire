@@ -131,16 +131,29 @@ never crosses a network in the clear.
 | A push with this token is still being processed | `REQUEST_IN_FLIGHT` |
 | The token was used for another push | `TOKEN_MISMATCH` |
 | The device is not registered | `DEVICE_NOT_REGISTERED` |
-| Any other invalid request; also another 4xx answer from anything in between | `INVALID` |
-| No sign-in, or one it does not accept; also HTTP 401 from anything in between | `SIGNED_OUT` |
+| Any other invalid request | `INVALID` |
+| No sign-in, or one it does not accept | `SIGNED_OUT` |
 | The account is not ready, or is being deleted | `ACCOUNT_UNAVAILABLE` |
 | The account is at a limit | `QUOTA_EXCEEDED` |
-| Too many requests, or a failure of its own | `UNAVAILABLE` |
-| No answer, or an answer that does not read as the API says | `UNAVAILABLE` |
 
-An answer that does not read is not a refusal, because the service may have
-applied the push. So it is `UNAVAILABLE`, never `INVALID`: the engine sets no edit
-aside for it and sends the same push again later.
+Any other refusal is read by its status. That covers an error of the service's
+that is not in the table, one a later service adds, and the answer of something
+between the device and the service:
+
+| Status | `RemoteFailure` |
+| --- | --- |
+| 401 | `SIGNED_OUT` |
+| 400, 413, 414, 422, 431 | `INVALID` |
+| Any other | `UNAVAILABLE` |
+
+`INVALID` lets the engine send a push again one edit at a time, so only a status
+that can be about what the request holds reads that way. A 403 or a 404 from
+something in between says nothing about the edits, and is worth the same request
+later.
+
+No answer at all is `UNAVAILABLE`. So is a success that does not read as the API
+says. It is not a refusal, because the service may have applied the push: the
+engine sets no edit aside for it and sends the same push again later.
 
 **What a later service may add is passed over,** so that an older app keeps
 syncing: a record or a deletion of a kind this version does not know, and a field

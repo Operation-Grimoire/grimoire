@@ -11,6 +11,7 @@ import java.net.Socket
 import java.net.URL
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
@@ -34,13 +35,31 @@ class LocalSyncService private constructor(
         private const val VARIABLE = "GRIMOIRE_SYNC_SERVICE"
         private const val TOKEN_HEADING = "Bearer token for"
         private const val START_SECONDS = 30L
+        private const val ATTEMPTS = 3
 
         /** The binary to run, or null where there is none. */
         val binary: File? get() = System.getenv(VARIABLE)?.takeIf { it.isNotBlank() }?.let(::File)
 
+        /**
+         * The port is chosen here and bound by the service, so something else can
+         * take it in between. The service then does not start, and another port is
+         * tried.
+         */
         fun start(): LocalSyncService {
             val binary = checkNotNull(binary) { "$VARIABLE names no service binary" }
             check(binary.canExecute()) { "$VARIABLE names $binary, which cannot be run" }
+            var last: IllegalStateException? = null
+            repeat(ATTEMPTS) {
+                try {
+                    return start(binary)
+                } catch (failure: IllegalStateException) {
+                    last = failure
+                }
+            }
+            throw IllegalStateException("The service did not start in $ATTEMPTS tries", last)
+        }
+
+        private fun start(binary: File): LocalSyncService {
             val port = ServerSocket(0).use { it.localPort }
             val builder = ProcessBuilder(binary.path).redirectErrorStream(true)
             builder.environment()["CRUCIBLE_ADDR"] = "127.0.0.1:$port"
@@ -48,15 +67,19 @@ class LocalSyncService private constructor(
             builder.environment().remove("GRIMOIRE_DEV_DB")
             val process = builder.start()
 
-            // Read the output for as long as the service runs, so it never waits on a full pipe.
+            // Read the output for as long as the service runs, so it never waits on a
+            // full pipe. Only what it says while it starts is kept.
             val output = LinkedBlockingQueue<String>()
+            val starting = AtomicBoolean(true)
             thread(isDaemon = true, name = "sync-service-output") {
-                process.inputStream.bufferedReader().forEachLine { output.put(it) }
+                process.inputStream.bufferedReader().forEachLine { if (starting.get()) output.put(it) }
                 output.put(END)
             }
             try {
                 val token = token(output)
                 awaitPort(process, port)
+                starting.set(false)
+                output.clear()
                 return LocalSyncService(process, "http://127.0.0.1:$port", token)
             } catch (failure: Throwable) {
                 process.destroyForcibly()
@@ -84,7 +107,7 @@ class LocalSyncService private constructor(
         private fun awaitPort(process: Process, port: Int) {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(START_SECONDS)
             while (System.nanoTime() < deadline) {
-                check(process.isAlive) { "The service stopped with ${process.exitValue()}" }
+                check(process.isAlive) { "The service stopped with ${process.exitValue()}; is port $port taken?" }
                 try {
                     Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 200) }
                     return

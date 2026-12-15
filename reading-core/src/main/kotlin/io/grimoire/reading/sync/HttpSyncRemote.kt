@@ -35,7 +35,7 @@ class HttpSyncRemote(
         require(host != null && address.rawUserInfo == null && address.rawQuery == null && address.rawFragment == null) {
             "The sync service's address is a scheme and a host, with a port and a path if it has them"
         }
-        val scheme = address.scheme.lowercase()
+        val scheme = address.scheme?.lowercase()
         require(scheme == "https" || (scheme == "http" && loopback(host))) {
             "The sync service is reached over HTTPS. Plain HTTP is for this device's own address only"
         }
@@ -107,13 +107,13 @@ class HttpSyncRemote(
                 else -> RemoteFailure.UNAVAILABLE
             }
             "ServiceQuotaExceededException" -> RemoteFailure.QUOTA_EXCEEDED
-            "ThrottlingException", "InternalServerException" -> RemoteFailure.UNAVAILABLE
-            "ResourceNotFoundException" -> RemoteFailure.INVALID
-            // Not the service's own word: something between here and it answered.
+            // Another error of the service's, one a later service added, or the word
+            // of something between here and it. Only a status that can be about what
+            // the request holds reads as invalid: the engine may then send a push
+            // again one edit at a time. The rest is worth the same request later.
             else -> when (response.status) {
                 401 -> RemoteFailure.SIGNED_OUT
-                408, 425, 429 -> RemoteFailure.UNAVAILABLE
-                in 400..499 -> RemoteFailure.INVALID
+                400, 413, 414, 422, 431 -> RemoteFailure.INVALID
                 else -> RemoteFailure.UNAVAILABLE
             }
         }
