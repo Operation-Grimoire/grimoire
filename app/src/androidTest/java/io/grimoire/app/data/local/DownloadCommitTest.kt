@@ -14,6 +14,7 @@ import io.grimoire.app.data.download.AndroidDownloadQueue
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.sync.MIGRATION_36_37
 import io.grimoire.reading.*
 import io.grimoire.reading.storage.*
 import kotlinx.coroutines.*
@@ -51,8 +52,8 @@ class DownloadCommitTest {
 
     private fun open() {
         database = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
-        assertEquals(36, db.openHelper.writableDatabase.version)
+            .addMigrations(MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+        assertEquals(37, db.openHelper.writableDatabase.version)
         owner = DownloadWriteOwner(File(directory, "owner.lock")).also { owners += it }
         adapter = RoomDownloadDao(db, owner)
         repository = DownloadRepository(adapter)

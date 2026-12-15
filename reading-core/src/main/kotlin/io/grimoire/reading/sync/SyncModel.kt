@@ -150,13 +150,16 @@ sealed interface SyncEdit {
         val novelId: String,
         val chapterUrl: String,
         val read: ReadIntent? = null,
-        /** Epoch milliseconds. The service refuses a value after the edit's own stamp. */
+        /** Epoch milliseconds. The service refuses a value after the edit's own stamp, or before [EARLIEST_FIRST_READ]. */
         val firstReadAt: Long? = null,
         val progress: ChapterProgress? = null,
     ) : SyncEdit {
         override val target get() = RecordRef(RecordKind.CHAPTER_STATE, chapterId)
     }
 }
+
+/** 1 January 2020 UTC, before any Grimoire release. The service refuses an earlier first read. */
+const val EARLIEST_FIRST_READ = 1_577_836_800_000L
 
 /** Why the service refused one edit. Nothing was written for it. */
 enum class Rejection {

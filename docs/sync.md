@@ -1,9 +1,10 @@
 # Account sync
 
 Sync keeps a signed-in person's library, categories and chapter read state the same
-on every device. This page covers the shared engine in `reading-core` and its SQL
-store. Nothing in the apps calls them yet. Wiring the store into the app databases
-(#504), the service client (#505) and sign-in are later slices of #442.
+on every device. This page covers the shared engine in `reading-core`, its SQL
+store, and how the Android app's database carries both. Nothing starts a sync yet:
+the service client and sign-in (#505) are later slices of #442. Until then the
+Android database has the sync tables and nothing writes to them.
 
 ## Parts
 
@@ -23,6 +24,8 @@ flowchart LR
 | `SyncEdit`, `SyncRecord` | An edit is "set this value". A record is what the service holds after it merged every edit. |
 | `SyncStore` | Storage. It reads and writes inside transactions the engine composes, and decides nothing. |
 | `SqlSyncStore` | The `SyncStore` both apps will use, in the SQLite tables of `SyncSchema`. A platform will give it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
+| `SyncMirror` | A platform's hook into `SqlSyncStore`: it queues the app's changes when a transaction starts, and writes each stored record to the app's own tables. |
+| `SyncRecords` | Reads the stored records, for a mirror. |
 | `SyncRemote` | The service: register, push, pull. It retries nothing. |
 | `SyncEngine` | The queue, the cursor and the push/pull loop. |
 
@@ -31,9 +34,14 @@ flowchart LR
 - **The service decides.** A device stores each record as the service returned it.
   Devices never merge with each other, and they converge because every device takes
   the same answer.
-- **A local change and its queued edit are saved together.** An adapter calls
-  `SyncTransaction.queue` in the transaction that writes the local tables. It queues
-  nothing until sync is set up on the device.
+- **A local change is saved with what will send it.** An adapter calls
+  `SyncTransaction.queue` in the transaction that writes the local tables, or it
+  notes the change in that transaction and queues the edit from a `SyncMirror` when
+  the next sync transaction starts. Android does the second. Nothing is queued until
+  sync is set up on the device.
+- **An edit carries the time of the change,** not the time it was sent. A first
+  read is never later than its edit's stamp: the service refuses one that is, so a
+  first read from a clock that ran ahead is brought down to the stamp.
 - **A push is fixed before it is sent.** Its edits get one client token, saved with
   them. If the answer is lost, the same token and edits go again and the service
   returns its first answer.
@@ -91,15 +99,94 @@ A platform runs `SyncSchema.statements` in the migration that adds sync, and whe
 creates a new database. The statements create what is missing and change nothing
 that exists.
 
+## Android
+
+The store lives in the app's Room database, so a sync transaction is a Room
+transaction: the records, the queue and the app's rows change together or not at
+all. `RoomSyncDatabase` is the `SyncSqlDatabase`. Version 37 of the database adds the
+store's tables and two more (`LibrarySyncSchema`). They are not Room entities, and
+the migration touches no table the app had.
+
+| Table | Holds |
+| --- | --- |
+| `sync_changes` | Notes of what the app changed: which row, which field, and when. |
+| `sync_category_rows` | The sync id of each category row. A category's row id differs between devices. |
+
+`LibraryMirror` is the `SyncMirror`. The app reads and writes `novels`, `categories`
+and `chapters` as before, and the mirror keeps them and the records in step.
+
+**What is synced.** Whether a novel is in the library, its category, the user's
+rating, and the title and author the user gave it. Each category: name, order,
+hidden. Each chapter's read flag and first read. Only novels in the library are
+synced, and never a local book. The default category belongs to the device: a novel
+in it has no category in sync.
+
+**From the app to sync.** `LibraryMirror.install` adds triggers named
+`sync_capture_*`. Each one appends a note to `sync_changes` when a synced value
+changes, in the transaction of the change. The migration does not add them: a
+device that does not sync has no triggers and pays nothing. When a sync
+transaction starts, the mirror takes each noted row, compares it with what sync
+knows (the stored record with every queued edit applied), and queues an edit for
+what differs, stamped with the time of the note. A change made and undone between
+two syncs queues nothing. A full-row write, which is how Room updates a row,
+queues only the fields that changed.
+
+**From sync to the app.** Each record the store saves is written over its row, in
+the same transaction. A value that a queued edit sets is left alone until the
+service has answered that edit. A novel the service holds in the library gets a row
+if the device has none; its chapters take their read state in the first sync
+after the app loads the chapter list. Only chapters of a novel in the library on
+this device are written. A category sync has not heard of is sent the moment a
+novel needs its id.
+
+**A refused edit holds nothing back.** A refusal is the service's answer, so the
+row follows the record when it next arrives, and sync does not count the refused
+value as known. The edit stays queued for `SyncEngine.retryRejected`. When its row
+next changes, the edit is dropped and the row is compared with sync afresh, so a
+retry cannot bring back a choice the user has since undone.
+
+**A novel that enters the library,** on this device or on the service, keeps what
+the user set on it here and takes the rest from sync. A rating set here is sent,
+and so is one the user cleared on the way in; a novel with no rating here, and
+none cleared, shows the rating in sync. The same holds for its chapters: one that
+is read here is sent as read, and an unread one takes the read state sync has. A
+row that sync puts in the library is weighed in the next transaction, and nothing
+is written to it before that.
+
+**A record the service no longer has** is taken back: the category is deleted, the
+novel leaves the library and keeps its row, and a chapter of a novel in the library
+here is unread with no first read. This happens when a category is deleted on
+another device and when the account is restored to an earlier point. Deleting a
+category is final on the service: an edit to it that still waited is answered with
+the deletion. A novel that leaves keeps its chapters as they are, as any novel
+outside the library does. If the user adds it again, what is read here is sent.
+
+**The first sync** sends the library as it is. `install` notes every novel in the
+library and every category the first time it runs. If the account already has
+records, the two are merged by the rule for a novel that enters: this device's
+values win where both have one. Two devices that each had a category of the same
+name end with two categories.
+
+Limits to know:
+
+- All fields of a novel that changed between two syncs share one stamp, that of
+  the last change.
+- A first read is sent only when it is earlier than the one sync knows. A later one
+  stays on the device until the record next arrives.
+- The first sync queues the whole library in one transaction.
+- `LibraryMirror.uninstall` drops the triggers, the notes and the category ids.
+  Emptying the store's tables when a device leaves sync comes with sign-out (#505).
+
 ## Not here yet
 
-- Wiring `SqlSyncStore` into the Android and desktop databases: the migration, and
-  keeping the app's own tables in step with the stored records (#504).
-- The `SyncRemote` over the generated service client.
+- Anything that starts a sync on Android: the `SyncRemote` that reaches the
+  service, sign-in and sign-out, and the call to `LibraryMirror.install` (#505).
+- The desktop app's database, in its own repository.
 - A way past 40 unreadable edits in a row. The search above stops there, so that
   a service that reads nothing costs a device about 40 requests a sync and not
   its whole queue. Until the service reads one of them, the edits behind such a run
   wait. To be settled with the service client (#505).
-- Sign-in, account switching and the first upload of an existing library.
+- Account switching, and a first upload too large for one transaction.
+- Merging categories of the same name from two devices.
 - Reading positions and installed sources. The engine passes over records of a kind
   it does not keep.

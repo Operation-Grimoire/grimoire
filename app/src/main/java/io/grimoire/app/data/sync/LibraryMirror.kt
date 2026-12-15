@@ -1,0 +1,655 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.reading.sync.Choice
+import io.grimoire.reading.sync.EARLIEST_FIRST_READ
+import io.grimoire.reading.sync.Membership
+import io.grimoire.reading.sync.NovelOverrides
+import io.grimoire.reading.sync.NovelSnapshot
+import io.grimoire.reading.sync.ReadCause
+import io.grimoire.reading.sync.ReadIntent
+import io.grimoire.reading.sync.RecordKind
+import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncMirror
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRecords
+import io.grimoire.reading.sync.SyncSql
+import io.grimoire.reading.sync.SyncSqlRow
+import io.grimoire.reading.sync.SyncTransaction
+import io.grimoire.reading.sync.queue
+import java.security.SecureRandom
+import java.util.Random
+
+/**
+ * Keeps the library in the app's tables (`novels`, `categories`, `chapters`) and the
+ * sync records in step. The app goes on reading and writing its tables as before.
+ *
+ * Synced: whether a novel is in the library, its category, the user's rating and the
+ * title and author the user gave it; each category; each chapter's read flag and
+ * first read. Only novels in the library, and never a local book. The default
+ * category belongs to the device: a novel in it has no category.
+ *
+ * **From the app to sync.** [install] adds triggers that note which row changed, and
+ * when, in `sync_changes`. [collect] compares each noted row with what sync knows of
+ * it (the stored record with the queued edits applied) and queues an edit for what
+ * differs, stamped with the time of the change. A change made and undone queues nothing.
+ *
+ * **From sync to the app.** [stored] writes a record over its row, except a value
+ * that an edit still queued sets. A novel the service holds in the library gets a row
+ * here if it has none. [removed] takes back a record the service has no longer.
+ * Only chapters of a novel in the library here are written.
+ *
+ * **An edit the service refused** has its answer: it holds no value back, and sync
+ * does not count it as known. When its row is next compared with sync, the edit is
+ * dropped and what the row says then is queued in its place.
+ *
+ * **A novel that enters the library**, here or on the service, keeps what the user set
+ * on it on this device and takes the rest from sync. That holds for its chapters too,
+ * and for a chapter row made later.
+ *
+ * One mirror per store. Its calls come one transaction at a time.
+ */
+class LibraryMirror(private val random: Random = SecureRandom()) : SyncMirror {
+    /** The newest note that was there when the transaction began. Later ones are this mirror's own writes. */
+    private var before = 0L
+
+    /** The chapter rows of a novel by URL, read once in a transaction: `chapters` has no index on the URL. */
+    private val chapterRows = HashMap<Long, Map<String, List<Long>>>()
+
+    /** The rows of the novels in the library by sync id, worked out once in a transaction. */
+    private var libraryRows: Map<String, Long>? = null
+
+    /** Novel rows sync put in the library in this transaction. The next [collect] weighs them; until then they are not written. */
+    private val entering = HashSet<Long>()
+
+    private fun forget() {
+        chapterRows.clear()
+        libraryRows = null
+        entering.clear()
+    }
+
+    /**
+     * Starts noting changes to the library. The first time, it notes the whole library
+     * as it is, so the next sync sends it. Call it in a transaction, when sync is set
+     * up and at every start after that: it replaces triggers an older version made.
+     */
+    fun install(sql: SyncSql) {
+        val present = triggers(sql)
+        val wanted = TRIGGERS.mapValues { (name, body) -> "CREATE TRIGGER $name $body" }
+        if (present != wanted) {
+            present.keys.forEach { sql.execute("DROP TRIGGER $it") }
+            wanted.values.forEach { sql.execute(it) }
+        }
+        if (present.isNotEmpty()) return
+        sql.execute("$NOTE SELECT '$CATEGORY', id, '$CHANGED', $NOW, NULL, NULL FROM categories WHERE isDefault = 0 ORDER BY id")
+        sql.execute(
+            "$NOTE SELECT '$NOVEL', id, '$ENTERED', $NOW, NULL, NULL FROM novels " +
+                "WHERE favorite = 1 AND sourceId != $LOCAL_SOURCE_ID ORDER BY id",
+        )
+    }
+
+    /**
+     * Stops noting changes and forgets the notes and the category ids. For a device
+     * that leaves sync: the tables of the store are emptied with it.
+     */
+    fun uninstall(sql: SyncSql) {
+        triggers(sql).keys.forEach { sql.execute("DROP TRIGGER $it") }
+        sql.execute("DELETE FROM sync_changes")
+        sql.execute("DELETE FROM sync_category_rows")
+    }
+
+    private fun triggers(sql: SyncSql): Map<String, String?> = sql.query(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND substr(name, 1, ${PREFIX.length}) = '$PREFIX'",
+    ) { it.text(0)!! to it.text(1) }.toMap()
+
+    override suspend fun collect(sql: SyncSql, sync: SyncTransaction) {
+        forget()
+        before = sql.query("SELECT COALESCE(MAX(id), 0) FROM sync_changes") { it.long(0)!! }.single()
+        // Without a sync state nothing can be stamped: the notes wait.
+        if (before == 0L || sync.state() == null) return
+        val notes = notes(sql)
+        val pass = Pass(sql, sync, notes.filter { it.kind == CHAPTER }.mapTo(HashSet()) { it.localId })
+        for (note in notes) {
+            when {
+                note.left != null -> pass.novelLeft(note.left.first, note.left.second, note.at)
+                note.kind == NOVEL -> pass.novelChanged(note.localId, note.fields, note.at)
+                note.kind == CATEGORY -> pass.categoryChanged(note.localId, note.at)
+                note.kind == CHAPTER -> pass.chapterChanged(note.localId, READ in note.fields, note.at)
+            }
+        }
+        sql.execute("DELETE FROM sync_changes WHERE id <= ?", listOf(before))
+    }
+
+    override suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord) {
+        val pass = Pass(sql, sync, emptySet())
+        when (record) {
+            is SyncRecord.Novel -> pass.show(record)
+            is SyncRecord.Category -> pass.show(record)
+            is SyncRecord.ChapterState -> pass.show(record)
+            is SyncRecord.Deleted, is SyncRecord.Other -> Unit
+        }
+    }
+
+    /**
+     * The service has the record no longer: a category was deleted, or a restore took
+     * the account back to before the record was made. A category goes here too. A
+     * novel leaves the library and a chapter is unread, and both keep their rows.
+     */
+    override suspend fun removed(sql: SyncSql, sync: SyncTransaction, record: SyncRecord) {
+        val pass = Pass(sql, sync, emptySet())
+        when (record) {
+            is SyncRecord.Novel -> pass.show(record.copy(inLibrary = false))
+            is SyncRecord.Category -> pass.remove(record)
+            is SyncRecord.ChapterState -> pass.show(record.copy(read = false, firstReadAt = null))
+            is SyncRecord.Deleted, is SyncRecord.Other -> Unit
+        }
+    }
+
+    override suspend fun settle(sql: SyncSql) {
+        forget()
+        sql.execute("DELETE FROM sync_changes WHERE id > ? AND field != '$ENTERED'", listOf(before))
+    }
+
+    /** One row that changed: what changed in it, and when it last did. */
+    private class Note(val kind: String, val localId: Long, val left: Pair<Long, String>?) {
+        val fields = HashSet<String>()
+        var at = 0L
+    }
+
+    /** The notes up to [before], one for each row, in the order of each row's last change. */
+    private fun notes(sql: SyncSql): Collection<Note> {
+        val notes = LinkedHashMap<Any, Note>()
+        sql.query(
+            "SELECT kind, localId, field, at, sourceId, url FROM sync_changes WHERE id <= ? ORDER BY id", listOf(before),
+        ) { row ->
+            val kind = row.text(0)!!
+            val localId = row.long(1)!!
+            val field = row.text(2)!!
+            // A novel that left is known by what it was, not by its row.
+            val left = if (field == LEFT) row.long(4)!! to row.text(5)!! else null
+            val key: Any = left ?: (kind to localId)
+            val note = notes.remove(key) ?: Note(kind, localId, left)
+            note.fields += field
+            note.at = maxOf(note.at, row.long(3)!!)
+            notes[key] = note
+        }
+        return notes.values
+    }
+
+    private class NovelRow(
+        val localId: Long,
+        val sourceId: Long,
+        val url: String,
+        val inLibrary: Boolean,
+        val title: String,
+        val author: String?,
+        val cover: String?,
+        /** Null in the default category, and when the row names a category that is not there. */
+        val category: Long?,
+        /** Null when the row holds a value that is not a rating. */
+        val rating: Int?,
+        val overrides: NovelOverrides,
+    )
+
+    private class CategoryRow(val localId: Long, val name: String, val order: Int, val hidden: Boolean)
+
+    private class ChapterRow(val localId: Long, val url: String, val read: Boolean, val firstReadAt: Long?)
+
+    /** What sync knows of a novel: its record with the queued edits applied. */
+    private class KnownNovel(record: SyncRecord.Novel?) {
+        var inLibrary = record?.inLibrary ?: false
+        val revision = record?.membershipRevision ?: 0
+        var category = record?.categoryId
+        var rating = record?.rating
+        var overrides = record?.overrides ?: NovelOverrides()
+        val sourceName = record?.snapshot?.sourceName
+
+        /** The fields a queued edit sets. */
+        val waiting = HashSet<String>()
+
+        /** The fields of edits the service refused, dropped now: the row is asked about them again. */
+        val refused = HashSet<String>()
+    }
+
+    private class KnownCategory(val name: String?, val order: Int?, val hidden: Boolean?)
+
+    /** [noted] are the chapter rows with a note of their own in this transaction. */
+    private inner class Pass(private val sql: SyncSql, private val sync: SyncTransaction, private val noted: Set<Long>) {
+        private val records = SyncRecords(sql)
+
+        // ---- What the app's rows say ----
+
+        private fun novelRow(where: String, vararg args: Any?): NovelRow? = sql.query(
+            "SELECT n.id, n.sourceId, n.url, n.favorite, n.title, n.author, n.thumbnailUrl, " +
+                "(SELECT c.id FROM categories c WHERE c.id = n.categoryId AND c.isDefault = 0), " +
+                "n.userRating, n.overrideTitle, n.overrideAuthor FROM novels n WHERE $where",
+            args.toList(),
+        ) {
+            NovelRow(
+                localId = it.long(0)!!, sourceId = it.long(1)!!, url = it.text(2)!!, inLibrary = it.long(3) != 0L,
+                title = it.text(4)!!, author = it.text(5), cover = it.text(6), category = it.long(7),
+                rating = it.long(8)?.takeIf { rating -> rating in 1..10 }?.toInt(),
+                overrides = NovelOverrides(it.text(9), it.text(10)),
+            )
+        }.firstOrNull()
+
+        private fun categoryRow(localId: Long): CategoryRow? = sql.query(
+            "SELECT id, name, `order`, isHidden FROM categories WHERE id = ? AND isDefault = 0", listOf(localId),
+        ) { CategoryRow(it.long(0)!!, it.text(1)!!, it.long(2)!!.coerceIn(0, MAX_ORDER).toInt(), it.long(3) != 0L) }.firstOrNull()
+
+        private fun chapterRow(row: SyncSqlRow) = ChapterRow(row.long(0)!!, row.text(1)!!, row.long(2) != 0L, row.long(3))
+
+        /** The row of the category with this sync id, if it has one here. */
+        private fun categoryRowOf(id: String?): Long? = if (id == null) null else sql.query(
+            "SELECT m.localId FROM sync_category_rows m JOIN categories c ON c.id = m.localId WHERE m.id = ?", listOf(id),
+        ) { it.long(0)!! }.firstOrNull()
+
+        private fun categoryIdOf(localId: Long): String? =
+            sql.query("SELECT id FROM sync_category_rows WHERE localId = ?", listOf(localId)) { it.text(0)!! }.firstOrNull()
+
+        /** The row of a novel in the library here, by its sync id. */
+        private fun libraryRow(novelId: String): Long? {
+            val rows = libraryRows ?: sql.query(
+                "SELECT id, sourceId, url FROM novels WHERE favorite = 1 AND sourceId != $LOCAL_SOURCE_ID",
+            ) { SyncIds.novelId(it.long(1)!!, it.text(2)!!) to it.long(0)!! }.toMap().also { libraryRows = it }
+            return rows[novelId]
+        }
+
+        // ---- What sync knows ----
+
+        /**
+         * The edits queued for a record: first those that wait for the service's
+         * answer, then those it refused. A refused edit has its answer. With
+         * [weighing], the row is being compared with sync, and what it says now
+         * takes the place of the refused edits: they leave the queue.
+         */
+        private suspend fun queued(ref: RecordRef, weighing: Boolean = false): Pair<List<SyncEdit>, List<SyncEdit>> {
+            val (refused, waiting) = sync.queuedFor(ref, 0).partition { it.rejection != null }
+            if (weighing && refused.isNotEmpty()) sync.dequeue(refused.map { it.position })
+            return waiting.map { it.edit } to refused.map { it.edit }
+        }
+
+        private suspend fun waiting(ref: RecordRef, weighing: Boolean = false): List<SyncEdit> = queued(ref, weighing).first
+
+        private suspend fun known(novelId: String, weighing: Boolean = false): KnownNovel {
+            val known = KnownNovel(records.novel(novelId))
+            val (waiting, refused) = queued(RecordRef(RecordKind.NOVEL, novelId), weighing)
+            if (weighing) {
+                for (edit in refused.filterIsInstance<SyncEdit.PutNovel>()) {
+                    if (edit.membership != null) known.refused += MEMBERSHIP
+                    if (edit.category != null) known.refused += IN_CATEGORY
+                    if (edit.rating != null) known.refused += RATING
+                    if (edit.overrides != null) known.refused += OVERRIDES
+                }
+            }
+            for (edit in waiting) {
+                if (edit !is SyncEdit.PutNovel) continue
+                edit.membership?.let { known.inLibrary = it.inLibrary; known.waiting += MEMBERSHIP }
+                edit.category?.let { known.category = (it as? Choice.Set)?.value; known.waiting += IN_CATEGORY }
+                edit.rating?.let { known.rating = (it as? Choice.Set)?.value; known.waiting += RATING }
+                edit.overrides?.let { known.overrides = it; known.waiting += OVERRIDES }
+            }
+            return known
+        }
+
+        /** Null when neither the service nor the queue has the category, or the queue deletes it. */
+        private suspend fun knownCategory(id: String): KnownCategory? {
+            var known = records.category(id)?.let { KnownCategory(it.name, it.order, it.hidden) }
+            for (edit in waiting(RecordRef(RecordKind.CATEGORY, id), weighing = true)) {
+                known = when (edit) {
+                    is SyncEdit.PutCategory ->
+                        KnownCategory(edit.name ?: known?.name, edit.order ?: known?.order, edit.hidden ?: known?.hidden)
+                    is SyncEdit.DeleteCategory -> null
+                    else -> known
+                }
+            }
+            return known
+        }
+
+        // ---- From the app to sync ----
+
+        suspend fun novelChanged(localId: Long, fields: Set<String>, at: Long) {
+            // A row that is gone has said so in a note of its own.
+            val row = novelRow("n.id = ?", localId) ?: return
+            if (row.sourceId == LOCAL_SOURCE_ID) return
+            val id = SyncIds.novelId(row.sourceId, row.url)
+            val known = known(id, weighing = true)
+            val nothing = SyncEdit.PutNovel(id, row.sourceId, row.url)
+            // What the user changed here, and what the service refused: both are asked about.
+            val asked = fields + known.refused
+            if (!row.inLibrary) {
+                if (MEMBERSHIP in asked && known.inLibrary) {
+                    sync.queue(nothing.copy(membership = Membership(false, known.revision)), at)
+                }
+                return
+            }
+            val entering = MEMBERSHIP in fields || ENTERED in fields
+            // The user set it here: it changed, or the novel comes in with a value of its own.
+            fun mine(field: String, unset: Boolean) = field in asked || (entering && !unset)
+            var edit = nothing
+            // In the library here and not on the service: said with whatever else there is to say.
+            if (!known.inLibrary) {
+                edit = edit.copy(
+                    membership = Membership(true, known.revision),
+                    snapshot = NovelSnapshot(row.title, row.author, row.cover, known.sourceName),
+                )
+            }
+            val category = categoryRowOf(known.category)
+            if (row.category != category) {
+                if (mine(IN_CATEGORY, row.category == null)) {
+                    edit = edit.copy(category = row.category?.let { Choice.Set(categoryId(it, at)) } ?: Choice.Clear)
+                } else if (entering) {
+                    sql.execute("UPDATE novels SET categoryId = ? WHERE id = ?", listOf(category, localId))
+                }
+            }
+            if (row.rating != known.rating) {
+                if (mine(RATING, row.rating == null)) {
+                    edit = edit.copy(rating = row.rating?.let { Choice.Set(it) } ?: Choice.Clear)
+                } else if (entering) {
+                    sql.execute("UPDATE novels SET userRating = ? WHERE id = ?", listOf(known.rating?.toLong(), localId))
+                }
+            }
+            if (row.overrides != known.overrides) {
+                if (mine(OVERRIDES, row.overrides == NovelOverrides())) {
+                    edit = edit.copy(overrides = row.overrides)
+                } else if (entering) {
+                    sql.execute(
+                        "UPDATE novels SET overrideTitle = ?, overrideAuthor = ? WHERE id = ?",
+                        listOf(known.overrides.title, known.overrides.author, localId),
+                    )
+                }
+            }
+            if (edit != nothing) sync.queue(edit, at)
+            if (!entering) return
+            val chapters = sql.query(
+                "SELECT id, url, read, firstReadAt FROM chapters WHERE novelId = ? ORDER BY id", listOf(localId), ::chapterRow,
+            )
+            // A chapter with its own note has its turn, at the time of its own change.
+            for (chapter in chapters) if (chapter.localId !in noted) chapterChanged(id, chapter, changed = false, at)
+        }
+
+        /** A novel in the library lost its row, or its row now names another novel. */
+        suspend fun novelLeft(sourceId: Long, url: String, at: Long) {
+            if (novelRow("n.sourceId = ? AND n.url = ?", sourceId, url)?.inLibrary == true) return
+            val id = SyncIds.novelId(sourceId, url)
+            val known = known(id, weighing = true)
+            if (known.inLibrary) sync.queue(SyncEdit.PutNovel(id, sourceId, url, Membership(false, known.revision)), at)
+        }
+
+        suspend fun categoryChanged(localId: Long, at: Long) {
+            val row = categoryRow(localId)
+            val id = categoryIdOf(localId)
+            if (row == null) {
+                // Deleted, or made the default category.
+                id ?: return
+                sql.execute("DELETE FROM sync_category_rows WHERE localId = ?", listOf(localId))
+                if (knownCategory(id) != null) sync.queue(SyncEdit.DeleteCategory(id), at)
+                return
+            }
+            if (id == null) {
+                create(row, at)
+                return
+            }
+            val known = knownCategory(id)
+            val nothing = SyncEdit.PutCategory(id)
+            val edit = nothing.copy(
+                name = row.name.takeIf { it != known?.name },
+                order = row.order.takeIf { it != known?.order },
+                hidden = row.hidden.takeIf { it != known?.hidden },
+            )
+            if (edit != nothing) sync.queue(edit, at)
+        }
+
+        /** The sync id of a category row. A category sync has not heard of is queued first. */
+        private suspend fun categoryId(localId: Long, at: Long): String =
+            categoryIdOf(localId) ?: create(checkNotNull(categoryRow(localId)), at)
+
+        private suspend fun create(row: CategoryRow, at: Long): String {
+            val id = SyncIds.newCategoryId(random)
+            sql.execute("INSERT INTO sync_category_rows (localId, id) VALUES (?, ?)", listOf(row.localId, id))
+            sync.queue(SyncEdit.PutCategory(id, row.name, row.order, row.hidden), at)
+            return id
+        }
+
+        suspend fun chapterChanged(localId: Long, changed: Boolean, at: Long) {
+            val found = sql.query(
+                "SELECT c.id, c.url, c.read, c.firstReadAt, n.sourceId, n.url FROM chapters c JOIN novels n ON n.id = c.novelId " +
+                    "WHERE c.id = ? AND n.favorite = 1 AND n.sourceId != $LOCAL_SOURCE_ID",
+                listOf(localId),
+            ) { chapterRow(it) to SyncIds.novelId(it.long(4)!!, it.text(5)!!) }.firstOrNull() ?: return
+            chapterChanged(found.second, found.first, changed, at)
+        }
+
+        /**
+         * [changed] is false for a chapter that only came into sync, with its novel or
+         * as a new row: one nobody has read here takes what sync knows.
+         */
+        private suspend fun chapterChanged(novelId: String, row: ChapterRow, changed: Boolean, at: Long) {
+            val id = SyncIds.chapterId(novelId, row.url)
+            val record = records.chapterState(id)
+            var read = record?.read ?: false
+            var firstReadAt = record?.firstReadAt
+            for (edit in waiting(RecordRef(RecordKind.CHAPTER_STATE, id), weighing = true)) {
+                if (edit !is SyncEdit.PutChapterState) continue
+                edit.read?.let { read = it.read }
+                firstReadAt = earliest(firstReadAt, edit.firstReadAt)
+            }
+            if (!changed && !row.read && row.firstReadAt == null) {
+                if (read || firstReadAt != null) {
+                    sql.execute(
+                        "UPDATE chapters SET read = ?, firstReadAt = ? WHERE id = ?",
+                        listOf(if (read) 1L else 0L, firstReadAt, row.localId),
+                    )
+                }
+                return
+            }
+            val known = firstReadAt
+            val edit = SyncEdit.PutChapterState(
+                id, novelId, row.url,
+                read = ReadIntent(row.read, if (changed) ReadCause.EXPLICIT else ReadCause.BULK).takeIf { row.read != read },
+                // The service keeps the earliest first read, and refuses one before the app existed.
+                firstReadAt = row.firstReadAt?.takeIf { it >= EARLIEST_FIRST_READ && (known == null || it < known) },
+            )
+            if (edit.read != null || edit.firstReadAt != null) sync.queue(edit, at)
+        }
+
+        // ---- From sync to the app ----
+
+        suspend fun show(record: SyncRecord.Novel) {
+            if (record.sourceId == LOCAL_SOURCE_ID) return
+            val waiting = known(record.novelId).waiting
+            val category = categoryRowOf(record.categoryId)
+            val overrides = record.overrides ?: NovelOverrides()
+            val row = novelRow("n.sourceId = ? AND n.url = ?", record.sourceId, record.novelUrl)
+            if (row == null) {
+                if (!record.inLibrary || MEMBERSHIP in waiting) return
+                sql.execute(
+                    "INSERT INTO novels (sourceId, url, title, thumbnailUrl, author, genres, status, favorite, lastUpdated, " +
+                        "chapterSortOrder, categoryId, lastReadAt, lastAccessedAt, userRating, readerTextAlign, " +
+                        "notifyOnNewChapters, notifyOnNewLockedChapters, autoDownloadNewChapters, overrideTitle, overrideAuthor) " +
+                        "VALUES (?, ?, ?, ?, ?, '', 0, 1, 0, 0, ?, 0, 0, ?, 0, 0, 0, 0, ?, ?)",
+                    listOf(
+                        record.sourceId, record.novelUrl, record.snapshot?.title ?: record.novelUrl, record.snapshot?.coverUrl,
+                        record.snapshot?.author, category, record.rating?.toLong(), overrides.title, overrides.author,
+                    ),
+                )
+                libraryRows = null
+                return
+            }
+            if (MEMBERSHIP !in waiting && row.inLibrary != record.inLibrary) {
+                sql.execute("UPDATE novels SET favorite = ? WHERE id = ?", listOf(if (record.inLibrary) 1L else 0L, row.localId))
+                libraryRows = null
+                // What the row holds of its own is weighed against sync in the next transaction.
+                if (record.inLibrary) {
+                    sql.execute("$NOTE VALUES ('$NOVEL', ?, '$ENTERED', $NOW, NULL, NULL)", listOf(row.localId))
+                    entering += row.localId
+                }
+                return
+            }
+            if (!row.inLibrary || row.localId in entering) return
+            if (IN_CATEGORY !in waiting && row.category != category) {
+                sql.execute("UPDATE novels SET categoryId = ? WHERE id = ?", listOf(category, row.localId))
+            }
+            if (RATING !in waiting && row.rating != record.rating) {
+                sql.execute("UPDATE novels SET userRating = ? WHERE id = ?", listOf(record.rating?.toLong(), row.localId))
+            }
+            if (OVERRIDES !in waiting && row.overrides != overrides) {
+                sql.execute(
+                    "UPDATE novels SET overrideTitle = ?, overrideAuthor = ? WHERE id = ?",
+                    listOf(overrides.title, overrides.author, row.localId),
+                )
+            }
+        }
+
+        suspend fun show(record: SyncRecord.Category) {
+            val queued = waiting(record.ref)
+            // Deleted here: the service has not heard yet.
+            if (queued.any { it is SyncEdit.DeleteCategory }) return
+            val row = categoryRowOf(record.categoryId)?.let(::categoryRow)
+            if (row == null) {
+                sql.execute(
+                    "INSERT INTO categories (name, `order`, isDefault, isHidden) VALUES (?, ?, 0, ?)",
+                    listOf(record.name, record.order.toLong(), if (record.hidden) 1L else 0L),
+                )
+                val localId = sql.query("SELECT last_insert_rowid()") { it.long(0)!! }.single()
+                sql.execute("INSERT OR REPLACE INTO sync_category_rows (localId, id) VALUES (?, ?)", listOf(localId, record.categoryId))
+                // Its novels may have been stored before it, with no category to show.
+                for (novel in records.novelsIn(record.categoryId)) show(novel)
+                return
+            }
+            val waiting = queued.filterIsInstance<SyncEdit.PutCategory>()
+            val name = if (waiting.any { it.name != null }) row.name else record.name
+            val order = if (waiting.any { it.order != null }) row.order else record.order
+            val hidden = if (waiting.any { it.hidden != null }) row.hidden else record.hidden
+            if (name != row.name || order != row.order || hidden != row.hidden) {
+                sql.execute(
+                    "UPDATE categories SET name = ?, `order` = ?, isHidden = ? WHERE id = ?",
+                    listOf(name, order.toLong(), if (hidden) 1L else 0L, row.localId),
+                )
+            }
+        }
+
+        fun remove(record: SyncRecord.Category) {
+            val row = sql.query("SELECT localId FROM sync_category_rows WHERE id = ?", listOf(record.categoryId)) { it.long(0)!! }
+                .firstOrNull() ?: return
+            // What the app does when the user deletes a category.
+            sql.execute("UPDATE novels SET categoryId = NULL WHERE categoryId = ?", listOf(row))
+            sql.execute("DELETE FROM categories WHERE id = ? AND isDefault = 0", listOf(row))
+            sql.execute("DELETE FROM sync_category_rows WHERE localId = ?", listOf(row))
+        }
+
+        suspend fun show(record: SyncRecord.ChapterState) {
+            // Outside the library a novel's chapters are not sync's to write. They are weighed when it enters.
+            val novelRow = libraryRow(record.novelId)?.takeIf { it !in entering } ?: return
+            val rows = chapterRows.getOrPut(novelRow) {
+                sql.query("SELECT url, id FROM chapters WHERE novelId = ?", listOf(novelRow)) { it.text(0)!! to it.long(1)!! }
+                    .groupBy({ it.first }, { it.second })
+            }[record.chapterUrl] ?: return
+            val waiting = waiting(record.ref).filterIsInstance<SyncEdit.PutChapterState>()
+            for (localId in rows) {
+                val row = sql.query("SELECT id, url, read, firstReadAt FROM chapters WHERE id = ?", listOf(localId), ::chapterRow)
+                    .firstOrNull() ?: continue
+                val read = if (waiting.any { it.read != null }) row.read else record.read
+                // As the service has it, also when that is later or not at all: a restore can clear a first read.
+                val firstReadAt = if (waiting.any { it.firstReadAt != null }) row.firstReadAt else record.firstReadAt
+                if (read != row.read || firstReadAt != row.firstReadAt) {
+                    sql.execute(
+                        "UPDATE chapters SET read = ?, firstReadAt = ? WHERE id = ?",
+                        listOf(if (read) 1L else 0L, firstReadAt, localId),
+                    )
+                }
+            }
+        }
+    }
+
+    internal companion object {
+        const val PREFIX = "sync_capture_"
+
+        private const val NOVEL = "novel"
+        private const val CATEGORY = "category"
+        private const val CHAPTER = "chapter"
+
+        // What a note says of a novel's row.
+        private const val MEMBERSHIP = "membership"
+        private const val IN_CATEGORY = "category"
+        private const val RATING = "rating"
+        private const val OVERRIDES = "overrides"
+
+        /** The novel is in the library and sync has not weighed its row yet. */
+        private const val ENTERED = "entered"
+
+        /** A novel in the library is gone from this row: the note names it. */
+        private const val LEFT = "left"
+
+        // Of a category's row: made, changed or deleted.
+        private const val CHANGED = "changed"
+
+        // Of a chapter's row: its read state changed, or it is a row sync has not seen.
+        private const val READ = "read"
+        private const val NEW = "new"
+
+        /** The highest order the service takes for a category. */
+        private const val MAX_ORDER = 10_000L
+
+        /** Epoch milliseconds, in SQL that SQLite 3.18 runs. */
+        private const val NOW = "CAST((julianday('now') - 2440587.5) * 86400000.0 + 0.5 AS INTEGER)"
+
+        private const val NOTE = "INSERT INTO sync_changes (kind, localId, field, at, sourceId, url)"
+
+        private fun note(kind: String, row: String, field: String, identity: String = "NULL, NULL", where: String = "") =
+            "$NOTE SELECT '$kind', $row, '$field', $NOW, $identity$where;"
+
+        private const val SYNCED = "sourceId != $LOCAL_SOURCE_ID"
+        private const val OF_LIBRARY_NOVEL =
+            "EXISTS (SELECT 1 FROM novels WHERE id = NEW.novelId AND favorite = 1 AND $SYNCED)"
+
+        /**
+         * Each trigger appends a note and does nothing else. A trigger fires on a
+         * statement that names its column even when the value stays, so each one
+         * checks that something changed.
+         */
+        val TRIGGERS: Map<String, String> = mapOf(
+            "novel_added" to "AFTER INSERT ON novels WHEN NEW.favorite = 1 AND NEW.$SYNCED " +
+                "BEGIN ${note(NOVEL, "NEW.id", MEMBERSHIP)} END",
+            "novel_membership" to "AFTER UPDATE OF favorite ON novels WHEN OLD.favorite != NEW.favorite AND NEW.$SYNCED " +
+                "BEGIN ${note(NOVEL, "NEW.id", MEMBERSHIP)} END",
+            "novel_category" to "AFTER UPDATE OF categoryId ON novels " +
+                "WHEN OLD.categoryId IS NOT NEW.categoryId AND NEW.favorite = 1 AND NEW.$SYNCED " +
+                "BEGIN ${note(NOVEL, "NEW.id", IN_CATEGORY)} END",
+            "novel_rating" to "AFTER UPDATE OF userRating ON novels " +
+                "WHEN OLD.userRating IS NOT NEW.userRating AND NEW.favorite = 1 AND NEW.$SYNCED " +
+                "BEGIN ${note(NOVEL, "NEW.id", RATING)} END",
+            "novel_overrides" to "AFTER UPDATE OF overrideTitle, overrideAuthor ON novels " +
+                "WHEN (OLD.overrideTitle IS NOT NEW.overrideTitle OR OLD.overrideAuthor IS NOT NEW.overrideAuthor) " +
+                "AND NEW.favorite = 1 AND NEW.$SYNCED " +
+                "BEGIN ${note(NOVEL, "NEW.id", OVERRIDES)} END",
+            // The row names another novel now: the one it was leaves, the one it is enters.
+            "novel_moved" to "AFTER UPDATE OF sourceId, url ON novels WHEN OLD.sourceId != NEW.sourceId OR OLD.url != NEW.url BEGIN " +
+                note(NOVEL, "OLD.id", LEFT, "OLD.sourceId, OLD.url", " WHERE OLD.favorite = 1 AND OLD.$SYNCED") + " " +
+                note(NOVEL, "NEW.id", MEMBERSHIP, where = " WHERE NEW.favorite = 1 AND NEW.$SYNCED") + " END",
+            "novel_removed" to "AFTER DELETE ON novels WHEN OLD.favorite = 1 AND OLD.$SYNCED " +
+                "BEGIN ${note(NOVEL, "OLD.id", LEFT, "OLD.sourceId, OLD.url")} END",
+            "category_added" to "AFTER INSERT ON categories WHEN NEW.isDefault = 0 " +
+                "BEGIN ${note(CATEGORY, "NEW.id", CHANGED)} END",
+            "category_changed" to "AFTER UPDATE OF name, `order`, isHidden, isDefault ON categories " +
+                "WHEN (OLD.isDefault = 0 OR NEW.isDefault = 0) AND (OLD.name != NEW.name OR OLD.`order` != NEW.`order` " +
+                "OR OLD.isHidden != NEW.isHidden OR OLD.isDefault != NEW.isDefault) " +
+                "BEGIN ${note(CATEGORY, "NEW.id", CHANGED)} END",
+            "category_removed" to "AFTER DELETE ON categories WHEN OLD.isDefault = 0 " +
+                "BEGIN ${note(CATEGORY, "OLD.id", CHANGED)} END",
+            "chapter_added" to "AFTER INSERT ON chapters WHEN $OF_LIBRARY_NOVEL " +
+                "BEGIN ${note(CHAPTER, "NEW.id", NEW)} END",
+            "chapter_read" to "AFTER UPDATE OF read, firstReadAt ON chapters " +
+                "WHEN (OLD.read != NEW.read OR OLD.firstReadAt IS NOT NEW.firstReadAt) AND $OF_LIBRARY_NOVEL " +
+                "BEGIN ${note(CHAPTER, "NEW.id", READ)} END",
+            // Under another URL or novel it is another chapter to sync.
+            "chapter_moved" to "AFTER UPDATE OF url, novelId ON chapters " +
+                "WHEN (OLD.url != NEW.url OR OLD.novelId != NEW.novelId) AND $OF_LIBRARY_NOVEL " +
+                "BEGIN ${note(CHAPTER, "NEW.id", NEW)} END",
+        ).mapKeys { PREFIX + it.key }
+
+        private fun earliest(a: Long?, b: Long?): Long? = if (a == null || (b != null && b < a)) b else a
+    }
+}

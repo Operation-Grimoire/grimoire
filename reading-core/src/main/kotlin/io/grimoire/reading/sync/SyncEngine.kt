@@ -283,6 +283,9 @@ class SyncEngine(
                 is EditResult.Accepted -> {
                     floor = Hlc.newest(floor, result.record.hlc)
                     accepted = Hlc.newest(accepted, entry.hlc)
+                    // The edit leaves the queue before its record is stored: whatever
+                    // keeps the app's tables in step must not read it as still waiting.
+                    dequeue(listOf(entry.position))
                     keep(result.record, current.generation)
                     membershipTaken(entry, result.record)
                     done += entry.position
@@ -296,7 +299,6 @@ class SyncEngine(
                     }
             }
         }
-        dequeue(done)
         var next = current.copy(
             floor = floor, accepted = accepted,
             serverTime = response.serverTime, wallAtServerTime = wallClock(),
@@ -372,11 +374,7 @@ class SyncEngine(
             }
             // With no bound at all, the device had never heard from the service: now is the best it can say.
             val stamp = (Hlc.newest(previous, entry.notBefore) ?: Hlc(serverTime, 0, "")).after(state.deviceId)
-            val edit = entry.edit
-            val dated = if (edit is SyncEdit.PutChapterState && edit.firstReadAt != null && edit.firstReadAt > stamp.wallMillis) {
-                edit.copy(firstReadAt = stamp.wallMillis)
-            } else edit
-            replace(entry.copy(edit = dated, hlc = stamp, batch = null))
+            replace(entry.copy(edit = entry.edit.notAfter(stamp), hlc = stamp, batch = null))
             previous = stamp
             last = stamp
         }

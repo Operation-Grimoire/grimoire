@@ -118,10 +118,19 @@ interface SyncTransaction {
  * Stamps [edit] and queues it. Call it in the transaction that makes the local
  * change, so the change and its queued edit are saved together. Returns null, and
  * queues nothing, when sync is not set up on this device.
+ *
+ * [wallNow] is the device's wall clock when the change was made. A first read
+ * dated after the stamp is brought down to it: the device's clock ran ahead.
  */
 suspend fun SyncTransaction.queue(edit: SyncEdit, wallNow: Long): QueuedEdit? {
     val state = state() ?: return null
     val stamp = Hlc.stamp(state.time(wallNow), state.deviceId, state.floor, state.lastQueued)
     saveState(state.copy(lastQueued = stamp))
-    return enqueue(edit, stamp, Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor))
+    return enqueue(edit.notAfter(stamp), stamp, Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor))
 }
+
+/** The service refuses a first read dated after the edit's own stamp. */
+internal fun SyncEdit.notAfter(stamp: Hlc): SyncEdit =
+    if (this is SyncEdit.PutChapterState && firstReadAt != null && firstReadAt > stamp.wallMillis) {
+        copy(firstReadAt = stamp.wallMillis)
+    } else this

@@ -1,0 +1,1270 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.Choice
+import io.grimoire.reading.sync.EditResult
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.Membership
+import io.grimoire.reading.sync.NovelOverrides
+import io.grimoire.reading.sync.NovelSnapshot
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.QueuedEdit
+import io.grimoire.reading.sync.ReadCause
+import io.grimoire.reading.sync.ReadIntent
+import io.grimoire.reading.sync.RecordKind
+import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncEngine
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncReport
+import io.grimoire.reading.sync.SyncState
+import io.grimoire.reading.sync.SyncTransaction
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.util.Random
+
+/**
+ * [LibraryMirror] on the app's own tables, written the way Room writes them: what
+ * it queues for a change in the library, and what it writes for a record.
+ */
+class LibraryMirrorTest {
+    private var seq = 0L
+    private var seed = 0L
+
+    /** Stands in for the service where a test needs its answer: the last writer of each field wins. */
+    private val service = HashMap<RecordRef, SyncRecord>()
+
+    private fun answer(entry: QueuedEdit): SyncRecord = answer(entry.edit, entry.hlc)
+
+    private fun answer(edit: SyncEdit, hlc: Hlc): SyncRecord {
+        val record = when (edit) {
+            is SyncEdit.PutNovel -> {
+                val old = service[edit.target] as? SyncRecord.Novel
+                    ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = hlc)
+                val moved = edit.membership != null && edit.membership!!.inLibrary != old.inLibrary
+                old.copy(
+                    inLibrary = edit.membership?.inLibrary ?: old.inLibrary,
+                    membershipRevision = old.membershipRevision + if (moved) 1 else 0,
+                    snapshot = edit.snapshot ?: old.snapshot, overrides = edit.overrides ?: old.overrides,
+                    categoryId = edit.category?.let { (it as? Choice.Set)?.value } ?: old.categoryId.takeIf { edit.category == null },
+                    rating = edit.rating?.let { (it as? Choice.Set)?.value } ?: old.rating.takeIf { edit.rating == null },
+                    seq = ++seq, hlc = hlc,
+                )
+            }
+            is SyncEdit.PutCategory -> {
+                // A delete is final: the answer to a later edit is the deletion.
+                (service[edit.target] as? SyncRecord.Deleted)?.let { return it }
+                val old = service[edit.target] as? SyncRecord.Category
+                SyncRecord.Category(
+                    edit.categoryId, edit.name ?: old!!.name, edit.order ?: old?.order ?: 0, edit.hidden ?: old?.hidden ?: false,
+                    ++seq, hlc,
+                )
+            }
+            is SyncEdit.DeleteCategory -> SyncRecord.Deleted(edit.target, ++seq, hlc)
+            is SyncEdit.PutChapterState -> {
+                val old = service[edit.target] as? SyncRecord.ChapterState
+                SyncRecord.ChapterState(
+                    edit.chapterId, edit.novelId, edit.chapterUrl, edit.read?.read ?: old?.read ?: false,
+                    listOfNotNull(old?.firstReadAt, edit.firstReadAt).minOrNull(), seq = ++seq, hlc = hlc,
+                )
+            }
+        }
+        service[record.ref] = record
+        return record
+    }
+
+    /** The same stand-in, as the engine reaches the service. */
+    private val remote = object : SyncRemote {
+        override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+
+        override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+            edits.forEach { answer(it.edit, it.hlc) }
+            val results = edits.map { EditResult.Accepted(EditResult.Outcome.APPLIED, service.getValue(it.edit.target)) }
+            return PushResponse(results, System.currentTimeMillis())
+        }
+
+        override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+            val after = cursor?.toLong() ?: 0
+            val changes = service.values.filter { it.seq > after }.sortedBy { it.seq }
+            return PullResponse(changes, (changes.lastOrNull()?.seq ?: after).toString(), true, System.currentTimeMillis())
+        }
+    }
+
+    private inner class Device(install: Boolean = true, state: Boolean = true) {
+        val database = LibraryDatabase().also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
+        val mirror = LibraryMirror(Random(++seed))
+        val store = SqlSyncStore(database, mirror)
+        val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote, random = Random(++seed))
+
+        init {
+            if (install) install()
+            if (state) runBlocking { store.transaction { saveState(SyncState("owner", DEVICE)) } }
+        }
+
+        fun install() = runBlocking { database.transaction { mirror.install(it) } }
+        fun uninstall() = runBlocking { database.transaction { mirror.uninstall(it) } }
+
+        fun exec(sql: String, vararg args: Any?) = database.sql.execute(sql, args.toList())
+        fun long(sql: String, vararg args: Any?): Long? = database.sql.query(sql, args.toList()) { it.long(0) }.firstOrNull()
+        fun text(sql: String, vararg args: Any?): String? = database.sql.query(sql, args.toList()) { it.text(0) }.firstOrNull()
+
+        /** Room's `@Upsert`: an insert of every column, or an update of every column. */
+        private fun save(table: String, id: Long, columns: List<String>, values: List<Any?>): Long {
+            if (id != 0L && long("SELECT 1 FROM `$table` WHERE id = ?", id) != null) {
+                exec("UPDATE OR ABORT `$table` SET ${columns.joinToString { "`$it` = ?" }} WHERE `id` = ?", *values.toTypedArray(), id)
+                return id
+            }
+            val named = if (id == 0L) columns else listOf("id") + columns
+            val given = if (id == 0L) values else listOf<Any?>(id) + values
+            exec(
+                "INSERT OR ABORT INTO `$table` (${named.joinToString { "`$it`" }}) VALUES (${named.joinToString { "?" }})",
+                *given.toTypedArray(),
+            )
+            return long("SELECT last_insert_rowid()")!!
+        }
+
+        fun save(novel: NovelEntity): Long = save(
+            "novels", novel.id, NOVEL_COLUMNS,
+            listOf(
+                novel.sourceId, novel.url, novel.title, novel.thumbnailUrl, novel.author, novel.description, novel.genres,
+                novel.status.toLong(), novel.favorite.flag(), novel.lastUpdated, novel.chapterSortOrder.toLong(), novel.categoryId,
+                novel.lastReadAt, novel.lastAccessedAt, novel.rating?.toDouble(), novel.ratingCount?.toLong(),
+                novel.userRating?.toLong(), novel.language, novel.readerTextAlign.toLong(), novel.notifyOnNewChapters.flag(),
+                novel.notifyOnNewLockedChapters.flag(), novel.autoDownloadNewChapters.flag(), novel.customCoverPath,
+                novel.customCoverUrl, novel.overrideTitle, novel.overrideAuthor, novel.overrideDescription,
+                novel.overrideStatus?.toLong(), novel.overrideGenres,
+            ),
+        )
+
+        fun save(chapter: ChapterEntity): Long = save(
+            "chapters", chapter.id, CHAPTER_COLUMNS,
+            listOf(
+                chapter.novelId, chapter.url, chapter.name, chapter.uploadDate, chapter.chapterNumber.toDouble(), chapter.translator,
+                chapter.read.flag(), chapter.readProgress.toDouble(), chapter.readAnchorItemIndex.toLong(),
+                chapter.readAnchorItemOffset.toLong(), chapter.downloadStatus.toLong(), chapter.queueOrder, chapter.firstReadAt,
+                chapter.wordCount.toLong(), chapter.locked.flag(),
+            ),
+        )
+
+        fun save(category: CategoryEntity): Long = save(
+            "categories", category.id, listOf("name", "order", "isDefault", "isHidden"),
+            listOf(category.name, category.order.toLong(), category.isDefault.flag(), category.isHidden.flag()),
+        )
+
+        /** `id|favorite|categoryId|userRating|overrideTitle|overrideAuthor` of each novel. */
+        fun novels(): List<String> = database.sql.query(
+            "SELECT id, favorite, categoryId, userRating, overrideTitle, overrideAuthor FROM novels ORDER BY id",
+        ) { row -> "${row.long(0)}|${row.long(1)}|${row.long(2)}|${row.long(3)}|${row.text(4)}|${row.text(5)}" }
+
+        /** `id|read|firstReadAt` of each chapter. */
+        fun chapters(): List<String> =
+            database.sql.query("SELECT id, read, firstReadAt FROM chapters ORDER BY id") { "${it.long(0)}|${it.long(1)}|${it.long(2)}" }
+
+        /** `id|name|order|isHidden` of each category but the default one. */
+        fun categories(): List<String> = database.sql.query(
+            "SELECT id, name, `order`, isHidden FROM categories WHERE isDefault = 0 ORDER BY id",
+        ) { "${it.long(0)}|${it.text(1)}|${it.long(2)}|${it.long(3)}" }
+
+        /** The synced part of the library, with nothing in it that differs between devices. */
+        fun library(): List<String> = database.sql.query(
+            "SELECT n.url, (SELECT c.name FROM categories c WHERE c.id = n.categoryId AND c.isDefault = 0), n.userRating, " +
+                "n.overrideTitle, n.overrideAuthor, n.title FROM novels n WHERE n.favorite = 1 ORDER BY n.url",
+        ) { "novel ${it.text(0)}|${it.text(1)}|${it.long(2)}|${it.text(3)}|${it.text(4)}|${it.text(5)}" } + database.sql.query(
+            "SELECT name, `order`, isHidden FROM categories WHERE isDefault = 0 ORDER BY name",
+        ) { "category ${it.text(0)}|${it.long(1)}|${it.long(2)}" } + database.sql.query(
+            "SELECT n.url, c.url, c.read, c.firstReadAt FROM chapters c JOIN novels n ON n.id = c.novelId " +
+                "WHERE n.favorite = 1 ORDER BY n.url, c.url",
+        ) { "chapter ${it.text(0)}${it.text(1)}|${it.long(2)}|${it.long(3)}" }
+
+        fun notes(): List<String> = database.sql.query("SELECT kind, localId, field FROM sync_changes ORDER BY id") {
+            "${it.text(0)} ${it.long(1)} ${it.text(2)}"
+        }
+
+        fun categoryId(row: Long): String? = text("SELECT id FROM sync_category_rows WHERE localId = ?", row)
+
+        fun <T> sync(block: suspend SyncTransaction.() -> T): T = runBlocking { store.transaction(block) }
+
+        /** The queue, after a transaction has collected what changed. */
+        fun queue(): List<QueuedEdit> = sync { queued(0, 10_000) }
+        fun edits(): List<SyncEdit> = queue().map { it.edit }
+
+        /** Collects, and settles what is queued the way the engine does when the service answers. */
+        fun sent(): List<SyncEdit> = sync {
+            val all = queued(0, 10_000)
+            for (entry in all) {
+                dequeue(listOf(entry.position))
+                when (val record = answer(entry)) {
+                    is SyncRecord.Deleted -> remove(record.ref)
+                    else -> put(record, 1)
+                }
+            }
+            all
+        }.map { it.edit }
+
+        /** Records another device changed arrive from the service. */
+        fun pull(vararg records: SyncRecord) = sync {
+            for (record in records) {
+                service[record.ref] = record
+                put(record, 1)
+            }
+        }
+
+        /** Nothing waits to be collected or sent, and collecting again changes nothing. */
+        fun assertQuiet() {
+            assertEquals(emptyList<SyncEdit>(), edits())
+            assertEquals(emptyList<String>(), notes())
+        }
+    }
+
+    private fun Boolean.flag(): Long = if (this) 1 else 0
+
+    private fun novel(n: Int, favorite: Boolean = true, sourceId: Long = SOURCE) = NovelEntity(
+        sourceId = sourceId, url = "/n/$n", title = "Novel $n", author = "Author $n", thumbnailUrl = "https://covers.test/$n",
+        favorite = favorite,
+    )
+
+    private fun chapter(novel: Long, c: Int, read: Boolean = false, firstReadAt: Long? = null) =
+        ChapterEntity(novelId = novel, url = "/c/$c", name = "Chapter $c", read = read, firstReadAt = firstReadAt)
+
+    private fun novelId(n: Int) = SyncIds.novelId(SOURCE, "/n/$n")
+    private fun chapterId(n: Int, c: Int) = SyncIds.chapterId(novelId(n), "/c/$c")
+    private fun put(n: Int) = SyncEdit.PutNovel(novelId(n), SOURCE, "/n/$n")
+    private fun snapshot(n: Int) = NovelSnapshot("Novel $n", "Author $n", "https://covers.test/$n")
+    private fun entered(n: Int, base: Long = 0) = put(n).copy(membership = Membership(true, base), snapshot = snapshot(n))
+    private fun state(n: Int, c: Int) = SyncEdit.PutChapterState(chapterId(n, c), novelId(n), "/c/$c")
+    private fun read(cause: ReadCause = ReadCause.EXPLICIT) = ReadIntent(true, cause)
+
+    private fun novelRecord(
+        n: Int, inLibrary: Boolean = true, revision: Long = 1, category: String? = null, rating: Int? = null,
+        overrides: NovelOverrides? = null,
+    ) = SyncRecord.Novel(novelId(n), SOURCE, "/n/$n", inLibrary, revision, snapshot(n), overrides, category, rating, ++seq, STAMP)
+
+    private fun chapterRecord(n: Int, c: Int, read: Boolean = true, firstReadAt: Long? = null) =
+        SyncRecord.ChapterState(chapterId(n, c), novelId(n), "/c/$c", read, firstReadAt, seq = ++seq, hlc = STAMP)
+
+    private fun categoryRecord(id: String, name: String, order: Int = 0, hidden: Boolean = false) =
+        SyncRecord.Category(id, name, order, hidden, ++seq, STAMP)
+
+    // ---- Setting up ----
+
+    @Test fun nothingIsNotedUntilSyncIsInstalledAndNothingAfterItIsTakenOut() {
+        val a = Device(install = false)
+        val schema = a.database.schema()
+        fun change() {
+            val novel = a.save(novel(1))
+            a.save(chapter(novel, 1, read = true))
+            a.save(CategoryEntity(name = "Fantasy"))
+            a.exec("DELETE FROM novels WHERE id = ?", novel)
+        }
+        change()
+        assertEquals(emptyList<String>(), a.notes())
+        assertEquals(emptyList<SyncEdit>(), a.edits())
+
+        a.install()
+        assertEquals(LibraryMirror.TRIGGERS.keys, (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet())
+        change()
+        assertTrue(a.notes().isNotEmpty())
+        a.edits()
+        assertTrue(a.categoryId(3) != null)
+        a.exec("UPDATE categories SET name = 'Renamed' WHERE id = 3")
+        assertEquals(listOf("category 3 changed"), a.notes())
+
+        a.uninstall()
+        assertEquals(schema, a.database.schema())
+        assertEquals(emptyList<String>(), a.notes())
+        assertNull(a.categoryId(3))
+        change()
+        assertEquals(emptyList<String>(), a.notes())
+    }
+
+    @Test fun theLibraryAsItIsGoesOutWithTheFirstSync() {
+        val a = Device(install = false)
+        val fantasy = a.save(CategoryEntity(name = "Fantasy", order = 2))
+        val later = a.save(CategoryEntity(name = "Later", order = 20_000, isHidden = true))
+        val one = a.save(novel(1).copy(categoryId = fantasy, userRating = 8, overrideTitle = "Mine", lastReadAt = 5))
+        val two = a.save(novel(2).copy(categoryId = 1, userRating = 0))
+        val browsed = a.save(novel(3, favorite = false).copy(userRating = 9))
+        val book = a.save(novel(4, sourceId = LOCAL_SOURCE_ID))
+        a.save(chapter(one, 1, read = true, firstReadAt = T))
+        a.save(chapter(one, 2))
+        a.save(chapter(one, 3, firstReadAt = T + 1))
+        a.save(chapter(two, 1, read = true, firstReadAt = EARLY))
+        a.save(chapter(browsed, 1, read = true, firstReadAt = T))
+        a.save(chapter(book, 1, read = true, firstReadAt = T))
+
+        a.install()
+        assertEquals(listOf("category 2 changed", "category 3 changed", "novel 1 entered", "novel 2 entered"), a.notes())
+        val edits = a.edits()
+        val fantasyId = a.categoryId(fantasy)!!
+        val laterId = a.categoryId(later)!!
+        assertEquals(
+            listOf(
+                SyncEdit.PutCategory(fantasyId, "Fantasy", 2, false),
+                // The service takes an order up to 10000.
+                SyncEdit.PutCategory(laterId, "Later", 10_000, true),
+                entered(1).copy(overrides = NovelOverrides("Mine"), category = Choice.Set(fantasyId), rating = Choice.Set(8)),
+                state(1, 1).copy(read = read(ReadCause.BULK), firstReadAt = T),
+                // Read once and marked unread since: the first read still counts.
+                state(1, 3).copy(firstReadAt = T + 1),
+                // In the default category, and 0 is not a rating: neither is sent.
+                entered(2),
+                // A first read from before the app existed is not one the service takes.
+                state(2, 1).copy(read = read(ReadCause.BULK)),
+            ),
+            edits,
+        )
+        assertTrue(fantasyId.startsWith("cat_") && laterId.startsWith("cat_") && fantasyId != laterId)
+
+        // Installing again, as at every start, notes nothing more and leaves the schema alone.
+        val version = a.long("PRAGMA schema_version")
+        a.install()
+        assertEquals(version, a.long("PRAGMA schema_version"))
+        assertEquals(emptyList<String>(), a.notes())
+        assertEquals(edits, a.edits())
+    }
+
+    @Test fun installReplacesTheTriggersOfAnotherVersion() {
+        val a = Device()
+        val wanted = a.database.schema()
+        a.exec("DROP TRIGGER ${LibraryMirror.PREFIX}novel_rating")
+        a.exec("CREATE TRIGGER ${LibraryMirror.PREFIX}old AFTER DELETE ON repos BEGIN DELETE FROM sync_changes; END")
+        a.save(novel(1))
+        a.sent()
+
+        a.install()
+        assertEquals(wanted, a.database.schema())
+        // Only the first install sends the library.
+        a.assertQuiet()
+    }
+
+    @Test fun notesWaitUntilTheDeviceHasASyncState() {
+        val a = Device(state = false)
+        a.save(novel(1))
+        assertEquals(emptyList<SyncEdit>(), a.edits())
+        assertEquals(listOf("novel 1 membership"), a.notes())
+
+        a.sync { saveState(SyncState("owner", DEVICE)) }
+        assertEquals(listOf(entered(1)), a.edits())
+        assertEquals(emptyList<String>(), a.notes())
+    }
+
+    // ---- From the app to sync ----
+
+    @Test fun anEditCarriesTheTimeOfTheChangeNotOfTheSync() {
+        val a = Device()
+        val before = System.currentTimeMillis()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1))
+        val after = System.currentTimeMillis()
+        val noted = a.long("SELECT at FROM sync_changes")!!
+        assertTrue("$before <= $noted <= $after", noted in before..after)
+
+        a.exec("UPDATE sync_changes SET at = ?", T)
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 1", T + 500)
+        a.exec("UPDATE sync_changes SET at = ? WHERE kind = 'chapter' AND field = 'read'", T + 1_000)
+        assertEquals(
+            listOf(entered(1) to Hlc(T, 0, DEVICE), state(1, 1).copy(read = read(), firstReadAt = T + 500) to Hlc(T + 1_000, 0, DEVICE)),
+            a.queue().map { it.edit to it.hlc },
+        )
+    }
+
+    @Test fun editsAreQueuedInTheOrderOfTheLastChangeToEachRow() {
+        val a = Device()
+        a.save(novel(1))
+        a.save(novel(2))
+        a.exec("UPDATE novels SET userRating = 4 WHERE id = 1")
+        assertEquals(listOf("novel 1 membership", "novel 2 membership", "novel 1 rating"), a.notes())
+        for ((id, at) in listOf(1 to T, 2 to T + 10, 3 to T + 20)) a.exec("UPDATE sync_changes SET at = ? WHERE id = ?", at, id)
+        // Novel 1 changed last, so it goes last, and no stamp has to move.
+        assertEquals(
+            listOf(entered(2) to Hlc(T + 10, 0, DEVICE), entered(1).copy(rating = Choice.Set(4)) to Hlc(T + 20, 0, DEVICE)),
+            a.queue().map { it.edit to it.hlc },
+        )
+    }
+
+    @Test fun aNovelSyncDoesNotHoldInTheLibraryIsSentAsInIt() {
+        val a = Device()
+        a.save(novel(1))
+        // The edit that said so is gone from the queue without an answer.
+        a.sync { dequeue(queued(0, 10).map { it.position }) }
+        a.exec("UPDATE novels SET userRating = 4 WHERE id = 1")
+        assertEquals(listOf("novel 1 rating"), a.notes())
+        assertEquals(listOf(entered(1).copy(rating = Choice.Set(4))), a.edits())
+    }
+
+    @Test fun aWriteOfTheWholeRowQueuesOnlyWhatChanged() {
+        val a = Device()
+        val row = novel(1).copy(id = 1, userRating = 4)
+        a.save(row)
+        a.sent()
+
+        // What a refresh from the source does: every column is written, and none that sync carries changes.
+        a.save(row.copy(title = "Renamed", author = null, thumbnailUrl = "https://covers.test/new", lastUpdated = 9, description = "New"))
+        assertEquals(emptyList<String>(), a.notes())
+
+        a.save(row.copy(userRating = 6, lastUpdated = 10))
+        assertEquals(listOf("novel 1 rating"), a.notes())
+        assertEquals(listOf(put(1).copy(rating = Choice.Set(6))), a.edits())
+    }
+
+    @Test fun eachFieldOfANovelIsQueuedByItself() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy"))
+        a.save(novel(1))
+        a.sent()
+        val id = a.categoryId(fantasy)!!
+
+        a.exec("UPDATE novels SET categoryId = ? WHERE id = 1", fantasy)
+        assertEquals(listOf(put(1).copy(category = Choice.Set(id))), a.sent())
+        a.exec("UPDATE novels SET categoryId = NULL WHERE categoryId = ?", fantasy)
+        assertEquals(listOf(put(1).copy(category = Choice.Clear)), a.sent())
+        a.exec("UPDATE novels SET userRating = 10 WHERE id = 1")
+        assertEquals(listOf(put(1).copy(rating = Choice.Set(10))), a.sent())
+        a.exec("UPDATE novels SET userRating = NULL WHERE id = 1")
+        assertEquals(listOf(put(1).copy(rating = Choice.Clear)), a.sent())
+        a.exec("UPDATE novels SET overrideTitle = 'Mine', overrideAuthor = 'Me', overrideDescription = 'Not synced' WHERE id = 1")
+        assertEquals(listOf(put(1).copy(overrides = NovelOverrides("Mine", "Me"))), a.sent())
+        a.exec("UPDATE novels SET overrideTitle = NULL WHERE id = 1")
+        assertEquals(listOf(put(1).copy(overrides = NovelOverrides(author = "Me"))), a.sent())
+        // Several fields changed between two syncs go in one edit.
+        a.exec("UPDATE novels SET overrideAuthor = NULL, userRating = 3 WHERE id = 1")
+        a.exec("UPDATE novels SET categoryId = ? WHERE id = 1", fantasy)
+        assertEquals(
+            listOf(put(1).copy(overrides = NovelOverrides(), category = Choice.Set(id), rating = Choice.Set(3))),
+            a.sent(),
+        )
+    }
+
+    @Test fun whatIsKnownComesFromTheRecordAndTheQueueOnTopOfIt() {
+        val a = Device()
+        a.save(novel(1))
+        a.sent()
+        a.pull(novelRecord(1, revision = 3, rating = 7))
+        assertEquals(listOf("1|1|null|7|null|null"), a.novels())
+
+        // Back to the stored value: nothing to send.
+        a.exec("UPDATE novels SET userRating = 2 WHERE id = 1")
+        a.exec("UPDATE novels SET userRating = 7 WHERE id = 1")
+        assertEquals(emptyList<SyncEdit>(), a.edits())
+
+        a.exec("UPDATE novels SET userRating = 2 WHERE id = 1")
+        assertEquals(listOf(put(1).copy(rating = Choice.Set(2))), a.edits())
+        // Back to the stored value while the edit to 2 still waits: the queue must say so.
+        a.exec("UPDATE novels SET userRating = 7 WHERE id = 1")
+        assertEquals(listOf(put(1).copy(rating = Choice.Set(2)), put(1).copy(rating = Choice.Set(7))), a.edits())
+        // To the queued value again: nothing more.
+        a.exec("UPDATE novels SET userRating = 1 WHERE id = 1")
+        a.exec("UPDATE novels SET userRating = 7 WHERE id = 1")
+        assertEquals(2, a.sent().size)
+
+        // The base of a membership choice is the revision this device has seen.
+        a.exec("UPDATE novels SET favorite = 0 WHERE sourceId = ? AND url = ?", SOURCE, "/n/1")
+        assertEquals(listOf(put(1).copy(membership = Membership(false, 3))), a.sent())
+    }
+
+    @Test fun anEditStillQueuedIsWhatSyncKnowsOfEachField() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy"))
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1))
+        val first = a.edits()
+        assertEquals(entered(1), first.last())
+        val id = a.categoryId(fantasy)!!
+
+        // In the library by an edit that still waits: it is not said again.
+        a.exec("UPDATE novels SET categoryId = ?, overrideTitle = 'Mine' WHERE id = 1", fantasy)
+        val set = put(1).copy(category = Choice.Set(id), overrides = NovelOverrides("Mine"))
+        assertEquals(first + set, a.edits())
+        // Back to what the service would say, while those edits wait: the queue must say so.
+        a.exec("UPDATE novels SET categoryId = NULL, overrideTitle = NULL WHERE id = 1")
+        val unset = put(1).copy(category = Choice.Clear, overrides = NovelOverrides())
+        assertEquals(first + set + unset, a.edits())
+
+        // A first read that waits, and an earlier one from the service: the earlier is the one to beat.
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 1", T + 50)
+        val read = state(1, 1).copy(read = read(), firstReadAt = T + 50)
+        a.pull(chapterRecord(1, 1, firstReadAt = T + 10))
+        assertEquals(listOf("1|1|${T + 50}"), a.chapters())
+        a.exec("UPDATE chapters SET firstReadAt = ? WHERE id = 1", T + 30)
+        assertEquals(first + set + unset + read, a.edits())
+
+        // Leaving is a change from the queued choice, based on the revision the device has seen.
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = 1")
+        assertEquals(first + set + unset + read + put(1).copy(membership = Membership(false, 0)), a.edits())
+    }
+
+    @Test fun anEditTheServiceRefusedHoldsNothingBackAndGoesWhenItsRowChanges() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy"))
+        for (n in 1..2) a.save(novel(n))
+        a.sent()
+        val id = a.categoryId(fantasy)!!
+
+        a.exec("UPDATE novels SET userRating = 5 WHERE id = 1")
+        a.exec("UPDATE novels SET userRating = 6 WHERE id = 2")
+        a.save(CategoryEntity(id = fantasy, name = "Refused"))
+        a.save(novel(3))
+        a.sync { for (entry in queued(0, 100)) replace(entry.copy(rejection = Rejection.QUOTA_EXCEEDED)) }
+        val refused = a.edits()
+        assertEquals(
+            listOf(
+                put(1).copy(rating = Choice.Set(5)), put(2).copy(rating = Choice.Set(6)),
+                SyncEdit.PutCategory(id, name = "Refused"), entered(3),
+            ),
+            refused,
+        )
+
+        // The service's record is the row when it next arrives. The refused edits stay, for a retry.
+        a.pull(novelRecord(1, rating = 8), categoryRecord(id, "Theirs"))
+        assertEquals("1|1|null|8|null|null", a.novels()[0])
+        assertEquals(listOf("2|Theirs|0|0"), a.categories())
+        assertEquals(refused, a.edits())
+
+        // A row that changes is asked again about what was refused: the old edit goes, and
+        // what the row says now is queued.
+        a.exec("UPDATE novels SET overrideTitle = 'Mine' WHERE id = 2")
+        val again = put(2).copy(rating = Choice.Set(6), overrides = NovelOverrides("Mine"))
+        assertEquals(listOf(refused[0], refused[2], refused[3], again), a.edits())
+
+        // Taken out again: the service never had it, and a retry of the refused add cannot bring it back.
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = 3")
+        assertEquals(listOf(refused[0], refused[2], again), a.edits())
+
+        // A category deleted here: the delete is queued, the refused rename is not.
+        a.exec("DELETE FROM categories WHERE id = ?", fantasy)
+        assertEquals(listOf(refused[0], again, SyncEdit.DeleteCategory(id)), a.edits())
+        assertEquals(emptyList<String>(), a.notes())
+    }
+
+    @Test fun aChangeMadeAndUndoneQueuesNothing() {
+        val a = Device()
+        a.save(novel(1, favorite = false))
+        a.exec("UPDATE novels SET favorite = 1 WHERE id = 1")
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = 1")
+        val category = a.save(CategoryEntity(name = "Brief"))
+        a.exec("DELETE FROM categories WHERE id = ?", category)
+        // Added to the library and its row deleted: sync never knew it.
+        a.save(novel(2))
+        a.exec("DELETE FROM novels WHERE id = 2")
+        assertEquals(
+            listOf(
+                "novel 1 membership", "novel 1 membership", "category 2 changed", "category 2 changed",
+                "novel 2 membership", "novel 2 left",
+            ),
+            a.notes(),
+        )
+        a.assertQuiet()
+        assertNull(a.categoryId(category))
+    }
+
+    @Test fun aNovelOutsideTheLibraryIsNotSynced() {
+        val a = Device()
+        val browsed = a.save(novel(1, favorite = false))
+        val book = a.save(novel(2, sourceId = LOCAL_SOURCE_ID))
+        for (novel in listOf(browsed, book)) {
+            a.save(chapter(novel, 1))
+            a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE novelId = ?", T, novel)
+            a.exec("UPDATE novels SET userRating = 5, categoryId = NULL, overrideTitle = 'Mine' WHERE id = ?", novel)
+        }
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = ?", book)
+        a.exec("UPDATE novels SET favorite = 1 WHERE id = ?", book)
+        a.exec("DELETE FROM novels WHERE id = ?", book)
+        assertEquals(emptyList<String>(), a.notes())
+        a.assertQuiet()
+
+        // No trigger notes a local book. If something did, it would still not be sent.
+        val kept = a.save(novel(3, sourceId = LOCAL_SOURCE_ID))
+        a.exec("INSERT INTO sync_changes (kind, localId, field, at) VALUES ('novel', ?, 'entered', ?)", kept, T)
+        a.assertQuiet()
+    }
+
+    @Test fun leavingTheLibraryQueuesOnlyTheRemoval() {
+        val a = Device()
+        val novel = a.save(novel(1).copy(userRating = 5))
+        a.save(chapter(novel, 1, read = true, firstReadAt = T))
+        a.save(chapter(novel, 2))
+        a.sent()
+
+        // A chapter read just before the novel left is noted, and goes nowhere.
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 2", T)
+        assertEquals(listOf("chapter 2 read"), a.notes())
+        a.exec("UPDATE novels SET favorite = 0, userRating = 9 WHERE id = 1")
+        a.exec("UPDATE chapters SET read = 0 WHERE id = 1")
+        assertEquals(listOf(put(1).copy(membership = Membership(false, 1))), a.sent())
+        assertEquals(listOf("1|0|null|9|null|null"), a.novels())
+        assertEquals(listOf("1|0|$T", "2|1|$T"), a.chapters())
+        a.assertQuiet()
+    }
+
+    @Test fun aNovelThatEntersKeepsWhatTheUserSetAndTakesTheRest() {
+        val a = Device()
+        val fantasy = "cat_fantasy"
+        a.pull(
+            categoryRecord(fantasy, "Fantasy", 4),
+            novelRecord(1, inLibrary = false, revision = 2, category = fantasy, rating = 7, overrides = NovelOverrides("Theirs", "Them"))
+                .copy(snapshot = snapshot(1).copy(sourceName = "Source")),
+            novelRecord(2, inLibrary = false, revision = 2, category = fantasy, rating = 7, overrides = NovelOverrides("Theirs")),
+            chapterRecord(1, 1, firstReadAt = T), chapterRecord(1, 2, read = false, firstReadAt = T),
+            chapterRecord(1, 3), chapterRecord(1, 4, firstReadAt = T), chapterRecord(1, 5, read = false),
+        )
+        // Not in the library: sync wrote nothing but the category.
+        assertEquals(listOf("2|Fantasy|4|0"), a.categories())
+        assertEquals(emptyList<String>(), a.novels())
+        val mine = a.save(CategoryEntity(name = "Mine"))
+        val one = a.save(novel(1, favorite = false).copy(userRating = 3))
+        val two = a.save(novel(2, favorite = false).copy(categoryId = mine, overrideAuthor = "Me"))
+        a.save(chapter(one, 1))
+        a.save(chapter(one, 2))
+        a.save(chapter(one, 3, read = true, firstReadAt = T + 5))
+        a.save(chapter(one, 4, firstReadAt = T - 5))
+        a.save(chapter(one, 5))
+        a.save(chapter(one, 6, read = true))
+        a.sent()
+
+        a.exec("UPDATE novels SET favorite = 1 WHERE sourceId = ? AND url = ?", SOURCE, "/n/1")
+        a.save(novel(2).copy(id = two, categoryId = mine, overrideAuthor = "Me"))
+        assertEquals(
+            listOf(
+                // The rating set here stays; category and overrides were unset here. The app
+                // does not keep the source's name: it goes back as the service had it.
+                entered(1, base = 2).copy(rating = Choice.Set(3), snapshot = snapshot(1).copy(sourceName = "Source")),
+                // Chapter 3 is read on both sides, and only this device knows when.
+                state(1, 3).copy(firstReadAt = T + 5),
+                // Chapter 4: read there, marked unread here with an earlier first read.
+                state(1, 4).copy(read = ReadIntent(false, ReadCause.BULK), firstReadAt = T - 5),
+                state(1, 6).copy(read = read(ReadCause.BULK)),
+                entered(2, base = 2).copy(category = Choice.Set(a.categoryId(mine)!!), overrides = NovelOverrides(author = "Me")),
+            ),
+            a.sent().filterNot { it is SyncEdit.PutCategory },
+        )
+        assertEquals(listOf("1|1|2|3|Theirs|Them", "2|1|$mine|7|null|Me"), a.novels())
+        assertEquals(listOf("1|1|$T", "2|0|$T", "3|1|${T + 5}", "4|0|${T - 5}", "5|0|null", "6|1|null"), a.chapters())
+        a.assertQuiet()
+    }
+
+    @Test fun aFieldChangedOnTheWayInIsTheUsersChoice() {
+        val a = Device()
+        a.pull(novelRecord(1, inLibrary = false, rating = 7, overrides = NovelOverrides("Theirs")))
+        a.save(novel(1, favorite = false))
+        a.exec("UPDATE novels SET favorite = 1, userRating = 5, overrideTitle = 'Mine' WHERE id = 1")
+        a.exec("UPDATE novels SET userRating = NULL, overrideTitle = NULL WHERE id = 1")
+        // Unset here, but by the user: it is not taken from the service.
+        assertEquals(listOf(entered(1, base = 1).copy(rating = Choice.Clear, overrides = NovelOverrides())), a.sent())
+        assertEquals(listOf("1|1|null|null|null|null"), a.novels())
+    }
+
+    @Test fun aCategoryIsQueuedBeforeTheNovelThatNeedsIt() {
+        val a = Device()
+        a.save(novel(1))
+        a.sent()
+        val made = a.save(CategoryEntity(name = "New"))
+        a.exec("UPDATE novels SET categoryId = ? WHERE id = 1", made)
+        a.save(CategoryEntity(id = made, name = "Renamed", order = 3))
+        // The novel's turn comes before the category's, whose last change is the later one.
+        assertEquals(listOf("category 2 changed", "novel 1 category", "category 2 changed"), a.notes())
+        val queue = a.queue()
+        val id = a.categoryId(made)!!
+        assertEquals(
+            listOf(SyncEdit.PutCategory(id, "Renamed", 3, false), put(1).copy(category = Choice.Set(id))),
+            queue.map { it.edit },
+        )
+        assertTrue(queue[0].hlc < queue[1].hlc)
+    }
+
+    @Test fun aCategoryIsRenamedMovedHiddenAndDeleted() {
+        val a = Device()
+        val row = a.save(CategoryEntity(name = "Fantasy", order = 1))
+        a.save(novel(1).copy(categoryId = row))
+        val id = (a.sent().first() as SyncEdit.PutCategory).categoryId
+        a.pull(categoryRecord(id, "Fantasy", 1))
+
+        a.save(CategoryEntity(id = row, name = "Fantastic", order = 1))
+        assertEquals(listOf(SyncEdit.PutCategory(id, name = "Fantastic")), a.sent())
+        a.save(CategoryEntity(id = row, name = "Fantastic", order = 6, isHidden = true))
+        assertEquals(listOf(SyncEdit.PutCategory(id, order = 6, hidden = true)), a.sent())
+        // The same row written again changes nothing.
+        a.save(CategoryEntity(id = row, name = "Fantastic", order = 6, isHidden = true))
+        assertEquals(emptyList<String>(), a.notes())
+
+        // As the app deletes a category. On the service a novel that names a deleted
+        // category is in none, so nothing is queued for the novel.
+        a.exec("UPDATE novels SET categoryId = NULL WHERE categoryId = ?", row)
+        a.exec("DELETE FROM categories WHERE id = ?", row)
+        assertEquals(listOf(SyncEdit.DeleteCategory(id)), a.edits())
+        assertNull(a.categoryId(row))
+        assertEquals(listOf(SyncEdit.DeleteCategory(id)), a.sent())
+        assertEquals(listOf("1|1|null|null|null|null"), a.novels())
+        a.assertQuiet()
+
+        // A category whose edit left the queue without an answer: sync has nothing to delete.
+        val lost = a.save(CategoryEntity(name = "Lost"))
+        a.sync { dequeue(queued(0, 10).map { it.position }) }
+        assertTrue(a.categoryId(lost) != null)
+        a.exec("DELETE FROM categories WHERE id = ?", lost)
+        a.assertQuiet()
+        assertNull(a.categoryId(lost))
+    }
+
+    @Test fun theDefaultCategoryStaysOnTheDevice() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy"))
+        a.save(novel(1).copy(categoryId = fantasy))
+        a.sent()
+
+        a.save(CategoryEntity(id = 1, name = "Reading", order = 4, isDefault = true, isHidden = true))
+        assertEquals(emptyList<String>(), a.notes())
+        // In the default category by its row: the same as in no category.
+        a.exec("UPDATE novels SET categoryId = 1 WHERE id = 1")
+        assertEquals(listOf(put(1).copy(category = Choice.Clear)), a.sent())
+        a.exec("UPDATE novels SET categoryId = NULL WHERE id = 1")
+        a.exec("UPDATE novels SET categoryId = 99 WHERE id = 1")
+        a.assertQuiet()
+
+        // A category made the default one leaves sync. When it is one no more, it is new to sync.
+        val id = a.categoryId(fantasy)!!
+        a.save(CategoryEntity(id = fantasy, name = "Fantasy", isDefault = true))
+        assertEquals(listOf(SyncEdit.DeleteCategory(id)), a.sent())
+        assertNull(a.categoryId(fantasy))
+        a.save(CategoryEntity(id = fantasy, name = "Fantasy"))
+        val joined = a.sent().single() as SyncEdit.PutCategory
+        assertEquals(SyncEdit.PutCategory(a.categoryId(fantasy)!!, "Fantasy", 0, false), joined)
+        assertTrue(joined.categoryId != id)
+    }
+
+    @Test fun aChaptersReadStateIsQueuedWhenItChanges() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..4) a.save(chapter(novel, c))
+        a.sent()
+
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 1", T)
+        assertEquals(listOf(state(1, 1).copy(read = read(), firstReadAt = T)), a.edits())
+        // Unread again while that edit waits: the first read is already on its way.
+        a.exec("UPDATE chapters SET read = 0 WHERE id = 1")
+        assertEquals(state(1, 1).copy(read = ReadIntent(false, ReadCause.EXPLICIT)), a.sent().last())
+
+        // The app marks a range read in one statement, and every column of a chapter in another.
+        a.save(chapter(novel, 4).copy(id = 4, name = "Renamed", wordCount = 900, readProgress = 0.5f))
+        assertEquals(emptyList<String>(), a.notes())
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = COALESCE(firstReadAt, ?) WHERE novelId = ? AND id <= 3", T + 9, novel)
+        assertEquals(listOf("chapter 1 read", "chapter 2 read", "chapter 3 read"), a.notes())
+        assertEquals(
+            listOf(
+                state(1, 1).copy(read = read()),
+                state(1, 2).copy(read = read(), firstReadAt = T + 9),
+                state(1, 3).copy(read = read(), firstReadAt = T + 9),
+            ),
+            a.sent(),
+        )
+        a.pull(chapterRecord(1, 2, firstReadAt = T + 9))
+
+        // The service keeps the earliest first read: a later one is not news, an earlier one is.
+        a.exec("UPDATE chapters SET firstReadAt = ? WHERE id = 2", T + 20)
+        assertEquals(emptyList<SyncEdit>(), a.sent())
+        a.exec("UPDATE chapters SET firstReadAt = ? WHERE id = 2", T + 3)
+        assertEquals(listOf(state(1, 2).copy(firstReadAt = T + 3)), a.sent())
+        a.exec("UPDATE chapters SET firstReadAt = ? WHERE id = 2", EARLY)
+        a.assertQuiet()
+
+        // Marked read and unread again between two syncs, on a chapter the service holds as read:
+        // the row looks untouched, but the user chose.
+        a.pull(chapterRecord(1, 4))
+        a.exec("UPDATE chapters SET read = 0 WHERE id = 4")
+        a.exec("UPDATE chapters SET read = 1 WHERE id = 4")
+        a.exec("UPDATE chapters SET read = 0 WHERE id = 4")
+        assertEquals(listOf(state(1, 4).copy(read = ReadIntent(false, ReadCause.EXPLICIT))), a.sent())
+        assertEquals("4|0|null", a.chapters().last())
+    }
+
+    @Test fun aChapterUnderAnotherUrlIsAnotherChapter() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1, read = true, firstReadAt = T))
+        a.save(chapter(novel, 8))
+        a.sent()
+        a.pull(chapterRecord(1, 2, firstReadAt = T - 1))
+
+        a.exec("UPDATE chapters SET url = '/c/9', name = 'Moved' WHERE id = 1")
+        assertEquals(listOf(state(1, 9).copy(read = read(ReadCause.BULK), firstReadAt = T)), a.sent())
+        // Unread, and now on the URL of a chapter the service holds as read: it takes that state.
+        a.exec("UPDATE chapters SET url = '/c/2' WHERE id = 2")
+        a.assertQuiet()
+        assertEquals(listOf("1|1|$T", "2|1|${T - 1}"), a.chapters())
+    }
+
+    @Test fun aFirstReadClearedHereComesBackFromTheService() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1, read = true, firstReadAt = T))
+        a.sent()
+
+        a.exec("UPDATE chapters SET read = 0, firstReadAt = NULL WHERE id = 1")
+        assertEquals(listOf(state(1, 1).copy(read = ReadIntent(false, ReadCause.EXPLICIT))), a.sent())
+        // The service never clears a first read, and its record is the row.
+        assertEquals(listOf("1|0|$T"), a.chapters())
+        a.assertQuiet()
+    }
+
+    @Test fun aNovelWhoseRowIsGoneOrRenamedLeavesTheLibrary() {
+        val a = Device()
+        val one = a.save(novel(1))
+        a.save(chapter(one, 1, read = true, firstReadAt = T))
+        a.save(novel(2))
+        a.save(novel(3))
+        a.sent()
+        a.pull(novelRecord(1, revision = 4), novelRecord(2, revision = 5), novelRecord(3))
+
+        // The source's id changed, as when an old install is re-keyed.
+        a.exec("UPDATE novels SET sourceId = ? WHERE id = ?", SOURCE + 1, one)
+        a.exec("DELETE FROM novels WHERE id = 2")
+        // Deleted and made again before the sync: it never left.
+        a.exec("DELETE FROM novels WHERE id = 3")
+        a.save(novel(3))
+        val moved = SyncIds.novelId(SOURCE + 1, "/n/1")
+        assertEquals(
+            listOf(
+                put(1).copy(membership = Membership(false, 4)),
+                SyncEdit.PutNovel(moved, SOURCE + 1, "/n/1", Membership(true, 0), snapshot(1)),
+                SyncEdit.PutChapterState(SyncIds.chapterId(moved, "/c/1"), moved, "/c/1", read(ReadCause.BULK), T),
+                put(2).copy(membership = Membership(false, 5)),
+            ),
+            a.sent(),
+        )
+        a.assertQuiet()
+    }
+
+    @Test fun aFailedTransactionKeepsTheNotes() {
+        val a = Device()
+        a.save(novel(1))
+        try {
+            a.sync { check(queued(0, 10).size == 1); throw IllegalStateException("stop") }
+            fail("The failure was swallowed")
+        } catch (expected: IllegalStateException) {
+            assertEquals("stop", expected.message)
+        }
+        assertEquals(listOf("novel 1 membership"), a.notes())
+        assertEquals(listOf(entered(1)), a.sent())
+
+        // Nor does the mirror remember the chapters it read in a transaction that failed.
+        a.save(chapter(1, 1))
+        try {
+            a.sync { put(chapterRecord(1, 1, firstReadAt = T), 1); throw IllegalStateException("stop") }
+            fail("The failure was swallowed")
+        } catch (expected: IllegalStateException) {
+            assertEquals(listOf("1|0|null"), a.chapters())
+        }
+        a.save(chapter(1, 2))
+        a.pull(chapterRecord(1, 2, firstReadAt = T))
+        assertEquals(listOf("1|0|null", "2|1|$T"), a.chapters())
+    }
+
+    // ---- From sync to the app ----
+
+    @Test fun aNovelFromTheServiceGetsARowAndItsChaptersWhenTheyCome() {
+        val a = Device()
+        val fantasy = "cat_fantasy"
+        a.pull(
+            chapterRecord(1, 1, firstReadAt = T),
+            novelRecord(1, category = fantasy, rating = 9, overrides = NovelOverrides("Theirs", "Them")),
+            novelRecord(2, inLibrary = false, rating = 2),
+            SyncRecord.Novel(novelId(3), SOURCE, "/n/3", true, 1, seq = ++seq, hlc = STAMP),
+            chapterRecord(1, 2, read = false, firstReadAt = T + 1),
+        )
+        assertEquals(listOf("1|1|null|9|Theirs|Them", "2|1|null|null|null|null"), a.novels())
+        // Every other column is what the app gives a new novel; with no snapshot, the URL stands in for the title.
+        val template = novel(1).copy(id = 1, userRating = 9, overrideTitle = "Theirs", overrideAuthor = "Them")
+        val expected = Device(install = false).also {
+            it.save(template)
+            it.save(NovelEntity(id = 2, sourceId = SOURCE, url = "/n/3", title = "/n/3", favorite = true))
+        }
+        assertEquals(expected.database.rows("novels"), a.database.rows("novels"))
+
+        // The category arrives after the novel that is in it.
+        a.pull(categoryRecord(fantasy, "Fantasy", 3, hidden = true))
+        assertEquals(listOf("2|Fantasy|3|1"), a.categories())
+        assertEquals(listOf("1|1|2|9|Theirs|Them", "2|1|null|null|null|null"), a.novels())
+        a.assertQuiet()
+
+        // The chapter list is fetched later: each new row takes the state sync holds for it.
+        for (c in 1..3) a.save(chapter(1, c))
+        assertEquals(listOf("chapter 1 new", "chapter 2 new", "chapter 3 new"), a.notes())
+        a.assertQuiet()
+        assertEquals(listOf("1|1|$T", "2|0|${T + 1}", "3|0|null"), a.chapters())
+    }
+
+    @Test fun aRecordIsWrittenOverTheRow() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy", order = 1))
+        val novel = a.save(novel(1).copy(categoryId = fantasy, userRating = 4, overrideTitle = "Mine"))
+        a.save(chapter(novel, 1, read = true, firstReadAt = T))
+        a.save(chapter(novel, 2))
+        a.save(chapter(novel, 2))
+        a.sent()
+        val id = a.categoryId(fantasy)!!
+        val other = "cat_other"
+        val untouched = a.database.rows("novels").single().split("|")
+
+        a.pull(
+            categoryRecord(id, "Fiction", 7, hidden = true), categoryRecord(other, "Other"),
+            novelRecord(1, category = other, rating = 10, overrides = NovelOverrides(author = "Them")),
+            chapterRecord(1, 1, read = false, firstReadAt = T - 9), chapterRecord(1, 2, firstReadAt = T + 9),
+        )
+        assertEquals(listOf("2|Fiction|7|1", "3|Other|0|0"), a.categories())
+        assertEquals(listOf("1|1|3|10|null|Them"), a.novels())
+        // Both rows of a chapter the source lists twice.
+        assertEquals(listOf("1|0|${T - 9}", "2|1|${T + 9}", "3|1|${T + 9}"), a.chapters())
+        a.assertQuiet()
+
+        // The first read is the service's too, also when it is later or gone: a restore can do both.
+        a.pull(chapterRecord(1, 1, firstReadAt = T), chapterRecord(1, 2, read = false), novelRecord(1))
+        assertEquals(listOf("1|1|$T", "2|0|null", "3|0|null"), a.chapters())
+        assertEquals(listOf("1|1|null|null|null|null"), a.novels())
+        // Sync wrote only its own columns of the novel.
+        val after = a.database.rows("novels").single().split("|")
+        val written = NOVEL_COLUMNS.filterIndexed { at, _ -> untouched[at + 1] != after[at + 1] }
+        assertEquals(listOf("categoryId", "userRating", "overrideTitle"), written)
+        a.assertQuiet()
+    }
+
+    @Test fun whatIsStillQueuedIsNotWrittenOver() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy", order = 1))
+        val mine = a.save(CategoryEntity(name = "Mine"))
+        val novel = a.save(novel(1))
+        a.save(novel(2))
+        a.save(chapter(novel, 1))
+        a.sent()
+        val id = a.categoryId(fantasy)!!
+
+        // Each of these waits in the queue when the records below arrive.
+        a.exec("UPDATE novels SET userRating = 5, categoryId = ?, overrideAuthor = 'Me' WHERE id = 1", mine)
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 1", T)
+        a.save(CategoryEntity(id = fantasy, name = "Renamed", order = 1))
+        a.save(CategoryEntity(id = mine, name = "Mine", order = 5, isHidden = true))
+        val waiting = a.edits()
+        assertEquals(4, waiting.size)
+        val theirs = arrayOf(
+            categoryRecord(id, "Theirs", 8, hidden = true),
+            categoryRecord(a.categoryId(mine)!!, "Theirs too", 9),
+            novelRecord(1, category = id, rating = 9, overrides = NovelOverrides("Theirs")),
+            novelRecord(2, category = id, rating = 9, overrides = NovelOverrides("Theirs")),
+            chapterRecord(1, 1, read = false, firstReadAt = T - 1),
+        )
+        a.pull(*theirs)
+        // The name of one category, the order and hidden of the other, the novel's three fields and
+        // the chapter's flag and first read stay as the user left them.
+        assertEquals(listOf("2|Renamed|8|1", "3|Theirs too|5|1"), a.categories())
+        assertEquals(listOf("1|1|$mine|5|null|Me", "2|1|$fantasy|9|Theirs|null"), a.novels())
+        assertEquals(listOf("1|1|$T"), a.chapters())
+        assertEquals(waiting, a.edits())
+
+        // Once the service has answered, its record is the row.
+        a.sent()
+        a.pull(*theirs)
+        assertEquals(listOf("2|Theirs|8|1", "3|Theirs too|9|0"), a.categories())
+        assertEquals(listOf("1|1|$fantasy|9|Theirs|null", "2|1|$fantasy|9|Theirs|null"), a.novels())
+        assertEquals(listOf("1|0|${T - 1}"), a.chapters())
+        a.assertQuiet()
+    }
+
+    @Test fun aChoiceToLeaveOrDeleteWaitsForItsAnswer() {
+        val a = Device()
+        val fantasy = a.save(CategoryEntity(name = "Fantasy"))
+        a.save(novel(1))
+        a.save(novel(2))
+        val id = (a.sent().first() as SyncEdit.PutCategory).categoryId
+        a.pull(categoryRecord(id, "Fantasy"), novelRecord(1), novelRecord(2))
+
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = 1")
+        a.exec("DELETE FROM novels WHERE id = 2")
+        a.exec("DELETE FROM categories WHERE id = ?", fantasy)
+        assertEquals(3, a.edits().size)
+        // The service has not heard yet, and says what it said before.
+        a.pull(categoryRecord(id, "Fantasy"), novelRecord(1, rating = 4), novelRecord(2))
+        assertEquals(emptyList<String>(), a.categories())
+        assertEquals(listOf("1|0|null|null|null|null"), a.novels())
+        assertEquals(3, a.sent().size)
+        a.assertQuiet()
+    }
+
+    @Test fun aRemovalOnTheServiceTakesTheNovelOutOfTheLibraryAndKeepsItsRow() {
+        val a = Device()
+        val novel = a.save(novel(1).copy(userRating = 5))
+        a.save(chapter(novel, 1, read = true, firstReadAt = T))
+        a.save(chapter(novel, 2))
+        a.sent()
+
+        a.pull(
+            chapterRecord(1, 2, firstReadAt = T),
+            novelRecord(1, inLibrary = false, revision = 2, rating = 9), chapterRecord(1, 1, read = false),
+        )
+        // Out of the library, sync leaves the row and its chapters as they are: the chapter
+        // state that came before the removal is written, the one after it is not.
+        assertEquals(listOf("1|0|null|5|null|null"), a.novels())
+        assertEquals(listOf("1|1|$T", "2|1|$T"), a.chapters())
+        a.assertQuiet()
+
+        // A record that is not in the library makes no row either.
+        a.pull(novelRecord(2, inLibrary = false))
+        assertEquals(1, a.novels().size)
+    }
+
+    @Test fun aNovelTheServiceAddsToARowAlreadyHereIsWeighedAgainstIt() {
+        val a = Device()
+        val novel = a.save(novel(1, favorite = false).copy(userRating = 4))
+        a.save(chapter(novel, 1, read = true, firstReadAt = T))
+        a.save(chapter(novel, 2))
+        a.pull(chapterRecord(1, 2, firstReadAt = T + 1))
+        assertEquals(listOf("1|1|$T", "2|0|null"), a.chapters())
+
+        a.pull(novelRecord(1, revision = 3, rating = 9, overrides = NovelOverrides("Theirs")))
+        assertEquals(listOf("novel 1 entered"), a.notes())
+        // The next transaction: what the user set here goes out, the rest comes in.
+        assertEquals(
+            listOf(put(1).copy(rating = Choice.Set(4)), state(1, 1).copy(read = read(ReadCause.BULK), firstReadAt = T)),
+            a.sent(),
+        )
+        assertEquals(listOf("1|1|null|4|Theirs|null"), a.novels())
+        assertEquals(listOf("1|1|$T", "2|1|${T + 1}"), a.chapters())
+        a.assertQuiet()
+
+        // All in one pull, the novel first: nothing of the row is written before it is weighed.
+        val two = a.save(novel(2, favorite = false).copy(userRating = 4))
+        a.save(chapter(two, 1, read = true, firstReadAt = T))
+        a.pull(novelRecord(2, category = "cat_x", rating = 9), categoryRecord("cat_x", "X"), chapterRecord(2, 1, read = false))
+        assertEquals("2|1|null|4|null|null", a.novels()[1])
+        assertEquals("3|1|$T", a.chapters()[2])
+        assertEquals(
+            listOf(put(2).copy(rating = Choice.Set(4)), state(2, 1).copy(read = read(ReadCause.BULK), firstReadAt = T)),
+            a.sent(),
+        )
+        assertEquals("2|1|2|4|null|null", a.novels()[1])
+        assertEquals("3|1|$T", a.chapters()[2])
+        a.assertQuiet()
+        // Weighed, the row is sync's to write again.
+        a.pull(novelRecord(2, category = "cat_x", rating = 7), chapterRecord(2, 1, read = false))
+        assertEquals("2|1|2|7|null|null", a.novels()[1])
+        assertEquals("3|0|null", a.chapters()[2])
+    }
+
+    @Test fun aChapterStateIsWrittenWheneverItsNovelIsInTheLibraryHere() {
+        val a = Device()
+        // Of a novel that is not here: nothing to write. What the library held then is not remembered.
+        a.pull(chapterRecord(1, 1, read = false))
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1))
+        a.save(chapter(novel, 2, read = true, firstReadAt = T))
+        // The novel's own edit still waits: the store has no record of the novel.
+        val waiting = a.edits()
+        assertEquals(listOf(entered(1), state(1, 2).copy(read = read(ReadCause.BULK), firstReadAt = T)), waiting)
+
+        a.pull(chapterRecord(1, 1, firstReadAt = T + 1))
+        assertEquals(listOf("1|1|${T + 1}", "2|1|$T"), a.chapters())
+        // And it is taken back the same way.
+        a.sync { remove(RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 1))) }
+        assertEquals(listOf("1|0|null", "2|1|$T"), a.chapters())
+        assertEquals(waiting, a.edits())
+        assertEquals(emptyList<String>(), a.notes())
+    }
+
+    @Test fun aNovelWithNothingSetHereTakesAllThatSyncHas() {
+        val a = Device()
+        a.save(novel(1, favorite = false))
+        a.pull(
+            categoryRecord("cat_one", "One"),
+            novelRecord(1, category = "cat_one", rating = 9, overrides = NovelOverrides("Theirs", "Them")),
+        )
+        // In the library at once; its values come in the next transaction, with nothing to send.
+        assertEquals(listOf("1|1|null|null|null|null"), a.novels())
+        assertEquals(emptyList<SyncEdit>(), a.edits())
+        assertEquals(listOf("1|1|2|9|Theirs|Them"), a.novels())
+        a.assertQuiet()
+    }
+
+    @Test fun aCategoryDeletedOnTheServiceIsDeletedHere() {
+        val a = Device()
+        a.pull(
+            categoryRecord("cat_one", "One"), categoryRecord("cat_two", "Two"),
+            novelRecord(1, category = "cat_one"), novelRecord(2, category = "cat_two"),
+        )
+        assertEquals(listOf("1|1|2|null|null|null", "2|1|3|null|null|null"), a.novels())
+
+        a.sync {
+            remove(RecordRef(RecordKind.CATEGORY, "cat_one"))
+            remove(RecordRef(RecordKind.CATEGORY, "cat_unknown"))
+        }
+        assertEquals(listOf("3|Two|0|0"), a.categories())
+        assertEquals(listOf("1|1|null|null|null|null", "2|1|3|null|null|null"), a.novels())
+        assertNull(a.categoryId(2))
+        assertEquals(listOf("1|Default|0|1|0", "3|Two|0|0|0"), a.database.rows("categories"))
+        a.assertQuiet()
+
+        // A rename of the other category still waits when the service deletes that one too.
+        a.save(CategoryEntity(id = 3, name = "Renamed"))
+        assertEquals(listOf(SyncEdit.PutCategory("cat_two", name = "Renamed")), a.edits())
+        val gone = SyncRecord.Deleted(RecordRef(RecordKind.CATEGORY, "cat_two"), ++seq, STAMP)
+        service[gone.ref] = gone
+        a.sync { remove(gone.ref) }
+        assertEquals(emptyList<String>(), a.categories())
+        // A delete is final on the service: its answer to the rename is the deletion, and nothing comes back.
+        assertEquals(1, a.sent().size)
+        assertEquals(emptyList<String>(), a.categories())
+        assertEquals(listOf("1|1|null|null|null|null", "2|1|null|null|null|null"), a.novels())
+        a.assertQuiet()
+    }
+
+    @Test fun aRecordTheServiceTookBackIsTakenBackHere() {
+        val a = Device()
+        val novel = a.save(novel(1).copy(userRating = 6))
+        for (c in 1..3) a.save(chapter(novel, c, read = true, firstReadAt = T))
+        a.save(novel(2))
+        a.save(novel(3))
+        a.sent()
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = 3")
+        a.sent()
+        // The user's newer choices still wait: one chapter marked unread, one novel added again.
+        a.exec("UPDATE chapters SET read = 0 WHERE id = 2")
+        a.exec("UPDATE novels SET favorite = 1 WHERE id = 3")
+        val waiting = listOf(state(1, 2).copy(read = ReadIntent(false, ReadCause.EXPLICIT)), entered(3, base = 2))
+        assertEquals(waiting, a.edits())
+
+        // A restore to before these records were made deletes them.
+        a.sync {
+            remove(RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 1)))
+            remove(RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 2)))
+            remove(RecordRef(RecordKind.NOVEL, novelId(2)))
+            remove(RecordRef(RecordKind.NOVEL, novelId(3)))
+        }
+        assertEquals(listOf("1|0|null", "2|0|null", "3|1|$T"), a.chapters())
+        assertEquals(listOf("1|1|null|6|null|null", "2|0|null|null|null|null", "3|1|null|null|null|null"), a.novels())
+        assertEquals(waiting, a.edits())
+        assertEquals(emptyList<String>(), a.notes())
+    }
+
+    @Test fun whatAFullPullDoesNotReturnIsTakenBack() {
+        val a = Device()
+        a.pull(
+            categoryRecord("cat_one", "One"), novelRecord(1, category = "cat_one", rating = 6), novelRecord(2),
+            chapterRecord(1, 1, firstReadAt = T), chapterRecord(2, 1, firstReadAt = T),
+        )
+        a.save(chapter(1, 1))
+        a.save(chapter(2, 1))
+        a.assertQuiet()
+        assertEquals(listOf("1|1|$T", "2|1|$T"), a.chapters())
+
+        // The second full pull returns one novel and nothing else.
+        a.sync {
+            put(novelRecord(2), 2)
+            removeOlderThan(2)
+        }
+        assertEquals(emptyList<String>(), a.categories())
+        // The novel that is gone leaves the library with its row as it was; the chapter of the one that stays is unread.
+        assertEquals(listOf("1|0|null|6|null|null", "2|1|null|null|null|null"), a.novels())
+        assertEquals(listOf("1|1|$T", "2|0|null"), a.chapters())
+        a.assertQuiet()
+    }
+
+    @Test fun aRecordOfALocalBookIsIgnored() {
+        val a = Device()
+        a.pull(SyncRecord.Novel("nvl_book", LOCAL_SOURCE_ID, "/book", true, 1, seq = 1, hlc = STAMP))
+        assertEquals(emptyList<String>(), a.novels())
+    }
+
+    // ---- Through the engine ----
+
+    @Test fun twoDevicesEndWithTheSameLibrary() = runBlocking {
+        val a = Device(install = false, state = false)
+        val b = Device(install = false, state = false)
+        // The first device has a library before it has sync.
+        val fantasy = a.save(CategoryEntity(name = "Fantasy", order = 1))
+        val one = a.save(novel(1).copy(categoryId = fantasy, userRating = 8, overrideTitle = "Mine"))
+        a.save(chapter(one, 1, read = true, firstReadAt = T))
+        a.save(chapter(one, 2))
+        a.save(novel(2))
+        a.save(novel(3, favorite = false))
+        a.install()
+        b.install()
+        assertEquals(SyncReport(pushed = 4, pulled = 4, fullResync = true), a.engine.sync())
+        assertEquals(SyncReport(pulled = 4, fullResync = true), b.engine.sync())
+        assertEquals(
+            listOf("novel /n/1|Fantasy|8|Mine|null|Novel 1", "novel /n/2|null|null|null|null|Novel 2", "category Fantasy|1|0"),
+            b.library(),
+        )
+
+        // The second device fetches the chapters, and the user goes on there.
+        for (c in 1..3) b.save(chapter(1, c))
+        b.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 2", T + 60_000)
+        val later = b.save(CategoryEntity(name = "Later", isHidden = true))
+        b.exec("UPDATE novels SET categoryId = ?, userRating = 3 WHERE url = '/n/2'", later)
+        b.exec("UPDATE novels SET overrideTitle = NULL, overrideAuthor = 'Me' WHERE url = '/n/1'")
+        b.save(CategoryEntity(id = 2, name = "Fiction", order = 5))
+        assertEquals(5, b.engine.sync().pushed)
+        // A chapter the first device has no row for yet is kept until it has.
+        a.save(chapter(one, 3))
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE url = '/c/3'", T + 90_000)
+        a.engine.sync()
+        b.engine.sync()
+        assertEquals(
+            listOf(
+                "novel /n/1|Fiction|8|null|Me|Novel 1", "novel /n/2|Later|3|null|null|Novel 2",
+                "category Fiction|5|0", "category Later|0|1",
+                "chapter /n/1/c/1|1|$T", "chapter /n/1/c/2|1|${T + 60_000}", "chapter /n/1/c/3|1|${T + 90_000}",
+            ),
+            a.library(),
+        )
+        assertEquals(a.library(), b.library())
+
+        // One device takes a novel out and deletes a category; the other follows.
+        b.exec("UPDATE novels SET favorite = 0 WHERE url = '/n/2'")
+        b.exec("UPDATE novels SET categoryId = NULL WHERE categoryId = ?", later)
+        b.exec("DELETE FROM categories WHERE id = ?", later)
+        b.engine.sync()
+        a.engine.sync()
+        assertEquals(a.library().filterNot { it.startsWith("novel /n/2") || it.startsWith("category Later") }, a.library())
+        assertEquals(a.library(), b.library())
+
+        // Nothing either device wrote for sync comes back as a change of its own.
+        for (device in listOf(a, b)) {
+            assertEquals(SyncReport(), device.engine.sync())
+            device.assertQuiet()
+        }
+        assertEquals(3, a.database.rows("novels").size)
+    }
+
+    private companion object {
+        const val SOURCE = 17L
+        const val DEVICE = "dev_a"
+
+        /** A time of day in 2023. */
+        const val T = 1_700_000_000_000L
+
+        /** Before the app existed. */
+        const val EARLY = 1_500_000_000_000L
+        val STAMP = Hlc(T, 0, "dev_other")
+
+        val NOVEL_COLUMNS = listOf(
+            "sourceId", "url", "title", "thumbnailUrl", "author", "description", "genres", "status", "favorite", "lastUpdated",
+            "chapterSortOrder", "categoryId", "lastReadAt", "lastAccessedAt", "rating", "ratingCount", "userRating", "language",
+            "readerTextAlign", "notifyOnNewChapters", "notifyOnNewLockedChapters", "autoDownloadNewChapters", "customCoverPath",
+            "customCoverUrl", "overrideTitle", "overrideAuthor", "overrideDescription", "overrideStatus", "overrideGenres",
+        )
+        val CHAPTER_COLUMNS = listOf(
+            "novelId", "url", "name", "uploadDate", "chapterNumber", "translator", "read", "readProgress", "readAnchorItemIndex",
+            "readAnchorItemOffset", "downloadStatus", "queueOrder", "firstReadAt", "wordCount", "locked",
+        )
+    }
+}

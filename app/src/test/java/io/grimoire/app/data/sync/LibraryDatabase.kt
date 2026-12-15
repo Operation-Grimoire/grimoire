@@ -1,0 +1,158 @@
+package io.grimoire.app.data.sync
+
+import androidx.room.RoomOpenDelegate
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.db.SupportSQLiteDatabase
+import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
+import io.grimoire.reading.sync.SyncSql
+import io.grimoire.reading.sync.SyncSqlDatabase
+import io.grimoire.reading.sync.SyncSqlRow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.lang.reflect.Proxy
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.PreparedStatement
+import java.sql.ResultSet
+import java.sql.Types
+
+/**
+ * The app's database on SQLite in memory, without Android. The tables, indexes and
+ * triggers are the ones the app makes: Room's generated code creates the tables, and
+ * the app's own callbacks and migration run on [support].
+ */
+internal class LibraryDatabase : SyncSqlDatabase {
+    private val connection: Connection = DriverManager.getConnection("jdbc:sqlite::memory:")
+    private val lock = Mutex()
+    private val room = room()
+
+    /** As much of Room's database handle as a migration or a callback uses. */
+    val support: SupportSQLiteDatabase = Proxy.newProxyInstance(
+        javaClass.classLoader, arrayOf(SupportSQLiteDatabase::class.java),
+    ) { _, method, args ->
+        check(method.name == "execSQL" && args.size == 1) { "Not available without Android: ${method.name}" }
+        sql.execute(args[0] as String)
+    } as SupportSQLiteDatabase
+
+    val sql = object : SyncSql {
+        override fun execute(sql: String, args: List<Any?>) {
+            prepare(sql, args).use { it.execute() }
+        }
+
+        override fun <T> query(sql: String, args: List<Any?>, read: (SyncSqlRow) -> T): List<T> =
+            prepare(sql, args).use { statement ->
+                statement.executeQuery().use { rows ->
+                    val row = Row(rows)
+                    buildList { while (rows.next()) add(read(row)) }
+                }
+            }
+    }
+
+    init {
+        // What a new install has before sync: version 36.
+        sql.execute("PRAGMA foreign_keys = ON")
+        room.createAllTables(Driver(connection))
+        DOWNLOAD_SCHEMA_CALLBACK.onCreate(support)
+        sql.execute("INSERT INTO categories (name, `order`, isDefault, isHidden) VALUES ('Default', 0, 1, 0)")
+    }
+
+    /** Room's own check that the tables are the ones its entities describe. */
+    fun roomAccepts(): String? = room.onValidateSchema(Driver(connection)).let { if (it.isValid) null else it.expectedFoundMsg }
+
+    override suspend fun <T> transaction(block: suspend (SyncSql) -> T): T = lock.withLock {
+        connection.autoCommit = false
+        try {
+            block(sql).also { connection.commit() }
+        } catch (failure: Throwable) {
+            connection.rollback()
+            throw failure
+        } finally {
+            connection.autoCommit = true
+        }
+    }
+
+    /** Every row of [table], each as text, in the table's own order. */
+    fun rows(table: String): List<String> = connection.createStatement().use { statement ->
+        statement.executeQuery("SELECT * FROM $table ORDER BY rowid").use { rows ->
+            val columns = rows.metaData.columnCount
+            buildList { while (rows.next()) add((1..columns).joinToString("|") { "${rows.getObject(it)}" }) }
+        }
+    }
+
+    /** Everything the schema holds, by name: tables, indexes and triggers. */
+    fun schema(): Map<String, String?> =
+        sql.query("SELECT type || ' ' || name, sql FROM sqlite_master ORDER BY 1") { it.text(0)!! to it.text(1) }.toMap()
+
+    private fun prepare(sql: String, args: List<Any?>): PreparedStatement {
+        // This SQLite takes more; the oldest one the app runs on does not.
+        require(args.size <= 999) { "More arguments than SQLite 3.18 takes in one statement" }
+        return connection.prepareStatement(sql).also { args.forEachIndexed { at, arg -> it.setObject(at + 1, arg) } }
+    }
+
+    private class Row(private val rows: ResultSet) : SyncSqlRow {
+        override fun text(column: Int): String? = rows.getString(column + 1)
+        override fun long(column: Int): Long? = rows.getLong(column + 1).takeUnless { rows.wasNull() }
+        override fun double(column: Int): Double? = rows.getDouble(column + 1).takeUnless { rows.wasNull() }
+    }
+
+    /** The connection as Room's generated code wants it. */
+    private class Driver(private val connection: Connection) : SQLiteConnection {
+        override fun prepare(sql: String): SQLiteStatement = Statement(connection.prepareStatement(sql))
+        override fun close() = Unit
+    }
+
+    private class Statement(private val statement: PreparedStatement) : SQLiteStatement {
+        private var rows: ResultSet? = null
+
+        override fun bindBlob(index: Int, value: ByteArray) = statement.setBytes(index, value)
+        override fun bindDouble(index: Int, value: Double) = statement.setDouble(index, value)
+        override fun bindLong(index: Int, value: Long) = statement.setLong(index, value)
+        override fun bindText(index: Int, value: String) = statement.setString(index, value)
+        override fun bindNull(index: Int) = statement.setNull(index, Types.NULL)
+        override fun getBlob(index: Int): ByteArray = rows!!.getBytes(index + 1)
+        override fun getDouble(index: Int): Double = rows!!.getDouble(index + 1)
+        override fun getLong(index: Int): Long = rows!!.getLong(index + 1)
+        override fun getText(index: Int): String = rows!!.getString(index + 1)
+        override fun isNull(index: Int): Boolean = rows!!.getObject(index + 1) == null
+        override fun getColumnCount(): Int = statement.metaData?.columnCount ?: 0
+        override fun getColumnName(index: Int): String = statement.metaData.getColumnName(index + 1)
+
+        override fun getColumnType(index: Int): Int = when (rows!!.getObject(index + 1)) {
+            null -> 5
+            is Int, is Long -> 1
+            is Float, is Double -> 2
+            is String -> 3
+            else -> 4
+        }
+
+        override fun step(): Boolean {
+            val open = rows ?: run {
+                if (!statement.execute()) return false
+                statement.resultSet.also { rows = it }
+            }
+            return open.next()
+        }
+
+        override fun reset() {
+            rows?.close()
+            rows = null
+        }
+
+        override fun clearBindings() = statement.clearParameters()
+
+        override fun close() {
+            reset()
+            statement.close()
+        }
+    }
+
+    private companion object {
+        /** `createOpenDelegate` is protected, and the class that has it is final. */
+        fun room(): RoomOpenDelegate {
+            val database = Class.forName("io.grimoire.app.data.local.AppDatabase_Impl").getDeclaredConstructor().newInstance()
+            val delegate = database.javaClass.getDeclaredMethod("createOpenDelegate").apply { isAccessible = true }
+            return delegate.invoke(database) as RoomOpenDelegate
+        }
+    }
+}

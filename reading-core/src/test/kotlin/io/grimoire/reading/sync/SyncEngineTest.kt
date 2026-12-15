@@ -58,6 +58,25 @@ open class SyncEngineTest {
         assertEquals(SyncReport(), b.sync())
     }
 
+    @Test fun aFirstReadDatedByAClockThatRunsAheadIsBroughtDownToTheStamp() = runBlocking {
+        val a = Device()
+        a.clock.now = START + HOUR
+        a.sync()
+        val queued = a.queue(chapter(1, 1, true).copy(firstReadAt = a.clock.now))
+        // The stamp is in the service's time, an hour behind this device's clock.
+        assertEquals(Hlc(START, 0, a.state.deviceId), queued.hlc)
+        assertEquals(START, (queued.edit as SyncEdit.PutChapterState).firstReadAt)
+        // One just before its stamp is left as the device has it.
+        val earlier = a.queue(chapter(1, 2, true).copy(firstReadAt = START - 1))
+        assertEquals(START, earlier.hlc.wallMillis)
+        assertEquals(START - 1, (earlier.edit as SyncEdit.PutChapterState).firstReadAt)
+
+        assertEquals(2, a.sync().pushed)
+        assertTrue(a.store.outbox.isEmpty())
+        val chapter = SyncIds.chapterId(novel(1).id, "/c/1")
+        assertEquals(START, (service.record(RecordRef(RecordKind.CHAPTER_STATE, chapter)) as SyncRecord.ChapterState).firstReadAt)
+    }
+
     @Test fun offlineEditsOnTwoDevicesConverge() = runBlocking {
         val a = Device()
         val b = Device()

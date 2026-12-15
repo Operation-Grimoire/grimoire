@@ -1,0 +1,40 @@
+package io.grimoire.reading.sync
+
+/**
+ * Keeps an app's own tables and the stored records in step. [SqlSyncStore] calls it
+ * inside its transactions, with the statements of the transaction.
+ *
+ * The app's tables stay the ones the app reads and writes. A mirror turns what
+ * changed in them into queued edits, and writes each record the service returns
+ * into them. [SyncRecords] reads the stored records, and `sync` the queue.
+ */
+interface SyncMirror {
+    /**
+     * Called first in every transaction. Queues an edit, with [SyncTransaction.queue],
+     * for each change made in the app's tables since the last call, oldest first.
+     * This is the only place a mirror queues edits.
+     */
+    suspend fun collect(sql: SyncSql, sync: SyncTransaction)
+
+    /**
+     * [record] was stored. Writes it to the app's tables, except where an edit still
+     * queued for the record says otherwise: the device's own choice stays until the
+     * service has answered it. An edit the service has just answered is no longer
+     * queued. One it refused has its answer too, though it stays in the queue.
+     */
+    suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord)
+
+    /**
+     * [record] was stored, was deleted on the service, and is stored no longer. The
+     * app's tables go back to what they hold for a record that never was, with the
+     * same exception as in [stored].
+     */
+    suspend fun removed(sql: SyncSql, sync: SyncTransaction, record: SyncRecord)
+
+    /**
+     * Called last in every transaction. What the mirror itself wrote to the app's
+     * tables since [collect] is not a change to queue. A mirror may still leave
+     * itself word that a row is to be compared with sync in the next [collect].
+     */
+    suspend fun settle(sql: SyncSql)
+}
