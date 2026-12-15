@@ -16,7 +16,8 @@ class HttpSyncRemoteTest {
         private val answers = ArrayDeque<() -> SyncHttpResponse>()
         val remote = HttpSyncRemote("https://sync.example/", { token }, this)
 
-        fun answer(body: String, status: Int = 200) = answers.addLast { SyncHttpResponse(status, body) }
+        fun answer(body: String, status: Int = 200, headers: Map<String, String> = emptyMap()) =
+            answers.addLast { SyncHttpResponse(status, body, headers) }
         fun fail(failure: IOException) = answers.addLast { throw failure }
 
         override suspend fun send(request: SyncHttpRequest): SyncHttpResponse {
@@ -273,8 +274,8 @@ class HttpSyncRemoteTest {
             Triple(400, service("ValidationException", "client_token_required"), RemoteFailure.INVALID),
             Triple(400, service("ValidationException", "unknown_operation"), RemoteFailure.INVALID),
             Triple(403, service("AccessDeniedException", "unauthenticated"), RemoteFailure.SIGNED_OUT),
-            Triple(403, service("AccessDeniedException", "account_not_provisioned"), RemoteFailure.ACCOUNT_UNAVAILABLE),
-            Triple(403, service("AccessDeniedException", "account_deleting"), RemoteFailure.ACCOUNT_UNAVAILABLE),
+            Triple(403, service("AccessDeniedException", "account_not_provisioned"), RemoteFailure.ACCOUNT_NOT_PROVISIONED),
+            Triple(403, service("AccessDeniedException", "account_deleting"), RemoteFailure.ACCOUNT_DELETING),
             Triple(403, service("AccessDeniedException", "a_later_reason"), RemoteFailure.ACCOUNT_UNAVAILABLE),
             Triple(402, service("ServiceQuotaExceededException", null), RemoteFailure.QUOTA_EXCEEDED),
             Triple(429, service("ThrottlingException", null), RemoteFailure.UNAVAILABLE),
@@ -322,6 +323,122 @@ class HttpSyncRemoteTest {
         val wire = Wire()
         wire.answer(service("ConflictException", "cursor_expired"), 409)
         assertEquals("Why. (HTTP 409, cursor_expired)", failure { wire.remote.pull(DEVICE, "c1.0.0", 200) }.message)
+    }
+
+    @Test fun throttlingAndQuotaMetadataAreParsedFromRefusals() {
+        // 429 ThrottlingException with body retryAfterSeconds.
+        val bodyThrottle = Wire()
+        bodyThrottle.answer(
+            """{"message":"Slow down.","requestId":"r-1","retryAfterSeconds":30,"__type":"ThrottlingException"}""",
+            status = 429,
+            headers = mapOf("Retry-After" to "90"),
+        )
+        val fromBody = failure { bodyThrottle.remote.pull(DEVICE, null, 200) }
+        assertEquals(RemoteFailure.UNAVAILABLE, fromBody.failure)
+        assertEquals(30L, fromBody.retryAfterSeconds)
+        assertNull(fromBody.quotaCode)
+
+        // 429 fallback to numeric HTTP Retry-After header (case-insensitive) when body omits retryAfterSeconds.
+        val headerThrottle = Wire()
+        headerThrottle.answer(
+            """{"message":"Slow down.","__type":"ThrottlingException"}""",
+            status = 429,
+            headers = mapOf("Retry-After" to " 45 "),
+        )
+        val fromHeader = failure { headerThrottle.remote.pull(DEVICE, null, 200) }
+        assertEquals(RemoteFailure.UNAVAILABLE, fromHeader.failure)
+        assertEquals(45L, fromHeader.retryAfterSeconds)
+
+        // Non-numeric Retry-After (HTTP-date) or negative values are ignored cleanly.
+        val nonNumeric = Wire()
+        nonNumeric.answer("", status = 429, headers = mapOf("retry-after" to "Wed, 21 Oct 2026 07:28:00 GMT"))
+        assertNull(failure { nonNumeric.remote.pull(DEVICE, null, 200) }.retryAfterSeconds)
+
+        // 402 ServiceQuotaExceededException with quotaCode.
+        for (code in listOf("novels", "chapter_states", "categories", "sources", "devices")) {
+            val quota = Wire()
+            quota.answer(
+                """{"message":"Limit reached.","requestId":"r-2","quotaCode":"$code","__type":"ServiceQuotaExceededException"}""",
+                status = 402,
+            )
+            val err = failure { quota.remote.push(DEVICE, "push-1", listOf(StampedEdit(SyncEdit.DeleteCategory(CATEGORY), stamp))) }
+            assertEquals(RemoteFailure.QUOTA_EXCEEDED, err.failure)
+            assertEquals(code, err.quotaCode)
+            assertNull(err.retryAfterSeconds)
+        }
+    }
+
+    @Test fun sessionBackedRemoteRefreshesTokenOnceOnSignedOut() = runBlocking {
+        // 403 unauthenticated triggers exactly one forced refresh, then succeeds.
+        val wire = Wire()
+        wire.answer(
+            """{"message":"Expired.","reason":"unauthenticated","__type":"AccessDeniedException"}""",
+            status = 403,
+        )
+        wire.answer("""{"changes":[],"cursor":"c1.1.0","upToDate":true,"serverTime":"2026-12-15T01:27:46.592Z"}""")
+        val calls = ArrayList<Boolean>()
+        val session = SyncSession(
+            accountId = "sub-123",
+            endpoint = "https://sync.example/",
+            email = "reader@example.com",
+            displayName = "Reader",
+        ) { forceRefresh ->
+            calls += forceRefresh
+            if (forceRefresh) "fresh-id-token" else "stale-id-token"
+        }
+        val remote = HttpSyncRemote(session, wire)
+        val page = remote.pull(DEVICE, null, 200)
+        assertEquals("c1.1.0", page.cursor)
+        assertEquals(listOf(false, true), calls)
+        assertEquals(listOf("Bearer stale-id-token", "Bearer fresh-id-token"), wire.requests.map { it.headers["authorization"] })
+        assertEquals("sub-123", session.accountId)
+        assertEquals("reader@example.com", session.email)
+        assertEquals("Reader", session.displayName)
+
+        // 401 fallback also triggers one forced refresh and stops after 1 retry if still signed out.
+        val stuck = Wire()
+        stuck.answer("", status = 401)
+        stuck.answer("", status = 401)
+        val stuckCalls = ArrayList<Boolean>()
+        val stuckRemote = HttpSyncRemote.withRefresh("https://sync.example", { force ->
+            stuckCalls += force
+            if (force) "still-bad" else "old-bad"
+        }, stuck)
+        assertEquals(RemoteFailure.SIGNED_OUT, failure { stuckRemote.pull(DEVICE, null, 200) }.failure)
+        assertEquals(listOf(false, true), stuckCalls)
+        assertEquals(2, stuck.requests.size)
+
+        // Null on forced refresh fails immediately without a second HTTP call.
+        val loggedOut = Wire()
+        loggedOut.answer(
+            """{"message":"Expired.","reason":"unauthenticated","__type":"AccessDeniedException"}""",
+            status = 403,
+        )
+        val loggedOutCalls = ArrayList<Boolean>()
+        val loggedOutRemote = HttpSyncRemote.withRefresh("https://sync.example", { force ->
+            loggedOutCalls += force
+            if (force) null else "stale"
+        }, loggedOut)
+        assertEquals(RemoteFailure.SIGNED_OUT, failure { loggedOutRemote.pull(DEVICE, null, 200) }.failure)
+        assertEquals(listOf(false, true), loggedOutCalls)
+        assertEquals(1, loggedOut.requests.size)
+
+        // ACCOUNT_NOT_PROVISIONED and ACCOUNT_DELETING do NOT trigger token refresh.
+        for (reason in listOf("account_not_provisioned", "account_deleting")) {
+            val otherWire = Wire()
+            otherWire.answer(
+                """{"message":"No.","reason":"$reason","__type":"AccessDeniedException"}""",
+                status = 403,
+            )
+            val otherCalls = ArrayList<Boolean>()
+            val otherRemote = HttpSyncRemote.withRefresh("https://sync.example", { force ->
+                otherCalls += force
+                "tok"
+            }, otherWire)
+            failure { otherRemote.pull(DEVICE, null, 200) }
+            assertEquals(reason, listOf(false), otherCalls)
+            assertEquals(reason, 1, otherWire.requests.size)
+        }
     }
 
     @Test fun aRefusedPushNamesTheEditsTheServiceCouldNotRead() {

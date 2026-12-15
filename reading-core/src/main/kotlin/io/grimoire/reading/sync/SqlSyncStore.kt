@@ -12,6 +12,33 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
         transaction.block().also { mirror?.settle(sql) }
     }
 
+    override suspend fun clear() = database.transaction { sql ->
+        for (table in SyncSchema.TABLES) sql.execute("DELETE FROM $table")
+    }
+
+    /**
+     * Runs bounded seeding transactions with direct access to [SyncSql] and
+     * [SyncTransaction], repeating while [step] returns true. Does not run [mirror]
+     * hooks per chunk so a platform mirror can seed a large library in short
+     * transactions without re-scanning change tables on every chunk.
+     *
+     * Returns the number of chunk transactions executed.
+     */
+    suspend fun seedInChunks(
+        chunkSize: Int = DEFAULT_SEED_CHUNK_SIZE,
+        step: suspend (sql: SyncSql, sync: SyncTransaction, limit: Int) -> Boolean,
+    ): Int {
+        require(chunkSize > 0) { "Chunk size must be positive" }
+        var chunks = 0
+        while (true) {
+            val more = database.transaction { sql ->
+                step(sql, Transaction(sql, mirror = null), chunkSize)
+            }
+            chunks++
+            if (!more) return chunks
+        }
+    }
+
     private class Transaction(private val sql: SyncSql, private val mirror: SyncMirror?) : SyncTransaction {
         override suspend fun state(): SyncState? = sql.query(
             "SELECT account, deviceId, cursor, fullResync, generation, floor, lastQueued, accepted, serverTime, " +

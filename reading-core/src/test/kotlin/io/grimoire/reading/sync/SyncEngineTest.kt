@@ -786,6 +786,177 @@ open class SyncEngineTest {
         assertTrue(a.store.outbox.isEmpty())
     }
 
+    @Test fun accountNotProvisionedAndAccountDeletingHaltSyncWithoutSettingEditsAside() = runBlocking {
+        for (accountFailure in listOf(RemoteFailure.ACCOUNT_NOT_PROVISIONED, RemoteFailure.ACCOUNT_DELETING, RemoteFailure.ACCOUNT_UNAVAILABLE)) {
+            val a = Device()
+            a.queue(a.membership(1, true))
+            service.failPushes += accountFailure
+            try {
+                a.sync()
+                fail("Expected $accountFailure")
+            } catch (thrown: SyncRemoteException) {
+                assertEquals(accountFailure, thrown.failure)
+            }
+            val queued = a.store.outbox.values.single()
+            assertNull("$accountFailure must not set edits aside", queued.rejection)
+        }
+    }
+
+    private class DualClock(
+        var wall: Long,
+        var mono: Long?,
+        var gen: Long? = 1L,
+    ) : SyncClock {
+        override fun wallMillis(): Long = wall
+        override fun monotonicMillis(): Long? = mono
+        override fun generation(): Long? = gen
+    }
+
+    @Test fun dualClockAnchorUsesMaxOfWallAndMonotonicAndInvalidatesAcrossRebootOrRestart() = runBlocking {
+        val store = newStore()
+        val clock = DualClock(wall = START, mono = 10_000L, gen = 1L)
+        val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, service.remote, clock, Random(101))
+
+        // Initial sync establishes (S = START, W = START, M = 10_000, gen = 1).
+        engine.sync()
+        assertEquals(MonotonicAnchor(START, START, 10_000L, 1L), engine.monotonicAnchor)
+
+        // Rule 1: Wall clock jumps backward by 1 hour while monotonic advances 5 seconds.
+        // Dual-clock anchor uses max(S + (wall - W), S + (mono - M)) = START + 5_000.
+        clock.wall = START - HOUR
+        clock.mono = 15_000L
+        val afterWallBack = engine.queue(chapter(1, 1, true))
+        assertEquals(START + 5_000L, afterWallBack.hlc.wallMillis)
+
+        // Wall clock jumps forward by 20 seconds while monotonic only advances 10 seconds -> wall estimate wins.
+        clock.wall = START + 20_000L
+        clock.mono = 20_000L
+        val afterWallForward = engine.queue(chapter(1, 2, true))
+        assertEquals(START + 20_000L, afterWallForward.hlc.wallMillis)
+
+        // Rule 2a: Reboot (BOOT_COUNT generation increments) invalidates M -> falls back to S + (wallNow - W).
+        // Set wall = START + 30_000 and stale/high mono = 999_999 with new gen = 2.
+        clock.gen = 2L
+        clock.wall = START + 30_000L
+        clock.mono = 999_999L
+        val afterReboot = engine.queue(chapter(1, 3, true))
+        assertEquals(START + 30_000L, afterReboot.hlc.wallMillis)
+
+        // Next server response establishes a fresh anchor with gen = 2 and mono = 999_999.
+        server.now = START + 30_000L
+        engine.sync()
+        assertEquals(MonotonicAnchor(START + 30_000L, START + 30_000L, 999_999L, 2L), engine.monotonicAnchor)
+        clock.wall = START // wall jumps back again
+        clock.mono = 1_003_999L // +4_000 ms since fresh anchor (999_999 + 4_000)
+        val afterFreshAnchor = engine.queue(chapter(1, 4, true))
+        assertEquals(START + 34_000L, afterFreshAnchor.hlc.wallMillis)
+
+        // Rule 2b: Process / JVM restart (new SyncEngine over same store has anchor = null).
+        // Uses S + (wallNow - W) = (START + 30_000) + ((START + 40_000) - (START + 30_000)) = START + 40_000.
+        val restartedClock = DualClock(wall = START + 40_000L, mono = 500_000_000L, gen = 2L)
+        val restarted = SyncEngine("owner", SyncDevice(SyncDevice.Platform.DESKTOP_LINUX, "1.0"), store, service.remote, restartedClock, Random(102))
+        assertNull(restarted.monotonicAnchor)
+        val afterRestart = restarted.queue(chapter(1, 5, true))
+        assertEquals(START + 40_000L, afterRestart.hlc.wallMillis)
+    }
+
+    @Test fun floorRisesOnlyFromAcceptedStampsAndNeverFromLocalQueuedOrRejectedEdits() = runBlocking {
+        val a = Device()
+        val b = Device()
+        a.sync()
+        assertNull(a.state.floor)
+
+        // Rule 3: Local unaccepted queued edits (even far ahead) never raise floor.
+        a.clock.now = START + HOUR
+        a.queue(chapter(1, 1, true))
+        assertNull("Unaccepted queued edit must not raise floor", a.state.floor)
+
+        // A rejected edit (CATEGORY_NAME_REQUIRED) never raises floor either.
+        a.clock.now = START
+        val badCategory = SyncEdit.PutCategory(SyncIds.newCategoryId(Random(99)), order = 1)
+        val c = Device()
+        c.clock.now = START + 50_000
+        c.queue(badCategory)
+        c.sync()
+        assertEquals(Rejection.CATEGORY_NAME_REQUIRED, c.store.outbox.values.single().rejection)
+        assertNull("Rejected edit must not raise floor", c.state.floor)
+
+        // Accepted outcomes (APPLIED, ALREADY_APPLIED, SUPERSEDED) and ListChanges raise floor.
+        b.clock.now = START + 10_000
+        val bApplied = b.queue(chapter(2, 1, true))
+        b.sync()
+        assertEquals("APPLIED raises floor", bApplied.hlc, b.state.floor)
+
+        // Push a superseded edit from a fresh device whose clock is behind b's accepted stamp.
+        val d = Device()
+        d.clock.now = START
+        d.queue(chapter(2, 1, false))
+        d.sync()
+        assertEquals("SUPERSEDED raises floor to server-accepted record stamp", bApplied.hlc, d.state.floor)
+
+        // Push an already-applied edit from another device.
+        val e = Device()
+        e.clock.now = START
+        e.queue(chapter(2, 1, true))
+        e.sync()
+        assertEquals("ALREADY_APPLIED raises floor to server-accepted record stamp", bApplied.hlc, e.state.floor)
+    }
+
+    @Test fun notBeforeIsImmutableAndClockAheadRestampsEntireOutboxWithoutCurrentAnchor() = runBlocking {
+        val a = Device()
+        val b = Device()
+
+        // Establish initial serverTime = START and floor = bStamp (START + 5_000).
+        b.clock.now = START + 5_000
+        val bEdit = b.queue(chapter(9, 1, true))
+        b.sync()
+        a.sync()
+        assertEquals(START, a.state.serverTime)
+        assertEquals(bEdit.hlc, a.state.floor)
+
+        // Clock jumps +1 hour. Queue 45 edits (> MAX_BATCH = 40) so 40 go in batch 1 and 5 sit behind it.
+        a.clock.now = START + HOUR
+        repeat(45) { i -> a.queue(chapter(1, i, true)) }
+        val expectedNotBefore = bEdit.hlc // max(START, floor = START+5_000)
+        assertTrue(a.store.outbox.values.all { it.notBefore == expectedNotBefore })
+
+        // Server time advances by 10 minutes before push; restamping MUST use notBefore, NOT current anchor!
+        server.now = START + 10 * 60 * 1000
+        val beforePushes = service.pushes.size
+        val report = a.sync()
+        assertEquals(45, report.pushed)
+        assertTrue(a.store.outbox.isEmpty())
+
+        // Batch 1 (40 edits) was rejected with clock_ahead; then ALL 45 edits were restamped in outbox order
+        // starting from max(accepted=null, notBefore=bEdit.hlc) + 1 counter (wallMillis = START + 5_000, NOT START + 10 min!).
+        val aPushes = service.pushes.drop(beforePushes)
+        assertEquals(3, aPushes.size) // initial 40 (rejected clock_ahead), retry 40, retry 5
+        val retryBatch1 = aPushes[1].edits
+        val retryBatch2 = aPushes[2].edits
+        assertEquals(40, retryBatch1.size)
+        assertEquals(5, retryBatch2.size)
+        val allRestamped = retryBatch1 + retryBatch2
+        assertEquals(45, allRestamped.size)
+        for (i in allRestamped.indices) {
+            val expected = Hlc(bEdit.hlc.wallMillis, bEdit.hlc.counter + 1 + i, a.state.deviceId)
+            assertEquals("Edit $i must restamp from immutable notBefore in outbox order", expected, allRestamped[i].hlc)
+        }
+    }
+
+    @Test fun chunkedSeedingAndClearResetWorkEndToEnd() = runBlocking {
+        val a = Device()
+        val edits = List(95) { i -> chapter(5, i, true) }
+        assertEquals(95, a.engine.queueChunked(edits, chunkSize = 25))
+        assertEquals(95, a.store.outbox.size)
+        assertEquals(SyncReport(pushed = 95, pulled = 95, fullResync = true), a.sync())
+        assertEquals(95, a.store.records.size)
+
+        a.store.clear()
+        assertNull(a.store.state)
+        assertTrue(a.store.outbox.isEmpty())
+        assertTrue(a.store.records.isEmpty())
+    }
+
     private companion object {
         const val HOUR = 60 * 60 * 1000L
         const val SOURCE = 17L

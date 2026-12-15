@@ -35,3 +35,58 @@ data class Hlc(val wallMillis: Long, val counter: Int, val deviceId: String) : C
         fun newest(a: Hlc?, b: Hlc?): Hlc? = if (a == null || (b != null && b > a)) b else a
     }
 }
+
+/**
+ * Wall and monotonic time for stamping sync edits.
+ *
+ * The wall clock can jump when NTP or the user changes device time. The monotonic
+ * clock advances steadily while the device stays booted (Android:
+ * `SystemClock.elapsedRealtime()`, Desktop: `System.nanoTime()`), and resets across
+ * reboots or process restarts.
+ *
+ * [generation] identifies the monotonic epoch (for example Android's
+ * `Settings.Global.BOOT_COUNT`). Whenever [generation] changes or [monotonicMillis]
+ * returns null, any in-memory [MonotonicAnchor] is invalidated so a stale monotonic
+ * reading is never reused.
+ */
+interface SyncClock {
+    /** Current wall-clock time in epoch milliseconds. */
+    fun wallMillis(): Long
+
+    /** Monotonic time in milliseconds, or null when unavailable. */
+    fun monotonicMillis(): Long? = null
+
+    /**
+     * Identifies the monotonic clock epoch. A change invalidates any in-memory
+     * [MonotonicAnchor]. Defaults to null (constant epoch within one process).
+     */
+    fun generation(): Long? = null
+
+    companion object {
+        /** Default JVM clock backed by [System.currentTimeMillis] and [System.nanoTime]. */
+        val SYSTEM: SyncClock = object : SyncClock {
+            override fun wallMillis(): Long = System.currentTimeMillis()
+            override fun monotonicMillis(): Long = Math.floorDiv(System.nanoTime(), 1_000_000L)
+        }
+
+        /** Adapts a wall-clock-only lambda (no monotonic anchor). */
+        fun wallOnly(wallClock: () -> Long): SyncClock = object : SyncClock {
+            override fun wallMillis(): Long = wallClock()
+        }
+    }
+}
+
+/**
+ * In-memory monotonic anchor `M` paired with the persisted `(S, W)` anchor
+ * (`serverTime`, `wallAtServerTime`) from the same server response.
+ *
+ * Never persisted to disk: across a process restart or reboot it starts absent, and
+ * if [generation] changes or the monotonic clock moves backwards it is ignored until
+ * the next server response establishes a fresh anchor.
+ */
+data class MonotonicAnchor(
+    val serverTime: Long,
+    val wallAtServerTime: Long,
+    val monotonicAtServerTime: Long,
+    val generation: Long? = null,
+)

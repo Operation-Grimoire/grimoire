@@ -30,7 +30,12 @@ class UrlTransport : SyncTransport {
         }
         val status = connection.responseCode
         val stream = if (status >= 400) connection.errorStream else connection.inputStream
-        val answer = SyncHttpResponse(status, stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty())
+        val headers = buildMap {
+            connection.headerFields.forEach { (name, values) ->
+                if (name != null && values.isNotEmpty()) put(name.lowercase(), values.joinToString(", "))
+            }
+        }
+        val answer = SyncHttpResponse(status, stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty(), headers)
         requests += request
         answers += answer
         if (lose?.invoke(request) == true) {

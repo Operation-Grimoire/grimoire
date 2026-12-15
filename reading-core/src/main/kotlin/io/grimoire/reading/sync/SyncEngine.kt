@@ -50,11 +50,30 @@ class SyncEngine(
     private val device: SyncDevice,
     private val store: SyncStore,
     private val remote: SyncRemote,
-    private val wallClock: () -> Long = System::currentTimeMillis,
+    private val clock: SyncClock = SyncClock.SYSTEM,
     private val random: Random = SecureRandom(),
 ) {
+    constructor(
+        account: String,
+        device: SyncDevice,
+        store: SyncStore,
+        remote: SyncRemote,
+        wallClock: () -> Long,
+        random: Random = SecureRandom(),
+    ) : this(account, device, store, remote, SyncClock.wallOnly(wallClock), random)
+
     private val running = Mutex()
     private var registered = false
+
+    @Volatile
+    private var anchor: MonotonicAnchor? = null
+
+    /**
+     * The in-memory monotonic anchor `M` paired with the latest persisted server
+     * response, or null before any response in this process or when [clock] provides
+     * no monotonic reading.
+     */
+    val monotonicAnchor: MonotonicAnchor? get() = anchor
 
     /**
      * Stamps and queues an edit by itself. An adapter that also writes local tables
@@ -62,7 +81,17 @@ class SyncEngine(
      */
     suspend fun queue(edit: SyncEdit): QueuedEdit = store.transaction {
         open()
-        checkNotNull(queue(edit, wallClock()))
+        checkNotNull(queue(edit, clock, anchor))
+    }
+
+    /**
+     * Stamps and queues [edits] across bounded transactions of at most [chunkSize]
+     * edits each, initializing sync state for this account if needed.
+     */
+    suspend fun queueChunked(edits: Iterable<SyncEdit>, chunkSize: Int = DEFAULT_SEED_CHUNK_SIZE): Int {
+        require(chunkSize > 0) { "Chunk size must be positive" }
+        store.transaction { open() }
+        return store.queueChunked(edits, chunkSize, clock, anchor)
     }
 
     /**
@@ -246,6 +275,7 @@ class SyncEngine(
                 continue
             }
             val settled = store.transaction { settle(batch, response, park = restamps >= MAX_RESTAMPS) }
+            anchor = settled.anchor
             if (settled.restamped) restamps++
             report = report.copy(pushed = report.pushed + settled.answered, rejected = report.rejected + settled.parked)
             if (found != null) {
@@ -297,13 +327,20 @@ class SyncEngine(
         return batch
     }
 
-    private class Settled(val answered: Int, val parked: Int, val restamped: Boolean, val taken: List<Long>)
+    private class Settled(
+        val answered: Int,
+        val parked: Int,
+        val restamped: Boolean,
+        val taken: List<Long>,
+        val anchor: MonotonicAnchor?,
+    )
 
     private suspend fun SyncTransaction.settle(batch: List<QueuedEdit>, response: PushResponse, park: Boolean): Settled {
         val current = checkNotNull(state())
         var floor = current.floor
         var accepted = current.accepted
         var ahead: Long? = null
+        val clockAheadPositions = HashSet<Long>()
         var parked = 0
         val done = ArrayList<Long>()
         for ((entry, result) in batch.zip(response.results)) {
@@ -320,20 +357,26 @@ class SyncEngine(
                 }
                 is EditResult.Rejected ->
                     if (result.reason == Rejection.CLOCK_AHEAD && !park) {
-                        ahead = result.serverTime ?: response.serverTime
+                        val serverTime = result.serverTime ?: response.serverTime
+                        ahead = if (ahead == null) serverTime else minOf(ahead, serverTime)
+                        clockAheadPositions += entry.position
                     } else {
                         replace(entry.copy(batch = null, rejection = result.reason))
                         parked++
                     }
             }
         }
+        val wallAt = clock.wallMillis()
+        val monoAt = clock.monotonicMillis()
+        val genAt = clock.generation()
         var next = current.copy(
             floor = floor, accepted = accepted,
-            serverTime = response.serverTime, wallAtServerTime = wallClock(),
+            serverTime = response.serverTime, wallAtServerTime = wallAt,
         )
-        ahead?.let { next = restamp(next, it) }
+        ahead?.let { next = restamp(next, it, clockAheadPositions) }
         saveState(next)
-        return Settled(done.size + parked, parked, ahead != null, done)
+        val nextAnchor = monoAt?.let { MonotonicAnchor(response.serverTime, wallAt, it, genAt) }
+        return Settled(done.size + parked, parked, ahead != null, done, nextAnchor)
     }
 
     private suspend fun SyncTransaction.keep(record: SyncRecord, generation: Long) {
@@ -390,12 +433,16 @@ class SyncEngine(
      * when that edit has left the queue. For an edit set aside earlier, that can be
      * an edit made after it, so a retried old edit may end the newer of the two.
      */
-    private suspend fun SyncTransaction.restamp(state: SyncState, serverTime: Long): SyncState {
+    private suspend fun SyncTransaction.restamp(
+        state: SyncState,
+        serverTime: Long,
+        forced: Set<Long> = emptySet(),
+    ): SyncState {
         val limit = serverTime + Hlc.MAX_AHEAD_MILLIS
         var previous = state.accepted
         var last: Hlc? = null
         scan { entry ->
-            if (entry.hlc.wallMillis <= limit) {
+            if (entry.hlc.wallMillis <= limit && entry.position !in forced) {
                 previous = Hlc.newest(previous, entry.hlc)
                 last = entry.hlc
                 return@scan
@@ -428,14 +475,17 @@ class SyncEngine(
             if (!page.upToDate && page.changes.isEmpty() && page.cursor == cursor) {
                 throw SyncRemoteException(RemoteFailure.INVALID, "The pull does not move")
             }
-            val finished = store.transaction { take(page) }
-            report = report.copy(pulled = report.pulled + page.changes.size, fullResync = report.fullResync || finished)
+            val taken = store.transaction { take(page) }
+            anchor = taken.anchor
+            report = report.copy(pulled = report.pulled + page.changes.size, fullResync = report.fullResync || taken.finished)
             if (page.upToDate) return report
         }
     }
 
-    /** Stores one page and its cursor together. Returns true when it ends a full pull. */
-    private suspend fun SyncTransaction.take(page: PullResponse): Boolean {
+    private class Taken(val finished: Boolean, val anchor: MonotonicAnchor?)
+
+    /** Stores one page and its cursor together. */
+    private suspend fun SyncTransaction.take(page: PullResponse): Taken {
         val current = checkNotNull(state())
         var floor = current.floor
         for (record in page.changes) {
@@ -444,13 +494,16 @@ class SyncEngine(
         }
         val finished = current.fullResync && page.upToDate
         if (finished) removeOlderThan(current.generation)
+        val wallAt = clock.wallMillis()
+        val monoAt = clock.monotonicMillis()
+        val genAt = clock.generation()
         saveState(
             current.copy(
                 cursor = page.cursor, fullResync = current.fullResync && !page.upToDate, floor = floor,
-                serverTime = page.serverTime, wallAtServerTime = wallClock(),
+                serverTime = page.serverTime, wallAtServerTime = wallAt,
             ),
         )
-        return finished
+        return Taken(finished, monoAt?.let { MonotonicAnchor(page.serverTime, wallAt, it, genAt) })
     }
 
     /** Every queued edit, in order. */

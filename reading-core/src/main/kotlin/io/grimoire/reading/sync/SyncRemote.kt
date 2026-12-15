@@ -35,7 +35,13 @@ enum class RemoteFailure {
     /** No session, or one the service refused. */
     SIGNED_OUT,
 
-    /** The account is not ready, or is being deleted. */
+    /** The signed-in identity has not been provisioned for sync yet. */
+    ACCOUNT_NOT_PROVISIONED,
+
+    /** The account is being deleted and cannot accept sync requests. */
+    ACCOUNT_DELETING,
+
+    /** The account is unavailable for another reason. */
     ACCOUNT_UNAVAILABLE,
 
     /** The account is at a limit. */
@@ -58,6 +64,16 @@ class SyncRemoteException(
      * named none.
      */
     val unreadable: List<Int> = emptyList(),
+    /**
+     * With [RemoteFailure.UNAVAILABLE] from throttling (HTTP 429): how many seconds the
+     * service asked this device to wait before trying again, if given.
+     */
+    val retryAfterSeconds: Long? = null,
+    /**
+     * With [RemoteFailure.QUOTA_EXCEEDED] (HTTP 402): which limit the account reached
+     * (for example `novels`, `chapter_states`, `categories`, `sources`, `devices`), if given.
+     */
+    val quotaCode: String? = null,
 ) : Exception(message ?: failure.name, cause)
 
 /**
