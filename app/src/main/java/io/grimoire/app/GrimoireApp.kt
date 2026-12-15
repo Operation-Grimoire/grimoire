@@ -25,6 +25,7 @@ import io.grimoire.app.data.local.SourceIdMigrator
 import io.grimoire.app.data.local.TransientNovelPruner
 import io.grimoire.app.data.schedule.ScheduleMigrator
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.di.AppStartHook
 import io.grimoire.app.di.GitHubAuthorized
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.api.network.NetworkContext
@@ -54,6 +55,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject lateinit var analytics: io.grimoire.app.data.analytics.Analytics
     @Inject lateinit var analyticsPreferences: io.grimoire.app.data.preferences.AnalyticsPreferences
     @Inject @GitHubAuthorized lateinit var imageHttpClient: OkHttpClient
+    @Inject lateinit var startHooks: Set<@JvmSuppressWildcards AppStartHook>
 
     private var relockJob: Job? = null
     private var launchWorkStarted = false
@@ -218,6 +220,8 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
             // Clear browse rows left stale by previous sessions on cold start.
             runCatching { transientNovelPruner.prune() }
         }
+        // Empty in a release build.
+        startHooks.forEach { it.onAppStart() }
     }
 
     /**

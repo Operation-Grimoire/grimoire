@@ -109,7 +109,8 @@ See [`docs/reading-state-storage.md`](docs/reading-state-storage.md) for
 migration, receipt replay and rollback boundaries.
 `reading-core` also holds the account sync engine (`io.grimoire.reading.sync`):
 ids, stamps, the edit queue and the push/pull loop behind `SyncStore` and
-`SyncRemote` ports. No app code calls it yet; see [`docs/sync.md`](docs/sync.md).
+`SyncRemote` ports. Android's `SyncRunner` drives it; only a debug build starts it
+(over `adb`), never a release build. See [`docs/sync.md`](docs/sync.md).
 
 ```bash
 ./gradlew :app:compileDebugKotlin            # fast typecheck

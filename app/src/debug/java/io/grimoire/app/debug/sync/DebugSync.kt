@@ -1,0 +1,91 @@
+package io.grimoire.app.debug.sync
+
+import android.content.Context
+import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.sync.SyncConnection
+import io.grimoire.app.data.sync.SyncRunner
+import io.grimoire.app.data.sync.SyncStatus
+import io.grimoire.app.data.sync.appSyncRunner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Sync for a developer, in a debug build only: started and steered over
+ * `adb shell am broadcast` (see [DebugSyncReceiver] and docs/sync.md), never by the
+ * app's own screens. The connection is kept in a private file of the debug build, so
+ * sync comes back on when the app starts again, until it is stopped.
+ */
+@Singleton
+class DebugSync @Inject constructor(
+    @ApplicationContext context: Context,
+    database: AppDatabase,
+    client: OkHttpClient,
+) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val runner: SyncRunner = appSyncRunner(database, client, scope)
+    private val saved = DebugSyncSettings(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
+
+    /** The saved connection starting again. A command waits for it, so that a broadcast that starts the app finds sync as it was left. */
+    @Volatile private var resuming: Job? = null
+
+    /** At the start of the app: logs each status, and turns sync back on if it was on. */
+    fun resume() {
+        scope.launch { runner.status.collect { Log.i(TAG, describe(it)) } }
+        val connection = saved.load() ?: return
+        resuming = scope.launch {
+            try {
+                runner.start(connection)
+            } catch (failure: Exception) {
+                Log.w(TAG, "Sync did not start again: ${failure.message}")
+            }
+        }
+    }
+
+    /** Carries out [command] and says what came of it. */
+    internal suspend fun handle(command: DebugSyncCommand): String {
+        resuming?.join()
+        return when (command) {
+            is DebugSyncCommand.Start -> {
+                // A start that is refused leaves sync off. The connection before it must not come back with the app.
+                saved.clear()
+                runner.start(command.connection)
+                saved.save(command.connection)
+                "started: ${command.connection}"
+            }
+            DebugSyncCommand.Now -> if (runner.syncNow()) "sync requested" else "sync is off; send ${DebugSyncCommand.START} first"
+            DebugSyncCommand.Stop -> {
+                runner.stop()
+                saved.clear()
+                "stopped"
+            }
+            DebugSyncCommand.Leave -> {
+                runner.leave()
+                saved.clear()
+                "left: sync is off and forgotten on this device"
+            }
+            DebugSyncCommand.Status -> "${runner.connection ?: "no connection"}; ${describe(runner.status.value)}"
+        }
+    }
+
+    companion object {
+        const val TAG = "GrimoireSync"
+        private const val PREFERENCES = "debug_sync"
+
+        internal fun describe(status: SyncStatus): String = when (status) {
+            SyncStatus.Off -> "off"
+            SyncStatus.Syncing -> "syncing"
+            is SyncStatus.Synced -> "synced at ${status.at}: ${status.report}; next at ${status.next}"
+            is SyncStatus.Failed ->
+                "failed at ${status.at} (${status.failure ?: "on the device"}): ${status.message}; " +
+                    (status.next?.let { "next at $it" } ?: "waiting for ${DebugSyncCommand.NOW} or ${DebugSyncCommand.START}")
+        }
+    }
+}

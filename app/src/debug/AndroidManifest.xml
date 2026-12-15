@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <!-- Plain HTTP to this device only: the local sync service over `adb reverse`. -->
+    <application android:networkSecurityConfig="@xml/debug_network_security">
         <provider
             android:name=".testing.CheckpointWriterProvider"
             android:authorities="${applicationId}.checkpoint-fixture"
             android:exported="false"
             android:process=":checkpoint_fixture" />
+        <!-- Sync commands from `adb shell am broadcast`. DUMP: only the shell and the system can send them. -->
+        <receiver
+            android:name=".debug.sync.DebugSyncReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

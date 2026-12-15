@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only. Plain HTTP to this device itself, so that a sync service
+  running on a developer's computer is reached through `adb reverse`. Every other
+  address keeps the platform's defaults: HTTPS, with the system's certificates.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
