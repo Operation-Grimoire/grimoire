@@ -887,25 +887,34 @@ open class SyncEngineTest {
         assertEquals(Rejection.CATEGORY_NAME_REQUIRED, c.store.outbox.values.single().rejection)
         assertNull("Rejected edit must not raise floor", c.state.floor)
 
-        // Accepted outcomes (APPLIED, ALREADY_APPLIED, SUPERSEDED) and ListChanges raise floor.
+        // Accepted push outcomes (APPLIED, SUPERSEDED, ALREADY_APPLIED) each raise floor BEFORE pull runs.
         b.clock.now = START + 10_000
         val bApplied = b.queue(chapter(2, 1, true))
-        b.sync()
-        assertEquals("APPLIED raises floor", bApplied.hlc, b.state.floor)
+        service.failPull = service.pulls + 1
+        try { b.sync(); fail("Expected pull failure") } catch (e: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, e.failure) }
+        assertEquals("APPLIED push outcome raises floor before pull", bApplied.hlc, b.state.floor)
 
         // Push a superseded edit from a fresh device whose clock is behind b's accepted stamp.
         val d = Device()
         d.clock.now = START
         d.queue(chapter(2, 1, false))
-        d.sync()
-        assertEquals("SUPERSEDED raises floor to server-accepted record stamp", bApplied.hlc, d.state.floor)
+        service.failPull = service.pulls + 1
+        try { d.sync(); fail("Expected pull failure") } catch (e: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, e.failure) }
+        assertEquals("SUPERSEDED push outcome raises floor to server-accepted record stamp before pull", bApplied.hlc, d.state.floor)
 
         // Push an already-applied edit from another device.
         val e = Device()
         e.clock.now = START
         e.queue(chapter(2, 1, true))
-        e.sync()
-        assertEquals("ALREADY_APPLIED raises floor to server-accepted record stamp", bApplied.hlc, e.state.floor)
+        service.failPull = service.pulls + 1
+        try { e.sync(); fail("Expected pull failure") } catch (err: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, err.failure) }
+        assertEquals("ALREADY_APPLIED push outcome raises floor to server-accepted record stamp before pull", bApplied.hlc, e.state.floor)
+
+        // ListChanges (pull-only, zero pushes) also raises floor.
+        service.failPull = null
+        val f = Device()
+        assertEquals(SyncReport(pulled = 1, fullResync = true), f.sync())
+        assertEquals("ListChanges raises floor", bApplied.hlc, f.state.floor)
     }
 
     @Test fun notBeforeIsImmutableAndClockAheadRestampsEntireOutboxWithoutCurrentAnchor() = runBlocking {
