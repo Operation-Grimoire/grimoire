@@ -20,6 +20,11 @@ java {
 
 tasks.jar { archiveBaseName.set("reading-core") }
 
+tasks.test {
+    // SyncServiceTest runs only where this names the sync service's local build.
+    inputs.property("syncService", providers.environmentVariable("GRIMOIRE_SYNC_SERVICE").orElse(""))
+}
+
 dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")

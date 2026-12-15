@@ -1,0 +1,418 @@
+package io.grimoire.reading.sync
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.IOException
+
+/**
+ * What [HttpSyncRemote] sends and how it reads each answer. The answers are the
+ * service's own, recorded from its local build; [SyncServiceTest] runs against it.
+ */
+class HttpSyncRemoteTest {
+    private class Wire(var token: String? = "token") : SyncTransport {
+        val requests = ArrayList<SyncHttpRequest>()
+        private val answers = ArrayDeque<() -> SyncHttpResponse>()
+        val remote = HttpSyncRemote("https://sync.example/", { token }, this)
+
+        fun answer(body: String, status: Int = 200) = answers.addLast { SyncHttpResponse(status, body) }
+        fun fail(failure: IOException) = answers.addLast { throw failure }
+
+        override suspend fun send(request: SyncHttpRequest): SyncHttpResponse {
+            requests += request
+            return answers.removeFirst()()
+        }
+    }
+
+    private fun json(text: String) = Json.parseToJsonElement(text)
+
+    private fun failure(block: suspend () -> Unit): SyncRemoteException = try {
+        runBlocking { block() }
+        throw AssertionError("No failure")
+    } catch (failure: SyncRemoteException) {
+        failure
+    }
+
+    private val stamp = Hlc(1_700_000_000_000, 3, DEVICE)
+    private fun hlc(counter: Int = 3) = """{"wallMillis":1700000000000,"counter":$counter,"deviceId":"$DEVICE"}"""
+
+    @Test fun aDeviceRegistersWithItsPlatformVersionAndName() = runBlocking {
+        val wire = Wire()
+        wire.answer("""{"device":{"id":"$DEVICE","platform":"android","appVersion":"1.2.3","createdAt":"2026-12-15T01:27:46.573Z"}}""")
+        wire.remote.register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, "1.2.3", "Pixel"))
+
+        val request = wire.requests.single()
+        assertEquals("PUT", request.method)
+        assertEquals("https://sync.example/v1/devices/$DEVICE", request.url)
+        assertEquals(
+            mapOf(
+                "authorization" to "Bearer token", "crucible-version" to "2026-12-01",
+                "accept" to "application/json", "content-type" to "application/json",
+            ),
+            request.headers,
+        )
+        assertEquals(json("""{"platform":"android","appVersion":"1.2.3","displayName":"Pixel"}"""), json(request.body!!))
+    }
+
+    @Test fun aRegistrationFitsWhatTheServiceTakes() = runBlocking {
+        val wire = Wire()
+        val names = mapOf(
+            SyncDevice.Platform.ANDROID to "android", SyncDevice.Platform.DESKTOP_WINDOWS to "desktop_windows",
+            SyncDevice.Platform.DESKTOP_MACOS to "desktop_macos", SyncDevice.Platform.DESKTOP_LINUX to "desktop_linux",
+        )
+        assertEquals(SyncDevice.Platform.entries.toSet(), names.keys)
+        for ((platform, name) in names) {
+            wire.answer("{}")
+            wire.remote.register(DEVICE, SyncDevice(platform, "1.0"))
+            assertEquals(json("""{"platform":"$name","appVersion":"1.0"}"""), json(wire.requests.last().body!!))
+        }
+
+        // The service counts code points: 100 for a name, 64 for a version.
+        wire.answer("{}")
+        wire.remote.register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, " " + "9".repeat(70), "😀".repeat(101)))
+        assertEquals(
+            json("""{"platform":"android","appVersion":"${"9".repeat(64)}","displayName":"${"😀".repeat(100)}"}"""),
+            json(wire.requests.last().body!!),
+        )
+        wire.answer("{}")
+        wire.remote.register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, "  ", "  "))
+        assertEquals(json("""{"platform":"android","appVersion":"unknown"}"""), json(wire.requests.last().body!!))
+    }
+
+    @Test fun everyEditGoesAsTheModelWritesIt() = runBlocking {
+        val wire = Wire()
+        wire.answer("""{"results":[],"serverTime":"2026-12-15T01:27:46.612Z"}""")
+        val edits = listOf(
+            SyncEdit.PutNovel(
+                NOVEL, -7, "/n/1", Membership(true, 4), NovelSnapshot("Title", "Author", "https://cover", "Source"),
+                NovelOverrides(title = "Mine"), Choice.Set(CATEGORY), Choice.Set(9),
+            ),
+            SyncEdit.PutNovel(
+                NOVEL, Long.MAX_VALUE, "/n/1", Membership(false, 0), NovelSnapshot("Title"), NovelOverrides(),
+                Choice.Clear, Choice.Clear,
+            ),
+            SyncEdit.PutNovel(NOVEL, 1, "/n/1"),
+            SyncEdit.PutCategory(CATEGORY, "Shelf", 2, true),
+            SyncEdit.PutCategory(CATEGORY, hidden = false),
+            SyncEdit.DeleteCategory(CATEGORY),
+            SyncEdit.PutChapterState(
+                CHAPTER, NOVEL, "/c/1", ReadIntent(true, ReadCause.EXPLICIT), 1_700_000_000_123, ChapterProgress(0.5, "anchor"),
+            ),
+            SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1", ReadIntent(false, ReadCause.AUTOMATIC), progress = ChapterProgress(1.0)),
+            SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1", ReadIntent(true, ReadCause.BULK), 1_577_836_800_000),
+            SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1"),
+        )
+        wire.remote.push(DEVICE, "push-1", edits.mapIndexed { at, edit -> StampedEdit(edit, stamp.copy(counter = at)) })
+
+        val request = wire.requests.single()
+        assertEquals("POST", request.method)
+        assertEquals("https://sync.example/v1/sync/push", request.url)
+        assertEquals(
+            json(
+                """
+                {"clientToken":"push-1","deviceId":"$DEVICE","mutations":[
+                {"putNovel":{"novelId":"$NOVEL","sourceId":"-7","novelUrl":"/n/1","hlc":${hlc(0)},"inLibrary":true,
+                 "baseMembershipRevision":4,"snapshot":{"title":"Title","author":"Author","coverUrl":"https://cover","sourceName":"Source"},
+                 "overrides":{"title":"Mine"},"categoryId":"$CATEGORY","rating":9}},
+                {"putNovel":{"novelId":"$NOVEL","sourceId":"9223372036854775807","novelUrl":"/n/1","hlc":${hlc(1)},"inLibrary":false,
+                 "baseMembershipRevision":0,"snapshot":{"title":"Title"},"overrides":{},"clearCategory":true,"clearRating":true}},
+                {"putNovel":{"novelId":"$NOVEL","sourceId":"1","novelUrl":"/n/1","hlc":${hlc(2)}}},
+                {"putCategory":{"categoryId":"$CATEGORY","hlc":${hlc(3)},"name":"Shelf","order":2,"hidden":true}},
+                {"putCategory":{"categoryId":"$CATEGORY","hlc":${hlc(4)},"hidden":false}},
+                {"deleteCategory":{"categoryId":"$CATEGORY","hlc":${hlc(5)}}},
+                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(6)},
+                 "read":{"read":true,"cause":"explicit"},"firstReadAt":"2023-11-14T22:13:20.123Z","progress":{"fraction":0.5,"anchor":"anchor"}}},
+                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(7)},
+                 "read":{"read":false,"cause":"automatic"},"progress":{"fraction":1.0}}},
+                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(8)},
+                 "read":{"read":true,"cause":"bulk"},"firstReadAt":"2020-01-01T00:00:00Z"}},
+                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(9)}}}
+                ]}
+                """,
+            ),
+            json(request.body!!),
+        )
+    }
+
+    @Test fun aPushAnswerIsReadResultByResult() = runBlocking {
+        val wire = Wire()
+        // The first four results are a recorded answer.
+        wire.answer(
+            """
+            {"results":[
+            {"applied":{"record":{"category":{"categoryId":"$CATEGORY","name":"Fav","order":2,"hidden":false,"seq":1,"hlc":${hlc(0)}}}}},
+            {"rejected":{"reason":"category_name_required"}},
+            {"applied":{"record":{"tombstone":{"kind":"category","id":"$CATEGORY","seq":2,"hlc":${hlc(2)}}}}},
+            {"rejected":{"reason":"clock_ahead","serverTime":"2026-12-15T01:27:46.612Z"}},
+            {"alreadyApplied":{"record":{"novel":{"novelId":"$NOVEL","sourceId":"-7","novelUrl":"/n/1","inLibrary":true,
+             "membershipRevision":5,"snapshot":{"title":"Title","author":"Author","coverUrl":"https://cover","sourceName":"Source"},
+             "overrides":{"author":"Me"},"categoryId":"$CATEGORY","rating":9,"seq":3,"hlc":${hlc(4)}}}}},
+            {"superseded":{"record":{"chapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","read":true,
+             "firstReadAt":"2023-11-14T22:13:20.123Z","progress":{"fraction":0.25,"anchor":"anchor"},"seq":4,"hlc":${hlc(5)}}}}},
+            {"rejected":{"reason":"quota_exceeded","quotaCode":"novels"}},
+            {"rejected":{"reason":"invalid_first_read"}},{"rejected":{"reason":"id_mismatch"}},
+            {"rejected":{"reason":"base_revision_required"}},{"rejected":{"reason":"record_too_large"}},
+            {"rejected":{"reason":"a_reason_from_a_later_service"}},
+            {"anOutcomeFromALaterService":{"record":{}}}
+            ],"serverTime":"2026-12-15T01:27:46.612Z"}
+            """,
+        )
+        val answer = wire.remote.push(DEVICE, "push-1", listOf(StampedEdit(SyncEdit.DeleteCategory(CATEGORY), stamp)))
+
+        val serverTime = 1_797_298_066_612
+        assertEquals(serverTime, answer.serverTime)
+        assertEquals(
+            listOf(
+                EditResult.Accepted(EditResult.Outcome.APPLIED, SyncRecord.Category(CATEGORY, "Fav", 2, false, 1, stamp.copy(counter = 0))),
+                EditResult.Rejected(Rejection.CATEGORY_NAME_REQUIRED),
+                EditResult.Accepted(
+                    EditResult.Outcome.APPLIED,
+                    SyncRecord.Deleted(RecordRef(RecordKind.CATEGORY, CATEGORY), 2, stamp.copy(counter = 2)),
+                ),
+                EditResult.Rejected(Rejection.CLOCK_AHEAD, serverTime),
+                EditResult.Accepted(
+                    EditResult.Outcome.ALREADY_APPLIED,
+                    SyncRecord.Novel(
+                        NOVEL, -7, "/n/1", true, 5, NovelSnapshot("Title", "Author", "https://cover", "Source"),
+                        NovelOverrides(author = "Me"), CATEGORY, 9, 3, stamp.copy(counter = 4),
+                    ),
+                ),
+                EditResult.Accepted(
+                    EditResult.Outcome.SUPERSEDED,
+                    SyncRecord.ChapterState(
+                        CHAPTER, NOVEL, "/c/1", true, 1_700_000_000_123, ChapterProgress(0.25, "anchor"), 4, stamp.copy(counter = 5),
+                    ),
+                ),
+                EditResult.Rejected(Rejection.QUOTA_EXCEEDED),
+                EditResult.Rejected(Rejection.INVALID_FIRST_READ),
+                EditResult.Rejected(Rejection.ID_MISMATCH),
+                EditResult.Rejected(Rejection.BASE_REVISION_REQUIRED),
+                EditResult.Rejected(Rejection.RECORD_TOO_LARGE),
+                EditResult.Rejected(Rejection.OTHER),
+                // An outcome this version does not know is not read as accepted.
+                EditResult.Rejected(Rejection.OTHER),
+            ),
+            answer.results,
+        )
+    }
+
+    @Test fun aPullAsksFromTheCursorAndReadsEveryKind() = runBlocking {
+        val wire = Wire()
+        wire.answer("""{"changes":[],"cursor":"c1.1.0","upToDate":true,"serverTime":"2026-12-15T01:27:46.592Z"}""")
+        assertEquals(PullResponse(emptyList(), "c1.1.0", true, 1_797_298_066_592), wire.remote.pull(DEVICE, null, 200))
+        assertEquals("GET", wire.requests.single().method)
+        assertEquals("https://sync.example/v1/sync/changes?deviceId=$DEVICE&maxResults=200", wire.requests.single().url)
+        assertNull(wire.requests.single().body)
+        assertEquals(
+            mapOf("authorization" to "Bearer token", "crucible-version" to "2026-12-01", "accept" to "application/json"),
+            wire.requests.single().headers,
+        )
+
+        wire.answer(
+            """
+            {"changes":[
+            {"novel":{"novelId":"$NOVEL","sourceId":"12","novelUrl":"/n/1","inLibrary":false,"membershipRevision":0,"seq":1,"hlc":${hlc(1)}}},
+            {"novel":{"novelId":"$NOVEL","sourceId":"12","novelUrl":"/n/1","inLibrary":true,"membershipRevision":2,
+             "snapshot":{"title":"Title","author":null},"overrides":{},"categoryId":null,"rating":null,"aLaterField":[1],"seq":2,"hlc":${hlc(2)}}},
+            {"category":{"categoryId":"$CATEGORY","name":"Shelf","order":10000,"hidden":true,"seq":3,"hlc":${hlc(3)}}},
+            {"chapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","read":false,"seq":4,"hlc":${hlc(4)}}},
+            {"resume":{"novelId":"$NOVEL","chapterId":"$CHAPTER","anchor":"a","seq":5,"hlc":${hlc(5)}}},
+            {"source":{"sourceId":"12","packageName":"a.b","installed":true,"seq":6,"hlc":${hlc(6)}}},
+            {"tombstone":{"kind":"chapter_state","id":"$CHAPTER","seq":7,"hlc":${hlc(7)}}},
+            {"tombstone":{"kind":"novel","id":"$NOVEL","seq":8,"hlc":${hlc(8)}}},
+            {"tombstone":{"kind":"resume","id":"$NOVEL","seq":9,"hlc":${hlc(9)}}},
+            {"tombstone":{"kind":"source","id":"12","seq":10,"hlc":${hlc(10)}}},
+            {"tombstone":{"kind":"a_kind_from_a_later_service","id":"x","seq":11,"hlc":${hlc(11)}}},
+            {"aKindFromALaterService":{"id":"x"}}
+            ],"cursor":"c1.1.11.12","upToDate":false,"serverTime":"2026-12-15T03:27:46.592+02:00"}
+            """,
+        )
+        val page = wire.remote.pull(DEVICE, "c1.1.0", 9_999)
+        assertEquals("https://sync.example/v1/sync/changes?deviceId=$DEVICE&cursor=c1.1.0&maxResults=500", wire.requests.last().url)
+        assertEquals("c1.1.11.12", page.cursor)
+        assertFalse(page.upToDate)
+        assertEquals(1_797_298_066_592, page.serverTime)
+        fun at(counter: Int) = stamp.copy(counter = counter)
+        assertEquals(
+            listOf(
+                SyncRecord.Novel(NOVEL, 12, "/n/1", false, 0, seq = 1, hlc = at(1)),
+                SyncRecord.Novel(NOVEL, 12, "/n/1", true, 2, NovelSnapshot("Title"), NovelOverrides(), seq = 2, hlc = at(2)),
+                SyncRecord.Category(CATEGORY, "Shelf", 10_000, true, 3, at(3)),
+                SyncRecord.ChapterState(CHAPTER, NOVEL, "/c/1", false, seq = 4, hlc = at(4)),
+                SyncRecord.Other(RecordRef(RecordKind.RESUME, NOVEL), 5, at(5)),
+                SyncRecord.Other(RecordRef(RecordKind.SOURCE, "12"), 6, at(6)),
+                SyncRecord.Deleted(RecordRef(RecordKind.CHAPTER_STATE, CHAPTER), 7, at(7)),
+                SyncRecord.Deleted(RecordRef(RecordKind.NOVEL, NOVEL), 8, at(8)),
+                SyncRecord.Deleted(RecordRef(RecordKind.RESUME, NOVEL), 9, at(9)),
+                SyncRecord.Deleted(RecordRef(RecordKind.SOURCE, "12"), 10, at(10)),
+                // The last two are of kinds a later service added, and are passed over.
+            ),
+            page.changes,
+        )
+
+        wire.answer("""{"changes":[],"cursor":"c1.1.0","upToDate":true,"serverTime":"2026-12-15T01:27:46.592Z"}""")
+        wire.remote.pull(DEVICE, "a b&c=d/é", 0)
+        assertEquals(
+            "https://sync.example/v1/sync/changes?deviceId=$DEVICE&cursor=a%20b%26c%3Dd%2F%C3%A9&maxResults=1",
+            wire.requests.last().url,
+        )
+    }
+
+    @Test fun eachRefusalReadsAsItsFailure() {
+        fun service(type: String, reason: String?) =
+            """{"message":"Why.","requestId":"r-1",${reason?.let { """"reason":"$it",""" } ?: ""}"__type":"$type"}"""
+        val cases = listOf(
+            Triple(409, service("ConflictException", "cursor_expired"), RemoteFailure.CURSOR_EXPIRED),
+            Triple(409, service("ConflictException", "request_in_flight"), RemoteFailure.REQUEST_IN_FLIGHT),
+            Triple(409, service("ConflictException", "client_token_mismatch"), RemoteFailure.TOKEN_MISMATCH),
+            Triple(409, service("ConflictException", "a_later_reason"), RemoteFailure.UNAVAILABLE),
+            Triple(400, service("ValidationException", "device_not_registered"), RemoteFailure.DEVICE_NOT_REGISTERED),
+            Triple(400, service("ValidationException", "field_validation_failed"), RemoteFailure.INVALID),
+            Triple(400, service("ValidationException", "cannot_parse"), RemoteFailure.INVALID),
+            Triple(400, service("ValidationException", "client_token_required"), RemoteFailure.INVALID),
+            Triple(400, service("ValidationException", "unknown_operation"), RemoteFailure.INVALID),
+            Triple(403, service("AccessDeniedException", "unauthenticated"), RemoteFailure.SIGNED_OUT),
+            Triple(403, service("AccessDeniedException", "account_not_provisioned"), RemoteFailure.ACCOUNT_UNAVAILABLE),
+            Triple(403, service("AccessDeniedException", "account_deleting"), RemoteFailure.ACCOUNT_UNAVAILABLE),
+            Triple(403, service("AccessDeniedException", "a_later_reason"), RemoteFailure.ACCOUNT_UNAVAILABLE),
+            Triple(402, service("ServiceQuotaExceededException", null), RemoteFailure.QUOTA_EXCEEDED),
+            Triple(429, service("ThrottlingException", null), RemoteFailure.UNAVAILABLE),
+            Triple(500, service("InternalServerException", null), RemoteFailure.UNAVAILABLE),
+            Triple(404, service("ResourceNotFoundException", null), RemoteFailure.INVALID),
+            Triple(409, service("org.grimoireapp.cloud#ConflictException", "cursor_expired"), RemoteFailure.CURSOR_EXPIRED),
+            // Not the service's own answers.
+            Triple(401, "", RemoteFailure.SIGNED_OUT),
+            Triple(403, "<html>Forbidden</html>", RemoteFailure.INVALID),
+            Triple(413, "Too large", RemoteFailure.INVALID),
+            Triple(408, "", RemoteFailure.UNAVAILABLE),
+            Triple(429, "", RemoteFailure.UNAVAILABLE),
+            Triple(502, "Bad gateway", RemoteFailure.UNAVAILABLE),
+            Triple(503, """{"__type":7,"reason":[]}""", RemoteFailure.UNAVAILABLE),
+            Triple(409, service("AnErrorFromALaterService", "cursor_expired"), RemoteFailure.INVALID),
+            Triple(302, "", RemoteFailure.UNAVAILABLE),
+        )
+        for ((status, body, expected) in cases) {
+            val wire = Wire()
+            repeat(3) { wire.answer(body, status) }
+            val calls = listOf<suspend () -> Unit>(
+                { wire.remote.register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, "1.0")) },
+                { wire.remote.push(DEVICE, "push-1", listOf(StampedEdit(SyncEdit.DeleteCategory(CATEGORY), stamp))) },
+                { wire.remote.pull(DEVICE, null, 200) },
+            )
+            for (call in calls) assertEquals("$status $body", expected, failure(call).failure)
+        }
+
+        val wire = Wire()
+        wire.answer(service("ConflictException", "cursor_expired"), 409)
+        assertEquals("Why. (HTTP 409, cursor_expired)", failure { wire.remote.pull(DEVICE, "c1.0.0", 200) }.message)
+    }
+
+    @Test fun theTokenNeverCrossesANetworkInTheClear() = runBlocking {
+        val refused = listOf(
+            "http://sync.example", "http://192.168.1.5:8080", "http://127.0.0.1.sync.example", "http://localhost.sync.example",
+            "ftp://sync.example", "sync.example", "", "https://", "https://user:secret@sync.example",
+            "https://sync.example?stage=one", "https://sync.example#top", "https://sync example",
+        )
+        for (endpoint in refused) {
+            val failure = assertThrows(endpoint, IllegalArgumentException::class.java) { HttpSyncRemote(endpoint, { "token" }, Wire()) }
+            // What is refused may hold a password.
+            assertFalse(endpoint, endpoint.isNotEmpty() && endpoint in failure.message!!)
+        }
+
+        val accepted = mapOf(
+            "https://sync.example" to "https://sync.example", "HTTPS://sync.example:8443/" to "HTTPS://sync.example:8443",
+            "https://sync.example/stage/one//" to "https://sync.example/stage/one", "http://localhost:8080" to "http://localhost:8080",
+            "http://127.0.0.1:8080/" to "http://127.0.0.1:8080", "http://[::1]:8080" to "http://[::1]:8080",
+        )
+        for ((endpoint, base) in accepted) {
+            val wire = Wire()
+            wire.answer("{}")
+            HttpSyncRemote(endpoint, { "token" }, wire).register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"))
+            assertEquals("$base/v1/devices/$DEVICE", wire.requests.single().url)
+        }
+    }
+
+    @Test fun nobodySignedInSendsNothing() {
+        val wire = Wire(token = null)
+        assertEquals(RemoteFailure.SIGNED_OUT, failure { wire.remote.pull(DEVICE, null, 200) }.failure)
+        assertEquals(RemoteFailure.SIGNED_OUT, failure { wire.remote.register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, "1")) }.failure)
+        assertTrue(wire.requests.isEmpty())
+    }
+
+    @Test fun noAnswerIsUnavailable() {
+        val wire = Wire()
+        val lost = IOException("Connection reset")
+        wire.fail(lost)
+        val failure = failure { wire.remote.pull(DEVICE, null, 200) }
+        assertEquals(RemoteFailure.UNAVAILABLE, failure.failure)
+        assertSame(lost, failure.cause)
+
+        // The token could not be fetched: the same.
+        val remote = HttpSyncRemote("https://sync.example", { throw lost }, wire)
+        assertEquals(RemoteFailure.UNAVAILABLE, failure { remote.pull(DEVICE, null, 200) }.failure)
+        assertEquals(1, wire.requests.size)
+    }
+
+    /** The service may have applied the push, so its edits must not be set aside as unreadable. */
+    @Test fun anAnswerThatDoesNotReadIsUnavailableAndNotARefusal() {
+        val time = """"serverTime":"2026-12-15T01:27:46.612Z""""
+        val record = """"categoryId":"$CATEGORY","name":"Fav","order":2,"hidden":false"""
+        val pushes = listOf(
+            "", "not json", "[]", "null", """{"results":[]}""", """{"results":{},$time}""",
+            """{"results":[],"serverTime":"yesterday"}""", """{"results":[],"serverTime":1797298066612}""",
+            """{"results":[7],$time}""", """{"results":[{}],$time}""",
+            """{"results":[{"applied":{"record":{}},"rejected":{"reason":"id_mismatch"}}],$time}""",
+            """{"results":[{"applied":{}}],$time}""", """{"results":[{"rejected":{}}],$time}""",
+            """{"results":[{"applied":{"record":{"aKindFromALaterService":{}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"category":{$record,"hlc":${hlc()}}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"category":{$record,"seq":1}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"category":{$record,"seq":"1","hlc":${hlc()}}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"category":{$record,"seq":1,"hlc":${hlc(70_000)}}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"category":{"categoryId":"$CATEGORY","name":7,"order":2,"hidden":false,"seq":1,"hlc":${hlc()}}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"category":{"categoryId":"$CATEGORY","name":"Fav","order":2,"hidden":"no","seq":1,"hlc":${hlc()}}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"novel":{"novelId":"$NOVEL","sourceId":"twelve","novelUrl":"/n/1","inLibrary":true,"membershipRevision":1,"seq":1,"hlc":${hlc()}}}}}],$time}""",
+            """{"results":[{"applied":{"record":{"chapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","read":true,"progress":{"fraction":2.0},"seq":1,"hlc":${hlc()}}}}}],$time}""",
+        )
+        for (body in pushes) {
+            val wire = Wire()
+            wire.answer(body)
+            val failure = failure { wire.remote.push(DEVICE, "push-1", listOf(StampedEdit(SyncEdit.DeleteCategory(CATEGORY), stamp))) }
+            assertEquals(body, RemoteFailure.UNAVAILABLE, failure.failure)
+        }
+
+        val pulls = listOf(
+            """{"changes":[],"upToDate":true,$time}""", """{"changes":[],"cursor":"c1.1.0",$time}""",
+            """{"changes":[],"cursor":"c1.1.0","upToDate":"true",$time}""", """{"cursor":"c1.1.0","upToDate":true,$time}""",
+            """{"changes":[{"tombstone":{"kind":"category","seq":2,"hlc":${hlc()}}}],"cursor":"c1.1.0","upToDate":true,$time}""",
+        )
+        for (body in pulls) {
+            val wire = Wire()
+            wire.answer(body)
+            assertEquals(body, RemoteFailure.UNAVAILABLE, failure { wire.remote.pull(DEVICE, null, 200) }.failure)
+        }
+    }
+
+    @Test fun aTimeIsRfc3339ToTheMillisecond() {
+        assertEquals("1970-01-01T00:00:00Z", timeText(0))
+        assertEquals("2020-01-01T00:00:00Z", timeText(EARLIEST_FIRST_READ))
+        assertEquals("2026-12-15T01:27:46.573Z", timeText(1_797_298_066_573))
+        assertEquals("2026-12-15T01:27:46.570Z", timeText(1_797_298_066_570))
+
+        assertEquals(1_797_298_066_573, timeMillis("2026-12-15T01:27:46.573Z"))
+        assertEquals(1_797_298_066_000, timeMillis("2026-12-15T01:27:46Z"))
+        assertEquals(1_797_298_066_573, timeMillis("2026-12-15T01:27:46.573999Z"))
+        assertEquals(1_797_298_066_573, timeMillis("2026-12-15T03:27:46.573+02:00"))
+        assertEquals(1_797_298_066_573, timeMillis("2026-12-14T20:27:46.573-05:00"))
+        for (text in listOf("", "2026-12-15", "2026-12-15T01:27:46", "2026-13-15T01:27:46Z", "1797298066573", "+1000000000-01-01T00:00:00Z")) {
+            assertThrows(text, IllegalArgumentException::class.java) { timeMillis(text) }
+        }
+    }
+
+    private companion object {
+        val DEVICE = "dev_" + "a".repeat(26)
+        val NOVEL = "nvl_" + "b".repeat(26)
+        val CHAPTER = "chp_" + "c".repeat(26)
+        val CATEGORY = "cat_" + "d".repeat(26)
+    }
+}
