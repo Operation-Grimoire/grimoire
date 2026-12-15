@@ -417,6 +417,121 @@ open class SyncEngineTest {
         assertEquals(2, a.store.records.size)
     }
 
+    @Test fun editsTheServiceNamesAreSetAsideAtOnce() = runBlocking {
+        val a = Device()
+        repeat(5) { a.queue(chapter(1, it, true)) }
+        val bad = listOf(1, 3, 4).map { chapter(1, it, true) }
+        service.unreadable = { it in bad }
+        service.nameTheUnreadable()
+
+        assertEquals(SyncReport(pushed = 5, pulled = 2, rejected = 3, fullResync = true), a.sync())
+        // The push of five is refused with its three edits named, and the other two go as a new push.
+        assertEquals(listOf(5, 2), service.pushes.map { it.edits.size })
+        assertNotEquals(service.pushes[0].token, service.pushes[1].token)
+        assertEquals(bad, a.store.outbox.values.map { it.edit })
+        assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID && it.batch == null })
+        assertEquals(2, a.store.records.size)
+
+        // Set aside, they wait for a retry like any refused edit.
+        assertEquals(SyncReport(), a.sync())
+        service.unreadable = { false }
+        assertEquals(3, a.engine.retryRejected())
+        assertEquals(SyncReport(pushed = 3, pulled = 3), a.sync())
+    }
+
+    @Test fun namedEditsDoNotStopASyncHoweverManyThereAre() = runBlocking {
+        val a = Device()
+        // More unreadable edits in a row than a search would try, then one the service reads.
+        repeat(45) { a.queue(chapter(1, it, true)) }
+        a.queue(a.membership(1, true))
+        service.unreadable = { it is SyncEdit.PutChapterState }
+        service.nameTheUnreadable()
+
+        assertEquals(SyncReport(pushed = 46, pulled = 1, rejected = 45, fullResync = true), a.sync())
+        assertEquals(listOf(40, 6, 1), service.pushes.map { it.edits.size })
+        assertEquals(45, a.store.outbox.size)
+        assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID })
+        assertTrue(inLibrary(1))
+    }
+
+    @Test fun aNameThatIsNotInThePushNamesNothing() = runBlocking {
+        val a = Device()
+        val bad = chapter(1, 0, true)
+        a.queue(bad)
+        a.queue(chapter(1, 1, true))
+        service.unreadable = { it == bad }
+        service.named = { listOf(-1, 2, 40) }
+
+        // As for a push refused with no names: each edit goes alone.
+        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(listOf(2, 1, 1), service.pushes.map { it.edits.size })
+        assertEquals(listOf(bad), a.store.outbox.values.map { it.edit })
+    }
+
+    @Test fun editsNamedDuringASearchAreSetAsideAndTheRestStillGoAlone() = runBlocking {
+        val a = Device()
+        val bad = listOf(0, 1).map { chapter(1, it, true) }
+        bad.forEach { a.queue(it) }
+        a.queue(chapter(1, 2, true))
+        service.unreadable = { it in bad }
+        // The first refusal names nothing. Each one after it names its edit.
+        service.beforePush = { if (service.pushes.isNotEmpty()) service.nameTheUnreadable() }
+
+        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2, fullResync = true), a.sync())
+        // Three refused whole, then two refused alone and named, then the one the service reads.
+        assertEquals(listOf(3, 1, 1, 1), service.pushes.map { it.edits.size })
+        assertEquals(bad, a.store.outbox.values.map { it.edit })
+        assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID && it.batch == null })
+    }
+
+    @Test fun aNameShowsThatTheServiceReads() = runBlocking {
+        val a = Device()
+        val first = chapter(1, 0, true)
+        val second = chapter(1, 1, true)
+        a.queue(first)
+        a.queue(second)
+        service.unreadable = { true }
+        // The service names an edit only when the second goes alone.
+        service.named = { edits -> if (edits.size == 1 && edits[0].edit == second) listOf(0) else emptyList() }
+
+        // A service that names an edit has read the push. So the first, refused alone with no name, is at fault too.
+        assertEquals(SyncReport(pushed = 2, rejected = 2, fullResync = true), a.sync())
+        assertEquals(listOf(2, 1, 1), service.pushes.map { it.edits.size })
+        assertEquals(listOf(first, second), a.store.outbox.values.map { it.edit })
+        assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID && it.batch == null })
+    }
+
+    @Test fun aNamedEditAloneIsSetAsideWithNothingToCompareItWith() = runBlocking {
+        val a = Device()
+        val bad = chapter(1, 0, true)
+        a.queue(bad)
+        service.unreadable = { it == bad }
+        service.nameTheUnreadable()
+
+        // The service said the fault is in the edit, so the sync does not fail.
+        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
+    }
+
+    @Test fun aNamedChoiceIsDroppedWhenALaterOneIsTaken() = runBlocking {
+        val a = Device()
+        val removal = a.membership(1, false)
+        a.queue(removal)
+        a.queue(a.membership(1, true))
+        service.unreadable = { it == removal }
+        service.nameTheUnreadable()
+
+        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(listOf(1, 1), service.pushes.map { it.edits.size })
+        assertTrue(inLibrary(1))
+        // The removal stays set aside without its choice: sent again, it could undo the later one.
+        assertEquals(listOf(removal.copy(membership = null)), a.store.outbox.values.map { it.edit })
+        service.unreadable = { false }
+        assertEquals(1, a.engine.retryRejected())
+        a.sync()
+        assertTrue(inLibrary(1))
+    }
+
     @Test fun aServiceThatReadsNoEditSetsNothingAside() = runBlocking {
         val a = Device()
         val b = Device()

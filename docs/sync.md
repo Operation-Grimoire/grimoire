@@ -74,16 +74,22 @@ flowchart LR
 - **A refused edit is set aside.** It stays queued, does not block later edits, and
   is sent again only after `SyncEngine.retryRejected`. A refused library choice is
   dropped once the service accepts a later choice for the same novel.
-- **A push the service cannot read is taken apart.** Its edits go one at a time,
-  and after them the pushes that follow, until the service reads one. That shows
-  the service can read, so the edits it refused alone are at fault and are set
-  aside. If the queue runs out or 40 edits have gone alone, and the service has
-  read none, nothing shows the fault is in the edits: none is set aside, the pull
-  still runs, and the sync fails. What the service answers during the search is
-  stored as always. Only setting edits aside waits for the search to end. A push
-  that follows is one edit, with one exception: a push still waiting for its
-  answer goes whole, as it was first sent. If the service refuses that push too,
-  its edits go one at a time as well.
+- **An edit the service names as unreadable is set aside at once.** The service
+  refuses the whole push and says which of its edits are at fault. Those are set
+  aside, and the rest go again as a new push.
+- **A push the service cannot read, with no edit named, is taken apart.** Each of
+  its edits goes alone. If the service reads none of them, the edits that follow go
+  alone too, until it reads one: it accepts an edit, or it names the edits at
+  fault in a push. Once it has read one and every edit of the refused push has
+  gone alone, the search is over. The service can read, so the edits it refused
+  alone and did not name are at fault and are set aside. If the queue runs out or
+  40 edits have gone alone, and the service has read none, nothing shows the fault
+  is in the edits: none is set aside, the pull still runs, and the sync fails.
+  What the service answers during the search is stored as always, and an edit it
+  names is set aside at once. Only the edits refused alone with no name wait for
+  the search to end. A push that follows is one edit, with one exception: a push
+  still waiting for its answer goes whole, as it was first sent. If the service
+  refuses that push too and names no edit, its edits go one at a time as well.
 
 ## Storage
 
@@ -131,7 +137,7 @@ never crosses a network in the clear.
 | A push with this token is still being processed | `REQUEST_IN_FLIGHT` |
 | The token was used for another push | `TOKEN_MISMATCH` |
 | The device is not registered | `DEVICE_NOT_REGISTERED` |
-| Any other invalid request | `INVALID` |
+| Any other invalid request, with the edits it names | `INVALID` |
 | No sign-in, or one it does not accept | `SIGNED_OUT` |
 | The account is not ready, or is being deleted | `ACCOUNT_UNAVAILABLE` |
 | The account is at a limit | `QUOTA_EXCEEDED` |
@@ -263,11 +269,11 @@ Limits to know:
   a title of more than 500 characters, and the mirror does not yet fit what it
   sends to those limits.
 - The desktop app's database, in its own repository.
-- A way past 40 unreadable edits in a row. The search above stops there, so that
-  a service that reads nothing costs a device about 40 requests a sync and not
-  its whole queue. Until the service reads one of them, the edits behind such a run
-  wait. The service names the edits it could not read, and the engine does not
-  use that yet.
+- A way past 40 edits in a row that the service refuses without naming one. The
+  search above stops there, so that a service that reads nothing costs a device
+  about 40 requests a sync and not its whole queue. Until the service reads one of
+  them, the edits behind such a run wait. The service names an edit whenever a
+  field of it is at fault, so this is left only for a push it cannot take apart.
 - Account switching, and a first upload too large for one transaction.
 - Merging categories of the same name from two devices.
 - Reading positions and installed sources. The engine passes over records of a kind

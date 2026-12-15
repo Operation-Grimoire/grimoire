@@ -132,19 +132,23 @@ class SyncEngine(
     private class Pushed(val report: SyncReport, val refused: SyncRemoteException? = null)
 
     /**
-     * The service refused a push as unreadable, so the fault may be in one of its
-     * edits. They go one at a time, and after them the pushes that follow, until
-     * the service reads one. That shows it can read, so the edits it refused alone
+     * The service refused a push as unreadable and did not say which of its edits
+     * are at fault, so the fault may be in any of them. Each goes alone. If the
+     * service reads none of them, the edits that follow go alone too, until it reads
+     * one: it accepts an edit, or it names the edits at fault in a push. Once it has
+     * read one and every edit of the refused push has gone alone, the search is
+     * over. The service can read, so the edits it refused alone and did not name
      * are at fault and are set aside. The search also ends, with no edit set aside,
      * when the queue runs out or [MAX_BATCH] edits have gone alone and the service
      * has read none: nothing then shows the fault is in the edits.
      *
-     * What the service answers during the search is stored as always, and a refused
-     * edit loses its token. Only setting edits aside waits for the search to end.
+     * What the service answers during the search is stored as always, a refused
+     * edit loses its token, and an edit the service names is set aside at once.
+     * Only the edits refused alone with no name wait for the search to end.
      *
      * A push that follows is one edit, except a push still waiting for its answer:
-     * that one goes whole, as it was first sent. If it is refused too, its edits
-     * join the ones that go alone, within the same limit.
+     * that one goes whole, as it was first sent. If it is refused too and no edit
+     * is named, its edits join the ones that go alone, within the same limit.
      */
     private class Search(val refused: SyncRemoteException) {
         /** Positions of the edits that still have to go alone. */
@@ -157,6 +161,17 @@ class SyncEngine(
         val taken = HashMap<RecordRef, Long>()
         var read = false
         var tried = 0
+
+        /**
+         * The service named the edits at fault in a push, so it can read, and those
+         * edits need not go alone. The rest of the refused push still does: a name
+         * says nothing of them. True when the search is over.
+         */
+        fun named(positions: Collection<Long>): Boolean {
+            read = true
+            must -= positions.toSet()
+            return must.isEmpty()
+        }
 
         /** Counts a push the service answered, or an edit it refused alone. True when the search is over. */
         fun over(push: List<QueuedEdit>, wasRead: Boolean): Boolean {
@@ -203,7 +218,20 @@ class SyncEngine(
                         store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
                     }
                     failure.failure == RemoteFailure.INVALID -> {
-                        store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                        // A place that is not in this push names nothing.
+                        val named = failure.unreadable.filter { it in batch.indices }.toSet()
+                        store.transaction {
+                            batch.forEachIndexed { at, entry ->
+                                replace(entry.copy(batch = null, rejection = Rejection.INVALID.takeIf { at in named }))
+                            }
+                        }
+                        if (named.isNotEmpty()) {
+                            // The service said which edits are at fault. They are set aside
+                            // now, and the rest go again as a new push: nothing to search for.
+                            report = report.copy(pushed = report.pushed + named.size, rejected = report.rejected + named.size)
+                            if (found != null && found.named(named.map { batch[it].position })) close(found)?.let { return it }
+                            continue
+                        }
                         val active = found ?: Search(failure).also { search = it }
                         if (batch.size > 1) {
                             // The fault may be in any of them: each goes alone.
