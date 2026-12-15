@@ -1,14 +1,10 @@
 package io.grimoire.reading.sync
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.URL
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -117,38 +113,5 @@ class LocalSyncService private constructor(
             }
             error("The service did not listen on port $port")
         }
-    }
-}
-
-/** A [SyncTransport] on the JDK's own HTTP client, which keeps what went over it. */
-class UrlTransport : SyncTransport {
-    val requests = ArrayList<SyncHttpRequest>()
-
-    /** Every answer the service gave, lost ones too. */
-    val answers = ArrayList<SyncHttpResponse>()
-
-    /** The service answers the next request this accepts, and the answer is lost on the way back. */
-    var lose: ((SyncHttpRequest) -> Boolean)? = null
-
-    override suspend fun send(request: SyncHttpRequest): SyncHttpResponse = withContext(Dispatchers.IO) {
-        val connection = URL(request.url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 30_000
-        connection.requestMethod = request.method
-        request.headers.forEach(connection::setRequestProperty)
-        request.body?.let { body ->
-            connection.doOutput = true
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        }
-        val status = connection.responseCode
-        val stream = if (status >= 400) connection.errorStream else connection.inputStream
-        val answer = SyncHttpResponse(status, stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty())
-        requests += request
-        answers += answer
-        if (lose?.invoke(request) == true) {
-            lose = null
-            throw IOException("The answer was lost")
-        }
-        answer
     }
 }

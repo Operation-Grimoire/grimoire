@@ -167,6 +167,8 @@ dependencies {
     testImplementation(libs.junit)
     // Real SQLite on the JVM for the chapter-content migration test.
     testImplementation(libs.sqlite.jdbc)
+    // Starts the sync service's local build for the tests that run against it.
+    testImplementation(testFixtures(project(":reading-core")))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -215,6 +217,14 @@ androidComponents.onVariants { variant ->
             })
         }
     }
+}
+
+// The tests against the sync service run only where this names its local build. The
+// binary is an input, so they run again when the service is built again.
+tasks.withType<Test>().configureEach {
+    val service = providers.environmentVariable("GRIMOIRE_SYNC_SERVICE").orElse("")
+    inputs.property("syncService", service)
+    inputs.files(service.map { if (it.isBlank()) emptyList() else listOf(it) }).withPropertyName("syncServiceBinary")
 }
 
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     `java-library`
+    `java-test-fixtures`
     `maven-publish`
 }
 
@@ -35,6 +36,13 @@ dependencies {
     testImplementation(libs.junit)
     // Real SQLite for the SQL sync store.
     testImplementation(libs.sqlite.jdbc)
+}
+
+// The test fixtures start the sync service for this build's tests and the app's.
+// They are not part of what is published.
+(components["java"] as AdhocComponentWithVariants).apply {
+    withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
+    withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }
 }
 
 publishing {

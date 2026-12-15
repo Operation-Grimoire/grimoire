@@ -1,0 +1,134 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.QueuedEdit
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncEngine
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncTransaction
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import java.util.Random
+
+/**
+ * One install of the app as sync sees it: the app's database with the sync tables,
+ * the mirror, the store and the engine. Rows are written the way Room writes them.
+ */
+internal open class LibraryInstall(remote: SyncRemote, mirrorRandom: Random, engineRandom: Random) {
+    val database = LibraryDatabase().also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
+    val mirror = LibraryMirror(mirrorRandom)
+    val store = SqlSyncStore(database, mirror)
+    val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote, random = engineRandom)
+
+    fun install() = runBlocking { database.transaction { mirror.install(it) } }
+    fun uninstall() = runBlocking { database.transaction { mirror.uninstall(it) } }
+
+    fun exec(sql: String, vararg args: Any?) = database.sql.execute(sql, args.toList())
+    fun long(sql: String, vararg args: Any?): Long? = database.sql.query(sql, args.toList()) { it.long(0) }.firstOrNull()
+    fun text(sql: String, vararg args: Any?): String? = database.sql.query(sql, args.toList()) { it.text(0) }.firstOrNull()
+
+    /** Room's `@Upsert`: an insert of every column, or an update of every column. */
+    private fun save(table: String, id: Long, columns: List<String>, values: List<Any?>): Long {
+        if (id != 0L && long("SELECT 1 FROM `$table` WHERE id = ?", id) != null) {
+            exec("UPDATE OR ABORT `$table` SET ${columns.joinToString { "`$it` = ?" }} WHERE `id` = ?", *values.toTypedArray(), id)
+            return id
+        }
+        val named = if (id == 0L) columns else listOf("id") + columns
+        val given = if (id == 0L) values else listOf<Any?>(id) + values
+        exec(
+            "INSERT OR ABORT INTO `$table` (${named.joinToString { "`$it`" }}) VALUES (${named.joinToString { "?" }})",
+            *given.toTypedArray(),
+        )
+        return long("SELECT last_insert_rowid()")!!
+    }
+
+    fun save(novel: NovelEntity): Long = save(
+        "novels", novel.id, NOVEL_COLUMNS,
+        listOf(
+            novel.sourceId, novel.url, novel.title, novel.thumbnailUrl, novel.author, novel.description, novel.genres,
+            novel.status.toLong(), novel.favorite.flag(), novel.lastUpdated, novel.chapterSortOrder.toLong(), novel.categoryId,
+            novel.lastReadAt, novel.lastAccessedAt, novel.rating?.toDouble(), novel.ratingCount?.toLong(),
+            novel.userRating?.toLong(), novel.language, novel.readerTextAlign.toLong(), novel.notifyOnNewChapters.flag(),
+            novel.notifyOnNewLockedChapters.flag(), novel.autoDownloadNewChapters.flag(), novel.customCoverPath,
+            novel.customCoverUrl, novel.overrideTitle, novel.overrideAuthor, novel.overrideDescription,
+            novel.overrideStatus?.toLong(), novel.overrideGenres,
+        ),
+    )
+
+    fun save(chapter: ChapterEntity): Long = save(
+        "chapters", chapter.id, CHAPTER_COLUMNS,
+        listOf(
+            chapter.novelId, chapter.url, chapter.name, chapter.uploadDate, chapter.chapterNumber.toDouble(), chapter.translator,
+            chapter.read.flag(), chapter.readProgress.toDouble(), chapter.readAnchorItemIndex.toLong(),
+            chapter.readAnchorItemOffset.toLong(), chapter.downloadStatus.toLong(), chapter.queueOrder, chapter.firstReadAt,
+            chapter.wordCount.toLong(), chapter.locked.flag(),
+        ),
+    )
+
+    fun save(category: CategoryEntity): Long = save(
+        "categories", category.id, listOf("name", "order", "isDefault", "isHidden"),
+        listOf(category.name, category.order.toLong(), category.isDefault.flag(), category.isHidden.flag()),
+    )
+
+    /** `id|favorite|categoryId|userRating|overrideTitle|overrideAuthor` of each novel. */
+    fun novels(): List<String> = database.sql.query(
+        "SELECT id, favorite, categoryId, userRating, overrideTitle, overrideAuthor FROM novels ORDER BY id",
+    ) { row -> "${row.long(0)}|${row.long(1)}|${row.long(2)}|${row.long(3)}|${row.text(4)}|${row.text(5)}" }
+
+    /** `id|read|firstReadAt` of each chapter. */
+    fun chapters(): List<String> =
+        database.sql.query("SELECT id, read, firstReadAt FROM chapters ORDER BY id") { "${it.long(0)}|${it.long(1)}|${it.long(2)}" }
+
+    /** `id|name|order|isHidden` of each category but the default one. */
+    fun categories(): List<String> = database.sql.query(
+        "SELECT id, name, `order`, isHidden FROM categories WHERE isDefault = 0 ORDER BY id",
+    ) { "${it.long(0)}|${it.text(1)}|${it.long(2)}|${it.long(3)}" }
+
+    /** The synced part of the library, with nothing in it that differs between devices. */
+    fun library(): List<String> = database.sql.query(
+        "SELECT n.url, (SELECT c.name FROM categories c WHERE c.id = n.categoryId AND c.isDefault = 0), n.userRating, " +
+            "n.overrideTitle, n.overrideAuthor, n.title FROM novels n WHERE n.favorite = 1 ORDER BY n.url",
+    ) { "novel ${it.text(0)}|${it.text(1)}|${it.long(2)}|${it.text(3)}|${it.text(4)}|${it.text(5)}" } + database.sql.query(
+        "SELECT name, `order`, isHidden FROM categories WHERE isDefault = 0 ORDER BY name",
+    ) { "category ${it.text(0)}|${it.long(1)}|${it.long(2)}" } + database.sql.query(
+        "SELECT n.url, c.url, c.read, c.firstReadAt FROM chapters c JOIN novels n ON n.id = c.novelId " +
+            "WHERE n.favorite = 1 ORDER BY n.url, c.url",
+    ) { "chapter ${it.text(0)}${it.text(1)}|${it.long(2)}|${it.long(3)}" }
+
+    fun notes(): List<String> = database.sql.query("SELECT kind, localId, field FROM sync_changes ORDER BY id") {
+        "${it.text(0)} ${it.long(1)} ${it.text(2)}"
+    }
+
+    fun categoryId(row: Long): String? = text("SELECT id FROM sync_category_rows WHERE localId = ?", row)
+
+    fun <T> sync(block: suspend SyncTransaction.() -> T): T = runBlocking { store.transaction(block) }
+
+    /** The queue, after a transaction has collected what changed. */
+    fun queue(): List<QueuedEdit> = sync { queued(0, 10_000) }
+    fun edits(): List<SyncEdit> = queue().map { it.edit }
+
+    /** Nothing waits to be collected or sent, and collecting again changes nothing. */
+    fun assertQuiet() {
+        assertEquals(emptyList<SyncEdit>(), edits())
+        assertEquals(emptyList<String>(), notes())
+    }
+
+    private fun Boolean.flag(): Long = if (this) 1 else 0
+
+    companion object {
+        val NOVEL_COLUMNS = listOf(
+            "sourceId", "url", "title", "thumbnailUrl", "author", "description", "genres", "status", "favorite", "lastUpdated",
+            "chapterSortOrder", "categoryId", "lastReadAt", "lastAccessedAt", "rating", "ratingCount", "userRating", "language",
+            "readerTextAlign", "notifyOnNewChapters", "notifyOnNewLockedChapters", "autoDownloadNewChapters", "customCoverPath",
+            "customCoverUrl", "overrideTitle", "overrideAuthor", "overrideDescription", "overrideStatus", "overrideGenres",
+        )
+        val CHAPTER_COLUMNS = listOf(
+            "novelId", "url", "name", "uploadDate", "chapterNumber", "translator", "read", "readProgress", "readAnchorItemIndex",
+            "readAnchorItemOffset", "downloadStatus", "queueOrder", "firstReadAt", "wordCount", "locked",
+        )
+    }
+}
