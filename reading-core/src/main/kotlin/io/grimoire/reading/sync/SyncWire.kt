@@ -1,0 +1,294 @@
+package io.grimoire.reading.sync
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.OffsetDateTime
+
+// What HttpSyncRemote sends and reads, as the service's model defines it. A union
+// is an object with one key, the name of its member. A time is RFC 3339 text. A
+// source id is decimal text. An optional field is left out, never sent as null.
+//
+// An answer that does not read as the model says is refused with
+// IllegalArgumentException. What a later service may add is passed over: a record
+// or a deletion of a kind this version does not know, a result or a reason it does
+// not know, and a field it does not know.
+
+internal fun registrationJson(device: SyncDevice): JsonObject = buildJsonObject {
+    put(
+        "platform",
+        when (device.platform) {
+            SyncDevice.Platform.ANDROID -> "android"
+            SyncDevice.Platform.DESKTOP_WINDOWS -> "desktop_windows"
+            SyncDevice.Platform.DESKTOP_MACOS -> "desktop_macos"
+            SyncDevice.Platform.DESKTOP_LINUX -> "desktop_linux"
+        },
+    )
+    // The service takes 1 to 64 characters, and 1 to 100 for the name.
+    put("appVersion", device.appVersion.trim().short(64).ifEmpty { "unknown" })
+    text("displayName", device.displayName?.trim()?.short(100)?.ifEmpty { null })
+}
+
+internal fun pushJson(deviceId: String, clientToken: String, edits: List<StampedEdit>): JsonObject = buildJsonObject {
+    put("clientToken", clientToken)
+    put("deviceId", deviceId)
+    putJsonArray("mutations") { edits.forEach { add(mutationJson(it)) } }
+}
+
+private fun mutationJson(stamped: StampedEdit): JsonObject {
+    val hlc = hlcJson(stamped.hlc)
+    return when (val edit = stamped.edit) {
+        is SyncEdit.PutNovel -> member("putNovel") {
+            put("novelId", edit.novelId)
+            put("sourceId", edit.sourceId.toString())
+            put("novelUrl", edit.novelUrl)
+            put("hlc", hlc)
+            edit.membership?.let {
+                put("inLibrary", it.inLibrary)
+                put("baseMembershipRevision", it.baseRevision)
+            }
+            edit.snapshot?.let {
+                group("snapshot") {
+                    put("title", it.title)
+                    text("author", it.author)
+                    text("coverUrl", it.coverUrl)
+                    text("sourceName", it.sourceName)
+                }
+            }
+            edit.overrides?.let {
+                group("overrides") {
+                    text("title", it.title)
+                    text("author", it.author)
+                }
+            }
+            when (val category = edit.category) {
+                is Choice.Set -> put("categoryId", category.value)
+                Choice.Clear -> put("clearCategory", true)
+                null -> Unit
+            }
+            when (val rating = edit.rating) {
+                is Choice.Set -> put("rating", rating.value)
+                Choice.Clear -> put("clearRating", true)
+                null -> Unit
+            }
+        }
+        is SyncEdit.PutCategory -> member("putCategory") {
+            put("categoryId", edit.categoryId)
+            put("hlc", hlc)
+            text("name", edit.name)
+            edit.order?.let { put("order", it) }
+            edit.hidden?.let { put("hidden", it) }
+        }
+        is SyncEdit.DeleteCategory -> member("deleteCategory") {
+            put("categoryId", edit.categoryId)
+            put("hlc", hlc)
+        }
+        is SyncEdit.PutChapterState -> member("putChapterState") {
+            put("chapterId", edit.chapterId)
+            put("novelId", edit.novelId)
+            put("chapterUrl", edit.chapterUrl)
+            put("hlc", hlc)
+            edit.read?.let {
+                group("read") {
+                    put("read", it.read)
+                    put(
+                        "cause",
+                        when (it.cause) {
+                            ReadCause.EXPLICIT -> "explicit"
+                            ReadCause.AUTOMATIC -> "automatic"
+                            ReadCause.BULK -> "bulk"
+                        },
+                    )
+                }
+            }
+            edit.firstReadAt?.let { put("firstReadAt", timeText(it)) }
+            edit.progress?.let {
+                group("progress") {
+                    put("fraction", it.fraction)
+                    text("anchor", it.anchor)
+                }
+            }
+        }
+    }
+}
+
+private fun hlcJson(hlc: Hlc): JsonObject = buildJsonObject {
+    put("wallMillis", hlc.wallMillis)
+    put("counter", hlc.counter)
+    put("deviceId", hlc.deviceId)
+}
+
+internal fun readPush(json: JsonObject): PushResponse =
+    PushResponse(json.list("results").map { readResult(it.obj()) }, json.time("serverTime"))
+
+internal fun readPull(json: JsonObject): PullResponse = PullResponse(
+    changes = json.list("changes").mapNotNull { readRecord(it.obj()) },
+    cursor = json.string("cursor"),
+    upToDate = json.flag("upToDate"),
+    serverTime = json.time("serverTime"),
+)
+
+private fun readResult(json: JsonObject): EditResult {
+    val (name, value) = json.member()
+    val outcome = when (name) {
+        "applied" -> EditResult.Outcome.APPLIED
+        "alreadyApplied" -> EditResult.Outcome.ALREADY_APPLIED
+        "superseded" -> EditResult.Outcome.SUPERSEDED
+        "rejected" -> return EditResult.Rejected(
+            when (value.string("reason")) {
+                "clock_ahead" -> Rejection.CLOCK_AHEAD
+                "invalid_first_read" -> Rejection.INVALID_FIRST_READ
+                "id_mismatch" -> Rejection.ID_MISMATCH
+                "base_revision_required" -> Rejection.BASE_REVISION_REQUIRED
+                "category_name_required" -> Rejection.CATEGORY_NAME_REQUIRED
+                "record_too_large" -> Rejection.RECORD_TOO_LARGE
+                "quota_exceeded" -> Rejection.QUOTA_EXCEEDED
+                else -> Rejection.OTHER
+            },
+            value.optional("serverTime")?.let { timeMillis(it.string()) },
+        )
+        // An outcome this version does not know cannot be read as accepted.
+        else -> return EditResult.Rejected(Rejection.OTHER)
+    }
+    // Every edit this version sends is of a kind it reads.
+    val record = readRecord(value.required("record").obj()) ?: unreadable("a result for a record of an unknown kind")
+    return EditResult.Accepted(outcome, record)
+}
+
+/** Null for a record, or a deletion, of a kind this version does not know. */
+private fun readRecord(json: JsonObject): SyncRecord? {
+    val (name, value) = json.member()
+    val seq by lazy { value.required("seq").long() }
+    val hlc by lazy {
+        val stamp = value.required("hlc").obj()
+        Hlc(stamp.required("wallMillis").long(), stamp.required("counter").int(), stamp.string("deviceId"))
+    }
+    return when (name) {
+        "novel" -> SyncRecord.Novel(
+            novelId = value.string("novelId"),
+            sourceId = value.string("sourceId").toLongOrNull() ?: unreadable("a source id that is not a number"),
+            novelUrl = value.string("novelUrl"),
+            inLibrary = value.flag("inLibrary"),
+            membershipRevision = value.required("membershipRevision").long(),
+            snapshot = value.optional("snapshot")?.obj()?.let {
+                NovelSnapshot(it.string("title"), it.textOrNull("author"), it.textOrNull("coverUrl"), it.textOrNull("sourceName"))
+            },
+            overrides = value.optional("overrides")?.obj()?.let { NovelOverrides(it.textOrNull("title"), it.textOrNull("author")) },
+            categoryId = value.textOrNull("categoryId"),
+            rating = value.optional("rating")?.int(),
+            seq = seq,
+            hlc = hlc,
+        )
+        "category" -> SyncRecord.Category(
+            categoryId = value.string("categoryId"),
+            name = value.string("name"),
+            order = value.required("order").int(),
+            hidden = value.flag("hidden"),
+            seq = seq,
+            hlc = hlc,
+        )
+        "chapterState" -> SyncRecord.ChapterState(
+            chapterId = value.string("chapterId"),
+            novelId = value.string("novelId"),
+            chapterUrl = value.string("chapterUrl"),
+            read = value.flag("read"),
+            firstReadAt = value.optional("firstReadAt")?.let { timeMillis(it.string()) },
+            progress = value.optional("progress")?.obj()?.let {
+                ChapterProgress(it.required("fraction").double(), it.textOrNull("anchor"))
+            },
+            seq = seq,
+            hlc = hlc,
+        )
+        "resume" -> SyncRecord.Other(RecordRef(RecordKind.RESUME, value.string("novelId")), seq, hlc)
+        "source" -> SyncRecord.Other(RecordRef(RecordKind.SOURCE, value.string("sourceId")), seq, hlc)
+        "tombstone" -> {
+            val kind = when (value.string("kind")) {
+                "novel" -> RecordKind.NOVEL
+                "category" -> RecordKind.CATEGORY
+                "chapter_state" -> RecordKind.CHAPTER_STATE
+                "resume" -> RecordKind.RESUME
+                "source" -> RecordKind.SOURCE
+                else -> return null
+            }
+            SyncRecord.Deleted(RecordRef(kind, value.string("id")), seq, hlc)
+        }
+        else -> null
+    }
+}
+
+/** RFC 3339 in UTC, to the millisecond. */
+internal fun timeText(millis: Long): String = Instant.ofEpochMilli(millis).toString()
+
+/** Epoch milliseconds of RFC 3339 text, with any offset. What is finer than a millisecond is dropped. */
+internal fun timeMillis(text: String): Long = try {
+    OffsetDateTime.parse(text).toInstant().toEpochMilli()
+} catch (_: DateTimeException) {
+    unreadable("a time: $text")
+} catch (_: ArithmeticException) {
+    unreadable("a time: $text")
+}
+
+/** At most [max] characters as the service counts them: one for each code point. */
+private fun String.short(max: Int): String =
+    if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))
+
+private fun member(name: String, fields: JsonObjectBuilder.() -> Unit): JsonObject =
+    buildJsonObject { put(name, buildJsonObject(fields)) }
+
+private fun JsonObjectBuilder.group(name: String, fields: JsonObjectBuilder.() -> Unit) = put(name, buildJsonObject(fields))
+
+private fun JsonObjectBuilder.text(name: String, value: String?) {
+    if (value != null) put(name, value)
+}
+
+private fun unreadable(what: String): Nothing = throw IllegalArgumentException("Not what the service sends: $what")
+
+/** The one member of a union: its name and its value. */
+private fun JsonObject.member(): Pair<String, JsonObject> {
+    val (name, value) = entries.singleOrNull() ?: unreadable("a union of $size members")
+    return name to value.obj()
+}
+
+/** A field that is left out, or null, is absent. */
+private fun JsonObject.optional(name: String): JsonElement? = get(name)?.takeUnless { it is JsonNull }
+
+private fun JsonObject.required(name: String): JsonElement = optional(name) ?: unreadable("no \"$name\"")
+
+private fun JsonObject.string(name: String): String = required(name).string()
+
+private fun JsonObject.flag(name: String): Boolean = required(name).plain().booleanOrNull ?: unreadable("\"$name\" is no flag")
+
+private fun JsonObject.time(name: String): Long = timeMillis(string(name))
+
+private fun JsonObject.list(name: String): JsonArray = required(name) as? JsonArray ?: unreadable("\"$name\" is no list")
+
+/** Text if the field is there and is text; null if it is absent. */
+private fun JsonObject.textOrNull(name: String): String? = optional(name)?.string()
+
+private fun JsonElement.obj(): JsonObject = this as? JsonObject ?: unreadable("$this where an object belongs")
+
+/** Text, and not a number that happens to print as text. */
+private fun JsonElement.string(): String =
+    (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable("$this where text belongs")
+
+/** A number or a flag as JSON writes one, not as text. */
+private fun JsonElement.plain(): JsonPrimitive =
+    (this as? JsonPrimitive)?.takeUnless { it.isString } ?: unreadable("$this where a number or a flag belongs")
+
+private fun JsonElement.int(): Int = plain().intOrNull ?: unreadable("$this where a number belongs")
+
+private fun JsonElement.long(): Long = plain().longOrNull ?: unreadable("$this where a number belongs")
+
+private fun JsonElement.double(): Double = plain().doubleOrNull ?: unreadable("$this where a number belongs")

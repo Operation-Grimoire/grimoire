@@ -2,9 +2,10 @@
 
 Sync keeps a signed-in person's library, categories and chapter read state the same
 on every device. This page covers the shared engine in `reading-core`, its SQL
-store, and how the Android app's database carries both. Nothing starts a sync yet:
-the service client and sign-in (#505) are later slices of #442. Until then the
-Android database has the sync tables and nothing writes to them.
+store, how it reaches the service, and how the Android app's database carries the
+store. Nothing starts a sync in the app yet: that and sign-in are later slices of
+#442. Until then the Android database has the sync tables and nothing writes to
+them.
 
 ## Parts
 
@@ -14,7 +15,8 @@ flowchart LR
     Queue --> Store[(SyncStore: SQLite)]
     Engine[SyncEngine.sync] --> Store
     Engine --> Remote[SyncRemote]
-    Remote --> Service[Sync service]
+    Remote --> Transport[SyncTransport]
+    Transport --> Service[Sync service]
 ```
 
 | Part | Role |
@@ -26,7 +28,9 @@ flowchart LR
 | `SqlSyncStore` | The `SyncStore` both apps will use, in the SQLite tables of `SyncSchema`. A platform will give it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
 | `SyncMirror` | A platform's hook into `SqlSyncStore`: it queues the app's changes when a transaction starts, and writes each stored record to the app's own tables. |
 | `SyncRecords` | Reads the stored records, for a mirror. |
-| `SyncRemote` | The service: register, push, pull. It retries nothing. |
+| `SyncRemote` | The service as the engine uses it: register, push, pull. It retries nothing. |
+| `HttpSyncRemote` | The `SyncRemote` both apps use: the service's HTTP API. |
+| `SyncTransport` | Carries one HTTP request. A platform gives `HttpSyncRemote` the HTTP client it already has. |
 | `SyncEngine` | The queue, the cursor and the push/pull loop. |
 
 ## Rules
@@ -98,6 +102,80 @@ stays within SQLite 3.18, the oldest version the Android app runs on.
 A platform runs `SyncSchema.statements` in the migration that adds sync, and when it
 creates a new database. The statements create what is missing and change nothing
 that exists.
+
+## The service over HTTP
+
+`HttpSyncRemote` is written by hand against the service's API, version
+`2026-12-01`, and has no dependency of its own: it builds and reads JSON, and a
+`SyncTransport` sends it. Every request carries the bearer token and the API
+version.
+
+| Call | Request |
+| --- | --- |
+| Register | `PUT /v1/devices/{deviceId}` with the platform, app version and name |
+| Push | `POST /v1/sync/push` with the client token, the device id and the edits |
+| Pull | `GET /v1/sync/changes` with `deviceId`, `cursor` and `maxResults` |
+
+An edit and a record are an object with one key, which names its kind. A time is
+RFC 3339 text and a source id is decimal text. A field with no value is left out.
+
+**The address is HTTPS,** or plain HTTP to the device itself for a service that
+runs locally. Any other address is refused when the remote is made, so the token
+never crosses a network in the clear.
+
+**How a failure reads to the engine:**
+
+| The service says | `RemoteFailure` |
+| --- | --- |
+| The cursor has expired | `CURSOR_EXPIRED` |
+| A push with this token is still being processed | `REQUEST_IN_FLIGHT` |
+| The token was used for another push | `TOKEN_MISMATCH` |
+| The device is not registered | `DEVICE_NOT_REGISTERED` |
+| Any other invalid request | `INVALID` |
+| No sign-in, or one it does not accept | `SIGNED_OUT` |
+| The account is not ready, or is being deleted | `ACCOUNT_UNAVAILABLE` |
+| The account is at a limit | `QUOTA_EXCEEDED` |
+| It is busy (`ThrottlingException`), or it failed (`InternalServerException`) | `UNAVAILABLE` |
+
+The service's name for the error decides these, not the status the answer came
+with. Any other refusal is read by its status. That covers an error of the
+service's that is not in the table, one a later service adds, and the answer of
+something between the device and the service:
+
+| Status | `RemoteFailure` |
+| --- | --- |
+| 401 | `SIGNED_OUT` |
+| 400, 413, 414, 422, 431 | `INVALID` |
+| Any other | `UNAVAILABLE` |
+
+`INVALID` lets the engine send a push again one edit at a time, so only a status
+that can be about what the request holds reads that way. A 403 or a 404 from
+something in between says nothing about the edits, and is worth the same request
+later.
+
+No answer at all is `UNAVAILABLE`. So is a success that does not read as the API
+says. It is not a refusal, because the service may have applied the push: the
+engine sets no edit aside for it and sends the same push again later.
+
+**What a later service may add is passed over,** so that an older app keeps
+syncing: a record or a deletion of a kind this version does not know, and a field
+it does not know. A reason for a refused edit that it does not know reads as
+`Rejection.OTHER`. So does an outcome it does not know, because only a known
+outcome can be read as accepted.
+
+**Tests against the service.** `HttpSyncRemoteTest` checks every request and answer
+against text recorded from the service. `SyncServiceTest` runs the engine, the SQL
+store and `HttpSyncRemote` against the service itself: two devices that edit
+offline and converge, a lost answer, an expired cursor, deletions, a forgotten
+device, a wrong clock, refused and unreadable edits, and more than one push and
+page. The service is not in this repository, so that test runs only where
+`GRIMOIRE_SYNC_SERVICE` names the service's local build:
+
+```sh
+GRIMOIRE_SYNC_SERVICE=/path/to/the/service ./gradlew :reading-core:test --tests '*SyncServiceTest'
+```
+
+Without the variable the test is skipped.
 
 ## Android
 
@@ -175,17 +253,21 @@ Limits to know:
   stays on the device until the record next arrives.
 - The first sync queues the whole library in one transaction.
 - `LibraryMirror.uninstall` drops the triggers, the notes and the category ids.
-  Emptying the store's tables when a device leaves sync comes with sign-out (#505).
+  Emptying the store's tables when a device leaves sync comes with sign-out.
 
 ## Not here yet
 
-- Anything that starts a sync on Android: the `SyncRemote` that reaches the
-  service, sign-in and sign-out, and the call to `LibraryMirror.install` (#505).
+- Anything that starts a sync on Android: a `SyncTransport` on the app's HTTP
+  client, sign-in and sign-out, and the call to `LibraryMirror.install`.
+- Text the service will not take. It refuses a push that holds an empty author or
+  a title of more than 500 characters, and the mirror does not yet fit what it
+  sends to those limits.
 - The desktop app's database, in its own repository.
 - A way past 40 unreadable edits in a row. The search above stops there, so that
   a service that reads nothing costs a device about 40 requests a sync and not
   its whole queue. Until the service reads one of them, the edits behind such a run
-  wait. To be settled with the service client (#505).
+  wait. The service names the edits it could not read, and the engine does not
+  use that yet.
 - Account switching, and a first upload too large for one transaction.
 - Merging categories of the same name from two devices.
 - Reading positions and installed sources. The engine passes over records of a kind
