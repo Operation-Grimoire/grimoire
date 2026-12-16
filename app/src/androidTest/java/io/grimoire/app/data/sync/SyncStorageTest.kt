@@ -52,9 +52,9 @@ class SyncStorageTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var database: AppDatabase? = null
 
-    /** The app's database as the app builds it, with the one migration a version 36 file needs. */
+    /** The app's database as the app builds it, with the migrations a version 36 file needs. */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-        .addMigrations(MIGRATION_36_37)
+        .addMigrations(MIGRATION_36_37, MIGRATION_37_38)
         .addCallback(DOWNLOAD_SCHEMA_CALLBACK)
         .addCallback(SYNC_SCHEMA_CALLBACK)
         .build()
@@ -109,13 +109,40 @@ class SyncStorageTest {
 
         db = open()
         assertEquals(library, db.library())
-        assertEquals(37, db.openHelper.readableDatabase.version)
+        assertEquals(38, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         for (table in TABLES) assertEquals(table, 0L, db.count(table))
         // Nothing notes a change until sync is set up.
         assertEquals(emptyList<String>(), db.schema(LibraryMirror.PREFIX))
         db.novelDao().setLibraryMembership(SOURCE, "/n/2", true)
         assertEquals(0L, db.count("sync_changes"))
+    }
+
+    @Test fun labelsAndResumesComeToADatabaseThatSyncsWithoutThem() = runBlocking {
+        var db = open()
+        val tables = db.schema("sync_")
+        db.close()
+
+        // The file as version 37 left it, with a chapter read and an edit on its way.
+        SQLiteDatabase.openDatabase(context.getDatabasePath(NAME).path, null, SQLiteDatabase.OPEN_READWRITE).use { old ->
+            old.execSQL("DROP TABLE sync_resumes")
+            old.execSQL("DROP TABLE sync_chapter_states")
+            old.execSQL(
+                "CREATE TABLE sync_chapter_states (id TEXT PRIMARY KEY NOT NULL, novelId TEXT NOT NULL, chapterUrl TEXT NOT NULL, " +
+                    "read INTEGER NOT NULL, firstReadAt INTEGER, progress REAL, anchor TEXT, seq INTEGER NOT NULL, " +
+                    "hlc TEXT NOT NULL, generation INTEGER NOT NULL)",
+            )
+            old.execSQL("INSERT INTO sync_chapter_states VALUES ('chp_1', 'nvl_1', '/c/1', 1, $T, NULL, NULL, 3, '$T:0:dev_a', 1)")
+            old.execSQL("INSERT INTO sync_outbox (kind, record, edit, hlc) VALUES ('NOVEL', 'nvl_1', '{}', '$T:0:dev_a')")
+            old.version = 37
+        }
+
+        db = open()
+        assertEquals(38, db.openHelper.readableDatabase.version)
+        assertEquals(tables, db.schema("sync_"))
+        assertEquals(1L, db.count("sync_outbox"))
+        assertEquals(1L, db.count("sync_chapter_states WHERE read = 1 AND firstReadAt = $T AND chapterTitle IS NULL AND chapterNumber IS NULL"))
+        assertEquals(0L, db.count("sync_resumes"))
     }
 
     @Test fun aSyncTransactionIsARoomTransaction() = runBlocking {
@@ -203,7 +230,7 @@ class SyncStorageTest {
                 1,
             )
             put(SyncRecord.Novel(novelId, SOURCE, "/n/1", true, 1, seq = 3, hlc = stamp), 1)
-            put(SyncRecord.ChapterState(SyncIds.chapterId(novelId, "/c/3"), novelId, "/c/3", true, T, seq = 4, hlc = stamp), 1)
+            put(SyncRecord.ChapterState(SyncIds.chapterId(novelId, "/c/3"), novelId, "/c/3", true, T, seq = 4, hlc = stamp, chapterTitle = "Chapter 3"), 1)
         }
         assertEquals(listOf("One", "Two"), watching.await().map { it.title })
         val category = db.categoryDao().getAllOnce().single()
@@ -274,14 +301,17 @@ class SyncStorageTest {
         }
     }
 
-    private fun chapter(novelId: String, c: Int) = SyncEdit.PutChapterState(SyncIds.chapterId(novelId, "/c/$c"), novelId, "/c/$c")
+    private fun chapter(novelId: String, c: Int) = SyncEdit.PutChapterState(
+        SyncIds.chapterId(novelId, "/c/$c"), novelId, "/c/$c", chapterTitle = "Chapter $c", chapterNumber = c.toDouble(),
+    )
 
     private companion object {
         const val NAME = "sync-storage-test.db"
         const val SOURCE = 17L
         const val T = 1_700_000_000_000L
         val TABLES = setOf(
-            "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_changes", "sync_category_rows",
+            "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes", "sync_changes",
+            "sync_category_rows",
         )
     }
 }

@@ -74,6 +74,14 @@ internal open class LibraryInstall(remote: SyncRemote, mirrorRandom: Random, eng
         listOf(category.name, category.order.toLong(), category.isDefault.flag(), category.isHidden.flag()),
     )
 
+    /** The reader opens a chapter: the app's history takes it. */
+    fun open(novel: Long, url: String, at: Long) = exec(
+        "INSERT OR REPLACE INTO reading_history (id, sourcePackage, novelId, novelUrl, novelTitle, chapterUrl, chapterName, chapterNumber, " +
+            "openedAt) SELECT (SELECT id FROM reading_history WHERE novelId = n.id AND chapterUrl = ?), 'source', n.id, n.url, n.title, " +
+            "?, '', -1, ? FROM novels n WHERE n.id = ?",
+        url, url, at, novel,
+    )
+
     /** `id|favorite|categoryId|userRating|overrideTitle|overrideAuthor` of each novel. */
     fun novels(): List<String> = database.sql.query(
         "SELECT id, favorite, categoryId, userRating, overrideTitle, overrideAuthor FROM novels ORDER BY id",

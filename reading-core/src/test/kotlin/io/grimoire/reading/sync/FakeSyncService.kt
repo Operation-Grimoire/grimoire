@@ -199,7 +199,21 @@ class FakeSyncService(private val clock: () -> Long) {
                     chapter = chapter.copy(firstReadAt = first)
                     group = Group.CHANGED
                 }
+                // One field group. An edit whose reading state lost does not set it either.
+                if ((edit.chapterTitle != null || edit.chapterNumber != null) && group != Group.LOST) {
+                    newest("label", chapter.chapterTitle to chapter.chapterNumber, edit.chapterTitle to edit.chapterNumber) {
+                        chapter = chapter.copy(chapterTitle = it.first, chapterNumber = it.second)
+                    }
+                }
                 chapter
+            }
+            is SyncEdit.PutResume -> {
+                val value = SyncRecord.Resume(
+                    edit.novelId, edit.chapterId, edit.anchor, 0, stamp, edit.chapterTitle, edit.chapterNumber,
+                )
+                var resume = before as? SyncRecord.Resume ?: value
+                newest("resume", resume.copy(seq = 0, hlc = stamp), value) { resume = it }
+                resume
             }
         }
         return when (group) {
@@ -217,6 +231,7 @@ class FakeSyncService(private val clock: () -> Long) {
         is SyncRecord.Novel -> copy(seq = seq, hlc = hlc)
         is SyncRecord.Category -> copy(seq = seq, hlc = hlc)
         is SyncRecord.ChapterState -> copy(seq = seq, hlc = hlc)
+        is SyncRecord.Resume -> copy(seq = seq, hlc = hlc)
         is SyncRecord.Deleted -> copy(seq = seq, hlc = hlc)
         is SyncRecord.Other -> copy(seq = seq, hlc = hlc)
     }

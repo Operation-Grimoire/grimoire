@@ -39,4 +39,4 @@ internal fun installationId(file: File): () -> String {
 }
 
 /** The app's tables whose changes the mirror notes. */
-private val SYNCED_TABLES = arrayOf("novels", "categories", "chapters")
+private val SYNCED_TABLES = arrayOf("novels", "categories", "chapters", "reading_history")

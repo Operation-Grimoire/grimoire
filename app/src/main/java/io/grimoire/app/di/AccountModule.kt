@@ -1,6 +1,7 @@
 package io.grimoire.app.di
 
 import android.content.Context
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.grimoire.app.auth.account.PortalApi
 import java.time.Clock
 import com.operationleyline.cardea.android.KeystoreAttemptStore
@@ -17,6 +18,7 @@ import io.grimoire.app.auth.account.AccountIdentity
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.CardeaAccountIdentity
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.sync.SyncOnForeground
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.appSyncRunner
 import io.grimoire.app.util.isMainProcess
@@ -109,4 +111,13 @@ object AccountModule {
     @IntoSet
     fun startAccountSync(@ApplicationContext context: Context, sync: dagger.Lazy<AccountSync>): AppStartHook =
         AppStartHook { if (isMainProcess(context)) sync.get().start() }
+
+    /** Whoever comes back to the app sees what they read elsewhere. */
+    @Provides
+    @IntoSet
+    fun syncOnForeground(@ApplicationContext context: Context, runner: dagger.Lazy<SyncRunner>): AppStartHook = AppStartHook {
+        if (isMainProcess(context)) {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(SyncOnForeground { runner.get().refresh() })
+        }
+    }
 }

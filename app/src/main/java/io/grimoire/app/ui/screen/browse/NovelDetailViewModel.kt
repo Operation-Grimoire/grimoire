@@ -105,6 +105,7 @@ class NovelDetailViewModel @Inject constructor(
     libraryPreferences: LibraryPreferences,
     private val authManager: HiddenCategoriesAuthManager,
     private val analytics: io.grimoire.app.data.analytics.Analytics,
+    syncRunner: io.grimoire.app.data.sync.SyncRunner,
 ) : ViewModel() {
 
     /** Resources in the in-app UI language, for error text surfaced to the screen. */
@@ -364,6 +365,8 @@ class NovelDetailViewModel @Inject constructor(
     private var loginCheckJob: Job? = null
 
     init {
+        // What was read on another device shows here once it arrives. A local book is not synced.
+        if (!isLocal) syncRunner.refresh()
         if (isMigrationTarget) viewModelScope.launch {
             _migrateFromTitle.value = novelDao.getById(migrateFromId)?.title.orEmpty()
         }

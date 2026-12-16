@@ -66,6 +66,14 @@ internal fun encodeEdit(edit: SyncEdit): String = buildJsonObject {
             edit.read?.let { group("read") { put("value", it.read); put("cause", it.cause.name) } }
             edit.firstReadAt?.let { put("firstReadAt", it) }
             edit.progress?.let { group("progress") { put("fraction", it.fraction); text("anchor", it.anchor) } }
+            chapterLabel(edit.chapterTitle, edit.chapterNumber)
+        }
+        is SyncEdit.PutResume -> {
+            put("type", "resume")
+            put("id", edit.novelId)
+            put("chapter", edit.chapterId)
+            text("anchor", edit.anchor)
+            chapterLabel(edit.chapterTitle, edit.chapterNumber)
         }
     }
 }.toString()
@@ -97,7 +105,8 @@ internal fun decodeEdit(text: String): SyncEdit {
         )
         "deleteCategory" -> SyncEdit.DeleteCategory(json.edit("id").required("id").string())
         "chapter" -> SyncEdit.PutChapterState(
-            chapterId = json.edit("id", "novel", "url", "read", "firstReadAt", "progress").required("id").string(),
+            chapterId = json.edit("id", "novel", "url", "read", "firstReadAt", "progress", "chapterTitle", "chapterNumber")
+                .required("id").string(),
             novelId = json.required("novel").string(),
             chapterUrl = json.required("url").string(),
             read = json.group("read", "value", "cause")?.let {
@@ -107,6 +116,15 @@ internal fun decodeEdit(text: String): SyncEdit {
             progress = json.group("progress", "fraction", "anchor")?.let {
                 ChapterProgress(it.required("fraction").double(), it.text("anchor"))
             },
+            chapterTitle = json.text("chapterTitle"),
+            chapterNumber = json["chapterNumber"]?.double(),
+        )
+        "resume" -> SyncEdit.PutResume(
+            novelId = json.edit("id", "chapter", "anchor", "chapterTitle", "chapterNumber").required("id").string(),
+            chapterId = json.required("chapter").string(),
+            anchor = json.text("anchor"),
+            chapterTitle = json.text("chapterTitle"),
+            chapterNumber = json["chapterNumber"]?.double(),
         )
         else -> throw IllegalArgumentException("A queued edit of a type this version does not read: $type")
     }
@@ -116,6 +134,15 @@ private fun JsonObjectBuilder.group(name: String, fields: JsonObjectBuilder.() -
 
 private fun JsonObjectBuilder.text(name: String, value: String?) {
     if (value != null) put(name, value)
+}
+
+/**
+ * A chapter's label, as the queue and the service both write it. One value the service
+ * does not take would cost it the whole push, so such a value is left out here.
+ */
+internal fun JsonObjectBuilder.chapterLabel(title: String?, number: Double?) {
+    SyncLimits.chapterTitle(title)?.let { put("chapterTitle", it) }
+    SyncLimits.chapterNumber(number)?.let { put("chapterNumber", it) }
 }
 
 /** A choice is `{"set": value}`, or `{}` to clear. */

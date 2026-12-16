@@ -2,7 +2,8 @@ package io.grimoire.reading.sync
 
 /**
  * The tables of [SqlSyncStore]. A platform runs [statements] in the migration that
- * adds sync and when it creates a new database. They change nothing that exists.
+ * adds sync and when it creates a new database. They change nothing that exists. A
+ * database an older version made needs [upgrade] too.
  *
  * The SQL stays within SQLite 3.18, the oldest version the Android app runs on.
  */
@@ -14,6 +15,7 @@ object SyncSchema {
         "sync_novels",
         "sync_categories",
         "sync_chapter_states",
+        "sync_resumes",
     )
 
     val statements: List<String> = listOf(
@@ -92,8 +94,44 @@ object SyncSchema {
             anchor TEXT,
             seq INTEGER NOT NULL,
             hlc TEXT NOT NULL,
-            generation INTEGER NOT NULL
+            generation INTEGER NOT NULL,
+            chapterTitle TEXT,
+            chapterNumber REAL
+        )
+        """,
+        // One for each novel: `id` is the novel's.
+        """
+        CREATE TABLE IF NOT EXISTS sync_resumes (
+            id TEXT PRIMARY KEY NOT NULL,
+            chapterId TEXT NOT NULL,
+            anchor TEXT,
+            seq INTEGER NOT NULL,
+            hlc TEXT NOT NULL,
+            generation INTEGER NOT NULL,
+            chapterTitle TEXT,
+            chapterNumber REAL
         )
         """,
     ).map { it.trimIndent() }
+
+    /** Columns a later version added to a table, in the order it added them. */
+    private val ADDED = listOf(
+        Triple("sync_chapter_states", "chapterTitle", "TEXT"),
+        Triple("sync_chapter_states", "chapterNumber", "REAL"),
+    )
+
+    /**
+     * Brings the tables of any version before this one up to date: it creates what is
+     * missing, adds the columns a table lacks, and keeps every row. It may run again.
+     */
+    fun upgrade(sql: SyncSql) {
+        statements.forEach { sql.execute(it) }
+        for ((table, column, type) in ADDED) {
+            if (column !in columns(sql, table)) sql.execute("ALTER TABLE $table ADD COLUMN $column $type")
+        }
+    }
+
+    /** The columns [table] has, in its own order; none when there is no such table. */
+    fun columns(sql: SyncSql, table: String): List<String> =
+        sql.query("SELECT name FROM pragma_table_info('$table') ORDER BY cid") { it.text(0)!! }
 }

@@ -341,7 +341,7 @@ class SyncServiceTest {
         assertEquals(pushed.body, 200, pushed.status)
 
         assertEquals(SyncReport(pulled = 2), a.sync())
-        assertEquals(setOf(novel(1)), a.records.keys)
+        assertEquals(setOf(novel(1), RecordRef(RecordKind.RESUME, novel(1).id)), a.records.keys)
         val b = Device()
         assertEquals(SyncReport(pulled = 3, fullResync = true), b.sync())
         assertEquals(a.records, b.records)
@@ -413,6 +413,38 @@ class SyncServiceTest {
             exportSmallPages.copy(exportedAt = "2026-12-15T00:00:00Z").toJson(),
             exportSinglePage.copy(exportedAt = "2026-12-15T00:00:00Z").toJson(),
         )
+    }
+
+    /** A service from before labels ignores them or refuses the push; this one has to keep them. */
+    @Test fun labelsAndResumesReachAnotherDevice() = runBlocking {
+        val a = Device()
+        val b = Device()
+        a.queue(a.membership(1, true), chapter(1, 1).copy(chapterTitle = "Dusk", chapterNumber = 12.5))
+        a.sync()
+        val state = a.records.getValue(chapterRef(1, 1)) as SyncRecord.ChapterState
+        assumeTrue("This build of the service keeps no labels", state.chapterTitle != null)
+
+        a.queue(
+            // Out of range: left out, so the rest of the push is read.
+            chapter(1, 2).copy(chapterTitle = " Dawn ", chapterNumber = -1.0),
+            chapter(1, 3, read = null).copy(chapterTitle = "😀".repeat(501), chapterNumber = 1_000_000_000.0),
+            SyncEdit.PutResume(novel(1).id, chapterRef(1, 1).id, "anchor", "Dusk", 12.5),
+        )
+        assertEquals(0, a.sync().rejected)
+        b.sync()
+        assertEquals(a.records, b.records)
+        fun label(c: Int) = (b.records.getValue(chapterRef(1, c)) as SyncRecord.ChapterState).let { it.chapterTitle to it.chapterNumber }
+        assertEquals("Dusk" to 12.5, label(1))
+        assertEquals("Dawn" to null, label(2))
+        assertEquals("😀".repeat(500) to 1_000_000_000.0, label(3))
+
+        // Without a label, a chapter keeps the one it has and a resume does not.
+        b.queue(chapter(1, 1, read = false), chapter(1, 3, read = null).copy(chapterNumber = 0.0), SyncEdit.PutResume(novel(1).id, chapterRef(1, 2).id))
+        b.sync()
+        assertEquals("Dusk" to 12.5, label(1))
+        assertEquals(null to 0.0, label(3))
+        val resume = b.records.getValue(RecordRef(RecordKind.RESUME, novel(1).id)) as SyncRecord.Resume
+        assertEquals(listOf(chapterRef(1, 2).id, null, null, null), listOf(resume.chapterId, resume.anchor, resume.chapterTitle, resume.chapterNumber))
     }
 
     private companion object {

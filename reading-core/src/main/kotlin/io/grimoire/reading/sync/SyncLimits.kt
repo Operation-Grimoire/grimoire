@@ -1,7 +1,7 @@
 package io.grimoire.reading.sync
 
 /**
- * The text the service takes. It refuses a whole push that holds a value outside
+ * What the service takes. It refuses a whole push that holds a value outside
  * these limits, so a mirror fits what it reads from the app's rows before it
  * compares it with sync or queues it. A length is a count of code points, as the
  * service counts it.
@@ -13,6 +13,9 @@ object SyncLimits {
     /** The longest address of a novel, a chapter or a cover. */
     const val URL = 2048
 
+    /** The highest chapter number. The lowest is 0. */
+    const val CHAPTER_NUMBER = 1_000_000_000.0
+
     /** [value] as the service takes it: cut to [TEXT], and null when it is empty. */
     fun text(value: String?): String? = value?.takeIf { it.isNotEmpty() }?.short(TEXT)
 
@@ -21,6 +24,16 @@ object SyncLimits {
      * too long is not cut: the start of one names something else, or nothing.
      */
     fun url(value: String?): String? = value?.takeIf { it.isNotEmpty() && it.codePointCount(0, it.length) <= URL }
+
+    /** A chapter's title as the service takes it: trimmed, cut to [TEXT], and null when it is blank. */
+    fun chapterTitle(value: String?): String? = text(value?.trim())?.trimEnd()
+
+    /**
+     * A chapter's number as the service takes it, or null for one it would refuse: less
+     * than 0, as a source gives for a chapter with no number, more than [CHAPTER_NUMBER],
+     * or no number at all.
+     */
+    fun chapterNumber(value: Double?): Double? = value?.takeIf { it in 0.0..CHAPTER_NUMBER }?.plus(0.0) // -0.0 is 0.0
 }
 
 /** The first [max] code points. A cut never falls inside a character that takes two `Char`s. */

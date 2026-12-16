@@ -1,7 +1,7 @@
 # Account sync
 
 Sync keeps a signed-in person's library, categories and chapter read state the same
-on every device. This page covers the shared engine in `reading-core`, its SQL
+on every device, and records how far they read. This page covers the shared engine in `reading-core`, its SQL
 store, how it reaches the service, and how the Android app's database and HTTP client
 carry it. Every build syncs for the account signed in under Settings > Account & sync
 (see [Sign-in](#sign-in)). A debug build can also sync with a service on the
@@ -34,7 +34,7 @@ flowchart LR
 | `AccountRemote`, `HttpAccountRemote` | Account summary, registered device list/delete, and account deletion over `SyncTransport`, sharing endpoint validation, headers, 1-shot refresh, and error mapping with `HttpSyncRemote`. |
 | `AccountExport`, `exportAccount` | Shared deterministic v1 client-side JSON export paginating `SyncRemote.pull`. |
 | `SyncTransport` | Carries one HTTP request and returns status, body, and optional response headers. A platform gives `HttpSyncRemote` and `HttpAccountRemote` the HTTP client it already has. |
-| `SyncLimits` | The longest text and the longest address the service takes. A mirror fits what it reads to them. |
+| `SyncLimits` | The longest text, the longest address and the chapter numbers the service takes. A mirror fits what it reads to them. |
 | `SyncEngine` | The queue, the cursor, the dual-clock anchor, and the push/pull loop. |
 
 ## Rules
@@ -92,6 +92,30 @@ flowchart LR
   still waiting for its answer goes whole, as it was first sent. If the service
   refuses that push too and names no edit, its edits go one at a time as well.
 
+## Chapter labels and where to resume
+
+A chapter's **label** is its title and its number, as the source gives them, so that a
+device or a web page without the source can still name the chapter. Both parts are
+optional, and were added to the API without a new version: an older service or app
+passes them over.
+
+| Field | Sent as | Left out |
+| --- | --- | --- |
+| `chapterTitle` | Trimmed text of 1 to 500 characters; a longer one is cut between code points | When blank |
+| `chapterNumber` | A JSON number from 0 to 1,000,000,000. A fraction (12.5) stays | When absent, below 0, above the limit, or not finite |
+
+The app keeps `-1` for "no number". It is **never sent**: one value out of range makes
+the service refuse the whole push. `SyncLimits.chapterTitle` and `chapterNumber` apply
+these rules, and both the queue's text and the request are built through them.
+
+`PutChapterState` sets the read flag, first read, progress and label of a chapter. The
+label is one group with one stamp: the newest label wins whole, so a title with no
+number clears an older number. An edit with neither leaves the label alone, and an edit
+may hold nothing but a label.
+
+`PutResume` sets the chapter to resume a novel at: one `SyncRecord.Resume` for each
+novel. Here the label is part of the value, so a newer resume without one clears it.
+
 ## Storage
 
 `SqlSyncStore` keeps sync in tables of its own and does not touch the app's tables.
@@ -100,7 +124,7 @@ flowchart LR
 | --- | --- |
 | `sync_state` | One row: account, device id, cursor, "full pull under way", generation, and the stamps and times new edits are stamped from. |
 | `sync_outbox` | The queue. One row for each edit: its position, its record, the edit as text, its stamp, the bound it can be re-stamped from (`notBefore`), the token of its push, and the reason if the service refused it. A position is never used twice. |
-| `sync_novels`, `sync_categories`, `sync_chapter_states` | Each record as the service returned it, with the generation it was confirmed under. |
+| `sync_novels`, `sync_categories`, `sync_chapter_states`, `sync_resumes` | Each record as the service returned it, with the generation it was confirmed under. |
 
 A queued edit and a stamp are stored as text. The text of an edit carries a format
 number, and a version that does not know the number refuses to read it. The SQL
@@ -108,11 +132,13 @@ stays within SQLite 3.18, the oldest version the Android app runs on.
 
 A platform runs `SyncSchema.statements` in the migration that adds sync, and when it
 creates a new database. The statements create what is missing and change nothing
-that exists.
+that exists. A database that has sync from an older version runs `SyncSchema.upgrade`
+in its migration. It creates `sync_resumes`, adds the label columns to
+`sync_chapter_states`, and keeps every row and queued edit. It may run again.
 
-On a complete account reset, `SyncStore.clear()` deletes all five `SyncSchema`
+On a complete account reset, `SyncStore.clear()` deletes all six `SyncSchema`
 tables (`sync_state`, `sync_outbox`, `sync_novels`, `sync_categories`,
-`sync_chapter_states`) atomically in one transaction without invoking `SyncMirror`
+`sync_chapter_states`, `sync_resumes`) atomically in one transaction without invoking `SyncMirror`
 hooks. For initial seeding of large libraries, `SyncStore.queueChunked` /
 `SyncStore.seedInChunks` and `SqlSyncStore.seedInChunks` split seeding across bounded
 transactions (default 200 edits per chunk) so SQLite write locks stay short.
@@ -213,7 +239,8 @@ thrown without looping.
 `exportAccount(syncRemote, deviceId, pageSize = 500)` paginates `syncRemote.pull`
 from `cursor = null` until `upToDate`, deduplicates and applies tombstones seen
 mid-export, and serializes a deterministic v1 JSON bundle (`formatVersion`,
-`exportedAt`, `records: { categories, novels, chapterStates }`) sorted by record id.
+`exportedAt`, `records: { categories, novels, chapterStates, resumes }`) sorted by
+record id. Chapter states and resumes have their labels.
 
 An edit and a record are an object with one key, which names its kind. A time is
 RFC 3339 text and a source id is decimal text. A field with no value is left out.
@@ -284,8 +311,9 @@ the same with two whole installs; see [Android](#android).
 The store lives in the app's Room database, so a sync transaction is a Room
 transaction: the records, the queue and the app's rows change together or not at
 all. `RoomSyncDatabase` is the `SyncSqlDatabase`. Version 37 of the database adds the
-store's tables and two more (`LibrarySyncSchema`). They are not Room entities, and
-the migration touches no table the app had.
+store's tables and two more (`LibrarySyncSchema`), and version 38 runs
+`SyncSchema.upgrade`. They are not Room entities, and neither migration touches a
+table the app had.
 
 | Table | Holds |
 | --- | --- |
@@ -293,18 +321,36 @@ the migration touches no table the app had.
 | `sync_category_rows` | The sync id of each category row. A category's row id differs between devices. |
 
 `LibraryMirror` is the `SyncMirror`. The app reads and writes `novels`, `categories`
-and `chapters` as before, and the mirror keeps them and the records in step.
+and `chapters` as before, and the mirror keeps them and the records in step. It also
+reads `reading_history`, and never writes it.
 
 **What is synced.** Whether a novel is in the library, its category, the user's
 rating, and the title and author the user gave it. Each category: name, order,
-hidden. Each chapter's read flag and first read. Only novels in the library are
-synced, and never a local book. The default category belongs to the device: a novel
-in it has no category in sync.
+hidden. Each chapter's read flag, first read, progress and label. The chapter opened
+last in each novel, as its resume. Only novels in the library are synced, and never a
+local book. The default category belongs to the device: a novel in it has no category
+in sync.
+
+**Progress, labels and resumes go one way for now.** This device sends its own. What
+another device sent is kept in the records, and no row of the app takes it: the reader
+opens a novel where this device left it. No anchor is sent, so a resume names the
+chapter and not the place in it.
+
+- A label goes with every chapter edit. By itself it goes when the source renames a
+  chapter somebody read here, and for a chapter sync holds without one.
+- Progress is sent when it changes here, and for a chapter sync has no progress for.
+- A resume comes from a new row in `reading_history`. The app writes none while
+  incognito, so nothing is sent then. A novel that enters the library sends the last
+  chapter in its history, unless sync has a resume for it.
+- The first `install` after an update from a version without these notes the chapters
+  read by then, and the novels with a history, once.
 
 **From the app to sync.** `LibraryMirror.install` adds triggers named
 `sync_capture_*`. Each one appends a note to `sync_changes` when a synced value
 changes, in the transaction of the change. The migration does not add them: a
-device that does not sync has no triggers and pays nothing. When a sync
+device that does not sync has no triggers and pays nothing. The reader saves its
+progress all the time, so a note of progress takes the place of the one before it, and
+one waits for each chapter however long someone reads. When a sync
 transaction starts, the mirror takes each noted row, compares it with what sync
 knows (the stored record with every queued edit applied), and queues an edit for
 what differs, stamped with the time of the note. A note holds the wall clock's time
@@ -325,6 +371,8 @@ it reads the row, before it compares it with sync:
 | An empty author, cover or override | None |
 | An empty title | The novel's address, or its first 500 characters |
 | An empty category name | A space |
+| A chapter title of more than 500 characters | Its first 500 |
+| A blank chapter title, or a chapter number below 0 or above 1,000,000,000 | None |
 | A cover address of more than 2048 characters | None |
 | A novel or a chapter with an empty address, or one of more than 2048 characters | Not synced |
 
@@ -406,16 +454,28 @@ a time:
 | When | |
 | --- | --- |
 | `start` | At once. The first start on a device installs the mirror, so the whole library goes in that sync. |
-| A change of `novels`, `categories` or `chapters` | 5 s after the last one, and only if the mirror noted something. |
+| A change of `novels`, `categories`, `chapters` or `reading_history` | 5 s after the last one, and only if the mirror noted something. When all it noted is progress, also not within 30 s of the last sync. |
 | Every interval | 15 minutes by default, counted from the last sync. |
+| `refresh` | At once, but not while a sync runs, within 30 s of the last one, or before the first one ended. |
 | `syncNow` | At once, or after the sync under way. |
+
+**While someone reads,** the reader saves its place to `chapters` half a second after
+each scroll stops, and when it is left. The 5 s wait starts over with each save, so the
+place is sent once the reader has rested for that long. The reader has no timer of its
+own for it, and nothing more is written to the database.
+
+**When someone comes to look,** the app asks for what other devices changed with
+`refresh`: when the process comes to the foreground (`SyncOnForeground`, on
+`ProcessLifecycleOwner`), and when a novel's page opens (`NovelDetailViewModel`, not for
+a local book). Both may ask as often as they like. A `refresh` is dropped rather than
+kept for later, and cuts no backoff short and ends no halt.
 
 What the runner does after a failure depends on what failed. Nothing is lost
 either way (see `SyncEngine.sync`).
 
 | Failure | Next sync |
 | --- | --- |
-| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` cuts the wait short; a change of the library does not |
+| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` cuts the wait short; a change of the library or a `refresh` does not |
 | The same, with a wait the service asked for (`retryAfterSeconds`) | Not before that wait is over, also when it is longer than the interval. `syncNow` does not cut it short: the sync then comes at its end. More than a day is taken for a day |
 | `SIGNED_OUT`, `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE`, or the store belongs to another account | None until `syncNow` or `start`. The queue stays as it is |
 | Anything else, also a failure on the device | After the interval. `SyncStatus.Failed.quotaCode` names the limit of a `QUOTA_EXCEEDED` |
@@ -432,8 +492,8 @@ not. A refused token is refreshed once for each request (`HttpSyncRemote.withRef
 
 **Sign-out** is `leave`. It drops the triggers and clears the queue, notes and
 device state in one transaction, then forgets the anchor. The library retains its
-owner (`sync_owner`), category IDs and the last server values for novels, categories
-and chapters. A returning account compares local values against these records so
+owner (`sync_owner`), category IDs and the last server values for novels, categories,
+chapters and resumes. A returning account compares local values against these records so
 unchanged fields do not overwrite newer remote edits. The signed-out snapshot holds generation-zero records and the account’s device
 ID in separate tables so older debug builds see empty active tables. Returning to
 the same account on the same install reuses its registration with a fresh cursor.
@@ -593,5 +653,6 @@ service's local build.
 - Sign-in with Google or Apple, and the account's devices, usage and deletion on screen.
 - Local books: the file locker, and the offer to upload books that have no original.
 - Merging categories of the same name from two devices.
-- Reading positions and installed sources. The engine passes over records of a kind
-  it does not keep.
+- Opening a novel at the place another device left it. Progress and resumes are sent and
+  kept, and nothing shows what came from elsewhere.
+- Installed sources. The engine passes over records of a kind it does not keep.

@@ -47,6 +47,14 @@ internal val MIGRATION_36_37 = object : Migration(36, 37) {
     override fun migrate(db: SupportSQLiteDatabase) = LibrarySyncSchema.statements.forEach(db::execSQL)
 }
 
+/**
+ * Adds what the store keeps since: chapter labels, and where to resume a novel. Every row
+ * stays. Coming from version 36 the tables are new and there is nothing to add.
+ */
+internal val MIGRATION_37_38 = object : Migration(37, 38) {
+    override fun migrate(db: SupportSQLiteDatabase) = SyncSchema.upgrade(SupportSyncSql(db))
+}
+
 /** A new install creates the same tables; Room runs no migration then. */
 internal val SYNC_SCHEMA_CALLBACK = object : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) = LibrarySyncSchema.statements.forEach(db::execSQL)

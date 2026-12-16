@@ -103,6 +103,11 @@ class HttpSyncRemoteTest {
             SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1", ReadIntent(false, ReadCause.AUTOMATIC), progress = ChapterProgress(1.0)),
             SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1", ReadIntent(true, ReadCause.BULK), 1_577_836_800_000),
             SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1"),
+            // A label by itself; what the service would refuse is left out.
+            SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1", chapterTitle = " One ", chapterNumber = 12.5),
+            SyncEdit.PutChapterState(CHAPTER, NOVEL, "/c/1", chapterTitle = " ", chapterNumber = -1.0),
+            SyncEdit.PutResume(NOVEL, CHAPTER, "anchor", "One", 0.0),
+            SyncEdit.PutResume(NOVEL, CHAPTER, chapterTitle = "😀".repeat(501), chapterNumber = Double.NaN),
         )
         wire.remote.push(DEVICE, "push-1", edits.mapIndexed { at, edit -> StampedEdit(edit, stamp.copy(counter = at)) })
 
@@ -128,7 +133,13 @@ class HttpSyncRemoteTest {
                  "read":{"read":false,"cause":"automatic"},"progress":{"fraction":1.0}}},
                 {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(8)},
                  "read":{"read":true,"cause":"bulk"},"firstReadAt":"2020-01-01T00:00:00Z"}},
-                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(9)}}}
+                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(9)}}},
+                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(10)},
+                 "chapterTitle":"One","chapterNumber":12.5}},
+                {"putChapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","hlc":${hlc(11)}}},
+                {"putResume":{"novelId":"$NOVEL","chapterId":"$CHAPTER","hlc":${hlc(12)},"anchor":"anchor",
+                 "chapterTitle":"One","chapterNumber":0.0}},
+                {"putResume":{"novelId":"$NOVEL","chapterId":"$CHAPTER","hlc":${hlc(13)},"chapterTitle":"${"😀".repeat(500)}"}}
                 ]}
                 """,
             ),
@@ -219,6 +230,9 @@ class HttpSyncRemoteTest {
             {"category":{"categoryId":"$CATEGORY","name":"Shelf","order":10000,"hidden":true,"seq":3,"hlc":${hlc(3)}}},
             {"chapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","read":false,"seq":4,"hlc":${hlc(4)}}},
             {"resume":{"novelId":"$NOVEL","chapterId":"$CHAPTER","anchor":"a","seq":5,"hlc":${hlc(5)}}},
+            {"chapterState":{"chapterId":"$CHAPTER","novelId":"$NOVEL","chapterUrl":"/c/1","read":true,"seq":12,"hlc":${hlc(12)},
+             "chapterTitle":"One","chapterNumber":42}},
+            {"resume":{"novelId":"$NOVEL","chapterId":"$CHAPTER","seq":13,"hlc":${hlc(13)},"chapterTitle":"One","chapterNumber":42.5}},
             {"source":{"sourceId":"12","packageName":"a.b","installed":true,"seq":6,"hlc":${hlc(6)}}},
             {"tombstone":{"kind":"chapter_state","id":"$CHAPTER","seq":7,"hlc":${hlc(7)}}},
             {"tombstone":{"kind":"novel","id":"$NOVEL","seq":8,"hlc":${hlc(8)}}},
@@ -241,7 +255,9 @@ class HttpSyncRemoteTest {
                 SyncRecord.Novel(NOVEL, 12, "/n/1", true, 2, NovelSnapshot("Title"), NovelOverrides(), seq = 2, hlc = at(2)),
                 SyncRecord.Category(CATEGORY, "Shelf", 10_000, true, 3, at(3)),
                 SyncRecord.ChapterState(CHAPTER, NOVEL, "/c/1", false, seq = 4, hlc = at(4)),
-                SyncRecord.Other(RecordRef(RecordKind.RESUME, NOVEL), 5, at(5)),
+                SyncRecord.Resume(NOVEL, CHAPTER, "a", 5, at(5)),
+                SyncRecord.ChapterState(CHAPTER, NOVEL, "/c/1", true, seq = 12, hlc = at(12), chapterTitle = "One", chapterNumber = 42.0),
+                SyncRecord.Resume(NOVEL, CHAPTER, seq = 13, hlc = at(13), chapterTitle = "One", chapterNumber = 42.5),
                 SyncRecord.Other(RecordRef(RecordKind.SOURCE, "12"), 6, at(6)),
                 SyncRecord.Deleted(RecordRef(RecordKind.CHAPTER_STATE, CHAPTER), 7, at(7)),
                 SyncRecord.Deleted(RecordRef(RecordKind.NOVEL, NOVEL), 8, at(8)),

@@ -1,9 +1,11 @@
 package io.grimoire.app.data.sync
 
+import android.database.Cursor
 import androidx.room.RoomOpenDelegate
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteQuery
 import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSqlDatabase
@@ -31,9 +33,27 @@ internal class LibraryDatabase : SyncSqlDatabase {
     val support: SupportSQLiteDatabase = Proxy.newProxyInstance(
         javaClass.classLoader, arrayOf(SupportSQLiteDatabase::class.java),
     ) { _, method, args ->
-        check(method.name == "execSQL" && args.size == 1) { "Not available without Android: ${method.name}" }
-        sql.execute(args[0] as String)
+        when {
+            method.name == "execSQL" && args.size == 1 -> sql.execute(args[0] as String)
+            method.name == "query" && args.size == 1 && args[0] is SupportSQLiteQuery -> cursor((args[0] as SupportSQLiteQuery).sql)
+            else -> error("Not available without Android: ${method.name}")
+        }
     } as SupportSQLiteDatabase
+
+    /** Rows of one column of text, which is all a migration asks for. */
+    private fun cursor(query: String): Cursor {
+        val rows = sql.query(query) { it.text(0) }
+        var at = -1
+        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Cursor::class.java)) { _, method, args ->
+            when (method.name) {
+                "moveToNext" -> ++at < rows.size
+                "isNull" -> rows[at] == null
+                "getString" -> rows[at].also { check(args[0] == 0) }
+                "close" -> Unit
+                else -> error("Not available without Android: ${method.name}")
+            }
+        } as Cursor
+    }
 
     val sql = object : SyncSql {
         override fun execute(sql: String, args: List<Any?>) {

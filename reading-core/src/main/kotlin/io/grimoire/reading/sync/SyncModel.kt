@@ -73,8 +73,25 @@ sealed interface SyncRecord {
         val progress: ChapterProgress? = null,
         override val seq: Long,
         override val hlc: Hlc,
+        /** The chapter's label, once a device has sent one: for display where its source is not installed. */
+        val chapterTitle: String? = null,
+        val chapterNumber: Double? = null,
     ) : SyncRecord {
         override val ref get() = RecordRef(RecordKind.CHAPTER_STATE, chapterId)
+    }
+
+    /** Where to resume a novel: the chapter opened last, not the furthest one. */
+    data class Resume(
+        val novelId: String,
+        val chapterId: String,
+        val anchor: String? = null,
+        override val seq: Long,
+        override val hlc: Hlc,
+        /** The label of the chapter [chapterId] names. */
+        val chapterTitle: String? = null,
+        val chapterNumber: Double? = null,
+    ) : SyncRecord {
+        override val ref get() = RecordRef(RecordKind.RESUME, novelId)
     }
 
     /** The record was deleted. */
@@ -153,8 +170,29 @@ sealed interface SyncEdit {
         /** Epoch milliseconds. The service refuses a value after the edit's own stamp, or before [EARLIEST_FIRST_READ]. */
         val firstReadAt: Long? = null,
         val progress: ChapterProgress? = null,
+        /**
+         * With [chapterNumber], the chapter's label: one field group. With neither, the
+         * label sync has is not touched. With only one, the other is cleared. An edit may
+         * hold a label and nothing else. A value [SyncLimits] does not allow is sent as none.
+         */
+        val chapterTitle: String? = null,
+        val chapterNumber: Double? = null,
     ) : SyncEdit {
         override val target get() = RecordRef(RecordKind.CHAPTER_STATE, chapterId)
+    }
+
+    /**
+     * Sets where to resume a novel. It is one value: a newer one with no [anchor] or no
+     * label clears what the older one had, which was of another place.
+     */
+    data class PutResume(
+        val novelId: String,
+        val chapterId: String,
+        val anchor: String? = null,
+        val chapterTitle: String? = null,
+        val chapterNumber: Double? = null,
+    ) : SyncEdit {
+        override val target get() = RecordRef(RecordKind.RESUME, novelId)
     }
 }
 
