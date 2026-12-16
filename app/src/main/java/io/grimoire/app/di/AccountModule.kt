@@ -1,6 +1,7 @@
 package io.grimoire.app.di
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.grimoire.app.auth.account.PortalApi
 import java.time.Clock
@@ -137,7 +138,7 @@ object AccountModule {
         if (isMainProcess(context)) {
             scope.launch {
                 val quiet = SyncIncognito(RoomSyncDatabase(database.get()))
-                incognito.enabled.collect { on -> runCatching { quiet.set(on) } }
+                quiet.follow(incognito.enabled) { Log.w("GrimoireSync", "Could not pass the incognito switch to sync", it) }
             }
         }
     }

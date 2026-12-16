@@ -343,7 +343,10 @@ chapter and not the place in it.
 - Progress is sent when it changes here, and for a chapter sync has no progress for.
 - A resume comes from a new row in `reading_history`. While incognito is on, neither
   progress nor resumes are noted: `SyncIncognito` keeps one row in `sync_incognito`
-  that the triggers check. A chapter marked read in incognito is synced as before. A novel that enters the library sends the last
+  that the triggers check, and notes each chapter whose progress was saved then in
+  `sync_incognito_progress`, so that progress never fills a gap later either. The app
+  retries a failed switch, with waits up to 30 s, until it holds. A chapter marked read in
+  incognito is synced as before. A novel that enters the library sends the last
   chapter in its history, unless sync has a resume for it.
 - The first `install` after an update from a version without these notes the chapters
   read by then, and the novels with a history, once.

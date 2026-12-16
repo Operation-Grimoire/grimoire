@@ -101,6 +101,7 @@ class LibraryMirror(
      */
     fun install(sql: SyncSql) {
         sql.execute(INCOGNITO_TABLE)
+        sql.execute(INCOGNITO_PROGRESS_TABLE)
         val present = triggers(sql)
         val wanted = TRIGGERS.mapValues { (name, body) -> "CREATE TRIGGER $name $body" }
         if (present != wanted) {
@@ -199,7 +200,7 @@ class LibraryMirror(
                 seed.entered = null
                 seed.after = 0
                 seed.notes.removeFirst()
-                done += note.ids
+                done += if (pass.settled()) note.ids else note.ids - note.waiting.toSet()
             }
             settle(sql)
             for (some in done.chunked(MAX_ARGUMENTS)) {
@@ -256,6 +257,9 @@ class LibraryMirror(
     /** One row that changed: what changed in it, and when it last did. */
     private class Note(val kind: String, val localId: Long, val left: Pair<Long, String>?) {
         val ids = ArrayList<Long>()
+
+        /** Those of [ids] that are [BACKFILL] notes: before a full pull ends they stay. */
+        val waiting = ArrayList<Long>()
         val fields = HashSet<String>()
         var at = 0L
 
@@ -280,6 +284,7 @@ class LibraryMirror(
             val key: Any = left ?: (kind to localId)
             val note = notes.remove(key) ?: Note(kind, localId, left)
             note.ids += row.long(6)!!
+            if (field == BACKFILL) note.waiting += row.long(6)!!
             note.fields += field
             if (field == OPENED) note.opened = row.text(5) ?: note.opened
             note.at = maxOf(note.at, row.long(3)!!)
@@ -658,6 +663,8 @@ class LibraryMirror(
             // is filled only once sync has pulled all the account has: the service may have one.
             val settled = settled()
             val gap = row.progress?.takeIf { it > 0 && fraction == null && PROGRESS !in fields }
+                // Progress made in incognito stays on the device.
+                ?.takeIf { sql.query("SELECT 1 FROM $INCOGNITO_PROGRESS WHERE chapterId = ?", listOf(row.localId)) { it }.isEmpty() }
             val progress = row.progress?.takeIf { it != fraction && (PROGRESS in fields || (settled && gap != null)) }
                 ?.let { ChapterProgress(it) }
             // The label goes with whatever else there is to say. By itself it goes when the source
@@ -877,6 +884,10 @@ class LibraryMirror(
         const val INCOGNITO = "sync_incognito"
         const val INCOGNITO_TABLE = "CREATE TABLE IF NOT EXISTS $INCOGNITO (id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1))"
 
+        /** Chapters whose progress was last saved in incognito: it never fills a gap in sync. */
+        const val INCOGNITO_PROGRESS = "sync_incognito_progress"
+        private const val INCOGNITO_PROGRESS_TABLE = "CREATE TABLE IF NOT EXISTS $INCOGNITO_PROGRESS (chapterId INTEGER PRIMARY KEY NOT NULL)"
+
         /** What [Pass.chapterRow] reads, of `chapters c`. */
         private const val CHAPTER_COLUMNS = "c.id, c.url, c.read, c.firstReadAt, c.name, c.chapterNumber, c.readProgress"
 
@@ -948,7 +959,8 @@ class LibraryMirror(
             // Reading in incognito saves the place on the device only.
             "chapter_progress" to "AFTER UPDATE OF readProgress ON chapters " +
                 "WHEN OLD.readProgress != NEW.readProgress AND $OF_LIBRARY_NOVEL AND $NOT_INCOGNITO " +
-                "BEGIN DELETE FROM sync_changes WHERE kind = '$CHAPTER' AND localId = NEW.id AND field = '$PROGRESS'; " +
+                "BEGIN DELETE FROM $INCOGNITO_PROGRESS WHERE chapterId = NEW.id; " +
+                "DELETE FROM sync_changes WHERE kind = '$CHAPTER' AND localId = NEW.id AND field = '$PROGRESS'; " +
                 "${note(CHAPTER, "NEW.id", PROGRESS)} END",
             // Sync holds only the chapters somebody read.
             "chapter_label" to "AFTER UPDATE OF name, chapterNumber ON chapters " +
@@ -956,6 +968,10 @@ class LibraryMirror(
                 "AND (NEW.read = 1 OR NEW.firstReadAt IS NOT NULL OR NEW.readProgress > 0) AND $OF_LIBRARY_NOVEL " +
                 "BEGIN ${note(CHAPTER, "NEW.id", LABEL)} END",
             // The app writes a row here for each chapter it opens, and none while incognito.
+            // Of any novel: one that enters the library later must not send it either.
+            "chapter_progress_incognito" to "AFTER UPDATE OF readProgress ON chapters " +
+                "WHEN OLD.readProgress != NEW.readProgress AND NOT $NOT_INCOGNITO " +
+                "BEGIN INSERT OR IGNORE INTO $INCOGNITO_PROGRESS (chapterId) VALUES (NEW.id); END",
             "chapter_opened" to "AFTER INSERT ON reading_history WHEN $OF_LIBRARY_NOVEL AND $NOT_INCOGNITO " +
                 "BEGIN ${note(RESUME, "NEW.novelId", OPENED, "NULL, NEW.chapterUrl")} END",
             // Under another URL or novel it is another chapter to sync.

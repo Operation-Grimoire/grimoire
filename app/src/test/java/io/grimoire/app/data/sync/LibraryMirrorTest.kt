@@ -183,7 +183,7 @@ class LibraryMirrorTest {
 
         a.install()
         assertEquals(
-            LibraryMirror.TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}",
+            LibraryMirror.TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()
@@ -195,7 +195,9 @@ class LibraryMirrorTest {
 
         a.uninstall()
         // Whether incognito is on outlasts a sign-out.
-        assertEquals(schema.keys + "table ${LibraryMirror.INCOGNITO}", a.database.schema().keys)
+        assertEquals(
+            schema.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}", a.database.schema().keys,
+        )
         assertEquals(emptyList<String>(), a.notes())
         assertEquals(original, a.categoryId(3))
         change()
@@ -974,8 +976,45 @@ class LibraryMirrorTest {
         a.assertQuiet()
 
         runBlocking { incognito.set(false) }
+        // Sync has no progress for the chapter, and what the row holds came from incognito: it fills no gap.
+        a.pulledAll()
+        a.exec("UPDATE chapters SET read = 1")
+        assertEquals(listOf(state(1, 1).copy(read = read())), a.sent())
         a.exec("UPDATE chapters SET readProgress = 0.6")
         assertEquals(listOf(state(1, 1).copy(progress = ChapterProgress(0.6))), a.sent())
+    }
+
+    @Test fun aChapterPartlyReadIsSentWithItsNewName() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(readProgress = 0.3f))
+        a.exec("UPDATE chapters SET readProgress = 0.3")
+        a.sent()
+        a.exec("UPDATE chapters SET name = 'Renamed' WHERE id = 1")
+        assertEquals(listOf(state(1, 1).copy(chapterTitle = "Renamed")), a.sent())
+    }
+
+    @Test fun aSeedBeforeTheFullPullKeepsWhatWaitsForIt() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1))
+        a.sent()
+        a.exec("UPDATE chapters SET readProgress = 0.4")
+        a.sent()
+        // Sync lacks the progress (as an older version left it), and the update notes the gap.
+        val ref = chapterRecord(1, 1).ref
+        service.remove(ref)
+        a.sync { remove(ref) }
+        a.exec("INSERT INTO sync_changes (kind, localId, field, at) VALUES ('chapter', 1, '${LibraryMirror.BACKFILL}', 0)")
+        // Marked read before the full pull ends: the read state goes, the gap waits.
+        a.exec("UPDATE chapters SET read = 1")
+        runBlocking { a.mirror.seed(a.store) }
+        assertEquals(listOf(state(1, 1).copy(read = read())), a.sent())
+        assertEquals(listOf("chapter 1 ${LibraryMirror.BACKFILL}"), a.notes())
+
+        a.pulledAll()
+        assertEquals(listOf(state(1, 1).copy(progress = ChapterProgress(0.4))), a.sent())
+        a.assertQuiet()
     }
 
     @Test fun aRefusedReadStateGoesAgainWithTheNextProgress() {
