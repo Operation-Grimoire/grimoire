@@ -83,7 +83,7 @@
     <string name="onboarding_notifications_open_settings">เปิดการตั้งค่าแอป</string>
     <string name="onboarding_privacy_title">ความเป็นส่วนตัวและการวินิจฉัย</string>
     <string name="onboarding_privacy_subtitle">ช่วยปรับปรุง Grimoire ด้วยข้อมูลวินิจฉัยแบบไม่ระบุตัวตน ไม่มีการเก็บข้อมูลส่วนตัว</string>
-    <string name="onboarding_privacy_footer">ชื่อเรื่อง ลิงก์ และประวัติการอ่านจะไม่ออกจากอุปกรณ์ของคุณ เปลี่ยนได้ทุกเมื่อที่ การตั้งค่า › ความเป็นส่วนตัว</string>
+    <string name="onboarding_privacy_footer">ข้อมูลการวินิจฉัยไม่รวมชื่อนิยาย ลิงก์ หรือประวัติการอ่าน หากเปิดการซิงค์บัญชี ระบบจะส่งข้อมูลคลังและความคืบหน้าในการอ่านไปยังบริการซิงค์</string>
     <string name="onboarding_ready_title">พร้อมใช้งานแล้ว!</string>
     <string name="onboarding_ready_subtitle">เข้าสู่คลังหนังสือของคุณทันที หรือเลือกวิธีเพิ่มหนังสือเล่มแรกอย่างรวดเร็ว</string>
     <string name="onboarding_quickstart_section">เริ่มต้นอย่างรวดเร็ว</string>

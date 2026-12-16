@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">Abrir configurações do app</string>
     <string name="onboarding_privacy_title">Privacidade e diagnóstico</string>
     <string name="onboarding_privacy_subtitle">Ajude a melhorar o Grimoire com diagnósticos anônimos. Nenhum dado pessoal é coletado.</string>
-    <string name="onboarding_privacy_footer">Títulos, links e histórico de leitura nunca saem do seu dispositivo. Altere quando quiser em Configurações › Privacidade.</string>
+    <string name="onboarding_privacy_footer">Os diagnósticos não incluem títulos de romances, links nem histórico de leitura. Se você ativar a sincronização da conta, os dados da biblioteca e o progresso de leitura serão enviados ao serviço de sincronização.</string>
     <string name="onboarding_ready_title">Tudo pronto!</string>
     <string name="onboarding_ready_subtitle">Vá direto para sua biblioteca ou escolha uma forma rápida de adicionar seus primeiros livros.</string>
     <string name="onboarding_quickstart_section">Início rápido</string>

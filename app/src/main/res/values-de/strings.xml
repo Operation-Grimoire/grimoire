@@ -83,7 +83,7 @@
     <string name="onboarding_notifications_open_settings">App-Einstellungen öffnen</string>
     <string name="onboarding_privacy_title">Datenschutz &amp; Diagnose</string>
     <string name="onboarding_privacy_subtitle">Hilf mit anonymen Diagnosedaten, Grimoire zu verbessern. Es werden niemals persönliche Daten erfasst.</string>
-    <string name="onboarding_privacy_footer">Romantitel, Links und Leseverlauf verlassen dein Gerät nie. Du kannst diese Schalter jederzeit unter Einstellungen › Datenschutz ändern.</string>
+    <string name="onboarding_privacy_footer">Diagnosedaten enthalten keine Romantitel, Links oder Leseverläufe. Wenn du die Kontosynchronisierung aktivierst, werden Bibliotheksdaten und Lesefortschritt an den Synchronisierungsdienst gesendet.</string>
     <string name="onboarding_ready_title">Alles bereit!</string>
     <string name="onboarding_ready_subtitle">Starte direkt in deine Bibliothek oder wähle einen schnellen Weg für deine ersten Bücher.</string>
     <string name="onboarding_quickstart_section">Schnellstart</string>

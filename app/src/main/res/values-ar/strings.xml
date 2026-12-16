@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">فتح إعدادات التطبيق</string>
     <string name="onboarding_privacy_title">الخصوصية والتشخيص</string>
     <string name="onboarding_privacy_subtitle">ساعد في تحسين Grimoire عبر بيانات تشخيص مجهولة المصدر. لا يتم جمع أي بيانات شخصية.</string>
-    <string name="onboarding_privacy_footer">عناوين الروايات والروابط وسجل القراءة لا تغادر جهازك أبدًا. يمكنك تغيير هذه الخيارات في أي وقت من الإعدادات › الخصوصية.</string>
+    <string name="onboarding_privacy_footer">لا تتضمن بيانات التشخيص عناوين الروايات أو الروابط أو سجل القراءة. عند تفعيل مزامنة الحساب، تُرسَل تفاصيل المكتبة وتقدّم القراءة إلى خدمة المزامنة.</string>
     <string name="onboarding_ready_title">أنت جاهز تمامًا!</string>
     <string name="onboarding_ready_subtitle">انتقل مباشرة إلى مكتبتك، أو اختر طريقة سريعة لإضافة كتبك الأولى.</string>
     <string name="onboarding_quickstart_section">بداية سريعة</string>

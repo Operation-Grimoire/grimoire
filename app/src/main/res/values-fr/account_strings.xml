@@ -10,7 +10,7 @@
     <string name="account_signing_in">En attente du navigateur…</string>
     <string name="account_sign_in_browser_hint">La connexion s\'ouvre dans votre navigateur. Grimoire ne voit jamais votre mot de passe.</string>
     <string name="account_expired_title">Votre session a pris fin</string>
-    <string name="account_expired_body">Reconnectez-vous pour continuer la synchronisation. Les modifications faites entre-temps sur cet appareil sont conservées et envoyées à votre retour.</string>
+    <string name="account_expired_body">Reconnectez-vous au même compte pour reprendre la synchronisation. Les modifications faites entre-temps sur cet appareil sont conservées et envoyées à votre retour.</string>
     <string name="account_sign_in_again">Se reconnecter</string>
     <string name="account_section_account">Compte</string>
     <string name="account_section_sync">Synchronisation</string>

@@ -124,6 +124,8 @@ class SyncRunner(
     private val random: Random = SecureRandom(),
     private val settleMillis: Long = SETTLE,
 ) {
+    /** Serializes account commands with changes to the saved debug connection. */
+    internal val ownership = Mutex()
     private val control = Mutex()
     @Volatile private var session: Session? = null
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Off)
@@ -225,6 +227,8 @@ class SyncRunner(
             sql.execute(LibrarySyncSchema.OWNER)
             val owner = sql.query("SELECT account FROM sync_owner") { it.text(0)!! }.firstOrNull()
             if (account == null && owner != null && owner != connection.account && !takeLibrary) throw LibraryOwnerException()
+            // Category IDs belong to the previous owner until a transfer is confirmed.
+            if (owner != null && owner != connection.account) sql.execute("DELETE FROM sync_category_rows")
             sql.execute("INSERT OR REPLACE INTO sync_owner (id, account) VALUES (1, ?)", listOf(connection.account))
             mirror.install(sql)
             account == null

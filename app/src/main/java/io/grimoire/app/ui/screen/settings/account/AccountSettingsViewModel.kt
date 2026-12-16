@@ -46,12 +46,13 @@ class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync
         sync.completeSignIn(result)
     }
 
-    /** Signs out and returns the hosted sign-out address to open, or null. */
-    suspend fun signOut(): String? = sync.signOutAsync().await()
+    fun signOut() {
+        sync.signOutAsync()
+    }
 
     fun syncNow() = sync.syncNow()
 
-    fun takeLibrary() = sync.takeLibrary()
+    fun takeLibrary(subject: String) = sync.takeLibrary(subject)
 
     fun dismissProblem() = sync.dismissProblem()
 }

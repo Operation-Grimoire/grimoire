@@ -10,7 +10,7 @@
     <string name="account_signing_in">Menunggu browser…</string>
     <string name="account_sign_in_browser_hint">Proses masuk dibuka di browser Anda. Grimoire tidak pernah melihat kata sandi Anda.</string>
     <string name="account_expired_title">Sesi masuk Anda telah berakhir</string>
-    <string name="account_expired_body">Masuk lagi untuk terus menyinkronkan. Perubahan yang Anda buat di perangkat ini sementara itu disimpan dan dikirim setelah Anda kembali.</string>
+    <string name="account_expired_body">Masuk lagi dengan akun yang sama untuk melanjutkan sinkronisasi. Perubahan yang Anda buat di perangkat ini sementara itu disimpan dan dikirim setelah Anda kembali.</string>
     <string name="account_sign_in_again">Masuk lagi</string>
     <string name="account_section_account">Akun</string>
     <string name="account_section_sync">Sinkronisasi</string>

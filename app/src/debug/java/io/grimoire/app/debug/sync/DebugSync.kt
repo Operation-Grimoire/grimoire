@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,7 +55,11 @@ class DebugSync @Inject constructor(
     /** Carries out [command] and says what came of it. */
     internal suspend fun handle(command: DebugSyncCommand): String {
         resuming?.join()
-        return when (command) {
+        return runner.ownership.withLock { execute(command) }
+    }
+
+    private suspend fun execute(command: DebugSyncCommand): String =
+        when (command) {
             is DebugSyncCommand.Start -> {
                 // A start that is refused leaves sync off. The connection before it must not come back with the app.
                 saved.clear()
@@ -76,7 +81,6 @@ class DebugSync @Inject constructor(
             }
             DebugSyncCommand.Status -> "${runner.connection ?: "no connection"}; ${describe(runner.status.value)}"
         }
-    }
 
     companion object {
         const val TAG = "GrimoireSync"

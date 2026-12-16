@@ -10,7 +10,7 @@
     <string name="account_signing_in">正在等待瀏覽器…</string>
     <string name="account_sign_in_browser_hint">登入會在瀏覽器中開啟。Grimoire 絕不會看到你的密碼。</string>
     <string name="account_expired_title">你的登入已過期</string>
-    <string name="account_expired_body">重新登入以繼續同步。在此期間你在此裝置上所做的變更會被保留，並在你登入後傳送。</string>
+    <string name="account_expired_body">請重新登入同一個帳號以繼續同步。在此期間你在此裝置上所做的變更會被保留，並在你登入後傳送。</string>
     <string name="account_sign_in_again">重新登入</string>
     <string name="account_section_account">帳號</string>
     <string name="account_section_sync">同步</string>

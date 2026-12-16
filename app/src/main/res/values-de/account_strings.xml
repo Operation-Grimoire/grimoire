@@ -10,7 +10,7 @@
     <string name="account_signing_in">Warte auf den Browser…</string>
     <string name="account_sign_in_browser_hint">Die Anmeldung öffnet sich in deinem Browser. Grimoire sieht dein Passwort nie.</string>
     <string name="account_expired_title">Deine Anmeldung ist abgelaufen</string>
-    <string name="account_expired_body">Melde dich erneut an, um weiter zu synchronisieren. Änderungen, die du in der Zwischenzeit auf diesem Gerät machst, bleiben erhalten und werden danach gesendet.</string>
+    <string name="account_expired_body">Melde dich erneut mit demselben Konto an, um weiter zu synchronisieren. Änderungen, die du in der Zwischenzeit auf diesem Gerät machst, bleiben erhalten und werden danach gesendet.</string>
     <string name="account_sign_in_again">Erneut anmelden</string>
     <string name="account_section_account">Konto</string>
     <string name="account_section_sync">Synchronisierung</string>

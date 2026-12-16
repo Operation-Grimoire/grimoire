@@ -37,7 +37,7 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var 
     var signOutFailure: AccountProblem? = null
 
     /** Runs as sign-out begins, before the session goes. */
-    var beforeSignOut: (() -> Unit)? = null
+    var beforeSignOut: (suspend () -> Unit)? = null
 
     /** Who the next sign-in signs in. */
     var next: AccountInfo? = null

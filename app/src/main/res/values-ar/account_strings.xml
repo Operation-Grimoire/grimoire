@@ -10,7 +10,7 @@
     <string name="account_signing_in">في انتظار المتصفح…</string>
     <string name="account_sign_in_browser_hint">يُفتح تسجيل الدخول في متصفحك. لا يرى Grimoire كلمة مرورك أبدًا.</string>
     <string name="account_expired_title">انتهت جلسة تسجيل الدخول</string>
-    <string name="account_expired_body">سجّل الدخول مجددًا لمتابعة المزامنة. التغييرات التي تجريها على هذا الجهاز في هذه الأثناء تُحفظ وتُرسل عند عودتك.</string>
+    <string name="account_expired_body">سجّل الدخول مجددًا بالحساب نفسه لمتابعة المزامنة. التغييرات التي تجريها على هذا الجهاز في هذه الأثناء تُحفظ وتُرسل عند عودتك.</string>
     <string name="account_sign_in_again">تسجيل الدخول مجددًا</string>
     <string name="account_section_account">الحساب</string>
     <string name="account_section_sync">المزامنة</string>

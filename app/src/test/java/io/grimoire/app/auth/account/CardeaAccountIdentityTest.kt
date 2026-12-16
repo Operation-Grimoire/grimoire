@@ -4,6 +4,12 @@ import com.operationleyline.cardea.CardeaClient
 import com.operationleyline.cardea.CardeaErrorCode
 import com.operationleyline.cardea.android.BrowserResult
 import com.operationleyline.cardea.session.InMemorySessionStore
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.net.URLDecoder
+import java.util.Base64
+import kotlin.concurrent.thread
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -12,9 +18,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.net.URI
-import java.net.URLDecoder
-import java.util.Base64
 
 /**
  * [CardeaAccountIdentity] over a real [CardeaClient] with the production configuration.
@@ -126,17 +129,32 @@ class CardeaAccountIdentityTest {
 
     @Test fun aRefreshThatCannotBeDoneNowIsAnOutageAndKeepsTheSession() = runTest(UnconfinedTestDispatcher()) {
         save("sub-1", expiresIn = -60)
-        // Nothing listens there, so the refresh fails the way an outage does.
-        val unreachable = config.copy(loginDomain = "https://127.0.0.1:1")
-        val identity = CardeaAccountIdentity(CardeaClient(unreachable.cardea(), store), backgroundScope)
-        identity.restore()
-        try {
-            identity.idToken()
-            fail("Expected an outage")
-        } catch (_: AccountRefreshException) {
+        // Cardea's public constructor uses its own transport. Close each connection
+        // before the TLS handshake so refresh fails even if the client retries.
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            val closer = thread(isDaemon = true) {
+                try {
+                    while (!server.isClosed) server.accept().close()
+                } catch (failure: java.net.SocketException) {
+                    if (!server.isClosed) throw failure
+                }
+            }
+            try {
+                val local = config.copy(loginDomain = "https://127.0.0.1:${server.localPort}")
+                val identity = CardeaAccountIdentity(CardeaClient(local.cardea(), store), backgroundScope)
+                identity.restore()
+                try {
+                    identity.idToken()
+                    fail("Expected an outage")
+                } catch (_: AccountRefreshException) {
+                }
+                assertTrue(identity.current() is AccountState.SignedIn)
+                assertTrue(store.load() != null)
+            } finally {
+                server.close()
+                closer.join()
+            }
         }
-        assertTrue(identity.current() is AccountState.SignedIn)
-        assertTrue(store.load() != null)
     }
 
     @Test fun theCurrentStateIsNeverBehindTheSignIn() = runTest {

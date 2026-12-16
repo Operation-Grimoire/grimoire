@@ -395,7 +395,7 @@ Limits to know:
 - A first read is sent only when it is earlier than the one sync knows. A later one
   stays on the device until the record next arrives.
 - A large change made while a sync runs is queued in one transaction.
-- `LibraryMirror.uninstall` drops the triggers, the notes and the category ids.
+- `LibraryMirror.uninstall` drops the triggers and the notes.
   `SyncRunner.leave` does that and empties the store's tables too.
 - A first sync on a device whose clock is wrong sends the first reads by that clock:
   there is no service time to correct them with yet.
@@ -430,9 +430,10 @@ sync.
 every token whether the same account is still signed in, and sends no token when it is
 not. A refused token is refreshed once for each request (`HttpSyncRemote.withRefresh`).
 
-**Sign-out** is `leave`. In one transaction it drops the triggers and empties every
-sync table, the queue with them, and it forgets the anchor; the library stays as it
-is. What was queued is gone and is never sent, for this account or another. The
+**Sign-out** is `leave`. It drops the triggers and clears the queue, notes and synced
+records in one transaction, then forgets the anchor. The library keeps its category
+IDs so the same account can sync again without creating duplicates. A confirmed
+transfer to another account clears those IDs before seeding the new account. What was queued is gone and is never sent, for this account or another. The
 device still knows whose library it has (`sync_owner`, a table the first start makes).
 A `start` for another account throws `LibraryOwnerException` and sends nothing, until
 it is called with `takeLibrary = true`: whether this library goes to the new account is

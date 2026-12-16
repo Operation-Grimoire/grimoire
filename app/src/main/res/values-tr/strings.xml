@@ -82,7 +82,7 @@
     <string name="onboarding_notifications_open_settings">Uygulama ayarlarını aç</string>
     <string name="onboarding_privacy_title">Gizlilik ve tanılama</string>
     <string name="onboarding_privacy_subtitle">Anonim tanılama verileriyle Grimoire’ı geliştirmeye yardımcı olun. Hiçbir kişisel veri toplanmaz.</string>
-    <string name="onboarding_privacy_footer">Roman adları, bağlantılar ve okuma geçmişiniz cihazınızdan asla çıkmaz. Bu tercihleri Ayarlar › Gizlilik üzerinden değiştirebilirsiniz.</string>
+    <string name="onboarding_privacy_footer">Tanılama verileri roman başlıklarını, bağlantıları veya okuma geçmişini içermez. Hesap eşitlemeyi açarsan kitaplık bilgileri ve okuma ilerlemen eşitleme hizmetine gönderilir.</string>
     <string name="onboarding_ready_title">Her şey hazır!</string>
     <string name="onboarding_ready_subtitle">Doğrudan kitaplığınıza geçin veya ilk kitaplarınızı eklemek için hızlı bir yol seçin.</string>
     <string name="onboarding_quickstart_section">Hızlı başlangıç</string>

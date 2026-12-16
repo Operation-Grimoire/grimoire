@@ -10,7 +10,7 @@
     <string name="account_signing_in">Ожидание браузера…</string>
     <string name="account_sign_in_browser_hint">Вход открывается в браузере. Grimoire никогда не видит ваш пароль.</string>
     <string name="account_expired_title">Срок вашего входа истёк</string>
-    <string name="account_expired_body">Войдите снова, чтобы продолжить синхронизацию. Изменения, сделанные за это время на этом устройстве, сохранятся и будут отправлены после входа.</string>
+    <string name="account_expired_body">Снова войдите в тот же аккаунт, чтобы продолжить синхронизацию. Изменения, сделанные за это время на этом устройстве, сохранятся и будут отправлены после входа.</string>
     <string name="account_sign_in_again">Войти снова</string>
     <string name="account_section_account">Аккаунт</string>
     <string name="account_section_sync">Синхронизация</string>

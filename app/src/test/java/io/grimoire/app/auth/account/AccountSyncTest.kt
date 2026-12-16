@@ -1,6 +1,7 @@
 package io.grimoire.app.auth.account
 
 import com.operationleyline.cardea.android.BrowserResult
+import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.LibraryInstall
 import io.grimoire.app.data.sync.StandInRemote
@@ -40,13 +41,12 @@ class AccountSyncTest {
     private fun triggers(): Long = count("sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'")
     private fun addNovel(n: Int) = install.save(NovelEntity(sourceId = 17, url = "/n/$n", title = "Novel $n", favorite = true))
 
-    /** When set, the next database transaction fails. */
-    private var databaseFails = false
+    /** Countdown to a simulated disk failure, or zero for normal operation. */
+    private var failTransaction = 0
 
     private val database = object : SyncSqlDatabase {
         override suspend fun <T> transaction(block: suspend (SyncSql) -> T): T {
-            if (databaseFails) {
-                databaseFails = false
+            if (failTransaction > 0 && --failTransaction == 0) {
                 throw IllegalStateException("disk I/O error")
             }
             return install.database.transaction(block)
@@ -79,7 +79,9 @@ class AccountSyncTest {
         val identity = FakeIdentity(AccountState.SignedIn(reader))
         val (sync, runner) = accountSync(identity)
         sync.start()
+        sync.start()
         runCurrent()
+        assertEquals(1, identity.calls.count { it == "restore" })
         assertEquals("sub-a", runner.connection?.account)
         assertEquals(ENDPOINT, runner.connection?.endpoint)
         assertTrue(runner.status.value is SyncStatus.Synced)
@@ -191,7 +193,7 @@ class AccountSyncTest {
         assertNull(runner.connection)
         assertEquals(emptyList<String>(), remote.calls)
 
-        sync.takeLibrary()
+        sync.takeLibrary(other.subject)
         runCurrent()
         assertFalse(sync.state.value.libraryChoice)
         assertEquals("sub-b", runner.connection?.account)
@@ -297,7 +299,7 @@ class AccountSyncTest {
         assertEquals("sub-b", remotesFor.last())
         assertNull(runner.connection)
         assertEquals(0L, count("sync_state"))
-        sync.takeLibrary()
+        sync.takeLibrary(other.subject)
         runCurrent()
         assertEquals("sub-b", runner.connection?.account)
         assertEquals("sub-b", install.text("SELECT account FROM sync_owner"))
@@ -375,7 +377,7 @@ class AccountSyncTest {
         val (sync, _) = accountSync(identity)
         sync.start()
         runCurrent()
-        databaseFails = true
+        failTransaction = 1
         assertEquals("https://auth.example/logout", sync.signOut())
         runCurrent()
         assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
@@ -413,6 +415,105 @@ class AccountSyncTest {
         assertEquals(queued, count("sync_outbox"))
         assertEquals("local", install.text("SELECT account FROM sync_state"))
         assertNull(sync.state.value.problem)
+    }
+
+    @Test fun signingOutSerializesStartsAndRetainsHostedLogout() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        identity.beforeSignOut = {
+            sync.syncNow()
+            kotlinx.coroutines.yield()
+            assertNull(runner.connection)
+        }
+        sync.signOutAsync()
+        runCurrent()
+        assertEquals(listOf(reader.subject), remotesFor)
+        val url = "https://auth.example/logout"
+        assertEquals(url, sync.hostedLogout.value)
+        assertTrue(sync.claimLogout(url))
+        assertFalse(sync.claimLogout(url))
+    }
+
+    @Test fun aConfirmationCannotTransferTheLibraryToAnotherAccount() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        identity.signIn(other)
+        runCurrent()
+        assertTrue(sync.state.value.libraryChoice)
+        remote.calls.clear()
+        sync.takeLibrary(other.subject)
+        identity.signIn(other.copy(subject = "sub-c"))
+        runCurrent()
+        assertTrue(sync.state.value.libraryChoice)
+        assertNull(runner.connection)
+        assertTrue(remote.calls.isEmpty())
+        assertEquals(reader.subject, install.text("SELECT account FROM sync_owner"))
+    }
+
+    @Test fun aFailedCleanupAfterExpiryKeepsThePreviousQueue() = runTest {
+        addNovel(1)
+        remote.failures.add(RemoteFailure.UNAVAILABLE)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        identity.expire()
+        runCurrent()
+        val queued = count("sync_outbox")
+        assertTrue(queued > 0)
+        remote.calls.clear()
+        failTransaction = 2 // First detect the old account, then fail leave.
+        identity.signIn(other)
+        runCurrent()
+        assertEquals(AccountProblem.SYNC_NOT_STARTED, sync.state.value.problem)
+        assertNull(runner.connection)
+        assertEquals(queued, count("sync_outbox"))
+        assertTrue(remote.calls.isEmpty())
+    }
+
+    @Test fun returningToTheSameAccountReusesCategoryIds() = runTest {
+        val row = install.save(CategoryEntity(name = "Mine", order = 1))
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        val original = checkNotNull(install.categoryId(row))
+        sync.signOut()
+        runCurrent()
+        identity.signIn(reader)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(original, install.categoryId(row))
+        assertEquals(1L, count("categories WHERE name = 'Mine'"))
+        identity.signIn(other)
+        runCurrent()
+        sync.takeLibrary(other.subject)
+        runCurrent()
+        assertTrue(original != checkNotNull(install.categoryId(row)))
+    }
+
+    @Test fun anAccountEventWaitsForDebugTakeover() = runTest {
+        var held = false
+        val identity = FakeIdentity(AccountState.SignedOut)
+        val (sync, runner) = accountSync(identity) { held }
+        sync.start()
+        runCurrent()
+        runner.ownership.lock()
+        try {
+            runner.start(SyncConnection(SyncSession("local", ENDPOINT) { "token" }, INTERVAL))
+            sync.signOutAsync()
+            runCurrent()
+            held = true
+        } finally {
+            runner.ownership.unlock()
+        }
+        runCurrent()
+        assertEquals("local", runner.connection?.account)
     }
 
     companion object {

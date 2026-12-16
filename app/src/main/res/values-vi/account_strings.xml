@@ -10,7 +10,7 @@
     <string name="account_signing_in">Đang chờ trình duyệt…</string>
     <string name="account_sign_in_browser_hint">Trang đăng nhập mở trong trình duyệt. Grimoire không bao giờ thấy mật khẩu của bạn.</string>
     <string name="account_expired_title">Phiên đăng nhập của bạn đã kết thúc</string>
-    <string name="account_expired_body">Đăng nhập lại để tiếp tục đồng bộ. Những thay đổi bạn làm trên thiết bị này trong lúc đó được giữ lại và gửi đi khi bạn quay lại.</string>
+    <string name="account_expired_body">Đăng nhập lại bằng cùng tài khoản để tiếp tục đồng bộ. Những thay đổi bạn làm trên thiết bị này trong lúc đó được giữ lại và gửi đi khi bạn quay lại.</string>
     <string name="account_sign_in_again">Đăng nhập lại</string>
     <string name="account_section_account">Tài khoản</string>
     <string name="account_section_sync">Đồng bộ</string>

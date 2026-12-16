@@ -10,7 +10,7 @@
     <string name="account_signing_in">Tarayıcı bekleniyor…</string>
     <string name="account_sign_in_browser_hint">Oturum açma tarayıcında açılır. Grimoire şifreni asla görmez.</string>
     <string name="account_expired_title">Oturumun sona erdi</string>
-    <string name="account_expired_body">Eşitlemeye devam etmek için yeniden oturum aç. Bu sırada bu cihazda yaptığın değişiklikler korunur ve geri döndüğünde gönderilir.</string>
+    <string name="account_expired_body">Eşitlemeye devam etmek için aynı hesapla yeniden oturum aç. Bu sırada bu cihazda yaptığın değişiklikler korunur ve geri döndüğünde gönderilir.</string>
     <string name="account_sign_in_again">Yeniden oturum aç</string>
     <string name="account_section_account">Hesap</string>
     <string name="account_section_sync">Eşitleme</string>

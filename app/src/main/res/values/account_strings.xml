@@ -10,7 +10,7 @@
     <string name="account_signing_in">Waiting for the browser…</string>
     <string name="account_sign_in_browser_hint">Sign-in opens in your browser. Grimoire never sees your password.</string>
     <string name="account_expired_title">Your sign-in has ended</string>
-    <string name="account_expired_body">Sign in again to keep syncing. Changes you make on this device in the meantime are kept and sent once you are back.</string>
+    <string name="account_expired_body">Sign back in to the same account to resume syncing. Changes you make on this device in the meantime are kept and sent once you are back.</string>
     <string name="account_sign_in_again">Sign in again</string>
     <string name="account_section_account">Account</string>
     <string name="account_section_sync">Sync</string>

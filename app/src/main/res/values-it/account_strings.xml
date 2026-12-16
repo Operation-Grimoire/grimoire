@@ -10,7 +10,7 @@
     <string name="account_signing_in">In attesa del browser…</string>
     <string name="account_sign_in_browser_hint">L\'accesso si apre nel browser. Grimoire non vede mai la tua password.</string>
     <string name="account_expired_title">Il tuo accesso è scaduto</string>
-    <string name="account_expired_body">Accedi di nuovo per continuare a sincronizzare. Le modifiche fatte nel frattempo su questo dispositivo vengono conservate e inviate al tuo ritorno.</string>
+    <string name="account_expired_body">Accedi di nuovo con lo stesso account per continuare a sincronizzare. Le modifiche fatte nel frattempo su questo dispositivo vengono conservate e inviate al tuo ritorno.</string>
     <string name="account_sign_in_again">Accedi di nuovo</string>
     <string name="account_section_account">Account</string>
     <string name="account_section_sync">Sincronizzazione</string>

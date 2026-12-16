@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">Открыть настройки приложения</string>
     <string name="onboarding_privacy_title">Конфиденциальность и диагностика</string>
     <string name="onboarding_privacy_subtitle">Помогите улучшить Grimoire с помощью анонимной диагностики. Личные данные никогда не собираются.</string>
-    <string name="onboarding_privacy_footer">Названия новелл, ссылки и история чтения не покидают устройство. Изменить настройки можно в Настройки › Конфиденциальность.</string>
+    <string name="onboarding_privacy_footer">Диагностические данные не содержат названий романов, ссылок или истории чтения. При включении синхронизации аккаунта данные библиотеки и прогресс чтения отправляются в службу синхронизации.</string>
     <string name="onboarding_ready_title">Всё готово!</string>
     <string name="onboarding_ready_subtitle">Перейдите в библиотеку или выберите быстрый способ добавить первые книги.</string>
     <string name="onboarding_quickstart_section">Быстрый старт</string>

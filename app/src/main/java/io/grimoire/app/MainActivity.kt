@@ -65,6 +65,14 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val logout = registerForActivityResult(CardeaBrowserContract()) { }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                accountSync.hostedLogout.collect { url ->
+                    if (url != null && accountSync.claimLogout(url)) logout.launch(url)
+                }
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 downloadManager.restartPendingDownloads()

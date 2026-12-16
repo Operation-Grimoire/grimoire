@@ -80,8 +80,6 @@ fun AccountSettingsScreen(
     val state by viewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
     val signInTab = rememberLauncherForActivityResult(CardeaBrowserContract(), viewModel::finishSignIn)
-    // Its own launcher: the way back from signing out is not a sign-in.
-    val signOutTab = rememberLauncherForActivityResult(CardeaBrowserContract()) { }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
     val signIn: () -> Unit = {
@@ -151,7 +149,7 @@ fun AccountSettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
-                    scope.launch { viewModel.signOut()?.let(signOutTab::launch) }
+                    viewModel.signOut()
                 }) { Text(stringResource(R.string.account_sign_out)) }
             },
             dismissButton = {
@@ -202,7 +200,7 @@ private fun SignedInBody(
     state: AccountSyncState,
     account: AccountInfo,
     onSyncNow: () -> Unit,
-    onTakeLibrary: () -> Unit,
+    onTakeLibrary: (String) -> Unit,
     onSignOut: () -> Unit,
 ) {
     SettingsSectionHeader(stringResource(R.string.account_section_account))
@@ -214,7 +212,7 @@ private fun SignedInBody(
 
     SettingsSectionHeader(stringResource(R.string.account_section_sync))
     if (state.libraryChoice) {
-        LibraryChoiceCard(onTakeLibrary)
+        LibraryChoiceCard { onTakeLibrary(account.subject) }
     } else {
         SyncStatusItem(syncLineOf(state.sync))
     }

@@ -10,7 +10,7 @@
     <string name="account_signing_in">ブラウザを待っています…</string>
     <string name="account_sign_in_browser_hint">ログインはブラウザで開きます。Grimoire がパスワードを見ることはありません。</string>
     <string name="account_expired_title">ログインの有効期限が切れました</string>
-    <string name="account_expired_body">同期を続けるには再度ログインしてください。その間にこのデバイスで行った変更は保持され、ログイン後に送信されます。</string>
+    <string name="account_expired_body">同期を続けるには同じアカウントで再度ログインしてください。その間にこのデバイスで行った変更は保持され、ログイン後に送信されます。</string>
     <string name="account_sign_in_again">再度ログイン</string>
     <string name="account_section_account">アカウント</string>
     <string name="account_section_sync">同期</string>

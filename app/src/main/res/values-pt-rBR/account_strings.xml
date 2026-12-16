@@ -10,7 +10,7 @@
     <string name="account_signing_in">Aguardando o navegador…</string>
     <string name="account_sign_in_browser_hint">O login abre no seu navegador. O Grimoire nunca vê sua senha.</string>
     <string name="account_expired_title">Sua sessão terminou</string>
-    <string name="account_expired_body">Entre novamente para continuar sincronizando. As alterações feitas neste dispositivo enquanto isso são mantidas e enviadas quando você voltar.</string>
+    <string name="account_expired_body">Entre novamente na mesma conta para continuar sincronizando. As alterações feitas neste dispositivo enquanto isso são mantidas e enviadas quando você voltar.</string>
     <string name="account_sign_in_again">Entrar novamente</string>
     <string name="account_section_account">Conta</string>
     <string name="account_section_sync">Sincronização</string>

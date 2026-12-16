@@ -10,7 +10,7 @@
     <string name="account_signing_in">กำลังรอเบราว์เซอร์…</string>
     <string name="account_sign_in_browser_hint">การลงชื่อเข้าใช้จะเปิดในเบราว์เซอร์ของคุณ Grimoire จะไม่เห็นรหัสผ่านของคุณ</string>
     <string name="account_expired_title">การลงชื่อเข้าใช้ของคุณสิ้นสุดแล้ว</string>
-    <string name="account_expired_body">ลงชื่อเข้าใช้อีกครั้งเพื่อซิงค์ต่อ การเปลี่ยนแปลงที่คุณทำบนอุปกรณ์นี้ในระหว่างนี้จะถูกเก็บไว้และส่งเมื่อคุณกลับมา</string>
+    <string name="account_expired_body">ลงชื่อเข้าใช้ด้วยบัญชีเดิมอีกครั้งเพื่อซิงค์ต่อ การเปลี่ยนแปลงที่คุณทำบนอุปกรณ์นี้ในระหว่างนี้จะถูกเก็บไว้และส่งเมื่อคุณกลับมา</string>
     <string name="account_sign_in_again">ลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="account_section_account">บัญชี</string>
     <string name="account_section_sync">การซิงค์</string>

@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">Відкрити налаштування</string>
     <string name="onboarding_privacy_title">Приватність і діагностика</string>
     <string name="onboarding_privacy_subtitle">Допоможіть покращити Grimoire за допомогою анонімної діагностики. Особисті дані не збираються.</string>
-    <string name="onboarding_privacy_footer">Назви романів, посилання та історія читання не залишають ваш пристрій. Змінити можна в Налаштування › Приватність.</string>
+    <string name="onboarding_privacy_footer">Діагностичні дані не містять назв романів, посилань чи історії читання. Якщо ввімкнути синхронізацію облікового запису, дані бібліотеки й прогрес читання надсилатимуться до служби синхронізації.</string>
     <string name="onboarding_ready_title">Усе готово!</string>
     <string name="onboarding_ready_subtitle">Переходьте до бібліотеки або оберіть швидкий спосіб додати перші книги.</string>
     <string name="onboarding_quickstart_section">Швидкий старт</string>

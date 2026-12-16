@@ -83,7 +83,7 @@
     <string name="onboarding_notifications_open_settings">Open app settings</string>
     <string name="onboarding_privacy_title">Privacy &amp; diagnostics</string>
     <string name="onboarding_privacy_subtitle">Help improve Grimoire with anonymous diagnostics. Nothing personal is ever collected.</string>
-    <string name="onboarding_privacy_footer">Novel titles, links, and reading history never leave your device. You can change these toggles anytime in Settings › Privacy.</string>
+    <string name="onboarding_privacy_footer">Diagnostics exclude novel titles, links and reading history. If you enable account sync, it sends library details and reading progress to the sync service.</string>
     <string name="onboarding_ready_title">You’re all set!</string>
     <string name="onboarding_ready_subtitle">Jump straight into your library, or pick a quick way to add your first books.</string>
     <string name="onboarding_quickstart_section">Quick start</string>

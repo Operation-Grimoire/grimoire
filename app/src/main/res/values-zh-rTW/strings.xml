@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">開啟應用程式設定</string>
     <string name="onboarding_privacy_title">隱私權與診斷</string>
     <string name="onboarding_privacy_subtitle">透過匿名診斷資料協助改善 Grimoire，絕不收集任何個人資料。</string>
-    <string name="onboarding_privacy_footer">小說名稱、連結與閱讀紀錄絕不會離開你的裝置。隨時可在「設定 › 隱私權」調整。</string>
+    <string name="onboarding_privacy_footer">診斷資料不包含小說標題、連結或閱讀記錄。啟用帳號同步後，書櫃資料和閱讀進度會傳送至同步服務。</string>
     <string name="onboarding_ready_title">準備就緒！</string>
     <string name="onboarding_ready_subtitle">立即進入你的書櫃，或選擇快速方式加入第一批書籍。</string>
     <string name="onboarding_quickstart_section">快速開始</string>

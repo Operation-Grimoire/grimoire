@@ -6,12 +6,12 @@ import io.grimoire.app.data.sync.SyncConnection
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.SyncAccountException
+import io.grimoire.reading.sync.SyncSessionProvider
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.sync.withLock
 
 /** What the account screen shows. */
 data class AccountSyncState(
@@ -66,7 +66,7 @@ class AccountSync(
 ) {
     val sessions = AccountSessions(identity, endpoint)
 
-    private val libraryChoice = MutableStateFlow(false)
+    private val libraryChoice = MutableStateFlow<String?>(null)
     private val signingIn = MutableStateFlow(false)
     private val problem = MutableStateFlow<AccountProblem?>(null)
     private val commands = Channel<Command>(Channel.UNLIMITED)
@@ -75,20 +75,21 @@ class AccountSync(
     val state: StateFlow<AccountSyncState> = combine(
         identity.state, runner.status, libraryChoice, signingIn, problem,
     ) { account, sync, choice, busy, failure ->
-        AccountSyncState(account, sync, choice && account is AccountState.SignedIn, busy, failure)
+        AccountSyncState(account, sync, account is AccountState.SignedIn && choice == account.account.subject, busy, failure)
     }.stateIn(scope, SharingStarted.Eagerly, AccountSyncState())
 
     init {
         scope.launch {
-            for (command in commands) run(command)
+            for (command in commands) runner.ownership.withLock { run(command) }
         }
     }
 
     private sealed interface Command {
-        data class Connect(val takeLibrary: Boolean) : Command
+        data class Connect(val consentFor: String? = null) : Command
         data object Leave : Command
         data object Stop : Command
-        class Done(val done: CompletableDeferred<Unit>) : Command
+        data object SyncNow : Command
+        class SignOut(val result: CompletableDeferred<String?>) : Command
     }
 
     /**
@@ -105,16 +106,16 @@ class AccountSync(
                 problem.value = failure.problem
                 return@launch
             }
-            if (restored is AccountState.SignedIn) commands.send(Command.Connect(takeLibrary = false))
+            if (restored is AccountState.SignedIn) commands.send(Command.Connect())
         }
     }
 
     private fun onEvent(event: AccountEvent) {
         when (event) {
-            is AccountEvent.SignedIn -> commands.trySend(Command.Connect(takeLibrary = false))
+            is AccountEvent.SignedIn -> commands.trySend(Command.Connect())
             is AccountEvent.AccountChanged -> {
                 commands.trySend(Command.Leave)
-                commands.trySend(Command.Connect(takeLibrary = false))
+                commands.trySend(Command.Connect())
             }
             is AccountEvent.SignedOut -> commands.trySend(Command.Leave)
             is AccountEvent.Expired -> commands.trySend(Command.Stop)
@@ -124,23 +125,36 @@ class AccountSync(
     private suspend fun run(command: Command) {
         try {
             when (command) {
-                is Command.Connect -> connect(command.takeLibrary)
+                is Command.Connect -> connect(command.consentFor)
                 // A runner held elsewhere is not the account's to turn off.
                 Command.Leave -> {
-                    libraryChoice.value = false
+                    libraryChoice.value = null
                     if (!heldElsewhere()) runner.leave()
                 }
                 Command.Stop -> {
-                    libraryChoice.value = false
+                    libraryChoice.value = null
                     if (!heldElsewhere()) runner.stop()
                 }
-                is Command.Done -> command.done.complete(Unit)
+                Command.SyncNow -> if (!heldElsewhere() && !runner.syncNow()) connect(null)
+                is Command.SignOut -> {
+                    // No start can run between leaving and clearing the session.
+                    run(Command.Leave)
+                    try {
+                        command.result.complete(identity.signOut())
+                    } catch (failure: AccountException) {
+                        problem.value = failure.problem
+                        command.result.complete(null)
+                    } catch (failure: Exception) {
+                        command.result.completeExceptionally(failure)
+                        throw failure
+                    }
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // Reported, never thrown: one failed change must not stop the ones after it.
-            problem.value = if (command is Command.Connect) {
+            problem.value = if (command is Command.Connect || command is Command.SyncNow) {
                 AccountProblem.SYNC_NOT_STARTED
             } else {
                 AccountProblem.SYNC_NOT_STOPPED
@@ -148,27 +162,23 @@ class AccountSync(
         }
     }
 
-    private suspend fun connect(takeLibrary: Boolean) {
-        if (identity.current() !is AccountState.SignedIn || heldElsewhere()) return
-        libraryChoice.value = false
+    private suspend fun connect(consentFor: String?) {
+        val subject = (identity.current() as? AccountState.SignedIn)?.account?.subject ?: return
+        if (heldElsewhere() || (consentFor != null && consentFor != subject)) return
+        // Recheck inside start, including the retry after clearing an expired session.
+        val bound = SyncSessionProvider { sessions.current()?.takeIf { it.accountId == subject } }
+        libraryChoice.value = null
         try {
             try {
-                runner.start(sessions, intervalMillis, takeLibrary)
+                runner.start(bound, intervalMillis, takeLibrary = consentFor != null)
             } catch (_: SyncAccountException) {
                 // The store holds the queue of an account that expired. It is never sent for this one.
                 runner.leave()
-                runner.start(sessions, intervalMillis, takeLibrary)
+                runner.start(bound, intervalMillis, takeLibrary = consentFor != null)
             }
         } catch (_: LibraryOwnerException) {
-            libraryChoice.value = true
+            libraryChoice.value = subject
         }
-    }
-
-    /** Waits until every change asked for so far has been made. For tests and sign-out. */
-    suspend fun settle() {
-        val done = CompletableDeferred<Unit>()
-        commands.send(Command.Done(done))
-        done.await()
     }
 
     /** Begins a sign-in: the address to open in a Custom Tab, or null with [AccountSyncState.problem] set. */
@@ -197,8 +207,13 @@ class AccountSync(
     /** [finishSignIn] in the app's scope, so leaving the screen does not cut the token exchange short. */
     fun completeSignIn(result: BrowserResult): Job = scope.launch { finishSignIn(result) }
 
-    /** [signOut] in the app's scope, so leaving the screen does not leave it half done. */
-    fun signOutAsync(): Deferred<String?> = scope.async { signOut() }
+    private val pendingLogout = MutableStateFlow<String?>(null)
+    val hostedLogout: StateFlow<String?> get() = pendingLogout
+
+    /** Retain the hosted logout until a resumed activity can open it. */
+    fun signOutAsync(): Job = scope.launch { signOut()?.let { pendingLogout.value = it } }
+
+    fun claimLogout(url: String): Boolean = pendingLogout.compareAndSet(url, null)
 
     /**
      * Signs out on this device: sync leaves (the queue goes, the library stays), then the
@@ -206,27 +221,20 @@ class AccountSync(
      */
     suspend fun signOut(): String? {
         problem.value = null
-        // Leave first and wait for it, so nothing more is sent for this account.
-        commands.send(Command.Leave)
-        settle()
-        // A leave that failed stays shown: the sign-out goes ahead and that is reported.
-        return try {
-            identity.signOut()
-        } catch (failure: AccountException) {
-            problem.value = failure.problem
-            null
-        }
+        val result = CompletableDeferred<String?>()
+        commands.send(Command.SignOut(result))
+        return result.await()
     }
 
     /** Syncs now, also after a failure that halted the syncs; starts sync again when it is off. */
     fun syncNow() {
         problem.value = null
-        if (!heldElsewhere() && !runner.syncNow()) commands.trySend(Command.Connect(takeLibrary = false))
+        commands.trySend(Command.SyncNow)
     }
 
     /** The person's answer to [AccountSyncState.libraryChoice]: this library goes to the signed-in account. */
-    fun takeLibrary() {
-        commands.trySend(Command.Connect(takeLibrary = true))
+    fun takeLibrary(subject: String) {
+        if (libraryChoice.value == subject) commands.trySend(Command.Connect(subject))
     }
 
     fun dismissProblem() {
