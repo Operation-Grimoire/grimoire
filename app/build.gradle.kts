@@ -164,6 +164,9 @@ dependencies {
     implementation(libs.androidx.media)
     implementation(libs.okhttp)
     implementation(libs.androidx.security.crypto)
+    // Account sign-in in the system browser (Custom Tabs), sessions in the Keystore.
+    implementation(libs.cardea.kotlin.core)
+    implementation(libs.cardea.kotlin.android)
     testImplementation(libs.junit)
     // Virtual time for the sync runner's schedule.
     testImplementation(libs.kotlinx.coroutines.test)
