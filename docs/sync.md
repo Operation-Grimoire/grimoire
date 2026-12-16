@@ -513,8 +513,9 @@ A debug build has a receiver for `adb shell am broadcast` commands, and allows p
 HTTP to `127.0.0.1` and `localhost` only. A release build has neither, and no code
 of the debug build (`AccountReleaseIsolationTest`). The commands drive the app's one
 runner, the one sign-in drives too. A command takes the runner over from a signed-in
-account, and while a debug connection is saved (`SyncHold`) sign-in does not start the
-runner, so the two never race when the app starts. After `SYNC_STOP` or `SYNC_LEAVE`,
+account. While a debug connection is saved (`SyncHold`), account changes, sign-out
+and session expiry leave its runner and pending edits alone. Account sign-in and
+"Sync now" also leave it alone. After `SYNC_STOP` or `SYNC_LEAVE`,
 "Sync now" in Settings hands the runner back to the signed-in account. The receiver is guarded by `android.permission.DUMP`, so only
 `adb shell` and the system can send a command; no app can.
 

@@ -388,10 +388,13 @@ class AccountSyncTest {
         val (sync, runner) = accountSync(identity) { true }
         sync.start()
         runCurrent()
-        // A developer's connection has the runner.
+        // Keep a developer's unsent edits in the queue throughout the account events.
+        remote.failures.add(RemoteFailure.UNAVAILABLE)
         runner.start(SyncConnection(SyncSession("local", ENDPOINT) { "token" }, INTERVAL), takeLibrary = true)
         runCurrent()
 
+        val queued = count("sync_outbox")
+        assertTrue(queued > 0)
         val before = remote.calls.toList()
         sync.syncNow()
         runCurrent()
@@ -407,6 +410,7 @@ class AccountSyncTest {
         sync.signOut()
         runCurrent()
         assertEquals("local", runner.connection?.account)
+        assertEquals(queued, count("sync_outbox"))
         assertEquals("local", install.text("SELECT account FROM sync_state"))
         assertNull(sync.state.value.problem)
     }
