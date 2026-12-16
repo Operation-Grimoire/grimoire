@@ -40,6 +40,19 @@ dependencyResolutionManagement {
                 password = System.getenv("GITHUB_TOKEN") ?: ""
             }
         }
+        // Cardea sign-in (Operation-Leyline/cardea). The package is public, but GitHub
+        // Packages still wants a token with read:packages, the same one as above.
+        maven {
+            name = "CardeaPackages"
+            url = uri("https://maven.pkg.github.com/Operation-Leyline/cardea")
+            content {
+                includeGroup("com.operationleyline.cardea")
+            }
+            credentials {
+                username = System.getenv("GITHUB_ACTOR") ?: ""
+                password = System.getenv("GITHUB_TOKEN") ?: ""
+            }
+        }
         google()
         mavenCentral()
         maven { url = uri("https://www.jitpack.io") } // Aptabase analytics SDK
