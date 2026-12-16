@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">上限: %1$s</string>
     <string name="sync_status_failed">同期に失敗しました。「今すぐ同期」をタップして再試行してください。</string>
     <string name="sync_status_failed_retrying">同期に失敗しました。次回の再試行: %1$s</string>
+    <string name="sync_quota_novels">ライブラリの小説</string>
+    <string name="sync_quota_chapter_states">既読の章</string>
+    <string name="sync_quota_categories">カテゴリ</string>
+    <string name="sync_quota_sources">ソース</string>
+    <string name="sync_quota_devices">デバイス</string>
 </resources>

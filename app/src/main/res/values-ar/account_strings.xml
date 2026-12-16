@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">الحد: %1$s</string>
     <string name="sync_status_failed">فشلت المزامنة. انقر على زامن الآن للمحاولة مرة أخرى.</string>
     <string name="sync_status_failed_retrying">فشلت المزامنة. المحاولة التالية: %1$s</string>
+    <string name="sync_quota_novels">الروايات في مكتبتك</string>
+    <string name="sync_quota_chapter_states">الفصول المقروءة</string>
+    <string name="sync_quota_categories">الفئات</string>
+    <string name="sync_quota_sources">المصادر</string>
+    <string name="sync_quota_devices">الأجهزة</string>
 </resources>

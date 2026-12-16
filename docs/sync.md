@@ -474,7 +474,7 @@ with the pending sign-in's `state`, so another app cannot finish a sign-in.
 | --- | --- |
 | `CardeaAccountIdentity` | The one `CardeaClient`, with the session in `KeystoreSessionStore` and the pending sign-in in `KeystoreAttemptStore` (Android Keystore, no-backup directory). Maps Cardea's states, events and failures to the app's `AccountState`, `AccountEvent` and `AccountProblem`. |
 | `AccountSessions` | The `SyncSessionProvider`: the signed-in account (`sub`, email, name) at the service, with Cardea's ID token. Cardea refreshes a token only near its expiry and cannot force one, so a forced refresh after a refusal returns null when Cardea's token is the one refused: the sync halts as signed out rather than send it again. A refresh that failed for now (`RefreshFailed`) is an `IOException`, which the service client reads as `UNAVAILABLE`, so the runner backs off. |
-| `AccountSync` | Turns the runner on and off as the account changes, one change at a time and in the order of Cardea's events. |
+| `AccountSync` | Turns the runner on and off as the account changes, one change at a time and in the order of Cardea's events. Its decisions read who is signed in from Cardea itself (`AccountIdentity.current`), never the screen's collected copy, which can trail an event. A change that fails is shown (`SYNC_NOT_STARTED`) and the ones after it still run. |
 | `AccountSettingsScreen` | Settings > Account & sync: sign-in in a Custom Tab, the account, the sync status, "Sync now" and sign-out. |
 
 | Account event | Runner |
@@ -496,7 +496,7 @@ out instead keeps the library as it is.
 The screen reads the runner's `SyncStatus`: syncing, the time of the last sync, an
 outage with the time of the next try, and its own line for `SIGNED_OUT`,
 `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE` and
-`QUOTA_EXCEEDED` (with the limit's code). "Sync now" also turns sync back on when it
+`QUOTA_EXCEEDED` (with the limit's translated name, for the service's `QuotaCode`s). "Sync now" also turns sync back on when it
 is off for a signed-in account.
 
 If Android ends the app while the person is in the browser, Cardea starts the app with
@@ -512,8 +512,10 @@ a saved session; `AccountSessionsTest` covers the token rules with `HttpSyncRemo
 A debug build has a receiver for `adb shell am broadcast` commands, and allows plain
 HTTP to `127.0.0.1` and `localhost` only. A release build has neither, and no code
 of the debug build (`AccountReleaseIsolationTest`). The commands drive the app's one
-runner, the one sign-in drives too: sign out in Settings before syncing with a local
-service, since a command takes the runner over from a signed-in account. The receiver is guarded by `android.permission.DUMP`, so only
+runner, the one sign-in drives too. A command takes the runner over from a signed-in
+account, and while a debug connection is saved (`SyncHold`) sign-in does not start the
+runner, so the two never race when the app starts. After `SYNC_STOP` or `SYNC_LEAVE`,
+"Sync now" in Settings hands the runner back to the signed-in account. The receiver is guarded by `android.permission.DUMP`, so only
 `adb shell` and the system can send a command; no app can.
 
 1. Start the service's local build on the computer. It prints its address and a

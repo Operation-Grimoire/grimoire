@@ -70,7 +70,14 @@ class AccountRefreshException : IOException("The sign-in could not be refreshed 
  * is the one on a device; tests give a stand-in.
  */
 interface AccountIdentity {
+    /** For screens: it may follow a change a moment late. Decisions read [current]. */
     val state: StateFlow<AccountState>
+
+    /**
+     * Who is signed in right now, read from the sign-in itself, never behind an
+     * [AccountEvent] that has been delivered.
+     */
+    fun current(): AccountState
 
     /** Hears every [AccountEvent], in order, until the result is closed. */
     fun addListener(listener: (AccountEvent) -> Unit): AutoCloseable

@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Limite : %1$s</string>
     <string name="sync_status_failed">La synchronisation a échoué. Touchez Synchroniser maintenant pour réessayer.</string>
     <string name="sync_status_failed_retrying">La synchronisation a échoué. Prochain essai : %1$s</string>
+    <string name="sync_quota_novels">Romans dans votre bibliothèque</string>
+    <string name="sync_quota_chapter_states">Chapitres lus</string>
+    <string name="sync_quota_categories">Catégories</string>
+    <string name="sync_quota_sources">Sources</string>
+    <string name="sync_quota_devices">Appareils</string>
 </resources>

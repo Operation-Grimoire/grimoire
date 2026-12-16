@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.settings.account
 
+import androidx.annotation.StringRes
+import io.grimoire.app.R
 import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.RemoteFailure
 
@@ -52,4 +54,15 @@ internal fun syncLineOf(status: SyncStatus): SyncLine = when (status) {
         RemoteFailure.QUOTA_EXCEEDED -> SyncLine.Quota(status.quotaCode?.takeIf { it.isNotBlank() }, status.next)
         else -> SyncLine.Failed(status.next)
     }
+}
+
+/** The name of the limit the service calls [code], or null for one this version does not know. */
+@StringRes
+internal fun quotaName(code: String): Int? = when (code) {
+    "novels" -> R.string.sync_quota_novels
+    "chapter_states" -> R.string.sync_quota_chapter_states
+    "categories" -> R.string.sync_quota_categories
+    "sources" -> R.string.sync_quota_sources
+    "devices" -> R.string.sync_quota_devices
+    else -> null
 }

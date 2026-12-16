@@ -36,15 +36,25 @@ class AccountSyncTest {
     private fun triggers(): Long = count("sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'")
     private fun addNovel(n: Int) = install.save(NovelEntity(sourceId = 17, url = "/n/$n", title = "Novel $n", favorite = true))
 
-    private fun TestScope.accountSync(identity: FakeIdentity): Pair<AccountSync, SyncRunner> {
+    /** When set, making the remote fails with it once. */
+    private var remoteFailure: Exception? = null
+
+    private fun TestScope.accountSync(
+        identity: FakeIdentity,
+        held: () -> Boolean = { false },
+    ): Pair<AccountSync, SyncRunner> {
         val runner = SyncRunner(
             install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
-            remoteFor = { session -> remotesFor += session.accountId; remote },
+            remoteFor = { session ->
+                remoteFailure?.let { remoteFailure = null; throw it }
+                remotesFor += session.accountId
+                remote
+            },
             changes = emptyFlow(),
             clock = SyncClock.wallOnly { testScheduler.currentTime },
             random = Random(3),
         )
-        return AccountSync(identity, runner, ENDPOINT, backgroundScope, INTERVAL) to runner
+        return AccountSync(identity, runner, ENDPOINT, backgroundScope, INTERVAL, held) to runner
     }
 
     @Test fun theSavedAccountSyncsWhenTheAppStarts() = runTest {
@@ -249,6 +259,97 @@ class AccountSyncTest {
         sync.syncNow()
         runCurrent()
         assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun decisionsFollowTheSignInNotItsLaggingCopy() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader), lagging = true)
+        val (sync, runner) = accountSync(identity)
+        // The saved session is read while the screen's copy still says Loading.
+        sync.start()
+        runCurrent()
+        assertEquals(AccountState.Loading, identity.state.value)
+        assertEquals("sub-a", runner.connection?.account)
+
+        // Another account: the session the runner gets is the new one, not the copy's.
+        identity.signIn(other)
+        runCurrent()
+        assertEquals(AccountState.Loading, identity.state.value)
+        assertEquals(listOf("sub-a", "sub-b"), remotesFor.distinct())
+        // It waits for the person's answer about the library, and started nothing for the old account.
+        assertEquals("sub-b", remotesFor.last())
+        assertNull(runner.connection)
+        assertEquals(0L, count("sync_state"))
+        sync.takeLibrary()
+        runCurrent()
+        assertEquals("sub-b", runner.connection?.account)
+        assertEquals("sub-b", install.text("SELECT account FROM sync_owner"))
+    }
+
+    @Test fun aFailedRunnerChangeIsShownAndTheChangesAfterItStillRun() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        remoteFailure = IllegalStateException("broken")
+        sync.start()
+        runCurrent()
+        assertEquals(AccountProblem.SYNC_NOT_STARTED, sync.state.value.problem)
+        assertNull(runner.connection)
+
+        // The command loop is still alive: sync now connects, and sign-out leaves.
+        sync.syncNow()
+        runCurrent()
+        assertEquals("sub-a", runner.connection?.account)
+        sync.signOut()
+        runCurrent()
+        assertNull(runner.connection)
+        assertEquals(0L, count("sync_state"))
+        assertEquals(0L, count("sync_outbox"))
+    }
+
+    @Test fun aSignOutThatFailsLocallyStillLeftSync() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        identity.signOutFailure = AccountProblem.STORAGE
+
+        assertNull(sync.signOut())
+        runCurrent()
+        assertEquals(AccountProblem.STORAGE, sync.state.value.problem)
+        assertNull(runner.connection)
+        assertEquals(0L, count("sync_outbox"))
+        assertEquals(AccountState.SignedOut, sync.state.value.account)
+    }
+
+    @Test fun anUnreadableSavedSessionIsShownAndSyncsNothing() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        identity.restoreFailure = AccountProblem.STORAGE
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        assertEquals(AccountProblem.STORAGE, sync.state.value.problem)
+        assertNull(runner.connection)
+        assertEquals(emptyList<String>(), remotesFor)
+    }
+
+    @Test fun aRunnerHeldElsewhereIsLeftAlone() = runTest {
+        addNovel(1)
+        var held = true
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity) { held }
+        sync.start()
+        runCurrent()
+        assertNull(runner.connection)
+        assertEquals(emptyList<String>(), remotesFor)
+
+        // Released (SYNC_STOP / SYNC_LEAVE): "Sync now" hands it to the account.
+        held = false
+        sync.syncNow()
+        runCurrent()
+        assertEquals("sub-a", runner.connection?.account)
     }
 
     companion object {

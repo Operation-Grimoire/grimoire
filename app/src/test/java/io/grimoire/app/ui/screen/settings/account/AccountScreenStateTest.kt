@@ -60,4 +60,12 @@ class AccountScreenStateTest {
         // An outage the runner does not retry by itself waits for "Sync now".
         assertEquals(SyncLine.Failed(null), syncLineOf(failed(RemoteFailure.UNAVAILABLE)))
     }
+
+    @Test fun everyLimitTheServiceNamesHasAName() {
+        // The service's QuotaCode enum (grimoire-cloud model/api/shapes/errors.cru).
+        for (code in listOf("novels", "chapter_states", "categories", "sources", "devices")) {
+            assertTrue(code, quotaName(code) != null)
+        }
+        assertEquals(null, quotaName("storage"))
+    }
 }

@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">ขีดจำกัด: %1$s</string>
     <string name="sync_status_failed">การซิงค์ล้มเหลว แตะซิงค์ตอนนี้เพื่อลองอีกครั้ง</string>
     <string name="sync_status_failed_retrying">การซิงค์ล้มเหลว ลองครั้งถัดไป: %1$s</string>
+    <string name="sync_quota_novels">นิยายในคลัง</string>
+    <string name="sync_quota_chapter_states">ตอนที่อ่านแล้ว</string>
+    <string name="sync_quota_categories">หมวดหมู่</string>
+    <string name="sync_quota_sources">แหล่งที่มา</string>
+    <string name="sync_quota_devices">อุปกรณ์</string>
 </resources>

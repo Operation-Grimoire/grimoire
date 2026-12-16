@@ -18,8 +18,9 @@ import javax.inject.Singleton
  * Sync for a developer, in a debug build only: started and steered over
  * `adb shell am broadcast` (see [DebugSyncReceiver] and docs/sync.md). It drives the
  * app's one [SyncRunner], the one account sign-in drives too: a command takes the
- * runner over from a signed-in account until the app starts again, so sign out in
- * Settings before syncing with a local service. The connection is kept in a private
+ * runner over from a signed-in account. While its connection is saved, sign-in does
+ * not start the runner (see [holdsRunner]); after SYNC_STOP or SYNC_LEAVE, "Sync now"
+ * in Settings hands it back to the signed-in account. The connection is kept in a private
  * file of the debug build, so sync comes back on when the app starts again, until it
  * is stopped.
  */
@@ -33,6 +34,9 @@ class DebugSync @Inject constructor(
 
     /** The saved connection starting again. A command waits for it, so that a broadcast that starts the app finds sync as it was left. */
     @Volatile private var resuming: Job? = null
+
+    /** Whether a developer's connection is saved: sync is theirs until SYNC_STOP or SYNC_LEAVE. */
+    fun holdsRunner(): Boolean = saved.load() != null
 
     /** At the start of the app: logs each status, and turns sync back on if it was on. */
     fun resume() {

@@ -264,7 +264,9 @@ private fun SyncStatusItem(line: SyncLine) {
                 ?: stringResource(R.string.sync_status_failed)
             )
     }
-    val detail = (line as? SyncLine.Quota)?.code?.let { stringResource(R.string.sync_status_quota_code, it) }
+    // The service's code is an identifier: only a limit this version can name is shown.
+    val detail = (line as? SyncLine.Quota)?.code?.let(::quotaName)
+        ?.let { stringResource(R.string.sync_status_quota_code, stringResource(it)) }
     val tint = if (line.isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     ListItem(
         leadingContent = {

@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Limit: %1$s</string>
     <string name="sync_status_failed">Sync failed. Tap Sync now to try again.</string>
     <string name="sync_status_failed_retrying">Sync failed. Next try: %1$s</string>
+    <string name="sync_quota_novels">Novels in your library</string>
+    <string name="sync_quota_chapter_states">Read chapters</string>
+    <string name="sync_quota_categories">Categories</string>
+    <string name="sync_quota_sources">Sources</string>
+    <string name="sync_quota_devices">Devices</string>
 </resources>

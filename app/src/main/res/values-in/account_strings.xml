@@ -2,10 +2,10 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Akun &amp; sinkronisasi</string>
-    <string name="settings_account_subtitle">Masuk untuk menyinkronkan perpustakaan di semua perangkat</string>
+    <string name="settings_account_subtitle">Masuk untuk menyinkronkan pustaka di semua perangkat</string>
     <string name="settings_account_signed_in">Masuk sebagai %1$s</string>
-    <string name="account_intro_title">Sinkronkan perpustakaan Anda</string>
-    <string name="account_intro_body">Masuk agar perpustakaan, kategori, rating, dan bab yang sudah dibaca sama di setiap perangkat. Keluar tidak pernah menghapus apa pun dari perangkat ini.</string>
+    <string name="account_intro_title">Sinkronkan pustaka Anda</string>
+    <string name="account_intro_body">Masuk agar pustaka, kategori, rating, dan bab yang sudah dibaca sama di setiap perangkat. Keluar tidak pernah menghapus apa pun dari perangkat ini.</string>
     <string name="account_sign_in">Masuk</string>
     <string name="account_signing_in">Menunggu browser…</string>
     <string name="account_sign_in_browser_hint">Proses masuk dibuka di browser Anda. Grimoire tidak pernah melihat kata sandi Anda.</string>
@@ -18,11 +18,11 @@
     <string name="account_sync_now">Sinkronkan sekarang</string>
     <string name="account_sign_out">Keluar</string>
     <string name="account_sign_out_confirm_title">Keluar?</string>
-    <string name="account_sign_out_confirm_body">Perpustakaan Anda tetap ada di perangkat ini. Perubahan yang belum disinkronkan tidak akan dikirim.</string>
-    <string name="account_what_syncs">Perpustakaan, kategori, rating, dan bab yang sudah dibaca disinkronkan. Unduhan, posisi baca, dan buku lokal tetap di perangkat ini.</string>
-    <string name="account_library_choice_title">Perpustakaan ini pernah disinkronkan dengan akun lain</string>
+    <string name="account_sign_out_confirm_body">Pustaka Anda tetap ada di perangkat ini. Perubahan yang belum disinkronkan tidak akan dikirim.</string>
+    <string name="account_what_syncs">Pustaka, kategori, rating, dan bab yang sudah dibaca disinkronkan. Unduhan, posisi baca, dan buku lokal tetap di perangkat ini.</string>
+    <string name="account_library_choice_title">Pustaka ini pernah disinkronkan dengan akun lain</string>
     <string name="account_library_choice_body">Sinkronkan juga dengan akun ini? Novel, kategori, dan bab yang sudah dibaca akan ditambahkan ke akun ini. Atau keluar untuk membiarkannya apa adanya.</string>
-    <string name="account_library_choice_confirm">Sinkronkan perpustakaan ini</string>
+    <string name="account_library_choice_confirm">Sinkronkan pustaka ini</string>
     <string name="account_problem_no_browser">Tidak ada browser yang tersedia untuk masuk.</string>
     <string name="account_problem_sign_in_failed">Proses masuk tidak selesai. Coba lagi.</string>
     <string name="account_problem_storage">Proses masuk tidak dapat disimpan di perangkat ini.</string>
@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Batas: %1$s</string>
     <string name="sync_status_failed">Sinkronisasi gagal. Ketuk Sinkronkan sekarang untuk mencoba lagi.</string>
     <string name="sync_status_failed_retrying">Sinkronisasi gagal. Percobaan berikutnya: %1$s</string>
+    <string name="sync_quota_novels">Novel di pustaka Anda</string>
+    <string name="sync_quota_chapter_states">Bab yang sudah dibaca</string>
+    <string name="sync_quota_categories">Kategori</string>
+    <string name="sync_quota_sources">Sumber</string>
+    <string name="sync_quota_devices">Perangkat</string>
 </resources>

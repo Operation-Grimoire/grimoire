@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Limit: %1$s</string>
     <string name="sync_status_failed">Synchronisierung fehlgeschlagen. Tippe auf „Jetzt synchronisieren“, um es erneut zu versuchen.</string>
     <string name="sync_status_failed_retrying">Synchronisierung fehlgeschlagen. Nächster Versuch: %1$s</string>
+    <string name="sync_quota_novels">Romane in deiner Bibliothek</string>
+    <string name="sync_quota_chapter_states">Gelesene Kapitel</string>
+    <string name="sync_quota_categories">Kategorien</string>
+    <string name="sync_quota_sources">Quellen</string>
+    <string name="sync_quota_devices">Geräte</string>
 </resources>

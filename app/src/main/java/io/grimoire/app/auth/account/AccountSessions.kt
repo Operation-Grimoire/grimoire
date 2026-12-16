@@ -14,7 +14,7 @@ class AccountSessions(private val identity: AccountIdentity, private val endpoin
     @Volatile private var latest: AccountSession? = null
 
     override suspend fun current(): SyncSession? {
-        val account = (identity.state.value as? AccountState.SignedIn)?.account ?: return null
+        val account = (identity.current() as? AccountState.SignedIn)?.account ?: return null
         latest?.takeIf { it.account == account }?.let { return it }
         return AccountSession(account, endpoint, identity).also { latest = it }
     }

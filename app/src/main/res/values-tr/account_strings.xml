@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Sınır: %1$s</string>
     <string name="sync_status_failed">Eşitleme başarısız oldu. Tekrar denemek için Şimdi eşitle\'ye dokun.</string>
     <string name="sync_status_failed_retrying">Eşitleme başarısız oldu. Sonraki deneme: %1$s</string>
+    <string name="sync_quota_novels">Kitaplığındaki romanlar</string>
+    <string name="sync_quota_chapter_states">Okunan bölümler</string>
+    <string name="sync_quota_categories">Kategoriler</string>
+    <string name="sync_quota_sources">Kaynaklar</string>
+    <string name="sync_quota_devices">Cihazlar</string>
 </resources>

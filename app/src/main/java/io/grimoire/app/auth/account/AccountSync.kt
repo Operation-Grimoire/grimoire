@@ -58,6 +58,11 @@ class AccountSync(
     endpoint: String,
     private val scope: CoroutineScope,
     private val intervalMillis: Long = SyncConnection.DEFAULT_INTERVAL,
+    /**
+     * True while something else steers the runner: a debug build's `adb` connection.
+     * Sign-in then leaves the runner alone instead of racing it at start.
+     */
+    private val heldElsewhere: () -> Boolean = { false },
 ) {
     val sessions = AccountSessions(identity, endpoint)
 
@@ -139,7 +144,7 @@ class AccountSync(
     }
 
     private suspend fun connect(takeLibrary: Boolean) {
-        if (identity.state.value !is AccountState.SignedIn) return
+        if (identity.current() !is AccountState.SignedIn || heldElsewhere()) return
         libraryChoice.value = false
         try {
             try {

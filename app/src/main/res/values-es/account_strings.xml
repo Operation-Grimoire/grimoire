@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Límite: %1$s</string>
     <string name="sync_status_failed">La sincronización falló. Toca Sincronizar ahora para reintentarlo.</string>
     <string name="sync_status_failed_retrying">La sincronización falló. Próximo intento: %1$s</string>
+    <string name="sync_quota_novels">Novelas en tu biblioteca</string>
+    <string name="sync_quota_chapter_states">Capítulos leídos</string>
+    <string name="sync_quota_categories">Categorías</string>
+    <string name="sync_quota_sources">Fuentes</string>
+    <string name="sync_quota_devices">Dispositivos</string>
 </resources>

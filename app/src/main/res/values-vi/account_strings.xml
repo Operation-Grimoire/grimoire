@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Giới hạn: %1$s</string>
     <string name="sync_status_failed">Đồng bộ thất bại. Nhấn Đồng bộ ngay để thử lại.</string>
     <string name="sync_status_failed_retrying">Đồng bộ thất bại. Lần thử tiếp theo: %1$s</string>
+    <string name="sync_quota_novels">Truyện trong thư viện</string>
+    <string name="sync_quota_chapter_states">Chương đã đọc</string>
+    <string name="sync_quota_categories">Danh mục</string>
+    <string name="sync_quota_sources">Nguồn</string>
+    <string name="sync_quota_devices">Thiết bị</string>
 </resources>

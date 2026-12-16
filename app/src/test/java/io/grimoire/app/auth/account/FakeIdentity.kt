@@ -4,10 +4,28 @@ import com.operationleyline.cardea.android.BrowserResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** An [AccountIdentity] the test steers: who is signed in, the token, and what each call does. */
-internal class FakeIdentity(initial: AccountState = AccountState.SignedOut) : AccountIdentity {
+/**
+ * An [AccountIdentity] the test steers: who is signed in, the token, and what each call does.
+ * With [lagging], [state] stays behind [current] until [catchUp], as a collected copy can.
+ */
+internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var lagging: Boolean = false) : AccountIdentity {
     override val state = MutableStateFlow<AccountState>(AccountState.Loading)
     private var saved: AccountState = initial
+
+    @Volatile private var truth: AccountState = AccountState.Loading
+
+    override fun current(): AccountState = truth
+
+    private fun set(next: AccountState) {
+        truth = next
+        if (!lagging) state.value = next
+    }
+
+    fun catchUp() {
+        state.value = truth
+    }
+
+    var restoreFailure: AccountProblem? = null
     private val listeners = CopyOnWriteArrayList<(AccountEvent) -> Unit>()
 
     /** What each call did, in order. */
@@ -31,14 +49,15 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut) : Ac
 
     override suspend fun restore(): AccountState {
         calls += "restore"
-        if (state.value == AccountState.Loading) state.value = saved
-        return state.value
+        restoreFailure?.let { throw AccountException(it) }
+        if (truth == AccountState.Loading) set(saved)
+        return truth
     }
 
     override suspend fun idToken(): String? {
         calls += "idToken"
         tokenFailure?.let { throw it }
-        return token.takeIf { state.value is AccountState.SignedIn }
+        return token.takeIf { truth is AccountState.SignedIn }
     }
 
     override suspend fun startSignIn(): String {
@@ -62,8 +81,8 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut) : Ac
     override suspend fun signOut(): String? {
         calls += "signOut"
         beforeSignOut?.invoke()
-        val previous = (state.value as? AccountState.SignedIn)?.account
-        state.value = AccountState.SignedOut
+        val previous = (truth as? AccountState.SignedIn)?.account
+        set(AccountState.SignedOut)
         if (previous != null) emit(AccountEvent.SignedOut(previous))
         signOutFailure?.let { throw AccountException(it) }
         return "https://auth.example/logout"
@@ -71,8 +90,8 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut) : Ac
 
     /** A sign-in that finished, as Cardea reports it. */
     fun signIn(account: AccountInfo) {
-        val previous = (state.value as? AccountState.SignedIn)?.account
-        state.value = AccountState.SignedIn(account)
+        val previous = (truth as? AccountState.SignedIn)?.account
+        set(AccountState.SignedIn(account))
         emit(
             when {
                 previous == null -> AccountEvent.SignedIn(account)
@@ -84,8 +103,8 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut) : Ac
 
     /** The refresh token stopped working. */
     fun expire() {
-        val previous = (state.value as AccountState.SignedIn).account
-        state.value = AccountState.Expired
+        val previous = (truth as AccountState.SignedIn).account
+        set(AccountState.Expired)
         emit(AccountEvent.Expired(previous))
     }
 

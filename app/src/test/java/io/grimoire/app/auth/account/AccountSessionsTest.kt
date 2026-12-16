@@ -22,12 +22,23 @@ class AccountSessionsTest {
     private val sessions = AccountSessions(identity, ENDPOINT)
 
     @Test fun nobodySignedInHasNoSession() = runBlocking {
-        identity.state.value = AccountState.SignedOut
+        // Not read yet.
         assertNull(sessions.current())
-        identity.state.value = AccountState.Expired
+        identity.restore()
+        identity.expire()
         assertNull(sessions.current())
-        identity.state.value = AccountState.Loading
+        identity.signIn(reader)
+        identity.signOut()
         assertNull(sessions.current())
+    }
+
+    @Test fun theSessionFollowsTheSignInNotItsLaggingCopy() = runBlocking {
+        identity.lagging = true
+        identity.restore()
+        assertEquals(AccountState.Loading, identity.state.value)
+        assertEquals("sub-1", sessions.current()!!.accountId)
+        identity.signIn(AccountInfo("sub-2", null, null))
+        assertEquals("sub-2", sessions.current()!!.accountId)
     }
 
     @Test fun theSessionIsTheAccountAtTheService() = runBlocking {

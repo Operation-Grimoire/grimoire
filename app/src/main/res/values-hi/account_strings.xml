@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">सीमा: %1$s</string>
     <string name="sync_status_failed">सिंक विफल रहा। फिर से कोशिश करने के लिए अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_failed_retrying">सिंक विफल रहा। अगली कोशिश: %1$s</string>
+    <string name="sync_quota_novels">आपकी लाइब्रेरी के उपन्यास</string>
+    <string name="sync_quota_chapter_states">पढ़े गए अध्याय</string>
+    <string name="sync_quota_categories">श्रेणियाँ</string>
+    <string name="sync_quota_sources">स्रोत</string>
+    <string name="sync_quota_devices">डिवाइस</string>
 </resources>

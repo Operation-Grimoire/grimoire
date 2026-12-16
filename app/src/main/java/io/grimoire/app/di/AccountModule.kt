@@ -4,6 +4,7 @@ import android.content.Context
 import com.operationleyline.cardea.CardeaClient
 import com.operationleyline.cardea.android.KeystoreAttemptStore
 import com.operationleyline.cardea.android.KeystoreSessionStore
+import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,8 +23,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
+import java.util.Optional
 import javax.inject.Qualifier
 import javax.inject.Singleton
+
+/**
+ * Something other than sign-in steering the app's sync runner: a debug build's `adb`
+ * connection (see `DebugSync`). While [held], sign-in leaves the runner alone. A release
+ * build binds none.
+ */
+fun interface SyncHold {
+    fun held(): Boolean
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SyncHoldModule {
+    @BindsOptionalOf
+    abstract fun syncHold(): SyncHold
+}
 
 /** The scope account sign-in and sync run in, for as long as the app does. */
 @Qualifier
@@ -78,7 +96,8 @@ object AccountModule {
         runner: SyncRunner,
         config: AccountConfig,
         @SyncScope scope: CoroutineScope,
-    ): AccountSync = AccountSync(identity, runner, config.apiUrl, scope)
+        hold: Optional<SyncHold>,
+    ): AccountSync = AccountSync(identity, runner, config.apiUrl, scope, heldElsewhere = { hold.map { it.held() }.orElse(false) })
 
     /** Syncs for the saved account when the app starts, in the main process only. */
     @Provides

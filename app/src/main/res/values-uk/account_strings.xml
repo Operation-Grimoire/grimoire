@@ -39,4 +39,9 @@
     <string name="sync_status_quota_code">Ліміт: %1$s</string>
     <string name="sync_status_failed">Синхронізація не вдалася. Натисніть «Синхронізувати», щоб повторити.</string>
     <string name="sync_status_failed_retrying">Синхронізація не вдалася. Наступна спроба: %1$s</string>
+    <string name="sync_quota_novels">Новели в бібліотеці</string>
+    <string name="sync_quota_chapter_states">Прочитані розділи</string>
+    <string name="sync_quota_categories">Категорії</string>
+    <string name="sync_quota_sources">Джерела</string>
+    <string name="sync_quota_devices">Пристрої</string>
 </resources>

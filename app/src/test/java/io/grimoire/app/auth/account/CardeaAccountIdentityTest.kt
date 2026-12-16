@@ -124,6 +124,31 @@ class CardeaAccountIdentityTest {
         assertEquals(AccountState.SignedOut, identity.restore())
     }
 
+    @Test fun aRefreshThatCannotBeDoneNowIsAnOutageAndKeepsTheSession() = runTest(UnconfinedTestDispatcher()) {
+        save("sub-1", expiresIn = -60)
+        // Nothing listens there, so the refresh fails the way an outage does.
+        val unreachable = config.copy(loginDomain = "https://127.0.0.1:1")
+        val identity = CardeaAccountIdentity(CardeaClient(unreachable.cardea(), store), backgroundScope)
+        identity.restore()
+        try {
+            identity.idToken()
+            fail("Expected an outage")
+        } catch (_: AccountRefreshException) {
+        }
+        assertTrue(identity.current() is AccountState.SignedIn)
+        assertTrue(store.load() != null)
+    }
+
+    @Test fun theCurrentStateIsNeverBehindTheSignIn() = runTest {
+        save("sub-1")
+        // A dispatcher that has not run the copy's collector yet.
+        val identity = CardeaAccountIdentity(client(), backgroundScope)
+        identity.restore()
+        assertEquals(AccountState.SignedIn(AccountInfo("sub-1", null, null)), identity.current())
+        identity.signOut()
+        assertEquals(AccountState.SignedOut, identity.current())
+    }
+
     @Test fun cardeaFailuresReadAsTheScreensProblems() {
         assertEquals(AccountProblem.CANCELLED, CardeaAccountIdentity.problemOf(CardeaErrorCode.SignInCancelled))
         assertEquals(AccountProblem.NO_BROWSER, CardeaAccountIdentity.problemOf(CardeaErrorCode.BrowserUnavailable))
@@ -148,9 +173,10 @@ class CardeaAccountIdentityTest {
         email: String? = null,
         name: String? = null,
         clientId: String = config.clientId,
+        expiresIn: Long = 3600,
     ): String {
         val issuer = config.cardea().issuer
-        val exp = System.currentTimeMillis() / 1000 + 3600
+        val exp = System.currentTimeMillis() / 1000 + expiresIn
         val idClaims = buildString {
             append("""{"sub":"$subject","iss":"$issuer","aud":"$clientId","token_use":"id","exp":$exp,"iat":${exp - 3600}""")
             if (email != null) append(""","email":"$email"""")

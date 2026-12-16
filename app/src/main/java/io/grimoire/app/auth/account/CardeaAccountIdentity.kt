@@ -24,6 +24,8 @@ class CardeaAccountIdentity(private val client: CardeaClient, scope: CoroutineSc
     override val state: StateFlow<AccountState> =
         client.state.map(::stateOf).stateIn(scope, SharingStarted.Eagerly, stateOf(client.state.value))
 
+    override fun current(): AccountState = stateOf(client.state.value)
+
     override fun addListener(listener: (AccountEvent) -> Unit): AutoCloseable =
         client.addListener { event -> listener(eventOf(event)) }
 
