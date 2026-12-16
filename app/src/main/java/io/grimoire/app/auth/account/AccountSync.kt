@@ -32,7 +32,7 @@ data class AccountSyncState(
     val libraryChoice: Boolean = false,
     /** A browser sign-in is open. */
     val signingIn: Boolean = false,
-    /** The last sign-in, sign-out or start that did not finish, until it is dismissed. */
+    /** The last account or sync operation that failed, until it is dismissed. */
     val problem: AccountProblem? = null,
 )
 
@@ -125,13 +125,14 @@ class AccountSync(
         try {
             when (command) {
                 is Command.Connect -> connect(command.takeLibrary)
+                // A runner held elsewhere is not the account's to turn off.
                 Command.Leave -> {
                     libraryChoice.value = false
-                    runner.leave()
+                    if (!heldElsewhere()) runner.leave()
                 }
                 Command.Stop -> {
                     libraryChoice.value = false
-                    runner.stop()
+                    if (!heldElsewhere()) runner.stop()
                 }
                 is Command.Done -> command.done.complete(Unit)
             }
@@ -139,7 +140,11 @@ class AccountSync(
             throw cancelled
         } catch (_: Exception) {
             // Reported, never thrown: one failed change must not stop the ones after it.
-            problem.value = AccountProblem.SYNC_NOT_STARTED
+            problem.value = if (command is Command.Connect) {
+                AccountProblem.SYNC_NOT_STARTED
+            } else {
+                AccountProblem.SYNC_NOT_STOPPED
+            }
         }
     }
 
@@ -204,6 +209,7 @@ class AccountSync(
         // Leave first and wait for it, so nothing more is sent for this account.
         commands.send(Command.Leave)
         settle()
+        // A leave that failed stays shown: the sign-out goes ahead and that is reported.
         return try {
             identity.signOut()
         } catch (failure: AccountException) {
@@ -215,7 +221,7 @@ class AccountSync(
     /** Syncs now, also after a failure that halted the syncs; starts sync again when it is off. */
     fun syncNow() {
         problem.value = null
-        if (!runner.syncNow()) commands.trySend(Command.Connect(takeLibrary = false))
+        if (!heldElsewhere() && !runner.syncNow()) commands.trySend(Command.Connect(takeLibrary = false))
     }
 
     /** The person's answer to [AccountSyncState.libraryChoice]: this library goes to the signed-in account. */

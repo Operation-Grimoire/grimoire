@@ -30,7 +30,7 @@
     <string name="sync_status_off">同步已关闭</string>
     <string name="sync_status_syncing">正在同步…</string>
     <string name="sync_status_synced">上次同步：%1$s</string>
-    <string name="sync_status_retrying">无法连接同步服务。下次尝试：%1$s</string>
+    <string name="sync_status_retrying">暂时无法同步。下次尝试：%1$s</string>
     <string name="sync_status_not_accepted">同步服务未接受你的登录。点按“立即同步”，或退出后重新登录。</string>
     <string name="sync_status_not_provisioned">你的账号仍在设置中。请稍后点按“立即同步”。</string>
     <string name="sync_status_deleting">此账号正在删除，因此不再同步。</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">分类</string>
     <string name="sync_quota_sources">来源</string>
     <string name="sync_quota_devices">设备</string>
+    <string name="account_problem_sync_not_stopped">无法在此设备上正常关闭同步。待同步的更改绝不会发送到其他账号。</string>
 </resources>

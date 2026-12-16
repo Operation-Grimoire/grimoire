@@ -30,7 +30,7 @@
     <string name="sync_status_off">Синхронізацію вимкнено</string>
     <string name="sync_status_syncing">Синхронізація…</string>
     <string name="sync_status_synced">Остання синхронізація: %1$s</string>
-    <string name="sync_status_retrying">Сервіс синхронізації недоступний. Наступна спроба: %1$s</string>
+    <string name="sync_status_retrying">Зараз синхронізувати не вдалося. Наступна спроба: %1$s</string>
     <string name="sync_status_not_accepted">Сервіс синхронізації не прийняв ваш вхід. Натисніть «Синхронізувати» або вийдіть і ввійдіть знову.</string>
     <string name="sync_status_not_provisioned">Ваш обліковий запис ще налаштовується. Натисніть «Синхронізувати» трохи згодом.</string>
     <string name="sync_status_deleting">Цей обліковий запис видаляється, тому більше не синхронізується.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Категорії</string>
     <string name="sync_quota_sources">Джерела</string>
     <string name="sync_quota_devices">Пристрої</string>
+    <string name="account_problem_sync_not_stopped">Не вдалося коректно вимкнути синхронізацію на цьому пристрої. Зміни, що очікують, ніколи не надсилаються до іншого облікового запису.</string>
 </resources>

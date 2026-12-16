@@ -30,7 +30,7 @@
     <string name="sync_status_off">Eşitleme kapalı</string>
     <string name="sync_status_syncing">Eşitleniyor…</string>
     <string name="sync_status_synced">Son eşitleme: %1$s</string>
-    <string name="sync_status_retrying">Eşitleme hizmetine ulaşılamıyor. Sonraki deneme: %1$s</string>
+    <string name="sync_status_retrying">Şu anda eşitlenemedi. Sonraki deneme: %1$s</string>
     <string name="sync_status_not_accepted">Eşitleme hizmeti oturumunu kabul etmedi. Şimdi eşitle\'ye dokun ya da oturumu kapatıp yeniden aç.</string>
     <string name="sync_status_not_provisioned">Hesabın hâlâ kuruluyor. Birazdan Şimdi eşitle\'ye dokun.</string>
     <string name="sync_status_deleting">Bu hesap siliniyor, bu yüzden artık eşitlenmiyor.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Kategoriler</string>
     <string name="sync_quota_sources">Kaynaklar</string>
     <string name="sync_quota_devices">Cihazlar</string>
+    <string name="account_problem_sync_not_stopped">Eşitleme bu cihazda düzgün kapatılamadı. Bekleyen değişiklikler asla başka bir hesaba gönderilmez.</string>
 </resources>

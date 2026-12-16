@@ -30,7 +30,7 @@
     <string name="sync_status_off">المزامنة متوقفة</string>
     <string name="sync_status_syncing">جارٍ المزامنة…</string>
     <string name="sync_status_synced">آخر مزامنة: %1$s</string>
-    <string name="sync_status_retrying">تعذّر الوصول إلى خدمة المزامنة. المحاولة التالية: %1$s</string>
+    <string name="sync_status_retrying">تعذّرت المزامنة الآن. المحاولة التالية: %1$s</string>
     <string name="sync_status_not_accepted">لم تقبل خدمة المزامنة تسجيل دخولك. انقر على زامن الآن، أو سجّل الخروج ثم الدخول مجددًا.</string>
     <string name="sync_status_not_provisioned">لا يزال حسابك قيد الإعداد. انقر على زامن الآن بعد قليل.</string>
     <string name="sync_status_deleting">يجري حذف هذا الحساب، لذا لم يعد يُزامن.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">الفئات</string>
     <string name="sync_quota_sources">المصادر</string>
     <string name="sync_quota_devices">الأجهزة</string>
+    <string name="account_problem_sync_not_stopped">تعذّر إيقاف المزامنة بشكل سليم على هذا الجهاز. لا تُرسل التغييرات المنتظرة أبدًا إلى حساب آخر.</string>
 </resources>

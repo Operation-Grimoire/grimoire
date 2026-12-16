@@ -30,7 +30,7 @@
     <string name="sync_status_off">Sync is off</string>
     <string name="sync_status_syncing">Syncing…</string>
     <string name="sync_status_synced">Last synced: %1$s</string>
-    <string name="sync_status_retrying">Can\'t reach the sync service. Next try: %1$s</string>
+    <string name="sync_status_retrying">Couldn\'t sync just now. Next try: %1$s</string>
     <string name="sync_status_not_accepted">The sync service did not accept your sign-in. Tap Sync now, or sign out and in again.</string>
     <string name="sync_status_not_provisioned">Your account is still being set up. Tap Sync now in a moment.</string>
     <string name="sync_status_deleting">This account is being deleted, so it no longer syncs.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Categories</string>
     <string name="sync_quota_sources">Sources</string>
     <string name="sync_quota_devices">Devices</string>
+    <string name="account_problem_sync_not_stopped">Sync could not be turned off cleanly on this device. Changes that were waiting are never sent to another account.</string>
 </resources>

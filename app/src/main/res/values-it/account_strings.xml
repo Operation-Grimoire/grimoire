@@ -30,7 +30,7 @@
     <string name="sync_status_off">La sincronizzazione è disattivata</string>
     <string name="sync_status_syncing">Sincronizzazione…</string>
     <string name="sync_status_synced">Ultima sincronizzazione: %1$s</string>
-    <string name="sync_status_retrying">Impossibile raggiungere il servizio di sincronizzazione. Prossimo tentativo: %1$s</string>
+    <string name="sync_status_retrying">Impossibile sincronizzare ora. Prossimo tentativo: %1$s</string>
     <string name="sync_status_not_accepted">Il servizio di sincronizzazione non ha accettato il tuo accesso. Tocca Sincronizza ora, oppure esci e accedi di nuovo.</string>
     <string name="sync_status_not_provisioned">Il tuo account è ancora in fase di configurazione. Tocca Sincronizza ora tra un momento.</string>
     <string name="sync_status_deleting">Questo account è in fase di eliminazione, quindi non viene più sincronizzato.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Categorie</string>
     <string name="sync_quota_sources">Fonti</string>
     <string name="sync_quota_devices">Dispositivi</string>
+    <string name="account_problem_sync_not_stopped">Non è stato possibile disattivare correttamente la sincronizzazione su questo dispositivo. Le modifiche in attesa non vengono mai inviate a un altro account.</string>
 </resources>

@@ -30,7 +30,7 @@
     <string name="sync_status_off">同步已關閉</string>
     <string name="sync_status_syncing">正在同步…</string>
     <string name="sync_status_synced">上次同步：%1$s</string>
-    <string name="sync_status_retrying">無法連線至同步服務。下次嘗試：%1$s</string>
+    <string name="sync_status_retrying">暫時無法同步。下次嘗試：%1$s</string>
     <string name="sync_status_not_accepted">同步服務未接受你的登入。輕觸「立即同步」，或登出後重新登入。</string>
     <string name="sync_status_not_provisioned">你的帳號仍在設定中。請稍後輕觸「立即同步」。</string>
     <string name="sync_status_deleting">此帳號正在刪除，因此不再同步。</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">分類</string>
     <string name="sync_quota_sources">來源</string>
     <string name="sync_quota_devices">裝置</string>
+    <string name="account_problem_sync_not_stopped">無法在此裝置上正常關閉同步。待同步的變更絕不會傳送到其他帳號。</string>
 </resources>

@@ -53,6 +53,9 @@ enum class AccountProblem {
 
     /** Signed in, but sync could not be turned on. */
     SYNC_NOT_STARTED,
+
+    /** Sync could not be turned off (a sign-out, an account change or an expiry). */
+    SYNC_NOT_STOPPED,
 }
 
 /** A sign-in or sign-out failure, as [AccountProblem]. */

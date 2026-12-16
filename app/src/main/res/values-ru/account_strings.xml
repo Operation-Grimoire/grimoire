@@ -30,7 +30,7 @@
     <string name="sync_status_off">Синхронизация выключена</string>
     <string name="sync_status_syncing">Синхронизация…</string>
     <string name="sync_status_synced">Последняя синхронизация: %1$s</string>
-    <string name="sync_status_retrying">Сервис синхронизации недоступен. Следующая попытка: %1$s</string>
+    <string name="sync_status_retrying">Сейчас синхронизировать не удалось. Следующая попытка: %1$s</string>
     <string name="sync_status_not_accepted">Сервис синхронизации не принял ваш вход. Нажмите «Синхронизировать» или выйдите и войдите снова.</string>
     <string name="sync_status_not_provisioned">Ваш аккаунт ещё настраивается. Нажмите «Синхронизировать» чуть позже.</string>
     <string name="sync_status_deleting">Этот аккаунт удаляется, поэтому больше не синхронизируется.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Категории</string>
     <string name="sync_quota_sources">Источники</string>
     <string name="sync_quota_devices">Устройства</string>
+    <string name="account_problem_sync_not_stopped">Не удалось корректно выключить синхронизацию на этом устройстве. Ожидающие изменения никогда не отправляются в другой аккаунт.</string>
 </resources>

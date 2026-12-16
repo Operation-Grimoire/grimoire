@@ -30,7 +30,7 @@
     <string name="sync_status_off">同期はオフです</string>
     <string name="sync_status_syncing">同期中…</string>
     <string name="sync_status_synced">最終同期: %1$s</string>
-    <string name="sync_status_retrying">同期サービスに接続できません。次回の再試行: %1$s</string>
+    <string name="sync_status_retrying">今は同期できませんでした。次回の再試行: %1$s</string>
     <string name="sync_status_not_accepted">同期サービスがログインを受け付けませんでした。「今すぐ同期」をタップするか、ログアウトして再度ログインしてください。</string>
     <string name="sync_status_not_provisioned">アカウントはまだ準備中です。少ししてから「今すぐ同期」をタップしてください。</string>
     <string name="sync_status_deleting">このアカウントは削除中のため、同期されなくなりました。</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">カテゴリ</string>
     <string name="sync_quota_sources">ソース</string>
     <string name="sync_quota_devices">デバイス</string>
+    <string name="account_problem_sync_not_stopped">このデバイスで同期を正しくオフにできませんでした。保留中の変更が別のアカウントに送信されることはありません。</string>
 </resources>

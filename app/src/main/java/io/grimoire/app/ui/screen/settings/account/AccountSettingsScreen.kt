@@ -304,6 +304,7 @@ private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
         AccountProblem.NO_BROWSER -> stringResource(R.string.account_problem_no_browser)
         AccountProblem.STORAGE -> stringResource(R.string.account_problem_storage)
         AccountProblem.SYNC_NOT_STARTED -> stringResource(R.string.account_problem_sync_not_started)
+        AccountProblem.SYNC_NOT_STOPPED -> stringResource(R.string.account_problem_sync_not_stopped)
         AccountProblem.SIGN_IN_FAILED, AccountProblem.CANCELLED -> stringResource(R.string.account_problem_sign_in_failed)
     }
     Card(

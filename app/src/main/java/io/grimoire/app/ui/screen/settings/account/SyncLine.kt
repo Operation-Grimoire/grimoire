@@ -11,7 +11,7 @@ internal sealed interface SyncLine {
     data object Syncing : SyncLine
     data class Synced(val at: Long) : SyncLine
 
-    /** The service or the network did not answer, or asked for a wait: it runs again at [next]. */
+    /** Retry at [next] after an outage, a requested wait or a push still in progress. */
     data class Retrying(val next: Long) : SyncLine
 
     /** The service refused the sign-in. Sync waits for "Sync now" or a new sign-in. */

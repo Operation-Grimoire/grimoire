@@ -4,11 +4,15 @@ import com.operationleyline.cardea.android.BrowserResult
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.LibraryInstall
 import io.grimoire.app.data.sync.StandInRemote
+import io.grimoire.app.data.sync.SyncConnection
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncSession
+import io.grimoire.reading.sync.SyncSql
+import io.grimoire.reading.sync.SyncSqlDatabase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
@@ -36,6 +40,19 @@ class AccountSyncTest {
     private fun triggers(): Long = count("sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'")
     private fun addNovel(n: Int) = install.save(NovelEntity(sourceId = 17, url = "/n/$n", title = "Novel $n", favorite = true))
 
+    /** When set, the next database transaction fails. */
+    private var databaseFails = false
+
+    private val database = object : SyncSqlDatabase {
+        override suspend fun <T> transaction(block: suspend (SyncSql) -> T): T {
+            if (databaseFails) {
+                databaseFails = false
+                throw IllegalStateException("disk I/O error")
+            }
+            return install.database.transaction(block)
+        }
+    }
+
     /** When set, making the remote fails with it once. */
     private var remoteFailure: Exception? = null
 
@@ -44,7 +61,7 @@ class AccountSyncTest {
         held: () -> Boolean = { false },
     ): Pair<AccountSync, SyncRunner> {
         val runner = SyncRunner(
-            install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
             remoteFor = { session ->
                 remoteFailure?.let { remoteFailure = null; throw it }
                 remotesFor += session.accountId
@@ -350,6 +367,48 @@ class AccountSyncTest {
         sync.syncNow()
         runCurrent()
         assertEquals("sub-a", runner.connection?.account)
+    }
+
+    @Test fun aFailedLeaveReportsTheStopFailureAfterSignOut() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, _) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        databaseFails = true
+        assertEquals("https://auth.example/logout", sync.signOut())
+        runCurrent()
+        assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
+        assertEquals(AccountState.SignedOut, sync.state.value.account)
+    }
+
+    @Test fun anAccountNeverTurnsOffARunnerHeldElsewhere() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity) { true }
+        sync.start()
+        runCurrent()
+        // A developer's connection has the runner.
+        runner.start(SyncConnection(SyncSession("local", ENDPOINT) { "token" }, INTERVAL), takeLibrary = true)
+        runCurrent()
+
+        val before = remote.calls.toList()
+        sync.syncNow()
+        runCurrent()
+        assertEquals(before, remote.calls.toList())
+        identity.signIn(other)
+        runCurrent()
+        assertEquals("local", runner.connection?.account)
+        identity.expire()
+        runCurrent()
+        assertEquals("local", runner.connection?.account)
+        identity.signIn(reader)
+        runCurrent()
+        sync.signOut()
+        runCurrent()
+        assertEquals("local", runner.connection?.account)
+        assertEquals("local", install.text("SELECT account FROM sync_state"))
+        assertNull(sync.state.value.problem)
     }
 
     companion object {

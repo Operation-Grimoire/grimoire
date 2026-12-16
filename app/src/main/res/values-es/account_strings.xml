@@ -30,7 +30,7 @@
     <string name="sync_status_off">La sincronización está desactivada</string>
     <string name="sync_status_syncing">Sincronizando…</string>
     <string name="sync_status_synced">Última sincronización: %1$s</string>
-    <string name="sync_status_retrying">No se puede contactar con el servicio de sincronización. Próximo intento: %1$s</string>
+    <string name="sync_status_retrying">No se pudo sincronizar ahora. Próximo intento: %1$s</string>
     <string name="sync_status_not_accepted">El servicio de sincronización no aceptó tu inicio de sesión. Toca Sincronizar ahora, o cierra sesión y vuelve a entrar.</string>
     <string name="sync_status_not_provisioned">Tu cuenta aún se está configurando. Toca Sincronizar ahora en un momento.</string>
     <string name="sync_status_deleting">Esta cuenta se está eliminando, así que ya no se sincroniza.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Categorías</string>
     <string name="sync_quota_sources">Fuentes</string>
     <string name="sync_quota_devices">Dispositivos</string>
+    <string name="account_problem_sync_not_stopped">No se pudo desactivar la sincronización correctamente en este dispositivo. Los cambios pendientes nunca se envían a otra cuenta.</string>
 </resources>

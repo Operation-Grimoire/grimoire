@@ -30,7 +30,7 @@
     <string name="sync_status_off">Synchronisierung ist aus</string>
     <string name="sync_status_syncing">Wird synchronisiert…</string>
     <string name="sync_status_synced">Zuletzt synchronisiert: %1$s</string>
-    <string name="sync_status_retrying">Der Synchronisierungsdienst ist nicht erreichbar. Nächster Versuch: %1$s</string>
+    <string name="sync_status_retrying">Synchronisierung gerade nicht möglich. Nächster Versuch: %1$s</string>
     <string name="sync_status_not_accepted">Der Synchronisierungsdienst hat deine Anmeldung nicht akzeptiert. Tippe auf „Jetzt synchronisieren“ oder melde dich ab und wieder an.</string>
     <string name="sync_status_not_provisioned">Dein Konto wird noch eingerichtet. Tippe gleich auf „Jetzt synchronisieren“.</string>
     <string name="sync_status_deleting">Dieses Konto wird gelöscht und synchronisiert daher nicht mehr.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Kategorien</string>
     <string name="sync_quota_sources">Quellen</string>
     <string name="sync_quota_devices">Geräte</string>
+    <string name="account_problem_sync_not_stopped">Die Synchronisierung konnte auf diesem Gerät nicht sauber ausgeschaltet werden. Wartende Änderungen werden nie an ein anderes Konto gesendet.</string>
 </resources>

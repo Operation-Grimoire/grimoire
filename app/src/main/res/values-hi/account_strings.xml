@@ -30,7 +30,7 @@
     <string name="sync_status_off">सिंक बंद है</string>
     <string name="sync_status_syncing">सिंक हो रहा है…</string>
     <string name="sync_status_synced">पिछला सिंक: %1$s</string>
-    <string name="sync_status_retrying">सिंक सेवा तक नहीं पहुँच पा रहे। अगली कोशिश: %1$s</string>
+    <string name="sync_status_retrying">अभी सिंक नहीं हो सका। अगली कोशिश: %1$s</string>
     <string name="sync_status_not_accepted">सिंक सेवा ने आपका साइन इन स्वीकार नहीं किया। अभी सिंक करें पर टैप करें, या साइन आउट करके फिर से साइन इन करें।</string>
     <string name="sync_status_not_provisioned">आपका खाता अभी सेट किया जा रहा है। थोड़ी देर में अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_deleting">यह खाता हटाया जा रहा है, इसलिए अब सिंक नहीं होता।</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">श्रेणियाँ</string>
     <string name="sync_quota_sources">स्रोत</string>
     <string name="sync_quota_devices">डिवाइस</string>
+    <string name="account_problem_sync_not_stopped">इस डिवाइस पर सिंक ठीक से बंद नहीं हो सका। प्रतीक्षा में पड़े बदलाव कभी किसी दूसरे खाते को नहीं भेजे जाते।</string>
 </resources>

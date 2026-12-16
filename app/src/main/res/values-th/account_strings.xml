@@ -30,7 +30,7 @@
     <string name="sync_status_off">การซิงค์ปิดอยู่</string>
     <string name="sync_status_syncing">กำลังซิงค์…</string>
     <string name="sync_status_synced">ซิงค์ล่าสุด: %1$s</string>
-    <string name="sync_status_retrying">ติดต่อบริการซิงค์ไม่ได้ ลองครั้งถัดไป: %1$s</string>
+    <string name="sync_status_retrying">ยังซิงค์ไม่ได้ในขณะนี้ ลองครั้งถัดไป: %1$s</string>
     <string name="sync_status_not_accepted">บริการซิงค์ไม่ยอมรับการลงชื่อเข้าใช้ของคุณ แตะซิงค์ตอนนี้ หรือออกจากระบบแล้วลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="sync_status_not_provisioned">บัญชีของคุณยังตั้งค่าอยู่ แตะซิงค์ตอนนี้อีกสักครู่</string>
     <string name="sync_status_deleting">บัญชีนี้กำลังถูกลบ จึงไม่ซิงค์อีกต่อไป</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">หมวดหมู่</string>
     <string name="sync_quota_sources">แหล่งที่มา</string>
     <string name="sync_quota_devices">อุปกรณ์</string>
+    <string name="account_problem_sync_not_stopped">ปิดการซิงค์บนอุปกรณ์นี้ได้ไม่สมบูรณ์ การเปลี่ยนแปลงที่รออยู่จะไม่ถูกส่งไปยังบัญชีอื่น</string>
 </resources>

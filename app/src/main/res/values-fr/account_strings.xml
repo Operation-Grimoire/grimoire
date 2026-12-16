@@ -30,7 +30,7 @@
     <string name="sync_status_off">La synchronisation est désactivée</string>
     <string name="sync_status_syncing">Synchronisation…</string>
     <string name="sync_status_synced">Dernière synchronisation : %1$s</string>
-    <string name="sync_status_retrying">Impossible de joindre le service de synchronisation. Prochain essai : %1$s</string>
+    <string name="sync_status_retrying">Synchronisation impossible pour l\'instant. Prochain essai : %1$s</string>
     <string name="sync_status_not_accepted">Le service de synchronisation n\'a pas accepté votre connexion. Touchez Synchroniser maintenant, ou déconnectez-vous puis reconnectez-vous.</string>
     <string name="sync_status_not_provisioned">Votre compte est encore en cours de création. Touchez Synchroniser maintenant dans un instant.</string>
     <string name="sync_status_deleting">Ce compte est en cours de suppression et n\'est donc plus synchronisé.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Catégories</string>
     <string name="sync_quota_sources">Sources</string>
     <string name="sync_quota_devices">Appareils</string>
+    <string name="account_problem_sync_not_stopped">La synchronisation n\'a pas pu être désactivée proprement sur cet appareil. Les modifications en attente ne sont jamais envoyées à un autre compte.</string>
 </resources>

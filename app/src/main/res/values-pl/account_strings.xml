@@ -30,7 +30,7 @@
     <string name="sync_status_off">Synchronizacja jest wyłączona</string>
     <string name="sync_status_syncing">Synchronizowanie…</string>
     <string name="sync_status_synced">Ostatnia synchronizacja: %1$s</string>
-    <string name="sync_status_retrying">Brak połączenia z usługą synchronizacji. Następna próba: %1$s</string>
+    <string name="sync_status_retrying">Nie udało się teraz zsynchronizować. Następna próba: %1$s</string>
     <string name="sync_status_not_accepted">Usługa synchronizacji nie zaakceptowała Twojego logowania. Stuknij Synchronizuj teraz albo wyloguj się i zaloguj ponownie.</string>
     <string name="sync_status_not_provisioned">Twoje konto jest jeszcze konfigurowane. Za chwilę stuknij Synchronizuj teraz.</string>
     <string name="sync_status_deleting">To konto jest usuwane, więc nie jest już synchronizowane.</string>
@@ -44,4 +44,5 @@
     <string name="sync_quota_categories">Kategorie</string>
     <string name="sync_quota_sources">Źródła</string>
     <string name="sync_quota_devices">Urządzenia</string>
+    <string name="account_problem_sync_not_stopped">Nie udało się poprawnie wyłączyć synchronizacji na tym urządzeniu. Oczekujące zmiany nigdy nie są wysyłane na inne konto.</string>
 </resources>
