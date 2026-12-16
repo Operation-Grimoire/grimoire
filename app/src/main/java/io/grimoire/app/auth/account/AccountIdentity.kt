@@ -92,17 +92,22 @@ interface AccountIdentity {
     suspend fun restore(): AccountState
 
     /**
-     * The current ID token, refreshed first when it is about to expire; null when
-     * the session does not belong to [subject]. Throws [AccountRefreshException] when a refresh failed for
-     * a reason that may pass.
+     * The current ID token, refreshed first when it is about to expire or is [refused]
+     * (the service just turned it away); null when the session does not belong to
+     * [subject]. Throws [AccountRefreshException] when a refresh failed for a reason
+     * that may pass.
      */
-    suspend fun idToken(subject: String): String?
+    suspend fun idToken(subject: String, refused: String? = null): String?
 
     /** Begins a sign-in and returns the address to open in a Custom Tab. Throws [AccountException]. */
     suspend fun startSignIn(): String
 
-    /** Finishes a sign-in with what the browser trip came to. Throws [AccountException]. */
-    suspend fun completeSignIn(result: BrowserResult)
+    /**
+     * Finishes a sign-in with what the browser trip came to. False when the result was
+     * not for the pending attempt (an old or foreign redirect) and the attempt goes on.
+     * Throws [AccountException].
+     */
+    suspend fun completeSignIn(result: BrowserResult): Boolean
 
     /**
      * Clears credentials locally and attempts to revoke this device’s refresh token.

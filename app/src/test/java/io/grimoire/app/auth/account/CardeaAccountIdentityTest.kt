@@ -40,7 +40,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CardeaAccountIdentityTest {
-    private val config = AccountConfig.fromBuildConfig()
+    // Fixed, so a build that overrides the service settings still tests these requests.
+    private val config = AccountConfig("https://api.grimoireapp.org", "us-east-1_QQIsYi1qe", "4c2vs4u56v4rim00egbce68j5d")
     private val sessions = InMemorySessionStore()
     private val attempts = InMemoryAttemptStore()
     private val now = 1_800_000_000_000L
@@ -48,13 +49,14 @@ class CardeaAccountIdentityTest {
     private var status = 200
     private var offline = false
     private var reply = ""
+    private var served = JWKSet(key.toPublicJWK())
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         requests += request
         assertNull(request.header("Authorization"))
         if (offline) throw IOException()
-        val jwks = request.url.toString() == "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_QQIsYi1qe/.well-known/jwks.json"
-        val body = if (jwks) JWKSet(key.toPublicJWK()).toString() else reply
+        val jwks = request.url.toString() == "${config.issuer}/.well-known/jwks.json"
+        val body = if (jwks) served.toString() else reply
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (jwks) 200 else status)
             .message("").body(body.toResponseBody()).build()
     }.build()
@@ -71,10 +73,11 @@ class CardeaAccountIdentityTest {
         use: String = "id",
         expires: Long = now + 3_600_000,
         signer: RSAKey = key,
+        notBefore: Long? = null,
     ): String {
         val claims = JWTClaimsSet.Builder().issuer(issuer).audience(audience).subject(subject)
-            .claim("token_use", use).expirationTime(Date(expires)).build()
-        val jwt = SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID("test").build(), claims)
+            .claim("token_use", use).expirationTime(Date(expires)).notBeforeTime(notBefore?.let(::Date)).build()
+        val jwt = SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signer.keyID ?: "test").build(), claims)
         jwt.sign(RSASSASigner(signer))
         return jwt.serialize()
     }
@@ -137,7 +140,8 @@ class CardeaAccountIdentityTest {
         val redirect = account.callback()
         delay(SIGN_IN_TIMEOUT_MS + 1)
         assertNull(attempts.load())
-        account.completeSignIn(redirect)
+        // No attempt is left to wait for, so the trip is over.
+        assertTrue(account.completeSignIn(redirect))
         assertTrue(requests.isEmpty())
     }
 
@@ -146,14 +150,14 @@ class CardeaAccountIdentityTest {
         val old = account.callback()
         val current = account.callback()
         val state = current.redirect.substringAfter("state=")
-        account.completeSignIn(old)
+        assertFalse(account.completeSignIn(old))
         for (bad in listOf(
             current.redirect.replace("auth/", "auth:123/"), current.redirect.replace("auth/", "user@auth/"),
             current.redirect.replace("callback", "callback/"), current.redirect.replace("callback", "%63allback"),
             current.redirect.replace("org.", "other."), current.redirect + "#fragment",
             current.redirect + "&state=$state", current.redirect + "&%73tate=$state",
             current.redirect.substringBefore("&state"), current.redirect.replace(state, "different"),
-        )) account.completeSignIn(BrowserResult.Redirect(bad))
+        )) assertFalse(bad, account.completeSignIn(BrowserResult.Redirect(bad)))
         assertTrue(attempts.load() != null)
         assertEquals(AccountProblem.SIGN_IN_FAILED, failure(account, BrowserResult.Redirect(current.redirect + "&code=other")))
         assertNull(attempts.load())
@@ -195,11 +199,63 @@ class CardeaAccountIdentityTest {
         for (invalid in listOf(
             token(issuer = config.issuer + "other"), token(audience = "other"), token(subject = "other"),
             token(use = "access"), token(expires = now), token(signer = RSAKeyGenerator(2048).generate()), "malformed",
+            // Valid in every other way, but not yet.
+            token(notBefore = now + 60_000, expires = now + 3_600_000),
         )) {
             reply = response(invalid)
             assertEquals(AccountProblem.SIGN_IN_FAILED, failure(account, account.callback()))
             assertNull(sessions.load())
         }
+    }
+
+    @Test fun aNotBeforeInThePastIsAccepted() = runTest {
+        val account = identity()
+        reply = response(token(notBefore = now - 60_000))
+        assertTrue(account.completeSignIn(account.callback()))
+        assertTrue(sessions.load() != null)
+    }
+
+    @Test fun aRotatedSigningKeyIsFetchedOnceItIsUsed() = runTest {
+        val account = identity()
+        fun fetches() = requests.count { it.url.encodedPath.endsWith("/.well-known/jwks.json") }
+        reply = response()
+        account.completeSignIn(account.callback())
+        reply = response()
+        account.completeSignIn(account.callback())
+        assertEquals(1, fetches())
+        val rotated = RSAKeyGenerator(2048).keyID("rotated").algorithm(JWSAlgorithm.RS256).keyUse(KeyUse.SIGNATURE).generate()
+        served = JWKSet(listOf(key.toPublicJWK(), rotated.toPublicJWK()))
+        val id = token(signer = rotated)
+        reply = response(id)
+        assertTrue(account.completeSignIn(account.callback()))
+        assertEquals(2, fetches())
+        assertEquals(id, account.idToken("reader"))
+    }
+
+    @Test fun anUnreadableAttemptNeverBlocksTheSavedSession() = runTest {
+        val account = identity()
+        reply = response()
+        account.completeSignIn(account.callback())
+        attempts.save("not an attempt")
+        val restored = identity()
+        assertEquals(AccountState.SignedIn(AccountInfo("reader", "reader@example.org", null)), restored.restore())
+        assertNull(attempts.load())
+    }
+
+    @Test fun aRefusedTokenIsRefreshedEvenFarFromExpiry() = runTest {
+        val account = identity()
+        val first = token()
+        reply = response(first)
+        account.completeSignIn(account.callback())
+        assertEquals(first, account.idToken("reader"))
+        requests.clear()
+        val fresh = token(expires = now + 3_500_000)
+        reply = """{"AuthenticationResult":{"IdToken":"$fresh"}}"""
+        assertEquals(fresh, account.idToken("reader", refused = first))
+        assertEquals("AWSCognitoIdentityProviderService.InitiateAuth", requests.single().header("X-Amz-Target"))
+        // A token other than the refused one is handed out as it is.
+        assertEquals(fresh, account.idToken("reader", refused = first))
+        assertEquals(1, requests.size)
     }
 
     @Test fun nativeRefreshChecksSubjectAndSignatureAndExpiresOnRefusal() = runTest {

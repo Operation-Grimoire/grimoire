@@ -84,7 +84,21 @@ internal class CardeaAccountIdentity(
     }
 
     private suspend fun pending(): Attempt? = storage {
-        val attempt = attempts.load()?.let { Json.decodeFromString<Attempt>(it) } ?: return@storage null
+        val attempt = try {
+            attempts.load()?.let { Json.decodeFromString<Attempt>(it) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // An unreadable attempt can never finish: drop it, and never let it block the saved session.
+            try {
+                attempts.clear()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Read as no attempt until a later clear or save replaces it.
+            }
+            null
+        } ?: return@storage null
         if (attempt.redirectUri == AccountConfig.REDIRECT_URI && clock.millis() - attempt.started in 0 until SIGN_IN_TIMEOUT_MS) {
             attempt
         } else {
@@ -128,20 +142,22 @@ internal class CardeaAccountIdentity(
         storage { attempts.clear() }
     }
 
-    override suspend fun completeSignIn(result: BrowserResult) = lock.withLock {
+    override suspend fun completeSignIn(result: BrowserResult): Boolean = lock.withLock {
         if (result !is BrowserResult.Redirect) {
             clearAttempt()
             throw AccountException(if (result == BrowserResult.NoBrowser) AccountProblem.NO_BROWSER else AccountProblem.CANCELLED)
         }
-        val attempt = pending() ?: return@withLock
+        // No attempt is waiting, so nothing goes on after this one.
+        val attempt = pending() ?: return@withLock true
         try {
+            // A redirect of another trip leaves the pending attempt as it is.
             val redirect = result.redirect
-            if (redirect.substringBefore('?') != attempt.redirectUri || '#' in redirect) return@withLock
+            if (redirect.substringBefore('?') != attempt.redirectUri || '#' in redirect) return@withLock false
             fun decode(value: String) = URLDecoder.decode(value, "UTF-8")
             val params = URI(redirect).rawQuery?.split('&')?.groupBy(
                 { decode(it.substringBefore('=')) }, { decode(it.substringAfter('=', "")) },
-            ) ?: return@withLock
-            if (params["state"] != listOf(attempt.state)) return@withLock
+            ) ?: return@withLock false
+            if (params["state"] != listOf(attempt.state)) return@withLock false
             clearAttempt()
             require("error" !in params)
             val code = params.getValue("code").single()
@@ -154,9 +170,10 @@ internal class CardeaAccountIdentity(
             val event = when {
                 previous == null -> AccountEvent.SignedIn(next.account())
                 previous.subject != next.sub -> AccountEvent.AccountChanged(next.account(), previous)
-                else -> return@withLock
+                else -> null
             }
-            listeners.forEach { it(event) }
+            event?.let { listeners.forEach { listener -> listener(it) } }
+            true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: AccountException) {
@@ -174,9 +191,9 @@ internal class CardeaAccountIdentity(
         mutable.value = AccountState.SignedIn(next.account())
     }
 
-    override suspend fun idToken(subject: String): String? = lock.withLock {
+    override suspend fun idToken(subject: String, refused: String?): String? = lock.withLock {
         val old = saved?.takeIf { it.sub == subject } ?: return@withLock null
-        if (old.expires - clock.millis() > 60_000) return@withLock old.idToken
+        if (old.idToken != refused && old.expires - clock.millis() > 60_000) return@withLock old.idToken
         try {
             val token = api.refresh(old.refreshToken)
             if (token == null) {

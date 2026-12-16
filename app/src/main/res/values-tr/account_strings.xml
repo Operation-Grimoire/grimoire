@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Kitaplığın bu cihazda kalır. Oturum kapalıyken eşitleme duraklatılır. Henüz eşitlenmemiş bazı değişiklikler kaybolabilir.</string>
     <string name="account_what_syncs">Kitaplığın, kategorilerin, puanların ve okunan bölümlerin eşitlenir. İndirmeler, okuma konumları ve yerel kitaplar bu cihazda kalır.</string>
     <string name="account_library_choice_title">Bu kitaplık başka bir hesapla eşitlenmişti</string>
-    <string name="account_library_choice_body">Bu hesapla da eşitlensin mi? Romanları, kategorileri ve okunan bölümleri bu hesaba eklenir. Ya da olduğu gibi bırakmak için oturumu kapat.</string>
+    <string name="account_library_choice_body">Bu hesapla da eşitlensin mi? Romanları, kategorileri ve okunan bölümleri bu hesaba eklenir. Bu hesapta zaten bulunan romanlarda, bu cihazın puanları ve diğer bilgileri hesaptakilerin yerine geçebilir. Ya da olduğu gibi bırakmak için oturumu kapat.</string>
     <string name="account_library_choice_confirm">Bu kitaplığı eşitle</string>
     <string name="account_problem_no_browser">Oturum açmak için kullanılabilir bir tarayıcı yok.</string>
     <string name="account_problem_sign_in_failed">Oturum açma tamamlanmadı. Tekrar dene.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Çok fazla deneme. Daha sonra tekrar deneyin.</string>
     <string name="account_problem_unavailable">Şu anda oturum açılamıyor. Daha sonra tekrar deneyin.</string>
     <string name="account_problem_network">Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="account_restore_failed_title">Kayıtlı oturum okunamadı</string>
+    <string name="account_restore_failed_body">Yeniden dene ya da onu unutup baştan oturum aç. Unutmak oturumunu kapatır: kitaplığın bu cihazda kalır ama eşitlenmemiş değişiklikler kaybolabilir.</string>
+    <string name="account_restore_retry">Yeniden dene</string>
+    <string name="account_restore_forget">Kayıtlı oturumu unut</string>
 </resources>

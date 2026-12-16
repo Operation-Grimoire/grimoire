@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ การเปลี่ยนแปลงบางอย่างที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
     <string name="account_what_syncs">คลังหนังสือ หมวดหมู่ คะแนน และตอนที่อ่านแล้วจะถูกซิงค์ ส่วนการดาวน์โหลด ตำแหน่งการอ่าน และหนังสือในเครื่องจะอยู่ในอุปกรณ์นี้</string>
     <string name="account_library_choice_title">คลังหนังสือนี้เคยซิงค์กับบัญชีอื่น</string>
-    <string name="account_library_choice_body">ซิงค์กับบัญชีนี้ด้วยหรือไม่ นิยาย หมวดหมู่ และตอนที่อ่านแล้วจะถูกเพิ่มในบัญชีนี้ หรือออกจากระบบเพื่อเก็บไว้ตามเดิม</string>
+    <string name="account_library_choice_body">ซิงค์กับบัญชีนี้ด้วยหรือไม่ นิยาย หมวดหมู่ และตอนที่อ่านแล้วจะถูกเพิ่มในบัญชีนี้ สำหรับนิยายที่มีอยู่ในบัญชีนี้แล้ว คะแนนและรายละเอียดอื่นจากอุปกรณ์นี้อาจแทนที่ข้อมูลในบัญชี หรือออกจากระบบเพื่อเก็บไว้ตามเดิม</string>
     <string name="account_library_choice_confirm">ซิงค์คลังหนังสือนี้</string>
     <string name="account_problem_no_browser">ไม่มีเบราว์เซอร์สำหรับลงชื่อเข้าใช้</string>
     <string name="account_problem_sign_in_failed">การลงชื่อเข้าใช้ไม่เสร็จสมบูรณ์ ลองอีกครั้ง</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">ลองหลายครั้งเกินไป โปรดลองใหม่ภายหลัง</string>
     <string name="account_problem_unavailable">เข้าสู่ระบบไม่ได้ในขณะนี้ โปรดลองใหม่ภายหลัง</string>
     <string name="account_problem_network">ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="account_restore_failed_title">อ่านข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่ได้</string>
+    <string name="account_restore_failed_body">ลองอีกครั้ง หรือลืมข้อมูลนี้แล้วลงชื่อเข้าใช้ใหม่ตั้งแต่ต้น การลืมจะทำให้คุณออกจากระบบ คลังหนังสือยังอยู่ในอุปกรณ์นี้ แต่การเปลี่ยนแปลงที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
+    <string name="account_restore_retry">ลองอีกครั้ง</string>
+    <string name="account_restore_forget">ลืมการลงชื่อเข้าใช้ที่บันทึกไว้</string>
 </resources>

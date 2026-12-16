@@ -98,7 +98,8 @@ fun AccountSettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
         ) {
-            state.problem?.takeUnless { it == AccountProblem.CANCELLED }?.let { problem ->
+            // The restore card says it already, with what to do.
+            state.problem?.takeUnless { it == AccountProblem.CANCELLED || (state.restoreFailed && it == AccountProblem.RESTORE_FAILED) }?.let { problem ->
                 ProblemCard(problem, onDismiss = viewModel::dismissProblem)
             }
             when (state.mode()) {
@@ -108,6 +109,10 @@ fun AccountSettingsScreen(
                         .padding(32.dp),
                     contentAlignment = Alignment.Center,
                 ) { CircularProgressIndicator() }
+                AccountScreenMode.RESTORE_FAILED -> RestoreFailedCard(
+                    onRetry = viewModel::retryRestore,
+                    onForget = viewModel::forgetSavedSignIn,
+                )
                 AccountScreenMode.SIGNED_OUT -> SignInCard(
                     title = stringResource(R.string.account_intro_title),
                     body = stringResource(R.string.account_intro_body),
@@ -188,6 +193,38 @@ private fun SignInCard(title: String, body: String, action: String, signingIn: B
 }
 
 @Composable
+private fun RestoreFailedCard(onRetry: () -> Unit, onForget: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(
+                AppIcons.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(32.dp),
+            )
+            Text(stringResource(R.string.account_restore_failed_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.account_restore_failed_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.account_restore_retry))
+            }
+            OutlinedButton(onClick = onForget, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.account_restore_forget))
+            }
+        }
+    }
+}
+
+@Composable
 private fun SignedInBody(
     state: AccountSyncState,
     account: AccountInfo,
@@ -229,7 +266,7 @@ private fun SignedInBody(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilledTonalButton(onClick = onSyncNow, enabled = !syncing && !state.libraryChoice && state.problem != AccountProblem.SYNC_NOT_STOPPED) {
+        FilledTonalButton(onClick = onSyncNow, enabled = !syncing && !state.libraryChoice && !state.signOutPending && state.problem != AccountProblem.SYNC_NOT_STOPPED) {
             Icon(AppIcons.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.account_sync_now))

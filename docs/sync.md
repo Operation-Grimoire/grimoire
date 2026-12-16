@@ -436,7 +436,9 @@ owner (`sync_owner`), category IDs and the last server values for novels, catego
 and chapters. A returning account compares local values against these records so
 unchanged fields do not overwrite newer remote edits. The signed-out snapshot holds generation-zero records and the account’s device
 ID in separate tables so older debug builds see empty active tables. Returning to
-the same account reuses its registration with a fresh cursor. The next full pull starts at generation one and removes any
+the same account on the same install reuses its registration with a fresh cursor.
+The snapshot records a random install id kept outside backups and device transfer;
+a database restored onto another install registers as a new device instead. The next full pull starts at generation one and removes any
 records the service no longer returns. A confirmed transfer clears the IDs and
 server records first. The old queue is gone, but local values still in the
 library can be sent as fresh edits when sync resumes.

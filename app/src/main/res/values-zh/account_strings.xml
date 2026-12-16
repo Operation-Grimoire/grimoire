@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">你的书库会保留在此设备上。退出登录期间会暂停同步。部分未同步的更改可能会丢失。</string>
     <string name="account_what_syncs">同步书库、分类、评分和已读章节。下载内容、阅读位置和本地书籍保留在此设备上。</string>
     <string name="account_library_choice_title">此书库曾与另一个账号同步</string>
-    <string name="account_library_choice_body">也与此账号同步吗？其中的小说、分类和已读章节将添加到此账号。或者退出登录以保持原样。</string>
+    <string name="account_library_choice_body">也与此账号同步吗？其中的小说、分类和已读章节将添加到此账号。对于此账号中已有的小说，此设备上的评分等信息可能会替换账号中的信息。或者退出登录以保持原样。</string>
     <string name="account_library_choice_confirm">同步此书库</string>
     <string name="account_problem_no_browser">没有可用于登录的浏览器。</string>
     <string name="account_problem_sign_in_failed">登录未完成。请重试。</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">尝试次数过多，请稍后再试。</string>
     <string name="account_problem_unavailable">暂时无法登录，请稍后再试。</string>
     <string name="account_problem_network">请检查网络连接后重试。</string>
+    <string name="account_restore_failed_title">无法读取已保存的登录信息</string>
+    <string name="account_restore_failed_body">请重试，或忘记它并重新登录。忘记后会退出登录：你的书库会保留在此设备上，但未同步的更改可能会丢失。</string>
+    <string name="account_restore_retry">重试</string>
+    <string name="account_restore_forget">忘记已保存的登录信息</string>
 </resources>

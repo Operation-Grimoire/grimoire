@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Solange du abgemeldet bist, pausiert die Synchronisierung. Einige noch nicht synchronisierte Änderungen können verloren gehen.</string>
     <string name="account_what_syncs">Bibliothek, Kategorien, Bewertungen und gelesene Kapitel werden synchronisiert. Downloads, Lesepositionen und lokale Bücher bleiben auf diesem Gerät.</string>
     <string name="account_library_choice_title">Diese Bibliothek wurde mit einem anderen Konto synchronisiert</string>
-    <string name="account_library_choice_body">Auch mit diesem Konto synchronisieren? Ihre Romane, Kategorien und gelesenen Kapitel werden diesem Konto hinzugefügt. Oder melde dich ab, um sie unverändert zu lassen.</string>
+    <string name="account_library_choice_body">Auch mit diesem Konto synchronisieren? Ihre Romane, Kategorien und gelesenen Kapitel werden diesem Konto hinzugefügt. Bei Romanen, die schon im Konto sind, können Bewertungen und andere Angaben dieses Geräts die des Kontos ersetzen. Oder melde dich ab, um sie unverändert zu lassen.</string>
     <string name="account_library_choice_confirm">Diese Bibliothek synchronisieren</string>
     <string name="account_problem_no_browser">Kein Browser zum Anmelden verfügbar.</string>
     <string name="account_problem_sign_in_failed">Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Zu viele Versuche. Später erneut versuchen.</string>
     <string name="account_problem_unavailable">Anmeldung derzeit nicht verfügbar.</string>
     <string name="account_problem_network">Verbindung prüfen und erneut versuchen.</string>
+    <string name="account_restore_failed_title">Die gespeicherte Anmeldung konnte nicht gelesen werden</string>
+    <string name="account_restore_failed_body">Versuche es erneut oder vergiss sie und melde dich neu an. Dabei wirst du abgemeldet: Deine Bibliothek bleibt auf diesem Gerät, aber noch nicht synchronisierte Änderungen können verloren gehen.</string>
+    <string name="account_restore_retry">Erneut versuchen</string>
+    <string name="account_restore_forget">Gespeicherte Anmeldung vergessen</string>
 </resources>

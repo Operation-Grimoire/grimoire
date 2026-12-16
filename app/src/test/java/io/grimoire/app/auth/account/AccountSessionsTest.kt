@@ -63,8 +63,9 @@ class AccountSessionsTest {
         identity.restore()
         val session = sessions.current()!!
         assertEquals("token-1", session.idToken(false))
-        // Cardea has nothing newer: the refused token is not sent again.
+        // Cardea is asked to replace the refused token; with nothing newer it is not sent again.
         assertNull(session.idToken(forceRefresh = true))
+        assertEquals("idToken(refused=token-1)", identity.calls.last())
         // Cardea refreshed meanwhile: the new token goes.
         identity.token = "token-2"
         assertEquals("token-2", session.idToken(forceRefresh = true))

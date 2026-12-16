@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_what_syncs">Thư viện, danh mục, đánh giá và các chương đã đọc được đồng bộ. Bản tải xuống, vị trí đọc và sách cục bộ ở lại trên thiết bị này.</string>
     <string name="account_library_choice_title">Thư viện này đã được đồng bộ với một tài khoản khác</string>
-    <string name="account_library_choice_body">Đồng bộ thư viện này với tài khoản này nữa? Truyện, danh mục và các chương đã đọc sẽ được thêm vào tài khoản này. Hoặc đăng xuất để giữ nguyên.</string>
+    <string name="account_library_choice_body">Đồng bộ thư viện này với tài khoản này nữa? Truyện, danh mục và các chương đã đọc sẽ được thêm vào tài khoản này. Với những truyện đã có trong tài khoản, điểm đánh giá và các thông tin khác trên thiết bị này có thể thay thế thông tin trong tài khoản. Hoặc đăng xuất để giữ nguyên.</string>
     <string name="account_library_choice_confirm">Đồng bộ thư viện này</string>
     <string name="account_problem_no_browser">Không có trình duyệt nào để đăng nhập.</string>
     <string name="account_problem_sign_in_failed">Đăng nhập chưa hoàn tất. Hãy thử lại.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Quá nhiều lần thử. Hãy thử lại sau.</string>
     <string name="account_problem_unavailable">Chưa thể đăng nhập. Hãy thử lại sau.</string>
     <string name="account_problem_network">Kiểm tra kết nối rồi thử lại.</string>
+    <string name="account_restore_failed_title">Không đọc được phiên đăng nhập đã lưu</string>
+    <string name="account_restore_failed_body">Hãy thử lại, hoặc quên phiên này và đăng nhập lại từ đầu. Quên phiên sẽ đăng xuất bạn: thư viện vẫn ở trên thiết bị này, nhưng các thay đổi chưa đồng bộ có thể bị mất.</string>
+    <string name="account_restore_retry">Thử lại</string>
+    <string name="account_restore_forget">Quên phiên đăng nhập đã lưu</string>
 </resources>

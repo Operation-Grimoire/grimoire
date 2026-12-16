@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">La tua libreria resta su questo dispositivo. La sincronizzazione è sospesa mentre sei disconnesso. Alcune modifiche non sincronizzate potrebbero andare perse.</string>
     <string name="account_what_syncs">Vengono sincronizzati libreria, categorie, valutazioni e capitoli letti. Download, posizioni di lettura e libri locali restano su questo dispositivo.</string>
     <string name="account_library_choice_title">Questa libreria è stata sincronizzata con un altro account</string>
-    <string name="account_library_choice_body">Sincronizzarla anche con questo account? I suoi romanzi, categorie e capitoli letti verranno aggiunti a questo account. Oppure esci per lasciarla com\'è.</string>
+    <string name="account_library_choice_body">Sincronizzarla anche con questo account? I suoi romanzi, categorie e capitoli letti verranno aggiunti a questo account. Per i romanzi già presenti nell\'account, le valutazioni e altri dettagli di questo dispositivo possono sostituire quelli dell\'account. Oppure esci per lasciarla com\'è.</string>
     <string name="account_library_choice_confirm">Sincronizza questa libreria</string>
     <string name="account_problem_no_browser">Nessun browser disponibile per accedere.</string>
     <string name="account_problem_sign_in_failed">L\'accesso non è stato completato. Riprova.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Troppi tentativi. Riprova più tardi.</string>
     <string name="account_problem_unavailable">Accesso non disponibile. Riprova più tardi.</string>
     <string name="account_problem_network">Controlla la connessione e riprova.</string>
+    <string name="account_restore_failed_title">Impossibile leggere la sessione salvata</string>
+    <string name="account_restore_failed_body">Riprova, oppure dimenticala e accedi da capo. Dimenticarla ti disconnette: la libreria resta su questo dispositivo, ma le modifiche non sincronizzate potrebbero andare perse.</string>
+    <string name="account_restore_retry">Riprova</string>
+    <string name="account_restore_forget">Dimentica sessione salvata</string>
 </resources>

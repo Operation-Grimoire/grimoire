@@ -36,6 +36,12 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var 
     var signInFailure: AccountProblem? = null
     var signOutFailure: AccountProblem? = null
 
+    /** Fails sign-out before the session goes, as a saved session that cannot be cleared. */
+    var clearFailure: AccountProblem? = null
+
+    /** The next redirects belong to another trip, so the pending attempt goes on. */
+    var ignoreRedirects = false
+
     /** Runs as sign-out begins, before the session goes. */
     var beforeSignOut: (suspend () -> Unit)? = null
 
@@ -54,8 +60,8 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var 
         return truth
     }
 
-    override suspend fun idToken(subject: String): String? {
-        calls += "idToken"
+    override suspend fun idToken(subject: String, refused: String?): String? {
+        calls += if (refused != null) "idToken(refused=$refused)" else "idToken"
         tokenFailure?.let { throw it }
         return token.takeIf { (truth as? AccountState.SignedIn)?.account?.subject == subject }
     }
@@ -66,21 +72,24 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var 
         return "https://cloud.grimoireapp.org/connect"
     }
 
-    override suspend fun completeSignIn(result: BrowserResult) {
+    override suspend fun completeSignIn(result: BrowserResult): Boolean {
         calls += "completeSignIn"
         when (result) {
             BrowserResult.Cancelled -> throw AccountException(AccountProblem.CANCELLED)
             BrowserResult.NoBrowser -> throw AccountException(AccountProblem.NO_BROWSER)
             is BrowserResult.Redirect -> {
+                if (ignoreRedirects) return false
                 signInFailure?.let { throw AccountException(it) }
                 signIn(checkNotNull(next))
             }
         }
+        return true
     }
 
     override suspend fun signOut() {
         calls += "signOut"
         beforeSignOut?.invoke()
+        clearFailure?.let { throw AccountException(it) }
         val previous = (truth as? AccountState.SignedIn)?.account
         set(AccountState.SignedOut)
         if (previous != null) emit(AccountEvent.SignedOut(previous))

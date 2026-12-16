@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. После выхода синхронизация приостанавливается до следующего входа. Часть несинхронизированных изменений может быть потеряна.</string>
     <string name="account_what_syncs">Синхронизируются библиотека, категории, оценки и прочитанные главы. Загрузки, позиции чтения и локальные книги остаются на этом устройстве.</string>
     <string name="account_library_choice_title">Эта библиотека синхронизировалась с другим аккаунтом</string>
-    <string name="account_library_choice_body">Синхронизировать её и с этим аккаунтом? Её новеллы, категории и прочитанные главы будут добавлены в этот аккаунт. Или выйдите, чтобы оставить её как есть.</string>
+    <string name="account_library_choice_body">Синхронизировать её и с этим аккаунтом? Её новеллы, категории и прочитанные главы будут добавлены в этот аккаунт. Для новелл, которые уже есть в аккаунте, оценки и другие данные с этого устройства могут заменить данные аккаунта. Или выйдите, чтобы оставить её как есть.</string>
     <string name="account_library_choice_confirm">Синхронизировать эту библиотеку</string>
     <string name="account_problem_no_browser">Нет браузера для входа.</string>
     <string name="account_problem_sign_in_failed">Вход не завершён. Попробуйте ещё раз.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Слишком много попыток. Повторите позже.</string>
     <string name="account_problem_unavailable">Вход недоступен. Повторите позже.</string>
     <string name="account_problem_network">Проверьте соединение и повторите попытку.</string>
+    <string name="account_restore_failed_title">Не удалось прочитать сохранённые данные входа</string>
+    <string name="account_restore_failed_body">Повторите попытку или забудьте их и войдите заново. Это выполнит выход: библиотека останется на этом устройстве, но несинхронизированные изменения могут быть потеряны.</string>
+    <string name="account_restore_retry">Повторить</string>
+    <string name="account_restore_forget">Забыть сохранённый вход</string>
 </resources>

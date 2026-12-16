@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Бібліотека залишиться на цьому пристрої. Поки ви не ввійдете знову, синхронізацію призупинено. Частину несинхронізованих змін може бути втрачено.</string>
     <string name="account_what_syncs">Синхронізуються бібліотека, категорії, оцінки та прочитані розділи. Завантаження, позиції читання й локальні книги залишаються на цьому пристрої.</string>
     <string name="account_library_choice_title">Цю бібліотеку синхронізували з іншим обліковим записом</string>
-    <string name="account_library_choice_body">Синхронізувати її і з цим обліковим записом? Її новели, категорії та прочитані розділи буде додано до цього облікового запису. Або вийдіть, щоб залишити її як є.</string>
+    <string name="account_library_choice_body">Синхронізувати її і з цим обліковим записом? Її новели, категорії та прочитані розділи буде додано до цього облікового запису. Для новел, які вже є в обліковому записі, оцінки та інші дані з цього пристрою можуть замінити дані облікового запису. Або вийдіть, щоб залишити її як є.</string>
     <string name="account_library_choice_confirm">Синхронізувати цю бібліотеку</string>
     <string name="account_problem_no_browser">Немає браузера для входу.</string>
     <string name="account_problem_sign_in_failed">Вхід не завершено. Спробуйте ще раз.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Забагато спроб. Повторіть пізніше.</string>
     <string name="account_problem_unavailable">Вхід недоступний. Повторіть пізніше.</string>
     <string name="account_problem_network">Перевірте з’єднання та спробуйте знову.</string>
+    <string name="account_restore_failed_title">Не вдалося прочитати збережені дані входу</string>
+    <string name="account_restore_failed_body">Спробуйте ще раз або забудьте їх і увійдіть заново. Це виконає вихід: бібліотека залишиться на цьому пристрої, але несинхронізовані зміни може бути втрачено.</string>
+    <string name="account_restore_retry">Спробувати ще раз</string>
+    <string name="account_restore_forget">Забути збережений вхід</string>
 </resources>

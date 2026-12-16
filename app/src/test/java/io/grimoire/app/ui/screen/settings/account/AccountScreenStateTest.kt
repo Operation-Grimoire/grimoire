@@ -23,6 +23,7 @@ class AccountScreenStateTest {
 
     @Test fun eachAccountStateHasItsScreen() {
         assertEquals(AccountScreenMode.LOADING, AccountSyncState().mode())
+        assertEquals(AccountScreenMode.RESTORE_FAILED, AccountSyncState(restoreFailed = true).mode())
         assertEquals(AccountScreenMode.SIGNED_OUT, AccountSyncState(AccountState.SignedOut).mode())
         assertEquals(AccountScreenMode.EXPIRED, AccountSyncState(AccountState.Expired).mode())
         assertEquals(

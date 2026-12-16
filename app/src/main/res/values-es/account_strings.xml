@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Tu biblioteca se queda en este dispositivo. La sincronización se pausa mientras la sesión está cerrada. Es posible que se pierdan algunos cambios sin sincronizar.</string>
     <string name="account_what_syncs">Se sincronizan tu biblioteca, categorías, valoraciones y capítulos leídos. Las descargas, posiciones de lectura y libros locales se quedan en este dispositivo.</string>
     <string name="account_library_choice_title">Esta biblioteca se sincronizó con otra cuenta</string>
-    <string name="account_library_choice_body">¿Sincronizarla también con esta cuenta? Sus novelas, categorías y capítulos leídos se añadirán a esta cuenta. O cierra sesión para dejarla como está.</string>
+    <string name="account_library_choice_body">¿Sincronizarla también con esta cuenta? Sus novelas, categorías y capítulos leídos se añadirán a esta cuenta. En las novelas que ya están en la cuenta, las valoraciones y otros datos de este dispositivo pueden reemplazar los de la cuenta. O cierra sesión para dejarla como está.</string>
     <string name="account_library_choice_confirm">Sincronizar esta biblioteca</string>
     <string name="account_problem_no_browser">No hay ningún navegador disponible para iniciar sesión.</string>
     <string name="account_problem_sign_in_failed">El inicio de sesión no terminó. Inténtalo de nuevo.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Demasiados intentos. Inténtalo más tarde.</string>
     <string name="account_problem_unavailable">Inicio de sesión no disponible. Inténtalo más tarde.</string>
     <string name="account_problem_network">Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="account_restore_failed_title">No se pudo leer la sesión guardada</string>
+    <string name="account_restore_failed_body">Vuelve a intentarlo, u olvídala e inicia sesión desde el principio. Olvidarla cierra tu sesión: tu biblioteca se queda en este dispositivo, pero pueden perderse cambios sin sincronizar.</string>
+    <string name="account_restore_retry">Reintentar</string>
+    <string name="account_restore_forget">Olvidar sesión guardada</string>
 </resources>

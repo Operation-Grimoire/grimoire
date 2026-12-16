@@ -13,6 +13,9 @@ internal enum class AccountScreenMode {
     /** The saved session is still being read. */
     LOADING,
 
+    /** The saved session could not be read: offer to read it again or to forget it. */
+    RESTORE_FAILED,
+
     /** Nobody signed in: offer sign-in. */
     SIGNED_OUT,
 
@@ -24,7 +27,7 @@ internal enum class AccountScreenMode {
 }
 
 internal fun AccountSyncState.mode(): AccountScreenMode = when (account) {
-    AccountState.Loading -> AccountScreenMode.LOADING
+    AccountState.Loading -> if (restoreFailed) AccountScreenMode.RESTORE_FAILED else AccountScreenMode.LOADING
     AccountState.SignedOut -> AccountScreenMode.SIGNED_OUT
     AccountState.Expired -> AccountScreenMode.EXPIRED
     is AccountState.SignedIn -> AccountScreenMode.SIGNED_IN
@@ -47,6 +50,13 @@ class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync
     }
 
     fun syncNow() = sync.syncNow()
+
+    fun retryRestore() = sync.retryRestore()
+
+    /** Signs out of the session that could not be read, so a fresh sign-in can begin. */
+    fun forgetSavedSignIn() {
+        sync.signOutAsync()
+    }
 
     fun takeLibrary(subject: String) = sync.takeLibrary(subject)
 

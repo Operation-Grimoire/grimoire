@@ -21,8 +21,8 @@ class AccountSessions(private val identity: AccountIdentity, private val endpoin
 }
 
 /**
- * One account's session. The identity refreshes near expiry. After a refusal,
- * a forced refresh hands out a token only when it
+ * One account's session. The identity refreshes near expiry, and after a refusal
+ * when asked to. A forced refresh hands out a token only when it
  * differs from the one this session gave last, which the service just refused. When
  * it is the same, null tells the service client that no fresh token exists, and the
  * sync halts as signed out instead of sending the refused token again.
@@ -39,7 +39,8 @@ internal class AccountSession(
     @Volatile private var last: String? = null
 
     override suspend fun idToken(forceRefresh: Boolean): String? {
-        val token = identity.idToken(account.subject) ?: return null
+        // A forced refresh replaces the token this session gave last, which the service refused.
+        val token = identity.idToken(account.subject, refused = if (forceRefresh) last else null) ?: return null
         // A token of whoever is signed in now; the runner checks the account before it asks.
         if (forceRefresh && token == last) return null
         last = token

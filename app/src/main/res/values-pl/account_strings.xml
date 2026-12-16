@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
     <string name="account_what_syncs">Synchronizowane są biblioteka, kategorie, oceny i przeczytane rozdziały. Pobrane pliki, pozycje czytania i lokalne książki zostają na tym urządzeniu.</string>
     <string name="account_library_choice_title">Ta biblioteka była synchronizowana z innym kontem</string>
-    <string name="account_library_choice_body">Synchronizować ją również z tym kontem? Jej powieści, kategorie i przeczytane rozdziały zostaną dodane do tego konta. Możesz też się wylogować i zostawić ją bez zmian.</string>
+    <string name="account_library_choice_body">Synchronizować ją również z tym kontem? Jej powieści, kategorie i przeczytane rozdziały zostaną dodane do tego konta. W przypadku powieści, które już są na koncie, oceny i inne dane z tego urządzenia mogą zastąpić te z konta. Możesz też się wylogować i zostawić ją bez zmian.</string>
     <string name="account_library_choice_confirm">Synchronizuj tę bibliotekę</string>
     <string name="account_problem_no_browser">Brak przeglądarki, w której można się zalogować.</string>
     <string name="account_problem_sign_in_failed">Logowanie nie zostało zakończone. Spróbuj ponownie.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Zbyt wiele prób. Spróbuj później.</string>
     <string name="account_problem_unavailable">Logowanie niedostępne. Spróbuj później.</string>
     <string name="account_problem_network">Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="account_restore_failed_title">Nie udało się odczytać zapisanej sesji</string>
+    <string name="account_restore_failed_body">Spróbuj ponownie albo zapomnij ją i zaloguj się od nowa. Zapomnienie jej wylogowuje: biblioteka zostaje na tym urządzeniu, ale niezsynchronizowane zmiany mogą zostać utracone.</string>
+    <string name="account_restore_retry">Spróbuj ponownie</string>
+    <string name="account_restore_forget">Zapomnij zapisaną sesję</string>
 </resources>

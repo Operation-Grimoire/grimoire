@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Your library stays on this device. Sync stops and some unsynced changes may be lost.</string>
     <string name="account_what_syncs">Your library, categories, ratings and read chapters sync. Downloads, reading positions and local books stay on this device.</string>
     <string name="account_library_choice_title">This library was synced with another account</string>
-    <string name="account_library_choice_body">Sync it with this account too? Its novels, categories and read chapters are added to this account. Or sign out to keep it as it is.</string>
+    <string name="account_library_choice_body">Sync it with this account too? Its novels, categories and read chapters are added to this account. For novels already in this account, this device\'s ratings and other details can replace the account\'s. Or sign out to keep it as it is.</string>
     <string name="account_library_choice_confirm">Sync this library</string>
     <string name="account_problem_no_browser">No browser is available to sign in.</string>
     <string name="account_problem_sign_in_failed">Sign-in did not finish. Try again.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Too many attempts. Try again later.</string>
     <string name="account_problem_unavailable">Sign-in unavailable. Try again later.</string>
     <string name="account_problem_network">Check your connection and try again.</string>
+    <string name="account_restore_failed_title">The saved sign-in could not be read</string>
+    <string name="account_restore_failed_body">Try again, or forget it and sign in from the start. Forgetting it signs you out: your library stays on this device, but unsynced changes may be lost.</string>
+    <string name="account_restore_retry">Try again</string>
+    <string name="account_restore_forget">Forget saved sign-in</string>
 </resources>

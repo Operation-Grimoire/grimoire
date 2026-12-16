@@ -129,6 +129,12 @@ class SyncRunner(
     private val anchors: AnchorStore = AnchorStore.None,
     private val random: Random = SecureRandom(),
     private val settleMillis: Long = SETTLE,
+    /**
+     * This install, from storage that backups and device transfers leave out. A saved
+     * device id is reused only on the install that saved it, so a restored copy of the
+     * database never registers as the device it came from.
+     */
+    private val installation: () -> String = { "" },
 ) {
     /** Serializes account commands with changes to the saved debug connection. */
     internal val ownership = Mutex()
@@ -240,11 +246,15 @@ class SyncRunner(
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'saved_sync_state'",
                 ) { it.text(0) }.isNotEmpty()
                 if (returning) {
-                    if (owner == connection.account) {
+                    val bound = sql.query(
+                        "SELECT name FROM pragma_table_info('saved_sync_state') WHERE name = 'installation'",
+                    ) { it.text(0) }.isNotEmpty()
+                    // Another install (a restored backup) starts a first sync as a new device.
+                    if (owner == connection.account && bound) {
                         sql.execute(
                             "INSERT INTO sync_state (id, account, deviceId, fullResync, generation) " +
-                                "SELECT 1, account, deviceId, 1, 1 FROM saved_sync_state WHERE account = ?",
-                            listOf(connection.account),
+                                "SELECT 1, account, deviceId, 1, 1 FROM saved_sync_state WHERE account = ? AND installation = ?",
+                            listOf(connection.account, installation()),
                         )
                         if (sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()) {
                             BASELINES.forEach { sql.execute("INSERT INTO $it SELECT * FROM saved_$it") }
@@ -290,7 +300,8 @@ class SyncRunner(
             // A repeated leave after process death must preserve the first snapshot.
             if (active || reset) SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
             if (active && !reset) {
-                sql.execute("CREATE TABLE saved_sync_state AS SELECT account, deviceId FROM sync_state")
+                sql.execute("CREATE TABLE saved_sync_state (account TEXT NOT NULL, deviceId TEXT NOT NULL, installation TEXT NOT NULL)")
+                sql.execute("INSERT INTO saved_sync_state SELECT account, deviceId, ? FROM sync_state", listOf(installation()))
                 BASELINES.forEach {
                     sql.execute("CREATE TABLE saved_$it AS SELECT * FROM $it")
                     sql.execute("UPDATE saved_$it SET generation = 0")

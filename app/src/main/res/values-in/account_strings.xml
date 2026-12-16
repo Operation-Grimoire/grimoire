@@ -21,7 +21,7 @@
     <string name="account_sign_out_confirm_body">Pustaka Anda tetap ada di perangkat ini. Sinkronisasi dijeda selama Anda keluar. Sebagian perubahan yang belum disinkronkan mungkin hilang.</string>
     <string name="account_what_syncs">Pustaka, kategori, rating, dan bab yang sudah dibaca disinkronkan. Unduhan, posisi baca, dan buku lokal tetap di perangkat ini.</string>
     <string name="account_library_choice_title">Pustaka ini pernah disinkronkan dengan akun lain</string>
-    <string name="account_library_choice_body">Sinkronkan juga dengan akun ini? Novel, kategori, dan bab yang sudah dibaca akan ditambahkan ke akun ini. Atau keluar untuk membiarkannya apa adanya.</string>
+    <string name="account_library_choice_body">Sinkronkan juga dengan akun ini? Novel, kategori, dan bab yang sudah dibaca akan ditambahkan ke akun ini. Untuk novel yang sudah ada di akun ini, rating dan detail lain dari perangkat ini dapat menggantikan yang ada di akun. Atau keluar untuk membiarkannya apa adanya.</string>
     <string name="account_library_choice_confirm">Sinkronkan pustaka ini</string>
     <string name="account_problem_no_browser">Tidak ada browser yang tersedia untuk masuk.</string>
     <string name="account_problem_sign_in_failed">Proses masuk tidak selesai. Coba lagi.</string>
@@ -55,4 +55,8 @@
     <string name="account_problem_rate_limited">Terlalu banyak percobaan. Coba lagi nanti.</string>
     <string name="account_problem_unavailable">Layanan masuk tidak tersedia. Coba lagi nanti.</string>
     <string name="account_problem_network">Periksa koneksi dan coba lagi.</string>
+    <string name="account_restore_failed_title">Sesi tersimpan tidak dapat dibaca</string>
+    <string name="account_restore_failed_body">Coba lagi, atau lupakan sesi ini dan masuk dari awal. Melupakannya akan membuat Anda keluar: pustaka Anda tetap ada di perangkat ini, tetapi perubahan yang belum disinkronkan mungkin hilang.</string>
+    <string name="account_restore_retry">Coba lagi</string>
+    <string name="account_restore_forget">Lupakan sesi tersimpan</string>
 </resources>

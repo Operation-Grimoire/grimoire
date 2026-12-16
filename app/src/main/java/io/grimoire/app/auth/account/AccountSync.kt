@@ -36,6 +36,10 @@ data class AccountSyncState(
     val signingIn: Boolean = false,
     /** The last account or sync operation that failed, until it is dismissed. */
     val problem: AccountProblem? = null,
+    /** The saved session could not be read: offer to read it again or to forget it. */
+    val restoreFailed: Boolean = false,
+    /** A sign-out began and has not finished: sync stays off until it does. */
+    val signOutPending: Boolean = false,
 )
 
 /**
@@ -73,13 +77,23 @@ class AccountSync(
     private val libraryChoice = MutableStateFlow<String?>(null)
     private val signingIn = MutableStateFlow(false)
     private val problem = MutableStateFlow<AccountProblem?>(null)
+    private val restoreFailed = MutableStateFlow(false)
+    private val signOutPending = MutableStateFlow(logoutMarker.exists())
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private val started = AtomicBoolean(false)
+    private val restoring = AtomicBoolean(false)
 
     val state: StateFlow<AccountSyncState> = combine(
-        identity.state, runner.status, libraryChoice, signingIn, problem,
-    ) { account, sync, choice, busy, failure ->
-        AccountSyncState(account, sync, account is AccountState.SignedIn && choice == account.account.subject, busy, failure)
+        identity.state,
+        runner.status,
+        combine(libraryChoice, signingIn, ::Pair),
+        combine(problem, restoreFailed, signOutPending, ::Triple),
+    ) { account, sync, (choice, busy), (failure, unread, leaving) ->
+        AccountSyncState(
+            account, sync, account is AccountState.SignedIn && choice == account.account.subject, busy, failure,
+            restoreFailed = unread && account == AccountState.Loading,
+            signOutPending = leaving,
+        )
     }.stateIn(scope, SharingStarted.Eagerly, AccountSyncState())
 
     init {
@@ -103,13 +117,30 @@ class AccountSync(
     fun start() {
         if (!started.compareAndSet(false, true)) return
         identity.addListener(::onEvent)
+        restoreAsync()
+    }
+
+    /** Reads the saved session again after [AccountSyncState.restoreFailed]. */
+    fun retryRestore() {
+        if (started.get() && identity.current() == AccountState.Loading) restoreAsync()
+    }
+
+    private fun restoreAsync() {
+        if (!restoring.compareAndSet(false, true)) return
+        // The screen shows the read under way until it fails again.
+        restoreFailed.value = false
         scope.launch {
             val restored = try {
                 identity.restore()
             } catch (failure: AccountException) {
                 problem.value = if (failure.problem == AccountProblem.STORAGE) AccountProblem.RESTORE_FAILED else failure.problem
+                restoreFailed.value = true
                 return@launch
+            } finally {
+                restoring.set(false)
             }
+            restoreFailed.value = false
+            if (problem.value == AccountProblem.RESTORE_FAILED) problem.value = null
             if (logoutMarker.exists()) {
                 signOutAsync(replay = true)
             } else if (restored is AccountState.SignedIn) {
@@ -153,6 +184,7 @@ class AccountSync(
                     try {
                         problem.value = null
                         check(logoutMarker.createNewFile() || logoutMarker.isFile)
+                        signOutPending.value = true
                         libraryChoice.value = null
                         if (!heldElsewhere()) runner.leave()
                     } catch (cancelled: CancellationException) {
@@ -166,6 +198,7 @@ class AccountSync(
                     }
                     try {
                         identity.signOut()
+                        restoreFailed.value = false
                         clearLogout()
                         command.result.complete(Unit)
                     } catch (failure: AccountException) {
@@ -251,17 +284,21 @@ class AccountSync(
     }
 
     /** Finishes the sign-in with what the Custom Tab came back with. Sync starts on the event that follows. */
-    suspend fun finishSignIn(result: BrowserResult) = runner.ownership.withLock {
+    suspend fun finishSignIn(result: BrowserResult): Unit = runner.ownership.withLock {
+        // A redirect of an old or superseded trip leaves the current attempt open.
+        var ended = true
         try {
             // Never let a delayed redirect undo an interrupted sign-out.
-            if (!logoutMarker.exists()) identity.completeSignIn(result)
+            if (!logoutMarker.exists()) ended = identity.completeSignIn(result)
         } catch (failure: AccountException) {
             // Closing the browser is the person's choice, not an error to show.
             problem.value = failure.problem.takeUnless { it == AccountProblem.CANCELLED }
         } finally {
-            signInTimeout?.cancel()
-            pendingSignIn.value = null
-            signingIn.value = false
+            if (ended) {
+                signInTimeout?.cancel()
+                pendingSignIn.value = null
+                signingIn.value = false
+            }
         }
     }
 
@@ -283,6 +320,7 @@ class AccountSync(
             problem.value = AccountProblem.STORAGE
             return false
         }
+        signOutPending.value = false
         return true
     }
 
@@ -294,7 +332,8 @@ class AccountSync(
 
     /** Syncs now, also after a failure that halted the syncs; starts sync again when it is off. */
     fun syncNow() {
-        if (problem.value == AccountProblem.SYNC_NOT_STOPPED) return
+        // An unfinished sign-out keeps sync off; keep its error until sign-out is retried.
+        if (problem.value == AccountProblem.SYNC_NOT_STOPPED || logoutMarker.exists()) return
         problem.value = null
         commands.trySend(Command.SyncNow)
     }

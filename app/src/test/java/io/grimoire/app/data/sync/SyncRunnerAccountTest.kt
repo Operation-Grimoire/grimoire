@@ -49,10 +49,11 @@ class SyncRunnerAccountTest {
         database: SyncSqlDatabase = install.database,
         clock: SyncClock = SyncClock.wallOnly { testScheduler.currentTime },
         anchors: AnchorStore = AnchorStore.None,
+        installation: String = "",
         remoteFor: (SyncSession) -> SyncRemote = { remote },
     ) = SyncRunner(
         database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), remoteFor, changes, clock, anchors, Random(), SETTLE,
-    )
+    ) { installation }
 
     private fun count(table: String): Long = install.long("SELECT COUNT(*) FROM $table")!!
     private fun triggers(): Long = count("sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'")
@@ -94,6 +95,28 @@ class SyncRunnerAccountTest {
         assertTrue(runner.status.value is SyncStatus.Synced)
         assertEquals(0L, count("categories WHERE isDefault = 0"))
         assertEquals(0L, count("sync_categories"))
+    }
+
+    @Test fun aSavedDeviceIsReusedOnlyByTheInstallThatSavedIt() = runTest {
+        addNovel(1)
+        val phone = runner(installation = "phone")
+        phone.start(connection)
+        runCurrent()
+        val device = install.text("SELECT deviceId FROM sync_state")!!
+        phone.leave()
+        phone.start(connection)
+        runCurrent()
+        assertEquals(device, install.text("SELECT deviceId FROM sync_state"))
+        phone.leave()
+
+        // The same database restored from a backup onto another phone.
+        val restored = runner(installation = "another phone")
+        restored.start(connection)
+        runCurrent()
+        assertTrue(restored.status.value is SyncStatus.Synced)
+        val fresh = install.text("SELECT deviceId FROM sync_state")!!
+        assertTrue(fresh != device)
+        assertEquals(0L, count("sqlite_master WHERE name = 'saved_sync_state'"))
     }
 
     @Test fun theLibraryOfAnAccountThatLeftIsNotTakenUnasked() = runTest {

@@ -366,8 +366,81 @@ class AccountSyncTest {
         sync.start()
         runCurrent()
         assertEquals(AccountProblem.RESTORE_FAILED, sync.state.value.problem)
+        assertTrue(sync.state.value.restoreFailed)
         assertNull(runner.connection)
         assertEquals(emptyList<String>(), remotesFor)
+
+        // Reading it again once the store answers picks up where start left off.
+        identity.restoreFailure = null
+        sync.retryRestore()
+        runCurrent()
+        assertFalse(sync.state.value.restoreFailed)
+        assertNull(sync.state.value.problem)
+        assertEquals(AccountState.SignedIn(reader), sync.state.value.account)
+        assertEquals(reader.subject, runner.connection?.account)
+    }
+
+    @Test fun anUnreadableSavedSessionCanBeForgottenToSignInAgain() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        identity.restoreFailure = AccountProblem.STORAGE
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        sync.retryRestore()
+        runCurrent()
+        assertTrue(sync.state.value.restoreFailed)
+        assertEquals(AccountState.Loading, sync.state.value.account)
+        sync.signOut()
+        runCurrent()
+        assertFalse(sync.state.value.restoreFailed)
+        assertEquals(AccountState.SignedOut, sync.state.value.account)
+        assertFalse(marker.exists())
+        assertNull(runner.connection)
+        assertTrue(sync.beginSignIn() != null)
+    }
+
+    @Test fun aRedirectOfAnotherTripLeavesTheCurrentSignInOpen() = runTest {
+        val identity = FakeIdentity()
+        val (sync, _) = accountSync(identity)
+        sync.start()
+        sync.signInAsync()
+        runCurrent()
+        val url = sync.hostedSignIn.value
+        assertTrue(url != null)
+        identity.ignoreRedirects = true
+        sync.finishSignIn(BrowserResult.Redirect("org.grimoireapp.app://auth/callback?code=old&state=old"))
+        runCurrent()
+        assertTrue(sync.state.value.signingIn)
+        assertEquals(url, sync.hostedSignIn.value)
+        // Its timeout still runs.
+        kotlinx.coroutines.delay(SIGN_IN_TIMEOUT_MS + 1)
+        assertFalse(sync.state.value.signingIn)
+        assertNull(sync.hostedSignIn.value)
+    }
+
+    @Test fun anUnclearedSessionKeepsSyncOffUntilSignOutIsRetried() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        identity.clearFailure = AccountProblem.STORAGE
+        sync.signOut()
+        runCurrent()
+        assertEquals(AccountProblem.CLEAR_FAILED, sync.state.value.problem)
+        assertEquals(AccountState.SignedIn(reader), sync.state.value.account)
+        assertTrue(sync.state.value.signOutPending)
+        remotesFor.clear()
+        sync.syncNow()
+        runCurrent()
+        assertEquals(AccountProblem.CLEAR_FAILED, sync.state.value.problem)
+        assertNull(runner.connection)
+        assertTrue(remotesFor.isEmpty())
+        identity.clearFailure = null
+        sync.signOut()
+        runCurrent()
+        assertFalse(sync.state.value.signOutPending)
+        assertEquals(AccountState.SignedOut, sync.state.value.account)
     }
 
     @Test fun aRunnerHeldElsewhereIsLeftAlone() = runTest {
@@ -452,7 +525,10 @@ class AccountSyncTest {
             assertEquals(0L, count("sync_state"))
             throw IllegalStateException("process interrupted")
         }
-        assertTrue(runCatching { sync.signOut() }.isFailure)
+        // Only the injected interruption, never another failure after the marker was written.
+        val caught = runCatching { sync.signOut() }.exceptionOrNull()
+        assertTrue(caught is IllegalStateException)
+        assertEquals("process interrupted", caught?.message)
         remotesFor.clear()
         val restored = FakeIdentity(AccountState.SignedIn(reader))
         val (restart, _) = accountSync(restored)
@@ -510,6 +586,24 @@ class AccountSyncTest {
         runCurrent()
         assertFalse("signOut" in identity.calls)
         assertFalse(marker.exists())
+    }
+
+    @Test fun aQueuedReplayKeepsARestoredSessionFromStartingASignIn() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        marker.createNewFile()
+        sync.signOutAsync(replay = true)
+        assertNull(sync.beginSignIn())
+        assertFalse("startSignIn" in identity.calls)
+        assertTrue(marker.exists())
+        // The replay then finishes the sign-out it stands for.
+        runCurrent()
+        assertTrue("signOut" in identity.calls)
+        assertFalse(marker.exists())
+        assertEquals(AccountState.SignedOut, identity.current())
+        assertNull(runner.connection)
     }
 
     @Test fun signingOutSerializesStarts() = runTest {
