@@ -50,7 +50,5 @@ class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync
 
     fun takeLibrary(subject: String) = sync.takeLibrary(subject)
 
-    fun retryLogout() = sync.retryLogout()
-
     fun dismissProblem() = sync.dismissProblem()
 }

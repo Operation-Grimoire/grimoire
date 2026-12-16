@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">अपनी लाइब्रेरी को सभी डिवाइस पर सिंक करने के लिए साइन इन करें</string>
     <string name="settings_account_signed_in">%1$s के रूप में साइन इन है</string>
     <string name="account_intro_title">अपनी लाइब्रेरी सिंक करें</string>
-    <string name="account_intro_body">साइन इन करें ताकि आपकी लाइब्रेरी, श्रेणियाँ, रेटिंग और पढ़े गए अध्याय हर डिवाइस पर एक जैसे रहें। साइन आउट करने से इस डिवाइस से कभी कुछ नहीं हटता।</string>
+    <string name="account_intro_body">साइन इन करें ताकि आपकी लाइब्रेरी, श्रेणियाँ, रेटिंग और पढ़े गए अध्याय हर डिवाइस पर एक जैसे रहें।</string>
     <string name="account_sign_in">साइन इन करें</string>
     <string name="account_signing_in">ब्राउज़र की प्रतीक्षा हो रही है…</string>
     <string name="account_sign_in_browser_hint">साइन इन आपके ब्राउज़र में खुलता है। Grimoire आपका पासवर्ड कभी नहीं देखता।</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">श्रेणियाँ</string>
     <string name="sync_quota_sources">स्रोत</string>
     <string name="sync_quota_devices">डिवाइस</string>
-    <string name="account_problem_sync_not_stopped">इस डिवाइस पर सिंक ठीक से बंद नहीं हो सका। प्रतीक्षा में पड़े बदलाव कभी किसी दूसरे खाते को नहीं भेजे जाते।</string>
+    <string name="account_problem_sync_not_stopped">सिंक नहीं रोका जा सका। फिर से साइन आउट करें।</string>
     <string name="account_problem_restore">सहेजा गया साइन इन पढ़ा नहीं जा सका।</string>
     <string name="account_problem_clear">सहेजा गया साइन इन हटाया नहीं जा सका।</string>
-    <string name="account_problem_logout_browser">ब्राउज़र से साइन आउट पूरा नहीं हुआ। हो सकता है कि आप वहाँ अब भी साइन इन हों।</string>
+    <string name="account_manage">खाता प्रबंधित करें</string>
+    <string name="account_problem_invalid_request">साइन इन का अनुरोध अमान्य है। फिर कोशिश करें।</string>
+    <string name="account_problem_invalid_grant">कोड अमान्य है या उसकी अवधि समाप्त हो गई है। फिर साइन इन करें।</string>
+    <string name="account_problem_access_denied">ऐक्सेस नहीं मिला।</string>
+    <string name="account_problem_rate_limited">बहुत बार कोशिश की गई। बाद में फिर कोशिश करें।</string>
+    <string name="account_problem_unavailable">साइन इन उपलब्ध नहीं है। बाद में फिर कोशिश करें।</string>
+    <string name="account_problem_network">कनेक्शन जाँचें और फिर कोशिश करें।</string>
 </resources>

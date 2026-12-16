@@ -1,7 +1,8 @@
 package io.grimoire.app.di
 
 import android.content.Context
-import com.operationleyline.cardea.CardeaClient
+import io.grimoire.app.auth.account.PortalApi
+import java.time.Clock
 import com.operationleyline.cardea.android.KeystoreAttemptStore
 import com.operationleyline.cardea.android.KeystoreSessionStore
 import dagger.BindsOptionalOf
@@ -73,21 +74,21 @@ object AccountModule {
         @SyncScope scope: CoroutineScope,
     ): SyncRunner = appSyncRunner(context, database, client, scope)
 
-    /** One client for the life of the app, as Cardea asks: it shares refreshes between callers. */
     @Provides
     @Singleton
-    fun provideCardeaClient(@ApplicationContext context: Context, config: AccountConfig): CardeaClient =
-        CardeaClient(
-            config.cardea(),
-            sessions = KeystoreSessionStore(context, "grimoire-account-session"),
-            // Survives Android ending the app while the person is in the browser.
-            attempts = KeystoreAttemptStore(context, "grimoire-account-attempt"),
+    fun provideAccountIdentity(
+        @ApplicationContext context: Context,
+        config: AccountConfig,
+        @SyncScope scope: CoroutineScope,
+    ): AccountIdentity {
+        val clock = Clock.systemUTC()
+        val prefix = "portal-${config.userPoolId}-${config.clientId}"
+        return CardeaAccountIdentity(
+            KeystoreSessionStore(context, "$prefix-session"),
+            KeystoreAttemptStore(context, "$prefix-attempt"),
+            scope, clock, PortalApi(config, clock),
         )
-
-    @Provides
-    @Singleton
-    fun provideAccountIdentity(client: CardeaClient, @SyncScope scope: CoroutineScope): AccountIdentity =
-        CardeaAccountIdentity(client, scope)
+    }
 
     @Provides
     @Singleton

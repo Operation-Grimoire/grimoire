@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Accedi per sincronizzare la tua libreria tra i dispositivi</string>
     <string name="settings_account_signed_in">Accesso effettuato come %1$s</string>
     <string name="account_intro_title">Sincronizza la tua libreria</string>
-    <string name="account_intro_body">Accedi per mantenere libreria, categorie, valutazioni e capitoli letti uguali su ogni dispositivo. Uscire non rimuove mai nulla da questo dispositivo.</string>
+    <string name="account_intro_body">Accedi per mantenere libreria, categorie, valutazioni e capitoli letti uguali su ogni dispositivo.</string>
     <string name="account_sign_in">Accedi</string>
     <string name="account_signing_in">In attesa del browser…</string>
     <string name="account_sign_in_browser_hint">L\'accesso si apre nel browser. Grimoire non vede mai la tua password.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Categorie</string>
     <string name="sync_quota_sources">Fonti</string>
     <string name="sync_quota_devices">Dispositivi</string>
-    <string name="account_problem_sync_not_stopped">Non è stato possibile disattivare correttamente la sincronizzazione su questo dispositivo. Le modifiche in attesa non vengono mai inviate a un altro account.</string>
+    <string name="account_problem_sync_not_stopped">Impossibile fermare la sincronizzazione. Prova di nuovo a uscire.</string>
     <string name="account_problem_restore">Impossibile leggere la sessione salvata.</string>
     <string name="account_problem_clear">Impossibile cancellare la sessione salvata.</string>
-    <string name="account_problem_logout_browser">Disconnessione dal browser non completata. La sessione potrebbe essere ancora attiva.</string>
+    <string name="account_manage">Gestisci account</string>
+    <string name="account_problem_invalid_request">Richiesta di accesso non valida. Riprova.</string>
+    <string name="account_problem_invalid_grant">Codice non valido o scaduto. Accedi di nuovo.</string>
+    <string name="account_problem_access_denied">Accesso negato.</string>
+    <string name="account_problem_rate_limited">Troppi tentativi. Riprova più tardi.</string>
+    <string name="account_problem_unavailable">Accesso non disponibile. Riprova più tardi.</string>
+    <string name="account_problem_network">Controlla la connessione e riprova.</string>
 </resources>

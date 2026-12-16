@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">ลงชื่อเข้าใช้เพื่อซิงค์คลังหนังสือของคุณข้ามอุปกรณ์</string>
     <string name="settings_account_signed_in">ลงชื่อเข้าใช้ในชื่อ %1$s</string>
     <string name="account_intro_title">ซิงค์คลังหนังสือของคุณ</string>
-    <string name="account_intro_body">ลงชื่อเข้าใช้เพื่อให้คลังหนังสือ หมวดหมู่ คะแนน และตอนที่อ่านแล้วตรงกันในทุกอุปกรณ์ การออกจากระบบจะไม่ลบสิ่งใดออกจากอุปกรณ์นี้</string>
+    <string name="account_intro_body">ลงชื่อเข้าใช้เพื่อให้คลังหนังสือ หมวดหมู่ คะแนน และตอนที่อ่านแล้วตรงกันในทุกอุปกรณ์</string>
     <string name="account_sign_in">ลงชื่อเข้าใช้</string>
     <string name="account_signing_in">กำลังรอเบราว์เซอร์…</string>
     <string name="account_sign_in_browser_hint">การลงชื่อเข้าใช้จะเปิดในเบราว์เซอร์ของคุณ Grimoire จะไม่เห็นรหัสผ่านของคุณ</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">หมวดหมู่</string>
     <string name="sync_quota_sources">แหล่งที่มา</string>
     <string name="sync_quota_devices">อุปกรณ์</string>
-    <string name="account_problem_sync_not_stopped">ปิดการซิงค์บนอุปกรณ์นี้ได้ไม่สมบูรณ์ การเปลี่ยนแปลงที่รออยู่จะไม่ถูกส่งไปยังบัญชีอื่น</string>
+    <string name="account_problem_sync_not_stopped">หยุดซิงค์ไม่ได้ โปรดลองออกจากระบบอีกครั้ง</string>
     <string name="account_problem_restore">อ่านข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่ได้</string>
     <string name="account_problem_clear">ลบข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่ได้</string>
-    <string name="account_problem_logout_browser">ออกจากระบบในเบราว์เซอร์ไม่สำเร็จ คุณอาจยังลงชื่อเข้าใช้อยู่ในเบราว์เซอร์</string>
+    <string name="account_manage">จัดการบัญชี</string>
+    <string name="account_problem_invalid_request">คำขอเข้าสู่ระบบไม่ถูกต้อง โปรดลองอีกครั้ง</string>
+    <string name="account_problem_invalid_grant">รหัสไม่ถูกต้องหรือหมดอายุ โปรดเข้าสู่ระบบอีกครั้ง</string>
+    <string name="account_problem_access_denied">ถูกปฏิเสธการเข้าถึง</string>
+    <string name="account_problem_rate_limited">ลองหลายครั้งเกินไป โปรดลองใหม่ภายหลัง</string>
+    <string name="account_problem_unavailable">เข้าสู่ระบบไม่ได้ในขณะนี้ โปรดลองใหม่ภายหลัง</string>
+    <string name="account_problem_network">ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
 </resources>

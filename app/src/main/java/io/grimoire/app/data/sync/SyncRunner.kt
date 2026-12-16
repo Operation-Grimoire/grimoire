@@ -233,6 +233,26 @@ class SyncRunner(
             sql.execute(LibrarySyncSchema.OWNER)
             val owner = sql.query("SELECT account FROM sync_owner") { it.text(0)!! }.firstOrNull()
             if (account == null && owner != null && owner != connection.account && !takeLibrary) throw LibraryOwnerException()
+            // Keep signed-out baselines outside the active tables. Older debug builds
+            // must see a clean first sync if installed over a signed-out build.
+            if (account == null) {
+                val returning = sql.query(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'saved_sync_state'",
+                ) { it.text(0) }.isNotEmpty()
+                if (returning) {
+                    if (owner == connection.account) {
+                        sql.execute(
+                            "INSERT INTO sync_state (id, account, deviceId, fullResync, generation) " +
+                                "SELECT 1, account, deviceId, 1, 1 FROM saved_sync_state WHERE account = ?",
+                            listOf(connection.account),
+                        )
+                        if (sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()) {
+                            BASELINES.forEach { sql.execute("INSERT INTO $it SELECT * FROM saved_$it") }
+                        }
+                    }
+                    SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
+                }
+            }
             // Category IDs and server records belong to the previous owner until a transfer is confirmed.
             if (owner != null && owner != connection.account) {
                 sql.execute("DELETE FROM sync_category_rows")
@@ -262,16 +282,21 @@ class SyncRunner(
      * stays as it is, with the name of the account it was synced for. The next [start]
      * is a first sync, and nothing queued before is ever sent.
      */
-    suspend fun leave() = control.withLock {
+    suspend fun leave(reset: Boolean = false) = control.withLock {
         stopSession()
         database.transaction { sql ->
             LibraryMirror(random).uninstall(sql)
-            // Preserve the last server values, never the queued changes. A fresh seed
-            // must not timestamp unchanged fields over newer changes on other devices.
-            SyncSchema.TABLES.filterNot { it in BASELINES }.forEach { sql.execute("DELETE FROM $it") }
-            // A fresh state starts at generation 1. Only records confirmed again
-            // survive its full pull, even when a tombstone has already expired.
-            BASELINES.forEach { sql.execute("UPDATE $it SET generation = 0 WHERE generation != 0") }
+            val active = sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()
+            // A repeated leave after process death must preserve the first snapshot.
+            if (active || reset) SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
+            if (active && !reset) {
+                sql.execute("CREATE TABLE saved_sync_state AS SELECT account, deviceId FROM sync_state")
+                BASELINES.forEach {
+                    sql.execute("CREATE TABLE saved_$it AS SELECT * FROM $it")
+                    sql.execute("UPDATE saved_$it SET generation = 0")
+                }
+            }
+            SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
         }
         anchors.save(null)
     }
@@ -379,6 +404,7 @@ class SyncRunner(
 
     companion object {
         private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states")
+        private val SAVED = BASELINES + "sync_state"
 
         /** How long a change settles before it is synced. */
         const val SETTLE = 5_000L

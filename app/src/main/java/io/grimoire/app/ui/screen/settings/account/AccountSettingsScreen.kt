@@ -1,6 +1,6 @@
 package io.grimoire.app.ui.screen.settings.account
 
-import android.text.format.DateUtils
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,10 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.auth.account.AccountConfig
 import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
@@ -62,8 +65,7 @@ import io.grimoire.ui.icon.WarningAmber
 import java.text.DateFormat
 
 /**
- * The Grimoire account: sign in through the system browser (a Custom Tab on the pool's
- * hosted pages), the account's sync status, "Sync now" and sign-out. Signing out keeps
+ * The Grimoire account: sign in through the system browser (a Custom Tab on the portal), the account's sync status, "Sync now" and sign-out. Signing out keeps
  * the library on this device.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +99,7 @@ fun AccountSettingsScreen(
                 .padding(vertical = 8.dp),
         ) {
             state.problem?.takeUnless { it == AccountProblem.CANCELLED }?.let { problem ->
-                ProblemCard(problem, onDismiss = viewModel::dismissProblem, retryLogout = viewModel::retryLogout)
+                ProblemCard(problem, onDismiss = viewModel::dismissProblem)
             }
             when (state.mode()) {
                 AccountScreenMode.LOADING -> Box(
@@ -200,6 +202,20 @@ private fun SignedInBody(
         supportingContent = account.email?.takeIf { account.displayName != null }?.let { { Text(it) } },
     )
 
+    val browser = LocalUriHandler.current
+    val context = LocalContext.current
+    TextButton(
+        onClick = {
+            try {
+                manageAccount(browser::openUri)
+            } catch (_: IllegalArgumentException) {
+                Toast.makeText(context, R.string.account_problem_no_browser, Toast.LENGTH_SHORT).show()
+            }
+        },
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) {
+        Text(stringResource(R.string.account_manage))
+    }
     SettingsSectionHeader(stringResource(R.string.account_section_sync))
     if (state.libraryChoice) {
         LibraryChoiceCard { onTakeLibrary(account.subject) }
@@ -213,7 +229,7 @@ private fun SignedInBody(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilledTonalButton(onClick = onSyncNow, enabled = !syncing && !state.libraryChoice) {
+        FilledTonalButton(onClick = onSyncNow, enabled = !syncing && !state.libraryChoice && state.problem != AccountProblem.SYNC_NOT_STOPPED) {
             Icon(AppIcons.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.account_sync_now))
@@ -235,7 +251,7 @@ private fun SignedInBody(
 @Composable
 private fun SyncStatusItem(line: SyncLine) {
     val time: (Long) -> String = { at ->
-        DateUtils.formatSameDayTime(at, System.currentTimeMillis(), DateFormat.MEDIUM, DateFormat.SHORT).toString()
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(java.util.Date(at))
     }
     val (icon, text) = when (line) {
         SyncLine.Off -> AppIcons.PauseCircle to stringResource(R.string.sync_status_off)
@@ -288,12 +304,17 @@ private fun LibraryChoiceCard(onTakeLibrary: () -> Unit) {
 }
 
 @Composable
-private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit, retryLogout: () -> Unit) {
+private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
     val text = when (problem) {
         AccountProblem.NO_BROWSER -> stringResource(R.string.account_problem_no_browser)
         AccountProblem.RESTORE_FAILED -> stringResource(R.string.account_problem_restore)
         AccountProblem.CLEAR_FAILED -> stringResource(R.string.account_problem_clear)
-        AccountProblem.LOGOUT_BROWSER_FAILED -> stringResource(R.string.account_problem_logout_browser)
+        AccountProblem.INVALID_REQUEST -> stringResource(R.string.account_problem_invalid_request)
+        AccountProblem.INVALID_GRANT -> stringResource(R.string.account_problem_invalid_grant)
+        AccountProblem.ACCESS_DENIED -> stringResource(R.string.account_problem_access_denied)
+        AccountProblem.RATE_LIMITED -> stringResource(R.string.account_problem_rate_limited)
+        AccountProblem.UNAVAILABLE -> stringResource(R.string.account_problem_unavailable)
+        AccountProblem.NETWORK -> stringResource(R.string.account_problem_network)
         AccountProblem.STORAGE -> stringResource(R.string.account_problem_storage)
         AccountProblem.SYNC_NOT_STARTED -> stringResource(R.string.account_problem_sync_not_started)
         AccountProblem.SYNC_NOT_STOPPED -> stringResource(R.string.account_problem_sync_not_stopped)
@@ -317,10 +338,9 @@ private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit, retryLog
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
-            if (problem == AccountProblem.LOGOUT_BROWSER_FAILED) {
-                TextButton(onClick = retryLogout) { Text(stringResource(R.string.action_retry)) }
+            if (problem != AccountProblem.SYNC_NOT_STOPPED) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_dismiss)) }
             }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_dismiss)) }
         }
     }
 }
@@ -341,3 +361,5 @@ internal fun AccountSettingsRow(state: AccountSyncState, icon: ImageVector, onCl
         modifier = Modifier.clickable(onClick = onClick),
     )
 }
+
+internal fun manageAccount(open: (String) -> Unit) = open(AccountConfig.PORTAL)

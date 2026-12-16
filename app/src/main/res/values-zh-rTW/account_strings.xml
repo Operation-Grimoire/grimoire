@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">登入以在裝置間同步書櫃</string>
     <string name="settings_account_signed_in">已登入為 %1$s</string>
     <string name="account_intro_title">同步你的書櫃</string>
-    <string name="account_intro_body">登入後，你的書櫃、分類、評分和已讀章節會在每台裝置上保持一致。登出不會刪除此裝置上的任何內容。</string>
+    <string name="account_intro_body">登入後，你的書櫃、分類、評分和已讀章節會在每台裝置上保持一致。</string>
     <string name="account_sign_in">登入</string>
     <string name="account_signing_in">正在等待瀏覽器…</string>
     <string name="account_sign_in_browser_hint">登入會在瀏覽器中開啟。Grimoire 絕不會看到你的密碼。</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">分類</string>
     <string name="sync_quota_sources">來源</string>
     <string name="sync_quota_devices">裝置</string>
-    <string name="account_problem_sync_not_stopped">無法在此裝置上正常關閉同步。待同步的變更絕不會傳送到其他帳號。</string>
+    <string name="account_problem_sync_not_stopped">無法停止同步，請再次嘗試登出。</string>
     <string name="account_problem_restore">無法讀取已儲存的登入資訊。</string>
     <string name="account_problem_clear">無法清除已儲存的登入資訊。</string>
-    <string name="account_problem_logout_browser">瀏覽器尚未完成登出，你可能仍處於登入狀態。</string>
+    <string name="account_manage">管理帳戶</string>
+    <string name="account_problem_invalid_request">登入要求無效，請再試一次。</string>
+    <string name="account_problem_invalid_grant">代碼無效或已過期，請重新登入。</string>
+    <string name="account_problem_access_denied">存取遭拒。</string>
+    <string name="account_problem_rate_limited">嘗試次數過多，請稍後再試。</string>
+    <string name="account_problem_unavailable">暫時無法登入，請稍後再試。</string>
+    <string name="account_problem_network">請檢查網路連線後再試。</string>
 </resources>

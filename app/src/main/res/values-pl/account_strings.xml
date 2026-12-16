@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Zaloguj się, aby synchronizować bibliotekę między urządzeniami</string>
     <string name="settings_account_signed_in">Zalogowano jako %1$s</string>
     <string name="account_intro_title">Synchronizuj bibliotekę</string>
-    <string name="account_intro_body">Zaloguj się, aby biblioteka, kategorie, oceny i przeczytane rozdziały były takie same na każdym urządzeniu. Wylogowanie nigdy nic nie usuwa z tego urządzenia.</string>
+    <string name="account_intro_body">Zaloguj się, aby biblioteka, kategorie, oceny i przeczytane rozdziały były takie same na każdym urządzeniu.</string>
     <string name="account_sign_in">Zaloguj się</string>
     <string name="account_signing_in">Czekam na przeglądarkę…</string>
     <string name="account_sign_in_browser_hint">Logowanie otwiera się w przeglądarce. Grimoire nigdy nie widzi Twojego hasła.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Kategorie</string>
     <string name="sync_quota_sources">Źródła</string>
     <string name="sync_quota_devices">Urządzenia</string>
-    <string name="account_problem_sync_not_stopped">Nie udało się poprawnie wyłączyć synchronizacji na tym urządzeniu. Oczekujące zmiany nigdy nie są wysyłane na inne konto.</string>
+    <string name="account_problem_sync_not_stopped">Nie udało się zatrzymać synchronizacji. Spróbuj ponownie się wylogować.</string>
     <string name="account_problem_restore">Nie udało się odczytać zapisanej sesji.</string>
     <string name="account_problem_clear">Nie udało się usunąć zapisanej sesji.</string>
-    <string name="account_problem_logout_browser">Wylogowanie w przeglądarce nie powiodło się. Sesja może nadal być aktywna.</string>
+    <string name="account_manage">Zarządzaj kontem</string>
+    <string name="account_problem_invalid_request">Nieprawidłowe żądanie logowania. Spróbuj ponownie.</string>
+    <string name="account_problem_invalid_grant">Kod nieprawidłowy lub wygasł. Zaloguj się ponownie.</string>
+    <string name="account_problem_access_denied">Odmowa dostępu.</string>
+    <string name="account_problem_rate_limited">Zbyt wiele prób. Spróbuj później.</string>
+    <string name="account_problem_unavailable">Logowanie niedostępne. Spróbuj później.</string>
+    <string name="account_problem_network">Sprawdź połączenie i spróbuj ponownie.</string>
 </resources>

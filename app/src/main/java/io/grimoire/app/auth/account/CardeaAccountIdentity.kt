@@ -1,91 +1,216 @@
 package io.grimoire.app.auth.account
 
-import com.operationleyline.cardea.CardeaClient
-import com.operationleyline.cardea.CardeaErrorCode
-import com.operationleyline.cardea.CardeaException
 import com.operationleyline.cardea.android.BrowserResult
-import com.operationleyline.cardea.android.completeSignIn
-import com.operationleyline.cardea.session.Session
-import com.operationleyline.cardea.session.SessionEvent
-import com.operationleyline.cardea.session.SessionState
+import com.operationleyline.cardea.session.SessionStore
+import com.operationleyline.cardea.signin.AttemptStore
+import java.io.IOException
+import java.net.URI
+import java.net.URLDecoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.time.Clock
+import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/**
- * [AccountIdentity] on Cardea: sign-in on the pool's hosted pages in a Custom Tab,
- * the session in the Android Keystore (`KeystoreSessionStore`). Nothing here logs:
- * Cardea's exceptions and `toString`s carry no token, code or address, and neither
- * do this class's.
- */
-class CardeaAccountIdentity(private val client: CardeaClient, scope: CoroutineScope) : AccountIdentity {
-    // Keep the subject check and token read atomic with respect to session changes.
-    private val sessionLock = Mutex()
+@Serializable
+private class Attempt(val state: String, val verifier: String, val redirectUri: String, val started: Long)
 
-    override val state: StateFlow<AccountState> =
-        client.state.map(::stateOf).stateIn(scope, SharingStarted.Eagerly, stateOf(client.state.value))
+@Serializable
+private class Credentials(
+    val sub: String,
+    val email: String,
+    val name: String?,
+    val refreshToken: String,
+    val idToken: String,
+    val expires: Long,
+) {
+    fun account() = AccountInfo(sub, email, name)
+}
 
-    override fun current(): AccountState = stateOf(client.state.value)
+internal const val SIGN_IN_TIMEOUT_MS = 600_000L
 
-    override fun addListener(listener: (AccountEvent) -> Unit): AutoCloseable =
-        client.addListener { event -> listener(eventOf(event)) }
+/** One owner of Cardea's encrypted stores. Serialize consumption, refresh and account changes. */
+internal class CardeaAccountIdentity(
+    private val sessions: SessionStore,
+    private val attempts: AttemptStore,
+    private val scope: CoroutineScope,
+    private val clock: Clock,
+    private val api: PortalApi,
+) : AccountIdentity {
+    private val lock = Mutex()
+    private val random = SecureRandom()
+    private val encoder = Base64.getUrlEncoder().withoutPadding()
+    private val listeners = CopyOnWriteArrayList<(AccountEvent) -> Unit>()
+    private val mutable = MutableStateFlow<AccountState>(AccountState.Loading)
+    override val state = mutable.asStateFlow()
+    private var saved: Credentials? = null
+    private var timeout: Job? = null
 
-    override suspend fun restore(): AccountState = sessionLock.withLock { stateOf(accountCall { client.restore() }) }
+    override fun current() = state.value
 
-    override suspend fun idToken(subject: String): String? = try {
-        sessionLock.withLock {
-            if ((current() as? AccountState.SignedIn)?.account?.subject == subject) client.idToken() else null
-        }
-    } catch (failure: CardeaException) {
-        // A refused refresh token is no failure here: Cardea ends the session (Expired) and answers null.
-        if (failure.errorCode == CardeaErrorCode.RefreshFailed) throw AccountRefreshException()
-        throw failure
+    override fun addListener(listener: (AccountEvent) -> Unit): AutoCloseable {
+        listeners += listener
+        return AutoCloseable { listeners -= listener }
     }
 
-    override suspend fun startSignIn(): String = accountCall { client.startSignIn().url }
-
-    override suspend fun completeSignIn(result: BrowserResult) {
-        sessionLock.withLock { accountCall { client.completeSignIn(result) } }
+    private suspend fun <T> storage(block: suspend () -> T): T = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        throw AccountException(AccountProblem.STORAGE)
     }
 
-    override suspend fun signOut(): String? = sessionLock.withLock { accountCall { client.signOut() } }
-
-    companion object {
-        internal fun stateOf(state: SessionState): AccountState = when (state) {
-            SessionState.Loading -> AccountState.Loading
-            SessionState.SignedOut -> AccountState.SignedOut
-            SessionState.Expired -> AccountState.Expired
-            is SessionState.SignedIn -> AccountState.SignedIn(infoOf(state.session))
+    override suspend fun restore(): AccountState = lock.withLock {
+        if (current() == AccountState.Loading) {
+            pending()?.let(::scheduleTimeout)
+            saved = storage { sessions.load()?.let { Json.decodeFromString<Credentials>(it) } }
+            mutable.value = saved?.let { AccountState.SignedIn(it.account()) } ?: AccountState.SignedOut
         }
+        current()
+    }
 
-        internal fun eventOf(event: SessionEvent): AccountEvent = when (event) {
-            is SessionEvent.SignedIn -> AccountEvent.SignedIn(infoOf(event.session))
-            is SessionEvent.AccountChanged -> AccountEvent.AccountChanged(infoOf(event.session), infoOf(event.previous))
-            is SessionEvent.SignedOut -> AccountEvent.SignedOut(infoOf(event.previous))
-            is SessionEvent.Expired -> AccountEvent.Expired(infoOf(event.previous))
+    private suspend fun pending(): Attempt? = storage {
+        val attempt = attempts.load()?.let { Json.decodeFromString<Attempt>(it) } ?: return@storage null
+        if (attempt.redirectUri == AccountConfig.REDIRECT_URI && clock.millis() - attempt.started in 0 until SIGN_IN_TIMEOUT_MS) {
+            attempt
+        } else {
+            attempts.clear()
+            null
         }
+    }
 
-        internal fun infoOf(session: Session) = AccountInfo(
-            subject = session.subject,
-            email = session.email?.takeIf { it.isNotBlank() },
-            displayName = (session.claims["name"] as? String)?.takeIf { it.isNotBlank() },
-        )
-
-        internal fun problemOf(code: CardeaErrorCode): AccountProblem = when (code) {
-            CardeaErrorCode.SignInCancelled -> AccountProblem.CANCELLED
-            CardeaErrorCode.BrowserUnavailable -> AccountProblem.NO_BROWSER
-            CardeaErrorCode.StorageUnavailable -> AccountProblem.STORAGE
-            else -> AccountProblem.SIGN_IN_FAILED
+    private fun scheduleTimeout(attempt: Attempt) {
+        timeout?.cancel()
+        timeout = scope.launch {
+            delay(SIGN_IN_TIMEOUT_MS - (clock.millis() - attempt.started))
+            lock.withLock {
+                // The timestamp check still rejects a stale attempt if deletion fails.
+                try {
+                    storage { attempts.clear() }
+                } catch (_: AccountException) {
+                    // Retry cleanup on the next restore or callback.
+                }
+            }
         }
+    }
 
-        private inline fun <T> accountCall(block: () -> T): T = try {
-            block()
-        } catch (failure: CardeaException) {
-            throw AccountException(problemOf(failure.errorCode))
+    private fun randomValue() = encoder.encodeToString(ByteArray(32).also(random::nextBytes))
+
+    override suspend fun startSignIn(): String = lock.withLock {
+        val attempt = Attempt(randomValue(), randomValue(), AccountConfig.REDIRECT_URI, clock.millis())
+        val digest = MessageDigest.getInstance("SHA-256").digest(attempt.verifier.toByteArray(Charsets.US_ASCII))
+        storage { attempts.save(Json.encodeToString(attempt)) }
+        scheduleTimeout(attempt)
+        "${AccountConfig.PORTAL}/connect".toHttpUrl().newBuilder()
+            .addQueryParameter("platform", "android")
+            .addQueryParameter("redirect_uri", attempt.redirectUri)
+            .addQueryParameter("state", attempt.state)
+            .addQueryParameter("code_challenge", encoder.encodeToString(digest))
+            .addQueryParameter("code_challenge_method", "S256").build().toString()
+    }
+
+    private suspend fun clearAttempt() {
+        timeout?.cancel()
+        storage { attempts.clear() }
+    }
+
+    override suspend fun completeSignIn(result: BrowserResult) = lock.withLock {
+        if (result !is BrowserResult.Redirect) {
+            clearAttempt()
+            throw AccountException(if (result == BrowserResult.NoBrowser) AccountProblem.NO_BROWSER else AccountProblem.CANCELLED)
+        }
+        val attempt = pending() ?: return@withLock
+        try {
+            val redirect = result.redirect
+            if (redirect.substringBefore('?') != attempt.redirectUri || '#' in redirect) return@withLock
+            fun decode(value: String) = URLDecoder.decode(value, "UTF-8")
+            val params = URI(redirect).rawQuery?.split('&')?.groupBy(
+                { decode(it.substringBefore('=')) }, { decode(it.substringAfter('=', "")) },
+            ) ?: return@withLock
+            if (params["state"] != listOf(attempt.state)) return@withLock
+            clearAttempt()
+            require("error" !in params)
+            val code = params.getValue("code").single()
+            require(code.isNotBlank())
+            val answer = api.exchange(code, attempt.verifier)
+            val expires = api.verify(answer.idToken, answer.sub)
+            val previous = saved?.account()
+            val next = Credentials(answer.sub, answer.email, answer.name, answer.refreshToken, answer.idToken, expires)
+            save(next)
+            val event = when {
+                previous == null -> AccountEvent.SignedIn(next.account())
+                previous.subject != next.sub -> AccountEvent.AccountChanged(next.account(), previous)
+                else -> return@withLock
+            }
+            listeners.forEach { it(event) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: AccountException) {
+            throw failure
+        } catch (_: IOException) {
+            throw AccountException(AccountProblem.NETWORK)
+        } catch (_: Exception) {
+            throw AccountException(AccountProblem.SIGN_IN_FAILED)
+        }
+    }
+
+    private suspend fun save(next: Credentials) {
+        storage { sessions.save(Json.encodeToString(next)) }
+        saved = next
+        mutable.value = AccountState.SignedIn(next.account())
+    }
+
+    override suspend fun idToken(subject: String): String? = lock.withLock {
+        val old = saved?.takeIf { it.sub == subject } ?: return@withLock null
+        if (old.expires - clock.millis() > 60_000) return@withLock old.idToken
+        try {
+            val token = api.refresh(old.refreshToken)
+            if (token == null) {
+                storage { sessions.clear() }
+                saved = null
+                mutable.value = AccountState.Expired
+                listeners.forEach { it(AccountEvent.Expired(old.account())) }
+            } else {
+                save(Credentials(subject, old.email, old.name, old.refreshToken, token, api.verify(token, subject)))
+            }
+            token
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            throw AccountRefreshException()
+        }
+    }
+
+    override suspend fun signOut() = lock.withLock {
+        val previous = saved
+        try {
+            clearAttempt()
+        } finally {
+            storage { sessions.clear() }
+            saved = null
+            mutable.value = AccountState.SignedOut
+            if (previous != null) {
+                listeners.forEach { it(AccountEvent.SignedOut(previous.account())) }
+                try {
+                    api.revoke(previous.refreshToken)
+                } catch (_: Exception) {
+                    // Local sign-out is complete even when the pool is unreachable.
+                }
+            }
         }
     }
 }

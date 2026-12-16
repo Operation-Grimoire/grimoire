@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Entre para sincronizar sua biblioteca entre dispositivos</string>
     <string name="settings_account_signed_in">Conectado como %1$s</string>
     <string name="account_intro_title">Sincronize sua biblioteca</string>
-    <string name="account_intro_body">Entre para manter sua biblioteca, categorias, avaliações e capítulos lidos iguais em todos os dispositivos. Sair nunca remove nada deste dispositivo.</string>
+    <string name="account_intro_body">Entre para manter sua biblioteca, categorias, avaliações e capítulos lidos iguais em todos os dispositivos.</string>
     <string name="account_sign_in">Entrar</string>
     <string name="account_signing_in">Aguardando o navegador…</string>
     <string name="account_sign_in_browser_hint">O login abre no seu navegador. O Grimoire nunca vê sua senha.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Categorias</string>
     <string name="sync_quota_sources">Fontes</string>
     <string name="sync_quota_devices">Dispositivos</string>
-    <string name="account_problem_sync_not_stopped">Não foi possível desativar a sincronização corretamente neste dispositivo. Alterações pendentes nunca são enviadas para outra conta.</string>
+    <string name="account_problem_sync_not_stopped">Não foi possível parar a sincronização. Tente sair novamente.</string>
     <string name="account_problem_restore">Não foi possível ler a sessão salva.</string>
     <string name="account_problem_clear">Não foi possível apagar a sessão salva.</string>
-    <string name="account_problem_logout_browser">A saída no navegador não foi concluída. A sessão ainda pode estar ativa.</string>
+    <string name="account_manage">Gerenciar conta</string>
+    <string name="account_problem_invalid_request">Solicitação de login inválida. Tente novamente.</string>
+    <string name="account_problem_invalid_grant">Código inválido ou expirado. Entre novamente.</string>
+    <string name="account_problem_access_denied">Acesso negado.</string>
+    <string name="account_problem_rate_limited">Muitas tentativas. Tente mais tarde.</string>
+    <string name="account_problem_unavailable">Login indisponível. Tente mais tarde.</string>
+    <string name="account_problem_network">Verifique sua conexão e tente novamente.</string>
 </resources>

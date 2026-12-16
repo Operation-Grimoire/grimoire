@@ -52,7 +52,7 @@ enum class AccountProblem {
     STORAGE,
     RESTORE_FAILED,
     CLEAR_FAILED,
-    LOGOUT_BROWSER_FAILED,
+    INVALID_REQUEST, INVALID_GRANT, ACCESS_DENIED, RATE_LIMITED, UNAVAILABLE, NETWORK,
 
     /** Signed in, but sync could not be turned on. */
     SYNC_NOT_STARTED,
@@ -105,9 +105,7 @@ interface AccountIdentity {
     suspend fun completeSignIn(result: BrowserResult)
 
     /**
-     * Ends the session on this device and returns the hosted sign-out address to open,
-     * so the browser does not sign the person straight back in; null when there is
-     * none. The session is gone also when this throws [AccountException].
+     * Clears credentials locally and attempts to revoke this device’s refresh token.
      */
-    suspend fun signOut(): String?
+    suspend fun signOut()
 }

@@ -78,13 +78,9 @@ fun resolveSecret(name: String): String =
         ?: ""
 val aptabaseAppKey: String = resolveSecret("APTABASE_APP_KEY")
 
-// Grimoire account and sync service. Defaults are production (grimoire-cloud's
-// deployed stack); a local or staging build overrides any of them with a Gradle
-// property, an environment variable or local.properties of the same name. The
-// redirect addresses are fixed: the manifest declares their scheme.
+// Account and sync defaults. The portal callback is fixed in the manifest.
 fun accountSetting(name: String, default: String): String = resolveSecret(name).ifBlank { default }
 val grimoireApiUrl = accountSetting("GRIMOIRE_API_URL", "https://api.grimoireapp.org")
-val grimoireAuthDomain = accountSetting("GRIMOIRE_AUTH_DOMAIN", "https://auth.grimoireapp.org")
 val grimoireUserPoolId = accountSetting("GRIMOIRE_USER_POOL_ID", "us-east-1_QQIsYi1qe")
 val grimoireAuthClientId = accountSetting("GRIMOIRE_AUTH_CLIENT_ID", "4c2vs4u56v4rim00egbce68j5d")
 
@@ -108,7 +104,6 @@ android {
         buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$githubOAuthClientId\"")
         buildConfigField("String", "APTABASE_APP_KEY", "\"$aptabaseAppKey\"")
         buildConfigField("String", "GRIMOIRE_API_URL", "\"$grimoireApiUrl\"")
-        buildConfigField("String", "GRIMOIRE_AUTH_DOMAIN", "\"$grimoireAuthDomain\"")
         buildConfigField("String", "GRIMOIRE_USER_POOL_ID", "\"$grimoireUserPoolId\"")
         buildConfigField("String", "GRIMOIRE_AUTH_CLIENT_ID", "\"$grimoireAuthClientId\"")
 
@@ -180,6 +175,7 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     // Account sign-in in the system browser (Custom Tabs), sessions in the Keystore.
     implementation(libs.cardea.kotlin.core)
+    implementation("com.nimbusds:nimbus-jose-jwt:10.10")
     implementation(libs.cardea.kotlin.android)
     testImplementation(libs.junit)
     // Virtual time for the sync runner's schedule.

@@ -434,8 +434,9 @@ not. A refused token is refreshed once for each request (`HttpSyncRemote.withRef
 device state in one transaction, then forgets the anchor. The library retains its
 owner (`sync_owner`), category IDs and the last server values for novels, categories
 and chapters. A returning account compares local values against these records so
-unchanged fields do not overwrite newer remote edits. The retained records have
-generation zero. The next full pull starts at generation one and removes any
+unchanged fields do not overwrite newer remote edits. The signed-out snapshot holds generation-zero records and the account’s device
+ID in separate tables so older debug builds see empty active tables. Returning to
+the same account reuses its registration with a fresh cursor. The next full pull starts at generation one and removes any
 records the service no longer returns. A confirmed transfer clears the IDs and
 server records first. The old queue is gone, but local values still in the
 library can be sent as fresh edits when sync resumes.
@@ -454,33 +455,34 @@ and the debug build's commands both drive it.
 
 ### Sign-in
 
-A person signs in on the service's Cognito hosted pages in the system browser, with the
-authorization code grant and PKCE, through
-[`cardea-kotlin-android`](https://github.com/Operation-Leyline/cardea/tree/main/kotlin)
-`0.1.0` (GitHub Packages, `Operation-Leyline/cardea`). The app has no password form.
+Settings → Account & sync opens `https://cloud.grimoireapp.org/connect` in a
+Custom Tab. Manage account opens `https://cloud.grimoireapp.org` without passing
+credentials. The app has no password form.
 
-| Setting | Value | BuildConfig / override |
+| Setting | Production value | Build override |
 | --- | --- | --- |
-| Sync service | `https://api.grimoireapp.org` | `GRIMOIRE_API_URL` |
-| Hosted sign-in domain | `https://auth.grimoireapp.org` | `GRIMOIRE_AUTH_DOMAIN` |
+| Sync and exchange service | `https://api.grimoireapp.org` | `GRIMOIRE_API_URL` |
 | User pool | `us-east-1_QQIsYi1qe` | `GRIMOIRE_USER_POOL_ID` |
-| App client (native, no secret) | `4c2vs4u56v4rim00egbce68j5d` | `GRIMOIRE_AUTH_CLIENT_ID` |
-| Scopes | `openid email profile` | fixed |
-| Callback | `org.grimoireapp.app://auth/callback` | fixed: the manifest declares the scheme |
-| Sign-out return | `org.grimoireapp.app://auth/signed-out` | fixed |
+| Native client | `4c2vs4u56v4rim00egbce68j5d` | `GRIMOIRE_AUTH_CLIENT_ID` |
+| Callback | `org.grimoireapp.app://auth/callback` | fixed |
 
-A local or staging build overrides a value with a Gradle property, an environment
-variable or `local.properties` of the same name. The callback addresses stay: they are
-registered on every app client, and `CardeaRedirectActivity` receives both
-(`org.grimoireapp.app://auth`). Cardea passes on only the address the open tab awaits,
-with the pending sign-in's `state`, so another app cannot finish a sign-in.
+The app generates independent 32-byte random values for state and the PKCE
+verifier. It sends `platform=android`, `redirect_uri`, `state`, `code_challenge`
+and `code_challenge_method=S256` to the portal. Cardea 0.1.0 provides the browser
+contract and Keystore-backed attempt and session stores. The pending attempt
+survives process death and expires after ten minutes. Cancellation clears it.
 
-| Part | Role |
-| --- | --- |
-| `CardeaAccountIdentity` | The one `CardeaClient`, with the session in `KeystoreSessionStore` and the pending sign-in in `KeystoreAttemptStore` (Android Keystore, no-backup directory). Maps Cardea's states, events and failures to the app's `AccountState`, `AccountEvent` and `AccountProblem`. |
-| `AccountSessions` | The `SyncSessionProvider`: the signed-in account (`sub`, email, name) at the service, with Cardea's ID token. Cardea refreshes a token only near its expiry and cannot force one, so a forced refresh after a refusal returns null when Cardea's token is the one refused: the sync halts as signed out rather than send it again. A refresh that failed for now (`RefreshFailed`) is an `IOException`, which the service client reads as `UNAVAILABLE`, so the runner backs off. |
-| `AccountSync` | Turns the runner on and off as the account changes, one change at a time and in the order of Cardea's events. Its decisions read who is signed in from Cardea itself (`AccountIdentity.current`), never the screen's collected copy, which can trail an event. A change that fails is shown (`SYNC_NOT_STARTED`) and the ones after it still run. |
-| `AccountSettingsScreen` | Settings > Account & sync: sign-in in a Custom Tab, the account, the sync status, "Sync now" and sign-out. |
+The callback must match the exact URI and contain one matching state and one
+code. The app consumes the attempt before posting `code`, `codeVerifier` and
+`redirectUri` as JSON to `/auth/exchange` without an Authorization header.
+A failed exchange requires a new sign-in. Nimbus verifies the RS256 signature
+using the pool’s JWKS, issuer, native client audience, expiry, ID token use and
+matching subject before the app stores a session. It discards the access token.
+
+`AccountSessions` supplies the ID token to sync. Near expiry the app calls
+Cognito `InitiateAuth` with `REFRESH_TOKEN_AUTH` and verifies the new ID token
+against the same subject. A temporary failure backs off. A refused refresh
+token expires the session. Sync never resends an identical refused ID token.
 
 | Account event | Runner |
 | --- | --- |
@@ -490,15 +492,12 @@ with the pending sign-in's `state`, so another app cannot finish a sign-in.
 | Expired (the refresh token stopped working) | `stop`: the queue stays for when the same account signs in again |
 
 Before leaving, the app creates an empty marker in its no-backup directory.
-Startup repeats an interrupted sign-out before sync can start. Cardea regenerates
-the hosted logout URL even if the session was already cleared. The marker stays
-until the browser returns successfully, the person dismisses the browser failure,
-or they explicitly start a new sign-in.
-
+Startup repeats an interrupted sign-out before sync can start.
 If `leave` fails, the session stays signed in so sign-out can be retried.
-Otherwise sign-out ends the session. The next resumed activity opens the pool's
-`/logout` page in a Custom Tab so the browser does not sign the person straight back
-in. A failed browser logout can be retried from Account settings.
+Otherwise the app clears the local credentials even offline and attempts
+Cognito `RevokeToken` for this device’s refresh token. Browser sessions and
+other devices stay signed in.
+
 A `start` that finds the store of another account (one that expired, before
 someone else signed in) leaves it first, so its queue is never sent for the new
 account. A `start` that finds the library was another account's
@@ -519,8 +518,7 @@ the answer, and `MainActivity` finishes the sign-in with it. Nothing logs an
 authorization address, a redirect or a token.
 
 `AccountSyncTest` runs the account's events against a real runner and store;
-`CardeaAccountIdentityTest` runs a real `CardeaClient` with the production settings and
-a saved session; `AccountSessionsTest` covers the token rules with `HttpSyncRemote`.
+`CardeaAccountIdentityTest` uses signed test tokens and intercepted HTTP requests; `AccountSessionsTest` covers the token rules with `HttpSyncRemote`.
 
 ### Local sync from a debug build
 
@@ -562,7 +560,7 @@ Other commands, with the same `-n`:
 | `io.grimoire.app.debug.SYNC_NOW` | Syncs now, also after a refused token |
 | `io.grimoire.app.debug.SYNC_STATUS` | Prints the connection and the last result |
 | `io.grimoire.app.debug.SYNC_STOP` | Turns sync off; changes are still noted |
-| `io.grimoire.app.debug.SYNC_LEAVE` | Turns sync off and forgets it on this device |
+| `io.grimoire.app.debug.SYNC_LEAVE` | Turns sync off and discards the queue and saved baselines to seed a replacement service |
 
 `am broadcast` prints what came of a command as its result data. Each status goes to
 the log too: `adb logcat -s GrimoireSync`. The token is never logged. The debug

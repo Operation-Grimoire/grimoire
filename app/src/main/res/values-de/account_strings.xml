@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Melde dich an, um deine Bibliothek geräteübergreifend zu synchronisieren</string>
     <string name="settings_account_signed_in">Angemeldet als %1$s</string>
     <string name="account_intro_title">Bibliothek synchronisieren</string>
-    <string name="account_intro_body">Melde dich an, damit Bibliothek, Kategorien, Bewertungen und gelesene Kapitel auf jedem Gerät gleich sind. Beim Abmelden wird nichts von diesem Gerät entfernt.</string>
+    <string name="account_intro_body">Melde dich an, damit Bibliothek, Kategorien, Bewertungen und gelesene Kapitel auf jedem Gerät gleich sind.</string>
     <string name="account_sign_in">Anmelden</string>
     <string name="account_signing_in">Warte auf den Browser…</string>
     <string name="account_sign_in_browser_hint">Die Anmeldung öffnet sich in deinem Browser. Grimoire sieht dein Passwort nie.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Kategorien</string>
     <string name="sync_quota_sources">Quellen</string>
     <string name="sync_quota_devices">Geräte</string>
-    <string name="account_problem_sync_not_stopped">Die Synchronisierung konnte auf diesem Gerät nicht sauber ausgeschaltet werden. Wartende Änderungen werden nie an ein anderes Konto gesendet.</string>
+    <string name="account_problem_sync_not_stopped">Synchronisierung nicht beendet. Erneut abmelden.</string>
     <string name="account_problem_restore">Die gespeicherte Anmeldung konnte nicht gelesen werden.</string>
     <string name="account_problem_clear">Die gespeicherte Anmeldung konnte nicht gelöscht werden.</string>
-    <string name="account_problem_logout_browser">Die Abmeldung im Browser ist fehlgeschlagen. Du bist dort möglicherweise noch angemeldet.</string>
+    <string name="account_manage">Konto verwalten</string>
+    <string name="account_problem_invalid_request">Ungültige Anmeldeanfrage. Erneut versuchen.</string>
+    <string name="account_problem_invalid_grant">Code ungültig oder abgelaufen. Erneut anmelden.</string>
+    <string name="account_problem_access_denied">Zugriff verweigert.</string>
+    <string name="account_problem_rate_limited">Zu viele Versuche. Später erneut versuchen.</string>
+    <string name="account_problem_unavailable">Anmeldung derzeit nicht verfügbar.</string>
+    <string name="account_problem_network">Verbindung prüfen und erneut versuchen.</string>
 </resources>

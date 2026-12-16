@@ -37,10 +37,7 @@ class AccountReleaseIsolationTest {
         val filter = redirect.children("intent-filter").single()
         val categories = filter.children("category").map { it.getAttributeNS(android, "name") }
         assertTrue("android.intent.category.BROWSABLE" in categories)
-        // The scheme and host cover both registered addresses.
-        for (uri in listOf(AccountConfig.REDIRECT_URI, AccountConfig.LOGOUT_URI)) {
-            assertTrue(uri, uri.startsWith("org.grimoireapp.app://auth/"))
-        }
+        assertEquals("/callback", data.getAttributeNS(android, "path"))
     }
 
     @Test fun theMainManifestHasNoDebugSync() {

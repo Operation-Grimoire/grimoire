@@ -80,10 +80,7 @@
                 tools:node="remove" />
         </provider>
 
-        <!-- The way back from account sign-in and sign-out in the browser
-             (org.grimoireapp.app://auth/callback and …/auth/signed-out, registered on
-             the Grimoire app client). Cardea passes on only the address the open tab
-             awaits, with the pending sign-in's state; anything else is dropped. -->
+        <!-- Only the portal callback is registered. -->
         <activity
             android:name="com.operationleyline.cardea.android.CardeaRedirectActivity"
             android:exported="true"
@@ -96,7 +93,8 @@
 
                 <data
                     android:scheme="org.grimoireapp.app"
-                    android:host="auth" />
+                    android:host="auth"
+                    android:path="/callback" />
             </intent-filter>
         </activity>
 

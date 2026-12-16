@@ -21,8 +21,8 @@ class AccountSessions(private val identity: AccountIdentity, private val endpoin
 }
 
 /**
- * One account's session. Cardea refreshes a token only when it is about to expire,
- * and has no way to force one; so a forced refresh hands out the token only when it
+ * One account's session. The identity refreshes near expiry. After a refusal,
+ * a forced refresh hands out a token only when it
  * differs from the one this session gave last, which the service just refused. When
  * it is the same, null tells the service client that no fresh token exists, and the
  * sync halts as signed out instead of sending the refused token again.

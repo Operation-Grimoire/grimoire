@@ -12,6 +12,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountScreenStateTest {
+    @Test fun manageAccountOpensOnlyThePortalRoot() {
+        val opened = mutableListOf<String>()
+        manageAccount { opened.add(it) }
+        assertEquals(listOf("https://cloud.grimoireapp.org"), opened)
+    }
+
     private fun failed(failure: RemoteFailure?, next: Long? = null, quotaCode: String? = null) =
         SyncStatus.Failed(failure, "message", at = 1, next = next, quotaCode = quotaCode)
 
@@ -63,7 +69,6 @@ class AccountScreenStateTest {
     }
 
     @Test fun everyLimitTheServiceNamesHasAName() {
-        // The service's QuotaCode enum (grimoire-cloud model/api/shapes/errors.cru).
         for (code in listOf("novels", "chapter_states", "categories", "sources", "devices")) {
             assertTrue(code, quotaName(code) != null)
         }

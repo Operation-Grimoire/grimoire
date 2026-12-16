@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Đăng nhập để đồng bộ thư viện giữa các thiết bị</string>
     <string name="settings_account_signed_in">Đã đăng nhập với %1$s</string>
     <string name="account_intro_title">Đồng bộ thư viện của bạn</string>
-    <string name="account_intro_body">Đăng nhập để thư viện, danh mục, đánh giá và các chương đã đọc giống nhau trên mọi thiết bị. Đăng xuất không bao giờ xóa gì khỏi thiết bị này.</string>
+    <string name="account_intro_body">Đăng nhập để thư viện, danh mục, đánh giá và các chương đã đọc giống nhau trên mọi thiết bị.</string>
     <string name="account_sign_in">Đăng nhập</string>
     <string name="account_signing_in">Đang chờ trình duyệt…</string>
     <string name="account_sign_in_browser_hint">Trang đăng nhập mở trong trình duyệt. Grimoire không bao giờ thấy mật khẩu của bạn.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Danh mục</string>
     <string name="sync_quota_sources">Nguồn</string>
     <string name="sync_quota_devices">Thiết bị</string>
-    <string name="account_problem_sync_not_stopped">Không thể tắt đồng bộ đúng cách trên thiết bị này. Các thay đổi đang chờ không bao giờ được gửi sang tài khoản khác.</string>
+    <string name="account_problem_sync_not_stopped">Không thể dừng đồng bộ. Hãy thử đăng xuất lại.</string>
     <string name="account_problem_restore">Không đọc được phiên đăng nhập đã lưu.</string>
     <string name="account_problem_clear">Không xóa được phiên đăng nhập đã lưu.</string>
-    <string name="account_problem_logout_browser">Chưa đăng xuất xong trên trình duyệt. Có thể bạn vẫn đang đăng nhập ở đó.</string>
+    <string name="account_manage">Quản lý tài khoản</string>
+    <string name="account_problem_invalid_request">Yêu cầu đăng nhập không hợp lệ. Hãy thử lại.</string>
+    <string name="account_problem_invalid_grant">Mã không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.</string>
+    <string name="account_problem_access_denied">Truy cập bị từ chối.</string>
+    <string name="account_problem_rate_limited">Quá nhiều lần thử. Hãy thử lại sau.</string>
+    <string name="account_problem_unavailable">Chưa thể đăng nhập. Hãy thử lại sau.</string>
+    <string name="account_problem_network">Kiểm tra kết nối rồi thử lại.</string>
 </resources>

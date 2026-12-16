@@ -227,7 +227,7 @@ class ReaderIntegrationTest {
         }
     }
 
-    @Test fun hostedLogoutWaitsForResumeAndLaunchesOnce() = journey("hosted-logout") {
+    @Test fun signOutDoesNotLaunchBrowser() = journey("local-sign-out") {
         val sync = bindings.accountSync()
         val monitor = instrumentation.addMonitor(
             "com.operationleyline.cardea.android.CardeaBrowserActivity",
@@ -236,17 +236,12 @@ class ReaderIntegrationTest {
         try {
             activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
             activity!!.moveToState(Lifecycle.State.STARTED)
-            sync.requestLogout("https://auth.example/logout")
-            instrumentation.waitForIdleSync()
-            assertEquals(0, monitor.hits)
+            io { sync.signOut() }
             activity!!.moveToState(Lifecycle.State.RESUMED)
-            compose.waitUntil(10_000) {
-                monitor.hits == 1 && sync.state.value.problem == AccountProblem.LOGOUT_BROWSER_FAILED
-            }
             activity!!.recreate()
             instrumentation.waitForIdleSync()
-            assertEquals(1, monitor.hits)
-            assertNull(sync.hostedLogout.value)
+            assertEquals(0, monitor.hits)
+            assertNull(sync.state.value.problem)
         } finally {
             instrumentation.removeMonitor(monitor)
             sync.dismissProblem()

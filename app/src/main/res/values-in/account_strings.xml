@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Masuk untuk menyinkronkan pustaka di semua perangkat</string>
     <string name="settings_account_signed_in">Masuk sebagai %1$s</string>
     <string name="account_intro_title">Sinkronkan pustaka Anda</string>
-    <string name="account_intro_body">Masuk agar pustaka, kategori, rating, dan bab yang sudah dibaca sama di setiap perangkat. Keluar tidak pernah menghapus apa pun dari perangkat ini.</string>
+    <string name="account_intro_body">Masuk agar pustaka, kategori, rating, dan bab yang sudah dibaca sama di setiap perangkat.</string>
     <string name="account_sign_in">Masuk</string>
     <string name="account_signing_in">Menunggu browser…</string>
     <string name="account_sign_in_browser_hint">Proses masuk dibuka di browser Anda. Grimoire tidak pernah melihat kata sandi Anda.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Kategori</string>
     <string name="sync_quota_sources">Sumber</string>
     <string name="sync_quota_devices">Perangkat</string>
-    <string name="account_problem_sync_not_stopped">Sinkronisasi tidak dapat dimatikan dengan benar di perangkat ini. Perubahan yang tertunda tidak pernah dikirim ke akun lain.</string>
+    <string name="account_problem_sync_not_stopped">Sinkronisasi tidak dapat dihentikan. Coba keluar lagi.</string>
     <string name="account_problem_restore">Sesi tersimpan tidak dapat dibaca.</string>
     <string name="account_problem_clear">Sesi tersimpan tidak dapat dihapus.</string>
-    <string name="account_problem_logout_browser">Proses keluar di browser belum selesai. Anda mungkin masih masuk di sana.</string>
+    <string name="account_manage">Kelola akun</string>
+    <string name="account_problem_invalid_request">Permintaan masuk tidak valid. Coba lagi.</string>
+    <string name="account_problem_invalid_grant">Kode tidak valid atau kedaluwarsa. Masuk lagi.</string>
+    <string name="account_problem_access_denied">Akses ditolak.</string>
+    <string name="account_problem_rate_limited">Terlalu banyak percobaan. Coba lagi nanti.</string>
+    <string name="account_problem_unavailable">Layanan masuk tidak tersedia. Coba lagi nanti.</string>
+    <string name="account_problem_network">Periksa koneksi dan coba lagi.</string>
 </resources>

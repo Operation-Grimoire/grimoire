@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Inicia sesión para sincronizar tu biblioteca entre dispositivos</string>
     <string name="settings_account_signed_in">Sesión iniciada como %1$s</string>
     <string name="account_intro_title">Sincroniza tu biblioteca</string>
-    <string name="account_intro_body">Inicia sesión para que tu biblioteca, categorías, valoraciones y capítulos leídos sean iguales en todos tus dispositivos. Cerrar sesión nunca borra nada de este dispositivo.</string>
+    <string name="account_intro_body">Inicia sesión para que tu biblioteca, categorías, valoraciones y capítulos leídos sean iguales en todos tus dispositivos.</string>
     <string name="account_sign_in">Iniciar sesión</string>
     <string name="account_signing_in">Esperando al navegador…</string>
     <string name="account_sign_in_browser_hint">El inicio de sesión se abre en tu navegador. Grimoire nunca ve tu contraseña.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Categorías</string>
     <string name="sync_quota_sources">Fuentes</string>
     <string name="sync_quota_devices">Dispositivos</string>
-    <string name="account_problem_sync_not_stopped">No se pudo desactivar la sincronización correctamente en este dispositivo. Los cambios pendientes nunca se envían a otra cuenta.</string>
+    <string name="account_problem_sync_not_stopped">No se pudo detener la sincronización. Vuelve a cerrar sesión.</string>
     <string name="account_problem_restore">No se pudo leer la sesión guardada.</string>
     <string name="account_problem_clear">No se pudo borrar la sesión guardada.</string>
-    <string name="account_problem_logout_browser">No se completó el cierre de sesión en el navegador. La sesión podría seguir abierta.</string>
+    <string name="account_manage">Gestionar cuenta</string>
+    <string name="account_problem_invalid_request">Solicitud de inicio de sesión no válida. Inténtalo de nuevo.</string>
+    <string name="account_problem_invalid_grant">Código no válido o caducado. Vuelve a iniciar sesión.</string>
+    <string name="account_problem_access_denied">Acceso denegado.</string>
+    <string name="account_problem_rate_limited">Demasiados intentos. Inténtalo más tarde.</string>
+    <string name="account_problem_unavailable">Inicio de sesión no disponible. Inténtalo más tarde.</string>
+    <string name="account_problem_network">Comprueba tu conexión e inténtalo de nuevo.</string>
 </resources>

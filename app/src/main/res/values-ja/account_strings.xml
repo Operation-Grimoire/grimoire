@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">ログインしてライブラリをデバイス間で同期</string>
     <string name="settings_account_signed_in">%1$s としてログイン中</string>
     <string name="account_intro_title">ライブラリを同期</string>
-    <string name="account_intro_body">ログインすると、ライブラリ、カテゴリ、評価、既読の章をすべてのデバイスでそろえられます。ログアウトしても、このデバイスから何も削除されません。</string>
+    <string name="account_intro_body">ログインすると、ライブラリ、カテゴリ、評価、既読の章をすべてのデバイスでそろえられます。</string>
     <string name="account_sign_in">ログイン</string>
     <string name="account_signing_in">ブラウザを待っています…</string>
     <string name="account_sign_in_browser_hint">ログインはブラウザで開きます。Grimoire がパスワードを見ることはありません。</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">カテゴリ</string>
     <string name="sync_quota_sources">ソース</string>
     <string name="sync_quota_devices">デバイス</string>
-    <string name="account_problem_sync_not_stopped">このデバイスで同期を正しくオフにできませんでした。保留中の変更が別のアカウントに送信されることはありません。</string>
+    <string name="account_problem_sync_not_stopped">同期を停止できません。もう一度ログアウトしてください。</string>
     <string name="account_problem_restore">保存されたログイン情報を読み込めませんでした。</string>
     <string name="account_problem_clear">保存されたログイン情報を削除できませんでした。</string>
-    <string name="account_problem_logout_browser">ブラウザでのログアウトが完了していません。ログインしたままの可能性があります。</string>
+    <string name="account_manage">アカウントを管理</string>
+    <string name="account_problem_invalid_request">ログイン要求が無効です。もう一度お試しください。</string>
+    <string name="account_problem_invalid_grant">コードが無効か期限切れです。再度ログインしてください。</string>
+    <string name="account_problem_access_denied">アクセスが拒否されました。</string>
+    <string name="account_problem_rate_limited">試行回数が多すぎます。しばらくしてからお試しください。</string>
+    <string name="account_problem_unavailable">現在ログインできません。後でもう一度お試しください。</string>
+    <string name="account_problem_network">接続を確認してもう一度お試しください。</string>
 </resources>

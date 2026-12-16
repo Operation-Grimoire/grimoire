@@ -75,7 +75,7 @@ class DebugSync @Inject constructor(
                 "stopped"
             }
             DebugSyncCommand.Leave -> {
-                runner.leave()
+                runner.leave(reset = true)
                 saved.clear()
                 "left: sync is off and forgotten on this device"
             }

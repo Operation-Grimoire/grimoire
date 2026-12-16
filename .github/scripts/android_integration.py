@@ -15,7 +15,7 @@ TESTS = (
     "orphanSignInResultIsConsumedOnce",
     "runningActivityReceivesSignInRedirect",
     "signInCancellationReturnsWithoutAccountScreen",
-    "hostedLogoutWaitsForResumeAndLaunchesOnce",
+    "signOutDoesNotLaunchBrowser",
     "inputBackColdReopenAndRecreationRestoreOfflinePosition",
     "restoredEndDoesNotMarkReadUntilExplicitNextNavigation",
     "failedCheckpointSaveCanBeDismissedAndRetriedWithoutLosingInput",

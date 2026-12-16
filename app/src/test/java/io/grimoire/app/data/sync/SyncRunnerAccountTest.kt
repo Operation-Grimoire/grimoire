@@ -79,7 +79,8 @@ class SyncRunnerAccountTest {
             put(SyncRecord.Category("cat_b", "Expired tombstone", 2, false, 2, stamp), 4)
         }
         runner.leave()
-        assertEquals(2L, count("sync_categories"))
+        assertEquals(0L, count("sync_categories"))
+        assertEquals(2L, count("saved_sync_categories"))
         install.exec("DELETE FROM categories WHERE name = 'Local deletion'")
         remote.hold = kotlinx.coroutines.CompletableDeferred()
         runner.start(connection)

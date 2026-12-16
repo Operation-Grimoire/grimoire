@@ -113,7 +113,9 @@ class SyncRunnerServiceTest {
     @Test fun signingBackInPreservesRemoteCategoryRatingAndOverrideEdits() {
         val a = Device()
         val b = Device()
-        a.install.save(novel(1).copy(userRating = 5, overrideTitle = "Old"))
+        val novelId = a.install.save(novel(1).copy(userRating = 5, overrideTitle = "Old"))
+        val chapter = ChapterEntity(novelId = novelId, url = "/n/1/c/1", name = "1", chapterNumber = 1f, read = true)
+        a.install.save(chapter)
         val row = a.install.save(CategoryEntity(name = "Before", order = 1))
         fun start(device: Device) {
             runBlocking { device.runner.start(connection()) }
@@ -121,18 +123,42 @@ class SyncRunnerServiceTest {
         }
         start(a)
         val id = checkNotNull(a.install.categoryId(row))
+        val device = a.install.text("SELECT deviceId FROM sync_state")
         runBlocking { a.runner.leave() }
+        assertEquals(0L, a.install.long("SELECT COUNT(*) FROM sync_novels"))
+        assertEquals(0L, a.install.long("SELECT COUNT(*) FROM sync_chapter_states"))
         start(b)
+        b.install.save(chapter.copy(novelId = checkNotNull(b.install.long("SELECT id FROM novels")), read = false))
+        assertTrue(b.syncNow() is SyncStatus.Synced)
+        assertEquals(1L, b.install.long("SELECT read FROM chapters"))
+        b.change("UPDATE chapters SET read = 0")
         b.change("UPDATE novels SET userRating = 9, overrideTitle = 'New' WHERE url = '/n/1'")
         b.change("UPDATE categories SET name = 'After', isHidden = 1 WHERE name = 'Before'")
         assertTrue(b.syncNow() is SyncStatus.Synced)
+        a.requests.clear()
         start(a)
+        assertEquals(device, a.install.text("SELECT deviceId FROM sync_state"))
+        assertFalse(a.requests.any { "/n/1/c/1" in it.body.orEmpty() })
+        assertEquals(0L, a.install.long("SELECT read FROM chapters"))
         assertEquals(9L, a.install.long("SELECT userRating FROM novels WHERE url = '/n/1'"))
         assertEquals("New", a.install.text("SELECT overrideTitle FROM novels WHERE url = '/n/1'"))
         assertEquals(id, a.install.categoryId(row))
         assertEquals("After", a.install.text("SELECT name FROM categories WHERE id = ?", row))
         assertEquals(1L, a.install.long("SELECT isHidden FROM categories WHERE id = ?", row))
         assertEquals(1L, a.install.long("SELECT COUNT(*) FROM categories WHERE isDefault = 0"))
+    }
+
+    @Test fun debugResetSeedsAnEmptyReplacementService() {
+        val a = Device()
+        a.install.save(novel(1))
+        runBlocking { a.runner.start(connection()) }
+        assertTrue(a.synced(0) is SyncStatus.Synced)
+        runBlocking { a.runner.leave(reset = true) }
+        LocalSyncService.start().use { replacement ->
+            runBlocking { a.runner.start(connection(replacement, "owner")) }
+            assertEquals(1, (a.synced(0) as SyncStatus.Synced).report.pushed)
+            assertEquals(1L, a.install.long("SELECT favorite FROM novels"))
+        }
     }
 
     @Test fun twoRunnersConverge() {

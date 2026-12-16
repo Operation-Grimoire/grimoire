@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Sign in to sync your library across devices</string>
     <string name="settings_account_signed_in">Signed in as %1$s</string>
     <string name="account_intro_title">Sync your library</string>
-    <string name="account_intro_body">Sign in to keep your library, categories, ratings and read chapters the same on every device. Signing out never removes anything from this device.</string>
+    <string name="account_intro_body">Sign in to keep your library, categories, ratings and read chapters the same on every device.</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_signing_in">Waiting for the browser…</string>
     <string name="account_sign_in_browser_hint">Sign-in opens in your browser. Grimoire never sees your password.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Categories</string>
     <string name="sync_quota_sources">Sources</string>
     <string name="sync_quota_devices">Devices</string>
-    <string name="account_problem_sync_not_stopped">Sync could not be turned off cleanly on this device. Changes that were waiting are never sent to another account.</string>
+    <string name="account_problem_sync_not_stopped">Could not stop sync. Try signing out again.</string>
     <string name="account_problem_restore">Could not read the saved sign-in.</string>
     <string name="account_problem_clear">Could not clear the saved sign-in.</string>
-    <string name="account_problem_logout_browser">Browser sign-out did not finish. Your browser may still be signed in.</string>
+    <string name="account_manage">Manage account</string>
+    <string name="account_problem_invalid_request">Invalid sign-in request. Try again.</string>
+    <string name="account_problem_invalid_grant">Code invalid or expired. Start sign-in again.</string>
+    <string name="account_problem_access_denied">Access denied.</string>
+    <string name="account_problem_rate_limited">Too many attempts. Try again later.</string>
+    <string name="account_problem_unavailable">Sign-in unavailable. Try again later.</string>
+    <string name="account_problem_network">Check your connection and try again.</string>
 </resources>

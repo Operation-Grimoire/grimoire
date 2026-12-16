@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Kitaplığını cihazlar arasında eşitlemek için oturum aç</string>
     <string name="settings_account_signed_in">%1$s olarak oturum açıldı</string>
     <string name="account_intro_title">Kitaplığını eşitle</string>
-    <string name="account_intro_body">Kitaplığın, kategorilerin, puanların ve okunan bölümlerin her cihazda aynı kalması için oturum aç. Oturumu kapatmak bu cihazdan hiçbir şey silmez.</string>
+    <string name="account_intro_body">Kitaplığın, kategorilerin, puanların ve okunan bölümlerin her cihazda aynı kalması için oturum aç.</string>
     <string name="account_sign_in">Oturum aç</string>
     <string name="account_signing_in">Tarayıcı bekleniyor…</string>
     <string name="account_sign_in_browser_hint">Oturum açma tarayıcında açılır. Grimoire şifreni asla görmez.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Kategoriler</string>
     <string name="sync_quota_sources">Kaynaklar</string>
     <string name="sync_quota_devices">Cihazlar</string>
-    <string name="account_problem_sync_not_stopped">Eşitleme bu cihazda düzgün kapatılamadı. Bekleyen değişiklikler asla başka bir hesaba gönderilmez.</string>
+    <string name="account_problem_sync_not_stopped">Eşitleme durdurulamadı. Oturumu tekrar kapatmayı deneyin.</string>
     <string name="account_problem_restore">Kayıtlı oturum okunamadı.</string>
     <string name="account_problem_clear">Kayıtlı oturum silinemedi.</string>
-    <string name="account_problem_logout_browser">Tarayıcıda oturum kapatma tamamlanamadı. Oturum hâlâ açık olabilir.</string>
+    <string name="account_manage">Hesabı yönet</string>
+    <string name="account_problem_invalid_request">Geçersiz oturum açma isteği. Tekrar deneyin.</string>
+    <string name="account_problem_invalid_grant">Kod geçersiz veya süresi dolmuş. Tekrar oturum açın.</string>
+    <string name="account_problem_access_denied">Erişim reddedildi.</string>
+    <string name="account_problem_rate_limited">Çok fazla deneme. Daha sonra tekrar deneyin.</string>
+    <string name="account_problem_unavailable">Şu anda oturum açılamıyor. Daha sonra tekrar deneyin.</string>
+    <string name="account_problem_network">Bağlantınızı kontrol edip tekrar deneyin.</string>
 </resources>

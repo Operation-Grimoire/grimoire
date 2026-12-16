@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">Увійдіть, щоб синхронізувати бібліотеку між пристроями</string>
     <string name="settings_account_signed_in">Ви ввійшли як %1$s</string>
     <string name="account_intro_title">Синхронізуйте бібліотеку</string>
-    <string name="account_intro_body">Увійдіть, щоб бібліотека, категорії, оцінки та прочитані розділи були однаковими на кожному пристрої. Вихід ніколи нічого не видаляє з цього пристрою.</string>
+    <string name="account_intro_body">Увійдіть, щоб бібліотека, категорії, оцінки та прочитані розділи були однаковими на кожному пристрої.</string>
     <string name="account_sign_in">Увійти</string>
     <string name="account_signing_in">Очікування браузера…</string>
     <string name="account_sign_in_browser_hint">Вхід відкривається у браузері. Grimoire ніколи не бачить ваш пароль.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">Категорії</string>
     <string name="sync_quota_sources">Джерела</string>
     <string name="sync_quota_devices">Пристрої</string>
-    <string name="account_problem_sync_not_stopped">Не вдалося коректно вимкнути синхронізацію на цьому пристрої. Зміни, що очікують, ніколи не надсилаються до іншого облікового запису.</string>
+    <string name="account_problem_sync_not_stopped">Не вдалося зупинити синхронізацію. Спробуйте вийти ще раз.</string>
     <string name="account_problem_restore">Не вдалося прочитати збережені дані входу.</string>
     <string name="account_problem_clear">Не вдалося видалити збережені дані входу.</string>
-    <string name="account_problem_logout_browser">Вихід у браузері не завершено. Сеанс може залишатися активним.</string>
+    <string name="account_manage">Керувати обліковим записом</string>
+    <string name="account_problem_invalid_request">Хибний запит на вхід. Спробуйте знову.</string>
+    <string name="account_problem_invalid_grant">Код недійсний або застарілий. Увійдіть знову.</string>
+    <string name="account_problem_access_denied">Доступ заборонено.</string>
+    <string name="account_problem_rate_limited">Забагато спроб. Повторіть пізніше.</string>
+    <string name="account_problem_unavailable">Вхід недоступний. Повторіть пізніше.</string>
+    <string name="account_problem_network">Перевірте з’єднання та спробуйте знову.</string>
 </resources>

@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">登录以在设备间同步书库</string>
     <string name="settings_account_signed_in">已登录为 %1$s</string>
     <string name="account_intro_title">同步你的书库</string>
-    <string name="account_intro_body">登录后，你的书库、分类、评分和已读章节会在每台设备上保持一致。退出登录不会删除此设备上的任何内容。</string>
+    <string name="account_intro_body">登录后，你的书库、分类、评分和已读章节会在每台设备上保持一致。</string>
     <string name="account_sign_in">登录</string>
     <string name="account_signing_in">正在等待浏览器…</string>
     <string name="account_sign_in_browser_hint">登录将在浏览器中打开。Grimoire 永远不会看到你的密码。</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">分类</string>
     <string name="sync_quota_sources">来源</string>
     <string name="sync_quota_devices">设备</string>
-    <string name="account_problem_sync_not_stopped">无法在此设备上正常关闭同步。待同步的更改绝不会发送到其他账号。</string>
+    <string name="account_problem_sync_not_stopped">无法停止同步，请再次尝试退出登录。</string>
     <string name="account_problem_restore">无法读取已保存的登录信息。</string>
     <string name="account_problem_clear">无法清除已保存的登录信息。</string>
-    <string name="account_problem_logout_browser">浏览器未完成退出登录，你可能仍处于登录状态。</string>
+    <string name="account_manage">管理账户</string>
+    <string name="account_problem_invalid_request">登录请求无效，请重试。</string>
+    <string name="account_problem_invalid_grant">代码无效或已过期，请重新登录。</string>
+    <string name="account_problem_access_denied">访问被拒绝。</string>
+    <string name="account_problem_rate_limited">尝试次数过多，请稍后再试。</string>
+    <string name="account_problem_unavailable">暂时无法登录，请稍后再试。</string>
+    <string name="account_problem_network">请检查网络连接后重试。</string>
 </resources>

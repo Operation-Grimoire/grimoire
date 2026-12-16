@@ -5,7 +5,7 @@
     <string name="settings_account_subtitle">سجّل الدخول لمزامنة مكتبتك بين الأجهزة</string>
     <string name="settings_account_signed_in">تم تسجيل الدخول باسم %1$s</string>
     <string name="account_intro_title">زامن مكتبتك</string>
-    <string name="account_intro_body">سجّل الدخول لتبقى مكتبتك وفئاتك وتقييماتك والفصول المقروءة متطابقة على كل جهاز. تسجيل الخروج لا يحذف أي شيء من هذا الجهاز.</string>
+    <string name="account_intro_body">سجّل الدخول لتبقى مكتبتك وفئاتك وتقييماتك والفصول المقروءة متطابقة على كل جهاز.</string>
     <string name="account_sign_in">تسجيل الدخول</string>
     <string name="account_signing_in">في انتظار المتصفح…</string>
     <string name="account_sign_in_browser_hint">يُفتح تسجيل الدخول في متصفحك. لا يرى Grimoire كلمة مرورك أبدًا.</string>
@@ -45,8 +45,14 @@
     <string name="sync_quota_categories">الفئات</string>
     <string name="sync_quota_sources">المصادر</string>
     <string name="sync_quota_devices">الأجهزة</string>
-    <string name="account_problem_sync_not_stopped">تعذّر إيقاف المزامنة بشكل سليم على هذا الجهاز. لا تُرسل التغييرات المنتظرة أبدًا إلى حساب آخر.</string>
+    <string name="account_problem_sync_not_stopped">تعذر إيقاف المزامنة. حاول تسجيل الخروج مجددًا.</string>
     <string name="account_problem_restore">تعذّرت قراءة بيانات الدخول المحفوظة.</string>
     <string name="account_problem_clear">تعذّر مسح بيانات الدخول المحفوظة.</string>
-    <string name="account_problem_logout_browser">لم يكتمل تسجيل الخروج من المتصفح. قد تظل مسجّل الدخول فيه.</string>
+    <string name="account_manage">إدارة الحساب</string>
+    <string name="account_problem_invalid_request">طلب تسجيل الدخول غير صالح. حاول مجددًا.</string>
+    <string name="account_problem_invalid_grant">الرمز غير صالح أو منتهي الصلاحية. سجّل الدخول مجددًا.</string>
+    <string name="account_problem_access_denied">رُفض الوصول.</string>
+    <string name="account_problem_rate_limited">محاولات كثيرة جدًا. حاول لاحقًا.</string>
+    <string name="account_problem_unavailable">تسجيل الدخول غير متاح. حاول لاحقًا.</string>
+    <string name="account_problem_network">تحقق من اتصالك وحاول مجددًا.</string>
 </resources>

@@ -74,14 +74,6 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        val logout = registerForActivityResult(CardeaBrowserContract(), accountSync::finishLogout)
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                accountSync.hostedLogout.collect { url ->
-                    if (url != null && accountSync.claimLogout(url)) logout.launch(url)
-                }
-            }
-        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 downloadManager.restartPendingDownloads()

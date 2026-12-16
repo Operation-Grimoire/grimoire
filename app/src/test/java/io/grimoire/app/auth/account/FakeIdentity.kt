@@ -63,7 +63,7 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var 
     override suspend fun startSignIn(): String {
         calls += "startSignIn"
         signInFailure?.let { throw AccountException(it) }
-        return "https://auth.example/oauth2/authorize"
+        return "https://cloud.grimoireapp.org/connect"
     }
 
     override suspend fun completeSignIn(result: BrowserResult) {
@@ -78,14 +78,13 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var 
         }
     }
 
-    override suspend fun signOut(): String? {
+    override suspend fun signOut() {
         calls += "signOut"
         beforeSignOut?.invoke()
         val previous = (truth as? AccountState.SignedIn)?.account
         set(AccountState.SignedOut)
         if (previous != null) emit(AccountEvent.SignedOut(previous))
         signOutFailure?.let { throw AccountException(it) }
-        return "https://auth.example/logout"
     }
 
     /** A sign-in that finished, as Cardea reports it. */
