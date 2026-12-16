@@ -23,7 +23,7 @@ class SyncRecords(private val sql: SyncSql) {
     }
 
     /** Every stored record. */
-    fun all(): List<SyncRecord> = 
+    fun all(): List<SyncRecord> =
         novels("", emptyList()) + categories("", emptyList()) + chapterStates("", emptyList()) + resumes("", emptyList())
 
     /** The records stored under a generation older than [generation]. */
