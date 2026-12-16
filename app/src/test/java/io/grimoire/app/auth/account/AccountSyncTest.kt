@@ -336,7 +336,7 @@ class AccountSyncTest {
 
         assertNull(sync.signOut())
         runCurrent()
-        assertEquals(AccountProblem.STORAGE, sync.state.value.problem)
+        assertEquals(AccountProblem.CLEAR_FAILED, sync.state.value.problem)
         assertNull(runner.connection)
         assertEquals(0L, count("sync_outbox"))
         assertEquals(AccountState.SignedOut, sync.state.value.account)
@@ -349,7 +349,7 @@ class AccountSyncTest {
         val (sync, runner) = accountSync(identity)
         sync.start()
         runCurrent()
-        assertEquals(AccountProblem.STORAGE, sync.state.value.problem)
+        assertEquals(AccountProblem.RESTORE_FAILED, sync.state.value.problem)
         assertNull(runner.connection)
         assertEquals(emptyList<String>(), remotesFor)
     }
@@ -371,16 +371,21 @@ class AccountSyncTest {
         assertEquals("sub-a", runner.connection?.account)
     }
 
-    @Test fun aFailedLeaveReportsTheStopFailureAfterSignOut() = runTest {
+    @Test fun aFailedLeaveKeepsSignOutRetryable() = runTest {
         addNovel(1)
         val identity = FakeIdentity(AccountState.SignedIn(reader))
         val (sync, _) = accountSync(identity)
         sync.start()
         runCurrent()
         failTransaction = 1
-        assertEquals("https://auth.example/logout", sync.signOut())
+        assertNull(sync.signOut())
         runCurrent()
         assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
+        assertEquals(AccountState.SignedIn(reader), sync.state.value.account)
+        assertFalse("signOut" in identity.calls)
+        assertEquals("https://auth.example/logout", sync.signOut())
+        runCurrent()
+        assertEquals(0L, count("sync_outbox"))
         assertEquals(AccountState.SignedOut, sync.state.value.account)
     }
 
@@ -434,6 +439,14 @@ class AccountSyncTest {
         assertEquals(url, sync.hostedLogout.value)
         assertTrue(sync.claimLogout(url))
         assertFalse(sync.claimLogout(url))
+        sync.finishLogout(BrowserResult.NoBrowser)
+        runCurrent()
+        assertEquals(AccountProblem.LOGOUT_BROWSER_FAILED, sync.state.value.problem)
+        sync.retryLogout()
+        assertTrue(sync.claimLogout(url))
+        sync.finishLogout(BrowserResult.Redirect(AccountConfig.LOGOUT_URI))
+        sync.retryLogout()
+        assertNull(sync.hostedLogout.value)
     }
 
     @Test fun aConfirmationCannotTransferTheLibraryToAnotherAccount() = runTest {
@@ -495,6 +508,10 @@ class AccountSyncTest {
         sync.takeLibrary(other.subject)
         runCurrent()
         assertTrue(original != checkNotNull(install.categoryId(row)))
+        val starts = remotesFor.size
+        sync.takeLibrary(other.subject)
+        runCurrent()
+        assertEquals(starts, remotesFor.size)
     }
 
     @Test fun anAccountEventWaitsForDebugTakeover() = runTest {
@@ -514,6 +531,23 @@ class AccountSyncTest {
         }
         runCurrent()
         assertEquals("local", runner.connection?.account)
+    }
+
+    @Test fun unexpectedSignOutFailureCompletesTheCallerAndTheLoopContinues() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        val failure = IllegalStateException("session unavailable")
+        identity.beforeSignOut = { throw failure }
+        val caught = runCatching { sync.signOut() }.exceptionOrNull()
+        assertTrue(caught is IllegalStateException)
+        assertEquals(failure.message, caught?.message)
+        runCurrent()
+        assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
+        sync.syncNow()
+        runCurrent()
+        assertEquals(reader.subject, runner.connection?.account)
     }
 
     companion object {

@@ -39,7 +39,7 @@ internal class AccountSession(
     @Volatile private var last: String? = null
 
     override suspend fun idToken(forceRefresh: Boolean): String? {
-        val token = identity.idToken() ?: return null
+        val token = identity.idToken(account.subject) ?: return null
         // A token of whoever is signed in now; the runner checks the account before it asks.
         if (forceRefresh && token == last) return null
         last = token

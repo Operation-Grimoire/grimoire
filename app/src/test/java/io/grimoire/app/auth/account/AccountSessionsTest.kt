@@ -53,6 +53,8 @@ class AccountSessionsTest {
         assertSame(session, sessions.current())
         identity.signIn(AccountInfo("sub-2", null, null))
         assertEquals("sub-2", sessions.current()!!.accountId)
+        identity.token = "token-for-sub-2"
+        assertNull(session.idToken(false))
         // Nothing in it names a token.
         assertTrue("token" !in session.toString().substringAfter("("))
     }

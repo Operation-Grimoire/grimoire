@@ -18,7 +18,7 @@
     <string name="account_sync_now">ซิงค์ตอนนี้</string>
     <string name="account_sign_out">ออกจากระบบ</string>
     <string name="account_sign_out_confirm_title">ออกจากระบบหรือไม่</string>
-    <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การเปลี่ยนแปลงที่ยังไม่ได้ซิงค์จะไม่ถูกส่ง</string>
+    <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ</string>
     <string name="account_what_syncs">คลังหนังสือ หมวดหมู่ คะแนน และตอนที่อ่านแล้วจะถูกซิงค์ ส่วนการดาวน์โหลด ตำแหน่งการอ่าน และหนังสือในเครื่องจะอยู่ในอุปกรณ์นี้</string>
     <string name="account_library_choice_title">คลังหนังสือนี้เคยซิงค์กับบัญชีอื่น</string>
     <string name="account_library_choice_body">ซิงค์กับบัญชีนี้ด้วยหรือไม่ นิยาย หมวดหมู่ และตอนที่อ่านแล้วจะถูกเพิ่มในบัญชีนี้ หรือออกจากระบบเพื่อเก็บไว้ตามเดิม</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">แหล่งที่มา</string>
     <string name="sync_quota_devices">อุปกรณ์</string>
     <string name="account_problem_sync_not_stopped">ปิดการซิงค์บนอุปกรณ์นี้ได้ไม่สมบูรณ์ การเปลี่ยนแปลงที่รออยู่จะไม่ถูกส่งไปยังบัญชีอื่น</string>
+    <string name="account_problem_restore">อ่านข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่ได้</string>
+    <string name="account_problem_clear">ลบข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่ได้</string>
+    <string name="account_problem_logout_browser">ออกจากระบบในเบราว์เซอร์ไม่สำเร็จ คุณอาจยังลงชื่อเข้าใช้อยู่ในเบราว์เซอร์</string>
 </resources>

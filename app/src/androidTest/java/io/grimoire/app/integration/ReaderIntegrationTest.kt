@@ -1,6 +1,10 @@
 package io.grimoire.app.integration
 
 import android.Manifest
+import android.app.Activity
+import android.app.Instrumentation
+import androidx.lifecycle.Lifecycle
+import io.grimoire.app.auth.account.AccountConfig
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
@@ -156,6 +160,50 @@ class ReaderIntegrationTest {
             // A fault must not leak into another journey or leave its Activity running.
             io { db.openHelper.writableDatabase.execSQL("DROP TRIGGER IF EXISTS integration_write_fault") }
             activity?.close(); activity = null
+        }
+    }
+
+    @Test fun orphanSignInResultIsConsumedOnce() = journey("orphan-sign-in") {
+        val sync = bindings.accountSync()
+        val url = io { checkNotNull(sync.beginSignIn()) }
+        val state = checkNotNull(Uri.parse(url).getQueryParameter("state"))
+        val redirect = "${AccountConfig.REDIRECT_URI}?error=server_error&state=${Uri.encode(state)}"
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra("com.operationleyline.cardea.android.REDIRECT", redirect)
+        activity = ActivityScenario.launch(intent)
+        compose.waitUntil(10_000) { !sync.state.value.signingIn && sync.state.value.problem != null }
+        sync.dismissProblem()
+        compose.waitUntil(10_000) { sync.state.value.problem == null }
+        // A replay would consume or fail the new pending attempt.
+        io { checkNotNull(sync.beginSignIn()) }
+        compose.waitUntil(10_000) { sync.state.value.signingIn }
+        activity!!.recreate()
+        compose.waitForIdle()
+        assertTrue(sync.state.value.signingIn)
+        io { sync.finishSignIn(com.operationleyline.cardea.android.BrowserResult.Cancelled) }
+    }
+
+    @Test fun hostedLogoutWaitsForResumeAndLaunchesOnce() = journey("hosted-logout") {
+        val sync = bindings.accountSync()
+        val monitor = instrumentation.addMonitor(
+            "com.operationleyline.cardea.android.CardeaBrowserActivity",
+            Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true,
+        )
+        try {
+            activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+            activity!!.moveToState(Lifecycle.State.STARTED)
+            sync.requestLogout("https://auth.example/logout")
+            instrumentation.waitForIdleSync()
+            assertEquals(0, monitor.hits)
+            activity!!.moveToState(Lifecycle.State.RESUMED)
+            compose.waitUntil(10_000) { monitor.hits == 1 }
+            activity!!.recreate()
+            instrumentation.waitForIdleSync()
+            assertEquals(1, monitor.hits)
+            assertNull(sync.hostedLogout.value)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            sync.dismissProblem()
         }
     }
 

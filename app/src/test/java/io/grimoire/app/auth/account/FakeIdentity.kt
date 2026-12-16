@@ -54,10 +54,10 @@ internal class FakeIdentity(initial: AccountState = AccountState.SignedOut, var 
         return truth
     }
 
-    override suspend fun idToken(): String? {
+    override suspend fun idToken(subject: String): String? {
         calls += "idToken"
         tokenFailure?.let { throw it }
-        return token.takeIf { truth is AccountState.SignedIn }
+        return token.takeIf { (truth as? AccountState.SignedIn)?.account?.subject == subject }
     }
 
     override suspend fun startSignIn(): String {

@@ -15,6 +15,7 @@ import io.grimoire.app.data.reading.AndroidOpenedHistory
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface IntegrationTestEntryPoint {
+    fun accountSync(): io.grimoire.app.auth.account.AccountSync
     fun database(): AppDatabase
     fun onboarding(): OnboardingPreferences
     fun reader(): ReaderPreferences

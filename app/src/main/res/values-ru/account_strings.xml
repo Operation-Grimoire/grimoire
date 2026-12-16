@@ -18,7 +18,7 @@
     <string name="account_sync_now">Синхронизировать</string>
     <string name="account_sign_out">Выйти</string>
     <string name="account_sign_out_confirm_title">Выйти из аккаунта?</string>
-    <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. Ещё не синхронизированные изменения не будут отправлены.</string>
+    <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. После выхода синхронизация приостанавливается до следующего входа.</string>
     <string name="account_what_syncs">Синхронизируются библиотека, категории, оценки и прочитанные главы. Загрузки, позиции чтения и локальные книги остаются на этом устройстве.</string>
     <string name="account_library_choice_title">Эта библиотека синхронизировалась с другим аккаунтом</string>
     <string name="account_library_choice_body">Синхронизировать её и с этим аккаунтом? Её новеллы, категории и прочитанные главы будут добавлены в этот аккаунт. Или выйдите, чтобы оставить её как есть.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Источники</string>
     <string name="sync_quota_devices">Устройства</string>
     <string name="account_problem_sync_not_stopped">Не удалось корректно выключить синхронизацию на этом устройстве. Ожидающие изменения никогда не отправляются в другой аккаунт.</string>
+    <string name="account_problem_restore">Не удалось прочитать сохранённые данные входа.</string>
+    <string name="account_problem_clear">Не удалось удалить сохранённые данные входа.</string>
+    <string name="account_problem_logout_browser">Выход в браузере не завершён. Сеанс может быть ещё активен.</string>
 </resources>

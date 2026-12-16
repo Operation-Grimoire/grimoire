@@ -50,6 +50,9 @@ enum class AccountProblem {
 
     /** The session could not be read or saved on this device. */
     STORAGE,
+    RESTORE_FAILED,
+    CLEAR_FAILED,
+    LOGOUT_BROWSER_FAILED,
 
     /** Signed in, but sync could not be turned on. */
     SYNC_NOT_STARTED,
@@ -90,10 +93,10 @@ interface AccountIdentity {
 
     /**
      * The current ID token, refreshed first when it is about to expire; null when
-     * nobody is signed in. Throws [AccountRefreshException] when a refresh failed for
+     * the session does not belong to [subject]. Throws [AccountRefreshException] when a refresh failed for
      * a reason that may pass.
      */
-    suspend fun idToken(): String?
+    suspend fun idToken(subject: String): String?
 
     /** Begins a sign-in and returns the address to open in a Custom Tab. Throws [AccountException]. */
     suspend fun startSignIn(): String

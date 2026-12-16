@@ -18,7 +18,7 @@
     <string name="account_sync_now">Đồng bộ ngay</string>
     <string name="account_sign_out">Đăng xuất</string>
     <string name="account_sign_out_confirm_title">Đăng xuất?</string>
-    <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Những thay đổi chưa được đồng bộ sẽ không được gửi đi.</string>
+    <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất.</string>
     <string name="account_what_syncs">Thư viện, danh mục, đánh giá và các chương đã đọc được đồng bộ. Bản tải xuống, vị trí đọc và sách cục bộ ở lại trên thiết bị này.</string>
     <string name="account_library_choice_title">Thư viện này đã được đồng bộ với một tài khoản khác</string>
     <string name="account_library_choice_body">Đồng bộ thư viện này với tài khoản này nữa? Truyện, danh mục và các chương đã đọc sẽ được thêm vào tài khoản này. Hoặc đăng xuất để giữ nguyên.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Nguồn</string>
     <string name="sync_quota_devices">Thiết bị</string>
     <string name="account_problem_sync_not_stopped">Không thể tắt đồng bộ đúng cách trên thiết bị này. Các thay đổi đang chờ không bao giờ được gửi sang tài khoản khác.</string>
+    <string name="account_problem_restore">Không đọc được phiên đăng nhập đã lưu.</string>
+    <string name="account_problem_clear">Không xóa được phiên đăng nhập đã lưu.</string>
+    <string name="account_problem_logout_browser">Chưa đăng xuất xong trên trình duyệt. Có thể bạn vẫn đang đăng nhập ở đó.</string>
 </resources>

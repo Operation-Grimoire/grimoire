@@ -65,7 +65,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val logout = registerForActivityResult(CardeaBrowserContract()) { }
+        val logout = registerForActivityResult(CardeaBrowserContract(), accountSync::finishLogout)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 accountSync.hostedLogout.collect { url ->

@@ -18,7 +18,7 @@
     <string name="account_sync_now">Sincronizar agora</string>
     <string name="account_sign_out">Sair</string>
     <string name="account_sign_out_confirm_title">Sair?</string>
-    <string name="account_sign_out_confirm_body">Sua biblioteca continua neste dispositivo. Alterações ainda não sincronizadas não serão enviadas.</string>
+    <string name="account_sign_out_confirm_body">Sua biblioteca continua neste dispositivo. A sincronização fica pausada enquanto você estiver desconectado.</string>
     <string name="account_what_syncs">Sua biblioteca, categorias, avaliações e capítulos lidos são sincronizados. Downloads, posições de leitura e livros locais ficam neste dispositivo.</string>
     <string name="account_library_choice_title">Esta biblioteca foi sincronizada com outra conta</string>
     <string name="account_library_choice_body">Sincronizá-la também com esta conta? Seus romances, categorias e capítulos lidos serão adicionados a esta conta. Ou saia para deixá-la como está.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Fontes</string>
     <string name="sync_quota_devices">Dispositivos</string>
     <string name="account_problem_sync_not_stopped">Não foi possível desativar a sincronização corretamente neste dispositivo. Alterações pendentes nunca são enviadas para outra conta.</string>
+    <string name="account_problem_restore">Não foi possível ler a sessão salva.</string>
+    <string name="account_problem_clear">Não foi possível apagar a sessão salva.</string>
+    <string name="account_problem_logout_browser">A saída no navegador não foi concluída. A sessão ainda pode estar ativa.</string>
 </resources>

@@ -18,7 +18,7 @@
     <string name="account_sync_now">Synchronizuj teraz</string>
     <string name="account_sign_out">Wyloguj się</string>
     <string name="account_sign_out_confirm_title">Wylogować się?</string>
-    <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Zmiany, które nie zostały jeszcze zsynchronizowane, nie zostaną wysłane.</string>
+    <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu.</string>
     <string name="account_what_syncs">Synchronizowane są biblioteka, kategorie, oceny i przeczytane rozdziały. Pobrane pliki, pozycje czytania i lokalne książki zostają na tym urządzeniu.</string>
     <string name="account_library_choice_title">Ta biblioteka była synchronizowana z innym kontem</string>
     <string name="account_library_choice_body">Synchronizować ją również z tym kontem? Jej powieści, kategorie i przeczytane rozdziały zostaną dodane do tego konta. Możesz też się wylogować i zostawić ją bez zmian.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Źródła</string>
     <string name="sync_quota_devices">Urządzenia</string>
     <string name="account_problem_sync_not_stopped">Nie udało się poprawnie wyłączyć synchronizacji na tym urządzeniu. Oczekujące zmiany nigdy nie są wysyłane na inne konto.</string>
+    <string name="account_problem_restore">Nie udało się odczytać zapisanej sesji.</string>
+    <string name="account_problem_clear">Nie udało się usunąć zapisanej sesji.</string>
+    <string name="account_problem_logout_browser">Wylogowanie w przeglądarce nie powiodło się. Sesja może nadal być aktywna.</string>
 </resources>

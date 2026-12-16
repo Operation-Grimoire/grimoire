@@ -18,7 +18,7 @@
     <string name="account_sync_now">अभी सिंक करें</string>
     <string name="account_sign_out">साइन आउट करें</string>
     <string name="account_sign_out_confirm_title">साइन आउट करें?</string>
-    <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। जो बदलाव अभी तक सिंक नहीं हुए हैं, वे नहीं भेजे जाएँगे।</string>
+    <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। साइन आउट रहने पर सिंक रुक जाता है।</string>
     <string name="account_what_syncs">आपकी लाइब्रेरी, श्रेणियाँ, रेटिंग और पढ़े गए अध्याय सिंक होते हैं। डाउनलोड, पढ़ने की स्थिति और लोकल किताबें इस डिवाइस पर रहती हैं।</string>
     <string name="account_library_choice_title">यह लाइब्रेरी किसी दूसरे खाते के साथ सिंक की गई थी</string>
     <string name="account_library_choice_body">क्या इसे इस खाते के साथ भी सिंक करें? इसके उपन्यास, श्रेणियाँ और पढ़े गए अध्याय इस खाते में जोड़ दिए जाएँगे। या इसे जैसा है वैसा रखने के लिए साइन आउट करें।</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">स्रोत</string>
     <string name="sync_quota_devices">डिवाइस</string>
     <string name="account_problem_sync_not_stopped">इस डिवाइस पर सिंक ठीक से बंद नहीं हो सका। प्रतीक्षा में पड़े बदलाव कभी किसी दूसरे खाते को नहीं भेजे जाते।</string>
+    <string name="account_problem_restore">सहेजा गया साइन इन पढ़ा नहीं जा सका।</string>
+    <string name="account_problem_clear">सहेजा गया साइन इन हटाया नहीं जा सका।</string>
+    <string name="account_problem_logout_browser">ब्राउज़र से साइन आउट पूरा नहीं हुआ। हो सकता है कि आप वहाँ अब भी साइन इन हों।</string>
 </resources>

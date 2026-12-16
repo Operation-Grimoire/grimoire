@@ -103,7 +103,7 @@ class AccountSync(
             val restored = try {
                 identity.restore()
             } catch (failure: AccountException) {
-                problem.value = failure.problem
+                problem.value = if (failure.problem == AccountProblem.STORAGE) AccountProblem.RESTORE_FAILED else failure.problem
                 return@launch
             }
             if (restored is AccountState.SignedIn) commands.send(Command.Connect())
@@ -138,11 +138,22 @@ class AccountSync(
                 Command.SyncNow -> if (!heldElsewhere() && !runner.syncNow()) connect(null)
                 is Command.SignOut -> {
                     // No start can run between leaving and clearing the session.
-                    run(Command.Leave)
+                    try {
+                        libraryChoice.value = null
+                        if (!heldElsewhere()) runner.leave()
+                    } catch (cancelled: CancellationException) {
+                        command.result.cancel(cancelled)
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Keep the session so the user can retry sign-out before any fresh seed.
+                        problem.value = AccountProblem.SYNC_NOT_STOPPED
+                        command.result.complete(null)
+                        return
+                    }
                     try {
                         command.result.complete(identity.signOut())
                     } catch (failure: AccountException) {
-                        problem.value = failure.problem
+                        problem.value = if (failure.problem == AccountProblem.STORAGE) AccountProblem.CLEAR_FAILED else failure.problem
                         command.result.complete(null)
                     } catch (failure: Exception) {
                         command.result.completeExceptionally(failure)
@@ -211,9 +222,42 @@ class AccountSync(
     val hostedLogout: StateFlow<String?> get() = pendingLogout
 
     /** Retain the hosted logout until a resumed activity can open it. */
-    fun signOutAsync(): Job = scope.launch { signOut()?.let { pendingLogout.value = it } }
+    fun signOutAsync(): Job = scope.launch {
+        try {
+            signOut()?.let(::requestLogout)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The command loop reports the failure to the screen.
+        }
+    }
 
-    fun claimLogout(url: String): Boolean = pendingLogout.compareAndSet(url, null)
+    private val launchedLogout = MutableStateFlow<String?>(null)
+
+    internal fun requestLogout(url: String) {
+        pendingLogout.value = url
+    }
+
+    fun claimLogout(url: String): Boolean {
+        if (!pendingLogout.compareAndSet(url, null)) return false
+        launchedLogout.value = url
+        return true
+    }
+
+    fun finishLogout(result: BrowserResult) {
+        if (result is BrowserResult.Redirect) {
+            launchedLogout.value = null
+        } else if (launchedLogout.value != null && identity.current() !is AccountState.SignedIn) {
+            problem.value = AccountProblem.LOGOUT_BROWSER_FAILED
+        }
+    }
+
+    fun retryLogout() {
+        val url = launchedLogout.value ?: return
+        if (identity.current() is AccountState.SignedIn) return
+        problem.value = null
+        requestLogout(url)
+    }
 
     /**
      * Signs out on this device: sync leaves (the queue goes, the library stays), then the

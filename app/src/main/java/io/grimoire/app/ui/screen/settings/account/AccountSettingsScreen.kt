@@ -107,7 +107,7 @@ fun AccountSettingsScreen(
                 .padding(vertical = 8.dp),
         ) {
             state.problem?.takeUnless { it == AccountProblem.CANCELLED }?.let { problem ->
-                ProblemCard(problem, onDismiss = viewModel::dismissProblem)
+                ProblemCard(problem, onDismiss = viewModel::dismissProblem, retryLogout = viewModel::retryLogout)
             }
             when (state.mode()) {
                 AccountScreenMode.LOADING -> Box(
@@ -297,9 +297,12 @@ private fun LibraryChoiceCard(onTakeLibrary: () -> Unit) {
 }
 
 @Composable
-private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
+private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit, retryLogout: () -> Unit) {
     val text = when (problem) {
         AccountProblem.NO_BROWSER -> stringResource(R.string.account_problem_no_browser)
+        AccountProblem.RESTORE_FAILED -> stringResource(R.string.account_problem_restore)
+        AccountProblem.CLEAR_FAILED -> stringResource(R.string.account_problem_clear)
+        AccountProblem.LOGOUT_BROWSER_FAILED -> stringResource(R.string.account_problem_logout_browser)
         AccountProblem.STORAGE -> stringResource(R.string.account_problem_storage)
         AccountProblem.SYNC_NOT_STARTED -> stringResource(R.string.account_problem_sync_not_started)
         AccountProblem.SYNC_NOT_STOPPED -> stringResource(R.string.account_problem_sync_not_stopped)
@@ -323,6 +326,9 @@ private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
+            if (problem == AccountProblem.LOGOUT_BROWSER_FAILED) {
+                TextButton(onClick = retryLogout) { Text(stringResource(R.string.action_retry)) }
+            }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_dismiss)) }
         }
     }

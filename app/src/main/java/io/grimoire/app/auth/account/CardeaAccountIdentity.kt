@@ -9,6 +9,8 @@ import com.operationleyline.cardea.session.Session
 import com.operationleyline.cardea.session.SessionEvent
 import com.operationleyline.cardea.session.SessionState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -21,6 +23,9 @@ import kotlinx.coroutines.flow.stateIn
  * do this class's.
  */
 class CardeaAccountIdentity(private val client: CardeaClient, scope: CoroutineScope) : AccountIdentity {
+    // Keep the subject check and token read atomic with respect to session changes.
+    private val sessionLock = Mutex()
+
     override val state: StateFlow<AccountState> =
         client.state.map(::stateOf).stateIn(scope, SharingStarted.Eagerly, stateOf(client.state.value))
 
@@ -29,10 +34,12 @@ class CardeaAccountIdentity(private val client: CardeaClient, scope: CoroutineSc
     override fun addListener(listener: (AccountEvent) -> Unit): AutoCloseable =
         client.addListener { event -> listener(eventOf(event)) }
 
-    override suspend fun restore(): AccountState = stateOf(accountCall { client.restore() })
+    override suspend fun restore(): AccountState = sessionLock.withLock { stateOf(accountCall { client.restore() }) }
 
-    override suspend fun idToken(): String? = try {
-        client.idToken()
+    override suspend fun idToken(subject: String): String? = try {
+        sessionLock.withLock {
+            if ((current() as? AccountState.SignedIn)?.account?.subject == subject) client.idToken() else null
+        }
     } catch (failure: CardeaException) {
         // A refused refresh token is no failure here: Cardea ends the session (Expired) and answers null.
         if (failure.errorCode == CardeaErrorCode.RefreshFailed) throw AccountRefreshException()
@@ -42,10 +49,10 @@ class CardeaAccountIdentity(private val client: CardeaClient, scope: CoroutineSc
     override suspend fun startSignIn(): String = accountCall { client.startSignIn().url }
 
     override suspend fun completeSignIn(result: BrowserResult) {
-        accountCall { client.completeSignIn(result) }
+        sessionLock.withLock { accountCall { client.completeSignIn(result) } }
     }
 
-    override suspend fun signOut(): String? = accountCall { client.signOut() }
+    override suspend fun signOut(): String? = sessionLock.withLock { accountCall { client.signOut() } }
 
     companion object {
         internal fun stateOf(state: SessionState): AccountState = when (state) {

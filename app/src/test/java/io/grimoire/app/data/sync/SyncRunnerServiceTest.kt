@@ -110,6 +110,27 @@ class SyncRunnerServiceTest {
 
     private fun novel(n: Int) = NovelEntity(sourceId = 17, url = "/n/$n", title = "Novel $n", favorite = true)
 
+    @Test fun signingBackInDoesNotOverwriteACategoryEditedOnAnotherDevice() {
+        val a = Device()
+        val b = Device()
+        val row = a.install.save(CategoryEntity(name = "Before", order = 1))
+        fun start(device: Device) {
+            runBlocking { device.runner.start(connection()) }
+            assertTrue(device.synced(0) is SyncStatus.Synced)
+        }
+        start(a)
+        val id = checkNotNull(a.install.categoryId(row))
+        runBlocking { a.runner.leave() }
+        start(b)
+        b.change("UPDATE categories SET name = 'After', isHidden = 1 WHERE name = 'Before'")
+        assertTrue(b.syncNow() is SyncStatus.Synced)
+        start(a)
+        assertEquals(id, a.install.categoryId(row))
+        assertEquals("After", a.install.text("SELECT name FROM categories WHERE id = ?", row))
+        assertEquals(1L, a.install.long("SELECT isHidden FROM categories WHERE id = ?", row))
+        assertEquals(1L, a.install.long("SELECT COUNT(*) FROM categories WHERE isDefault = 0"))
+    }
+
     @Test fun twoRunnersConverge() {
         val a = Device()
         val b = Device()

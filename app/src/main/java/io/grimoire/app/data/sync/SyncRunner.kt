@@ -228,9 +228,15 @@ class SyncRunner(
             val owner = sql.query("SELECT account FROM sync_owner") { it.text(0)!! }.firstOrNull()
             if (account == null && owner != null && owner != connection.account && !takeLibrary) throw LibraryOwnerException()
             // Category IDs belong to the previous owner until a transfer is confirmed.
-            if (owner != null && owner != connection.account) sql.execute("DELETE FROM sync_category_rows")
+            if (owner != null && owner != connection.account) {
+                sql.execute("DELETE FROM sync_category_rows")
+                sql.execute("DELETE FROM sync_categories")
+            }
             sql.execute("INSERT OR REPLACE INTO sync_owner (id, account) VALUES (1, ?)", listOf(connection.account))
             mirror.install(sql)
+            if (account == null) {
+                sql.execute("DELETE FROM sync_categories WHERE id NOT IN (SELECT id FROM sync_category_rows)")
+            }
             account == null
         }
         val started = Session(connection, engine, store, mirror, first)
@@ -246,7 +252,7 @@ class SyncRunner(
 
     /**
      * Turns sync off and forgets it on this device, for a sign-out: the triggers, the
-     * notes, the queue and every stored record go in one transaction. The app's library
+     * notes, queue and records except the category baseline go in one transaction. The app's library
      * stays as it is, with the name of the account it was synced for. The next [start]
      * is a first sync, and nothing queued before is ever sent.
      */
@@ -254,7 +260,9 @@ class SyncRunner(
         stopSession()
         database.transaction { sql ->
             LibraryMirror(random).uninstall(sql)
-            SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
+            // Preserve the last server values, never the queued changes. A fresh seed
+            // must not timestamp unchanged fields over newer changes on other devices.
+            SyncSchema.TABLES.filterNot { it == "sync_categories" }.forEach { sql.execute("DELETE FROM $it") }
         }
         anchors.save(null)
     }

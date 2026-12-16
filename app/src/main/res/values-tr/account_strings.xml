@@ -18,7 +18,7 @@
     <string name="account_sync_now">Şimdi eşitle</string>
     <string name="account_sign_out">Oturumu kapat</string>
     <string name="account_sign_out_confirm_title">Oturum kapatılsın mı?</string>
-    <string name="account_sign_out_confirm_body">Kitaplığın bu cihazda kalır. Henüz eşitlenmemiş değişiklikler gönderilmez.</string>
+    <string name="account_sign_out_confirm_body">Kitaplığın bu cihazda kalır. Oturum kapalıyken eşitleme duraklatılır.</string>
     <string name="account_what_syncs">Kitaplığın, kategorilerin, puanların ve okunan bölümlerin eşitlenir. İndirmeler, okuma konumları ve yerel kitaplar bu cihazda kalır.</string>
     <string name="account_library_choice_title">Bu kitaplık başka bir hesapla eşitlenmişti</string>
     <string name="account_library_choice_body">Bu hesapla da eşitlensin mi? Romanları, kategorileri ve okunan bölümleri bu hesaba eklenir. Ya da olduğu gibi bırakmak için oturumu kapat.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Kaynaklar</string>
     <string name="sync_quota_devices">Cihazlar</string>
     <string name="account_problem_sync_not_stopped">Eşitleme bu cihazda düzgün kapatılamadı. Bekleyen değişiklikler asla başka bir hesaba gönderilmez.</string>
+    <string name="account_problem_restore">Kayıtlı oturum okunamadı.</string>
+    <string name="account_problem_clear">Kayıtlı oturum silinemedi.</string>
+    <string name="account_problem_logout_browser">Tarayıcıda oturum kapatma tamamlanamadı. Oturum hâlâ açık olabilir.</string>
 </resources>

@@ -18,7 +18,7 @@
     <string name="account_sync_now">Sync now</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_confirm_title">Sign out?</string>
-    <string name="account_sign_out_confirm_body">Your library stays on this device. Changes that have not synced yet will not be sent.</string>
+    <string name="account_sign_out_confirm_body">Your library stays on this device. Sync pauses while you are signed out.</string>
     <string name="account_what_syncs">Your library, categories, ratings and read chapters sync. Downloads, reading positions and local books stay on this device.</string>
     <string name="account_library_choice_title">This library was synced with another account</string>
     <string name="account_library_choice_body">Sync it with this account too? Its novels, categories and read chapters are added to this account. Or sign out to keep it as it is.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Sources</string>
     <string name="sync_quota_devices">Devices</string>
     <string name="account_problem_sync_not_stopped">Sync could not be turned off cleanly on this device. Changes that were waiting are never sent to another account.</string>
+    <string name="account_problem_restore">Could not read the saved sign-in.</string>
+    <string name="account_problem_clear">Could not clear the saved sign-in.</string>
+    <string name="account_problem_logout_browser">Browser sign-out did not finish. Your browser may still be signed in.</string>
 </resources>

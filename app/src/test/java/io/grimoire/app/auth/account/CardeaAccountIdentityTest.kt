@@ -48,7 +48,7 @@ class CardeaAccountIdentityTest {
         assertEquals(AccountState.Loading, identity.state.value)
         assertEquals(AccountState.SignedOut, identity.restore())
         assertEquals(AccountState.SignedOut, identity.state.value)
-        assertNull(identity.idToken())
+        assertNull(identity.idToken("sub-1"))
     }
 
     @Test fun aSavedSessionIsTheAccountWithItsNameAndEmail() = runTest(UnconfinedTestDispatcher()) {
@@ -58,7 +58,8 @@ class CardeaAccountIdentityTest {
         assertEquals(expected, identity.restore())
         assertEquals(expected, identity.state.value)
         // A fresh token is handed out as it is, with no request.
-        assertEquals(id, identity.idToken())
+        assertNull(identity.idToken("sub-2"))
+        assertEquals(id, identity.idToken("sub-1"))
     }
 
     @Test fun aSessionWithoutANameShowsNone() = runTest(UnconfinedTestDispatcher()) {
@@ -88,7 +89,7 @@ class CardeaAccountIdentityTest {
         assertEquals(AccountState.SignedOut, identity.state.value)
         assertEquals(listOf(AccountEvent.SignedOut(AccountInfo("sub-1", "reader@example.com", null))), events)
         assertNull(store.load())
-        assertNull(identity.idToken())
+        assertNull(identity.idToken("sub-1"))
     }
 
     @Test fun signInOpensTheHostedPagesWithPkceAndTheAppsCallback() = runTest(UnconfinedTestDispatcher()) {
@@ -144,7 +145,7 @@ class CardeaAccountIdentityTest {
                 val identity = CardeaAccountIdentity(CardeaClient(local.cardea(), store), backgroundScope)
                 identity.restore()
                 try {
-                    identity.idToken()
+                    identity.idToken("sub-1")
                     fail("Expected an outage")
                 } catch (_: AccountRefreshException) {
                 }

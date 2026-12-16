@@ -18,7 +18,7 @@
     <string name="account_sync_now">立即同步</string>
     <string name="account_sign_out">登出</string>
     <string name="account_sign_out_confirm_title">要登出嗎？</string>
-    <string name="account_sign_out_confirm_body">你的書櫃會保留在此裝置上。尚未同步的變更將不會傳送。</string>
+    <string name="account_sign_out_confirm_body">你的書櫃會保留在此裝置上。登出期間會暫停同步。</string>
     <string name="account_what_syncs">同步書櫃、分類、評分和已讀章節。下載內容、閱讀位置和本機書籍保留在此裝置上。</string>
     <string name="account_library_choice_title">此書櫃曾與另一個帳號同步</string>
     <string name="account_library_choice_body">也與此帳號同步嗎？其中的小說、分類和已讀章節將新增到此帳號。或登出以保持原樣。</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">來源</string>
     <string name="sync_quota_devices">裝置</string>
     <string name="account_problem_sync_not_stopped">無法在此裝置上正常關閉同步。待同步的變更絕不會傳送到其他帳號。</string>
+    <string name="account_problem_restore">無法讀取已儲存的登入資訊。</string>
+    <string name="account_problem_clear">無法清除已儲存的登入資訊。</string>
+    <string name="account_problem_logout_browser">瀏覽器尚未完成登出，你可能仍處於登入狀態。</string>
 </resources>

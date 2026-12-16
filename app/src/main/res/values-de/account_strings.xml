@@ -18,7 +18,7 @@
     <string name="account_sync_now">Jetzt synchronisieren</string>
     <string name="account_sign_out">Abmelden</string>
     <string name="account_sign_out_confirm_title">Abmelden?</string>
-    <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Noch nicht synchronisierte Änderungen werden nicht gesendet.</string>
+    <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Solange du abgemeldet bist, pausiert die Synchronisierung.</string>
     <string name="account_what_syncs">Bibliothek, Kategorien, Bewertungen und gelesene Kapitel werden synchronisiert. Downloads, Lesepositionen und lokale Bücher bleiben auf diesem Gerät.</string>
     <string name="account_library_choice_title">Diese Bibliothek wurde mit einem anderen Konto synchronisiert</string>
     <string name="account_library_choice_body">Auch mit diesem Konto synchronisieren? Ihre Romane, Kategorien und gelesenen Kapitel werden diesem Konto hinzugefügt. Oder melde dich ab, um sie unverändert zu lassen.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Quellen</string>
     <string name="sync_quota_devices">Geräte</string>
     <string name="account_problem_sync_not_stopped">Die Synchronisierung konnte auf diesem Gerät nicht sauber ausgeschaltet werden. Wartende Änderungen werden nie an ein anderes Konto gesendet.</string>
+    <string name="account_problem_restore">Die gespeicherte Anmeldung konnte nicht gelesen werden.</string>
+    <string name="account_problem_clear">Die gespeicherte Anmeldung konnte nicht gelöscht werden.</string>
+    <string name="account_problem_logout_browser">Die Abmeldung im Browser ist fehlgeschlagen. Du bist dort möglicherweise noch angemeldet.</string>
 </resources>

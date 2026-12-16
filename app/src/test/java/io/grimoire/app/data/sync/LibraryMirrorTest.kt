@@ -185,7 +185,10 @@ class LibraryMirrorTest {
         assertEquals(emptyList<String>(), a.notes())
         assertEquals(original, a.categoryId(3))
         change()
+        a.exec("DELETE FROM categories WHERE id = 3")
         assertEquals(emptyList<String>(), a.notes())
+        a.install()
+        assertNull(a.categoryId(3))
     }
 
     @Test fun theLibraryAsItIsGoesOutWithTheFirstSync() {

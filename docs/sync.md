@@ -430,11 +430,13 @@ sync.
 every token whether the same account is still signed in, and sends no token when it is
 not. A refused token is refreshed once for each request (`HttpSyncRemote.withRefresh`).
 
-**Sign-out** is `leave`. It drops the triggers and clears the queue, notes and synced
-records in one transaction, then forgets the anchor. The library keeps its category
-IDs so the same account can sync again without creating duplicates. A confirmed
-transfer to another account clears those IDs before seeding the new account. What was queued is gone and is never sent, for this account or another. The
-device still knows whose library it has (`sync_owner`, a table the first start makes).
+**Sign-out** is `leave`. It drops the triggers and clears the queue, notes, novel
+and chapter records and device state in one transaction, then forgets the anchor.
+The library retains its owner (`sync_owner`), category IDs and the last server
+values of those categories. When the same account returns, only changed category
+fields are seeded, preserving edits made elsewhere. A confirmed transfer clears
+the IDs and baseline first. The old queue is gone, but local values still in the
+library can be sent as fresh edits when sync resumes.
 A `start` for another account throws `LibraryOwnerException` and sends nothing, until
 it is called with `takeLibrary = true`: whether this library goes to the new account is
 the user's choice, and the sign-in screen has to ask. The library then goes as it is,
@@ -485,9 +487,11 @@ with the pending sign-in's `state`, so another app cannot finish a sign-in.
 | Signed out | `leave`: the queue goes, the library stays |
 | Expired (the refresh token stopped working) | `stop`: the queue stays for when the same account signs in again |
 
-Sign-out waits for `leave` before it ends the session, and then opens the pool's
+If `leave` fails, the session stays signed in so sign-out can be retried.
+Otherwise sign-out ends the session. The next resumed activity opens the pool's
 `/logout` page in a Custom Tab so the browser does not sign the person straight back
-in. A `start` that finds the store of another account (one that expired, before
+in. A failed browser logout can be retried from Account settings.
+A `start` that finds the store of another account (one that expired, before
 someone else signed in) leaves it first, so its queue is never sent for the new
 account. A `start` that finds the library was another account's
 (`LibraryOwnerException`) waits: the screen asks whether this library goes to the

@@ -18,7 +18,7 @@
     <string name="account_sync_now">Synchroniser maintenant</string>
     <string name="account_sign_out">Se déconnecter</string>
     <string name="account_sign_out_confirm_title">Se déconnecter ?</string>
-    <string name="account_sign_out_confirm_body">Votre bibliothèque reste sur cet appareil. Les modifications pas encore synchronisées ne seront pas envoyées.</string>
+    <string name="account_sign_out_confirm_body">Votre bibliothèque reste sur cet appareil. La synchronisation est suspendue pendant la déconnexion.</string>
     <string name="account_what_syncs">Votre bibliothèque, vos catégories, vos notes et vos chapitres lus sont synchronisés. Les téléchargements, positions de lecture et livres locaux restent sur cet appareil.</string>
     <string name="account_library_choice_title">Cette bibliothèque a été synchronisée avec un autre compte</string>
     <string name="account_library_choice_body">La synchroniser aussi avec ce compte ? Ses romans, catégories et chapitres lus seront ajoutés à ce compte. Ou déconnectez-vous pour la laisser telle quelle.</string>
@@ -45,4 +45,7 @@
     <string name="sync_quota_sources">Sources</string>
     <string name="sync_quota_devices">Appareils</string>
     <string name="account_problem_sync_not_stopped">La synchronisation n\'a pas pu être désactivée proprement sur cet appareil. Les modifications en attente ne sont jamais envoyées à un autre compte.</string>
+    <string name="account_problem_restore">Impossible de lire la session enregistrée.</string>
+    <string name="account_problem_clear">Impossible de supprimer la session enregistrée.</string>
+    <string name="account_problem_logout_browser">La déconnexion du navigateur a échoué. La session y est peut-être encore ouverte.</string>
 </resources>
