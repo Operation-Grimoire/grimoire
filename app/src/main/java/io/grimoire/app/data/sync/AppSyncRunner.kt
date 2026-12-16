@@ -8,6 +8,8 @@ import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.SyncDevice
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
+import java.io.File
+import java.util.UUID
 
 /**
  * The [SyncRunner] of the app's own database. It reaches the service with [client]
@@ -23,7 +25,17 @@ fun appSyncRunner(context: Context, database: AppDatabase, client: OkHttpClient,
         changes = database.invalidationTracker.createFlow(*SYNCED_TABLES, emitInitialState = false),
         clock = AndroidSyncClock(context),
         anchors = PreferencesAnchorStore(context.getSharedPreferences(PreferencesAnchorStore.FILE, Context.MODE_PRIVATE)),
+        installation = installationId(context.noBackupFilesDir.resolve("sync-installation")),
     )
+}
+
+/** A random id of this install, made on first use, in a file backups leave out. */
+internal fun installationId(file: File): () -> String {
+    val id = lazy {
+        file.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: UUID.randomUUID().toString().also { file.writeText(it) }
+    }
+    return { id.value }
 }
 
 /** The app's tables whose changes the mirror notes. */

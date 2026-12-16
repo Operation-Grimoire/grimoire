@@ -83,7 +83,7 @@
     <string name="onboarding_notifications_open_settings">打开应用设置</string>
     <string name="onboarding_privacy_title">隐私与诊断</string>
     <string name="onboarding_privacy_subtitle">通过匿名诊断数据帮助改进 Grimoire。绝不会收集任何个人数据。</string>
-    <string name="onboarding_privacy_footer">小说标题、链接和阅读记录永远不会离开你的设备。可随时在「设置 › 隐私」中调整。</string>
+    <string name="onboarding_privacy_footer">诊断数据不包含小说标题、链接或阅读历史。开启账号同步后，书库信息和阅读进度会发送到同步服务。</string>
     <string name="onboarding_ready_title">一切就绪！</string>
     <string name="onboarding_ready_subtitle">直接进入书库，或选择一种快捷方式添加你的第一批书籍。</string>
     <string name="onboarding_quickstart_section">快速开始</string>

@@ -13,7 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.operationleyline.cardea.android.BrowserResult
+import com.operationleyline.cardea.android.CardeaBrowserContract
 import dagger.hilt.android.AndroidEntryPoint
+import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.crash.CrashLogStore
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.preferences.UiPreferences
@@ -28,6 +31,7 @@ import io.grimoire.app.ui.component.ProvideAppHaptics
 import io.grimoire.app.ui.theme.GrimoireTheme
 import io.grimoire.app.ui.update.AppUpdateUi
 import io.grimoire.app.util.AppLocale
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -43,6 +47,8 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var crashLogStore: CrashLogStore
 
     @Inject lateinit var downloadManager: DownloadManager
+
+    @Inject lateinit var accountSync: AccountSync
 
     /** Destination requested by an inbound intent (e.g. a notification tap); cleared once consumed. */
     private val pendingTarget = MutableStateFlow<String?>(null)
@@ -60,12 +66,22 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val signIn = registerForActivityResult(CardeaBrowserContract()) { accountSync.completeSignIn(it) }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                accountSync.hostedSignIn.collect { url ->
+                    if (url != null && accountSync.claimSignIn(url)) signIn.launch(url)
+                }
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 downloadManager.restartPendingDownloads()
                 awaitCancellation()
             }
         }
+        // A recreated activity already handed its launch's sign-in answer on.
+        if (savedInstanceState == null) finishOrphanSignIn(intent)
         pendingTarget.value = consumeNavTarget(intent)
         pendingAddRepo.value = consumeAddRepoLink(intent)
         pendingBookUri.value = consumeBookUri(intent)
@@ -125,9 +141,22 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        finishOrphanSignIn(intent)
         consumeNavTarget(intent)?.let { pendingTarget.value = it }
         consumeAddRepoLink(intent)?.let { pendingAddRepo.value = it }
         consumeBookUri(intent)?.let { pendingBookUri.value = it }
+    }
+
+    /**
+     * The browser came back from an account sign-in after Android had removed the screen
+     * that opened it: Cardea starts the app with the answer, which it checks like any other.
+     */
+    internal var orphanSignInJob: Job? = null
+        private set
+
+    private fun finishOrphanSignIn(intent: Intent?) {
+        val redirect = intent?.let(CardeaBrowserContract::redirectFrom) ?: return
+        orphanSignInJob = accountSync.completeSignIn(BrowserResult.Redirect(redirect))
     }
 
     /**

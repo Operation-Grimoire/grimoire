@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">Mở cài đặt ứng dụng</string>
     <string name="onboarding_privacy_title">Quyền riêng tư &amp; chẩn đoán</string>
     <string name="onboarding_privacy_subtitle">Giúp cải thiện Grimoire bằng dữ liệu chẩn đoán ẩn danh. Không thu thập thông tin cá nhân.</string>
-    <string name="onboarding_privacy_footer">Tên truyện, liên kết và lịch sử đọc không bao giờ rời khỏi thiết bị của bạn. Có thể đổi trong Cài đặt › Quyền riêng tư.</string>
+    <string name="onboarding_privacy_footer">Dữ liệu chẩn đoán không bao gồm tên tiểu thuyết, liên kết hay lịch sử đọc. Nếu bạn bật đồng bộ tài khoản, thông tin thư viện và tiến độ đọc sẽ được gửi đến dịch vụ đồng bộ.</string>
     <string name="onboarding_ready_title">Mọi thứ đã sẵn sàng!</string>
     <string name="onboarding_ready_subtitle">Vào thẳng thư viện của bạn hoặc chọn cách nhanh để thêm những cuốn sách đầu tiên.</string>
     <string name="onboarding_quickstart_section">Bắt đầu nhanh</string>

@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">Buka setelan aplikasi</string>
     <string name="onboarding_privacy_title">Privasi &amp; diagnostik</string>
     <string name="onboarding_privacy_subtitle">Bantu tingkatkan Grimoire dengan diagnostik anonim. Tidak ada data pribadi yang dikumpulkan.</string>
-    <string name="onboarding_privacy_footer">Judul novel, tautan, dan riwayat baca tidak pernah meninggalkan perangkat Anda. Ubah kapan saja di Setelan › Privasi.</string>
+    <string name="onboarding_privacy_footer">Diagnostik tidak menyertakan judul novel, tautan, atau riwayat baca. Jika Anda mengaktifkan sinkronisasi akun, detail Pustaka dan progres baca dikirim ke layanan sinkronisasi.</string>
     <string name="onboarding_ready_title">Semua siap!</string>
     <string name="onboarding_ready_subtitle">Langsung masuk ke pustaka, atau pilih cara cepat untuk menambah buku pertama Anda.</string>
     <string name="onboarding_quickstart_section">Mulai cepat</string>

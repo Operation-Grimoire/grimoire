@@ -1,6 +1,8 @@
 package io.grimoire.app.ui
 
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -31,6 +33,8 @@ import io.grimoire.app.ui.screen.novelupdates.NovelUpdatesBrowserScreen
 import io.grimoire.app.ui.screen.novelupdates.NovelUpdatesSearchScreen
 import io.grimoire.app.ui.screen.novelupdates.NovelUpdatesSeriesScreen
 import io.grimoire.app.ui.screen.reader.ReaderScreen
+import io.grimoire.app.ui.screen.settings.account.AccountSettingsScreen
+import io.grimoire.app.ui.screen.settings.account.AccountSettingsViewModel
 import io.grimoire.app.ui.screen.settings.SettingsScreen
 import io.grimoire.app.ui.screen.settings.SettingsViewModel
 import io.grimoire.app.ui.screen.settings.about.AboutSettingsScreen
@@ -309,8 +313,12 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
         composable(route = ROUTE_SETTINGS_ROOT) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
+            val accountVm: AccountSettingsViewModel = hiltViewModel()
+            val accountState by accountVm.state.collectAsState()
             SettingsScreen(
+                accountState = accountState,
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToAccount = { navController.navigate(ROUTE_SETTINGS_ACCOUNT) },
                 onNavigateToAppearance = { navController.navigate(ROUTE_SETTINGS_APPEARANCE) },
                 onNavigateToBehavior = { navController.navigate(ROUTE_SETTINGS_BEHAVIOR) },
                 onNavigateToLibrary = { navController.navigate(ROUTE_SETTINGS_LIBRARY) },
@@ -325,6 +333,9 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 onNavigateToNovelUpdates = { navController.navigate(ROUTE_SETTINGS_NOVELUPDATES) },
                 onNavigateToConnections = { navController.navigate(ROUTE_SETTINGS_CONNECTIONS) },
             )
+        }
+        composable(route = ROUTE_SETTINGS_ACCOUNT) {
+            AccountSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
         composable(route = ROUTE_SETTINGS_CONNECTIONS) {
             ConnectionsSettingsScreen(

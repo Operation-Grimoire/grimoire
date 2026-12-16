@@ -3,9 +3,9 @@
 Sync keeps a signed-in person's library, categories and chapter read state the same
 on every device. This page covers the shared engine in `reading-core`, its SQL
 store, how it reaches the service, and how the Android app's database and HTTP client
-carry it. A release build never starts a sync: sign-in and its screens are the next slice
-of #442. A debug build can sync with a service on the developer's computer; see
-[Local sync from a debug build](#local-sync-from-a-debug-build).
+carry it. Every build syncs for the account signed in under Settings > Account & sync
+(see [Sign-in](#sign-in)). A debug build can also sync with a service on the
+developer's computer; see [Local sync from a debug build](#local-sync-from-a-debug-build).
 
 ## Parts
 
@@ -24,7 +24,7 @@ flowchart LR
 | `SyncIds` | Novel and chapter ids derived from the source id and URLs (including canonical EPUB SHA-256 novel URLs and normalized TOC `href`s), so two devices that add the same novel offline arrive at one record. The service derives them again and refuses a mismatch. Category and device ids are random. |
 | `Hlc`, `SyncClock` | The stamp on every edit and the injectable wall + monotonic clock (`(S, W, M)` anchor). The newest stamp wins: time, then counter, then device id. |
 | `SyncEdit`, `SyncRecord` | An edit is "set this value". A record is what the service holds after it merged every edit. |
-| `SyncStore` | Storage. It reads and writes inside transactions the engine composes, clears all sync tables atomically on sign-out (`clear()`), and supports chunked initial seeding (`seedInChunks` / `queueChunked`). |
+| `SyncStore` | Storage. It reads and writes inside transactions the engine composes, clears all sync tables atomically on reset (`clear()`), and supports chunked initial seeding (`seedInChunks` / `queueChunked`). |
 | `SqlSyncStore` | The `SyncStore` both apps will use, in the SQLite tables of `SyncSchema`. A platform will give it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
 | `SyncMirror` | A platform's hook into `SqlSyncStore`: it queues the app's changes when a transaction starts, and writes each stored record to the app's own tables. |
 | `SyncRecords` | Reads the stored records, for a mirror. |
@@ -110,7 +110,7 @@ A platform runs `SyncSchema.statements` in the migration that adds sync, and whe
 creates a new database. The statements create what is missing and change nothing
 that exists.
 
-On sign-out or account reset, `SyncStore.clear()` deletes all five `SyncSchema`
+On a complete account reset, `SyncStore.clear()` deletes all five `SyncSchema`
 tables (`sync_state`, `sync_outbox`, `sync_novels`, `sync_categories`,
 `sync_chapter_states`) atomically in one transaction without invoking `SyncMirror`
 hooks. For initial seeding of large libraries, `SyncStore.queueChunked` /
@@ -395,8 +395,8 @@ Limits to know:
 - A first read is sent only when it is earlier than the one sync knows. A later one
   stays on the device until the record next arrives.
 - A large change made while a sync runs is queued in one transaction.
-- `LibraryMirror.uninstall` drops the triggers, the notes and the category ids.
-  `SyncRunner.leave` does that and empties the store's tables too.
+- `LibraryMirror.uninstall` drops the triggers and the notes.
+  `SyncRunner.leave` also clears the queue and device state.
 - A first sync on a device whose clock is wrong sends the first reads by that clock:
   there is no service time to correct them with yet.
 
@@ -430,10 +430,18 @@ sync.
 every token whether the same account is still signed in, and sends no token when it is
 not. A refused token is refreshed once for each request (`HttpSyncRemote.withRefresh`).
 
-**Sign-out** is `leave`. In one transaction it drops the triggers and empties every
-sync table, the queue with them, and it forgets the anchor; the library stays as it
-is. What was queued is gone and is never sent, for this account or another. The
-device still knows whose library it has (`sync_owner`, a table the first start makes).
+**Sign-out** is `leave`. It drops the triggers and clears the queue, notes and
+device state in one transaction, then forgets the anchor. The library retains its
+owner (`sync_owner`), category IDs and the last server values for novels, categories
+and chapters. A returning account compares local values against these records so
+unchanged fields do not overwrite newer remote edits. The signed-out snapshot holds generation-zero records and the account’s device
+ID in separate tables so older debug builds see empty active tables. Returning to
+the same account on the same install reuses its registration with a fresh cursor.
+The snapshot records a random install id kept outside backups and device transfer;
+a database restored onto another install registers as a new device instead. The next full pull starts at generation one and removes any
+records the service no longer returns. A confirmed transfer clears the IDs and
+server records first. The old queue is gone, but local values still in the
+library can be sent as fresh edits when sync resumes.
 A `start` for another account throws `LibraryOwnerException` and sends nothing, until
 it is called with `takeLibrary = true`: whether this library goes to the new account is
 the user's choice, and the sign-in screen has to ask. The library then goes as it is,
@@ -444,13 +452,86 @@ The first sync after a `start` also lets edits the service refused go again, as
 background syncs come with sign-in.
 
 `appSyncRunner` makes the runner of the app's own database, the app's HTTP client
-and Room's change notices. Nothing in a release build makes one.
+and Room's change notices. The app has one, a Hilt singleton (`AccountModule`); sign-in
+and the debug build's commands both drive it.
+
+### Sign-in
+
+Settings → Account & sync opens `https://cloud.grimoireapp.org/connect` in a
+Custom Tab. Manage account opens `https://cloud.grimoireapp.org` without passing
+credentials. The app has no password form.
+
+| Setting | Production value | Build override |
+| --- | --- | --- |
+| Sync and exchange service | `https://api.grimoireapp.org` | `GRIMOIRE_API_URL` |
+| User pool | `us-east-1_QQIsYi1qe` | `GRIMOIRE_USER_POOL_ID` |
+| Native client | `4c2vs4u56v4rim00egbce68j5d` | `GRIMOIRE_AUTH_CLIENT_ID` |
+| Callback | `org.grimoireapp.app://auth/callback` | fixed |
+
+The app generates independent 32-byte random values for state and the PKCE
+verifier. It sends `platform=android`, `redirect_uri`, `state`, `code_challenge`
+and `code_challenge_method=S256` to the portal. Cardea 0.1.0 provides the browser
+contract and Keystore-backed attempt and session stores. The pending attempt
+survives process death and expires after ten minutes. Cancellation clears it.
+
+The callback must match the exact URI and contain one matching state and one
+code. The app consumes the attempt before posting `code`, `codeVerifier` and
+`redirectUri` as JSON to `/auth/exchange` without an Authorization header.
+A failed exchange requires a new sign-in. Nimbus verifies the RS256 signature
+using the pool’s JWKS, issuer, native client audience, expiry, ID token use and
+matching subject before the app stores a session. It discards the access token.
+
+`AccountSessions` supplies the ID token to sync. Near expiry the app calls
+Cognito `InitiateAuth` with `REFRESH_TOKEN_AUTH` and verifies the new ID token
+against the same subject. A temporary failure backs off. A refused refresh
+token expires the session. Sync never resends an identical refused ID token.
+
+| Account event | Runner |
+| --- | --- |
+| The saved session when the app starts, or a sign-in | `start` for the account |
+| Another account signed in | `leave`, then `start` for the new one |
+| Signed out | `leave`: the queue goes, the library stays |
+| Expired (the refresh token stopped working) | `stop`: the queue stays for when the same account signs in again |
+
+Before leaving, the app creates an empty marker in its no-backup directory.
+Startup repeats an interrupted sign-out before sync can start.
+If `leave` fails, the session stays signed in so sign-out can be retried.
+Otherwise the app clears the local credentials even offline and attempts
+Cognito `RevokeToken` for this device’s refresh token. Browser sessions and
+other devices stay signed in.
+
+A `start` that finds the store of another account (one that expired, before
+someone else signed in) leaves it first, so its queue is never sent for the new
+account. A `start` that finds the library was another account's
+(`LibraryOwnerException`) waits: the screen asks whether this library goes to the
+signed-in account, and "Sync this library" starts with `takeLibrary = true`. Signing
+out instead keeps the library as it is.
+
+The screen shows the number of rejected edits, including edits still waiting
+from earlier attempts, in place of the success checkmark.
+The screen reads the runner's `SyncStatus`: syncing, the time of the last sync, an
+outage with the time of the next try, and its own line for `SIGNED_OUT`,
+`ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE` and
+`QUOTA_EXCEEDED` (with the limit's translated name, for the service's `QuotaCode`s). "Sync now" also turns sync back on when it
+is off for a signed-in account.
+
+If Android ends the app while the person is in the browser, Cardea starts the app with
+the answer, and `MainActivity` finishes the sign-in with it. Nothing logs an
+authorization address, a redirect or a token.
+
+`AccountSyncTest` runs the account's events against a real runner and store;
+`CardeaAccountIdentityTest` uses signed test tokens and intercepted HTTP requests; `AccountSessionsTest` covers the token rules with `HttpSyncRemote`.
 
 ### Local sync from a debug build
 
 A debug build has a receiver for `adb shell am broadcast` commands, and allows plain
 HTTP to `127.0.0.1` and `localhost` only. A release build has neither, and no code
-that starts a sync. The receiver is guarded by `android.permission.DUMP`, so only
+of the debug build (`AccountReleaseIsolationTest`). The commands drive the app's one
+runner, the one sign-in drives too. A command takes the runner over from a signed-in
+account. While a debug connection is saved (`SyncHold`), account changes, sign-out
+and session expiry leave its runner and pending edits alone. Account sign-in and
+"Sync now" also leave it alone. After `SYNC_STOP` or `SYNC_LEAVE`,
+"Sync now" in Settings hands the runner back to the signed-in account. The receiver is guarded by `android.permission.DUMP`, so only
 `adb shell` and the system can send a command; no app can.
 
 1. Start the service's local build on the computer. It prints its address and a
@@ -481,7 +562,7 @@ Other commands, with the same `-n`:
 | `io.grimoire.app.debug.SYNC_NOW` | Syncs now, also after a refused token |
 | `io.grimoire.app.debug.SYNC_STATUS` | Prints the connection and the last result |
 | `io.grimoire.app.debug.SYNC_STOP` | Turns sync off; changes are still noted |
-| `io.grimoire.app.debug.SYNC_LEAVE` | Turns sync off and forgets it on this device |
+| `io.grimoire.app.debug.SYNC_LEAVE` | Turns sync off and discards the queue and saved baselines to seed a replacement service |
 
 `am broadcast` prints what came of a command as its result data. Each status goes to
 the log too: `adb logcat -s GrimoireSync`. The token is never logged. The debug
@@ -500,15 +581,16 @@ service's local build.
 
 ## Not here yet
 
-- Sync in a release build: the sign-in and sync screens, the place the service's address
-  comes from, and syncs while the app is not running.
+- Syncs while the app is not running.
 - The desktop app's database, in its own repository.
 - A way past 40 edits in a row that the service refuses without naming one. The
   search above stops there, so that a service that reads nothing costs a device
   about 40 requests a sync and not its whole queue. Until the service reads one of
   them, the edits behind such a run wait. The service names an edit whenever a
   field of it is at fault, so this is left only for a push it cannot take apart.
-- The question to the user when another account signs in (`LibraryOwnerException`).
+- Keeping two accounts' libraries apart on one device: the question when another
+  account signs in offers only to sync this library, or to sign out.
+- Sign-in with Google or Apple, and the account's devices, usage and deletion on screen.
 - Local books: the file locker, and the offer to upload books that have no original.
 - Merging categories of the same name from two devices.
 - Reading positions and installed sources. The engine passes over records of a kind

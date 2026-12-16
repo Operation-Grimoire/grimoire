@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">ऐप सेटिंग्स खोलें</string>
     <string name="onboarding_privacy_title">गोपनीयता और डायग्नोस्टिक्स</string>
     <string name="onboarding_privacy_subtitle">अनाम डायग्नोस्टिक्स के ज़रिए Grimoire को बेहतर बनाने में मदद करें। कोई भी व्यक्तिगत डेटा एकत्र नहीं किया जाता।</string>
-    <string name="onboarding_privacy_footer">उपन्यास के शीर्षक, लिंक और पढ़ने का इतिहास कभी आपके डिवाइस से बाहर नहीं जाता। इन्हें सेटिंग्स › गोपनीयता में कभी भी बदलें।</string>
+    <string name="onboarding_privacy_footer">डायग्नोस्टिक्स में उपन्यासों के शीर्षक, लिंक या पढ़ने का इतिहास शामिल नहीं होता। खाते का सिंक चालू करने पर लाइब्रेरी का विवरण और पढ़ने की प्रगति सिंक सेवा को भेजी जाती है।</string>
     <string name="onboarding_ready_title">सब तैयार है!</string>
     <string name="onboarding_ready_subtitle">सीधे अपनी लाइब्रेरी में जाएँ, या अपनी पहली किताबें जोड़ने का त्वरित तरीका चुनें।</string>
     <string name="onboarding_quickstart_section">त्वरित शुरुआत</string>

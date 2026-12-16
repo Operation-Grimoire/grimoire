@@ -102,6 +102,7 @@ class LibraryMirror(
             wanted.values.forEach { sql.execute(it) }
         }
         if (present.isNotEmpty()) return
+        sql.execute("DELETE FROM sync_category_rows WHERE localId NOT IN (SELECT id FROM categories WHERE isDefault = 0)")
         sql.execute("$NOTE SELECT '$CATEGORY', id, '$CHANGED', $NOW, NULL, NULL FROM categories WHERE isDefault = 0 ORDER BY id")
         sql.execute(
             "$NOTE SELECT '$NOVEL', id, '$ENTERED', $NOW, NULL, NULL FROM novels " +
@@ -110,13 +111,12 @@ class LibraryMirror(
     }
 
     /**
-     * Stops noting changes and forgets the notes and the category ids. For a device
-     * that leaves sync: the tables of the store are emptied with it.
+     * Stops noting changes and forgets the notes. Keep category IDs with the library
+     * so signing back into the same account does not create duplicate categories.
      */
     fun uninstall(sql: SyncSql) {
         triggers(sql).keys.forEach { sql.execute("DROP TRIGGER $it") }
         sql.execute("DELETE FROM sync_changes")
-        sql.execute("DELETE FROM sync_category_rows")
     }
 
     private fun triggers(sql: SyncSql): Map<String, String?> = sql.query(

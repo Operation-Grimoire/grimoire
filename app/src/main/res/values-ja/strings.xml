@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">アプリ設定を開く</string>
     <string name="onboarding_privacy_title">プライバシーと診断</string>
     <string name="onboarding_privacy_subtitle">匿名の診断データで Grimoire の改善にご協力ください。個人情報は一切収集されません。</string>
-    <string name="onboarding_privacy_footer">作品タイトル、リンク、読書履歴が端末外に送信されることはありません。設定 › プライバシーからいつでも変更できます。</string>
+    <string name="onboarding_privacy_footer">診断情報には小説のタイトル、リンク、読書履歴は含まれません。アカウントの同期を有効にすると、ライブラリの情報と読書の進捗が同期サービスに送信されます。</string>
     <string name="onboarding_ready_title">準備が整いました！</string>
     <string name="onboarding_ready_subtitle">すぐにライブラリを開くか、最初の本を追加する方法を選んでください。</string>
     <string name="onboarding_quickstart_section">クイックスタート</string>

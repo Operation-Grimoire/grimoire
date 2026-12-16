@@ -3,38 +3,41 @@ package io.grimoire.app.debug.sync
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.sync.SyncConnection
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.SyncStatus
-import io.grimoire.app.data.sync.appSyncRunner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Sync for a developer, in a debug build only: started and steered over
- * `adb shell am broadcast` (see [DebugSyncReceiver] and docs/sync.md), never by the
- * app's own screens. The connection is kept in a private file of the debug build, so
- * sync comes back on when the app starts again, until it is stopped.
+ * `adb shell am broadcast` (see [DebugSyncReceiver] and docs/sync.md). It drives the
+ * app's one [SyncRunner], the one account sign-in drives too: a command takes the
+ * runner over from a signed-in account. While its connection is saved, sign-in does
+ * not start the runner (see [holdsRunner]); after SYNC_STOP or SYNC_LEAVE, "Sync now"
+ * in Settings hands it back to the signed-in account. The connection is kept in a private
+ * file of the debug build, so sync comes back on when the app starts again, until it
+ * is stopped.
  */
 @Singleton
 class DebugSync @Inject constructor(
     @ApplicationContext context: Context,
-    database: AppDatabase,
-    client: OkHttpClient,
+    private val runner: SyncRunner,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val runner: SyncRunner = appSyncRunner(context, database, client, scope)
     private val saved = DebugSyncSettings(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
 
     /** The saved connection starting again. A command waits for it, so that a broadcast that starts the app finds sync as it was left. */
     @Volatile private var resuming: Job? = null
+
+    /** Whether a developer's connection is saved: sync is theirs until SYNC_STOP or SYNC_LEAVE. */
+    fun holdsRunner(): Boolean = saved.load() != null
 
     /** At the start of the app: logs each status, and turns sync back on if it was on. */
     fun resume() {
@@ -52,7 +55,11 @@ class DebugSync @Inject constructor(
     /** Carries out [command] and says what came of it. */
     internal suspend fun handle(command: DebugSyncCommand): String {
         resuming?.join()
-        return when (command) {
+        return runner.ownership.withLock { execute(command) }
+    }
+
+    private suspend fun execute(command: DebugSyncCommand): String =
+        when (command) {
             is DebugSyncCommand.Start -> {
                 // A start that is refused leaves sync off. The connection before it must not come back with the app.
                 saved.clear()
@@ -68,13 +75,12 @@ class DebugSync @Inject constructor(
                 "stopped"
             }
             DebugSyncCommand.Leave -> {
-                runner.leave()
+                runner.leave(reset = true)
                 saved.clear()
                 "left: sync is off and forgotten on this device"
             }
             DebugSyncCommand.Status -> "${runner.connection ?: "no connection"}; ${describe(runner.status.value)}"
         }
-    }
 
     companion object {
         const val TAG = "GrimoireSync"

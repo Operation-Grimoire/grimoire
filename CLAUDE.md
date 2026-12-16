@@ -46,8 +46,9 @@ data/
   cache/               CoverPreloader
 domain/                auth / migration / novelupdates info repositories
 extension/             ExtensionLoader / Manager + repo browsing
+auth/account/          Grimoire account: Cardea sign-in, SyncSessionProvider, AccountSync
 auth/github/           OAuth device flow (5 files)
-di/                    Hilt modules: Database, Preferences, GitHubAuth
+di/                    Hilt modules: Database, Preferences, GitHubAuth, Account
 util/                  ContentLanguages, LanguageLabels
 ```
 
@@ -109,9 +110,10 @@ See [`docs/reading-state-storage.md`](docs/reading-state-storage.md) for
 migration, receipt replay and rollback boundaries.
 `reading-core` also holds the account sync engine (`io.grimoire.reading.sync`):
 ids, stamps, the edit queue and the push/pull loop behind `SyncStore` and
-`SyncRemote` ports. Android's `SyncRunner` drives it for a `SyncSession`, and its `leave` is
-the sign-out; only a debug build starts it
-(over `adb`), never a release build. See [`docs/sync.md`](docs/sync.md).
+`SyncRemote` ports. Android's `SyncRunner` (one Hilt singleton) drives it for a `SyncSession`,
+and its `leave` is the sign-out. `auth/account/AccountSync` starts it for the account signed
+in with Cardea (browser sign-in, Settings > Account & sync); a debug build can also steer
+it over `adb`. See [`docs/sync.md`](docs/sync.md).
 
 ```bash
 ./gradlew :app:compileDebugKotlin            # fast typecheck
@@ -168,6 +170,7 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Backup format | `data/backup/BackupModels.kt` |
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |
 | GitHub OAuth | `auth/github/*` and `di/GitHubAuthModule.kt` |
+| Grimoire account sign-in + sync screen | `auth/account/*`, `di/AccountModule.kt`, `ui/screen/settings/account/*` (service settings: `GRIMOIRE_*` BuildConfig fields) |
 | Extension discovery | `extension/ExtensionLoader.kt`, `extension/ExtensionManager.kt` |
 | UI language + translations | `util/AppLocale.kt` (system per-app language on 13+), `res/xml/locales_config.xml`, `res/values-*/` (18 translations; Indonesian lives in `values-in`). A new string needs every translation or `LocaleCoverageTest` fails; it also fails when the locale lists drift. Strings used by `:shared-ui` composables live in its `composeResources` instead, with the same locales |
 | Source identity (derived from package, not declared) | `LoadedExtension.id` (← `sourceIdFor()` in the API); legacy ids re-keyed by `data/local/SourceIdMigrator.kt` |

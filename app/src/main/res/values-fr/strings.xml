@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">Ouvrir les paramètres</string>
     <string name="onboarding_privacy_title">Confidentialité et diagnostic</string>
     <string name="onboarding_privacy_subtitle">Aidez à améliorer Grimoire avec des diagnostics anonymes. Aucune donnée personnelle n’est collectée.</string>
-    <string name="onboarding_privacy_footer">Vos titres, liens et historiques de lecture ne quittent jamais votre appareil. Modifiable dans Paramètres › Confidentialité.</string>
+    <string name="onboarding_privacy_footer">Les diagnostics excluent les titres des romans, les liens et l’historique de lecture. Si vous activez la synchronisation du compte, les données de la bibliothèque et votre progression de lecture sont envoyées au service de synchronisation.</string>
     <string name="onboarding_ready_title">Tout est prêt !</string>
     <string name="onboarding_ready_subtitle">Ouvrez directement votre bibliothèque ou choisissez une action rapide pour ajouter vos premiers livres.</string>
     <string name="onboarding_quickstart_section">Démarrage rapide</string>

@@ -73,7 +73,13 @@ sealed interface SyncStatus {
     data object Syncing : SyncStatus
 
     /** The last sync finished. The next runs at [next], or sooner on a change or a request. */
-    data class Synced(val report: SyncReport, val at: Long, val next: Long) : SyncStatus
+    data class Synced(
+        val report: SyncReport,
+        val at: Long,
+        val next: Long,
+        /** Includes edits still set aside from earlier attempts. */
+        val rejected: Int = report.rejected,
+    ) : SyncStatus
 
     /**
      * The last sync failed. [failure] is the service's answer, or null for a failure of
@@ -123,7 +129,15 @@ class SyncRunner(
     private val anchors: AnchorStore = AnchorStore.None,
     private val random: Random = SecureRandom(),
     private val settleMillis: Long = SETTLE,
+    /**
+     * This install, from storage that backups and device transfers leave out. A saved
+     * device id is reused only on the install that saved it, so a restored copy of the
+     * database never registers as the device it came from.
+     */
+    private val installation: () -> String = { "" },
 ) {
+    /** Serializes account commands with changes to the saved debug connection. */
+    internal val ownership = Mutex()
     private val control = Mutex()
     @Volatile private var session: Session? = null
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Off)
@@ -225,8 +239,40 @@ class SyncRunner(
             sql.execute(LibrarySyncSchema.OWNER)
             val owner = sql.query("SELECT account FROM sync_owner") { it.text(0)!! }.firstOrNull()
             if (account == null && owner != null && owner != connection.account && !takeLibrary) throw LibraryOwnerException()
+            // Keep signed-out baselines outside the active tables. Older debug builds
+            // must see a clean first sync if installed over a signed-out build.
+            if (account == null) {
+                val returning = sql.query(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'saved_sync_state'",
+                ) { it.text(0) }.isNotEmpty()
+                if (returning) {
+                    val bound = sql.query(
+                        "SELECT name FROM pragma_table_info('saved_sync_state') WHERE name = 'installation'",
+                    ) { it.text(0) }.isNotEmpty()
+                    // Another install (a restored backup) starts a first sync as a new device.
+                    if (owner == connection.account && bound) {
+                        sql.execute(
+                            "INSERT INTO sync_state (id, account, deviceId, fullResync, generation) " +
+                                "SELECT 1, account, deviceId, 1, 1 FROM saved_sync_state WHERE account = ? AND installation = ?",
+                            listOf(connection.account, installation()),
+                        )
+                        if (sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()) {
+                            BASELINES.forEach { sql.execute("INSERT INTO $it SELECT * FROM saved_$it") }
+                        }
+                    }
+                    SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
+                }
+            }
+            // Category IDs and server records belong to the previous owner until a transfer is confirmed.
+            if (owner != null && owner != connection.account) {
+                sql.execute("DELETE FROM sync_category_rows")
+                BASELINES.forEach { sql.execute("DELETE FROM $it") }
+            }
             sql.execute("INSERT OR REPLACE INTO sync_owner (id, account) VALUES (1, ?)", listOf(connection.account))
             mirror.install(sql)
+            if (account == null) {
+                sql.execute("DELETE FROM sync_categories WHERE id NOT IN (SELECT id FROM sync_category_rows)")
+            }
             account == null
         }
         val started = Session(connection, engine, store, mirror, first)
@@ -242,14 +288,25 @@ class SyncRunner(
 
     /**
      * Turns sync off and forgets it on this device, for a sign-out: the triggers, the
-     * notes, the queue and every stored record go in one transaction. The app's library
+     * notes, queue and cursor go in one transaction. The app's library
      * stays as it is, with the name of the account it was synced for. The next [start]
      * is a first sync, and nothing queued before is ever sent.
      */
-    suspend fun leave() = control.withLock {
+    suspend fun leave(reset: Boolean = false) = control.withLock {
         stopSession()
         database.transaction { sql ->
             LibraryMirror(random).uninstall(sql)
+            val active = sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()
+            // A repeated leave after process death must preserve the first snapshot.
+            if (active || reset) SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
+            if (active && !reset) {
+                sql.execute("CREATE TABLE saved_sync_state (account TEXT NOT NULL, deviceId TEXT NOT NULL, installation TEXT NOT NULL)")
+                sql.execute("INSERT INTO saved_sync_state SELECT account, deviceId, ? FROM sync_state", listOf(installation()))
+                BASELINES.forEach {
+                    sql.execute("CREATE TABLE saved_$it AS SELECT * FROM $it")
+                    sql.execute("UPDATE saved_$it SET generation = 0")
+                }
+            }
             SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
         }
         anchors.save(null)
@@ -297,7 +354,11 @@ class SyncRunner(
             session.asked.set(false)
             _status.value = SyncStatus.Syncing
             val outcome = try {
-                Result.success(session.sync())
+                val report = session.sync()
+                val rejected = database.transaction { sql ->
+                    sql.query("SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL") { it.long(0)!! }.single()
+                }
+                Result.success(report to rejected.toInt())
             } catch (failure: Exception) {
                 // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.
                 currentCoroutineContext().ensureActive()
@@ -305,12 +366,13 @@ class SyncRunner(
             }
             val now = clock.wallMillis()
             held = 0
-            val report = outcome.getOrNull()
-            if (report != null) {
+            val synced = outcome.getOrNull()
+            if (synced != null) {
+                val (report, rejected) = synced
                 failures = 0
                 backingOff = false
                 wait = interval
-                _status.value = SyncStatus.Synced(report, now, now + interval)
+                _status.value = SyncStatus.Synced(report, now, now + interval, maxOf(report.rejected, rejected))
                 continue
             }
             val failure = outcome.exceptionOrNull()!!
@@ -352,6 +414,9 @@ class SyncRunner(
     }
 
     companion object {
+        private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states")
+        private val SAVED = BASELINES + "sync_state"
+
         /** How long a change settles before it is synced. */
         const val SETTLE = 5_000L
 

@@ -6,9 +6,8 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
 
 /**
- * Work a build variant adds to the start of the app, run at the end of
- * `GrimoireApp.onCreate`. A release build adds none; a debug build adds its
- * developer tools.
+ * Work added to the start of the app, run at the end of `GrimoireApp.onCreate`:
+ * account sync in every build, and a debug build's developer tools.
  */
 fun interface AppStartHook {
     fun onAppStart()

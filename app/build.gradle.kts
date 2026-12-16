@@ -78,6 +78,12 @@ fun resolveSecret(name: String): String =
         ?: ""
 val aptabaseAppKey: String = resolveSecret("APTABASE_APP_KEY")
 
+// Account and sync defaults. The portal callback is fixed in the manifest.
+fun accountSetting(name: String, default: String): String = resolveSecret(name).ifBlank { default }
+val grimoireApiUrl = accountSetting("GRIMOIRE_API_URL", "https://api.grimoireapp.org")
+val grimoireUserPoolId = accountSetting("GRIMOIRE_USER_POOL_ID", "us-east-1_QQIsYi1qe")
+val grimoireAuthClientId = accountSetting("GRIMOIRE_AUTH_CLIENT_ID", "4c2vs4u56v4rim00egbce68j5d")
+
 android {
     namespace = "io.grimoire.app"
     compileSdk {
@@ -97,6 +103,9 @@ android {
         buildConfigField("String", "EXTENSIONS_API_VERSION", "\"$extensionsApiVersion\"")
         buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$githubOAuthClientId\"")
         buildConfigField("String", "APTABASE_APP_KEY", "\"$aptabaseAppKey\"")
+        buildConfigField("String", "GRIMOIRE_API_URL", "\"$grimoireApiUrl\"")
+        buildConfigField("String", "GRIMOIRE_USER_POOL_ID", "\"$grimoireUserPoolId\"")
+        buildConfigField("String", "GRIMOIRE_AUTH_CLIENT_ID", "\"$grimoireAuthClientId\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -166,6 +175,7 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     // Account sign-in in the system browser (Custom Tabs), sessions in the Keystore.
     implementation(libs.cardea.kotlin.core)
+    implementation("com.nimbusds:nimbus-jose-jwt:10.10")
     implementation(libs.cardea.kotlin.android)
     testImplementation(libs.junit)
     // Virtual time for the sync runner's schedule.

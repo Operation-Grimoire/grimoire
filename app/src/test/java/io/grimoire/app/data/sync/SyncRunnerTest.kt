@@ -98,6 +98,11 @@ class SyncRunnerTest {
         runCurrent()
         assertEquals(listOf("register", "push 2", "pull"), remote.calls)
         assertEquals(SyncReport(pushed = 2, rejected = 2, fullResync = true), (runner.status.value as SyncStatus.Synced).report)
+        runner.syncNow()
+        runCurrent()
+        val next = runner.status.value as SyncStatus.Synced
+        assertEquals(0, next.report.rejected)
+        assertEquals(2, next.rejected)
     }
 
     @Test fun aChangeSyncsOnceItSettles() = runTest {

@@ -176,16 +176,19 @@ class LibraryMirrorTest {
         change()
         assertTrue(a.notes().isNotEmpty())
         a.edits()
-        assertTrue(a.categoryId(3) != null)
+        val original = checkNotNull(a.categoryId(3))
         a.exec("UPDATE categories SET name = 'Renamed' WHERE id = 3")
         assertEquals(listOf("category 3 changed"), a.notes())
 
         a.uninstall()
         assertEquals(schema, a.database.schema())
         assertEquals(emptyList<String>(), a.notes())
-        assertNull(a.categoryId(3))
+        assertEquals(original, a.categoryId(3))
         change()
+        a.exec("DELETE FROM categories WHERE id = 3")
         assertEquals(emptyList<String>(), a.notes())
+        a.install()
+        assertNull(a.categoryId(3))
     }
 
     @Test fun theLibraryAsItIsGoesOutWithTheFirstSync() {

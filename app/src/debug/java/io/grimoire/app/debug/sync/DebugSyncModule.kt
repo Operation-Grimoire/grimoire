@@ -1,10 +1,6 @@
 package io.grimoire.app.debug.sync
 
-import android.app.ActivityManager
-import android.app.Application
 import android.content.Context
-import android.os.Build
-import android.os.Process
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -12,6 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import io.grimoire.app.di.AppStartHook
+import io.grimoire.app.di.SyncHold
+import io.grimoire.app.util.isMainProcess
 
 /**
  * Turns sync back on when a debug build starts, if a developer had it on. Only in the
@@ -26,13 +24,7 @@ object DebugSyncModule {
     fun resumeDebugSync(@ApplicationContext context: Context, sync: dagger.Lazy<DebugSync>): AppStartHook =
         AppStartHook { if (isMainProcess(context)) sync.get().resume() }
 
-    private fun isMainProcess(context: Context): Boolean {
-        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Application.getProcessName()
-        } else {
-            context.getSystemService(ActivityManager::class.java)
-                .runningAppProcesses.orEmpty().firstOrNull { it.pid == Process.myPid() }?.processName
-        }
-        return name == context.applicationInfo.processName
-    }
+    /** A saved `adb` connection keeps sign-in from starting the runner too, so the two never race. */
+    @Provides
+    fun debugSyncHold(sync: dagger.Lazy<DebugSync>): SyncHold = SyncHold { sync.get().holdsRunner() }
 }

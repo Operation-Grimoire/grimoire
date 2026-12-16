@@ -84,7 +84,7 @@
     <string name="onboarding_notifications_open_settings">앱 설정 열기</string>
     <string name="onboarding_privacy_title">개인정보 및 진단</string>
     <string name="onboarding_privacy_subtitle">익명 진단 데이터로 Grimoire 개선에 도움을 주세요. 개인 정보는 수집되지 않습니다.</string>
-    <string name="onboarding_privacy_footer">작품 제목, 링크, 읽기 기록은 기기 밖으로 전송되지 않습니다. 설정 › 개인정보에서 언제든 변경할 수 있어요.</string>
+    <string name="onboarding_privacy_footer">진단 데이터에는 소설 제목, 링크, 읽기 기록이 포함되지 않습니다. 계정 동기화를 켜면 서재 정보와 읽기 진행 상황이 동기화 서비스로 전송됩니다.</string>
     <string name="onboarding_ready_title">모든 준비가 끝났어요!</string>
     <string name="onboarding_ready_subtitle">바로 라이브러리로 들어가거나 첫 책을 추가할 방법을 선택해 보세요.</string>
     <string name="onboarding_quickstart_section">빠른 시작</string>
