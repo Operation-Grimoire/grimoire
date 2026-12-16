@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
+    <string name="settings_account_title">帳號與同步</string>
+    <string name="settings_account_subtitle">登入以在裝置間同步書庫</string>
+    <string name="settings_account_signed_in">已登入為 %1$s</string>
+    <string name="account_intro_title">同步你的書庫</string>
+    <string name="account_intro_body">登入後，你的書庫、分類、評分和已讀章節會在每台裝置上保持一致。登出不會刪除此裝置上的任何內容。</string>
+    <string name="account_sign_in">登入</string>
+    <string name="account_signing_in">正在等待瀏覽器…</string>
+    <string name="account_sign_in_browser_hint">登入會在瀏覽器中開啟。Grimoire 絕不會看到你的密碼。</string>
+    <string name="account_expired_title">你的登入已過期</string>
+    <string name="account_expired_body">重新登入以繼續同步。在此期間你在此裝置上所做的變更會被保留，並在你登入後傳送。</string>
+    <string name="account_sign_in_again">重新登入</string>
+    <string name="account_section_account">帳號</string>
+    <string name="account_section_sync">同步</string>
+    <string name="account_signed_in">已登入</string>
+    <string name="account_sync_now">立即同步</string>
+    <string name="account_sign_out">登出</string>
+    <string name="account_sign_out_confirm_title">要登出嗎？</string>
+    <string name="account_sign_out_confirm_body">你的書庫會保留在此裝置上。尚未同步的變更將不會傳送。</string>
+    <string name="account_what_syncs">同步書庫、分類、評分和已讀章節。下載內容、閱讀位置和本機書籍保留在此裝置上。</string>
+    <string name="account_library_choice_title">此書庫曾與另一個帳號同步</string>
+    <string name="account_library_choice_body">也與此帳號同步嗎？其中的小說、分類和已讀章節將新增到此帳號。或登出以保持原樣。</string>
+    <string name="account_library_choice_confirm">同步此書庫</string>
+    <string name="account_problem_no_browser">沒有可用於登入的瀏覽器。</string>
+    <string name="account_problem_sign_in_failed">登入未完成。請再試一次。</string>
+    <string name="account_problem_storage">無法在此裝置上儲存登入資訊。</string>
+    <string name="account_problem_sync_not_started">無法開啟同步。輕觸「立即同步」再試一次。</string>
+    <string name="sync_status_off">同步已關閉</string>
+    <string name="sync_status_syncing">正在同步…</string>
+    <string name="sync_status_synced">上次同步：%1$s</string>
+    <string name="sync_status_retrying">無法連線至同步服務。下次嘗試：%1$s</string>
+    <string name="sync_status_not_accepted">同步服務未接受你的登入。輕觸「立即同步」，或登出後重新登入。</string>
+    <string name="sync_status_not_provisioned">你的帳號仍在設定中。請稍後輕觸「立即同步」。</string>
+    <string name="sync_status_deleting">此帳號正在刪除，因此不再同步。</string>
+    <string name="sync_status_account_unavailable">此帳號目前無法同步。</string>
+    <string name="sync_status_quota">你的帳號已達上限。新的變更會等到有空間時再處理。</string>
+    <string name="sync_status_quota_code">上限：%1$s</string>
+    <string name="sync_status_failed">同步失敗。輕觸「立即同步」再試一次。</string>
+    <string name="sync_status_failed_retrying">同步失敗。下次嘗試：%1$s</string>
+</resources>

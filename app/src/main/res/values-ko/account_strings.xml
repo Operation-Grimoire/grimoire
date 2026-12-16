@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
+    <string name="settings_account_title">계정 및 동기화</string>
+    <string name="settings_account_subtitle">로그인하여 기기 간에 서재를 동기화하세요</string>
+    <string name="settings_account_signed_in">%1$s(으)로 로그인됨</string>
+    <string name="account_intro_title">서재 동기화</string>
+    <string name="account_intro_body">로그인하면 서재, 카테고리, 평점, 읽은 챕터가 모든 기기에서 똑같이 유지됩니다. 로그아웃해도 이 기기에서는 아무것도 삭제되지 않습니다.</string>
+    <string name="account_sign_in">로그인</string>
+    <string name="account_signing_in">브라우저를 기다리는 중…</string>
+    <string name="account_sign_in_browser_hint">로그인은 브라우저에서 열립니다. Grimoire는 비밀번호를 볼 수 없습니다.</string>
+    <string name="account_expired_title">로그인이 만료되었습니다</string>
+    <string name="account_expired_body">동기화를 계속하려면 다시 로그인하세요. 그동안 이 기기에서 한 변경 사항은 보관되었다가 로그인 후 전송됩니다.</string>
+    <string name="account_sign_in_again">다시 로그인</string>
+    <string name="account_section_account">계정</string>
+    <string name="account_section_sync">동기화</string>
+    <string name="account_signed_in">로그인됨</string>
+    <string name="account_sync_now">지금 동기화</string>
+    <string name="account_sign_out">로그아웃</string>
+    <string name="account_sign_out_confirm_title">로그아웃할까요?</string>
+    <string name="account_sign_out_confirm_body">서재는 이 기기에 남아 있습니다. 아직 동기화되지 않은 변경 사항은 전송되지 않습니다.</string>
+    <string name="account_what_syncs">서재, 카테고리, 평점, 읽은 챕터가 동기화됩니다. 다운로드, 읽던 위치, 로컬 책은 이 기기에 남습니다.</string>
+    <string name="account_library_choice_title">이 서재는 다른 계정과 동기화되어 있었습니다</string>
+    <string name="account_library_choice_body">이 계정과도 동기화할까요? 소설, 카테고리, 읽은 챕터가 이 계정에 추가됩니다. 그대로 두려면 로그아웃하세요.</string>
+    <string name="account_library_choice_confirm">이 서재 동기화</string>
+    <string name="account_problem_no_browser">로그인에 사용할 수 있는 브라우저가 없습니다.</string>
+    <string name="account_problem_sign_in_failed">로그인이 완료되지 않았습니다. 다시 시도하세요.</string>
+    <string name="account_problem_storage">로그인 정보를 이 기기에 저장할 수 없습니다.</string>
+    <string name="account_problem_sync_not_started">동기화를 켤 수 없습니다. 다시 시도하려면 지금 동기화를 누르세요.</string>
+    <string name="sync_status_off">동기화가 꺼져 있습니다</string>
+    <string name="sync_status_syncing">동기화 중…</string>
+    <string name="sync_status_synced">마지막 동기화: %1$s</string>
+    <string name="sync_status_retrying">동기화 서비스에 연결할 수 없습니다. 다음 시도: %1$s</string>
+    <string name="sync_status_not_accepted">동기화 서비스가 로그인을 받아들이지 않았습니다. 지금 동기화를 누르거나 로그아웃 후 다시 로그인하세요.</string>
+    <string name="sync_status_not_provisioned">계정을 아직 준비하는 중입니다. 잠시 후 지금 동기화를 누르세요.</string>
+    <string name="sync_status_deleting">이 계정은 삭제 중이므로 더 이상 동기화되지 않습니다.</string>
+    <string name="sync_status_account_unavailable">이 계정은 지금 동기화할 수 없습니다.</string>
+    <string name="sync_status_quota">계정이 한도에 도달했습니다. 새 변경 사항은 공간이 생길 때까지 대기합니다.</string>
+    <string name="sync_status_quota_code">한도: %1$s</string>
+    <string name="sync_status_failed">동기화에 실패했습니다. 다시 시도하려면 지금 동기화를 누르세요.</string>
+    <string name="sync_status_failed_retrying">동기화에 실패했습니다. 다음 시도: %1$s</string>
+</resources>

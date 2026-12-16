@@ -1,0 +1,7 @@
+{
+  "android": [
+    {"category": "feature", "text": "Sign in to a Grimoire account from Settings > Account & sync to keep your library, categories, ratings and read chapters the same on every device. Sign-in opens in your browser."},
+    {"category": "feature", "text": "Account & sync shows whether your library is synced, offers Sync now, and lets you sign out without removing anything from this device."}
+  ],
+  "desktop": []
+}

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
+    <string name="settings_account_title">Konto &amp; Synchronisierung</string>
+    <string name="settings_account_subtitle">Melde dich an, um deine Bibliothek geräteübergreifend zu synchronisieren</string>
+    <string name="settings_account_signed_in">Angemeldet als %1$s</string>
+    <string name="account_intro_title">Bibliothek synchronisieren</string>
+    <string name="account_intro_body">Melde dich an, damit Bibliothek, Kategorien, Bewertungen und gelesene Kapitel auf jedem Gerät gleich sind. Beim Abmelden wird nichts von diesem Gerät entfernt.</string>
+    <string name="account_sign_in">Anmelden</string>
+    <string name="account_signing_in">Warte auf den Browser…</string>
+    <string name="account_sign_in_browser_hint">Die Anmeldung öffnet sich in deinem Browser. Grimoire sieht dein Passwort nie.</string>
+    <string name="account_expired_title">Deine Anmeldung ist abgelaufen</string>
+    <string name="account_expired_body">Melde dich erneut an, um weiter zu synchronisieren. Änderungen, die du in der Zwischenzeit auf diesem Gerät machst, bleiben erhalten und werden danach gesendet.</string>
+    <string name="account_sign_in_again">Erneut anmelden</string>
+    <string name="account_section_account">Konto</string>
+    <string name="account_section_sync">Synchronisierung</string>
+    <string name="account_signed_in">Angemeldet</string>
+    <string name="account_sync_now">Jetzt synchronisieren</string>
+    <string name="account_sign_out">Abmelden</string>
+    <string name="account_sign_out_confirm_title">Abmelden?</string>
+    <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Noch nicht synchronisierte Änderungen werden nicht gesendet.</string>
+    <string name="account_what_syncs">Bibliothek, Kategorien, Bewertungen und gelesene Kapitel werden synchronisiert. Downloads, Lesepositionen und lokale Bücher bleiben auf diesem Gerät.</string>
+    <string name="account_library_choice_title">Diese Bibliothek wurde mit einem anderen Konto synchronisiert</string>
+    <string name="account_library_choice_body">Auch mit diesem Konto synchronisieren? Ihre Romane, Kategorien und gelesenen Kapitel werden diesem Konto hinzugefügt. Oder melde dich ab, um sie unverändert zu lassen.</string>
+    <string name="account_library_choice_confirm">Diese Bibliothek synchronisieren</string>
+    <string name="account_problem_no_browser">Kein Browser zum Anmelden verfügbar.</string>
+    <string name="account_problem_sign_in_failed">Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.</string>
+    <string name="account_problem_storage">Die Anmeldung konnte auf diesem Gerät nicht gespeichert werden.</string>
+    <string name="account_problem_sync_not_started">Die Synchronisierung konnte nicht eingeschaltet werden. Tippe auf „Jetzt synchronisieren“, um es erneut zu versuchen.</string>
+    <string name="sync_status_off">Synchronisierung ist aus</string>
+    <string name="sync_status_syncing">Wird synchronisiert…</string>
+    <string name="sync_status_synced">Zuletzt synchronisiert: %1$s</string>
+    <string name="sync_status_retrying">Der Synchronisierungsdienst ist nicht erreichbar. Nächster Versuch: %1$s</string>
+    <string name="sync_status_not_accepted">Der Synchronisierungsdienst hat deine Anmeldung nicht akzeptiert. Tippe auf „Jetzt synchronisieren“ oder melde dich ab und wieder an.</string>
+    <string name="sync_status_not_provisioned">Dein Konto wird noch eingerichtet. Tippe gleich auf „Jetzt synchronisieren“.</string>
+    <string name="sync_status_deleting">Dieses Konto wird gelöscht und synchronisiert daher nicht mehr.</string>
+    <string name="sync_status_account_unavailable">Dieses Konto kann gerade nicht synchronisieren.</string>
+    <string name="sync_status_quota">Dein Konto hat ein Limit erreicht. Neue Änderungen warten, bis wieder Platz ist.</string>
+    <string name="sync_status_quota_code">Limit: %1$s</string>
+    <string name="sync_status_failed">Synchronisierung fehlgeschlagen. Tippe auf „Jetzt synchronisieren“, um es erneut zu versuchen.</string>
+    <string name="sync_status_failed_retrying">Synchronisierung fehlgeschlagen. Nächster Versuch: %1$s</string>
+</resources>

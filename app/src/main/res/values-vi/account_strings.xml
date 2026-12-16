@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
+    <string name="settings_account_title">Tài khoản và đồng bộ</string>
+    <string name="settings_account_subtitle">Đăng nhập để đồng bộ thư viện giữa các thiết bị</string>
+    <string name="settings_account_signed_in">Đã đăng nhập với %1$s</string>
+    <string name="account_intro_title">Đồng bộ thư viện của bạn</string>
+    <string name="account_intro_body">Đăng nhập để thư viện, danh mục, đánh giá và các chương đã đọc giống nhau trên mọi thiết bị. Đăng xuất không bao giờ xóa gì khỏi thiết bị này.</string>
+    <string name="account_sign_in">Đăng nhập</string>
+    <string name="account_signing_in">Đang chờ trình duyệt…</string>
+    <string name="account_sign_in_browser_hint">Trang đăng nhập mở trong trình duyệt. Grimoire không bao giờ thấy mật khẩu của bạn.</string>
+    <string name="account_expired_title">Phiên đăng nhập của bạn đã kết thúc</string>
+    <string name="account_expired_body">Đăng nhập lại để tiếp tục đồng bộ. Những thay đổi bạn làm trên thiết bị này trong lúc đó được giữ lại và gửi đi khi bạn quay lại.</string>
+    <string name="account_sign_in_again">Đăng nhập lại</string>
+    <string name="account_section_account">Tài khoản</string>
+    <string name="account_section_sync">Đồng bộ</string>
+    <string name="account_signed_in">Đã đăng nhập</string>
+    <string name="account_sync_now">Đồng bộ ngay</string>
+    <string name="account_sign_out">Đăng xuất</string>
+    <string name="account_sign_out_confirm_title">Đăng xuất?</string>
+    <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Những thay đổi chưa được đồng bộ sẽ không được gửi đi.</string>
+    <string name="account_what_syncs">Thư viện, danh mục, đánh giá và các chương đã đọc được đồng bộ. Bản tải xuống, vị trí đọc và sách cục bộ ở lại trên thiết bị này.</string>
+    <string name="account_library_choice_title">Thư viện này đã được đồng bộ với một tài khoản khác</string>
+    <string name="account_library_choice_body">Đồng bộ thư viện này với tài khoản này nữa? Truyện, danh mục và các chương đã đọc sẽ được thêm vào tài khoản này. Hoặc đăng xuất để giữ nguyên.</string>
+    <string name="account_library_choice_confirm">Đồng bộ thư viện này</string>
+    <string name="account_problem_no_browser">Không có trình duyệt nào để đăng nhập.</string>
+    <string name="account_problem_sign_in_failed">Đăng nhập chưa hoàn tất. Hãy thử lại.</string>
+    <string name="account_problem_storage">Không thể lưu thông tin đăng nhập trên thiết bị này.</string>
+    <string name="account_problem_sync_not_started">Không thể bật đồng bộ. Nhấn Đồng bộ ngay để thử lại.</string>
+    <string name="sync_status_off">Đồng bộ đang tắt</string>
+    <string name="sync_status_syncing">Đang đồng bộ…</string>
+    <string name="sync_status_synced">Đồng bộ lần cuối: %1$s</string>
+    <string name="sync_status_retrying">Không thể kết nối dịch vụ đồng bộ. Lần thử tiếp theo: %1$s</string>
+    <string name="sync_status_not_accepted">Dịch vụ đồng bộ không chấp nhận đăng nhập của bạn. Nhấn Đồng bộ ngay, hoặc đăng xuất rồi đăng nhập lại.</string>
+    <string name="sync_status_not_provisioned">Tài khoản của bạn vẫn đang được thiết lập. Hãy nhấn Đồng bộ ngay sau giây lát.</string>
+    <string name="sync_status_deleting">Tài khoản này đang bị xóa nên không còn đồng bộ.</string>
+    <string name="sync_status_account_unavailable">Tài khoản này hiện không thể đồng bộ.</string>
+    <string name="sync_status_quota">Tài khoản của bạn đã đạt giới hạn. Các thay đổi mới sẽ chờ đến khi có chỗ.</string>
+    <string name="sync_status_quota_code">Giới hạn: %1$s</string>
+    <string name="sync_status_failed">Đồng bộ thất bại. Nhấn Đồng bộ ngay để thử lại.</string>
+    <string name="sync_status_failed_retrying">Đồng bộ thất bại. Lần thử tiếp theo: %1$s</string>
+</resources>

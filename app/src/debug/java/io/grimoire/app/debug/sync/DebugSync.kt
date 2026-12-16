@@ -3,34 +3,32 @@ package io.grimoire.app.debug.sync
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.sync.SyncConnection
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.SyncStatus
-import io.grimoire.app.data.sync.appSyncRunner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Sync for a developer, in a debug build only: started and steered over
- * `adb shell am broadcast` (see [DebugSyncReceiver] and docs/sync.md), never by the
- * app's own screens. The connection is kept in a private file of the debug build, so
- * sync comes back on when the app starts again, until it is stopped.
+ * `adb shell am broadcast` (see [DebugSyncReceiver] and docs/sync.md). It drives the
+ * app's one [SyncRunner], the one account sign-in drives too: a command takes the
+ * runner over from a signed-in account until the app starts again, so sign out in
+ * Settings before syncing with a local service. The connection is kept in a private
+ * file of the debug build, so sync comes back on when the app starts again, until it
+ * is stopped.
  */
 @Singleton
 class DebugSync @Inject constructor(
     @ApplicationContext context: Context,
-    database: AppDatabase,
-    client: OkHttpClient,
+    private val runner: SyncRunner,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val runner: SyncRunner = appSyncRunner(context, database, client, scope)
     private val saved = DebugSyncSettings(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
 
     /** The saved connection starting again. A command waits for it, so that a broadcast that starts the app finds sync as it was left. */

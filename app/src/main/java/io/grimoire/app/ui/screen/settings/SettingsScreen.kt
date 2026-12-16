@@ -16,11 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import io.grimoire.app.R
+import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.ui.screen.settings.account.AccountSettingsRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    accountState: AccountSyncState,
     onNavigateBack: () -> Unit,
+    onNavigateToAccount: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToBehavior: () -> Unit,
     onNavigateToLibrary: () -> Unit,
@@ -56,6 +60,9 @@ fun SettingsScreen(
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
+            item {
+                AccountSettingsRow(state = accountState, icon = AppIcons.AccountCircle, onClick = onNavigateToAccount)
+            }
             item {
                 SettingsNavItem(
                     icon = AppIcons.ColorLens,

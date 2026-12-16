@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
+    <string name="settings_account_title">الحساب والمزامنة</string>
+    <string name="settings_account_subtitle">سجّل الدخول لمزامنة مكتبتك بين الأجهزة</string>
+    <string name="settings_account_signed_in">تم تسجيل الدخول باسم %1$s</string>
+    <string name="account_intro_title">زامن مكتبتك</string>
+    <string name="account_intro_body">سجّل الدخول لتبقى مكتبتك وفئاتك وتقييماتك والفصول المقروءة متطابقة على كل جهاز. تسجيل الخروج لا يحذف أي شيء من هذا الجهاز.</string>
+    <string name="account_sign_in">تسجيل الدخول</string>
+    <string name="account_signing_in">في انتظار المتصفح…</string>
+    <string name="account_sign_in_browser_hint">يُفتح تسجيل الدخول في متصفحك. لا يرى Grimoire كلمة مرورك أبدًا.</string>
+    <string name="account_expired_title">انتهت جلسة تسجيل الدخول</string>
+    <string name="account_expired_body">سجّل الدخول مجددًا لمتابعة المزامنة. التغييرات التي تجريها على هذا الجهاز في هذه الأثناء تُحفظ وتُرسل عند عودتك.</string>
+    <string name="account_sign_in_again">تسجيل الدخول مجددًا</string>
+    <string name="account_section_account">الحساب</string>
+    <string name="account_section_sync">المزامنة</string>
+    <string name="account_signed_in">تم تسجيل الدخول</string>
+    <string name="account_sync_now">زامن الآن</string>
+    <string name="account_sign_out">تسجيل الخروج</string>
+    <string name="account_sign_out_confirm_title">هل تريد تسجيل الخروج؟</string>
+    <string name="account_sign_out_confirm_body">تبقى مكتبتك على هذا الجهاز. لن تُرسل التغييرات التي لم تتم مزامنتها بعد.</string>
+    <string name="account_what_syncs">تتم مزامنة مكتبتك وفئاتك وتقييماتك والفصول المقروءة. تبقى التنزيلات ومواضع القراءة والكتب المحلية على هذا الجهاز.</string>
+    <string name="account_library_choice_title">تمت مزامنة هذه المكتبة مع حساب آخر</string>
+    <string name="account_library_choice_body">هل تريد مزامنتها مع هذا الحساب أيضًا؟ ستُضاف رواياتها وفئاتها وفصولها المقروءة إلى هذا الحساب. أو سجّل الخروج لإبقائها كما هي.</string>
+    <string name="account_library_choice_confirm">زامن هذه المكتبة</string>
+    <string name="account_problem_no_browser">لا يتوفر متصفح لتسجيل الدخول.</string>
+    <string name="account_problem_sign_in_failed">لم يكتمل تسجيل الدخول. حاول مرة أخرى.</string>
+    <string name="account_problem_storage">تعذّر حفظ تسجيل الدخول على هذا الجهاز.</string>
+    <string name="account_problem_sync_not_started">تعذّر تشغيل المزامنة. انقر على زامن الآن للمحاولة مرة أخرى.</string>
+    <string name="sync_status_off">المزامنة متوقفة</string>
+    <string name="sync_status_syncing">جارٍ المزامنة…</string>
+    <string name="sync_status_synced">آخر مزامنة: %1$s</string>
+    <string name="sync_status_retrying">تعذّر الوصول إلى خدمة المزامنة. المحاولة التالية: %1$s</string>
+    <string name="sync_status_not_accepted">لم تقبل خدمة المزامنة تسجيل دخولك. انقر على زامن الآن، أو سجّل الخروج ثم الدخول مجددًا.</string>
+    <string name="sync_status_not_provisioned">لا يزال حسابك قيد الإعداد. انقر على زامن الآن بعد قليل.</string>
+    <string name="sync_status_deleting">يجري حذف هذا الحساب، لذا لم يعد يُزامن.</string>
+    <string name="sync_status_account_unavailable">لا يمكن لهذا الحساب المزامنة الآن.</string>
+    <string name="sync_status_quota">وصل حسابك إلى حدٍّ ما. تنتظر التغييرات الجديدة حتى تتوفر مساحة.</string>
+    <string name="sync_status_quota_code">الحد: %1$s</string>
+    <string name="sync_status_failed">فشلت المزامنة. انقر على زامن الآن للمحاولة مرة أخرى.</string>
+    <string name="sync_status_failed_retrying">فشلت المزامنة. المحاولة التالية: %1$s</string>
+</resources>

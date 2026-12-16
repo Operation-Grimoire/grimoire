@@ -3,9 +3,9 @@
 Sync keeps a signed-in person's library, categories and chapter read state the same
 on every device. This page covers the shared engine in `reading-core`, its SQL
 store, how it reaches the service, and how the Android app's database and HTTP client
-carry it. A release build never starts a sync: sign-in and its screens are the next slice
-of #442. A debug build can sync with a service on the developer's computer; see
-[Local sync from a debug build](#local-sync-from-a-debug-build).
+carry it. Every build syncs for the account signed in under Settings > Account & sync
+(see [Sign-in](#sign-in)). A debug build can also sync with a service on the
+developer's computer; see [Local sync from a debug build](#local-sync-from-a-debug-build).
 
 ## Parts
 
@@ -444,13 +444,76 @@ The first sync after a `start` also lets edits the service refused go again, as
 background syncs come with sign-in.
 
 `appSyncRunner` makes the runner of the app's own database, the app's HTTP client
-and Room's change notices. Nothing in a release build makes one.
+and Room's change notices. The app has one, a Hilt singleton (`AccountModule`); sign-in
+and the debug build's commands both drive it.
+
+### Sign-in
+
+A person signs in on the service's Cognito hosted pages in the system browser, with the
+authorization code grant and PKCE, through
+[`cardea-kotlin-android`](https://github.com/Operation-Leyline/cardea/tree/main/kotlin)
+`0.1.0` (GitHub Packages, `Operation-Leyline/cardea`). The app has no password form.
+
+| Setting | Value | BuildConfig / override |
+| --- | --- | --- |
+| Sync service | `https://api.grimoireapp.org` | `GRIMOIRE_API_URL` |
+| Hosted sign-in domain | `https://auth.grimoireapp.org` | `GRIMOIRE_AUTH_DOMAIN` |
+| User pool | `us-east-1_QQIsYi1qe` | `GRIMOIRE_USER_POOL_ID` |
+| App client (native, no secret) | `4c2vs4u56v4rim00egbce68j5d` | `GRIMOIRE_AUTH_CLIENT_ID` |
+| Scopes | `openid email profile` | fixed |
+| Callback | `org.grimoireapp.app://auth/callback` | fixed: the manifest declares the scheme |
+| Sign-out return | `org.grimoireapp.app://auth/signed-out` | fixed |
+
+A local or staging build overrides a value with a Gradle property, an environment
+variable or `local.properties` of the same name. The callback addresses stay: they are
+registered on every app client, and `CardeaRedirectActivity` receives both
+(`org.grimoireapp.app://auth`). Cardea passes on only the address the open tab awaits,
+with the pending sign-in's `state`, so another app cannot finish a sign-in.
+
+| Part | Role |
+| --- | --- |
+| `CardeaAccountIdentity` | The one `CardeaClient`, with the session in `KeystoreSessionStore` and the pending sign-in in `KeystoreAttemptStore` (Android Keystore, no-backup directory). Maps Cardea's states, events and failures to the app's `AccountState`, `AccountEvent` and `AccountProblem`. |
+| `AccountSessions` | The `SyncSessionProvider`: the signed-in account (`sub`, email, name) at the service, with Cardea's ID token. Cardea refreshes a token only near its expiry and cannot force one, so a forced refresh after a refusal returns null when Cardea's token is the one refused: the sync halts as signed out rather than send it again. A refresh that failed for now (`RefreshFailed`) is an `IOException`, which the service client reads as `UNAVAILABLE`, so the runner backs off. |
+| `AccountSync` | Turns the runner on and off as the account changes, one change at a time and in the order of Cardea's events. |
+| `AccountSettingsScreen` | Settings > Account & sync: sign-in in a Custom Tab, the account, the sync status, "Sync now" and sign-out. |
+
+| Account event | Runner |
+| --- | --- |
+| The saved session when the app starts, or a sign-in | `start` for the account |
+| Another account signed in | `leave`, then `start` for the new one |
+| Signed out | `leave`: the queue goes, the library stays |
+| Expired (the refresh token stopped working) | `stop`: the queue stays for when the same account signs in again |
+
+Sign-out waits for `leave` before it ends the session, and then opens the pool's
+`/logout` page in a Custom Tab so the browser does not sign the person straight back
+in. A `start` that finds the store of another account (one that expired, before
+someone else signed in) leaves it first, so its queue is never sent for the new
+account. A `start` that finds the library was another account's
+(`LibraryOwnerException`) waits: the screen asks whether this library goes to the
+signed-in account, and "Sync this library" starts with `takeLibrary = true`. Signing
+out instead keeps the library as it is.
+
+The screen reads the runner's `SyncStatus`: syncing, the time of the last sync, an
+outage with the time of the next try, and its own line for `SIGNED_OUT`,
+`ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE` and
+`QUOTA_EXCEEDED` (with the limit's code). "Sync now" also turns sync back on when it
+is off for a signed-in account.
+
+If Android ends the app while the person is in the browser, Cardea starts the app with
+the answer, and `MainActivity` finishes the sign-in with it. Nothing logs an
+authorization address, a redirect or a token.
+
+`AccountSyncTest` runs the account's events against a real runner and store;
+`CardeaAccountIdentityTest` runs a real `CardeaClient` with the production settings and
+a saved session; `AccountSessionsTest` covers the token rules with `HttpSyncRemote`.
 
 ### Local sync from a debug build
 
 A debug build has a receiver for `adb shell am broadcast` commands, and allows plain
 HTTP to `127.0.0.1` and `localhost` only. A release build has neither, and no code
-that starts a sync. The receiver is guarded by `android.permission.DUMP`, so only
+of the debug build (`AccountReleaseIsolationTest`). The commands drive the app's one
+runner, the one sign-in drives too: sign out in Settings before syncing with a local
+service, since a command takes the runner over from a signed-in account. The receiver is guarded by `android.permission.DUMP`, so only
 `adb shell` and the system can send a command; no app can.
 
 1. Start the service's local build on the computer. It prints its address and a
@@ -500,15 +563,16 @@ service's local build.
 
 ## Not here yet
 
-- Sync in a release build: the sign-in and sync screens, the place the service's address
-  comes from, and syncs while the app is not running.
+- Syncs while the app is not running.
 - The desktop app's database, in its own repository.
 - A way past 40 edits in a row that the service refuses without naming one. The
   search above stops there, so that a service that reads nothing costs a device
   about 40 requests a sync and not its whole queue. Until the service reads one of
   them, the edits behind such a run wait. The service names an edit whenever a
   field of it is at fault, so this is left only for a push it cannot take apart.
-- The question to the user when another account signs in (`LibraryOwnerException`).
+- Keeping two accounts' libraries apart on one device: the question when another
+  account signs in offers only to sync this library, or to sign out.
+- Sign-in with Google or Apple, and the account's devices, usage and deletion on screen.
 - Local books: the file locker, and the offer to upload books that have no original.
 - Merging categories of the same name from two devices.
 - Reading positions and installed sources. The engine passes over records of a kind

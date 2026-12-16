@@ -1,0 +1,258 @@
+package io.grimoire.app.auth.account
+
+import com.operationleyline.cardea.android.BrowserResult
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.sync.LibraryInstall
+import io.grimoire.app.data.sync.StandInRemote
+import io.grimoire.app.data.sync.SyncRunner
+import io.grimoire.app.data.sync.SyncStatus
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SyncClock
+import io.grimoire.reading.sync.SyncDevice
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Random
+
+/** How the account's sign-in, sign-out and expiry turn the app's sync runner on and off. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AccountSyncTest {
+    private val reader = AccountInfo("sub-a", "a@example.com", "A")
+    private val other = AccountInfo("sub-b", "b@example.com", null)
+    private val remote = StandInRemote()
+    private val install = LibraryInstall(remote, Random(1), Random(2))
+
+    /** The account of each remote the runner made, in order. */
+    private val remotesFor = ArrayList<String>()
+
+    private fun count(table: String): Long = install.long("SELECT COUNT(*) FROM $table")!!
+    private fun triggers(): Long = count("sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'")
+    private fun addNovel(n: Int) = install.save(NovelEntity(sourceId = 17, url = "/n/$n", title = "Novel $n", favorite = true))
+
+    private fun TestScope.accountSync(identity: FakeIdentity): Pair<AccountSync, SyncRunner> {
+        val runner = SyncRunner(
+            install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            remoteFor = { session -> remotesFor += session.accountId; remote },
+            changes = emptyFlow(),
+            clock = SyncClock.wallOnly { testScheduler.currentTime },
+            random = Random(3),
+        )
+        return AccountSync(identity, runner, ENDPOINT, backgroundScope, INTERVAL) to runner
+    }
+
+    @Test fun theSavedAccountSyncsWhenTheAppStarts() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        assertEquals("sub-a", runner.connection?.account)
+        assertEquals(ENDPOINT, runner.connection?.endpoint)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(listOf("sub-a"), remotesFor)
+        assertEquals(AccountState.SignedIn(reader), sync.state.value.account)
+    }
+
+    @Test fun nobodySignedInSyncsNothing() = runTest {
+        addNovel(1)
+        val (sync, runner) = accountSync(FakeIdentity(AccountState.SignedOut))
+        sync.start()
+        runCurrent()
+        assertNull(runner.connection)
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertEquals(0L, triggers())
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(AccountState.SignedOut, sync.state.value.account)
+    }
+
+    @Test fun aSignInTurnsSyncOn() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity()
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        assertEquals("https://auth.example/oauth2/authorize", sync.beginSignIn())
+        runCurrent()
+        assertTrue(sync.state.value.signingIn)
+        identity.next = reader
+        sync.finishSignIn(BrowserResult.Redirect("org.grimoireapp.app://auth/callback?code=c&state=s"))
+        runCurrent()
+        assertFalse(sync.state.value.signingIn)
+        assertNull(sync.state.value.problem)
+        assertEquals("sub-a", runner.connection?.account)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun signOutLeavesSyncAndKeepsTheLibrary() = runTest {
+        addNovel(1)
+        addNovel(2)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        // The service never answers, so everything stays queued.
+        repeat(4) { remote.failures.add(RemoteFailure.UNAVAILABLE) }
+        sync.start()
+        runCurrent()
+        assertTrue(count("sync_outbox") > 0)
+        val library = install.library()
+        var queuedAtSignOut = -1L
+        identity.beforeSignOut = { queuedAtSignOut = count("sync_outbox") }
+
+        assertEquals("https://auth.example/logout", sync.signOut())
+        runCurrent()
+        // Sync left before the session went: nothing queued was there to send.
+        assertEquals(0L, queuedAtSignOut)
+        assertEquals(0L, count("sync_outbox"))
+        assertEquals(0L, count("sync_state"))
+        assertEquals(0L, triggers())
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertNull(runner.connection)
+        assertEquals(library, install.library())
+        assertEquals(AccountState.SignedOut, sync.state.value.account)
+    }
+
+    @Test fun anExpiredSessionStopsSyncAndKeepsTheQueueForTheSameAccount() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        // The service does not answer the first sync, so its edits stay queued.
+        remote.failures.add(RemoteFailure.UNAVAILABLE)
+        sync.start()
+        runCurrent()
+        val queued = count("sync_outbox")
+        assertTrue(queued > 0)
+
+        identity.expire()
+        runCurrent()
+        assertEquals(SyncStatus.Off, runner.status.value)
+        assertEquals(queued, count("sync_outbox"))
+        // Changes made meanwhile are still noted.
+        assertTrue(triggers() > 0)
+        assertEquals(AccountState.Expired, sync.state.value.account)
+
+        identity.signIn(reader)
+        runCurrent()
+        assertEquals("sub-a", runner.connection?.account)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertFalse(sync.state.value.libraryChoice)
+    }
+
+    @Test fun anotherAccountAfterAnExpiryNeverGetsTheFirstOnesQueue() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        // The service does not answer the first sync, so its edits stay queued.
+        remote.failures.add(RemoteFailure.UNAVAILABLE)
+        sync.start()
+        runCurrent()
+        identity.expire()
+        runCurrent()
+        remote.sent.clear()
+        remote.calls.clear()
+
+        identity.signIn(other)
+        runCurrent()
+        // The first account's queue is gone; the library waits for the person's answer.
+        assertEquals(0L, count("sync_outbox"))
+        assertTrue(sync.state.value.libraryChoice)
+        assertNull(runner.connection)
+        assertEquals(emptyList<String>(), remote.calls)
+
+        sync.takeLibrary()
+        runCurrent()
+        assertFalse(sync.state.value.libraryChoice)
+        assertEquals("sub-b", runner.connection?.account)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(listOf("sub-a", "sub-b"), remotesFor.distinct())
+    }
+
+    @Test fun anAccountChangeLeavesThenAsksAboutTheLibrary() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        assertEquals("sub-a", runner.connection?.account)
+
+        identity.signIn(other)
+        runCurrent()
+        assertNull(runner.connection)
+        assertEquals(0L, count("sync_state"))
+        assertTrue(sync.state.value.libraryChoice)
+
+        // Signing out answers the question too.
+        sync.signOut()
+        runCurrent()
+        assertFalse(sync.state.value.libraryChoice)
+    }
+
+    @Test fun signInProblemsAreShownButAClosedBrowserIsNot() = runTest {
+        val identity = FakeIdentity()
+        val (sync, _) = accountSync(identity)
+        sync.start()
+        runCurrent()
+
+        identity.signInFailure = AccountProblem.STORAGE
+        assertNull(sync.beginSignIn())
+        runCurrent()
+        assertEquals(AccountProblem.STORAGE, sync.state.value.problem)
+        assertFalse(sync.state.value.signingIn)
+        identity.signInFailure = null
+
+        sync.beginSignIn()
+        sync.finishSignIn(BrowserResult.Cancelled)
+        runCurrent()
+        assertNull(sync.state.value.problem)
+        assertFalse(sync.state.value.signingIn)
+
+        sync.beginSignIn()
+        sync.finishSignIn(BrowserResult.NoBrowser)
+        runCurrent()
+        assertEquals(AccountProblem.NO_BROWSER, sync.state.value.problem)
+        sync.dismissProblem()
+        runCurrent()
+        assertNull(sync.state.value.problem)
+    }
+
+    @Test fun syncNowTurnsSyncBackOnForTheSignedInAccount() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        runner.stop()
+        assertNull(runner.connection)
+
+        sync.syncNow()
+        runCurrent()
+        assertEquals("sub-a", runner.connection?.account)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun aRefusedSignInHaltsUntilSyncNow() = runTest {
+        addNovel(1)
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        remote.failures.add(RemoteFailure.SIGNED_OUT)
+        sync.start()
+        runCurrent()
+        val failed = runner.status.value as SyncStatus.Failed
+        assertEquals(RemoteFailure.SIGNED_OUT, failed.failure)
+        assertNull(failed.next)
+
+        sync.syncNow()
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
+    companion object {
+        const val ENDPOINT = "https://api.grimoireapp.org"
+        const val INTERVAL = 600_000L
+    }
+}

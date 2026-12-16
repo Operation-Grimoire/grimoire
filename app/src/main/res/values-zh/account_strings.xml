@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
+    <string name="settings_account_title">账号与同步</string>
+    <string name="settings_account_subtitle">登录以在设备间同步书架</string>
+    <string name="settings_account_signed_in">已登录为 %1$s</string>
+    <string name="account_intro_title">同步你的书架</string>
+    <string name="account_intro_body">登录后，你的书架、分类、评分和已读章节会在每台设备上保持一致。退出登录不会删除此设备上的任何内容。</string>
+    <string name="account_sign_in">登录</string>
+    <string name="account_signing_in">正在等待浏览器…</string>
+    <string name="account_sign_in_browser_hint">登录将在浏览器中打开。Grimoire 永远不会看到你的密码。</string>
+    <string name="account_expired_title">你的登录已过期</string>
+    <string name="account_expired_body">重新登录以继续同步。在此期间你在此设备上所做的更改会被保留，并在你登录后发送。</string>
+    <string name="account_sign_in_again">重新登录</string>
+    <string name="account_section_account">账号</string>
+    <string name="account_section_sync">同步</string>
+    <string name="account_signed_in">已登录</string>
+    <string name="account_sync_now">立即同步</string>
+    <string name="account_sign_out">退出登录</string>
+    <string name="account_sign_out_confirm_title">要退出登录吗？</string>
+    <string name="account_sign_out_confirm_body">你的书架会保留在此设备上。尚未同步的更改将不会发送。</string>
+    <string name="account_what_syncs">同步书架、分类、评分和已读章节。下载内容、阅读位置和本地书籍保留在此设备上。</string>
+    <string name="account_library_choice_title">此书架曾与另一个账号同步</string>
+    <string name="account_library_choice_body">也与此账号同步吗？其中的小说、分类和已读章节将添加到此账号。或者退出登录以保持原样。</string>
+    <string name="account_library_choice_confirm">同步此书架</string>
+    <string name="account_problem_no_browser">没有可用于登录的浏览器。</string>
+    <string name="account_problem_sign_in_failed">登录未完成。请重试。</string>
+    <string name="account_problem_storage">无法在此设备上保存登录信息。</string>
+    <string name="account_problem_sync_not_started">无法开启同步。点按“立即同步”重试。</string>
+    <string name="sync_status_off">同步已关闭</string>
+    <string name="sync_status_syncing">正在同步…</string>
+    <string name="sync_status_synced">上次同步：%1$s</string>
+    <string name="sync_status_retrying">无法连接同步服务。下次尝试：%1$s</string>
+    <string name="sync_status_not_accepted">同步服务未接受你的登录。点按“立即同步”，或退出后重新登录。</string>
+    <string name="sync_status_not_provisioned">你的账号仍在设置中。请稍后点按“立即同步”。</string>
+    <string name="sync_status_deleting">此账号正在删除，因此不再同步。</string>
+    <string name="sync_status_account_unavailable">此账号目前无法同步。</string>
+    <string name="sync_status_quota">你的账号已达到上限。新的更改将等待，直到有空间为止。</string>
+    <string name="sync_status_quota_code">上限：%1$s</string>
+    <string name="sync_status_failed">同步失败。点按“立即同步”重试。</string>
+    <string name="sync_status_failed_retrying">同步失败。下次尝试：%1$s</string>
+</resources>
