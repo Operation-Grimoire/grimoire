@@ -18,7 +18,7 @@
     <string name="account_sync_now">Синхронизировать</string>
     <string name="account_sign_out">Выйти</string>
     <string name="account_sign_out_confirm_title">Выйти из аккаунта?</string>
-    <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. После выхода синхронизация приостанавливается до следующего входа.</string>
+    <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. После выхода синхронизация приостанавливается до следующего входа. Часть несинхронизированных изменений может быть потеряна.</string>
     <string name="account_what_syncs">Синхронизируются библиотека, категории, оценки и прочитанные главы. Загрузки, позиции чтения и локальные книги остаются на этом устройстве.</string>
     <string name="account_library_choice_title">Эта библиотека синхронизировалась с другим аккаунтом</string>
     <string name="account_library_choice_body">Синхронизировать её и с этим аккаунтом? Её новеллы, категории и прочитанные главы будут добавлены в этот аккаунт. Или выйдите, чтобы оставить её как есть.</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">Не удалось включить синхронизацию. Нажмите «Синхронизировать», чтобы повторить.</string>
     <string name="sync_status_off">Синхронизация выключена</string>
     <string name="sync_status_syncing">Синхронизация…</string>
+    <string name="sync_status_rejected">Изменений отклонено службой синхронизации: %1$d</string>
     <string name="sync_status_synced">Последняя синхронизация: %1$s</string>
     <string name="sync_status_retrying">Сейчас синхронизировать не удалось. Следующая попытка: %1$s</string>
     <string name="sync_status_not_accepted">Сервис синхронизации не принял ваш вход. Нажмите «Синхронизировать» или выйдите и войдите снова.</string>

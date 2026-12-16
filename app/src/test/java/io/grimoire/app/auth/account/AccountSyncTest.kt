@@ -29,6 +29,9 @@ import java.util.Random
 /** How the account's sign-in, sign-out and expiry turn the app's sync runner on and off. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountSyncTest {
+    @get:org.junit.Rule val directory = org.junit.rules.TemporaryFolder()
+    private val marker get() = directory.root.resolve("account-sign-out")
+
     private val reader = AccountInfo("sub-a", "a@example.com", "A")
     private val other = AccountInfo("sub-b", "b@example.com", null)
     private val remote = StandInRemote()
@@ -71,7 +74,7 @@ class AccountSyncTest {
             clock = SyncClock.wallOnly { testScheduler.currentTime },
             random = Random(3),
         )
-        return AccountSync(identity, runner, ENDPOINT, backgroundScope, INTERVAL, held) to runner
+        return AccountSync(identity, runner, ENDPOINT, backgroundScope, marker, INTERVAL, held) to runner
     }
 
     @Test fun theSavedAccountSyncsWhenTheAppStarts() = runTest {
@@ -422,6 +425,67 @@ class AccountSyncTest {
         assertNull(sync.state.value.problem)
     }
 
+    @Test fun interruptedSignOutFinishesBeforeAnyRestoredAccountCanSync() = runTest {
+        val old = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, _) = accountSync(old)
+        sync.start()
+        runCurrent()
+        old.beforeSignOut = {
+            assertTrue(marker.exists())
+            assertEquals(0L, count("sync_state"))
+            throw IllegalStateException("process interrupted")
+        }
+        assertTrue(runCatching { sync.signOut() }.isFailure)
+        remotesFor.clear()
+        val restored = FakeIdentity(AccountState.SignedIn(reader))
+        val (restart, _) = accountSync(restored)
+        restart.start()
+        runCurrent()
+        assertTrue(remotesFor.isEmpty())
+        assertEquals(AccountState.SignedOut, restored.current())
+        val url = checkNotNull(restart.hostedLogout.value)
+        assertTrue(restart.claimLogout(url))
+        assertTrue(marker.exists())
+
+        // A second process death after launch must still allow a browser retry.
+        val (again, _) = accountSync(FakeIdentity(AccountState.SignedOut))
+        again.start()
+        runCurrent()
+        assertEquals(url, again.hostedLogout.value)
+        assertTrue(again.claimLogout(url))
+        again.finishLogout(BrowserResult.Cancelled)
+        assertTrue(marker.exists())
+        again.finishLogout(BrowserResult.Redirect(AccountConfig.LOGOUT_URI))
+        assertFalse(marker.exists())
+    }
+
+    @Test fun oldBrowserFailureCannotReopenLogoutAfterSignIn() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, _) = accountSync(identity)
+        // Deliver the old result before the app's event listener can clear the
+        // claimed URL. Cardea already exposes the new account via current().
+        identity.addListener {
+            if (it is AccountEvent.SignedIn) {
+                sync.finishLogout(BrowserResult.NoBrowser)
+                sync.retryLogout()
+                assertNull(sync.hostedLogout.value)
+            }
+        }
+        sync.start()
+        runCurrent()
+        sync.signOutAsync()
+        runCurrent()
+        assertTrue(sync.claimLogout(checkNotNull(sync.hostedLogout.value)))
+        identity.signIn(other)
+        runCurrent()
+        sync.finishLogout(BrowserResult.NoBrowser)
+        sync.retryLogout()
+        runCurrent()
+        assertNull(sync.state.value.problem)
+        assertNull(sync.hostedLogout.value)
+        assertFalse(marker.exists())
+    }
+
     @Test fun signingOutSerializesStartsAndRetainsHostedLogout() = runTest {
         val identity = FakeIdentity(AccountState.SignedIn(reader))
         val (sync, runner) = accountSync(identity)
@@ -547,7 +611,9 @@ class AccountSyncTest {
         assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
         sync.syncNow()
         runCurrent()
-        assertEquals(reader.subject, runner.connection?.account)
+        assertNull(runner.connection)
+        identity.beforeSignOut = null
+        assertEquals("https://auth.example/logout", sync.signOut())
     }
 
     companion object {

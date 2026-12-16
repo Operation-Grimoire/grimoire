@@ -24,7 +24,7 @@ flowchart LR
 | `SyncIds` | Novel and chapter ids derived from the source id and URLs (including canonical EPUB SHA-256 novel URLs and normalized TOC `href`s), so two devices that add the same novel offline arrive at one record. The service derives them again and refuses a mismatch. Category and device ids are random. |
 | `Hlc`, `SyncClock` | The stamp on every edit and the injectable wall + monotonic clock (`(S, W, M)` anchor). The newest stamp wins: time, then counter, then device id. |
 | `SyncEdit`, `SyncRecord` | An edit is "set this value". A record is what the service holds after it merged every edit. |
-| `SyncStore` | Storage. It reads and writes inside transactions the engine composes, clears all sync tables atomically on sign-out (`clear()`), and supports chunked initial seeding (`seedInChunks` / `queueChunked`). |
+| `SyncStore` | Storage. It reads and writes inside transactions the engine composes, clears all sync tables atomically on reset (`clear()`), and supports chunked initial seeding (`seedInChunks` / `queueChunked`). |
 | `SqlSyncStore` | The `SyncStore` both apps will use, in the SQLite tables of `SyncSchema`. A platform will give it a `SyncSqlDatabase`: Room on Android, JDBC on desktop. |
 | `SyncMirror` | A platform's hook into `SqlSyncStore`: it queues the app's changes when a transaction starts, and writes each stored record to the app's own tables. |
 | `SyncRecords` | Reads the stored records, for a mirror. |
@@ -110,7 +110,7 @@ A platform runs `SyncSchema.statements` in the migration that adds sync, and whe
 creates a new database. The statements create what is missing and change nothing
 that exists.
 
-On sign-out or account reset, `SyncStore.clear()` deletes all five `SyncSchema`
+On a complete account reset, `SyncStore.clear()` deletes all five `SyncSchema`
 tables (`sync_state`, `sync_outbox`, `sync_novels`, `sync_categories`,
 `sync_chapter_states`) atomically in one transaction without invoking `SyncMirror`
 hooks. For initial seeding of large libraries, `SyncStore.queueChunked` /
@@ -396,7 +396,7 @@ Limits to know:
   stays on the device until the record next arrives.
 - A large change made while a sync runs is queued in one transaction.
 - `LibraryMirror.uninstall` drops the triggers and the notes.
-  `SyncRunner.leave` does that and empties the store's tables too.
+  `SyncRunner.leave` also clears the queue and device state.
 - A first sync on a device whose clock is wrong sends the first reads by that clock:
   there is no service time to correct them with yet.
 
@@ -430,12 +430,14 @@ sync.
 every token whether the same account is still signed in, and sends no token when it is
 not. A refused token is refreshed once for each request (`HttpSyncRemote.withRefresh`).
 
-**Sign-out** is `leave`. It drops the triggers and clears the queue, notes, novel
-and chapter records and device state in one transaction, then forgets the anchor.
-The library retains its owner (`sync_owner`), category IDs and the last server
-values of those categories. When the same account returns, only changed category
-fields are seeded, preserving edits made elsewhere. A confirmed transfer clears
-the IDs and baseline first. The old queue is gone, but local values still in the
+**Sign-out** is `leave`. It drops the triggers and clears the queue, notes and
+device state in one transaction, then forgets the anchor. The library retains its
+owner (`sync_owner`), category IDs and the last server values for novels, categories
+and chapters. A returning account compares local values against these records so
+unchanged fields do not overwrite newer remote edits. The retained records have
+generation zero. The next full pull starts at generation one and removes any
+records the service no longer returns. A confirmed transfer clears the IDs and
+server records first. The old queue is gone, but local values still in the
 library can be sent as fresh edits when sync resumes.
 A `start` for another account throws `LibraryOwnerException` and sends nothing, until
 it is called with `takeLibrary = true`: whether this library goes to the new account is
@@ -487,6 +489,12 @@ with the pending sign-in's `state`, so another app cannot finish a sign-in.
 | Signed out | `leave`: the queue goes, the library stays |
 | Expired (the refresh token stopped working) | `stop`: the queue stays for when the same account signs in again |
 
+Before leaving, the app creates an empty marker in its no-backup directory.
+Startup repeats an interrupted sign-out before sync can start. Cardea regenerates
+the hosted logout URL even if the session was already cleared. The marker stays
+until the browser returns successfully, the person dismisses the browser failure,
+or they explicitly start a new sign-in.
+
 If `leave` fails, the session stays signed in so sign-out can be retried.
 Otherwise sign-out ends the session. The next resumed activity opens the pool's
 `/logout` page in a Custom Tab so the browser does not sign the person straight back
@@ -498,6 +506,8 @@ account. A `start` that finds the library was another account's
 signed-in account, and "Sync this library" starts with `takeLibrary = true`. Signing
 out instead keeps the library as it is.
 
+The screen shows the number of rejected edits, including edits still waiting
+from earlier attempts, in place of the success checkmark.
 The screen reads the runner's `SyncStatus`: syncing, the time of the last sync, an
 outage with the time of the next try, and its own line for `SIGNED_OUT`,
 `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE` and

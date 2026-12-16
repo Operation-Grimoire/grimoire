@@ -18,7 +18,7 @@
     <string name="account_sync_now">ซิงค์ตอนนี้</string>
     <string name="account_sign_out">ออกจากระบบ</string>
     <string name="account_sign_out_confirm_title">ออกจากระบบหรือไม่</string>
-    <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ</string>
+    <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ การเปลี่ยนแปลงบางอย่างที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
     <string name="account_what_syncs">คลังหนังสือ หมวดหมู่ คะแนน และตอนที่อ่านแล้วจะถูกซิงค์ ส่วนการดาวน์โหลด ตำแหน่งการอ่าน และหนังสือในเครื่องจะอยู่ในอุปกรณ์นี้</string>
     <string name="account_library_choice_title">คลังหนังสือนี้เคยซิงค์กับบัญชีอื่น</string>
     <string name="account_library_choice_body">ซิงค์กับบัญชีนี้ด้วยหรือไม่ นิยาย หมวดหมู่ และตอนที่อ่านแล้วจะถูกเพิ่มในบัญชีนี้ หรือออกจากระบบเพื่อเก็บไว้ตามเดิม</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">ไม่สามารถเปิดการซิงค์ได้ แตะซิงค์ตอนนี้เพื่อลองอีกครั้ง</string>
     <string name="sync_status_off">การซิงค์ปิดอยู่</string>
     <string name="sync_status_syncing">กำลังซิงค์…</string>
+    <string name="sync_status_rejected">บริการซิงค์ปฏิเสธการเปลี่ยนแปลง %1$d รายการ</string>
     <string name="sync_status_synced">ซิงค์ล่าสุด: %1$s</string>
     <string name="sync_status_retrying">ยังซิงค์ไม่ได้ในขณะนี้ ลองครั้งถัดไป: %1$s</string>
     <string name="sync_status_not_accepted">บริการซิงค์ไม่ยอมรับการลงชื่อเข้าใช้ของคุณ แตะซิงค์ตอนนี้ หรือออกจากระบบแล้วลงชื่อเข้าใช้อีกครั้ง</string>

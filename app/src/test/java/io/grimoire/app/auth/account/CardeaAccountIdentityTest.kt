@@ -4,6 +4,7 @@ import com.operationleyline.cardea.CardeaClient
 import com.operationleyline.cardea.CardeaErrorCode
 import com.operationleyline.cardea.android.BrowserResult
 import com.operationleyline.cardea.session.InMemorySessionStore
+import com.operationleyline.cardea.session.SessionEvent
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URI
@@ -73,6 +74,14 @@ class CardeaAccountIdentityTest {
         assertEquals(AccountState.SignedOut, CardeaAccountIdentity(client(), backgroundScope).restore())
     }
 
+    @Test fun expiryPreservesThePreviouslySignedInSubject() = runTest {
+        save("sub-1")
+        val client = client()
+        client.restore()
+        val event = SessionEvent.Expired(checkNotNull(client.currentSession))
+        assertEquals(AccountEvent.Expired(AccountInfo("sub-1", null, null)), CardeaAccountIdentity.eventOf(event))
+    }
+
     @Test fun signOutForgetsTheSessionAndOpensTheHostedSignOut() = runTest(UnconfinedTestDispatcher()) {
         save("sub-1", email = "reader@example.com")
         val identity = CardeaAccountIdentity(client(), backgroundScope)
@@ -89,6 +98,9 @@ class CardeaAccountIdentityTest {
         assertEquals(AccountState.SignedOut, identity.state.value)
         assertEquals(listOf(AccountEvent.SignedOut(AccountInfo("sub-1", "reader@example.com", null))), events)
         assertNull(store.load())
+        val restarted = CardeaAccountIdentity(client(), backgroundScope)
+        assertEquals(AccountState.SignedOut, restarted.restore())
+        assertEquals(back.toString(), restarted.signOut())
         assertNull(identity.idToken("sub-1"))
     }
 

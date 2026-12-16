@@ -31,6 +31,7 @@ import io.grimoire.app.ui.component.ProvideAppHaptics
 import io.grimoire.app.ui.theme.GrimoireTheme
 import io.grimoire.app.ui.update.AppUpdateUi
 import io.grimoire.app.util.AppLocale
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -65,6 +66,14 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val signIn = registerForActivityResult(CardeaBrowserContract()) { accountSync.completeSignIn(it) }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                accountSync.hostedSignIn.collect { url ->
+                    if (url != null && accountSync.claimSignIn(url)) signIn.launch(url)
+                }
+            }
+        }
         val logout = registerForActivityResult(CardeaBrowserContract(), accountSync::finishLogout)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -150,9 +159,12 @@ class MainActivity : FragmentActivity() {
      * The browser came back from an account sign-in after Android had removed the screen
      * that opened it: Cardea starts the app with the answer, which it checks like any other.
      */
+    internal var orphanSignInJob: Job? = null
+        private set
+
     private fun finishOrphanSignIn(intent: Intent?) {
         val redirect = intent?.let(CardeaBrowserContract::redirectFrom) ?: return
-        accountSync.completeSignIn(BrowserResult.Redirect(redirect))
+        orphanSignInJob = accountSync.completeSignIn(BrowserResult.Redirect(redirect))
     }
 
     /**

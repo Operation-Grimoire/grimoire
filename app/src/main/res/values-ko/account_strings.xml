@@ -18,7 +18,7 @@
     <string name="account_sync_now">지금 동기화</string>
     <string name="account_sign_out">로그아웃</string>
     <string name="account_sign_out_confirm_title">로그아웃할까요?</string>
-    <string name="account_sign_out_confirm_body">서재는 이 기기에 남아 있습니다. 로그아웃한 동안 동기화가 중지됩니다.</string>
+    <string name="account_sign_out_confirm_body">서재는 이 기기에 남아 있습니다. 로그아웃한 동안 동기화가 중지됩니다. 동기화되지 않은 변경 사항 중 일부가 사라질 수 있습니다.</string>
     <string name="account_what_syncs">서재, 카테고리, 평점, 읽은 챕터가 동기화됩니다. 다운로드, 읽던 위치, 로컬 책은 이 기기에 남습니다.</string>
     <string name="account_library_choice_title">이 서재는 다른 계정과 동기화되어 있었습니다</string>
     <string name="account_library_choice_body">이 계정과도 동기화할까요? 소설, 카테고리, 읽은 챕터가 이 계정에 추가됩니다. 그대로 두려면 로그아웃하세요.</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">동기화를 켤 수 없습니다. 다시 시도하려면 지금 동기화를 누르세요.</string>
     <string name="sync_status_off">동기화가 꺼져 있습니다</string>
     <string name="sync_status_syncing">동기화 중…</string>
+    <string name="sync_status_rejected">동기화 서비스에서 거부한 변경 사항 %1$d개</string>
     <string name="sync_status_synced">마지막 동기화: %1$s</string>
     <string name="sync_status_retrying">지금은 동기화하지 못했습니다. 다음 시도: %1$s</string>
     <string name="sync_status_not_accepted">동기화 서비스가 로그인을 받아들이지 않았습니다. 지금 동기화를 누르거나 로그아웃 후 다시 로그인하세요.</string>

@@ -18,7 +18,7 @@
     <string name="account_sync_now">Đồng bộ ngay</string>
     <string name="account_sign_out">Đăng xuất</string>
     <string name="account_sign_out_confirm_title">Đăng xuất?</string>
-    <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất.</string>
+    <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_what_syncs">Thư viện, danh mục, đánh giá và các chương đã đọc được đồng bộ. Bản tải xuống, vị trí đọc và sách cục bộ ở lại trên thiết bị này.</string>
     <string name="account_library_choice_title">Thư viện này đã được đồng bộ với một tài khoản khác</string>
     <string name="account_library_choice_body">Đồng bộ thư viện này với tài khoản này nữa? Truyện, danh mục và các chương đã đọc sẽ được thêm vào tài khoản này. Hoặc đăng xuất để giữ nguyên.</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">Không thể bật đồng bộ. Nhấn Đồng bộ ngay để thử lại.</string>
     <string name="sync_status_off">Đồng bộ đang tắt</string>
     <string name="sync_status_syncing">Đang đồng bộ…</string>
+    <string name="sync_status_rejected">Số thay đổi bị dịch vụ đồng bộ từ chối: %1$d</string>
     <string name="sync_status_synced">Đồng bộ lần cuối: %1$s</string>
     <string name="sync_status_retrying">Chưa thể đồng bộ lúc này. Lần thử tiếp theo: %1$s</string>
     <string name="sync_status_not_accepted">Dịch vụ đồng bộ không chấp nhận đăng nhập của bạn. Nhấn Đồng bộ ngay, hoặc đăng xuất rồi đăng nhập lại.</string>

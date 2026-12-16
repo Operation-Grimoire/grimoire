@@ -18,7 +18,7 @@
     <string name="account_sync_now">立即同步</string>
     <string name="account_sign_out">退出登录</string>
     <string name="account_sign_out_confirm_title">要退出登录吗？</string>
-    <string name="account_sign_out_confirm_body">你的书库会保留在此设备上。退出登录期间会暂停同步。</string>
+    <string name="account_sign_out_confirm_body">你的书库会保留在此设备上。退出登录期间会暂停同步。部分未同步的更改可能会丢失。</string>
     <string name="account_what_syncs">同步书库、分类、评分和已读章节。下载内容、阅读位置和本地书籍保留在此设备上。</string>
     <string name="account_library_choice_title">此书库曾与另一个账号同步</string>
     <string name="account_library_choice_body">也与此账号同步吗？其中的小说、分类和已读章节将添加到此账号。或者退出登录以保持原样。</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">无法开启同步。点按“立即同步”重试。</string>
     <string name="sync_status_off">同步已关闭</string>
     <string name="sync_status_syncing">正在同步…</string>
+    <string name="sync_status_rejected">同步服务拒绝了 %1$d 项更改</string>
     <string name="sync_status_synced">上次同步：%1$s</string>
     <string name="sync_status_retrying">暂时无法同步。下次尝试：%1$s</string>
     <string name="sync_status_not_accepted">同步服务未接受你的登录。点按“立即同步”，或退出后重新登录。</string>

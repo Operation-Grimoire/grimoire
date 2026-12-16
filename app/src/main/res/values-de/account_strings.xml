@@ -18,7 +18,7 @@
     <string name="account_sync_now">Jetzt synchronisieren</string>
     <string name="account_sign_out">Abmelden</string>
     <string name="account_sign_out_confirm_title">Abmelden?</string>
-    <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Solange du abgemeldet bist, pausiert die Synchronisierung.</string>
+    <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Solange du abgemeldet bist, pausiert die Synchronisierung. Einige noch nicht synchronisierte Änderungen können verloren gehen.</string>
     <string name="account_what_syncs">Bibliothek, Kategorien, Bewertungen und gelesene Kapitel werden synchronisiert. Downloads, Lesepositionen und lokale Bücher bleiben auf diesem Gerät.</string>
     <string name="account_library_choice_title">Diese Bibliothek wurde mit einem anderen Konto synchronisiert</string>
     <string name="account_library_choice_body">Auch mit diesem Konto synchronisieren? Ihre Romane, Kategorien und gelesenen Kapitel werden diesem Konto hinzugefügt. Oder melde dich ab, um sie unverändert zu lassen.</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">Die Synchronisierung konnte nicht eingeschaltet werden. Tippe auf „Jetzt synchronisieren“, um es erneut zu versuchen.</string>
     <string name="sync_status_off">Synchronisierung ist aus</string>
     <string name="sync_status_syncing">Wird synchronisiert…</string>
+    <string name="sync_status_rejected">Vom Synchronisierungsdienst abgelehnte Änderungen: %1$d</string>
     <string name="sync_status_synced">Zuletzt synchronisiert: %1$s</string>
     <string name="sync_status_retrying">Synchronisierung gerade nicht möglich. Nächster Versuch: %1$s</string>
     <string name="sync_status_not_accepted">Der Synchronisierungsdienst hat deine Anmeldung nicht akzeptiert. Tippe auf „Jetzt synchronisieren“ oder melde dich ab und wieder an.</string>

@@ -7,6 +7,7 @@ import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncSessionProvider
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -57,6 +58,8 @@ class AccountSync(
     private val runner: SyncRunner,
     endpoint: String,
     private val scope: CoroutineScope,
+    // An empty file survives process death without storing credentials or a browser URL.
+    private val logoutMarker: File,
     private val intervalMillis: Long = SyncConnection.DEFAULT_INTERVAL,
     /**
      * True while something else steers the runner: a debug build's `adb` connection.
@@ -106,13 +109,19 @@ class AccountSync(
                 problem.value = if (failure.problem == AccountProblem.STORAGE) AccountProblem.RESTORE_FAILED else failure.problem
                 return@launch
             }
-            if (restored is AccountState.SignedIn) commands.send(Command.Connect())
+            // Cardea can regenerate its hosted logout even after local credentials
+            // are gone. Replay both idempotent steps before allowing a fresh sync.
+            if (logoutMarker.exists()) {
+                signOutAsync()
+            } else if (restored is AccountState.SignedIn) {
+                commands.send(Command.Connect())
+            }
         }
     }
 
     private fun onEvent(event: AccountEvent) {
         when (event) {
-            is AccountEvent.SignedIn -> commands.trySend(Command.Connect())
+            is AccountEvent.SignedIn -> if (clearLogout()) commands.trySend(Command.Connect())
             is AccountEvent.AccountChanged -> {
                 commands.trySend(Command.Leave)
                 commands.trySend(Command.Connect())
@@ -135,10 +144,11 @@ class AccountSync(
                     libraryChoice.value = null
                     if (!heldElsewhere()) runner.stop()
                 }
-                Command.SyncNow -> if (!heldElsewhere() && !runner.syncNow()) connect(null)
+                Command.SyncNow -> if (!logoutMarker.exists() && !heldElsewhere() && !runner.syncNow()) connect(null)
                 is Command.SignOut -> {
                     // No start can run between leaving and clearing the session.
                     try {
+                        check(logoutMarker.createNewFile() || logoutMarker.isFile)
                         libraryChoice.value = null
                         if (!heldElsewhere()) runner.leave()
                     } catch (cancelled: CancellationException) {
@@ -151,7 +161,9 @@ class AccountSync(
                         return
                     }
                     try {
-                        command.result.complete(identity.signOut())
+                        val url = identity.signOut()
+                        if (url == null) clearLogout()
+                        command.result.complete(url)
                     } catch (failure: AccountException) {
                         problem.value = if (failure.problem == AccountProblem.STORAGE) AccountProblem.CLEAR_FAILED else failure.problem
                         command.result.complete(null)
@@ -175,7 +187,7 @@ class AccountSync(
 
     private suspend fun connect(consentFor: String?) {
         val subject = (identity.current() as? AccountState.SignedIn)?.account?.subject ?: return
-        if (heldElsewhere() || (consentFor != null && consentFor != subject)) return
+        if (logoutMarker.exists() || heldElsewhere() || (consentFor != null && consentFor != subject)) return
         // Recheck inside start, including the retry after clearing an expired session.
         val bound = SyncSessionProvider { sessions.current()?.takeIf { it.accountId == subject } }
         libraryChoice.value = null
@@ -192,12 +204,28 @@ class AccountSync(
         }
     }
 
+    private val pendingSignIn = MutableStateFlow<String?>(null)
+    val hostedSignIn: StateFlow<String?> get() = pendingSignIn
+
+    fun signInAsync() {
+        scope.launch { beginSignIn()?.let { pendingSignIn.value = it } }
+    }
+
+    fun claimSignIn(url: String): Boolean = pendingSignIn.compareAndSet(url, null)
+
     /** Begins a sign-in: the address to open in a Custom Tab, or null with [AccountSyncState.problem] set. */
     suspend fun beginSignIn(): String? {
+        if (!signingIn.compareAndSet(false, true)) return null
         problem.value = null
+        // Explicitly starting a new login supersedes any old browser logout.
+        if (!clearLogout()) {
+            signingIn.value = false
+            return null
+        }
         return try {
-            identity.startSignIn().also { signingIn.value = true }
+            identity.startSignIn()
         } catch (failure: AccountException) {
+            signingIn.value = false
             problem.value = failure.problem
             null
         }
@@ -206,7 +234,8 @@ class AccountSync(
     /** Finishes the sign-in with what the Custom Tab came back with. Sync starts on the event that follows. */
     suspend fun finishSignIn(result: BrowserResult) {
         try {
-            identity.completeSignIn(result)
+            // Never let a delayed redirect undo an interrupted sign-out.
+            if (!logoutMarker.exists()) identity.completeSignIn(result)
         } catch (failure: AccountException) {
             // Closing the browser is the person's choice, not an error to show.
             problem.value = failure.problem.takeUnless { it == AccountProblem.CANCELLED }
@@ -234,20 +263,31 @@ class AccountSync(
 
     private val launchedLogout = MutableStateFlow<String?>(null)
 
+    private fun clearLogout(): Boolean {
+        pendingLogout.value = null
+        launchedLogout.value = null
+        if (!logoutMarker.delete() && logoutMarker.exists()) {
+            problem.value = AccountProblem.STORAGE
+            return false
+        }
+        return true
+    }
+
     internal fun requestLogout(url: String) {
-        pendingLogout.value = url
+        if (!signingIn.value && identity.current() !is AccountState.SignedIn) pendingLogout.value = url
     }
 
     fun claimLogout(url: String): Boolean {
-        if (!pendingLogout.compareAndSet(url, null)) return false
+        if (identity.current() is AccountState.SignedIn || !pendingLogout.compareAndSet(url, null)) return false
         launchedLogout.value = url
         return true
     }
 
     fun finishLogout(result: BrowserResult) {
+        if (launchedLogout.value == null || identity.current() is AccountState.SignedIn) return
         if (result is BrowserResult.Redirect) {
-            launchedLogout.value = null
-        } else if (launchedLogout.value != null && identity.current() !is AccountState.SignedIn) {
+            clearLogout()
+        } else {
             problem.value = AccountProblem.LOGOUT_BROWSER_FAILED
         }
     }
@@ -282,6 +322,7 @@ class AccountSync(
     }
 
     fun dismissProblem() {
+        if (problem.value == AccountProblem.LOGOUT_BROWSER_FAILED && !clearLogout()) return
         problem.value = null
     }
 }

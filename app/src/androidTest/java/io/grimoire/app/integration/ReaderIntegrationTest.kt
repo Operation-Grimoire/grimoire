@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import androidx.lifecycle.Lifecycle
 import io.grimoire.app.auth.account.AccountConfig
+import io.grimoire.app.auth.account.AccountProblem
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
@@ -174,13 +175,56 @@ class ReaderIntegrationTest {
         compose.waitUntil(10_000) { !sync.state.value.signingIn && sync.state.value.problem != null }
         sync.dismissProblem()
         compose.waitUntil(10_000) { sync.state.value.problem == null }
-        // A replay would consume or fail the new pending attempt.
+        // Delivery records a job synchronously, even before its IO dispatcher runs.
+        activity!!.onActivity { assertNotNull(it.orphanSignInJob) }
         io { checkNotNull(sync.beginSignIn()) }
         compose.waitUntil(10_000) { sync.state.value.signingIn }
         activity!!.recreate()
-        compose.waitForIdle()
+        activity!!.onActivity { assertNull(it.orphanSignInJob) }
         assertTrue(sync.state.value.signingIn)
         io { sync.finishSignIn(com.operationleyline.cardea.android.BrowserResult.Cancelled) }
+    }
+
+    @Test fun runningActivityReceivesSignInRedirect() = journey("running-sign-in") {
+        val sync = bindings.accountSync()
+        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        val url = io { checkNotNull(sync.beginSignIn()) }
+        val state = checkNotNull(Uri.parse(url).getQueryParameter("state"))
+        compose.waitUntil(10_000) { sync.state.value.signingIn && sync.state.value.problem == null }
+        activity!!.onActivity { existing ->
+            existing.startActivity(
+                Intent(existing, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("com.operationleyline.cardea.android.REDIRECT",
+                        "${AccountConfig.REDIRECT_URI}?error=server_error&state=${Uri.encode(state)}"),
+            )
+        }
+        compose.waitUntil(10_000) {
+            !sync.state.value.signingIn && sync.state.value.problem == AccountProblem.SIGN_IN_FAILED
+        }
+        activity!!.onActivity { assertNotNull(it.orphanSignInJob) }
+        sync.dismissProblem()
+    }
+
+    @Test fun signInCancellationReturnsWithoutAccountScreen() = journey("sign-in-cancel") {
+        val sync = bindings.accountSync()
+        val monitor = instrumentation.addMonitor(
+            "com.operationleyline.cardea.android.CardeaBrowserActivity",
+            Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true,
+        )
+        try {
+            activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+            activity!!.moveToState(Lifecycle.State.STARTED)
+            sync.signInAsync()
+            compose.waitUntil(10_000) { sync.state.value.signingIn && sync.hostedSignIn.value != null }
+            assertEquals(0, monitor.hits)
+            activity!!.moveToState(Lifecycle.State.RESUMED)
+            compose.waitUntil(10_000) { monitor.hits == 1 && !sync.state.value.signingIn }
+            assertNull(sync.hostedSignIn.value)
+            assertNull(sync.state.value.problem)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
     }
 
     @Test fun hostedLogoutWaitsForResumeAndLaunchesOnce() = journey("hosted-logout") {
@@ -196,7 +240,9 @@ class ReaderIntegrationTest {
             instrumentation.waitForIdleSync()
             assertEquals(0, monitor.hits)
             activity!!.moveToState(Lifecycle.State.RESUMED)
-            compose.waitUntil(10_000) { monitor.hits == 1 }
+            compose.waitUntil(10_000) {
+                monitor.hits == 1 && sync.state.value.problem == AccountProblem.LOGOUT_BROWSER_FAILED
+            }
             activity!!.recreate()
             instrumentation.waitForIdleSync()
             assertEquals(1, monitor.hits)

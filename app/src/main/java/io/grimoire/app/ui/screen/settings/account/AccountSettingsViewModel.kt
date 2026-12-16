@@ -1,7 +1,6 @@
 package io.grimoire.app.ui.screen.settings.account
 
 import androidx.lifecycle.ViewModel
-import com.operationleyline.cardea.android.BrowserResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
@@ -39,11 +38,8 @@ internal fun AccountSyncState.mode(): AccountScreenMode = when (account) {
 class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync) : ViewModel() {
     val state: StateFlow<AccountSyncState> = sync.state
 
-    /** The address to open for sign-in, or null with the problem in [state]. */
-    suspend fun beginSignIn(): String? = sync.beginSignIn()
-
-    fun finishSignIn(result: BrowserResult) {
-        sync.completeSignIn(result)
+    fun signIn() {
+        sync.signInAsync()
     }
 
     fun signOut() {

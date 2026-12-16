@@ -1,7 +1,6 @@
 package io.grimoire.app.ui.screen.settings.account
 
 import android.text.format.DateUtils
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,7 +41,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.operationleyline.cardea.android.CardeaBrowserContract
 import io.grimoire.app.R
 import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountProblem
@@ -62,7 +59,6 @@ import io.grimoire.ui.icon.PauseCircle
 import io.grimoire.ui.icon.Schedule
 import io.grimoire.ui.icon.Sync
 import io.grimoire.ui.icon.WarningAmber
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 
 /**
@@ -78,13 +74,7 @@ fun AccountSettingsScreen(
     viewModel: AccountSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    val scope = rememberCoroutineScope()
-    val signInTab = rememberLauncherForActivityResult(CardeaBrowserContract(), viewModel::finishSignIn)
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
-
-    val signIn: () -> Unit = {
-        scope.launch { viewModel.beginSignIn()?.let(signInTab::launch) }
-    }
 
     Scaffold(
         modifier = modifier,
@@ -121,14 +111,14 @@ fun AccountSettingsScreen(
                     body = stringResource(R.string.account_intro_body),
                     action = stringResource(R.string.account_sign_in),
                     signingIn = state.signingIn,
-                    onSignIn = signIn,
+                    onSignIn = viewModel::signIn,
                 )
                 AccountScreenMode.EXPIRED -> SignInCard(
                     title = stringResource(R.string.account_expired_title),
                     body = stringResource(R.string.account_expired_body),
                     action = stringResource(R.string.account_sign_in_again),
                     signingIn = state.signingIn,
-                    onSignIn = signIn,
+                    onSignIn = viewModel::signIn,
                 )
                 AccountScreenMode.SIGNED_IN -> SignedInBody(
                     state = state,
@@ -250,6 +240,7 @@ private fun SyncStatusItem(line: SyncLine) {
     val (icon, text) = when (line) {
         SyncLine.Off -> AppIcons.PauseCircle to stringResource(R.string.sync_status_off)
         SyncLine.Syncing -> AppIcons.Sync to stringResource(R.string.sync_status_syncing)
+        is SyncLine.Rejected -> AppIcons.WarningAmber to stringResource(R.string.sync_status_rejected, line.count)
         is SyncLine.Synced -> AppIcons.CheckCircle to stringResource(R.string.sync_status_synced, time(line.at))
         is SyncLine.Retrying -> AppIcons.Schedule to stringResource(R.string.sync_status_retrying, time(line.next))
         SyncLine.NotAccepted -> AppIcons.ErrorOutline to stringResource(R.string.sync_status_not_accepted)

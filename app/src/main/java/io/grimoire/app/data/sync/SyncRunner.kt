@@ -73,7 +73,13 @@ sealed interface SyncStatus {
     data object Syncing : SyncStatus
 
     /** The last sync finished. The next runs at [next], or sooner on a change or a request. */
-    data class Synced(val report: SyncReport, val at: Long, val next: Long) : SyncStatus
+    data class Synced(
+        val report: SyncReport,
+        val at: Long,
+        val next: Long,
+        /** Includes edits still set aside from earlier attempts. */
+        val rejected: Int = report.rejected,
+    ) : SyncStatus
 
     /**
      * The last sync failed. [failure] is the service's answer, or null for a failure of
@@ -227,10 +233,10 @@ class SyncRunner(
             sql.execute(LibrarySyncSchema.OWNER)
             val owner = sql.query("SELECT account FROM sync_owner") { it.text(0)!! }.firstOrNull()
             if (account == null && owner != null && owner != connection.account && !takeLibrary) throw LibraryOwnerException()
-            // Category IDs belong to the previous owner until a transfer is confirmed.
+            // Category IDs and server records belong to the previous owner until a transfer is confirmed.
             if (owner != null && owner != connection.account) {
                 sql.execute("DELETE FROM sync_category_rows")
-                sql.execute("DELETE FROM sync_categories")
+                BASELINES.forEach { sql.execute("DELETE FROM $it") }
             }
             sql.execute("INSERT OR REPLACE INTO sync_owner (id, account) VALUES (1, ?)", listOf(connection.account))
             mirror.install(sql)
@@ -252,7 +258,7 @@ class SyncRunner(
 
     /**
      * Turns sync off and forgets it on this device, for a sign-out: the triggers, the
-     * notes, queue and records except the category baseline go in one transaction. The app's library
+     * notes, queue and cursor go in one transaction. The app's library
      * stays as it is, with the name of the account it was synced for. The next [start]
      * is a first sync, and nothing queued before is ever sent.
      */
@@ -262,7 +268,10 @@ class SyncRunner(
             LibraryMirror(random).uninstall(sql)
             // Preserve the last server values, never the queued changes. A fresh seed
             // must not timestamp unchanged fields over newer changes on other devices.
-            SyncSchema.TABLES.filterNot { it == "sync_categories" }.forEach { sql.execute("DELETE FROM $it") }
+            SyncSchema.TABLES.filterNot { it in BASELINES }.forEach { sql.execute("DELETE FROM $it") }
+            // A fresh state starts at generation 1. Only records confirmed again
+            // survive its full pull, even when a tombstone has already expired.
+            BASELINES.forEach { sql.execute("UPDATE $it SET generation = 0 WHERE generation != 0") }
         }
         anchors.save(null)
     }
@@ -309,7 +318,11 @@ class SyncRunner(
             session.asked.set(false)
             _status.value = SyncStatus.Syncing
             val outcome = try {
-                Result.success(session.sync())
+                val report = session.sync()
+                val rejected = database.transaction { sql ->
+                    sql.query("SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL") { it.long(0)!! }.single()
+                }
+                Result.success(report to rejected.toInt())
             } catch (failure: Exception) {
                 // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.
                 currentCoroutineContext().ensureActive()
@@ -317,12 +330,13 @@ class SyncRunner(
             }
             val now = clock.wallMillis()
             held = 0
-            val report = outcome.getOrNull()
-            if (report != null) {
+            val synced = outcome.getOrNull()
+            if (synced != null) {
+                val (report, rejected) = synced
                 failures = 0
                 backingOff = false
                 wait = interval
-                _status.value = SyncStatus.Synced(report, now, now + interval)
+                _status.value = SyncStatus.Synced(report, now, now + interval, maxOf(report.rejected, rejected))
                 continue
             }
             val failure = outcome.exceptionOrNull()!!
@@ -364,6 +378,8 @@ class SyncRunner(
     }
 
     companion object {
+        private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states")
+
         /** How long a change settles before it is synced. */
         const val SETTLE = 5_000L
 

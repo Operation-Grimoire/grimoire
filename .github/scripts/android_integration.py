@@ -13,6 +13,8 @@ import xml.etree.ElementTree as ET
 CLASS = "io.grimoire.app.integration.ReaderIntegrationTest"
 TESTS = (
     "orphanSignInResultIsConsumedOnce",
+    "runningActivityReceivesSignInRedirect",
+    "signInCancellationReturnsWithoutAccountScreen",
     "hostedLogoutWaitsForResumeAndLaunchesOnce",
     "inputBackColdReopenAndRecreationRestoreOfflinePosition",
     "restoredEndDoesNotMarkReadUntilExplicitNextNavigation",

@@ -28,6 +28,7 @@ class AccountScreenStateTest {
     @Test fun theRunnersStatusReadsAsALine() {
         assertEquals(SyncLine.Off, syncLineOf(SyncStatus.Off))
         assertEquals(SyncLine.Syncing, syncLineOf(SyncStatus.Syncing))
+        assertEquals(SyncLine.Rejected(2), syncLineOf(SyncStatus.Synced(SyncReport(rejected = 2), at = 5, next = 10)))
         assertEquals(SyncLine.Synced(5), syncLineOf(SyncStatus.Synced(SyncReport(), at = 5, next = 10)))
     }
 

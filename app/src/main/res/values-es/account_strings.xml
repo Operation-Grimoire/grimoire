@@ -18,7 +18,7 @@
     <string name="account_sync_now">Sincronizar ahora</string>
     <string name="account_sign_out">Cerrar sesión</string>
     <string name="account_sign_out_confirm_title">¿Cerrar sesión?</string>
-    <string name="account_sign_out_confirm_body">Tu biblioteca se queda en este dispositivo. La sincronización se pausa mientras la sesión está cerrada.</string>
+    <string name="account_sign_out_confirm_body">Tu biblioteca se queda en este dispositivo. La sincronización se pausa mientras la sesión está cerrada. Es posible que se pierdan algunos cambios sin sincronizar.</string>
     <string name="account_what_syncs">Se sincronizan tu biblioteca, categorías, valoraciones y capítulos leídos. Las descargas, posiciones de lectura y libros locales se quedan en este dispositivo.</string>
     <string name="account_library_choice_title">Esta biblioteca se sincronizó con otra cuenta</string>
     <string name="account_library_choice_body">¿Sincronizarla también con esta cuenta? Sus novelas, categorías y capítulos leídos se añadirán a esta cuenta. O cierra sesión para dejarla como está.</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">No se pudo activar la sincronización. Toca Sincronizar ahora para reintentarlo.</string>
     <string name="sync_status_off">La sincronización está desactivada</string>
     <string name="sync_status_syncing">Sincronizando…</string>
+    <string name="sync_status_rejected">Cambios rechazados por el servicio de sincronización: %1$d</string>
     <string name="sync_status_synced">Última sincronización: %1$s</string>
     <string name="sync_status_retrying">No se pudo sincronizar ahora. Próximo intento: %1$s</string>
     <string name="sync_status_not_accepted">El servicio de sincronización no aceptó tu inicio de sesión. Toca Sincronizar ahora, o cierra sesión y vuelve a entrar.</string>

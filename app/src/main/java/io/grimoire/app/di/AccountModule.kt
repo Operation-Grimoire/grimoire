@@ -97,7 +97,11 @@ object AccountModule {
         config: AccountConfig,
         @SyncScope scope: CoroutineScope,
         hold: Optional<SyncHold>,
-    ): AccountSync = AccountSync(identity, runner, config.apiUrl, scope, heldElsewhere = { hold.map { it.held() }.orElse(false) })
+        @ApplicationContext context: Context,
+    ): AccountSync = AccountSync(
+        identity, runner, config.apiUrl, scope, context.noBackupFilesDir.resolve("account-sign-out"),
+        heldElsewhere = { hold.map { it.held() }.orElse(false) },
+    )
 
     /** Syncs for the saved account when the app starts, in the main process only. */
     @Provides

@@ -18,7 +18,7 @@
     <string name="account_sync_now">Sync now</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_confirm_title">Sign out?</string>
-    <string name="account_sign_out_confirm_body">Your library stays on this device. Sync pauses while you are signed out.</string>
+    <string name="account_sign_out_confirm_body">Your library stays on this device. Sync stops and some unsynced changes may be lost.</string>
     <string name="account_what_syncs">Your library, categories, ratings and read chapters sync. Downloads, reading positions and local books stay on this device.</string>
     <string name="account_library_choice_title">This library was synced with another account</string>
     <string name="account_library_choice_body">Sync it with this account too? Its novels, categories and read chapters are added to this account. Or sign out to keep it as it is.</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">Sync could not be turned on. Tap Sync now to try again.</string>
     <string name="sync_status_off">Sync is off</string>
     <string name="sync_status_syncing">Syncing…</string>
+    <string name="sync_status_rejected">Some changes did not sync. Edits rejected by the service: %1$d</string>
     <string name="sync_status_synced">Last synced: %1$s</string>
     <string name="sync_status_retrying">Couldn\'t sync just now. Next try: %1$s</string>
     <string name="sync_status_not_accepted">The sync service did not accept your sign-in. Tap Sync now, or sign out and in again.</string>

@@ -18,7 +18,7 @@
     <string name="account_sync_now">今すぐ同期</string>
     <string name="account_sign_out">ログアウト</string>
     <string name="account_sign_out_confirm_title">ログアウトしますか？</string>
-    <string name="account_sign_out_confirm_body">ライブラリはこのデバイスに残ります。ログアウト中は同期が停止します。</string>
+    <string name="account_sign_out_confirm_body">ライブラリはこのデバイスに残ります。ログアウト中は同期が停止します。未同期の変更の一部が失われる可能性があります。</string>
     <string name="account_what_syncs">ライブラリ、カテゴリ、評価、既読の章が同期されます。ダウンロード、読書位置、ローカルの本はこのデバイスに残ります。</string>
     <string name="account_library_choice_title">このライブラリは別のアカウントと同期されていました</string>
     <string name="account_library_choice_body">このアカウントとも同期しますか？小説、カテゴリ、既読の章がこのアカウントに追加されます。そのままにしたい場合はログアウトしてください。</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">同期を有効にできませんでした。「今すぐ同期」をタップして再試行してください。</string>
     <string name="sync_status_off">同期はオフです</string>
     <string name="sync_status_syncing">同期中…</string>
+    <string name="sync_status_rejected">同期サービスに拒否された変更は %1$d 件です</string>
     <string name="sync_status_synced">最終同期: %1$s</string>
     <string name="sync_status_retrying">今は同期できませんでした。次回の再試行: %1$s</string>
     <string name="sync_status_not_accepted">同期サービスがログインを受け付けませんでした。「今すぐ同期」をタップするか、ログアウトして再度ログインしてください。</string>

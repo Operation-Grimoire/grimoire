@@ -110,9 +110,10 @@ class SyncRunnerServiceTest {
 
     private fun novel(n: Int) = NovelEntity(sourceId = 17, url = "/n/$n", title = "Novel $n", favorite = true)
 
-    @Test fun signingBackInDoesNotOverwriteACategoryEditedOnAnotherDevice() {
+    @Test fun signingBackInPreservesRemoteCategoryRatingAndOverrideEdits() {
         val a = Device()
         val b = Device()
+        a.install.save(novel(1).copy(userRating = 5, overrideTitle = "Old"))
         val row = a.install.save(CategoryEntity(name = "Before", order = 1))
         fun start(device: Device) {
             runBlocking { device.runner.start(connection()) }
@@ -122,9 +123,12 @@ class SyncRunnerServiceTest {
         val id = checkNotNull(a.install.categoryId(row))
         runBlocking { a.runner.leave() }
         start(b)
+        b.change("UPDATE novels SET userRating = 9, overrideTitle = 'New' WHERE url = '/n/1'")
         b.change("UPDATE categories SET name = 'After', isHidden = 1 WHERE name = 'Before'")
         assertTrue(b.syncNow() is SyncStatus.Synced)
         start(a)
+        assertEquals(9L, a.install.long("SELECT userRating FROM novels WHERE url = '/n/1'"))
+        assertEquals("New", a.install.text("SELECT overrideTitle FROM novels WHERE url = '/n/1'"))
         assertEquals(id, a.install.categoryId(row))
         assertEquals("After", a.install.text("SELECT name FROM categories WHERE id = ?", row))
         assertEquals(1L, a.install.long("SELECT isHidden FROM categories WHERE id = ?", row))

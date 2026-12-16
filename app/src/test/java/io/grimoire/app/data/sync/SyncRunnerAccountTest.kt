@@ -4,6 +4,8 @@ import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.reading.sync.DEFAULT_SEED_CHUNK_SIZE
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.MonotonicAnchor
 import io.grimoire.reading.sync.RemoteFailure
@@ -65,6 +67,32 @@ class SyncRunnerAccountTest {
         assertEquals(SyncStatus.Off, status.value)
         assertEquals(0L, triggers())
         assertEquals(0L, count("sync_state"))
+    }
+
+    @Test fun returningPrunesUnmappedCategoriesThenRemovesUnconfirmedOnes() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        val stamp = Hlc(1, 0, "dev_other")
+        install.sync {
+            put(SyncRecord.Category("cat_a", "Local deletion", 1, false, 1, stamp), 1)
+            put(SyncRecord.Category("cat_b", "Expired tombstone", 2, false, 2, stamp), 4)
+        }
+        runner.leave()
+        assertEquals(2L, count("sync_categories"))
+        install.exec("DELETE FROM categories WHERE name = 'Local deletion'")
+        remote.hold = kotlinx.coroutines.CompletableDeferred()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(2, remote.pulls())
+        assertEquals(0L, count("sync_categories WHERE id = 'cat_a'"))
+        assertEquals(1L, count("sync_categories WHERE id = 'cat_b' AND generation = 0"))
+        assertTrue(remote.sent.isEmpty())
+        remote.hold!!.complete(Unit)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(0L, count("categories WHERE isDefault = 0"))
+        assertEquals(0L, count("sync_categories"))
     }
 
     @Test fun theLibraryOfAnAccountThatLeftIsNotTakenUnasked() = runTest {

@@ -9,6 +9,7 @@ import io.grimoire.reading.sync.RemoteFailure
 internal sealed interface SyncLine {
     data object Off : SyncLine
     data object Syncing : SyncLine
+    data class Rejected(val count: Int) : SyncLine
     data class Synced(val at: Long) : SyncLine
 
     /** Retry at [next] after an outage, a requested wait or a push still in progress. */
@@ -43,7 +44,11 @@ internal sealed interface SyncLine {
 internal fun syncLineOf(status: SyncStatus): SyncLine = when (status) {
     SyncStatus.Off -> SyncLine.Off
     SyncStatus.Syncing -> SyncLine.Syncing
-    is SyncStatus.Synced -> SyncLine.Synced(status.at)
+    is SyncStatus.Synced -> if (status.rejected > 0) {
+        SyncLine.Rejected(status.rejected)
+    } else {
+        SyncLine.Synced(status.at)
+    }
     is SyncStatus.Failed -> when (status.failure) {
         RemoteFailure.UNAVAILABLE, RemoteFailure.REQUEST_IN_FLIGHT ->
             status.next?.let { SyncLine.Retrying(it) } ?: SyncLine.Failed(null)

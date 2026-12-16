@@ -18,7 +18,7 @@
     <string name="account_sync_now">Synchronizuj teraz</string>
     <string name="account_sign_out">Wyloguj się</string>
     <string name="account_sign_out_confirm_title">Wylogować się?</string>
-    <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu.</string>
+    <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
     <string name="account_what_syncs">Synchronizowane są biblioteka, kategorie, oceny i przeczytane rozdziały. Pobrane pliki, pozycje czytania i lokalne książki zostają na tym urządzeniu.</string>
     <string name="account_library_choice_title">Ta biblioteka była synchronizowana z innym kontem</string>
     <string name="account_library_choice_body">Synchronizować ją również z tym kontem? Jej powieści, kategorie i przeczytane rozdziały zostaną dodane do tego konta. Możesz też się wylogować i zostawić ją bez zmian.</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">Nie udało się włączyć synchronizacji. Stuknij Synchronizuj teraz, aby spróbować ponownie.</string>
     <string name="sync_status_off">Synchronizacja jest wyłączona</string>
     <string name="sync_status_syncing">Synchronizowanie…</string>
+    <string name="sync_status_rejected">Liczba zmian odrzuconych przez usługę synchronizacji: %1$d</string>
     <string name="sync_status_synced">Ostatnia synchronizacja: %1$s</string>
     <string name="sync_status_retrying">Nie udało się teraz zsynchronizować. Następna próba: %1$s</string>
     <string name="sync_status_not_accepted">Usługa synchronizacji nie zaakceptowała Twojego logowania. Stuknij Synchronizuj teraz albo wyloguj się i zaloguj ponownie.</string>

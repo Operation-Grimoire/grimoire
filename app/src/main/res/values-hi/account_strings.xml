@@ -18,7 +18,7 @@
     <string name="account_sync_now">अभी सिंक करें</string>
     <string name="account_sign_out">साइन आउट करें</string>
     <string name="account_sign_out_confirm_title">साइन आउट करें?</string>
-    <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। साइन आउट रहने पर सिंक रुक जाता है।</string>
+    <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। साइन आउट रहने पर सिंक रुक जाता है। जो बदलाव सिंक नहीं हुए हैं उनमें से कुछ खो सकते हैं।</string>
     <string name="account_what_syncs">आपकी लाइब्रेरी, श्रेणियाँ, रेटिंग और पढ़े गए अध्याय सिंक होते हैं। डाउनलोड, पढ़ने की स्थिति और लोकल किताबें इस डिवाइस पर रहती हैं।</string>
     <string name="account_library_choice_title">यह लाइब्रेरी किसी दूसरे खाते के साथ सिंक की गई थी</string>
     <string name="account_library_choice_body">क्या इसे इस खाते के साथ भी सिंक करें? इसके उपन्यास, श्रेणियाँ और पढ़े गए अध्याय इस खाते में जोड़ दिए जाएँगे। या इसे जैसा है वैसा रखने के लिए साइन आउट करें।</string>
@@ -29,6 +29,7 @@
     <string name="account_problem_sync_not_started">सिंक चालू नहीं हो सका। फिर से कोशिश करने के लिए अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_off">सिंक बंद है</string>
     <string name="sync_status_syncing">सिंक हो रहा है…</string>
+    <string name="sync_status_rejected">सिंक सेवा ने इतने बदलाव अस्वीकार किए: %1$d</string>
     <string name="sync_status_synced">पिछला सिंक: %1$s</string>
     <string name="sync_status_retrying">अभी सिंक नहीं हो सका। अगली कोशिश: %1$s</string>
     <string name="sync_status_not_accepted">सिंक सेवा ने आपका साइन इन स्वीकार नहीं किया। अभी सिंक करें पर टैप करें, या साइन आउट करके फिर से साइन इन करें।</string>
