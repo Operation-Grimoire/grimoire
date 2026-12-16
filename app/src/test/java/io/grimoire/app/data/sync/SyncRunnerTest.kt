@@ -43,13 +43,16 @@ class SyncRunnerTest {
     private fun connection(account: String = "owner", endpoint: String = "http://127.0.0.1:1", interval: Long = INTERVAL) =
         SyncConnection(SyncSession(account, endpoint, email = "reader@example.test") { "token" }, interval)
 
-    private fun TestScope.runner(remoteFor: (SyncSession) -> SyncRemote = { remote }) = SyncRunner(
+    private fun TestScope.runner(
+        clock: SyncClock = SyncClock.wallOnly { testScheduler.currentTime },
+        remoteFor: (SyncSession) -> SyncRemote = { remote },
+    ) = SyncRunner(
         database = database,
         scope = backgroundScope,
         device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
         remoteFor = remoteFor,
         changes = changes,
-        clock = SyncClock.wallOnly { testScheduler.currentTime },
+        clock = clock,
         random = Random(1),
         settleMillis = SETTLE,
     )
@@ -233,6 +236,40 @@ class SyncRunnerTest {
         assertEquals(2, remote.pulls())
     }
 
+    @Test fun aClockSetBackIsNoReasonToWait() = runTest {
+        install.save(ChapterEntity(novelId = addNovel(1), url = "/c/1", name = "Chapter 1"))
+        var off = 0L
+        val runner = runner(clock = SyncClock.wallOnly { testScheduler.currentTime + off })
+        runner.start(connection)
+        runCurrent()
+        advanceTimeBy(1_000)
+        off = -3_600_000
+        runner.refresh()
+        runCurrent()
+        assertEquals(2, remote.pulls())
+
+        // Progress by itself goes once it settles, not an hour later.
+        off -= 3_600_000
+        scrollTo(0.5)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(3, remote.pulls())
+    }
+
+    @Test fun whatWaitedForAFullPullGoesInTheSyncAfterIt() = runTest {
+        val novel = addNovel(1)
+        install.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1", readProgress = 0.5f))
+        install.exec("INSERT INTO sync_changes (kind, localId, field, at) VALUES ('chapter', 1, '${LibraryMirror.BACKFILL}', 0)")
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        // The novel went first and was refused; the progress the pull left no gap for goes next.
+        assertEquals(listOf("register", "push 1", "pull", "push 1", "pull"), remote.calls)
+        assertTrue((remote.sent.last().edit as SyncEdit.PutChapterState).progress != null)
+        assertEquals(0L, count("sync_changes"))
+        advanceTimeBy(INTERVAL - 1)
+        assertEquals(2, remote.pulls())
+    }
+
     @Test fun aRefreshDoesNotCutABackoffShortOrEndAHalt() = runTest {
         val runner = runner()
         remote.failures.addAll(listOf(RemoteFailure.UNAVAILABLE, RemoteFailure.UNAVAILABLE, RemoteFailure.SIGNED_OUT))
@@ -394,7 +431,7 @@ class SyncRunnerTest {
                 return remote.pull(deviceId, cursor, limit)
             }
         }
-        val runner = runner { failing }
+        val runner = runner(remoteFor = { failing })
         runner.start(connection)
         runCurrent()
         assertEquals(SyncStatus.Failed(null, "disk full", 0, INTERVAL), runner.status.value)
@@ -411,7 +448,7 @@ class SyncRunnerTest {
                 return remote.pull(deviceId, cursor, limit)
             }
         }
-        val runner = runner { timing }
+        val runner = runner(remoteFor = { timing })
         runner.start(connection)
         advanceTimeBy(1_001)
         val failed = runner.status.value as SyncStatus.Failed
@@ -423,7 +460,7 @@ class SyncRunnerTest {
     }
 
     @Test fun anAddressTheRemoteRefusesStartsNothing() = runTest {
-        val runner = runner { throw IllegalArgumentException("not this address") }
+        val runner = runner(remoteFor = { throw IllegalArgumentException("not this address") })
         try {
             runner.start(connection)
             fail("Started")
@@ -510,7 +547,7 @@ class SyncRunnerTest {
 
     @Test fun aSecondStartReplacesTheFirst() = runTest {
         val other = StandInRemote()
-        val runner = runner { if (it.endpoint.endsWith(":2")) other else remote }
+        val runner = runner(remoteFor = { if (it.endpoint.endsWith(":2")) other else remote })
         runner.start(connection)
         runCurrent()
         runner.start(connection(endpoint = "http://127.0.0.1:2"))

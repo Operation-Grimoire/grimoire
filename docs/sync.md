@@ -134,7 +134,9 @@ A platform runs `SyncSchema.statements` in the migration that adds sync, and whe
 creates a new database. The statements create what is missing and change nothing
 that exists. A database that has sync from an older version runs `SyncSchema.upgrade`
 in its migration. It creates `sync_resumes`, adds the label columns to
-`sync_chapter_states`, and keeps every row and queued edit. It may run again.
+`sync_chapter_states`, and keeps every row and queued edit. The engine passed over
+the resumes it pulled before and kept no labels, so the store then pulls every record
+again (a full pull, as after an expired cursor). It may run again.
 
 On a complete account reset, `SyncStore.clear()` deletes all six `SyncSchema`
 tables (`sync_state`, `sync_outbox`, `sync_novels`, `sync_categories`,
@@ -339,11 +341,19 @@ chapter and not the place in it.
 - A label goes with every chapter edit. By itself it goes when the source renames a
   chapter somebody read here, and for a chapter sync holds without one.
 - Progress is sent when it changes here, and for a chapter sync has no progress for.
-- A resume comes from a new row in `reading_history`. The app writes none while
-  incognito, so nothing is sent then. A novel that enters the library sends the last
+- A resume comes from a new row in `reading_history`. While incognito is on, neither
+  progress nor resumes are noted: `SyncIncognito` keeps one row in `sync_incognito`
+  that the triggers check. A chapter marked read in incognito is synced as before. A novel that enters the library sends the last
   chapter in its history, unless sync has a resume for it.
 - The first `install` after an update from a version without these notes the chapters
   read by then, and the novels with a history, once.
+- **Filling a gap waits for a full pull.** A label for a chapter sync holds without one,
+  progress sync has none for, and a resume from this device's history (the backfill
+  above, or a novel that enters the library) are sent only once sync holds all the
+  account has: after the first full pull ends. Until then their notes (`backfill`)
+  stay, and the runner syncs once more right after that pull. A newer label, progress
+  or resume from another device is never replaced by one stamped at the time of the
+  update.
 
 **From the app to sync.** `LibraryMirror.install` adds triggers named
 `sync_capture_*`. Each one appends a note to `sync_changes` when a synced value

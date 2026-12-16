@@ -127,6 +127,9 @@ class LibraryMirrorTest {
             all
         }.map { it.edit }
 
+        /** A full pull has ended: sync holds all the account has. */
+        fun pulledAll() = sync { saveState(state()!!.copy(cursor = "c", fullResync = false)) }
+
         /** Records another device changed arrive from the service. */
         fun pull(vararg records: SyncRecord) = sync {
             for (record in records) {
@@ -179,7 +182,10 @@ class LibraryMirrorTest {
         assertEquals(emptyList<SyncEdit>(), a.edits())
 
         a.install()
-        assertEquals(LibraryMirror.TRIGGERS.keys, (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet())
+        assertEquals(
+            LibraryMirror.TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}",
+            (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
+        )
         change()
         assertTrue(a.notes().isNotEmpty())
         a.edits()
@@ -188,7 +194,8 @@ class LibraryMirrorTest {
         assertEquals(listOf("category 3 changed"), a.notes())
 
         a.uninstall()
-        assertEquals(schema, a.database.schema())
+        // Whether incognito is on outlasts a sign-out.
+        assertEquals(schema.keys + "table ${LibraryMirror.INCOGNITO}", a.database.schema().keys)
         assertEquals(emptyList<String>(), a.notes())
         assertEquals(original, a.categoryId(3))
         change()
@@ -849,6 +856,7 @@ class LibraryMirrorTest {
 
     @Test fun aNovelThatEntersBringsItsPlaceUnlessSyncHasOne() {
         val a = Device()
+        a.pulledAll()
         val one = a.save(novel(1, favorite = false))
         val two = a.save(novel(2, favorite = false))
         for (novel in listOf(one, two)) {
@@ -894,20 +902,35 @@ class LibraryMirrorTest {
         assertEquals(0L, a.long("SELECT COUNT(*) FROM sync_resumes"))
     }
 
-    @Test fun whatWasReadBeforeLabelsWereSentGoesOnceWithThem() {
+    @Test fun whatWasReadBeforeLabelsWereSentFillsOnlyWhatTheAccountLacks() {
         val a = Device()
-        val novel = a.save(novel(1))
-        a.save(chapter(novel, 1, read = true, firstReadAt = T).copy(chapterNumber = 1f))
-        a.save(chapter(novel, 2))
+        val one = a.save(novel(1))
+        a.save(chapter(one, 1, read = true, firstReadAt = T).copy(chapterNumber = 1f))
+        a.save(chapter(one, 2))
+        a.save(chapter(one, 3, read = true, firstReadAt = T))
+        val two = a.save(novel(2))
+        a.save(chapter(two, 1))
         a.sent()
-        // As the version before left it: no such triggers, and a record without a label.
+        // As the version before left it: no such triggers, and records without labels.
         for (name in listOf("chapter_progress", "chapter_label", "chapter_opened")) a.exec("DROP TRIGGER ${LibraryMirror.PREFIX}$name")
-        a.pull(chapterRecord(1, 1, firstReadAt = T).copy(chapterTitle = null))
-        a.exec("UPDATE chapters SET readProgress = 0.25 WHERE id = 2")
-        a.open(novel, "/c/2", T)
+        a.pull(chapterRecord(1, 1, firstReadAt = T).copy(chapterTitle = null), chapterRecord(1, 3, firstReadAt = T).copy(chapterTitle = null))
+        a.exec("UPDATE chapters SET readProgress = 0.25 WHERE novelId = ? AND url = '/c/2'", one)
+        a.open(one, "/c/2", T)
+        a.open(two, "/c/1", T)
         a.assertQuiet()
 
+        // The update pulls everything again. Until that ends, sync may lack what the account has: nothing goes.
         a.install()
+        assertEquals(emptyList<SyncEdit>(), a.sent())
+        assertEquals(5, a.notes().size)
+
+        // The account has a label for chapter 3, and another device's place in novel 2.
+        a.pull(
+            chapterRecord(1, 1, firstReadAt = T).copy(chapterTitle = null),
+            chapterRecord(1, 3, firstReadAt = T).copy(chapterTitle = "Theirs"),
+            SyncRecord.Resume(novelId(2), chapterId(2, 9), null, ++seq, STAMP, "Chapter 9", 9.0),
+        )
+        a.pulledAll()
         assertEquals(
             listOf(
                 // Nothing is said about its read state: nobody changed it.
@@ -919,6 +942,60 @@ class LibraryMirrorTest {
         )
         a.install()
         a.assertQuiet()
+    }
+
+    @Test fun aNovelThatEntersBeforeTheFirstFullPullWaitsToFillItsGaps() {
+        val a = Device()
+        val novel = a.save(novel(1, favorite = false))
+        a.save(chapter(novel, 1).copy(readProgress = 0.5f))
+        a.open(novel, "/c/1", T)
+        a.exec("UPDATE novels SET favorite = 1")
+        assertEquals(listOf(entered(1)), a.sent())
+
+        // The account had read further on another device.
+        a.pull(
+            chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.9)),
+            SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, STAMP, "Chapter 1", null),
+        )
+        a.pulledAll()
+        a.assertQuiet()
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM sync_changes"))
+    }
+
+    @Test fun whatIsReadInIncognitoStaysOnTheDevice() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1))
+        a.sent()
+        val incognito = SyncIncognito(a.database)
+        runBlocking { incognito.set(true) }
+        a.exec("UPDATE chapters SET readProgress = 0.4")
+        a.open(novel, "/c/1", T)
+        a.assertQuiet()
+
+        runBlocking { incognito.set(false) }
+        a.exec("UPDATE chapters SET readProgress = 0.6")
+        assertEquals(listOf(state(1, 1).copy(progress = ChapterProgress(0.6))), a.sent())
+    }
+
+    @Test fun aRefusedReadStateGoesAgainWithTheNextProgress() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..2) a.save(chapter(novel, c))
+        a.sent()
+
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 1", T)
+        a.sync { for (entry in queued(0, 100)) replace(entry.copy(rejection = Rejection.QUOTA_EXCEEDED)) }
+        a.exec("UPDATE chapters SET readProgress = 0.3 WHERE id = 1")
+        // The refused edit leaves, and what the row says takes its place, as the user's choice.
+        assertEquals(listOf(state(1, 1).copy(read = read(), firstReadAt = T, progress = ChapterProgress(0.3))), a.edits())
+        a.sent()
+
+        // Without a refusal, progress says nothing of the read state.
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 2", T)
+        a.sent()
+        a.exec("UPDATE chapters SET readProgress = 0.3 WHERE id = 2")
+        assertEquals(listOf(state(1, 2).copy(progress = ChapterProgress(0.3))), a.sent())
     }
 
     @Test fun aFailedTransactionKeepsTheNotes() {

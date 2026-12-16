@@ -18,11 +18,15 @@ import io.grimoire.app.auth.account.AccountIdentity
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.CardeaAccountIdentity
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.preferences.IncognitoManager
+import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.sync.SyncOnForeground
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.appSyncRunner
 import io.grimoire.app.util.isMainProcess
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
@@ -118,6 +122,23 @@ object AccountModule {
     fun syncOnForeground(@ApplicationContext context: Context, runner: dagger.Lazy<SyncRunner>): AppStartHook = AppStartHook {
         if (isMainProcess(context)) {
             ProcessLifecycleOwner.get().lifecycle.addObserver(SyncOnForeground { runner.get().refresh() })
+        }
+    }
+
+    /** What is read in incognito stays on the device: the mirror's triggers hear of the switch. */
+    @Provides
+    @IntoSet
+    fun syncIncognito(
+        @ApplicationContext context: Context,
+        database: dagger.Lazy<AppDatabase>,
+        incognito: IncognitoManager,
+        @SyncScope scope: CoroutineScope,
+    ): AppStartHook = AppStartHook {
+        if (isMainProcess(context)) {
+            scope.launch {
+                val quiet = SyncIncognito(RoomSyncDatabase(database.get()))
+                incognito.enabled.collect { on -> runCatching { quiet.set(on) } }
+            }
         }
     }
 }

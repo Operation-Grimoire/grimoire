@@ -209,7 +209,8 @@ class SqlSyncStoreTest {
         }
         val old = SyncRecord.ChapterState("chapter", novel, "/c/1", true, 9, ChapterProgress(0.5, "p2"), 6, stamp)
         assertEquals(mapOf(old.ref to old), store.records)
-        assertEquals("c1.1.3", store.state?.cursor)
+        // The resumes the old version passed over, and the labels, come with a full pull.
+        assertEquals(SyncState("owner", device, null, fullResync = true, generation = 2), store.state)
         assertEquals(1, store.outbox.size)
 
         val labelled = old.copy(chapterTitle = "One", chapterNumber = 1.0)

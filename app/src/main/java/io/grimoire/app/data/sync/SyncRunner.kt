@@ -387,9 +387,14 @@ class SyncRunner(
             _status.value = SyncStatus.Syncing
             val outcome = try {
                 val report = session.sync()
-                val rejected = database.transaction { sql ->
-                    sql.query("SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL") { it.long(0)!! }.single()
+                val (rejected, waiting) = database.transaction { sql ->
+                    sql.query(
+                        "SELECT (SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL), " +
+                            "EXISTS (SELECT 1 FROM sync_changes WHERE field = '${LibraryMirror.BACKFILL}')",
+                    ) { it.long(0)!! to (it.long(1) == 1L) }.single()
                 }
+                // A full pull brought what the mirror waited for to fill the gaps: they go in one more sync.
+                if (report.fullResync && waiting) session.wake.trySend(Unit)
                 Result.success(report to rejected.toInt())
             } catch (failure: Exception) {
                 // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.

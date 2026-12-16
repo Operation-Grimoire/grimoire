@@ -122,10 +122,15 @@ object SyncSchema {
 
     /**
      * Brings the tables of any version before this one up to date: it creates what is
-     * missing, adds the columns a table lacks, and keeps every row. It may run again.
+     * missing, adds the columns a table lacks, and keeps every row. A store from before
+     * resumes pulls every record again in its next sync, which also brings their labels.
+     * It may run again.
      */
     fun upgrade(sql: SyncSql) {
+        // The engine passed over the resumes it pulled before, and the labels: a full pull fetches them.
+        val unseen = columns(sql, "sync_resumes").isEmpty()
         statements.forEach { sql.execute(it) }
+        if (unseen) sql.execute("UPDATE sync_state SET cursor = NULL, fullResync = 1, generation = generation + 1")
         for ((table, column, type) in ADDED) {
             if (column !in columns(sql, table)) sql.execute("ALTER TABLE $table ADD COLUMN $column $type")
         }
