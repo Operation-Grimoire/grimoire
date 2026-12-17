@@ -17,6 +17,8 @@ import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.PullResponse
 import io.grimoire.reading.sync.PushResponse
 import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.StampedHiddenLock
 import io.grimoire.reading.sync.SyncClock
@@ -50,6 +52,12 @@ class HiddenCategoriesAuthManagerTest {
         private var seq = 0L
         val lockPushes = ArrayList<StampedHiddenLock>()
 
+        /** The next lock pushed is never applied, and its answer never arrives. */
+        var loseNextLock = false
+
+        /** Every lock pushed is refused, as one the service will not take. */
+        var refuseLocks = false
+
         fun set(value: HiddenLock, wall: Long): HiddenLockRecord =
             HiddenLockRecord(value.enabled, value.pin, ++seq, Hlc(wall, 0, "dev_other")).also { lock = it }
 
@@ -66,6 +74,13 @@ class HiddenCategoriesAuthManagerTest {
         ): PushResponse {
             val sent = hiddenLock ?: return push(deviceId, clientToken, edits)
             lockPushes += sent
+            if (loseNextLock) {
+                loseNextLock = false
+                throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
+            }
+            if (refuseLocks) {
+                return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, now(), HiddenLockResult.Rejected(Rejection.OTHER))
+            }
             val current = lock
             val result = if (current == null || sent.hlc > current.hlc) {
                 HiddenLockResult.Accepted(EditResult.Outcome.APPLIED, HiddenLockRecord(sent.lock.enabled, sent.lock.pin, ++seq, sent.hlc).also { lock = it })
@@ -374,6 +389,116 @@ class HiddenCategoriesAuthManagerTest {
         runCurrent()
         assertEquals(remoteHash, localHash())
         assertFalse(auth.isUnlocked.value)
+    }
+
+    @Test fun aPinChangedWhileTheLastIsOnItsWayIsNotLostToAnOlderLock() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        // The first PIN goes, and its answer never comes back.
+        service.loseNextLock = true
+        auth.setPin("2468")
+        runCurrent()
+        assertTrue(runner.hiddenLockView()?.pending?.batch != null)
+        // Meanwhile another device sets its own, and later still this device changes its PIN.
+        now += 500
+        service.set(HiddenLock.enabled(remoteHash), now)
+        now += 500
+        auth.setPin("8642")
+        auth.unlock()
+        val mine = localHash()!!
+        runCurrent()
+        auth.reconcile()
+
+        // The newest choice, this device's second PIN, wins everywhere and the session stays open.
+        assertEquals(HiddenLock.enabled(mine), service.lockPushes.last().lock)
+        assertEquals(mine, service.lock?.pin)
+        assertEquals(mine, localHash())
+        assertTrue(auth.isUnlocked.value)
+        assertNull(runner.hiddenLockView()?.pending)
+    }
+
+    @Test fun aLockSetAsideBlocksNeitherANewerLockNorTheNextChange() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        service.refuseLocks = true
+        auth.setPin("2468")
+        runCurrent()
+        auth.reconcile()
+        assertTrue(runner.hiddenLockView()?.pending?.rejection != null)
+        // Refused once: the same lock is not queued again by itself.
+        assertEquals(1, service.lockPushes.size)
+
+        // A newer lock from another device is still taken, and the refused one goes.
+        service.refuseLocks = false
+        now += 1_000
+        service.set(HiddenLock.enabled(remoteHash), now)
+        auth.unlock()
+        runner.syncNow()
+        runCurrent()
+        auth.reconcile()
+        assertEquals(remoteHash, localHash())
+        assertFalse(auth.isUnlocked.value)
+        assertNull(runner.hiddenLockView()?.pending)
+
+        // And the next change here is sent.
+        now += 1_000
+        auth.setPin("1357")
+        runCurrent()
+        assertEquals(localHash(), service.lock?.pin)
+        assertTrue(HiddenPin.verify("1357", service.lock!!.pin!!))
+    }
+
+    @Test fun aChangeAfterARefusedLockIsSentInItsPlace() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        service.refuseLocks = true
+        auth.setPin("2468")
+        runCurrent()
+        service.refuseLocks = false
+        auth.setPin("1357")
+        runCurrent()
+        assertEquals(localHash(), service.lock?.pin)
+        assertNull(runner.hiddenLockView()?.pending)
+    }
+
+    @Test fun anOldPinOfOtherDigitsStillUnlocksAndStaysAsItIs() = runTest {
+        legacy("١٢٣٤")
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        assertTrue(auth.verifyPin("١٢٣٤"))
+        runCurrent()
+        auth.reconcile()
+        // It cannot be a synced PIN: it stays the old hash, and nothing is sent.
+        assertNull(localHash())
+        assertTrue(preferences.pinHash.changes().first().isNotEmpty())
+        assertTrue(service.lockPushes.isEmpty())
+        assertNull(runner.hiddenLockView()?.pending)
+        assertTrue(auth.verifyPin("١٢٣٤"))
+        assertFalse(auth.verifyPin("1234"))
+    }
+
+    @Test fun changingASyncedPinSendsTheNewOne() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        auth.reconcile()
+        val first = localHash()!!
+        assertEquals(first, service.lock?.pin)
+
+        auth.setPin("1357")
+        runCurrent()
+        auth.reconcile()
+        val second = localHash()!!
+        assertEquals(2, service.lockPushes.size)
+        assertEquals(HiddenLock.enabled(second), service.lockPushes.last().lock)
+        assertEquals(second, service.lock?.pin)
+        assertTrue(HiddenPin.verify("1357", second))
     }
 
     @Test fun anInvalidPinIsNeverSet() = runTest {

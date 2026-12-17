@@ -778,7 +778,7 @@ class ReadingStateTest {
             assertEquals(35, raw.version)
             raw.rawQuery("SELECT count(*) FROM sqlite_master WHERE name='reading_states'", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
         }
-        open(); assertEquals(38, db.openHelper.writableDatabase.version)
+        open(); assertEquals(39, db.openHelper.writableDatabase.version)
         assertEquals(metadata.copy(read = true, firstReadAt = 789), db.chapterDao().getByUrl(1, key.url)); assertEquals(legacy, db.chapterDao().getContent(1))
         assertEquals(oldCheckpoint, db.readingCheckpointStateDao().find(1)!!.state)
         assertEquals("receipt", db.chapterDownloadStateDao().find(1)!!.committedAttemptId)

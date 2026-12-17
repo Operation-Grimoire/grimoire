@@ -411,6 +411,11 @@ class SyncRunner(
         queueHiddenLock(lock, clock, session?.engine?.monotonicAnchor ?: anchors.load()) != null
     }
 
+    /** Removes the pending lock if the service refused it and it was set aside; one on its way stays. */
+    suspend fun discardSetAsideHiddenLock() = SqlSyncStore(database).transaction {
+        if (pendingHiddenLock()?.rejection != null) savePendingHiddenLock(null)
+    }
+
     /** The sequence the saved sync cursor stands at ([io.grimoire.reading.sync.cursorSeq]), or null. */
     suspend fun cursorSeq(): Long? = seqOf(
         database.transaction { sql -> sql.query("SELECT cursor FROM sync_state") { it.text(0) }.firstOrNull() },

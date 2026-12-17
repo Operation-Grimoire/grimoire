@@ -78,7 +78,7 @@ class ChapterCodecMigrationTest {
         .addMigrations(MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39).build().also {
             database = it
             // Forces the real migration and Room's full schema/identity validation.
-            assertEquals(38, it.openHelper.writableDatabase.version)
+            assertEquals(39, it.openHelper.writableDatabase.version)
         }
 
     @Test fun legacyBytesAndAllReadingMetadataSurviveMigrationAndReopen() = runBlocking {

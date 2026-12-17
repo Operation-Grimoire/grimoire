@@ -2,6 +2,7 @@ package io.grimoire.reading.sync
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -218,6 +219,57 @@ open class HiddenLockEngineTest {
         assertEquals(2, service.pushes.size)
         assertEquals(HiddenLock.enabled(other), service.lock?.lock)
         assertEquals(service.lock, a.store.lock)
+        assertNull(a.store.pendingLock)
+    }
+
+    @Test fun aTokenTheServiceKnowsOtherwiseIsReplacedOnce() = runBlocking {
+        val a = Device()
+        a.open()
+        a.set(HiddenLock.enabled(pin))
+        service.failPushes += RemoteFailure.TOKEN_MISMATCH
+        a.sync()
+        assertEquals(2, service.pushes.size)
+        assertNotEquals(service.pushes[0].token, service.pushes[1].token)
+        assertEquals(service.pushes[0].lock, service.pushes[1].lock)
+        assertEquals(HiddenLock.enabled(pin), service.lock?.lock)
+        assertNull(a.store.pendingLock)
+    }
+
+    @Test fun aSecondTokenMismatchFailsTheSyncAndKeepsTheLock() = runBlocking {
+        val a = Device()
+        a.open()
+        a.set(HiddenLock.enabled(pin))
+        service.failPushes += listOf(RemoteFailure.TOKEN_MISMATCH, RemoteFailure.TOKEN_MISMATCH)
+        val failure = assertThrows(SyncRemoteException::class.java) { runBlocking { a.sync() } }
+        assertEquals(RemoteFailure.TOKEN_MISMATCH, failure.failure)
+        assertEquals(2, service.pushes.size)
+        val kept = checkNotNull(a.store.pendingLock)
+        assertEquals(HiddenLock.enabled(pin), kept.lock)
+        assertNull(kept.rejection)
+        assertNull(service.lock)
+        // The next sync sends it.
+        a.sync()
+        assertEquals(HiddenLock.enabled(pin), service.lock?.lock)
+        assertNull(a.store.pendingLock)
+    }
+
+    @Test fun aTokenMismatchLeavesALockSetMeanwhileAlone() = runBlocking {
+        val a = Device()
+        a.open()
+        a.set(HiddenLock.enabled(pin))
+        service.failPushes += RemoteFailure.TOKEN_MISMATCH
+        var once = true
+        service.beforePush = {
+            if (once) {
+                once = false
+                runBlocking { a.set(HiddenLock.enabled(other)) }
+            }
+        }
+        a.sync()
+        // The lock set meanwhile went, and the one refused under its token never did again.
+        assertEquals(2, service.pushes.size)
+        assertEquals(HiddenLock.enabled(other), service.pushes[1].lock?.lock)
+        assertEquals(HiddenLock.enabled(other), service.lock?.lock)
         assertNull(a.store.pendingLock)
     }
 

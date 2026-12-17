@@ -13,6 +13,9 @@ interface HiddenLockSync {
     /** Makes [lock] the device's pending lock. False when this device does not sync. */
     suspend fun queue(lock: HiddenLock): Boolean
 
+    /** Removes the device's pending lock if the service refused it and it was set aside. */
+    suspend fun discardSetAside()
+
     /** Asks for a sync soon, when sync runs. */
     fun requestSync()
 
@@ -25,6 +28,8 @@ class RunnerHiddenLockSync(private val runner: SyncRunner) : HiddenLockSync {
     override suspend fun view(): HiddenLockView? = runner.hiddenLockView()
 
     override suspend fun queue(lock: HiddenLock): Boolean = runner.queueHiddenLock(lock)
+
+    override suspend fun discardSetAside() = runner.discardSetAsideHiddenLock()
 
     override fun requestSync() {
         runner.syncNow()

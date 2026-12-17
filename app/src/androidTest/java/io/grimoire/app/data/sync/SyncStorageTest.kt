@@ -311,7 +311,7 @@ class SyncStorageTest {
         const val T = 1_700_000_000_000L
         val TABLES = setOf(
             "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes", "sync_changes",
-            "sync_category_rows",
+            "sync_category_rows", "sync_hidden_lock", "sync_hidden_lock_outbox",
         )
     }
 }

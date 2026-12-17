@@ -36,6 +36,9 @@ import kotlin.coroutines.CoroutineContext
  * Sync is level-triggered: [reconcile] compares the local PIN with what sync knows
  * (see [HiddenLockSync.view]) after every sync and every local change, so a change lost
  * to process death is still sent or taken the next time.
+ * - This device's own lock is on its way: nothing is taken until the service answers
+ *   it, but a PIN changed here since takes its place. A lock the service refused and
+ *   set aside is not on its way, and blocks nothing.
  * - Sync holds another device's lock, newer than the one the local PIN last agreed
  *   with: it is taken, unless this device's own lock is still on its way. A different
  *   one locks the session.
@@ -159,9 +162,17 @@ class HiddenCategoriesAuthManager internal constructor(
                 if (preferences.syncedLock.changes().first().isNotEmpty()) preferences.syncedLock.set("")
                 return
             }
-            // Waits for the service's answer, which says whose lock won.
-            if (view.pending != null) return
             val local = local()
+            val mine = local.lock
+            // A lock the service refused and set aside is not on its way: it decides nothing.
+            val active = view.pending?.takeIf { it.rejection == null }
+            val setAside = view.pending?.takeIf { it.rejection != null }
+            if (active != null) {
+                // This device's lock is on its way: the service's answer says whose won. A
+                // PIN changed here since is newer still, and takes its place with its own stamp.
+                if (mine != null && mine != active.lock && sync.queue(mine)) sync.requestSync()
+                return
+            }
             val record = view.record
             val agreed = binding()?.takeIf { it.first == view.account }?.second ?: 0L
             if (record != null && record.seq > agreed) {
@@ -172,6 +183,8 @@ class HiddenCategoriesAuthManager internal constructor(
                         adopt(record)
                         _isUnlocked.value = false
                     }
+                    // What this device set and the service refused is older than what it now holds.
+                    if (setAside != null) sync.discardSetAside()
                     return
                 }
             }
@@ -183,7 +196,12 @@ class HiddenCategoriesAuthManager internal constructor(
                 // An old PIN goes once it is re-hashed, at its next unlock.
                 else -> null
             }
-            if (wanted != null && sync.queue(wanted)) sync.requestSync()
+            when {
+                // Refused once already: it waits for a retry, not for the same lock again.
+                wanted != null && wanted == setAside?.lock -> Unit
+                wanted != null -> if (sync.queue(wanted)) sync.requestSync()
+                setAside != null && setAside.lock != mine -> sync.discardSetAside()
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -223,16 +241,24 @@ class HiddenCategoriesAuthManager internal constructor(
     private sealed interface Local {
         fun matches(record: HiddenLockRecord): Boolean
 
+        /** This PIN as the account's lock; null for an old one, which cannot be sent. */
+        val lock: HiddenLock?
+
         data object None : Local {
+            override val lock get() = HiddenLock.DISABLED
             override fun matches(record: HiddenLockRecord) = !record.enabled
         }
 
         data class Pbkdf2(val hash: HiddenPinHash) : Local {
+            override val lock get() = HiddenLock.enabled(hash)
+
             override fun matches(record: HiddenLockRecord) = record.enabled && record.pin == hash
         }
 
         /** Hex SHA-256 of the salt's text and the PIN. */
         data class Legacy(val salt: String, val hash: String) : Local {
+            override val lock: HiddenLock? get() = null
+
             override fun matches(record: HiddenLockRecord) = false
 
             fun verify(pin: String): Boolean {
