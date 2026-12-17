@@ -32,6 +32,15 @@ class SyncCodecTest {
             chapter, novel, "/c/1", ReadIntent(true, ReadCause.AUTOMATIC), 1_700_000_000_000, ChapterProgress(0.1, "p3"),
         ),
         SyncEdit.PutChapterState(chapter, novel, "/c/1", ReadIntent(false, ReadCause.BULK), progress = ChapterProgress(1.0)),
+        SyncEdit.PutChapterState(
+            chapter, novel, "/c/1", ReadIntent(true, ReadCause.EXPLICIT), chapterTitle = "第1章 \"One\"", chapterNumber = 12.5,
+        ),
+        // A label by itself, and half of one.
+        SyncEdit.PutChapterState(chapter, novel, "/c/1", chapterTitle = "One", chapterNumber = 0.0),
+        SyncEdit.PutChapterState(chapter, novel, "/c/1", chapterTitle = "One"),
+        SyncEdit.PutChapterState(chapter, novel, "/c/1", chapterNumber = 1_000_000_000.0),
+        SyncEdit.PutResume(novel, chapter),
+        SyncEdit.PutResume(novel, chapter, "p3", "One", 1.0),
     )
 
     @Test fun everyEditReadsBackAsItWasWritten() {
@@ -55,6 +64,33 @@ class SyncCodecTest {
         }
         val named = encodeEdit(SyncEdit.PutCategory("category", order = 3))
         refused(named.replace("\"order\"", "\"ordr\""), ::decodeEdit)
+    }
+
+    @Test fun anEditQueuedBeforeLabelsReadsWithNone() {
+        val written = """{"format":1,"type":"chapter","id":"$chapter","novel":"$novel","url":"/c/1","read":{"value":true,"cause":"BULK"}}"""
+        val edit = SyncEdit.PutChapterState(chapter, novel, "/c/1", ReadIntent(true, ReadCause.BULK))
+        assertEquals(edit, decodeEdit(written))
+        assertEquals(written, encodeEdit(edit))
+    }
+
+    @Test fun aLabelIsWrittenOnlyAsTheServiceTakesIt() {
+        val bad = SyncEdit.PutChapterState(chapter, novel, "/c/1", chapterTitle = " \n", chapterNumber = -1.0)
+        assertEquals(SyncEdit.PutChapterState(chapter, novel, "/c/1"), decodeEdit(encodeEdit(bad)))
+        for (number in listOf(Double.NaN, Double.POSITIVE_INFINITY, 1_000_000_000.5)) {
+            val written = encodeEdit(SyncEdit.PutResume(novel, chapter, chapterTitle = " One ", chapterNumber = number))
+            assertEquals(SyncEdit.PutResume(novel, chapter, chapterTitle = "One"), decodeEdit(written))
+        }
+    }
+
+    @Test fun aLabelOfAnotherTypeIsRefused() {
+        val written = encodeEdit(SyncEdit.PutResume(novel, chapter, "p3", "One", 1.5))
+        assertEquals(
+            """{"format":1,"type":"resume","id":"$novel","chapter":"$chapter","anchor":"p3","chapterTitle":"One","chapterNumber":1.5}""",
+            written,
+        )
+        refused(written.replace("\"One\"", "7"), ::decodeEdit)
+        refused(written.replace("1.5", "\"1.5\""), ::decodeEdit)
+        refused(written.replace("1.5", "null"), ::decodeEdit)
     }
 
     @Test fun aCauseThisVersionDoesNotKnowIsRefused() {

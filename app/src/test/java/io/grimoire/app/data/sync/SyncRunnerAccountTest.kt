@@ -119,6 +119,43 @@ class SyncRunnerAccountTest {
         assertEquals(0L, count("sqlite_master WHERE name = 'saved_sync_state'"))
     }
 
+    @Test fun aSignOutKeepsLabelsAndPlacesAndReadsWhatAnOlderVersionKept() = runTest {
+        val runner = runner()
+        val stamp = Hlc(1, 0, "dev_other")
+        suspend fun signOutWithRecords() {
+            runner.start(connection)
+            runCurrent()
+            install.sync {
+                put(SyncRecord.ChapterState("chp_1", "nvl_1", "/c/1", true, seq = 1, hlc = stamp, chapterTitle = "One", chapterNumber = 1.0), 1)
+                put(SyncRecord.Resume("nvl_1", "chp_1", null, 2, stamp, "One", 1.0), 1)
+            }
+            runner.leave()
+        }
+        signOutWithRecords()
+        assertEquals(0L, count("sync_resumes"))
+        remote.hold = kotlinx.coroutines.CompletableDeferred()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(1L, count("sync_chapter_states WHERE chapterTitle = 'One' AND chapterNumber = 1 AND generation = 0"))
+        assertEquals(1L, count("sync_resumes WHERE chapterTitle = 'One' AND generation = 0"))
+        remote.hold!!.complete(Unit)
+        remote.hold = null
+        runCurrent()
+
+        // Signed out before the update: no labels, and no table of resumes.
+        signOutWithRecords()
+        for (column in listOf("chapterTitle", "chapterNumber")) install.exec("ALTER TABLE saved_sync_chapter_states DROP COLUMN $column")
+        install.exec("DROP TABLE saved_sync_resumes")
+        remote.hold = kotlinx.coroutines.CompletableDeferred()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(1L, count("sync_chapter_states WHERE read = 1 AND chapterTitle IS NULL"))
+        assertEquals(0L, count("sync_resumes"))
+        remote.hold!!.complete(Unit)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+    }
+
     @Test fun theLibraryOfAnAccountThatLeftIsNotTakenUnasked() = runTest {
         addNovel(1)
         val runner = runner()

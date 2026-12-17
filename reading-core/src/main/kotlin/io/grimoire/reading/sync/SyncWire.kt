@@ -120,6 +120,14 @@ private fun mutationJson(stamped: StampedEdit): JsonObject {
                     text("anchor", it.anchor)
                 }
             }
+            chapterLabel(edit.chapterTitle, edit.chapterNumber)
+        }
+        is SyncEdit.PutResume -> member("putResume") {
+            put("novelId", edit.novelId)
+            put("chapterId", edit.chapterId)
+            put("hlc", hlc)
+            text("anchor", edit.anchor)
+            chapterLabel(edit.chapterTitle, edit.chapterNumber)
         }
     }
 }
@@ -229,6 +237,16 @@ internal fun chapterStateRecordJson(record: SyncRecord.ChapterState): JsonObject
             text("anchor", it.anchor)
         }
     }
+    chapterLabel(record.chapterTitle, record.chapterNumber)
+    put("seq", record.seq)
+    put("hlc", hlcJson(record.hlc))
+}
+
+internal fun resumeRecordJson(record: SyncRecord.Resume): JsonObject = buildJsonObject {
+    put("novelId", record.novelId)
+    put("chapterId", record.chapterId)
+    text("anchor", record.anchor)
+    chapterLabel(record.chapterTitle, record.chapterNumber)
     put("seq", record.seq)
     put("hlc", hlcJson(record.hlc))
 }
@@ -303,8 +321,18 @@ private fun readRecord(json: JsonObject): SyncRecord? {
             },
             seq = seq,
             hlc = hlc,
+            chapterTitle = value.textOrNull("chapterTitle"),
+            chapterNumber = value.optional("chapterNumber")?.double(),
         )
-        "resume" -> SyncRecord.Other(RecordRef(RecordKind.RESUME, value.string("novelId")), seq, hlc)
+        "resume" -> SyncRecord.Resume(
+            novelId = value.string("novelId"),
+            chapterId = value.string("chapterId"),
+            anchor = value.textOrNull("anchor"),
+            seq = seq,
+            hlc = hlc,
+            chapterTitle = value.textOrNull("chapterTitle"),
+            chapterNumber = value.optional("chapterNumber")?.double(),
+        )
         "source" -> SyncRecord.Other(RecordRef(RecordKind.SOURCE, value.string("sourceId")), seq, hlc)
         "tombstone" -> {
             val kind = when (value.string("kind")) {

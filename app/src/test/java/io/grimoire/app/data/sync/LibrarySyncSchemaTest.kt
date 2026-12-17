@@ -10,7 +10,8 @@ import org.junit.Test
 class LibrarySyncSchemaTest {
     private val database = LibraryDatabase()
     private val added = setOf(
-        "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_changes", "sync_category_rows",
+        "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes", "sync_changes",
+        "sync_category_rows",
     )
 
     private fun tables(schema: Map<String, String?>) =
@@ -50,7 +51,7 @@ class LibrarySyncSchemaTest {
     }
 
     @Test fun aNewInstallGetsTheTablesTheMigrationAdds() {
-        val upgraded = LibraryDatabase().also { MIGRATION_36_37.migrate(it.support) }
+        val upgraded = LibraryDatabase().also { MIGRATION_36_37.migrate(it.support); MIGRATION_37_38.migrate(it.support) }
         SYNC_SCHEMA_CALLBACK.onCreate(database.support)
         assertEquals(upgraded.schema(), database.schema())
         assertNull(database.roomAccepts())
@@ -61,6 +62,29 @@ class LibrarySyncSchemaTest {
         val once = database.schema()
         MIGRATION_36_37.migrate(database.support)
         assertEquals(once, database.schema())
+    }
+
+    @Test fun labelsAndResumesComeToADatabaseThatSyncsWithoutThem() {
+        MIGRATION_36_37.migrate(database.support)
+        // As version 37 had it, with a chapter read and an edit on its way.
+        database.sql.execute("DROP TABLE sync_resumes")
+        for (column in listOf("chapterTitle", "chapterNumber")) database.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN $column")
+        database.sql.execute("INSERT INTO sync_chapter_states VALUES ('chp_1', 'nvl_1', '/c/1', 1, 9, NULL, NULL, 3, '9:0:dev_a', 1)")
+        database.sql.execute("INSERT INTO sync_outbox (kind, record, edit, hlc) VALUES ('NOVEL', 'nvl_1', '{}', '9:0:dev_a')")
+        database.sql.execute("INSERT INTO sync_state (id, account, deviceId, cursor, fullResync, generation) VALUES (1, 'owner', 'dev_a', 'c9', 0, 3)")
+        val queued = database.rows("sync_outbox")
+
+        MIGRATION_37_38.migrate(database.support)
+
+        assertEquals(listOf("chp_1|nvl_1|/c/1|1|9|null|null|3|9:0:dev_a|1|null|null"), database.rows("sync_chapter_states"))
+        assertEquals(queued, database.rows("sync_outbox"))
+        assertEquals(emptyList<String>(), database.rows("sync_resumes"))
+        // The resumes and labels the account already has come with a full pull, before anything fills their place.
+        assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        val once = database.schema()
+        MIGRATION_37_38.migrate(database.support)
+        assertEquals(once, database.schema())
+        assertNull(database.roomAccepts())
     }
 
     @Test fun theStoresTablesAreAllThere() {

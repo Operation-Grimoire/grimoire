@@ -138,7 +138,10 @@ class SyncRunnerServiceTest {
         a.requests.clear()
         start(a)
         assertEquals(device, a.install.text("SELECT deviceId FROM sync_state"))
-        assertFalse(a.requests.any { "/n/1/c/1" in it.body.orEmpty() })
+        // A service from before labels lost this chapter's, so it is offered again: the label, and no read state.
+        val keepsLabels = b.install.text("SELECT chapterTitle FROM sync_chapter_states") != null
+        val sent = a.requests.map { it.body.orEmpty() }.filter { "/n/1/c/1" in it }
+        assertFalse(sent.any { keepsLabels || "\"read\"" in it || "\"firstReadAt\"" in it })
         assertEquals(0L, a.install.long("SELECT read FROM chapters"))
         assertEquals(9L, a.install.long("SELECT userRating FROM novels WHERE url = '/n/1'"))
         assertEquals("New", a.install.text("SELECT overrideTitle FROM novels WHERE url = '/n/1'"))

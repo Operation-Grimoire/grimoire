@@ -50,7 +50,7 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
         BrowsingHistoryEntity::class,
     ],
     // 37 adds the sync tables, which are not entities: see LibrarySyncSchema.
-    version = 37,
+    version = 38,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

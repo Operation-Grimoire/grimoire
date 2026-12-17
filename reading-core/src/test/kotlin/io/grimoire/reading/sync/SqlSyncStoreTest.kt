@@ -122,6 +122,7 @@ class SqlSyncStoreTest {
             SyncRecord.Novel(novel, 7, "/n/1", inLibrary = false, membershipRevision = 0, seq = 1, hlc = stamp),
             SyncRecord.Category("category", "", 0, hidden = false, seq = 2, hlc = stamp),
             SyncRecord.ChapterState("chapter", novel, "/c/1", read = false, seq = 3, hlc = stamp),
+            SyncRecord.Resume(novel, "chapter", seq = 4, hlc = stamp),
         )
         val full = listOf(
             SyncRecord.Novel(
@@ -129,12 +130,14 @@ class SqlSyncStoreTest {
                 NovelOverrides(null, "Me"), "category", 10, seq = 4, hlc = stamp.after(device),
             ),
             SyncRecord.Category("category", "Fantasy", 10_000, hidden = true, seq = 5, hlc = stamp),
-            SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, 1_600_000_000_000, ChapterProgress(0.25, "p2"), 6, stamp),
+            SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, 1_600_000_000_000, ChapterProgress(0.25, "p2"), 6, stamp, "One", 1.5),
+            SyncRecord.Resume(novel, "chapter", "p2", 7, stamp, "One", 1.5),
         )
         // An empty group of overrides is not the same as none, and a snapshot may hold only a title.
         val between = listOf(
             SyncRecord.Novel(novel, 7, "/n/1", true, 6, NovelSnapshot("Title"), NovelOverrides(), seq = 7, hlc = stamp),
-            SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, progress = ChapterProgress(1.0), seq = 8, hlc = stamp),
+            SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, progress = ChapterProgress(1.0), seq = 8, hlc = stamp, chapterNumber = 0.0),
+            SyncRecord.Resume(novel, "other", seq = 9, hlc = stamp, chapterTitle = "Two"),
         )
         val kept = HashMap<RecordRef, SyncRecord>()
         for (records in listOf(bare, full, between, bare)) {
@@ -142,13 +145,14 @@ class SqlSyncStoreTest {
             kept += records.associateBy { it.ref }
             assertEquals(kept, store.records)
         }
-        assertEquals(3, kept.size)
+        assertEquals(4, kept.size)
     }
 
     @Test fun recordsLeaveOneByOneOrByGeneration() = runBlocking {
         val records = List(3) { SyncRecord.Category("category$it", "Category $it", it, false, it + 1L, stamp) } +
             SyncRecord.Novel(novel, 7, "/n/1", true, 1, seq = 9, hlc = stamp) +
-            SyncRecord.ChapterState("chapter", novel, "/c/1", true, seq = 10, hlc = stamp)
+            SyncRecord.ChapterState("chapter", novel, "/c/1", true, seq = 10, hlc = stamp) +
+            SyncRecord.Resume(novel, "chapter", seq = 11, hlc = stamp)
         store.transaction {
             records.forEachIndexed { at, record -> put(record, generation = at + 1L) }
             remove(records[0].ref)
@@ -161,8 +165,8 @@ class SqlSyncStoreTest {
 
         // Stored again, a record moves to the new generation. The others, of every kind, go.
         store.transaction {
-            put(records[1], 6)
-            removeOlderThan(6)
+            put(records[1], 7)
+            removeOlderThan(7)
         }
         assertEquals(mapOf(records[1].ref to records[1]), store.records)
     }
@@ -182,6 +186,39 @@ class SqlSyncStoreTest {
         store.database.transaction { sql -> SyncSchema.statements.forEach { sql.execute(it) } }
         assertEquals("owner", store.state?.account)
         assertEquals(1, store.outbox.size)
+    }
+
+    @Test fun theTablesOfAnOlderVersionAreBroughtUpToDateAndKeepTheirRows() = runBlocking {
+        store.transaction {
+            saveState(SyncState("owner", device, cursor = "c1.1.3"))
+            enqueue(SyncEdit.PutChapterState("chapter", novel, "/c/1", ReadIntent(true, ReadCause.BULK)), stamp, null)
+        }
+        // The tables as the version before labels and resumes made them.
+        store.database.transaction { sql ->
+            sql.execute("DROP TABLE sync_resumes")
+            sql.execute("DROP TABLE sync_chapter_states")
+            sql.execute(
+                "CREATE TABLE sync_chapter_states (id TEXT PRIMARY KEY NOT NULL, novelId TEXT NOT NULL, chapterUrl TEXT NOT NULL, " +
+                    "read INTEGER NOT NULL, firstReadAt INTEGER, progress REAL, anchor TEXT, seq INTEGER NOT NULL, hlc TEXT NOT NULL, " +
+                    "generation INTEGER NOT NULL)",
+            )
+            sql.execute(
+                "INSERT INTO sync_chapter_states VALUES ('chapter', ?, '/c/1', 1, 9, 0.5, 'p2', 6, ?, 1)", listOf(novel, encodeHlc(stamp)),
+            )
+            SyncSchema.upgrade(sql)
+        }
+        val old = SyncRecord.ChapterState("chapter", novel, "/c/1", true, 9, ChapterProgress(0.5, "p2"), 6, stamp)
+        assertEquals(mapOf(old.ref to old), store.records)
+        // The resumes the old version passed over, and the labels, come with a full pull.
+        assertEquals(SyncState("owner", device, null, fullResync = true, generation = 2), store.state)
+        assertEquals(1, store.outbox.size)
+
+        val labelled = old.copy(chapterTitle = "One", chapterNumber = 1.0)
+        val resume = SyncRecord.Resume(novel, "chapter", seq = 7, hlc = stamp, chapterTitle = "One", chapterNumber = 1.0)
+        store.transaction { put(labelled, 1); put(resume, 1) }
+        // Again, it finds nothing to do.
+        store.database.transaction { SyncSchema.upgrade(it) }
+        assertEquals(mapOf(old.ref to labelled, resume.ref to resume), store.records)
     }
 
     @Test fun clearEmptiesAllSyncTablesAtomicallyWithoutInvokingMirror() = runBlocking {

@@ -11,20 +11,26 @@ class SyncRecords(private val sql: SyncSql) {
 
     fun chapterState(id: String): SyncRecord.ChapterState? = chapterStates("WHERE id = ?", listOf(id)).firstOrNull()
 
+    /** Where to resume the novel with this id. */
+    fun resume(novelId: String): SyncRecord.Resume? = resumes("WHERE id = ?", listOf(novelId)).firstOrNull()
+
     fun record(ref: RecordRef): SyncRecord? = when (ref.kind) {
         RecordKind.NOVEL -> novel(ref.id)
         RecordKind.CATEGORY -> category(ref.id)
         RecordKind.CHAPTER_STATE -> chapterState(ref.id)
-        RecordKind.RESUME, RecordKind.SOURCE -> null
+        RecordKind.RESUME -> resume(ref.id)
+        RecordKind.SOURCE -> null
     }
 
     /** Every stored record. */
-    fun all(): List<SyncRecord> = novels("", emptyList()) + categories("", emptyList()) + chapterStates("", emptyList())
+    fun all(): List<SyncRecord> =
+        novels("", emptyList()) + categories("", emptyList()) + chapterStates("", emptyList()) + resumes("", emptyList())
 
     /** The records stored under a generation older than [generation]. */
     internal fun olderThan(generation: Long): List<SyncRecord> {
         val older = "WHERE generation < ?"
-        return novels(older, listOf(generation)) + categories(older, listOf(generation)) + chapterStates(older, listOf(generation))
+        val than = listOf(generation)
+        return novels(older, than) + categories(older, than) + chapterStates(older, than) + resumes(older, than)
     }
 
     private fun novels(where: String, args: List<Any?>): List<SyncRecord.Novel> = sql.query(
@@ -50,15 +56,24 @@ class SyncRecords(private val sql: SyncSql) {
         }
 
     private fun chapterStates(where: String, args: List<Any?>): List<SyncRecord.ChapterState> = sql.query(
-        "SELECT id, novelId, chapterUrl, read, firstReadAt, progress, anchor, seq, hlc FROM sync_chapter_states $where",
+        "SELECT id, novelId, chapterUrl, read, firstReadAt, progress, anchor, seq, hlc, chapterTitle, " +
+            "chapterNumber FROM sync_chapter_states $where",
         args,
     ) {
         SyncRecord.ChapterState(
             chapterId = it.text(0)!!, novelId = it.text(1)!!, chapterUrl = it.text(2)!!, read = it.long(3) != 0L,
             firstReadAt = it.long(4), progress = it.double(5)?.let { fraction -> ChapterProgress(fraction, it.text(6)) },
-            seq = it.long(7)!!, hlc = decodeHlc(it.text(8)!!),
+            seq = it.long(7)!!, hlc = decodeHlc(it.text(8)!!), chapterTitle = it.text(9), chapterNumber = it.double(10),
         )
     }
+
+    private fun resumes(where: String, args: List<Any?>): List<SyncRecord.Resume> =
+        sql.query("SELECT id, chapterId, anchor, seq, hlc, chapterTitle, chapterNumber FROM sync_resumes $where", args) {
+            SyncRecord.Resume(
+                novelId = it.text(0)!!, chapterId = it.text(1)!!, anchor = it.text(2), seq = it.long(3)!!,
+                hlc = decodeHlc(it.text(4)!!), chapterTitle = it.text(5), chapterNumber = it.double(6),
+            )
+        }
 
     internal companion object {
         /** The tables of the kinds this version keeps. */
@@ -68,7 +83,8 @@ class SyncRecords(private val sql: SyncSql) {
             RecordKind.NOVEL -> "sync_novels"
             RecordKind.CATEGORY -> "sync_categories"
             RecordKind.CHAPTER_STATE -> "sync_chapter_states"
-            RecordKind.RESUME, RecordKind.SOURCE -> null
+            RecordKind.RESUME -> "sync_resumes"
+            RecordKind.SOURCE -> null
         }
     }
 }

@@ -19,9 +19,10 @@ data class AccountExport(
     val novels: List<SyncRecord.Novel>,
     val categories: List<SyncRecord.Category>,
     val chapterStates: List<SyncRecord.ChapterState>,
+    val resumes: List<SyncRecord.Resume> = emptyList(),
 ) {
-    /** All exported records in stable deterministic order: categories, novels, chapter states. */
-    val records: List<SyncRecord> get() = categories + novels + chapterStates
+    /** All exported records in stable deterministic order: categories, novels, chapter states, resumes. */
+    val records: List<SyncRecord> get() = categories + novels + chapterStates + resumes
 
     /** Encodes this export as a deterministic JSON string. */
     fun toJson(pretty: Boolean = true): String {
@@ -37,6 +38,7 @@ data class AccountExport(
             putJsonArray("categories") { categories.forEach { add(categoryRecordJson(it)) } }
             putJsonArray("novels") { novels.forEach { add(novelRecordJson(it)) } }
             putJsonArray("chapterStates") { chapterStates.forEach { add(chapterStateRecordJson(it)) } }
+            putJsonArray("resumes") { resumes.forEach { add(resumeRecordJson(it)) } }
         }
     }
 
@@ -89,7 +91,7 @@ suspend fun exportAccount(
             when (record) {
                 is SyncRecord.Deleted -> collected.remove(record.ref)
                 is SyncRecord.Other -> Unit
-                is SyncRecord.Novel, is SyncRecord.Category, is SyncRecord.ChapterState ->
+                is SyncRecord.Novel, is SyncRecord.Category, is SyncRecord.ChapterState, is SyncRecord.Resume ->
                     collected[record.ref] = record
             }
         }
@@ -107,6 +109,9 @@ suspend fun exportAccount(
     val chapterStates = collected.values
         .filterIsInstance<SyncRecord.ChapterState>()
         .sortedWith(compareBy({ it.novelId }, { it.chapterId }))
+    val resumes = collected.values
+        .filterIsInstance<SyncRecord.Resume>()
+        .sortedBy { it.novelId }
 
     return AccountExport(
         formatVersion = AccountExport.FORMAT_VERSION,
@@ -114,5 +119,6 @@ suspend fun exportAccount(
         novels = novels,
         categories = categories,
         chapterStates = chapterStates,
+        resumes = resumes,
     )
 }

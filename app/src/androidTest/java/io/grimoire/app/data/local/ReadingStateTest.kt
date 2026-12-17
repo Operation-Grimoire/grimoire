@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.api.model.novel.*
 import io.grimoire.app.data.local.entity.*
 import io.grimoire.app.data.sync.MIGRATION_36_37
+import io.grimoire.app.data.sync.MIGRATION_37_38
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
 import io.grimoire.app.data.tts.TtsChapterInput
@@ -49,7 +50,7 @@ class ReadingStateTest {
     private val legacy = StoredChapterContent("Original\u001c<b>Original</b>", 1)
     @After fun cleanup() { opened?.close(); context.deleteDatabase(name) }
     private fun open(migration: Migration = MIGRATION_35_36) {
-        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37, MIGRATION_37_38).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingStateDao(db, saved)
     }
     private suspend fun seed() {
@@ -776,7 +777,7 @@ class ReadingStateTest {
             assertEquals(35, raw.version)
             raw.rawQuery("SELECT count(*) FROM sqlite_master WHERE name='reading_states'", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
         }
-        open(); assertEquals(37, db.openHelper.writableDatabase.version)
+        open(); assertEquals(38, db.openHelper.writableDatabase.version)
         assertEquals(metadata.copy(read = true, firstReadAt = 789), db.chapterDao().getByUrl(1, key.url)); assertEquals(legacy, db.chapterDao().getContent(1))
         assertEquals(oldCheckpoint, db.readingCheckpointStateDao().find(1)!!.state)
         assertEquals("receipt", db.chapterDownloadStateDao().find(1)!!.committedAttemptId)

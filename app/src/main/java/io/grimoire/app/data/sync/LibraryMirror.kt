@@ -1,6 +1,7 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.reading.sync.ChapterProgress
 import io.grimoire.reading.sync.Choice
 import io.grimoire.reading.sync.DEFAULT_SEED_CHUNK_SIZE
 import io.grimoire.reading.sync.EARLIEST_FIRST_READ
@@ -34,15 +35,19 @@ import kotlin.math.abs
  * sync records in step. The app goes on reading and writing its tables as before.
  *
  * Synced: whether a novel is in the library, its category, the user's rating and the
- * title and author the user gave it; each category; each chapter's read flag and
- * first read. Only novels in the library, and never a local book. The default
- * category belongs to the device: a novel in it has no category.
+ * title and author the user gave it; each category; each chapter's read flag, first
+ * read, progress and label (title and number); and the chapter opened last in each
+ * novel, as where to resume it. Only novels in the library, and never a local book. The
+ * default category belongs to the device: a novel in it has no category.
+ *
+ * Progress, labels and resumes go one way for now: what another device sent is kept in
+ * the records, and no row takes it. A label is what this device's source calls the chapter.
  *
  * **Text is read as the service takes it** ([SyncLimits]): a title, an author or a
  * name of more than 500 characters is read as its first 500, and an empty author,
- * cover or override as none. The row keeps what it holds until sync next writes
- * it. A novel or a chapter whose address the service would refuse is not synced, as
- * a local book is not.
+ * cover or override as none, and a chapter number below 0 as none. The row keeps what
+ * it holds until sync next writes it. A novel or a chapter whose address the service
+ * would refuse is not synced, as a local book is not.
  *
  * **From the app to sync.** [install] adds triggers that note which row changed, and
  * when, in `sync_changes`. [collect] compares each noted row with what sync knows of
@@ -95,18 +100,36 @@ class LibraryMirror(
      * up and at every start after that: it replaces triggers an older version made.
      */
     fun install(sql: SyncSql) {
+        sql.execute(INCOGNITO_TABLE)
+        sql.execute(INCOGNITO_PROGRESS_TABLE)
         val present = triggers(sql)
         val wanted = TRIGGERS.mapValues { (name, body) -> "CREATE TRIGGER $name $body" }
         if (present != wanted) {
             present.keys.forEach { sql.execute("DROP TRIGGER $it") }
             wanted.values.forEach { sql.execute(it) }
         }
-        if (present.isNotEmpty()) return
+        if (present.isNotEmpty()) {
+            // An older version sent no labels, progress or resumes: they go once, for what was read by then.
+            if (present != wanted) noteWhatWasRead(sql)
+            return
+        }
         sql.execute("DELETE FROM sync_category_rows WHERE localId NOT IN (SELECT id FROM categories WHERE isDefault = 0)")
         sql.execute("$NOTE SELECT '$CATEGORY', id, '$CHANGED', $NOW, NULL, NULL FROM categories WHERE isDefault = 0 ORDER BY id")
         sql.execute(
             "$NOTE SELECT '$NOVEL', id, '$ENTERED', $NOW, NULL, NULL FROM novels " +
                 "WHERE favorite = 1 AND sourceId != $LOCAL_SOURCE_ID ORDER BY id",
+        )
+    }
+
+    private fun noteWhatWasRead(sql: SyncSql) {
+        sql.execute(
+            "$NOTE SELECT '$CHAPTER', c.id, '$BACKFILL', $NOW, NULL, NULL FROM chapters c JOIN novels n ON n.id = c.novelId " +
+                "WHERE n.favorite = 1 AND n.sourceId != $LOCAL_SOURCE_ID AND (c.read = 1 OR c.firstReadAt IS NOT NULL " +
+                "OR c.readProgress > 0) ORDER BY c.id",
+        )
+        sql.execute(
+            "$NOTE SELECT '$RESUME', id, '$BACKFILL', $NOW, NULL, NULL FROM novels WHERE favorite = 1 " +
+                "AND sourceId != $LOCAL_SOURCE_ID AND id IN (SELECT novelId FROM reading_history) ORDER BY id",
         )
     }
 
@@ -130,8 +153,10 @@ class LibraryMirror(
         if (before == 0L || sync.state() == null) return
         val notes = notes(sql)
         val pass = Pass(sql, sync, chaptersIn(notes))
-        for (note in notes) pass.take(note)?.let { pass.chaptersOf(it, note.at) }
-        sql.execute("DELETE FROM sync_changes WHERE id <= ?", listOf(before))
+        val settled = pass.settled()
+        for (note in notes) if (settled || !note.waits) pass.take(note)?.let { pass.chaptersOf(it, note.at) }
+        // What waits for the account's own records stays until a pull has brought them.
+        sql.execute("DELETE FROM sync_changes WHERE id <= ?${if (settled) "" else " AND field != '$BACKFILL'"}", listOf(before))
     }
 
     private fun chaptersIn(notes: Collection<Note>): Set<Long> =
@@ -158,6 +183,10 @@ class LibraryMirror(
             var room = limit
             while (room > 0) {
                 val note = seed.notes.firstOrNull() ?: break
+                if (note.waits && !pass.settled()) {
+                    seed.notes.removeFirst()
+                    continue
+                }
                 val entered = seed.entered ?: pass.take(note).also { room-- }
                 if (entered != null) {
                     val weighed = pass.chaptersOf(entered, note.at, seed.after, room)
@@ -171,7 +200,7 @@ class LibraryMirror(
                 seed.entered = null
                 seed.after = 0
                 seed.notes.removeFirst()
-                done += note.ids
+                done += if (pass.settled()) note.ids else note.ids - note.waiting.toSet()
             }
             settle(sql)
             for (some in done.chunked(MAX_ARGUMENTS)) {
@@ -200,7 +229,8 @@ class LibraryMirror(
             is SyncRecord.Novel -> pass.show(record)
             is SyncRecord.Category -> pass.show(record)
             is SyncRecord.ChapterState -> pass.show(record)
-            is SyncRecord.Deleted, is SyncRecord.Other -> Unit
+            // The reader opens a novel where this device left it.
+            is SyncRecord.Resume, is SyncRecord.Deleted, is SyncRecord.Other -> Unit
         }
     }
 
@@ -215,20 +245,29 @@ class LibraryMirror(
             is SyncRecord.Novel -> pass.show(record.copy(inLibrary = false))
             is SyncRecord.Category -> pass.remove(record)
             is SyncRecord.ChapterState -> pass.show(record.copy(read = false, firstReadAt = null))
-            is SyncRecord.Deleted, is SyncRecord.Other -> Unit
+            is SyncRecord.Resume, is SyncRecord.Deleted, is SyncRecord.Other -> Unit
         }
     }
 
     override suspend fun settle(sql: SyncSql) {
         forget()
-        sql.execute("DELETE FROM sync_changes WHERE id > ? AND field != '$ENTERED'", listOf(before))
+        sql.execute("DELETE FROM sync_changes WHERE id > ? AND field NOT IN ('$ENTERED', '$BACKFILL')", listOf(before))
     }
 
     /** One row that changed: what changed in it, and when it last did. */
     private class Note(val kind: String, val localId: Long, val left: Pair<Long, String>?) {
         val ids = ArrayList<Long>()
+
+        /** Those of [ids] that are [BACKFILL] notes: before a full pull ends they stay. */
+        val waiting = ArrayList<Long>()
         val fields = HashSet<String>()
         var at = 0L
+
+        /** The address of the chapter opened last, of a [RESUME] note that names one. */
+        var opened: String? = null
+
+        /** Only asks what sync lacks: it is weighed once sync holds what the account has. */
+        val waits get() = fields == setOf(BACKFILL)
     }
 
     /** The notes up to [before], one for each row, in the order of each row's last change. */
@@ -245,7 +284,9 @@ class LibraryMirror(
             val key: Any = left ?: (kind to localId)
             val note = notes.remove(key) ?: Note(kind, localId, left)
             note.ids += row.long(6)!!
+            if (field == BACKFILL) note.waiting += row.long(6)!!
             note.fields += field
+            if (field == OPENED) note.opened = row.text(5) ?: note.opened
             note.at = maxOf(note.at, row.long(3)!!)
             notes[key] = note
         }
@@ -274,7 +315,20 @@ class LibraryMirror(
     /** A category with an empty name has a space for one: the service takes no empty name. */
     private class CategoryRow(val localId: Long, val name: String, val order: Int, val hidden: Boolean)
 
-    private class ChapterRow(val localId: Long, val url: String, val read: Boolean, val firstReadAt: Long?)
+    private class ChapterRow(
+        val localId: Long,
+        val url: String,
+        val read: Boolean,
+        val firstReadAt: Long?,
+        val label: Label,
+        /** Null when the row holds a value that is not a fraction. */
+        val progress: Double?,
+    )
+
+    /** What a chapter is called. The source may give no title, no number, or neither. */
+    private data class Label(val title: String?, val number: Double?) {
+        val isEmpty get() = title == null && number == null
+    }
 
     /** What sync knows of a novel: its record with the queued edits applied. */
     private class KnownNovel(record: SyncRecord.Novel?) {
@@ -297,6 +351,21 @@ class LibraryMirror(
     /** [noted] are the chapter rows with a note of their own in this transaction. */
     private inner class Pass(private val sql: SyncSql, private val sync: SyncTransaction, private val noted: Set<Long>) {
         private val records = SyncRecords(sql)
+        private var settledState: Boolean? = null
+
+        /**
+         * Sync holds every record the account had when this device last pulled all of them.
+         * Before that, a record missing here may be on the service: what fills a gap waits.
+         */
+        suspend fun settled(): Boolean = settledState ?: (sync.state()?.let { it.cursor != null && !it.fullResync } == true)
+            .also { settledState = it }
+
+        /** Weighs the row again once [settled]. */
+        private fun later(kind: String, localId: Long) = sql.execute(
+            "$NOTE SELECT ?, ?, '$BACKFILL', $NOW, NULL, NULL WHERE NOT EXISTS " +
+                "(SELECT 1 FROM sync_changes WHERE kind = ? AND localId = ? AND field = '$BACKFILL')",
+            listOf(kind, localId, kind, localId),
+        )
 
         // ---- What the app's rows say ----
 
@@ -323,7 +392,15 @@ class LibraryMirror(
             )
         }.firstOrNull()
 
-        private fun chapterRow(row: SyncSqlRow) = ChapterRow(row.long(0)!!, row.text(1)!!, row.long(2) != 0L, row.long(3))
+        /** Reads a row of [CHAPTER_COLUMNS]. */
+        private fun chapterRow(row: SyncSqlRow) = ChapterRow(
+            row.long(0)!!, row.text(1)!!, row.long(2) != 0L, row.long(3),
+            Label(SyncLimits.chapterTitle(row.text(4)), SyncLimits.chapterNumber(row.float(5))),
+            row.float(6)?.takeIf { it in 0.0..1.0 },
+        )
+
+        /** The app keeps a Float: 12.1 is sent as 12.1, and not as the nearest Float written out in full. */
+        private fun SyncSqlRow.float(column: Int): Double? = double(column)?.toFloat()?.toString()?.toDouble()
 
         /** The row of the category with this sync id, if it has one here. */
         private fun categoryRowOf(id: String?): Long? = if (id == null) null else sql.query(
@@ -400,7 +477,8 @@ class LibraryMirror(
                 note.left != null -> novelLeft(note.left.first, note.left.second, note.at)
                 note.kind == NOVEL -> return novelChanged(note.localId, note.fields, note.at)
                 note.kind == CATEGORY -> categoryChanged(note.localId, note.at)
-                note.kind == CHAPTER -> chapterChanged(note.localId, READ in note.fields, note.at)
+                note.kind == CHAPTER -> chapterChanged(note.localId, note.fields, note.at)
+                note.kind == RESUME -> resumed(note.localId, note.opened, note.at)
             }
             return null
         }
@@ -482,7 +560,13 @@ class LibraryMirror(
                 }
             }
             if (edit != nothing) queue(edit, at)
-            return if (entering) Entered(id, localId) else null
+            if (!entering) return null
+            if (settled()) {
+                resume(id, localId, null, at)
+            } else if (sql.query("SELECT 1 FROM reading_history WHERE novelId = ? LIMIT 1", listOf(localId)) { it }.isNotEmpty()) {
+                later(RESUME, localId)
+            }
+            return Entered(id, localId)
         }
 
         /**
@@ -491,12 +575,12 @@ class LibraryMirror(
          */
         suspend fun chaptersOf(novel: Entered, at: Long, after: Long = 0, limit: Int = Int.MAX_VALUE): Weighed {
             val chapters = sql.query(
-                "SELECT id, url, read, firstReadAt FROM chapters WHERE novelId = ? AND id > ? AND (read = 1 OR firstReadAt IS NOT NULL " +
-                    "OR EXISTS (SELECT 1 FROM sync_chapter_states WHERE novelId = ?)) ORDER BY id LIMIT ?",
+                "SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? AND c.id > ? AND (c.read = 1 OR c.firstReadAt IS NOT NULL " +
+                    "OR c.readProgress > 0 OR EXISTS (SELECT 1 FROM sync_chapter_states WHERE novelId = ?)) ORDER BY c.id LIMIT ?",
                 listOf(novel.localId, after, novel.novelId, limit.toLong()), ::chapterRow,
             )
             // A chapter with its own note has its turn, at the time of its own change.
-            for (chapter in chapters) if (chapter.localId !in noted) chapterChanged(novel.novelId, chapter, changed = false, at)
+            for (chapter in chapters) if (chapter.localId !in noted) chapterChanged(novel.novelId, chapter, emptySet(), at)
             return Weighed(chapters.size, if (chapters.size < limit) null else chapters.lastOrNull()?.localId ?: after)
         }
 
@@ -543,30 +627,55 @@ class LibraryMirror(
             return id
         }
 
-        private suspend fun chapterChanged(localId: Long, changed: Boolean, at: Long) {
+        private suspend fun chapterChanged(localId: Long, fields: Set<String>, at: Long) {
             val found = sql.query(
-                "SELECT c.id, c.url, c.read, c.firstReadAt, n.sourceId, n.url FROM chapters c JOIN novels n ON n.id = c.novelId " +
+                "SELECT $CHAPTER_COLUMNS, n.sourceId, n.url FROM chapters c JOIN novels n ON n.id = c.novelId " +
                     "WHERE c.id = ? AND n.favorite = 1 AND n.sourceId != $LOCAL_SOURCE_ID",
                 listOf(localId),
-            ) { chapterRow(it) to SyncLimits.url(it.text(5))?.let { url -> SyncIds.novelId(it.long(4)!!, url) } }.firstOrNull() ?: return
-            chapterChanged(found.second ?: return, found.first, changed, at)
+            ) { chapterRow(it) to SyncLimits.url(it.text(8))?.let { url -> SyncIds.novelId(it.long(7)!!, url) } }.firstOrNull() ?: return
+            chapterChanged(found.second ?: return, found.first, fields, at)
         }
 
         /**
-         * [changed] is false for a chapter that only came into sync, with its novel or
-         * as a new row: one nobody has read here takes what sync knows.
+         * [fields] names nothing that changed for a chapter that only came into sync, with
+         * its novel or as a new row: one nobody has read here takes what sync knows.
          */
-        private suspend fun chapterChanged(novelId: String, row: ChapterRow, changed: Boolean, at: Long) {
+        private suspend fun chapterChanged(novelId: String, row: ChapterRow, fields: Set<String>, at: Long) {
             if (SyncLimits.url(row.url) == null) return
             val id = SyncIds.chapterId(novelId, row.url)
             val record = records.chapterState(id)
             var read = record?.read ?: false
             var firstReadAt = record?.firstReadAt
-            for (edit in waiting(RecordRef(RecordKind.CHAPTER_STATE, id), weighing = true)) {
+            var fraction = record?.progress?.fraction
+            var label = Label(record?.chapterTitle, record?.chapterNumber)
+            val (waiting, refused) = queued(RecordRef(RecordKind.CHAPTER_STATE, id), weighing = true)
+            for (edit in waiting) {
                 if (edit !is SyncEdit.PutChapterState) continue
                 edit.read?.let { read = it.read }
                 firstReadAt = earliest(firstReadAt, edit.firstReadAt)
+                edit.progress?.let { fraction = it.fraction }
+                Label(edit.chapterTitle, edit.chapterNumber).takeUnless { it.isEmpty }?.let { label = it }
             }
+            // What the service refused is asked about again, as for a novel.
+            val changed = READ in fields || (fields.any { it == PROGRESS || it == LABEL } &&
+                refused.any { it is SyncEdit.PutChapterState && (it.read != null || it.firstReadAt != null) })
+            // Progress made here, or that of a chapter sync has none for. A gap in what sync holds
+            // is filled only once sync has pulled all the account has: the service may have one.
+            val settled = settled()
+            val gap = row.progress?.takeIf { it > 0 && fraction == null && PROGRESS !in fields }
+                // Progress made in incognito stays on the device.
+                ?.takeIf { sql.query("SELECT 1 FROM $INCOGNITO_PROGRESS WHERE chapterId = ?", listOf(row.localId)) { it }.isEmpty() }
+            val progress = row.progress?.takeIf { it != fraction && (PROGRESS in fields || (settled && gap != null)) }
+                ?.let { ChapterProgress(it) }
+            // The label goes with whatever else there is to say. By itself it goes when the source
+            // renames a chapter, and for a chapter sync knows without one, as an older version left it.
+            val known = record != null || waiting.isNotEmpty()
+            val unlabelled = !row.label.isEmpty && known && label.isEmpty
+            val relabelled = !row.label.isEmpty && known && row.label != label && ((settled && label.isEmpty) || LABEL in fields)
+            if (!settled && (gap != null || unlabelled)) later(CHAPTER, row.localId)
+            val edit = SyncEdit.PutChapterState(
+                id, novelId, row.url, progress = progress, chapterTitle = row.label.title, chapterNumber = row.label.number,
+            )
             if (!changed && !row.read && row.firstReadAt == null) {
                 if (read || firstReadAt != null) {
                     sql.execute(
@@ -574,19 +683,50 @@ class LibraryMirror(
                         listOf(if (read) 1L else 0L, firstReadAt, row.localId),
                     )
                 }
+                if (progress != null || relabelled) queue(edit, at)
                 return
             }
-            val known = firstReadAt
-            val shown = row.firstReadAt?.let { if (known == null) firstRead(it, changed, at) else it }
+            val earliest = firstReadAt
+            val shown = row.firstReadAt?.let { if (earliest == null) firstRead(it, changed, at) else it }
             // The row says what is sent, or the wrong time would be sent again as the earlier one.
             if (shown != row.firstReadAt) sql.execute("UPDATE chapters SET firstReadAt = ? WHERE id = ?", listOf(shown, row.localId))
-            val edit = SyncEdit.PutChapterState(
-                id, novelId, row.url,
+            val said = edit.copy(
                 read = ReadIntent(row.read, if (changed) ReadCause.EXPLICIT else ReadCause.BULK).takeIf { row.read != read },
                 // The service keeps the earliest first read, and refuses one before the app existed.
-                firstReadAt = shown?.takeIf { it >= EARLIEST_FIRST_READ && (known == null || it < known) },
+                firstReadAt = shown?.takeIf { it >= EARLIEST_FIRST_READ && (earliest == null || it < earliest) },
             )
-            if (edit.read != null || edit.firstReadAt != null) queue(edit, at)
+            if (said.read != null || said.firstReadAt != null || progress != null || relabelled) queue(said, at)
+        }
+
+        /** The reader opened the chapter at [url] of the novel in row [localId]. */
+        private suspend fun resumed(localId: Long, url: String?, at: Long) {
+            val row = novelRow("n.id = ?", localId) ?: return
+            if (row.synced && row.inLibrary) resume(SyncIds.novelId(row.sourceId, row.url), localId, url, at)
+        }
+
+        /**
+         * Queues the chapter at [url] as where to resume the novel. Without a [url] it is the
+         * last one in this device's history, and only if sync knows of none: it may be old.
+         */
+        private suspend fun resume(novelId: String, localId: Long, url: String?, at: Long) {
+            var known = records.resume(novelId)?.let { it.chapterId to Label(it.chapterTitle, it.chapterNumber) }
+            for (edit in waiting(RecordRef(RecordKind.RESUME, novelId), weighing = true)) {
+                if (edit is SyncEdit.PutResume) known = edit.chapterId to Label(edit.chapterTitle, edit.chapterNumber)
+            }
+            if (url == null && known != null) return
+            val chapter = if (url != null) {
+                sql.query("SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? AND c.url = ? LIMIT 1", listOf(localId, url), ::chapterRow)
+            } else {
+                sql.query(
+                    "SELECT $CHAPTER_COLUMNS FROM reading_history h JOIN chapters c ON c.novelId = h.novelId AND c.url = h.chapterUrl " +
+                        "WHERE h.novelId = ? ORDER BY h.openedAt DESC, h.id DESC LIMIT 1",
+                    listOf(localId), ::chapterRow,
+                )
+            }.firstOrNull()?.takeIf { SyncLimits.url(it.url) != null } ?: return
+            val id = SyncIds.chapterId(novelId, chapter.url)
+            if (known != id to chapter.label) {
+                queue(SyncEdit.PutResume(novelId, id, chapterTitle = chapter.label.title, chapterNumber = chapter.label.number), at)
+            }
         }
 
         // ---- From sync to the app ----
@@ -683,7 +823,7 @@ class LibraryMirror(
             }[record.chapterUrl] ?: return
             val waiting = waiting(record.ref).filterIsInstance<SyncEdit.PutChapterState>()
             for (localId in rows) {
-                val row = sql.query("SELECT id, url, read, firstReadAt FROM chapters WHERE id = ?", listOf(localId), ::chapterRow)
+                val row = sql.query("SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.id = ?", listOf(localId), ::chapterRow)
                     .firstOrNull() ?: continue
                 val read = if (waiting.any { it.read != null }) row.read else record.read
                 // As the service has it, also when that is later or not at all: a restore can clear a first read.
@@ -705,6 +845,9 @@ class LibraryMirror(
         private const val CATEGORY = "category"
         private const val CHAPTER = "chapter"
 
+        /** The novel of the row has a chapter to resume it at. */
+        private const val RESUME = "resume"
+
         // What a note says of a novel's row.
         private const val MEMBERSHIP = "membership"
         private const val IN_CATEGORY = "category"
@@ -723,6 +866,30 @@ class LibraryMirror(
         // Of a chapter's row: its read state changed, or it is a row sync has not seen.
         private const val READ = "read"
         private const val NEW = "new"
+        private const val LABEL = "label"
+
+        /** The reader moved in the chapter. It does so all the time, so the runner spaces the syncs for it. */
+        const val PROGRESS = "progress"
+
+        // Of a resume: the reader opened a chapter.
+        private const val OPENED = "opened"
+
+        /**
+         * Of a chapter or a resume: sync may lack its label, progress or resume, as an older
+         * version or a novel that entered left it. Weighed only once sync holds all the account has.
+         */
+        const val BACKFILL = "backfill"
+
+        /** A row while incognito is on: what is read then stays on the device. See [SyncIncognito]. */
+        const val INCOGNITO = "sync_incognito"
+        const val INCOGNITO_TABLE = "CREATE TABLE IF NOT EXISTS $INCOGNITO (id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1))"
+
+        /** Chapters whose progress was last saved in incognito: it never fills a gap in sync. */
+        const val INCOGNITO_PROGRESS = "sync_incognito_progress"
+        private const val INCOGNITO_PROGRESS_TABLE = "CREATE TABLE IF NOT EXISTS $INCOGNITO_PROGRESS (chapterId INTEGER PRIMARY KEY NOT NULL)"
+
+        /** What [Pass.chapterRow] reads, of `chapters c`. */
+        private const val CHAPTER_COLUMNS = "c.id, c.url, c.read, c.firstReadAt, c.name, c.chapterNumber, c.readProgress"
 
         /** What an empty category name is read as. */
         private const val NO_NAME = " "
@@ -745,11 +912,13 @@ class LibraryMirror(
             "$NOTE SELECT '$kind', $row, '$field', $NOW, $identity$where;"
 
         private const val SYNCED = "sourceId != $LOCAL_SOURCE_ID"
+        private const val NOT_INCOGNITO = "NOT EXISTS (SELECT 1 FROM $INCOGNITO)"
         private const val OF_LIBRARY_NOVEL =
             "EXISTS (SELECT 1 FROM novels WHERE id = NEW.novelId AND favorite = 1 AND $SYNCED)"
 
         /**
-         * Each trigger appends a note and does nothing else. A trigger fires on a
+         * Each trigger appends a note and does nothing else, but for progress: the reader
+         * saves it at every stop, so its note takes the place of the one before. A trigger fires on a
          * statement that names its column even when the value stays, so each one
          * checks that something changed.
          */
@@ -787,6 +956,24 @@ class LibraryMirror(
             "chapter_read" to "AFTER UPDATE OF read, firstReadAt ON chapters " +
                 "WHEN (OLD.read != NEW.read OR OLD.firstReadAt IS NOT NEW.firstReadAt) AND $OF_LIBRARY_NOVEL " +
                 "BEGIN ${note(CHAPTER, "NEW.id", READ)} END",
+            // Reading in incognito saves the place on the device only.
+            "chapter_progress" to "AFTER UPDATE OF readProgress ON chapters " +
+                "WHEN OLD.readProgress != NEW.readProgress AND $OF_LIBRARY_NOVEL AND $NOT_INCOGNITO " +
+                "BEGIN DELETE FROM $INCOGNITO_PROGRESS WHERE chapterId = NEW.id; " +
+                "DELETE FROM sync_changes WHERE kind = '$CHAPTER' AND localId = NEW.id AND field = '$PROGRESS'; " +
+                "${note(CHAPTER, "NEW.id", PROGRESS)} END",
+            // Sync holds only the chapters somebody read.
+            "chapter_label" to "AFTER UPDATE OF name, chapterNumber ON chapters " +
+                "WHEN (OLD.name != NEW.name OR OLD.chapterNumber != NEW.chapterNumber) " +
+                "AND (NEW.read = 1 OR NEW.firstReadAt IS NOT NULL OR NEW.readProgress > 0) AND $OF_LIBRARY_NOVEL " +
+                "BEGIN ${note(CHAPTER, "NEW.id", LABEL)} END",
+            // The app writes a row here for each chapter it opens, and none while incognito.
+            // Of any novel: one that enters the library later must not send it either.
+            "chapter_progress_incognito" to "AFTER UPDATE OF readProgress ON chapters " +
+                "WHEN OLD.readProgress != NEW.readProgress AND NOT $NOT_INCOGNITO " +
+                "BEGIN INSERT OR IGNORE INTO $INCOGNITO_PROGRESS (chapterId) VALUES (NEW.id); END",
+            "chapter_opened" to "AFTER INSERT ON reading_history WHEN $OF_LIBRARY_NOVEL AND $NOT_INCOGNITO " +
+                "BEGIN ${note(RESUME, "NEW.novelId", OPENED, "NULL, NEW.chapterUrl")} END",
             // Under another URL or novel it is another chapter to sync.
             "chapter_moved" to "AFTER UPDATE OF url, novelId ON chapters " +
                 "WHEN (OLD.url != NEW.url OR OLD.novelId != NEW.novelId) AND $OF_LIBRARY_NOVEL " +

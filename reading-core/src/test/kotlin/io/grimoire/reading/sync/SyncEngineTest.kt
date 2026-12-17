@@ -326,11 +326,68 @@ open class SyncEngineTest {
     @Test fun aRecordOfAKindNotKeptStillCounts() = runBlocking {
         val a = Device()
         val stamp = Hlc(START + 90_000, 4, "dev_other")
-        service.insertOther(RecordRef(RecordKind.RESUME, novel(1).id), stamp)
+        service.insertOther(RecordRef(RecordKind.SOURCE, "12"), stamp)
         assertEquals(SyncReport(pulled = 1, fullResync = true), a.sync())
         assertTrue(a.store.records.isEmpty())
         assertEquals(stamp, a.state.floor)
         assertEquals("c1.1.1", a.state.cursor)
+    }
+
+    @Test fun aChaptersLabelIsOneValueOfItsOwn() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val bare = SyncEdit.PutChapterState(SyncIds.chapterId(novel(1).id, "/c/1"), novel(1).id, "/c/1")
+        suspend fun Device.send(edit: SyncEdit): SyncRecord.ChapterState {
+            // Each edit is the newest by then.
+            server.now += 1_000; clock.now = server.now
+            queue(edit); sync()
+            return store.records.getValue(bare.target) as SyncRecord.ChapterState
+        }
+        fun SyncRecord.ChapterState.label() = chapterTitle to chapterNumber
+
+        a.send(chapter(1, 1, true).copy(chapterTitle = "One", chapterNumber = 1.5))
+        // Without a label the one it has stays, also when another device sends the edit.
+        val unread = b.send(chapter(1, 1, false))
+        assertFalse(unread.read)
+        assertEquals("One" to 1.5, unread.label())
+        // By itself it leaves the rest alone.
+        val renamed = b.send(bare.copy(chapterTitle = "Two", chapterNumber = 2.0))
+        assertEquals("Two" to 2.0, renamed.label())
+        assertFalse(renamed.read)
+        // Half of it clears the other half.
+        assertEquals("Three" to null, a.send(bare.copy(chapterTitle = "Three")).label())
+        assertEquals(null to 0.0, a.send(bare.copy(chapterNumber = 0.0)).label())
+
+        // An older label loses, and what the service answers is what this device keeps.
+        a.queue(bare.copy(chapterTitle = "Old", chapterNumber = 8.0))
+        b.send(bare.copy(chapterTitle = "New", chapterNumber = 9.0))
+        a.sync()
+        b.sync()
+        assertEquals("New" to 9.0, (a.store.records.getValue(bare.target) as SyncRecord.ChapterState).label())
+        assertEquals(b.store.records, a.store.records)
+    }
+
+    @Test fun aNewerResumeTakesThePlaceOfAllOfTheOlderOne() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val first = SyncEdit.PutResume(novel(1).id, SyncIds.chapterId(novel(1).id, "/c/9"), "p3", "Nine", 9.0)
+        val offline = first.copy(chapterId = "older", chapterTitle = "Older")
+        b.queue(offline)
+        server.now += 1_000; a.clock.now = server.now
+        a.queue(first); a.sync()
+        b.sync()
+        val ref = first.target
+        assertEquals(RecordRef(RecordKind.RESUME, novel(1).id), ref)
+        val kept = b.store.records.getValue(ref) as SyncRecord.Resume
+        assertEquals(listOf(first.chapterId, "p3", "Nine", 9.0), listOf(kept.chapterId, kept.anchor, kept.chapterTitle, kept.chapterNumber))
+
+        // Back to an earlier chapter, of which nothing more is known: the label was of the other one.
+        server.now += 1_000; b.clock.now = server.now
+        b.queue(SyncEdit.PutResume(novel(1).id, "earlier")); b.sync(); a.sync()
+        val newer = a.store.records.getValue(ref) as SyncRecord.Resume
+        assertEquals(listOf("earlier", null, null, null), listOf(newer.chapterId, newer.anchor, newer.chapterTitle, newer.chapterNumber))
+        assertEquals(service.live(), a.store.records)
+        assertEquals(service.live(), b.store.records)
     }
 
     @Test fun anEditQueuedDuringASyncGoesInTheSameCall() = runBlocking {

@@ -132,10 +132,19 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             )
             is SyncRecord.ChapterState -> sql.execute(
                 "INSERT OR REPLACE INTO sync_chapter_states (id, novelId, chapterUrl, read, firstReadAt, progress, anchor, " +
-                    "seq, hlc, generation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "seq, hlc, generation, chapterTitle, chapterNumber) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 listOf(
                     record.chapterId, record.novelId, record.chapterUrl, record.read.flag(), record.firstReadAt,
                     record.progress?.fraction, record.progress?.anchor, record.seq, encodeHlc(record.hlc), generation,
+                    record.chapterTitle, record.chapterNumber,
+                ),
+            )
+            is SyncRecord.Resume -> sql.execute(
+                "INSERT OR REPLACE INTO sync_resumes (id, chapterId, anchor, seq, hlc, generation, chapterTitle, chapterNumber) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                listOf(
+                    record.novelId, record.chapterId, record.anchor, record.seq, encodeHlc(record.hlc), generation,
+                    record.chapterTitle, record.chapterNumber,
                 ),
             )
             is SyncRecord.Deleted, is SyncRecord.Other -> throw IllegalArgumentException("Not a record to store: ${record.ref}")

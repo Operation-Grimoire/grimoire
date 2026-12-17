@@ -100,6 +100,7 @@ sealed interface SyncStatus {
  * Runs [SyncEngine.sync] for the app's library while sync is on: once when it starts,
  * a while after the library changes, every [SyncConnection.intervalMillis], and on
  * [syncNow]. One sync runs at a time; a request during a sync runs one more after it.
+ * [refresh] asks for one when someone is about to look at the library.
  *
  * It decides when to sync and nothing else. A failure loses nothing (see
  * [SyncEngine.sync]), so a failed sync is simply run again later:
@@ -115,6 +116,9 @@ sealed interface SyncStatus {
  *
  * [changes] emits when a table the library syncs may have changed. The runner then
  * waits [settleMillis] for the user to finish, and syncs if the mirror noted a change.
+ * The reader saves its place at every stop, so that wait is also how long a reader has
+ * to rest before the place is sent, and [SPACING] is the least time from the last sync to
+ * one that has nothing else to send.
  *
  * Nothing runs until [start]: an app that never starts it never touches the sync
  * tables and has no triggers.
@@ -156,6 +160,16 @@ class SyncRunner(
         val wake = Channel<Unit>(Channel.CONFLATED)
         val asked = AtomicBoolean(false)
         lateinit var job: Job
+
+        /** When the last sync ended, finished or failed, by [elapsed]. Null before the first. */
+        @Volatile var ended: Long? = null
+
+        /** What is left of [SPACING] since the last sync. */
+        fun spacing(): Long {
+            val since = elapsed() - (ended ?: return 0)
+            // A clock without a monotonic reading can be set back: that is no reason to wait longer.
+            return if (since in 0 until SPACING) SPACING - since else 0
+        }
 
         /** Waits for [syncNow], and lets changes of the library pass. */
         suspend fun awaitRequest() {
@@ -257,7 +271,11 @@ class SyncRunner(
                             listOf(connection.account, installation()),
                         )
                         if (sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()) {
-                            BASELINES.forEach { sql.execute("INSERT INTO $it SELECT * FROM saved_$it") }
+                            BASELINES.forEach {
+                                // An older version saved fewer columns, and not every table.
+                                val columns = SyncSchema.columns(sql, "saved_$it").joinToString()
+                                if (columns.isNotEmpty()) sql.execute("INSERT INTO $it ($columns) SELECT $columns FROM saved_$it")
+                            }
                         }
                     }
                     SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
@@ -323,6 +341,20 @@ class SyncRunner(
         return true
     }
 
+    /**
+     * Asks for what other devices changed, because the app came to the foreground or a
+     * novel was opened. It may be called at any time and as often as that happens: it does
+     * nothing while a sync runs, for [SPACING] after one ended, or while the runner backs off
+     * or is halted.
+     */
+    fun refresh() {
+        val running = session ?: return
+        if (_status.value == SyncStatus.Syncing || running.ended == null || running.spacing() > 0) return
+        running.wake.trySend(Unit)
+    }
+
+    private fun elapsed(): Long = clock.monotonicMillis() ?: clock.wallMillis()
+
     /** Runs to its end even when the caller is cancelled, so that [status] is never left behind. */
     private suspend fun stopSession() = withContext(NonCancellable) {
         val running = session ?: return@withContext
@@ -355,9 +387,14 @@ class SyncRunner(
             _status.value = SyncStatus.Syncing
             val outcome = try {
                 val report = session.sync()
-                val rejected = database.transaction { sql ->
-                    sql.query("SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL") { it.long(0)!! }.single()
+                val (rejected, waiting) = database.transaction { sql ->
+                    sql.query(
+                        "SELECT (SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL), " +
+                            "EXISTS (SELECT 1 FROM sync_changes WHERE field = '${LibraryMirror.BACKFILL}')",
+                    ) { it.long(0)!! to (it.long(1) == 1L) }.single()
                 }
+                // A full pull brought what the mirror waited for to fill the gaps: they go in one more sync.
+                if (report.fullResync && waiting) session.wake.trySend(Unit)
                 Result.success(report to rejected.toInt())
             } catch (failure: Exception) {
                 // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.
@@ -365,6 +402,7 @@ class SyncRunner(
                 Result.failure(failure)
             }
             val now = clock.wallMillis()
+            session.ended = elapsed()
             held = 0
             val synced = outcome.getOrNull()
             if (synced != null) {
@@ -400,25 +438,34 @@ class SyncRunner(
     private suspend fun watch(session: Session) {
         changes.collectLatest {
             delay(settleMillis)
-            val noted = try {
-                database.transaction { sql -> sql.query("SELECT EXISTS (SELECT 1 FROM sync_changes)") { it.long(0) } }
-                    .single() == 1L
+            val (noted, beyondProgress) = try {
+                database.transaction { sql ->
+                    sql.query(
+                        "SELECT EXISTS (SELECT 1 FROM sync_changes), " +
+                            "EXISTS (SELECT 1 FROM sync_changes WHERE field != '${LibraryMirror.PROGRESS}')",
+                    ) { (it.long(0) == 1L) to (it.long(1) == 1L) }
+                }.single()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 // The sync that follows reports what is wrong with the database.
-                true
+                true to true
             }
+            // The next change starts this over, so nobody waits here for long after the last one.
+            if (noted && !beyondProgress) delay(session.spacing())
             if (noted) session.wake.trySend(Unit)
         }
     }
 
     companion object {
-        private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states")
+        private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states", "sync_resumes")
         private val SAVED = BASELINES + "sync_state"
 
         /** How long a change settles before it is synced. */
         const val SETTLE = 5_000L
+
+        /** The least time from one sync to the next that a [refresh], or progress in a chapter, asks for. */
+        const val SPACING = 30_000L
 
         /** The first wait after the service or the network failed. */
         const val RETRY_BASE = 30_000L
