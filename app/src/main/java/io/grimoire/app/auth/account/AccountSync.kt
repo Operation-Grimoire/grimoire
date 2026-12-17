@@ -71,8 +71,13 @@ class AccountSync(
      * Sign-in then leaves the runner alone instead of racing it at start.
      */
     private val heldElsewhere: () -> Boolean = { false },
+    /**
+     * The account's home-region cell. Sign-in asks `GET /v1/bootstrap` for it, and so does
+     * a start or a return to the app that finds none kept (a session saved before cells).
+     */
+    private val cells: AccountCells = AccountCells.fixed(endpoint),
 ) {
-    val sessions = AccountSessions(identity, endpoint)
+    val sessions = AccountSessions(identity, cells)
 
     private val libraryChoice = MutableStateFlow<String?>(null)
     private val signingIn = MutableStateFlow(false)
@@ -100,10 +105,15 @@ class AccountSync(
         scope.launch {
             for (command in commands) runner.ownership.withLock { run(command) }
         }
+        // A sync that went through is a sign the device is online: a cell not known yet is asked for.
+        scope.launch {
+            runner.live.collect { if (it != null) commands.trySend(Command.Recell) }
+        }
     }
 
     private sealed interface Command {
-        data class Connect(val consentFor: String? = null) : Command
+        data class Connect(val consentFor: String? = null, val refreshCell: Boolean = false) : Command
+        data object Recell : Command
         data object Leave : Command
         data object Stop : Command
         data object SyncNow : Command
@@ -151,10 +161,10 @@ class AccountSync(
 
     private fun onEvent(event: AccountEvent) {
         when (event) {
-            is AccountEvent.SignedIn -> if (clearLogout()) commands.trySend(Command.Connect())
+            is AccountEvent.SignedIn -> if (clearLogout()) commands.trySend(Command.Connect(refreshCell = true))
             is AccountEvent.AccountChanged -> {
                 commands.trySend(Command.Leave)
-                commands.trySend(Command.Connect())
+                commands.trySend(Command.Connect(refreshCell = true))
             }
             is AccountEvent.SignedOut -> commands.trySend(Command.Leave)
             is AccountEvent.Expired -> commands.trySend(Command.Stop)
@@ -164,10 +174,12 @@ class AccountSync(
     private suspend fun run(command: Command) {
         try {
             when (command) {
-                is Command.Connect -> connect(command.consentFor)
+                is Command.Connect -> connect(command.consentFor, command.refreshCell)
+                Command.Recell -> recell()
                 // A runner held elsewhere is not the account's to turn off.
                 Command.Leave -> {
                     libraryChoice.value = null
+                    cells.forget()
                     if (!heldElsewhere()) runner.leave()
                 }
                 Command.Stop -> {
@@ -186,6 +198,7 @@ class AccountSync(
                         check(logoutMarker.createNewFile() || logoutMarker.isFile)
                         signOutPending.value = true
                         libraryChoice.value = null
+                        cells.forget()
                         if (!heldElsewhere()) runner.leave()
                     } catch (cancelled: CancellationException) {
                         command.result.cancel(cancelled)
@@ -222,9 +235,13 @@ class AccountSync(
         }
     }
 
-    private suspend fun connect(consentFor: String?) {
-        val subject = (identity.current() as? AccountState.SignedIn)?.account?.subject ?: return
+    private suspend fun connect(consentFor: String?, refreshCell: Boolean = false) {
+        val account = (identity.current() as? AccountState.SignedIn)?.account ?: return
+        val subject = account.subject
         if (logoutMarker.exists() || heldElsewhere() || (consentFor != null && consentFor != subject)) return
+        // After sign-in, or for a session saved before cells were kept. Offline, sync goes to
+        // the default API meanwhile, and the cell is asked for again later (see recell).
+        if (refreshCell || cells.stored(subject) == null) cells.refresh(sessions.atDefault(account))
         // Recheck inside start, including the retry after clearing an expired session.
         val bound = SyncSessionProvider { sessions.current()?.takeIf { it.accountId == subject } }
         libraryChoice.value = null
@@ -239,6 +256,24 @@ class AccountSync(
         } catch (_: LibraryOwnerException) {
             libraryChoice.value = subject
         }
+    }
+
+    /**
+     * Asks for the cell of a signed-in account that has none kept, and moves sync to it.
+     * Runs when the app comes back and when a sync went through, so a session that started
+     * offline finds its cell on the next cycle online.
+     */
+    private suspend fun recell() {
+        val account = (identity.current() as? AccountState.SignedIn)?.account ?: return
+        if (logoutMarker.exists() || heldElsewhere() || cells.stored(account.subject) != null) return
+        cells.refresh(sessions.atDefault(account)) ?: return
+        // The running session still names the default API: start it again at the cell.
+        if (runner.connection?.account == account.subject && libraryChoice.value == null) connect(null)
+    }
+
+    /** The app came to the foreground. */
+    fun onForeground() {
+        if (started.get()) commands.trySend(Command.Recell)
     }
 
     private var signInTimeout: Job? = null

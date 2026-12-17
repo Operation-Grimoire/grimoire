@@ -1,0 +1,231 @@
+package io.grimoire.reading.sync
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.util.Random
+
+/** The Sync Nudge WebSocket loop, on a fake socket and virtual time. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SyncNudgeClientTest {
+    private class FakeSocket : NudgeSocket {
+        override val incoming = Channel<String>(Channel.UNLIMITED)
+        val sent = ArrayList<String>()
+        var closed = false
+
+        override fun send(text: String): Boolean {
+            if (closed) return false
+            sent += text
+            return true
+        }
+
+        override fun close() {
+            closed = true
+            incoming.close()
+        }
+
+        fun receive(text: String) = incoming.trySend(text)
+    }
+
+    private val timing = NudgeTiming()
+    private val sockets = ArrayList<FakeSocket>()
+    private val urls = ArrayList<String>()
+    private val tickets = ArrayList<String>()
+    private var pulls = 0
+    private var local: Long? = 10
+    private var connectFailure: Exception? = null
+    private val ticketFailures = ArrayDeque<Exception>()
+
+    private fun client(wsUrl: String? = "wss://ws.example") = SyncNudgeClient(
+        ticket = {
+            ticketFailures.removeFirstOrNull()?.let { throw it }
+            "ticket-${tickets.size + 1}".also { tickets += it }.let { WsTicket("wss://ws.example", it, null) }
+        },
+        wsUrl = wsUrl,
+        connector = { url ->
+            connectFailure?.let { throw it }
+            urls += url
+            FakeSocket().also { sockets += it }
+        },
+        cursorSeq = { local },
+        pull = { pulls++ },
+        random = Random(7),
+        timing = timing,
+    )
+
+    private fun TestScope.started(client: SyncNudgeClient = client()) = backgroundScope.launch { client.run() }.also { runCurrent() }
+
+    @Test fun eachConnectUsesAFreshTicketAndPullsToCatchUp() = runTest {
+        started()
+        assertEquals(listOf("wss://ws.example?ticket=ticket-1"), urls)
+        assertEquals(1, pulls)
+        sockets.last().close()
+        runCurrent()
+        advanceTimeBy(timing.backoffBase + 1)
+        assertEquals(listOf("wss://ws.example?ticket=ticket-1", "wss://ws.example?ticket=ticket-2"), urls)
+        assertEquals(2, pulls)
+        assertEquals(2, tickets.size)
+    }
+
+    @Test fun nudgesInABurstBringOnePull() = runTest {
+        started()
+        pulls = 0
+        val socket = sockets.single()
+        socket.receive("""{"type":"sync","seq":11}""")
+        socket.receive("""{"type":"sync","seq":12}""")
+        runCurrent()
+        advanceTimeBy(100)
+        socket.receive("""{"type":"sync","seq":13}""")
+        runCurrent()
+        assertEquals(0, pulls)
+        advanceTimeBy(timing.coalesce)
+        assertEquals(1, pulls)
+        advanceTimeBy(10_000)
+        assertEquals(1, pulls)
+        socket.receive("""{"type":"sync","seq":14}""")
+        runCurrent()
+        advanceTimeBy(timing.coalesce + 1)
+        assertEquals(2, pulls)
+    }
+
+    @Test fun aNudgeTheCursorHasReachedIsIgnored() = runTest {
+        started()
+        pulls = 0
+        val socket = sockets.single()
+        socket.receive("""{"type":"sync","seq":10}""")
+        socket.receive("""{"type":"sync","seq":3}""")
+        runCurrent()
+        advanceTimeBy(timing.coalesce + 1)
+        assertEquals(0, pulls)
+        // A device that cannot tell where its cursor is pulls on a nudge.
+        local = null
+        socket.receive("""{"type":"sync","seq":3}""")
+        runCurrent()
+        advanceTimeBy(timing.coalesce + 1)
+        assertEquals(1, pulls)
+    }
+
+    @Test fun unknownAndMalformedFramesAreIgnored() = runTest {
+        started()
+        pulls = 0
+        val socket = sockets.single()
+        listOf("""{"type":"later"}""", "{", "[]", """{"type":"sync","seq":"99"}""").forEach(socket::receive)
+        runCurrent()
+        advanceTimeBy(timing.coalesce + 1)
+        assertEquals(0, pulls)
+        assertFalse(socket.closed)
+    }
+
+    @Test fun aPingEveryNineMinutesKeepsTheSocket() = runTest {
+        started()
+        val socket = sockets.single()
+        advanceTimeBy(timing.pingInterval - 1)
+        assertEquals(emptyList<String>(), socket.sent)
+        advanceTimeBy(2)
+        assertEquals(listOf("""{"action":"ping"}"""), socket.sent)
+        socket.receive("""{"type":"pong"}""")
+        runCurrent()
+        advanceTimeBy(timing.pingInterval + 1)
+        assertEquals(2, socket.sent.size)
+        socket.receive("""{"type":"pong"}""")
+        runCurrent()
+        assertFalse(socket.closed)
+        assertEquals(1, sockets.size)
+    }
+
+    @Test fun aPingWithoutPongReconnectsWithANewTicket() = runTest {
+        started()
+        val socket = sockets.single()
+        advanceTimeBy(timing.pingInterval + timing.pongTimeout + 1)
+        assertTrue(socket.closed)
+        advanceTimeBy(timing.backoffBase + 1)
+        assertEquals(2, sockets.size)
+        assertEquals("wss://ws.example?ticket=ticket-2", urls.last())
+        assertEquals(2, pulls)
+    }
+
+    @Test fun failuresBackOffExponentiallyWithJitterAndNeverStop() = runTest {
+        connectFailure = IOException("refused")
+        started()
+        val waits = ArrayList<Long>()
+        var last = testScheduler.currentTime
+        repeat(12) {
+            val before = tickets.size
+            while (tickets.size == before) advanceTimeBy(1)
+            waits += testScheduler.currentTime - last
+            last = testScheduler.currentTime
+        }
+        for ((attempt, wait) in waits.withIndex()) {
+            val ceiling = minOf(timing.backoffBase shl attempt, timing.backoffMax)
+            assertTrue("wait $attempt was $wait", wait in ceiling / 2..ceiling)
+        }
+        assertTrue(waits.toSet().size > 1)
+        assertEquals(0, pulls)
+    }
+
+    @Test fun ticketFailuresBackOffAndOnlyAccountRefusalsStop() = runTest {
+        ticketFailures += SyncRemoteException(RemoteFailure.UNAVAILABLE)
+        ticketFailures += SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
+        ticketFailures += IOException("offline")
+        val job = started()
+        advanceTimeBy(60_000)
+        assertEquals(1, sockets.size)
+        assertTrue(job.isActive)
+
+        for (failure in SyncNudgeClient.STOPPING) {
+            ticketFailures += SyncRemoteException(failure)
+            var ended: RemoteFailure? = null
+            val run = backgroundScope.launch { ended = client().run() }
+            runCurrent()
+            assertFalse(run.isActive)
+            assertEquals(failure, ended)
+        }
+    }
+
+    @Test fun aStableSocketStartsTheBackoffOver() = runTest {
+        started()
+        repeat(4) {
+            sockets.last().close()
+            runCurrent()
+            advanceTimeBy(timing.backoffMax)
+        }
+        sockets.last().apply { advanceTimeBy(timing.stable + 1) }.close()
+        runCurrent()
+        val count = sockets.size
+        advanceTimeBy(timing.backoffBase + 1)
+        assertEquals(count + 1, sockets.size)
+    }
+
+    @Test fun cancellingClosesTheSocketAndStops() = runTest {
+        val job = started()
+        val socket = sockets.single()
+        job.cancel()
+        runCurrent()
+        assertTrue(socket.closed)
+        advanceTimeBy(timing.backoffMax * 10)
+        assertEquals(1, sockets.size)
+    }
+
+    @Test fun anUnsafeTicketAddressFallsBackToTheSessions() = runTest {
+        val client = SyncNudgeClient(
+            ticket = { WsTicket("ws://ws.evil.example", "t", null) },
+            wsUrl = "wss://ws.example",
+            connector = { url -> urls += url; FakeSocket().also { sockets += it } },
+            cursorSeq = { local },
+            pull = { pulls++ },
+            random = Random(1),
+            timing = timing,
+        )
+        started(client)
+        assertEquals(listOf("wss://ws.example?ticket=t"), urls)
+    }
+}

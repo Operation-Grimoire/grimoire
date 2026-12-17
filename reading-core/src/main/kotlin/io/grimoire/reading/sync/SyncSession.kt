@@ -9,8 +9,18 @@ interface SyncSession {
     /** Stable account subject (`sub`). */
     val accountId: String
 
-    /** Base URL of the sync service for this session. */
+    /**
+     * Base URL of the sync service for this session: the `apiUrl` of the account's
+     * [home-region cell][SyncBootstrap] once the client has it.
+     */
     val endpoint: String
+
+    /**
+     * Base URL of the account's Sync Nudge WebSocket ([SyncBootstrap.wsUrl]), or null when
+     * the client does not know it yet. Without one the client holds no socket and relies
+     * on its pull cadence.
+     */
+    val wsUrl: String? get() = null
 
     val email: String? get() = null
     val displayName: String? get() = null

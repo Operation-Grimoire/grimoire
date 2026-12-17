@@ -13,6 +13,7 @@ import io.grimoire.reading.sync.SyncSchema
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSessionProvider
 import io.grimoire.reading.sync.SyncSqlDatabase
+import io.grimoire.reading.sync.cursorSeq as seqOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -57,6 +58,16 @@ class SyncConnection(val session: SyncSession, val intervalMillis: Long = DEFAUL
         const val DEFAULT_INTERVAL = 15 * 60_000L
         const val MIN_INTERVAL = 10_000L
     }
+}
+
+/**
+ * A session whose last sync succeeded, so its device is registered: what the Sync Nudge
+ * WebSocket needs to ask for a ticket. See [SyncRunner.live].
+ */
+class LiveSync(val session: SyncSession, val deviceId: String) {
+    override fun equals(other: Any?) = other is LiveSync && other.session === session && other.deviceId == deviceId
+    override fun hashCode() = System.identityHashCode(session) * 31 + deviceId.hashCode()
+    override fun toString() = "LiveSync(account=${session.accountId}, deviceId=$deviceId)"
 }
 
 /**
@@ -146,6 +157,15 @@ class SyncRunner(
     @Volatile private var session: Session? = null
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Off)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
+
+    private val _live = MutableStateFlow<LiveSync?>(null)
+
+    /**
+     * The running session once a sync of it succeeded, and so its device is registered.
+     * Null when off, and while the sync is halted on the account ([HALTING]) or on a store
+     * of another account. A failure of the network leaves it as it is.
+     */
+    val live: StateFlow<LiveSync?> = _live.asStateFlow()
 
     /** The connection of the running session, or null when off. */
     val connection: SyncConnection? get() = session?.connection
@@ -353,13 +373,30 @@ class SyncRunner(
         running.wake.trySend(Unit)
     }
 
+    /**
+     * Asks for a sync because the service said another device changed something, or
+     * because a nudge socket opened. Unlike [refresh] it does not wait for [SPACING]; like
+     * it, it does nothing while the runner backs off or is halted, and one asked for
+     * during a sync runs after it.
+     */
+    fun nudge() {
+        session?.wake?.trySend(Unit)
+    }
+
+    /** The sequence the saved sync cursor stands at ([io.grimoire.reading.sync.cursorSeq]), or null. */
+    suspend fun cursorSeq(): Long? = seqOf(
+        database.transaction { sql -> sql.query("SELECT cursor FROM sync_state") { it.text(0) }.firstOrNull() },
+    )
+
     private fun elapsed(): Long = clock.monotonicMillis() ?: clock.wallMillis()
 
     /** Runs to its end even when the caller is cancelled, so that [status] is never left behind. */
     private suspend fun stopSession() = withContext(NonCancellable) {
         val running = session ?: return@withContext
         session = null
+        _live.value = null
         running.job.cancelAndJoin()
+        _live.value = null
         _status.value = SyncStatus.Off
     }
 
@@ -387,14 +424,16 @@ class SyncRunner(
             _status.value = SyncStatus.Syncing
             val outcome = try {
                 val report = session.sync()
-                val (rejected, waiting) = database.transaction { sql ->
+                val (rejected, waiting, deviceId) = database.transaction { sql ->
                     sql.query(
                         "SELECT (SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL), " +
-                            "EXISTS (SELECT 1 FROM sync_changes WHERE field = '${LibraryMirror.BACKFILL}')",
-                    ) { it.long(0)!! to (it.long(1) == 1L) }.single()
+                            "EXISTS (SELECT 1 FROM sync_changes WHERE field = '${LibraryMirror.BACKFILL}'), " +
+                            "(SELECT deviceId FROM sync_state)",
+                    ) { Triple(it.long(0)!!, it.long(1) == 1L, it.text(2)) }.single()
                 }
                 // A full pull brought what the mirror waited for to fill the gaps: they go in one more sync.
                 if (report.fullResync && waiting) session.wake.trySend(Unit)
+                if (deviceId != null && this@SyncRunner.session === session) _live.value = LiveSync(session.connection.session, deviceId)
                 Result.success(report to rejected.toInt())
             } catch (failure: Exception) {
                 // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.
@@ -419,6 +458,7 @@ class SyncRunner(
             backingOff = remote == RemoteFailure.UNAVAILABLE || remote == RemoteFailure.REQUEST_IN_FLIGHT
             // Another kind of failure ends the row: the next backoff starts from the beginning.
             if (!backingOff) failures = 0
+            if (failure is SyncAccountException || remote in HALTING) _live.value = null
             wait = when {
                 failure is SyncAccountException -> null
                 remote in HALTING -> null

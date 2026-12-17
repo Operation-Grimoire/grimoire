@@ -14,18 +14,24 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import io.grimoire.app.auth.account.AccountCells
 import io.grimoire.app.auth.account.AccountConfig
+import io.grimoire.app.auth.account.FileCellStore
 import io.grimoire.app.auth.account.AccountIdentity
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.CardeaAccountIdentity
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.preferences.IncognitoManager
+import io.grimoire.app.data.sync.OkHttpNudgeConnector
+import io.grimoire.app.data.sync.OkHttpSyncTransport
 import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SyncNudges
 import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.sync.SyncOnForeground
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.appSyncRunner
 import io.grimoire.app.util.isMainProcess
+import io.grimoire.reading.sync.HttpCellRemote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -97,18 +103,45 @@ object AccountModule {
         )
     }
 
+    /** The account's home-region cell, asked at the default API and kept out of backups. */
+    @Provides
+    @Singleton
+    fun provideAccountCells(
+        @ApplicationContext context: Context,
+        config: AccountConfig,
+        client: OkHttpClient,
+    ): AccountCells {
+        val transport = OkHttpSyncTransport(client)
+        return AccountCells(FileCellStore(context.noBackupFilesDir.resolve("account-cell.json")), config.apiUrl) { session ->
+            HttpCellRemote(session, transport).bootstrap()
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAccountSync(
         identity: AccountIdentity,
         runner: SyncRunner,
         config: AccountConfig,
+        cells: AccountCells,
         @SyncScope scope: CoroutineScope,
         hold: Optional<SyncHold>,
         @ApplicationContext context: Context,
     ): AccountSync = AccountSync(
         identity, runner, config.apiUrl, scope, context.noBackupFilesDir.resolve("account-sign-out"),
         heldElsewhere = { hold.map { it.held() }.orElse(false) },
+        cells = cells,
+    )
+
+    /** The Sync Nudge WebSocket, held while the app is in the foreground. */
+    @Provides
+    @Singleton
+    fun provideSyncNudges(
+        runner: SyncRunner,
+        client: OkHttpClient,
+        @SyncScope scope: CoroutineScope,
+    ): SyncNudges = SyncNudges(
+        runner, scope, SyncNudges.client(runner, OkHttpSyncTransport(client), OkHttpNudgeConnector(client)),
     )
 
     /** Syncs for the saved account when the app starts, in the main process only. */
@@ -117,12 +150,28 @@ object AccountModule {
     fun startAccountSync(@ApplicationContext context: Context, sync: dagger.Lazy<AccountSync>): AppStartHook =
         AppStartHook { if (isMainProcess(context)) sync.get().start() }
 
-    /** Whoever comes back to the app sees what they read elsewhere. */
+    /**
+     * Whoever comes back to the app sees what they read elsewhere, and while it is in the
+     * foreground, changes from other devices arrive over the nudge socket. Leaving the app
+     * closes the socket.
+     */
     @Provides
     @IntoSet
-    fun syncOnForeground(@ApplicationContext context: Context, runner: dagger.Lazy<SyncRunner>): AppStartHook = AppStartHook {
+    fun syncOnForeground(
+        @ApplicationContext context: Context,
+        runner: dagger.Lazy<SyncRunner>,
+        nudges: dagger.Lazy<SyncNudges>,
+        account: dagger.Lazy<AccountSync>,
+    ): AppStartHook = AppStartHook {
         if (isMainProcess(context)) {
-            ProcessLifecycleOwner.get().lifecycle.addObserver(SyncOnForeground { runner.get().refresh() })
+            nudges.get().start()
+            ProcessLifecycleOwner.get().lifecycle.addObserver(
+                SyncOnForeground(background = { nudges.get().background() }) {
+                    runner.get().refresh()
+                    nudges.get().foreground()
+                    account.get().onForeground()
+                },
+            )
         }
     }
 

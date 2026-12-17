@@ -237,6 +237,8 @@ thrown without looping.
 | List devices | `GET /v1/devices` with `maxResults` (1..100) and optional `nextToken` -> `DeviceListPage` |
 | Delete device | `DELETE /v1/devices/{deviceId}` (204, idempotent) |
 | Delete account | `DELETE /v1/account` (2xx, idempotent) |
+| Bootstrap | `GET /v1/bootstrap` -> `SyncBootstrap(homeRegion, apiUrl, wsUrl)` (`HttpCellRemote`) |
+| WebSocket ticket | `POST /v1/ws-ticket` with `{"deviceId"}` -> `WsTicket(wsUrl, ticket, expiresAt)` (`HttpCellRemote`) |
 
 `exportAccount(syncRemote, deviceId, pageSize = 500)` paginates `syncRemote.pull`
 from `cursor = null` until `upToDate`, deduplicates and applies tombstones seen
@@ -250,6 +252,55 @@ RFC 3339 text and a source id is decimal text. A field with no value is left out
 **The address is HTTPS,** or plain HTTP to the device itself for a service that
 runs locally. Any other address is refused when the remote is made, so the token
 never crosses a network in the clear.
+
+### Home-region cell (`GET /v1/bootstrap`)
+
+Every account lives in one home-region cell. A client asks `GET /v1/bootstrap` at the
+default API (Bearer ID token, with the same single forced refresh) after sign-in, and
+for a session saved before it kept cells:
+
+```json
+{"homeRegion":"us-east-1","apiUrl":"https://api.grimoireapp.org","wsUrl":"wss://ws.grimoireapp.org"}
+```
+
+It keeps the answer with the session and sends every later sync and account request
+to `apiUrl` and opens its socket at `wsUrl`. **It never builds an address from
+`homeRegion`.** `SyncBootstrap` refuses an `apiUrl` that is not `https://` and a
+`wsUrl` that is not `wss://` (plain `http://` and `ws://` only to `localhost`,
+`127.x.x.x` or `[::1]`); such an answer reads as `UNAVAILABLE`. `SyncUrls` holds these
+rules for every address.
+
+### Sync Nudge WebSocket (`POST /v1/ws-ticket`)
+
+A dataless nudge brings a change from another open device in about a second. The pull
+stays the one source of truth: a nudge only says "pull now".
+
+- **Ticket.** `POST /v1/ws-ticket` with `{"deviceId":"dev_..."}`, this device's
+  registered id, so its own pushes never nudge it back. The answer is
+  `{"wsUrl":"wss://...","ticket":"<opaque>","expiresAt":"..."}`. A ticket lasts 30
+  seconds and opens one socket, so the client asks for a new one before **every**
+  connect and reconnect. `WsTicket.toString()` leaves the ticket out, and a failure
+  of the call keeps the answer's words out of its message.
+- **Connect** to `<wsUrl>?ticket=<ticket>`: the ticket's `wsUrl` when it is safe,
+  else the session's. No token goes in the URL, and nothing logs the URL.
+- **Keepalive.** API Gateway closes a socket idle for 10 minutes: the client sends
+  `{"action":"ping"}` every 9 and expects `{"type":"pong"}` within 30 seconds, or
+  closes the socket and reconnects.
+- **Nudge** `{"type":"sync","seq":N}`: `N` is the account's new head. When `N` is past
+  the sequence of the local cursor (`c1.<epoch>.<seq>`, read by `cursorSeq`), the
+  client asks for one sync, once per burst within 250 ms. A nudge at or below it is
+  ignored. Other and malformed frames are passed over.
+- **Reconnect** with jittered exponential backoff (1 s doubling to 5 minutes; a socket
+  that stayed up a minute or answered a ping starts over), with a new ticket each
+  time. API Gateway closes every socket after 2 hours. Each socket that opens asks for
+  one catch-up sync, since a nudge sent while there was no socket is lost.
+- **Never a sync error.** A missed nudge, a failed ticket and a dropped socket change
+  nothing of the sync's status. A ticket refused for the account itself (`SIGNED_OUT`,
+  `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE`) stops the
+  client; anything else backs off.
+
+`SyncNudgeClient` in `reading-core` runs this loop over a platform's `NudgeConnector`
+(`SyncNudgeClientTest` drives it on a fake socket and virtual time).
 
 **How a failure reads to the engine:**
 
@@ -592,6 +643,28 @@ If Android ends the app while the person is in the browser, Cardea starts the ap
 the answer, and `MainActivity` finishes the sign-in with it. Nothing logs an
 authorization address, a redirect or a token.
 
+**Cell.** After a sign-in, and at start for a session saved before cells were kept,
+`AccountSync` asks `GET /v1/bootstrap` at the default API before it starts the runner,
+and keeps the answer in `account-cell.json` in the no-backup directory, with the
+account's id. `AccountSessions` then gives sessions at the cell's `apiUrl` with its
+`wsUrl`. Offline, sync starts at the default API without a socket, and the cell is asked
+for again when the app returns to the foreground or a sync goes through; once kept,
+sync starts again at the cell. Sign-out forgets it.
+
+**Nudge socket.** `SyncNudges` holds the Sync Nudge WebSocket **only while the app is
+in the foreground** (the process lifecycle, next to the foreground refresh) and
+`SyncRunner.live` names a session: signed in, a sync that went through so the device
+is registered, and not halted on the account. A first sync that registers the device
+opens the socket right after. Leaving the app, signing out, a halt or a store of
+another account closes it at once and stops reconnecting. A nudge or a catch-up asks
+`SyncRunner.nudge`, which syncs like a change of the library does, without the
+foreground refresh's 30-second spacing, and not while the runner backs off or is
+halted. A debug build's `adb` connection has no `wsUrl` and holds no socket.
+`OkHttpNudgeConnector` follows no redirect and keeps the URL out of its failures.
+Android in the background keeps its usual cadence; a push message for it is later work.
+
+`AccountCellsTest` covers the cell after sign-in and for an upgraded session, online and
+offline; `SyncNudgesTest` the socket's lifecycle against a real runner.
 `AccountSyncTest` runs the account's events against a real runner and store;
 `CardeaAccountIdentityTest` uses signed test tokens and intercepted HTTP requests; `AccountSessionsTest` covers the token rules with `HttpSyncRemote`.
 
