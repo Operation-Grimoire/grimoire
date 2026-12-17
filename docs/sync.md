@@ -159,6 +159,9 @@ reconciles it with `hiddenLockView` after every sync and every change here:
 - Another device's lock, newer than the one the PIN here last agreed with, is taken,
   unless this device's own lock is still on its way. A different one locks an unlocked
   session.
+- A PIN set or removed here is queued at once, before it is saved here, stamped above
+  any lock sync holds: a lock another device set earlier cannot replace it. Should the
+  save here not land, the pending lock is written here.
 - Otherwise a PIN here that differs from sync's is this device's change and is queued,
   with a sync at once. With no lock in sync, a PIN is sent only after the first full pull
   ends without one: a first sign-in takes the account's lock over the device's. A device

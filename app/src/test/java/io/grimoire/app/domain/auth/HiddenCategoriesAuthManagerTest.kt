@@ -132,6 +132,7 @@ class HiddenCategoriesAuthManagerTest {
     private val preferences = HiddenCategoriesPreferences(store)
     private val failures = ArrayList<Exception>()
     private val remoteHash = HiddenPin.hash("1357", ByteArray(16) { 7 })
+    private val other = HiddenPin.hash("9753", ByteArray(16) { 9 })
 
     private fun TestScope.runner() = SyncRunner(
         install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), { service }, emptyFlow(),
@@ -557,6 +558,113 @@ class HiddenCategoriesAuthManagerTest {
         assertNull(runner.hiddenLockView()?.pending)
         assertEquals(1, service.lockPushes.size)
         assertNull(service.lock)
+    }
+
+    /** Signs in with a synced PIN, then lets another device's earlier lock reach the store unseen by the manager. */
+    private suspend fun TestScope.unboundRemoteLock(runner: SyncRunner, auth: HiddenCategoriesAuthManager): HiddenLockRecord {
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        auth.reconcile()
+        now += 1_000
+        val remote = service.set(HiddenLock.enabled(remoteHash), now)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(remote, runner.hiddenLockView()?.record)
+        now += 1_000
+        return remote
+    }
+
+    @Test fun aPinSetWhileAnEarlierLockWaitsUnseenIsSentAndKept() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        val remote = unboundRemoteLock(runner, auth)
+        auth.unlock()
+
+        auth.setPin("1357")
+        val mine = localHash()!!
+        assertTrue(HiddenPin.verify("1357", mine))
+        assertEquals(HiddenLock.enabled(mine), runner.hiddenLockView()?.pending?.lock)
+        assertTrue(runner.hiddenLockView()!!.pending!!.hlc > remote.hlc)
+        assertTrue(auth.isUnlocked.value)
+
+        runCurrent()
+        auth.reconcile()
+        assertEquals(mine, localHash())
+        assertEquals(mine, service.lock?.pin)
+        assertTrue(auth.isUnlocked.value)
+        assertNull(runner.hiddenLockView()?.pending)
+    }
+
+    @Test fun aPinRemovedWhileAnEarlierLockWaitsUnseenStaysRemoved() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        unboundRemoteLock(runner, auth)
+
+        auth.clearPin()
+        assertEquals(HiddenLock.DISABLED, runner.hiddenLockView()?.pending?.lock)
+        runCurrent()
+        auth.reconcile()
+        assertFalse(auth.hasPin.first())
+        assertNull(localHash())
+        assertEquals(false, service.lock?.enabled)
+        assertEquals(HiddenLock.DISABLED, service.lockPushes.last().lock)
+    }
+
+    @Test fun aNewerLockStillWinsOverAPinSetHere() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        unboundRemoteLock(runner, auth)
+        auth.setPin("1357")
+        auth.unlock()
+        // Another device sets a lock later still, before this one's arrives.
+        val newer = service.set(HiddenLock.enabled(other), now + 60_000)
+        runCurrent()
+        auth.reconcile()
+        assertEquals(newer, service.lock)
+        assertEquals(other, localHash())
+        assertFalse(auth.isUnlocked.value)
+        assertNull(runner.hiddenLockView()?.pending)
+    }
+
+    @Test fun aPinQueuedWhoseSaveHereFailedIsWrittenHereNotOverwritten() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        unboundRemoteLock(runner, auth)
+        store.failNextSet = preferences.pinLock.key()
+        assertTrue(runCatching { auth.setPin("1357") }.isFailure)
+        val queued = runner.hiddenLockView()?.pending?.lock?.pin!!
+        assertTrue(HiddenPin.verify("2468", localHash()!!))
+
+        auth.reconcile()
+        assertEquals(queued, localHash())
+        runCurrent()
+        auth.reconcile()
+        assertEquals(queued, service.lock?.pin)
+        assertEquals(queued, localHash())
+        assertTrue(auth.verifyPin("1357"))
+    }
+
+    @Test fun removingThePinTheAccountNeverHadSendsNothing() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        legacy("4321")
+        signIn(runner, auth)
+        auth.clearPin()
+        runCurrent()
+        auth.reconcile()
+        assertTrue(service.lockPushes.isEmpty())
+        assertNull(runner.hiddenLockView()?.pending)
+        assertFalse(auth.hasPin.first())
+    }
+
+    @Test fun aPinSetBeforeTheFirstPullEndsWaitsForIt() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        install.sync { saveState(io.grimoire.reading.sync.SyncState("owner", "dev_a")) }
+        auth.setPin("2468")
+        assertNull(runner.hiddenLockView()?.pending)
+        assertTrue(auth.hasPin.first())
     }
 
     @Test fun anInvalidPinIsNeverSet() = runTest {

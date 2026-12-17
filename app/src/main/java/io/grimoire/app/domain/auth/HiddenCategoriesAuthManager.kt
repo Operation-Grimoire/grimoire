@@ -36,9 +36,10 @@ import kotlin.coroutines.CoroutineContext
  * Sync is level-triggered: [reconcile] compares the local PIN with what sync knows
  * (see [HiddenLockSync.view]) after every sync and every local change, so a change lost
  * to process death is still sent or taken the next time.
- * - This device's own lock is on its way: nothing is taken until the service answers
- *   it, but a PIN changed here since takes its place. A lock the service refused and
- *   set aside is not on its way, and blocks nothing.
+ * - A PIN set or removed here is queued at once, stamped above any lock sync holds,
+ *   before it is saved here. While it is on its way nothing is taken; should its save
+ *   here not have landed, the pending lock is written here. A lock the service refused
+ *   and set aside is not on its way, and blocks nothing.
  * - Sync holds another device's lock, newer than the one the local PIN last agreed
  *   with: it is taken, unless this device's own lock is still on its way. A different
  *   one locks the session.
@@ -80,11 +81,12 @@ class HiddenCategoriesAuthManager internal constructor(
     /** Sets a new PIN (4 to 8 ASCII digits) and sends it to the account's other devices. */
     suspend fun setPin(pin: String) {
         val hash = withContext(work) { HiddenPin.create(pin, random) }
-        mutex.withLock {
-            savePin(hash)
-            reconcileLocked()
+        try {
+            mutex.withLock { changeLocked(HiddenLock.enabled(hash)) { savePin(hash) } }
+        } finally {
+            // Also when the save here failed: what was queued goes all the same.
+            sync.requestSync()
         }
-        sync.requestSync()
     }
 
     /** Whether [pin] is the PIN. A PIN from before synced PINs is re-hashed when it is. */
@@ -122,14 +124,18 @@ class HiddenCategoriesAuthManager internal constructor(
      * hidden: they show again once a new PIN unlocks them.
      */
     suspend fun clearPin() {
-        mutex.withLock {
-            preferences.pinLock.set("")
-            clearLegacy()
-            preferences.biometricEnabled.set(false)
-            _isUnlocked.value = false
-            reconcileLocked()
+        try {
+            mutex.withLock {
+                _isUnlocked.value = false
+                changeLocked(HiddenLock.DISABLED) {
+                    preferences.pinLock.set("")
+                    clearLegacy()
+                    preferences.biometricEnabled.set(false)
+                }
+            }
+        } finally {
+            sync.requestSync()
         }
-        sync.requestSync()
     }
 
     suspend fun setBiometricEnabled(enabled: Boolean) {
@@ -154,6 +160,40 @@ class HiddenCategoriesAuthManager internal constructor(
         mutex.withLock { reconcileLocked() }
     }
 
+    /**
+     * The person set [lock] here. It is queued first, stamped now: above any lock sync holds,
+     * so a lock another device set earlier, stored but not yet taken here, cannot replace it.
+     * Then [write] saves it here. Should the process die or [write] fail in between, the
+     * pending lock is the newer choice and [reconcileLocked] writes it here.
+     *
+     * Not queued when there is nothing to tell: sync is off, the account has no lock and
+     * none is on its way (a removal), or the first pull has not ended (a PIN, which then
+     * waits for that pull as at sign-in).
+     */
+    private suspend fun changeLocked(lock: HiddenLock, write: suspend () -> Unit) {
+        val queued = try {
+            val view = sync.view()
+            val active = view?.pending?.takeIf { it.rejection == null }
+            val record = view?.record
+            val send = when {
+                view == null -> false
+                active != null -> true
+                record != null -> !(record.enabled == lock.enabled && record.pin == lock.pin)
+                !lock.enabled -> false
+                else -> !view.fullResync
+            }
+            send && sync.queue(lock)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            report(failure)
+            false
+        }
+        write()
+        // Binds the account's lock when it is this one, and drops a refused lock it replaces.
+        if (!queued) reconcileLocked()
+    }
+
     private suspend fun reconcileLocked() {
         try {
             val view = sync.view()
@@ -168,9 +208,10 @@ class HiddenCategoriesAuthManager internal constructor(
             val active = view.pending?.takeIf { it.rejection == null }
             val setAside = view.pending?.takeIf { it.rejection != null }
             if (active != null) {
-                // This device's lock is on its way: the service's answer says whose won. A
-                // PIN changed here since is newer still, and takes its place with its own stamp.
-                if (mine != null && mine != active.lock && sync.queue(mine)) sync.requestSync()
+                // This device's lock is on its way: the service's answer says whose won. It is
+                // queued before it is written here, so a PIN here that differs is the older one,
+                // left by a write that never landed.
+                if (mine != active.lock) adopt(active.lock)
                 return
             }
             val record = view.record
@@ -216,8 +257,10 @@ class HiddenCategoriesAuthManager internal constructor(
         }
     }
 
-    private suspend fun adopt(record: HiddenLockRecord) {
-        preferences.pinLock.set(record.pin?.let(::encodeLock).orEmpty())
+    private suspend fun adopt(record: HiddenLockRecord) = adopt(record.lock)
+
+    private suspend fun adopt(lock: HiddenLock) {
+        preferences.pinLock.set(lock.pin?.let(::encodeLock).orEmpty())
         clearLegacy()
     }
 
