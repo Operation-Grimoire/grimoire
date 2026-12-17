@@ -497,6 +497,24 @@ class SyncRunnerTest {
         assertTrue(runner.status.value is SyncStatus.Synced)
     }
 
+    @Test fun liveClearsWhenTheStoreTurnsOutToBeAnotherAccounts() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        val live = runner.live.value!!
+        assertEquals("owner", live.session.accountId)
+        // Another account's sync state appears under the running session: the engine refuses it.
+        exec("UPDATE sync_state SET account = 'someone else'")
+        runner.syncNow()
+        runCurrent()
+        assertTrue((runner.status.value as SyncStatus.Failed).failure == null)
+        assertEquals(null, runner.live.value)
+        // A halted runner does not bring it back by itself.
+        advanceTimeBy(INTERVAL * 3)
+        assertEquals(null, runner.live.value)
+    }
+
     @Test fun stopCancelsAndTheNextStartSendsWhatChangedMeanwhile() = runTest {
         val runner = runner()
         val hold = CompletableDeferred<Unit>()

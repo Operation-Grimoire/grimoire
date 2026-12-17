@@ -116,6 +116,32 @@ class AccountCellsTest {
         assertEquals(3, asked.size)
     }
 
+    @Test fun eachSyncThatGoesThroughAsksAgainForAMissingCell() = runTest {
+        repeat(3) { failures += IOException("offline") }
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        // At start, then after the first sync.
+        assertEquals(2, asked.size)
+        // The same session syncs again: another try, still offline.
+        runner.syncNow()
+        runCurrent()
+        assertEquals(3, asked.size)
+        assertEquals(DEFAULT, runner.connection?.endpoint)
+        // And again, online now: the cell is kept and sync moves to it.
+        runner.syncNow()
+        runCurrent()
+        assertEquals(4, asked.size)
+        assertEquals(StoredCell("sub-a", cell), store.stored)
+        assertEquals("https://eu.api.example", runner.connection?.endpoint)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        // Once kept, a sync asks no more.
+        runner.syncNow()
+        runCurrent()
+        assertEquals(4, asked.size)
+    }
+
     @Test fun aSignInAsksForTheCellEvenWithOneKeptAndSignOutForgetsIt() = runTest {
         store.stored = StoredCell("sub-a", SyncBootstrap("us-east-1", "https://old.example", "wss://old.example"))
         val identity = FakeIdentity()

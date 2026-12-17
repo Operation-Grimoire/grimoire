@@ -19,12 +19,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -166,6 +170,11 @@ class SyncRunner(
      * of another account. A failure of the network leaves it as it is.
      */
     val live: StateFlow<LiveSync?> = _live.asStateFlow()
+
+    private val _synced = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Emits after each sync that went through, also one whose [status] equals the last. */
+    internal val synced: SharedFlow<Unit> = _synced.asSharedFlow()
 
     /** The connection of the running session, or null when off. */
     val connection: SyncConnection? get() = session?.connection
@@ -450,6 +459,7 @@ class SyncRunner(
                 backingOff = false
                 wait = interval
                 _status.value = SyncStatus.Synced(report, now, now + interval, maxOf(report.rejected, rejected))
+                _synced.tryEmit(Unit)
                 continue
             }
             val failure = outcome.exceptionOrNull()!!

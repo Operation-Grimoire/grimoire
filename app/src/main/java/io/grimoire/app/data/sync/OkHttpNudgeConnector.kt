@@ -36,7 +36,8 @@ class OkHttpNudgeConnector(client: OkHttpClient) : NudgeConnector {
         }
         val listener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (continuation.isActive) continuation.resume(socket) else webSocket.cancel()
+                // A waiter cancelled between here and its dispatch never gets the socket: close it.
+                if (continuation.isActive) continuation.resume(socket) { _ -> socket.close() } else webSocket.cancel()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {

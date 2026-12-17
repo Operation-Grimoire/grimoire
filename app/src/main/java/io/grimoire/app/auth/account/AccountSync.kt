@@ -105,9 +105,13 @@ class AccountSync(
         scope.launch {
             for (command in commands) runner.ownership.withLock { run(command) }
         }
-        // A sync that went through is a sign the device is online: a cell not known yet is asked for.
+        // Each sync that goes through is a sign the device is online: a cell not known yet is asked for.
+        // A bootstrap that failed is tried again after the next one, and the one after.
         scope.launch {
-            runner.live.collect { if (it != null) commands.trySend(Command.Recell) }
+            runner.synced.collect {
+                val subject = (identity.current() as? AccountState.SignedIn)?.account?.subject ?: return@collect
+                if (cells.stored(subject) == null) commands.trySend(Command.Recell)
+            }
         }
     }
 
