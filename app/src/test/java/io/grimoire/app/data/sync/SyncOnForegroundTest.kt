@@ -25,4 +25,19 @@ class SyncOnForegroundTest {
         process.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
         assertEquals(2, asked)
     }
+
+    @Test fun leavingTheAppIsHeardOnce() {
+        val process = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        var left = 0
+        var asked = 0
+        process.lifecycle.addObserver(SyncOnForeground(background = { left++ }) { asked++ })
+        process.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        process.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        assertEquals(0, left)
+        process.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        assertEquals(1, left)
+        assertEquals(1, asked)
+    }
 }

@@ -34,6 +34,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     api("io.grimoire:extensions-core:${providers.gradleProperty("extensionsApiVersion").getOrElse(libs.versions.extensionsApi.get())}")
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     // Real SQLite for the SQL sync store.
     testImplementation(libs.sqlite.jdbc)
 }

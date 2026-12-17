@@ -4,20 +4,28 @@ import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSessionProvider
 
 /**
- * The signed-in account as the sync runner takes it: a [SyncSession] at [endpoint]
- * whose `idToken` is the account's current Cognito ID token, or null when nobody is
- * signed in (also after the session expired). Reads no token and makes no request
- * to name the account: the runner asks before every token.
+ * The signed-in account as the sync runner takes it: a [SyncSession] at the account's
+ * cell ([AccountCells]), or at the default API while that is not known yet, whose
+ * `idToken` is the account's current Cognito ID token. Null when nobody is signed in
+ * (also after the session expired). Reads no token and makes no request to name the
+ * account: the runner asks before every token.
  */
-class AccountSessions(private val identity: AccountIdentity, private val endpoint: String) : SyncSessionProvider {
-    /** The session last handed out. The same account gets the same one, which remembers its last token. */
+class AccountSessions(private val identity: AccountIdentity, private val cells: AccountCells) : SyncSessionProvider {
+    constructor(identity: AccountIdentity, endpoint: String) : this(identity, AccountCells.fixed(endpoint))
+
+    /** The session last handed out. The same account at the same cell gets the same one, which remembers its last token. */
     @Volatile private var latest: AccountSession? = null
 
     override suspend fun current(): SyncSession? {
         val account = (identity.current() as? AccountState.SignedIn)?.account ?: return null
-        latest?.takeIf { it.account == account }?.let { return it }
-        return AccountSession(account, endpoint, identity).also { latest = it }
+        val cell = cells.stored(account.subject)
+        val endpoint = cell?.apiUrl ?: cells.defaultApiUrl
+        latest?.takeIf { it.account == account && it.endpoint == endpoint && it.wsUrl == cell?.wsUrl }?.let { return it }
+        return AccountSession(account, endpoint, identity, cell?.wsUrl).also { latest = it }
     }
+
+    /** A session of the signed-in [account] at the default API, where `GET /v1/bootstrap` is asked. */
+    internal fun atDefault(account: AccountInfo): SyncSession = AccountSession(account, cells.defaultApiUrl, identity)
 }
 
 /**
@@ -31,6 +39,7 @@ internal class AccountSession(
     val account: AccountInfo,
     override val endpoint: String,
     private val identity: AccountIdentity,
+    override val wsUrl: String? = null,
 ) : SyncSession {
     override val accountId: String get() = account.subject
     override val email: String? get() = account.email
@@ -47,5 +56,5 @@ internal class AccountSession(
         return token
     }
 
-    override fun toString() = "AccountSession(account=${account.subject}, endpoint=$endpoint)"
+    override fun toString() = "AccountSession(account=${account.subject}, endpoint=$endpoint, wsUrl=$wsUrl)"
 }

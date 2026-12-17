@@ -24,6 +24,9 @@ internal class StandInRemote : SyncRemote {
     /** Every edit sent, also one the service never answered. */
     val sent = ArrayList<StampedEdit>()
 
+    /** The cursor each pull answers with. */
+    var cursor = "cursor"
+
     /** When set, a pull waits for it. */
     var hold: CompletableDeferred<Unit>? = null
 
@@ -46,7 +49,7 @@ internal class StandInRemote : SyncRemote {
     override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
         answer("pull")
         hold?.await()
-        return PullResponse(emptyList(), "cursor", upToDate = true, serverTime = 0)
+        return PullResponse(emptyList(), this.cursor, upToDate = true, serverTime = 0)
     }
 
     fun pulls() = calls.count { it == "pull" }

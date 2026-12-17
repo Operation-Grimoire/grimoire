@@ -6,8 +6,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.io.IOException
-import java.net.URI
-import java.net.URISyntaxException
 
 /**
  * Shared HTTP request/response handling for [HttpSyncRemote] and [HttpAccountRemote]:
@@ -20,23 +18,7 @@ internal class SyncHttpClient(
     private val transport: SyncTransport,
     private val canRefresh: Boolean,
 ) {
-    private val endpoint = endpoint.trimEnd('/')
-
-    init {
-        val address = try {
-            URI(this.endpoint)
-        } catch (_: URISyntaxException) {
-            null
-        }
-        val host = address?.host
-        require(host != null && address.rawUserInfo == null && address.rawQuery == null && address.rawFragment == null) {
-            "The sync service's address is a scheme and a host, with a port and a path if it has them"
-        }
-        val scheme = address.scheme?.lowercase()
-        require(scheme == "https" || (scheme == "http" && loopback(host))) {
-            "The sync service is reached over HTTPS. Plain HTTP is for this device's own address only"
-        }
-    }
+    private val endpoint = SyncUrls.requireApiUrl(endpoint)
 
     /**
      * Sends one request and returns the body of a 2xx answer. When [canRefresh] is true
@@ -155,12 +137,7 @@ internal class SyncHttpClient(
 
         /** The path of a field inside one edit of a push. */
         private val EDIT_FIELD = Regex("""mutations/(\d+)(/.*)?""")
-        private val LOOPBACK_V4 = Regex("""127(\.\d{1,3}){3}""")
-
-        private fun loopback(host: String): Boolean =
-            host.equals("localhost", ignoreCase = true) || host == "[::1]" || LOOPBACK_V4.matches(host)
-
-        private fun JsonObject.text(name: String): String? =
+        internal fun JsonObject.text(name: String): String? =
             (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
         private fun JsonObject.number(name: String): Long? =
