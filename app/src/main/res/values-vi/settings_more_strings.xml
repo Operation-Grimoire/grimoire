@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">Khi đã mở khóa, liệt kê cả truyện ẩn trong tab Tất cả</string>
     <string name="hidden_categories_section">Danh mục</string>
     <string name="hidden_default_category">Mặc định — không thể ẩn</string>
-    <string name="hidden_remove_pin_action">Xóa mã PIN và bỏ ẩn tất cả</string>
+    <string name="hidden_remove_pin_action">Xóa mã PIN</string>
     <string name="hidden_remove_pin_title">Xóa mã PIN?</string>
-    <string name="hidden_remove_pin_message">Mọi danh mục ẩn sẽ hiển thị với bất kỳ ai dùng ứng dụng.</string>
+    <string name="hidden_remove_pin_message">Các danh mục ẩn vẫn bị ẩn cho đến khi bạn đặt mã PIN mới. Nếu bạn đồng bộ, mã PIN cũng sẽ bị xóa khỏi các thiết bị khác của bạn.</string>
     <string name="hidden_pin_label">Mã PIN (4–8 chữ số)</string>
     <string name="hidden_confirm_pin">Xác nhận mã PIN</string>
     <string name="hidden_pin_mismatch">Mã PIN không khớp</string>

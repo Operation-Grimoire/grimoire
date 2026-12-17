@@ -124,9 +124,9 @@
     <string name="hidden_show_in_all_summary">Після розблокування також показувати приховані новели у вкладці «Усі»</string>
     <string name="hidden_categories_section">Категорії</string>
     <string name="hidden_default_category">Типова — не можна приховати</string>
-    <string name="hidden_remove_pin_action">Вилучити PIN-код і показати всі</string>
+    <string name="hidden_remove_pin_action">Вилучити PIN-код</string>
     <string name="hidden_remove_pin_title">Вилучити PIN-код?</string>
-    <string name="hidden_remove_pin_message">Усі приховані категорії стануть видимими для будь-кого, хто користується застосунком.</string>
+    <string name="hidden_remove_pin_message">Приховані категорії залишаться прихованими, доки ви не встановите новий PIN-код. Якщо ввімкнено синхронізацію, PIN-код буде вилучено й на інших ваших пристроях.</string>
     <string name="hidden_pin_label">PIN-код (4–8 цифр)</string>
     <string name="hidden_confirm_pin">Підтвердьте PIN-код</string>
     <string name="hidden_pin_mismatch">PIN-коди не збігаються</string>

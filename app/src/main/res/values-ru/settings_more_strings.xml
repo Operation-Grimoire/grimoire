@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">После разблокировки показывать скрытые новеллы и во вкладке «Все»</string>
     <string name="hidden_categories_section">Категории</string>
     <string name="hidden_default_category">По умолчанию — нельзя скрыть</string>
-    <string name="hidden_remove_pin_action">Удалить PIN-код и показать все</string>
+    <string name="hidden_remove_pin_action">Удалить PIN-код</string>
     <string name="hidden_remove_pin_title">Удалить PIN-код?</string>
-    <string name="hidden_remove_pin_message">Все скрытые категории станут видны любому, кто пользуется приложением.</string>
+    <string name="hidden_remove_pin_message">Скрытые категории останутся скрытыми, пока вы не зададите новый PIN-код. Если включена синхронизация, PIN-код удалится и на других ваших устройствах.</string>
     <string name="hidden_pin_label">PIN-код (4–8 цифр)</string>
     <string name="hidden_confirm_pin">Подтвердите PIN-код</string>
     <string name="hidden_pin_mismatch">PIN-коды не совпадают</string>

@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">Kilit açıkken gizli romanları Tümü sekmesinde de listele</string>
     <string name="hidden_categories_section">Kategoriler</string>
     <string name="hidden_default_category">Varsayılan — gizlenemez</string>
-    <string name="hidden_remove_pin_action">PIN’i kaldır ve tümünü göster</string>
+    <string name="hidden_remove_pin_action">PIN’i kaldır</string>
     <string name="hidden_remove_pin_title">PIN kaldırılsın mı?</string>
-    <string name="hidden_remove_pin_message">Tüm gizli kategoriler, uygulamayı kullanan herkese görünür hâle gelecek.</string>
+    <string name="hidden_remove_pin_message">Gizli kategoriler, yeni bir PIN belirleyene kadar gizli kalır. Eşitleme kullanıyorsanız PIN diğer cihazlarınızdan da kaldırılır.</string>
     <string name="hidden_pin_label">PIN (4–8 hane)</string>
     <string name="hidden_confirm_pin">PIN’i onayla</string>
     <string name="hidden_pin_mismatch">PIN’ler eşleşmiyor</string>

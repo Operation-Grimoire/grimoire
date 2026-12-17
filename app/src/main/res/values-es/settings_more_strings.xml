@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">Al desbloquear, mostrar también las novelas ocultas en la pestaña Todos</string>
     <string name="hidden_categories_section">Categorías</string>
     <string name="hidden_default_category">Predeterminada: no se puede ocultar</string>
-    <string name="hidden_remove_pin_action">Quitar el PIN y mostrar todo</string>
+    <string name="hidden_remove_pin_action">Quitar el PIN</string>
     <string name="hidden_remove_pin_title">¿Quitar el PIN?</string>
-    <string name="hidden_remove_pin_message">Todas las categorías ocultas quedarán visibles para cualquiera que use la app.</string>
+    <string name="hidden_remove_pin_message">Las categorías ocultas seguirán ocultas hasta que establezcas un PIN nuevo. Si sincronizas, el PIN también se quitará de tus otros dispositivos.</string>
     <string name="hidden_pin_label">PIN (4–8 dígitos)</string>
     <string name="hidden_confirm_pin">Confirmar PIN</string>
     <string name="hidden_pin_mismatch">Los PIN no coinciden</string>

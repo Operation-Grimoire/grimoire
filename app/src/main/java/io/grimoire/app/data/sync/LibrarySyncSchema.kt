@@ -55,6 +55,14 @@ internal val MIGRATION_37_38 = object : Migration(37, 38) {
     override fun migrate(db: SupportSQLiteDatabase) = SyncSchema.upgrade(SupportSyncSql(db))
 }
 
+/**
+ * Adds the store's hidden-categories lock. Every row stays. A device that already syncs
+ * pulls every record again, which brings a lock another device set before this version.
+ */
+internal val MIGRATION_38_39 = object : Migration(38, 39) {
+    override fun migrate(db: SupportSQLiteDatabase) = SyncSchema.upgrade(SupportSyncSql(db))
+}
+
 /** A new install creates the same tables; Room runs no migration then. */
 internal val SYNC_SCHEMA_CALLBACK = object : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) = LibrarySyncSchema.statements.forEach(db::execSQL)

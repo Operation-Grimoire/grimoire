@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">解鎖時，也在「全部」分頁中列出隱藏的小說</string>
     <string name="hidden_categories_section">分類</string>
     <string name="hidden_default_category">預設：無法隱藏</string>
-    <string name="hidden_remove_pin_action">移除 PIN 碼並取消隱藏全部</string>
+    <string name="hidden_remove_pin_action">移除 PIN 碼</string>
     <string name="hidden_remove_pin_title">要移除 PIN 碼嗎？</string>
-    <string name="hidden_remove_pin_message">所有隱藏分類都會對任何使用此應用程式的人顯示。</string>
+    <string name="hidden_remove_pin_message">在你設定新的 PIN 碼之前，隱藏分類會保持隱藏。如果你有同步，其他裝置上的 PIN 碼也會一併移除。</string>
     <string name="hidden_pin_label">PIN 碼（4–8 位數）</string>
     <string name="hidden_confirm_pin">確認 PIN 碼</string>
     <string name="hidden_pin_mismatch">PIN 碼不相符</string>

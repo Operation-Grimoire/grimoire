@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">अनलॉक होने पर, छिपे हुए उपन्यास भी “सभी” टैब में दिखाएँ</string>
     <string name="hidden_categories_section">श्रेणियाँ</string>
     <string name="hidden_default_category">डिफ़ॉल्ट — छिपाई नहीं जा सकती</string>
-    <string name="hidden_remove_pin_action">PIN हटाएँ और सब दिखाएँ</string>
+    <string name="hidden_remove_pin_action">PIN हटाएँ</string>
     <string name="hidden_remove_pin_title">PIN हटाएँ?</string>
-    <string name="hidden_remove_pin_message">सभी छिपी श्रेणियाँ ऐप इस्तेमाल करने वाले हर व्यक्ति को दिखने लगेंगी।</string>
+    <string name="hidden_remove_pin_message">नया PIN सेट करने तक छिपी श्रेणियाँ छिपी रहेंगी। अगर आप सिंक करते हैं, तो PIN आपके दूसरे डिवाइस से भी हट जाएगा।</string>
     <string name="hidden_pin_label">PIN (4–8 अंक)</string>
     <string name="hidden_confirm_pin">PIN की पुष्टि करें</string>
     <string name="hidden_pin_mismatch">PIN मेल नहीं खाते</string>

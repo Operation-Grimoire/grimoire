@@ -103,9 +103,9 @@
     <string name="hidden_show_in_all_summary">Wenn entsperrt, versteckte Romane auch im Tab „Alle“ auflisten</string>
     <string name="hidden_categories_section">Kategorien</string>
     <string name="hidden_default_category">Standard – kann nicht versteckt werden</string>
-    <string name="hidden_remove_pin_action">PIN entfernen und alle einblenden</string>
+    <string name="hidden_remove_pin_action">PIN entfernen</string>
     <string name="hidden_remove_pin_title">PIN entfernen?</string>
-    <string name="hidden_remove_pin_message">Alle versteckten Kategorien werden für jeden sichtbar, der die App nutzt.</string>
+    <string name="hidden_remove_pin_message">Versteckte Kategorien bleiben versteckt, bis du eine neue PIN festlegst. Wenn du synchronisierst, wird die PIN auch auf deinen anderen Geräten entfernt.</string>
     <string name="hidden_pin_label">PIN (4–8 Ziffern)</string>
     <string name="hidden_confirm_pin">PIN bestätigen</string>
     <string name="hidden_pin_mismatch">PINs stimmen nicht überein</string>

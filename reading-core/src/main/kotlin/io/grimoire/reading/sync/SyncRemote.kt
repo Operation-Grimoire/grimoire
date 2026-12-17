@@ -8,15 +8,27 @@ data class SyncDevice(val platform: Platform, val appVersion: String, val displa
 /** An edit with the stamp it was made at. */
 data class StampedEdit(val edit: SyncEdit, val hlc: Hlc)
 
-/** One result per edit, in the order sent. [serverTime] is epoch milliseconds. */
-data class PushResponse(val results: List<EditResult>, val serverTime: Long)
+/**
+ * One result per edit, in the order sent. [serverTime] is epoch milliseconds.
+ * [hiddenLock] answers the lock of the push, and is there exactly when one was sent.
+ */
+data class PushResponse(
+    val results: List<EditResult>,
+    val serverTime: Long,
+    val hiddenLock: HiddenLockResult? = null,
+)
 
-/** Changes after a cursor, oldest first. Ask again with [cursor] until [upToDate]. */
+/**
+ * Changes after a cursor, oldest first. Ask again with [cursor] until [upToDate]. The
+ * cursor moves past changes of the lock too, so [changes] may be empty while it moves.
+ * [hiddenLock] is the account's lock when it changed after the cursor asked from.
+ */
 data class PullResponse(
     val changes: List<SyncRecord>,
     val cursor: String,
     val upToDate: Boolean,
     val serverTime: Long,
+    val hiddenLock: HiddenLockRecord? = null,
 )
 
 enum class RemoteFailure {
@@ -90,6 +102,21 @@ interface SyncRemote {
      * edits again returns the first response, so a retry cannot apply an edit twice.
      */
     suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse
+
+    /**
+     * As the other [push], with the account's hidden-categories lock. [edits] may be
+     * empty when [hiddenLock] is there. A remote that does not send locks takes only a
+     * null one.
+     */
+    suspend fun push(
+        deviceId: String,
+        clientToken: String,
+        edits: List<StampedEdit>,
+        hiddenLock: StampedHiddenLock?,
+    ): PushResponse {
+        if (hiddenLock != null) throw UnsupportedOperationException("This remote does not send a hidden-categories lock")
+        return push(deviceId, clientToken, edits)
+    }
 
     /** A null [cursor] asks for every record. */
     suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse

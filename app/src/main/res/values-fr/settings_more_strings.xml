@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">Une fois déverrouillé, lister aussi les romans masqués dans l’onglet Tout</string>
     <string name="hidden_categories_section">Catégories</string>
     <string name="hidden_default_category">Par défaut — ne peut pas être masquée</string>
-    <string name="hidden_remove_pin_action">Supprimer le code PIN et tout afficher</string>
+    <string name="hidden_remove_pin_action">Supprimer le code PIN</string>
     <string name="hidden_remove_pin_title">Supprimer le code PIN ?</string>
-    <string name="hidden_remove_pin_message">Toutes les catégories masquées deviendront visibles pour toute personne utilisant l’application.</string>
+    <string name="hidden_remove_pin_message">Les catégories masquées restent masquées jusqu’à ce que vous définissiez un nouveau code PIN. Si vous synchronisez, le code PIN est aussi supprimé de vos autres appareils.</string>
     <string name="hidden_pin_label">Code PIN (4 à 8 chiffres)</string>
     <string name="hidden_confirm_pin">Confirmer le code PIN</string>
     <string name="hidden_pin_mismatch">Les codes PIN ne correspondent pas</string>

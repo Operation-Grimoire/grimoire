@@ -41,10 +41,31 @@ internal fun registrationJson(device: SyncDevice): JsonObject = buildJsonObject 
     text("displayName", device.displayName?.trim()?.short(100)?.ifEmpty { null })
 }
 
-internal fun pushJson(deviceId: String, clientToken: String, edits: List<StampedEdit>): JsonObject = buildJsonObject {
+internal fun pushJson(
+    deviceId: String,
+    clientToken: String,
+    edits: List<StampedEdit>,
+    hiddenLock: StampedHiddenLock? = null,
+): JsonObject = buildJsonObject {
     put("clientToken", clientToken)
     put("deviceId", deviceId)
     putJsonArray("mutations") { edits.forEach { add(mutationJson(it)) } }
+    hiddenLock?.let {
+        // The service refuses the whole push for a lock it cannot take: it is never built.
+        require(it.lock.isValid) { "Not a lock the service takes" }
+        group("hiddenLock") {
+            put("hlc", hlcJson(it.hlc))
+            put("enabled", it.lock.enabled)
+            it.lock.pin?.let { pin -> put("pin", pinJson(pin)) }
+        }
+    }
+}
+
+private fun pinJson(pin: HiddenPinHash): JsonObject = buildJsonObject {
+    put("algorithm", pin.algorithm)
+    put("iterations", pin.iterations)
+    put("salt", pin.salt)
+    put("verifier", pin.verifier)
 }
 
 private fun mutationJson(stamped: StampedEdit): JsonObject {
@@ -138,15 +159,56 @@ private fun hlcJson(hlc: Hlc): JsonObject = buildJsonObject {
     put("deviceId", hlc.deviceId)
 }
 
-internal fun readPush(json: JsonObject): PushResponse =
-    PushResponse(json.list("results").map { readResult(it.obj()) }, json.time("serverTime"))
+internal fun readPush(json: JsonObject): PushResponse = PushResponse(
+    json.list("results").map { readResult(it.obj()) },
+    json.time("serverTime"),
+    json.optional("hiddenLock")?.let { readLockResult(it.obj()) },
+)
 
 internal fun readPull(json: JsonObject): PullResponse = PullResponse(
     changes = json.list("changes").mapNotNull { readRecord(it.obj()) },
     cursor = json.string("cursor"),
     upToDate = json.flag("upToDate"),
     serverTime = json.time("serverTime"),
+    hiddenLock = json.optional("hiddenLock")?.let { readLockRecord(it.obj()) },
 )
+
+private fun readLockResult(json: JsonObject): HiddenLockResult {
+    val (name, value) = json.member()
+    val outcome = when (name) {
+        "applied" -> EditResult.Outcome.APPLIED
+        "alreadyApplied" -> EditResult.Outcome.ALREADY_APPLIED
+        "superseded" -> EditResult.Outcome.SUPERSEDED
+        "rejected" -> return HiddenLockResult.Rejected(
+            if (value.string("reason") == "clock_ahead") Rejection.CLOCK_AHEAD else Rejection.OTHER,
+            value.optional("serverTime")?.let { timeMillis(it.string()) },
+        )
+        // An outcome this version does not know cannot be read as accepted.
+        else -> return HiddenLockResult.Rejected(Rejection.OTHER)
+    }
+    // A lock of an algorithm this version does not know is no answer it can take.
+    val record = readLockRecord(value.required("record").obj()) ?: return HiddenLockResult.Rejected(Rejection.OTHER)
+    return HiddenLockResult.Accepted(outcome, record)
+}
+
+/** Null for a lock whose PIN uses an algorithm this version does not know: it is passed over. */
+private fun readLockRecord(json: JsonObject): HiddenLockRecord? {
+    val enabled = json.flag("enabled")
+    val pin = json.optional("pin")?.obj()?.let {
+        HiddenPinHash(it.string("algorithm"), it.required("iterations").int(), it.string("salt"), it.string("verifier"))
+    }
+    // A lock this version could not check a PIN against is never taken as the account's.
+    if (enabled != (pin != null)) unreadable("a lock that is ${if (enabled) "on with no PIN" else "off with a PIN"}")
+    if (pin != null && pin.algorithm != HiddenPin.ALGORITHM) return null
+    if (pin != null && !pin.isValid) unreadable("a PIN hash out of the model's bounds")
+    val stamp = json.required("hlc").obj()
+    return HiddenLockRecord(
+        enabled = enabled,
+        pin = pin,
+        seq = json.required("seq").long(),
+        hlc = Hlc(stamp.required("wallMillis").long(), stamp.required("counter").int(), stamp.string("deviceId")),
+    )
+}
 
 internal fun readAccountSummary(json: JsonObject): AccountSummary {
     val account = json.required("account").obj()

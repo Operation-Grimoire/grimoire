@@ -124,9 +124,9 @@
     <string name="hidden_show_in_all_summary">Po odblokowaniu wyświetlaj ukryte powieści także w karcie Wszystkie</string>
     <string name="hidden_categories_section">Kategorie</string>
     <string name="hidden_default_category">Domyślna — nie można jej ukryć</string>
-    <string name="hidden_remove_pin_action">Usuń PIN i odkryj wszystkie</string>
+    <string name="hidden_remove_pin_action">Usuń PIN</string>
     <string name="hidden_remove_pin_title">Usunąć PIN?</string>
-    <string name="hidden_remove_pin_message">Wszystkie ukryte kategorie staną się widoczne dla każdego, kto używa aplikacji.</string>
+    <string name="hidden_remove_pin_message">Ukryte kategorie pozostaną ukryte, dopóki nie ustawisz nowego kodu PIN. Jeśli synchronizujesz, PIN zostanie usunięty także z innych Twoich urządzeń.</string>
     <string name="hidden_pin_label">PIN (4–8 cyfr)</string>
     <string name="hidden_confirm_pin">Potwierdź PIN</string>
     <string name="hidden_pin_mismatch">Kody PIN się nie zgadzają</string>

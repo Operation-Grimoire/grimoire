@@ -36,6 +36,7 @@ flowchart LR
 | `SyncTransport` | Carries one HTTP request and returns status, body, and optional response headers. A platform gives `HttpSyncRemote` and `HttpAccountRemote` the HTTP client it already has. |
 | `SyncLimits` | The longest text, the longest address and the chapter numbers the service takes. A mirror fits what it reads to them. |
 | `SyncEngine` | The queue, the cursor, the dual-clock anchor, and the push/pull loop. |
+| `HiddenPin`, `HiddenLock` | The hidden-categories PIN's PBKDF2 hash, and the account's one lock: see [The hidden-categories lock](#the-hidden-categories-lock). |
 
 ## Rules
 
@@ -116,6 +117,60 @@ may hold nothing but a label.
 `PutResume` sets the chapter to resume a novel at: one `SyncRecord.Resume` for each
 novel. Here the label is part of the value, so a newer resume without one clears it.
 
+## The hidden-categories lock
+
+The PIN that locks hidden categories is one value for the account: `HiddenLock`,
+`{ enabled, pin? }`, with `pin` there exactly when `enabled` is. The newest stamp wins it
+whole. Which categories are hidden is synced with each category, as before. Whether a
+device is unlocked, and whether it unlocks with biometrics, never leave the device.
+
+**The PIN.** 4 to 8 ASCII digits, never stored or sent. `HiddenPin` derives what checks
+it, the same on every platform: PBKDF2-HMAC-SHA256 over the UTF-8 of
+`"grimoire-hidden-pin:v1:" + pin`, a random salt of 16 bytes, a key of 32 bytes, and
+310,000 iterations for a new hash. A stored hash is checked with its own count (100,000
+to 1,000,000), in constant time. `salt` (22 characters) and `verifier` (43) are base64url
+without padding. `HiddenPinTest` holds the vector every platform checks: PIN `2468`, salt
+`AAECAwQFBgcICQoLDA0ODw`, 310,000 iterations, verifier
+`PWr8NDWg72tfA6E2UezL_2M2K2tHBpG-5K5iGYNJb5M`.
+
+**On the wire.** A push may carry `hiddenLock: { hlc, enabled, pin? }`, with
+`mutations: []` when it carries nothing else; the answer then has `results: []` and a
+`hiddenLock` union: `applied`, `alreadyApplied` or `superseded`, each `{ record }`, or
+`rejected` (`{ reason: "clock_ahead", serverTime }`). A record is
+`{ enabled, pin?, seq, hlc }`. A pull carries `hiddenLock` when the record's `seq` is past
+the cursor, so a page may have no changes and still move the cursor. A lock the service
+cannot take (on with no PIN, off with one, a PIN out of bounds) refuses the whole push,
+so `queueHiddenLock` and the request builder refuse it first. A record whose PIN uses an
+algorithm this version does not know is passed over.
+
+**In the engine.** A device holds at most one pending lock (`sync_hidden_lock_outbox`): a
+newer one takes its place. It goes first in a sync, in a push of its own, with its token
+saved before it goes, as for edits. The answer is stored (`sync_hidden_lock`) whichever
+stamp won, and the pending lock leaves unless the device set another meanwhile.
+`clock_ahead` re-stamps it from its `notBefore`, at most twice; any other refusal sets it
+aside until `retryRejected`. A pull takes the record on any page when its stamp is newer
+than the one stored. `SyncMirror.hiddenLockStored` hears of each stored record, and
+`hiddenLockView` reads the record, the pending lock and whether the first full pull has
+ended.
+
+**On Android.** `HiddenCategoriesAuthManager` keeps the PIN's hash in preferences and
+reconciles it with `hiddenLockView` after every sync and every change here:
+
+- Another device's lock, newer than the one the PIN here last agreed with, is taken,
+  unless this device's own lock is still on its way. A different one locks an unlocked
+  session.
+- Otherwise a PIN here that differs from sync's is this device's change and is queued,
+  with a sync at once. With no lock in sync, a PIN is sent only after the first full pull
+  ends without one: a first sign-in takes the account's lock over the device's. A device
+  without a PIN sends nothing; `enabled: false` goes only when someone removes a PIN.
+- Removing the PIN keeps hidden categories hidden. A new PIN shows them again.
+- A PIN from before (SHA-256) is checked as before, re-hashed with PBKDF2 at its next
+  unlock and sent. A lock that sync brings first replaces it.
+- Signing out clears the store's lock with the rest; which lock the PIN agreed with is
+  kept per account, so the next account starts from its own.
+
+There is no lockout or cooldown after wrong PINs.
+
 ## Storage
 
 `SqlSyncStore` keeps sync in tables of its own and does not touch the app's tables.
@@ -125,6 +180,7 @@ novel. Here the label is part of the value, so a newer resume without one clears
 | `sync_state` | One row: account, device id, cursor, "full pull under way", generation, and the stamps and times new edits are stamped from. |
 | `sync_outbox` | The queue. One row for each edit: its position, its record, the edit as text, its stamp, the bound it can be re-stamped from (`notBefore`), the token of its push, and the reason if the service refused it. A position is never used twice. |
 | `sync_novels`, `sync_categories`, `sync_chapter_states`, `sync_resumes` | Each record as the service returned it, with the generation it was confirmed under. |
+| `sync_hidden_lock`, `sync_hidden_lock_outbox` | One row each: the account's hidden-categories lock as the service returned it, and this device's pending lock with its token, `notBefore` and refusal. |
 
 A queued edit and a stamp are stored as text. The text of an edit carries a format
 number, and a version that does not know the number refuses to read it. The SQL
@@ -133,9 +189,9 @@ stays within SQLite 3.18, the oldest version the Android app runs on.
 A platform runs `SyncSchema.statements` in the migration that adds sync, and when it
 creates a new database. The statements create what is missing and change nothing
 that exists. A database that has sync from an older version runs `SyncSchema.upgrade`
-in its migration. It creates `sync_resumes`, adds the label columns to
-`sync_chapter_states`, and keeps every row and queued edit. The engine passed over
-the resumes it pulled before and kept no labels, so the store then pulls every record
+in its migration. It creates `sync_resumes` and the lock's tables, adds the label
+columns to `sync_chapter_states`, and keeps every row and queued edit. The engine passed
+over the resumes, labels and lock it pulled before, so the store then pulls every record
 again (a full pull, as after an expired cursor). It may run again.
 
 On a complete account reset, `SyncStore.clear()` deletes all six `SyncSchema`
@@ -364,8 +420,8 @@ the same with two whole installs; see [Android](#android).
 The store lives in the app's Room database, so a sync transaction is a Room
 transaction: the records, the queue and the app's rows change together or not at
 all. `RoomSyncDatabase` is the `SyncSqlDatabase`. Version 37 of the database adds the
-store's tables and two more (`LibrarySyncSchema`), and version 38 runs
-`SyncSchema.upgrade`. They are not Room entities, and neither migration touches a
+store's tables and two more (`LibrarySyncSchema`), and versions 38 (labels and resumes)
+and 39 (the hidden-categories lock) run `SyncSchema.upgrade`. They are not Room entities, and neither migration touches a
 table the app had.
 
 | Table | Holds |
@@ -382,7 +438,8 @@ rating, and the title and author the user gave it. Each category: name, order,
 hidden. Each chapter's read flag, first read, progress and label. The chapter opened
 last in each novel, as its resume. Only novels in the library are synced, and never a
 local book. The default category belongs to the device: a novel in it has no category
-in sync.
+in sync. The hidden-categories PIN's hash, as the account's lock (see
+[The hidden-categories lock](#the-hidden-categories-lock)).
 
 **Progress, labels and resumes go one way for now.** This device sends its own. What
 another device sent is kept in the records, and no row of the app takes it: the reader

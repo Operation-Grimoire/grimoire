@@ -1,0 +1,386 @@
+package io.grimoire.app.domain.auth
+
+import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.app.data.preferences.HiddenCategoriesPreferences
+import io.grimoire.app.data.preferences.Preference
+import io.grimoire.app.data.preferences.PreferenceStore
+import io.grimoire.app.data.sync.LibraryInstall
+import io.grimoire.app.data.sync.SyncConnection
+import io.grimoire.app.data.sync.SyncRunner
+import io.grimoire.reading.sync.EditResult
+import io.grimoire.reading.sync.HiddenLock
+import io.grimoire.reading.sync.HiddenLockRecord
+import io.grimoire.reading.sync.HiddenLockResult
+import io.grimoire.reading.sync.HiddenPin
+import io.grimoire.reading.sync.HiddenPinHash
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.StampedHiddenLock
+import io.grimoire.reading.sync.SyncClock
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncSession
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.security.MessageDigest
+import java.util.Random
+import kotlin.coroutines.EmptyCoroutineContext
+
+/** The hidden-categories PIN on this device, and the account's lock through a real runner and store. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class HiddenCategoriesAuthManagerTest {
+    /** A service with one account that keeps nothing but the lock, and refuses every edit. */
+    private class LockService(val now: () -> Long) : SyncRemote {
+        var lock: HiddenLockRecord? = null
+        private var seq = 0L
+        val lockPushes = ArrayList<StampedHiddenLock>()
+
+        fun set(value: HiddenLock, wall: Long): HiddenLockRecord =
+            HiddenLockRecord(value.enabled, value.pin, ++seq, Hlc(wall, 0, "dev_other")).also { lock = it }
+
+        override suspend fun register(deviceId: String, device: SyncDevice) {}
+
+        override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse =
+            PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, now())
+
+        override suspend fun push(
+            deviceId: String,
+            clientToken: String,
+            edits: List<StampedEdit>,
+            hiddenLock: StampedHiddenLock?,
+        ): PushResponse {
+            val sent = hiddenLock ?: return push(deviceId, clientToken, edits)
+            lockPushes += sent
+            val current = lock
+            val result = if (current == null || sent.hlc > current.hlc) {
+                HiddenLockResult.Accepted(EditResult.Outcome.APPLIED, HiddenLockRecord(sent.lock.enabled, sent.lock.pin, ++seq, sent.hlc).also { lock = it })
+            } else {
+                HiddenLockResult.Accepted(EditResult.Outcome.SUPERSEDED, current)
+            }
+            return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, now(), result)
+        }
+
+        override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+            val from = cursor?.toLong() ?: 0
+            return PullResponse(emptyList(), "$seq", true, now(), lock?.takeIf { it.seq > from })
+        }
+    }
+
+    private class MemoryPreferences : PreferenceStore {
+        private val values = HashMap<String, MutableStateFlow<Any?>>()
+
+        private fun <T> pref(key: String, default: T): Preference<T> = object : Preference<T> {
+            private val flow = values.getOrPut(key) { MutableStateFlow(default) }
+            override fun key() = key
+            override fun defaultValue() = default
+
+            @Suppress("UNCHECKED_CAST")
+            override fun changes(): Flow<T> = flow as Flow<T>
+            override suspend fun set(value: T) { flow.value = value }
+        }
+
+        override fun getBoolean(key: String, defaultValue: Boolean, readErrorValue: Boolean) = pref(key, defaultValue)
+        override fun getInt(key: String, defaultValue: Int) = pref(key, defaultValue)
+        override fun getLong(key: String, defaultValue: Long) = pref(key, defaultValue)
+        override fun getString(key: String, defaultValue: String) = pref(key, defaultValue)
+        override fun <T> getObject(key: String, defaultValue: T, serialize: (T) -> String, deserialize: (String) -> T?) = pref(key, defaultValue)
+    }
+
+    private var now = 1_800_000_000_000L
+    private val service = LockService { now }
+    private val install = LibraryInstall(service, Random(1), Random(2))
+    private val preferences = HiddenCategoriesPreferences(MemoryPreferences())
+    private val failures = ArrayList<Exception>()
+    private val remoteHash = HiddenPin.hash("1357", ByteArray(16) { 7 })
+
+    private fun TestScope.runner() = SyncRunner(
+        install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), { service }, emptyFlow(),
+        SyncClock.wallOnly { now }, random = Random(3),
+    )
+
+    private fun connection(account: String = "owner") = SyncConnection(SyncSession(account, "http://127.0.0.1:1") { "token" })
+
+    private fun manager(runner: SyncRunner) =
+        HiddenCategoriesAuthManager(preferences, { RunnerHiddenLockSync(runner) }, EmptyCoroutineContext, Random(4)) { failures += it }
+
+    private suspend fun localHash(): HiddenPinHash? =
+        HiddenCategoriesAuthManager.decodeLock(preferences.pinLock.changes().first())
+
+    /** Signs in and finishes the first sync, then lets the manager look. */
+    private suspend fun TestScope.signIn(runner: SyncRunner, auth: HiddenCategoriesAuthManager, account: String = "owner") {
+        runner.start(connection(account))
+        runCurrent()
+        auth.reconcile()
+        runCurrent()
+        auth.reconcile()
+    }
+
+    private suspend fun legacy(pin: String) {
+        val salt = "c2FsdHNhbHRzYWx0c2FsdA=="
+        val digest = MessageDigest.getInstance("SHA-256").apply {
+            update(salt.toByteArray())
+            update(pin.toByteArray())
+        }.digest().joinToString("") { "%02x".format(it) }
+        preferences.pinSalt.set(salt)
+        preferences.pinHash.set(digest)
+    }
+
+    @Test fun aFirstSignInTakesTheAccountsLockOverTheLocalPin() = runTest {
+        service.set(HiddenLock.enabled(remoteHash), now)
+        val runner = runner()
+        val auth = manager(runner)
+        auth.setPin("2468")
+        auth.unlock()
+        signIn(runner, auth)
+
+        assertEquals(remoteHash, localHash())
+        assertTrue(service.lockPushes.isEmpty())
+        assertFalse(auth.isUnlocked.value)
+        assertTrue(auth.verifyPin("1357"))
+        assertFalse(auth.verifyPin("2468"))
+        assertTrue(failures.isEmpty())
+    }
+
+    @Test fun aFirstSignInSendsTheLocalPinWhenTheAccountHasNone() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        auth.setPin("2468")
+        val mine = localHash()
+        signIn(runner, auth)
+
+        assertEquals(HiddenLock.enabled(mine!!), service.lockPushes.single().lock)
+        assertEquals(mine, service.lock?.pin)
+        assertNull(runner.hiddenLockView()?.pending)
+        // The answer to its own lock changes nothing here.
+        assertEquals(mine, localHash())
+    }
+
+    @Test fun noLockIsSentBeforeTheFirstPullEnds() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        auth.setPin("2468")
+        // Signed in, the first pull not yet run.
+        runner.queueHiddenLock(HiddenLock.DISABLED).let { assertFalse(it) }
+        install.sync { saveState(io.grimoire.reading.sync.SyncState("owner", "dev_a")) }
+        auth.reconcile()
+        assertNull(runner.hiddenLockView()?.pending)
+    }
+
+    @Test fun aDeviceWithoutAPinSendsNothing() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        runner.syncNow()
+        runCurrent()
+        auth.reconcile()
+        assertTrue(service.lockPushes.isEmpty())
+        assertNull(service.lock)
+    }
+
+    @Test fun settingAPinSendsItAtOnce() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        assertEquals(localHash(), service.lock?.pin)
+        assertTrue(auth.hasPin.first())
+    }
+
+    @Test fun removingThePinKeepsHiddenCategoriesHiddenAndRemovesItEverywhere() = runTest {
+        val hidden = install.save(CategoryEntity(name = "Secret", isHidden = true))
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        preferences.biometricEnabled.set(true)
+        auth.unlock()
+
+        auth.clearPin()
+        runCurrent()
+
+        assertEquals(1L, install.long("SELECT isHidden FROM categories WHERE id = ?", hidden))
+        assertFalse(auth.hasPin.first())
+        assertFalse(auth.isUnlocked.value)
+        assertFalse(preferences.biometricEnabled.changes().first())
+        assertEquals(HiddenLock.DISABLED, service.lockPushes.last().lock)
+        assertEquals(false, service.lock?.enabled)
+    }
+
+    @Test fun aNewerLockFromAnotherDeviceLocksAnUnlockedSessionAgain() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        auth.unlock()
+        preferences.biometricEnabled.set(true)
+
+        now += 1_000
+        service.set(HiddenLock.enabled(remoteHash), now)
+        runner.syncNow()
+        runCurrent()
+        auth.reconcile()
+
+        assertFalse(auth.isUnlocked.value)
+        assertEquals(remoteHash, localHash())
+        // Biometrics stay this device's own choice.
+        assertTrue(preferences.biometricEnabled.changes().first())
+    }
+
+    @Test fun aRemovalFromAnotherDeviceRemovesThePinHere() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        now += 1_000
+        service.set(HiddenLock.DISABLED, now)
+        runner.syncNow()
+        runCurrent()
+        auth.reconcile()
+        assertFalse(auth.hasPin.first())
+        // Nothing is sent back.
+        assertEquals(1, service.lockPushes.size)
+    }
+
+    @Test fun theLocalSessionIsNotSyncedAndOwnAnswersDoNotLock() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        auth.unlock()
+        runCurrent()
+        auth.reconcile()
+        // The service's answer to this device's own PIN keeps the session unlocked.
+        assertTrue(auth.isUnlocked.value)
+        auth.lock()
+        auth.reconcile()
+        assertEquals(1, service.lockPushes.size)
+    }
+
+    @Test fun anOldPinIsRehashedAtItsNextUnlockAndSent() = runTest {
+        legacy("4321")
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        // An old PIN is never sent as it is.
+        assertTrue(service.lockPushes.isEmpty())
+        assertTrue(auth.hasPin.first())
+        assertFalse(auth.verifyPin("1234"))
+
+        assertTrue(auth.verifyPin("4321"))
+        runCurrent()
+        val hash = localHash()!!
+        assertEquals(HiddenPin.ALGORITHM, hash.algorithm)
+        assertEquals(HiddenPin.ITERATIONS, hash.iterations)
+        assertEquals("", preferences.pinHash.changes().first())
+        assertEquals("", preferences.pinSalt.changes().first())
+        assertEquals(hash, service.lock?.pin)
+        assertTrue(auth.verifyPin("4321"))
+    }
+
+    @Test fun anOldPinIsRehashedEvenWhenNotSyncing() = runTest {
+        legacy("4321")
+        val auth = manager(runner())
+        assertTrue(auth.verifyPin("4321"))
+        assertTrue(HiddenPin.verify("4321", localHash()!!))
+        assertEquals("", preferences.pinHash.changes().first())
+    }
+
+    @Test fun anAccountLockThatArrivesBeforeTheOldPinIsUnlockedReplacesIt() = runTest {
+        legacy("4321")
+        service.set(HiddenLock.enabled(remoteHash), now)
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        assertEquals(remoteHash, localHash())
+        assertEquals("", preferences.pinHash.changes().first())
+        assertFalse(auth.verifyPin("4321"))
+        assertTrue(auth.verifyPin("1357"))
+        assertTrue(service.lockPushes.isEmpty())
+    }
+
+    @Test fun theAccountLockWinsOverAnOldPinUnlockedAfterItArrived() = runTest {
+        legacy("4321")
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        service.set(HiddenLock.enabled(remoteHash), now)
+        runner.syncNow()
+        runCurrent()
+        // The sync went through, and the manager has not looked yet: the unlock does.
+        assertFalse(auth.verifyPin("4321"))
+        assertEquals(remoteHash, localHash())
+        assertTrue(service.lockPushes.isEmpty())
+    }
+
+    @Test fun signingOutForgetsWhichLockThePinAgreedWithAndTheNextAccountKeepsItsOwn() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        auth.reconcile()
+        assertTrue(preferences.syncedLock.changes().first().startsWith("owner:"))
+
+        runner.leave()
+        assertNull(runner.hiddenLockView())
+        auth.reconcile()
+        assertEquals("", preferences.syncedLock.changes().first())
+        // Nothing of the first account's lock is left to send for the next.
+        assertTrue(install.sync { pendingHiddenLock() == null && hiddenLock() == null })
+
+        val other = LockService { now }
+        other.set(HiddenLock.enabled(remoteHash), now)
+        val second = SyncRunner(
+            install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), { other }, emptyFlow(),
+            SyncClock.wallOnly { now }, random = Random(5),
+        )
+        val next = manager(second)
+        second.start(connection("someone else"), takeLibrary = true)
+        runCurrent()
+        next.reconcile()
+        assertEquals(remoteHash, localHash())
+        assertTrue(other.lockPushes.isEmpty())
+    }
+
+    @Test fun theManagerFollowsEachSync() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        backgroundScope.launch { auth.followSync() }
+        runner.start(connection())
+        runCurrent()
+        auth.unlock()
+        now += 1_000
+        service.set(HiddenLock.enabled(remoteHash), now)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(remoteHash, localHash())
+        assertFalse(auth.isUnlocked.value)
+    }
+
+    @Test fun anInvalidPinIsNeverSet() = runTest {
+        val auth = manager(runner())
+        for (pin in listOf("123", "123456789", "12a4")) {
+            assertTrue(runCatching { auth.setPin(pin) }.isFailure)
+        }
+        assertFalse(auth.hasPin.first())
+    }
+}

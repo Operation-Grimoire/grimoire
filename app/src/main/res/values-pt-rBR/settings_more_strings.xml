@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">Quando desbloqueado, listar também as novels ocultas na aba Todas</string>
     <string name="hidden_categories_section">Categorias</string>
     <string name="hidden_default_category">Padrão — não pode ser ocultada</string>
-    <string name="hidden_remove_pin_action">Remover PIN e reexibir tudo</string>
+    <string name="hidden_remove_pin_action">Remover PIN</string>
     <string name="hidden_remove_pin_title">Remover PIN?</string>
-    <string name="hidden_remove_pin_message">Todas as categorias ocultas ficarão visíveis para qualquer pessoa que usar o app.</string>
+    <string name="hidden_remove_pin_message">As categorias ocultas continuam ocultas até você definir um novo PIN. Se você sincroniza, o PIN também é removido dos seus outros dispositivos.</string>
     <string name="hidden_pin_label">PIN (4–8 dígitos)</string>
     <string name="hidden_confirm_pin">Confirmar PIN</string>
     <string name="hidden_pin_mismatch">Os PINs não coincidem</string>

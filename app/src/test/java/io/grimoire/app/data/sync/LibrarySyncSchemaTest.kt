@@ -11,7 +11,7 @@ class LibrarySyncSchemaTest {
     private val database = LibraryDatabase()
     private val added = setOf(
         "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes", "sync_changes",
-        "sync_category_rows",
+        "sync_category_rows", "sync_hidden_lock", "sync_hidden_lock_outbox",
     )
 
     private fun tables(schema: Map<String, String?>) =
@@ -51,7 +51,11 @@ class LibrarySyncSchemaTest {
     }
 
     @Test fun aNewInstallGetsTheTablesTheMigrationAdds() {
-        val upgraded = LibraryDatabase().also { MIGRATION_36_37.migrate(it.support); MIGRATION_37_38.migrate(it.support) }
+        val upgraded = LibraryDatabase().also { 
+            MIGRATION_36_37.migrate(it.support)
+            MIGRATION_37_38.migrate(it.support)
+            MIGRATION_38_39.migrate(it.support)
+        }
         SYNC_SCHEMA_CALLBACK.onCreate(database.support)
         assertEquals(upgraded.schema(), database.schema())
         assertNull(database.roomAccepts())
@@ -85,6 +89,43 @@ class LibrarySyncSchemaTest {
         MIGRATION_37_38.migrate(database.support)
         assertEquals(once, database.schema())
         assertNull(database.roomAccepts())
+    }
+
+    @Test fun theLockComesToADatabaseThatSyncsWithoutIt() {
+        MIGRATION_36_37.migrate(database.support)
+        MIGRATION_37_38.migrate(database.support)
+        // As version 38 had it: signed in, a category synced, an edit on its way.
+        database.sql.execute("DROP TABLE sync_hidden_lock")
+        database.sql.execute("DROP TABLE sync_hidden_lock_outbox")
+        database.sql.execute("INSERT INTO sync_categories VALUES ('cat_1', 'Secret', 0, 1, 3, '9:0:dev_a', 1)")
+        database.sql.execute("INSERT INTO sync_outbox (kind, record, edit, hlc) VALUES ('NOVEL', 'nvl_1', '{}', '9:0:dev_a')")
+        database.sql.execute("INSERT INTO sync_state (id, account, deviceId, cursor, fullResync, generation) VALUES (1, 'owner', 'dev_a', 'c9', 0, 3)")
+        val queued = database.rows("sync_outbox")
+        val categories = database.rows("sync_categories")
+
+        MIGRATION_38_39.migrate(database.support)
+
+        assertEquals(queued, database.rows("sync_outbox"))
+        assertEquals(categories, database.rows("sync_categories"))
+        assertEquals(emptyList<String>(), database.rows("sync_hidden_lock"))
+        assertEquals(emptyList<String>(), database.rows("sync_hidden_lock_outbox"))
+        // A lock another device set is behind the cursor: a full pull brings it.
+        assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        val once = database.schema()
+        MIGRATION_38_39.migrate(database.support)
+        assertEquals(once, database.schema())
+        assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        assertNull(database.roomAccepts())
+    }
+
+    @Test fun aSignedOutDatabaseGainsTheLockAndStaysSignedOut() {
+        MIGRATION_36_37.migrate(database.support)
+        MIGRATION_37_38.migrate(database.support)
+        database.sql.execute("DROP TABLE sync_hidden_lock")
+        database.sql.execute("DROP TABLE sync_hidden_lock_outbox")
+        MIGRATION_38_39.migrate(database.support)
+        assertEquals(emptyList<String>(), database.rows("sync_state"))
+        assertTrue("sync_hidden_lock" in tables(database.schema()))
     }
 
     @Test fun theStoresTablesAreAllThere() {

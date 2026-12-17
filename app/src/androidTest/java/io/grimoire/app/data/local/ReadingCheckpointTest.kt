@@ -14,6 +14,7 @@ import io.grimoire.app.data.local.entity.ChapterContentEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.MIGRATION_36_37
 import io.grimoire.app.data.sync.MIGRATION_37_38
+import io.grimoire.app.data.sync.MIGRATION_38_39
 import io.grimoire.reading.*
 import io.grimoire.reading.anchor.*
 import io.grimoire.reading.storage.*
@@ -43,7 +44,7 @@ class ReadingCheckpointTest {
     @After fun cleanup() { database?.close(); context.deleteDatabase(name) }
     private fun open(migration: Migration = MIGRATION_34_35) {
         database = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingCheckpointDao(db, saved)
     }
     private suspend fun seed(content: Boolean = false) {

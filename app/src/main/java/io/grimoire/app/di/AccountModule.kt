@@ -30,6 +30,9 @@ import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.sync.SyncOnForeground
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.appSyncRunner
+import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.HiddenLockSync
+import io.grimoire.app.domain.auth.RunnerHiddenLockSync
 import io.grimoire.app.util.isMainProcess
 import io.grimoire.reading.sync.HttpCellRemote
 import kotlinx.coroutines.CoroutineScope
@@ -173,6 +176,22 @@ object AccountModule {
                 },
             )
         }
+    }
+
+    /** The hidden-categories PIN goes through the app's one runner. */
+    @Provides
+    @Singleton
+    fun provideHiddenLockSync(runner: SyncRunner): HiddenLockSync = RunnerHiddenLockSync(runner)
+
+    /** After each sync, the PIN on this device and the account's lock are brought in line. */
+    @Provides
+    @IntoSet
+    fun followHiddenLock(
+        @ApplicationContext context: Context,
+        auth: dagger.Lazy<HiddenCategoriesAuthManager>,
+        @SyncScope scope: CoroutineScope,
+    ): AppStartHook = AppStartHook {
+        if (isMainProcess(context)) scope.launch { auth.get().followSync() }
     }
 
     /** What is read in incognito stays on the device: the mirror's triggers hear of the switch. */

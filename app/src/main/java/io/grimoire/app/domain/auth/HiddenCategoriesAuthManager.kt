@@ -1,52 +1,132 @@
 package io.grimoire.app.domain.auth
 
-import io.grimoire.app.data.local.dao.CategoryDao
+import android.util.Log
 import io.grimoire.app.data.preferences.HiddenCategoriesPreferences
+import io.grimoire.reading.sync.HiddenLock
+import io.grimoire.reading.sync.HiddenLockRecord
+import io.grimoire.reading.sync.HiddenPin
+import io.grimoire.reading.sync.HiddenPinHash
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Random
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 
+/**
+ * The hidden-categories PIN, and whether this session is unlocked.
+ *
+ * The PIN is kept as a PBKDF2 hash ([HiddenPin]) and synced with the account: one lock
+ * for every device, the newest one set winning. Whether the session is unlocked, and
+ * whether biometrics unlock it, stay on this device. Removing the PIN keeps hidden
+ * categories hidden.
+ *
+ * Sync is level-triggered: [reconcile] compares the local PIN with what sync knows
+ * (see [HiddenLockSync.view]) after every sync and every local change, so a change lost
+ * to process death is still sent or taken the next time.
+ * - Sync holds another device's lock, newer than the one the local PIN last agreed
+ *   with: it is taken, unless this device's own lock is still on its way. A different
+ *   one locks the session.
+ * - Otherwise a local PIN that differs from sync's is this device's change, and is sent.
+ *   With no lock in sync, a PIN is sent only once a pull of every record has ended
+ *   without one, and no PIN is never sent: a device without a PIN pushes nothing.
+ *
+ * A PIN from before synced PINs (SHA-256) is re-hashed at its next unlock, then sent.
+ */
 @Singleton
-class HiddenCategoriesAuthManager @Inject constructor(
+class HiddenCategoriesAuthManager internal constructor(
     private val preferences: HiddenCategoriesPreferences,
-    private val categoryDao: CategoryDao,
+    private val syncFor: () -> HiddenLockSync,
+    private val work: CoroutineContext,
+    private val random: Random,
+    /** A failure to bring the PIN in line with sync; the next sync or change tries again. */
+    private val report: (Exception) -> Unit,
 ) {
+    @Inject
+    constructor(
+        preferences: HiddenCategoriesPreferences,
+        sync: dagger.Lazy<HiddenLockSync>,
+    ) : this(
+        preferences, { sync.get() }, Dispatchers.Default, SecureRandom(),
+        { Log.w(TAG, "Could not bring the hidden-categories PIN in line with sync", it) },
+    )
+
+    private val sync by lazy(syncFor)
+    private val mutex = Mutex()
 
     private val _isUnlocked = MutableStateFlow(false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
 
-    val hasPin: Flow<Boolean> = preferences.pinHash.changes().map { it.isNotEmpty() }
+    val hasPin: Flow<Boolean> = combine(preferences.pinLock.changes(), preferences.pinHash.changes()) { lock, legacy ->
+        decodeLock(lock) != null || legacy.isNotEmpty()
+    }
     val biometricEnabled: Flow<Boolean> = preferences.biometricEnabled.changes()
 
+    /** Sets a new PIN (4 to 8 ASCII digits) and sends it to the account's other devices. */
     suspend fun setPin(pin: String) {
-        val saltBytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val salt = saltBytes.toBase64()
-        val hash = hash(salt, pin)
-        preferences.pinSalt.set(salt)
-        preferences.pinHash.set(hash)
+        val hash = withContext(work) { HiddenPin.create(pin, random) }
+        mutex.withLock {
+            savePin(hash)
+            reconcileLocked()
+        }
+        sync.requestSync()
     }
 
+    /** Whether [pin] is the PIN. A PIN from before synced PINs is re-hashed when it is. */
     suspend fun verifyPin(pin: String): Boolean {
-        val salt = preferences.pinSalt.changes().first()
-        val expected = preferences.pinHash.changes().first()
-        if (salt.isEmpty() || expected.isEmpty()) return false
-        return constantTimeEquals(hash(salt, pin), expected)
+        val legacy = when (val local = mutex.withLock { local() }) {
+            is Local.Pbkdf2 -> return withContext(work) { HiddenPin.verify(pin, local.hash) }
+            is Local.Legacy -> local
+            Local.None -> return false
+        }
+        if (!withContext(work) { legacy.verify(pin) }) return false
+        // A lock sync brought before this unlock wins over the old PIN.
+        reconcile()
+        val upgrade = HiddenPin.isValidPin(pin)
+        val hash = if (upgrade) withContext(work) { HiddenPin.create(pin, random) } else null
+        val migrated = mutex.withLock {
+            when (val now = local()) {
+                // Still the PIN just checked.
+                legacy -> {
+                    if (hash != null) {
+                        savePin(hash)
+                        reconcileLocked()
+                    }
+                    hash != null
+                }
+                is Local.Pbkdf2 -> return withContext(work) { HiddenPin.verify(pin, now.hash) }
+                else -> return false
+            }
+        }
+        if (migrated) sync.requestSync()
+        return true
     }
 
+    /**
+     * Removes the PIN here and on the account's other devices. Hidden categories stay
+     * hidden: they show again once a new PIN unlocks them.
+     */
     suspend fun clearPin() {
-        preferences.pinHash.set("")
-        preferences.pinSalt.set("")
-        preferences.biometricEnabled.set(false)
-        val hidden = categoryDao.getAll().first().filter { it.isHidden }
-        hidden.forEach { categoryDao.upsert(it.copy(isHidden = false)) }
-        _isUnlocked.value = false
+        mutex.withLock {
+            preferences.pinLock.set("")
+            clearLegacy()
+            preferences.biometricEnabled.set(false)
+            _isUnlocked.value = false
+            reconcileLocked()
+        }
+        sync.requestSync()
     }
 
     suspend fun setBiometricEnabled(enabled: Boolean) {
@@ -61,20 +141,119 @@ class HiddenCategoriesAuthManager @Inject constructor(
         _isUnlocked.value = false
     }
 
-    private fun hash(salt: String, pin: String): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        md.update(salt.toByteArray(Charsets.UTF_8))
-        md.update(pin.toByteArray(Charsets.UTF_8))
-        return md.digest().joinToString("") { "%02x".format(it) }
+    /** Runs [reconcile] now and after every sync, for as long as the caller's scope runs. */
+    suspend fun followSync() {
+        sync.synced.onStart { emit(Unit) }.collect { reconcile() }
     }
 
-    private fun constantTimeEquals(a: String, b: String): Boolean {
-        if (a.length != b.length) return false
-        var result = 0
-        for (i in a.indices) result = result or (a[i].code xor b[i].code)
-        return result == 0
+    /** Brings the local PIN and sync's lock in line; see the class. */
+    suspend fun reconcile() {
+        mutex.withLock { reconcileLocked() }
     }
 
-    private fun ByteArray.toBase64(): String =
-        android.util.Base64.encodeToString(this, android.util.Base64.NO_WRAP)
+    private suspend fun reconcileLocked() {
+        try {
+            val view = sync.view()
+            if (view == null) {
+                // Not syncing: the next account starts from its own lock.
+                if (preferences.syncedLock.changes().first().isNotEmpty()) preferences.syncedLock.set("")
+                return
+            }
+            // Waits for the service's answer, which says whose lock won.
+            if (view.pending != null) return
+            val local = local()
+            val record = view.record
+            val agreed = binding()?.takeIf { it.first == view.account }?.second ?: 0L
+            if (record != null && record.seq > agreed) {
+                preferences.syncedLock.set("${view.account}:${record.seq}")
+                // This device's own lock, answered: the PIN here may have changed since, and is sent below.
+                if (record.hlc.deviceId != view.deviceId) {
+                    if (!local.matches(record)) {
+                        adopt(record)
+                        _isUnlocked.value = false
+                    }
+                    return
+                }
+            }
+            val wanted = when {
+                record == null -> (local as? Local.Pbkdf2)?.takeIf { !view.fullResync }?.let { HiddenLock.enabled(it.hash) }
+                local.matches(record) -> null
+                local is Local.Pbkdf2 -> HiddenLock.enabled(local.hash)
+                local is Local.None -> HiddenLock.DISABLED
+                // An old PIN goes once it is re-hashed, at its next unlock.
+                else -> null
+            }
+            if (wanted != null && sync.queue(wanted)) sync.requestSync()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // The PIN on this device keeps working.
+            report(failure)
+        }
+    }
+
+    private suspend fun adopt(record: HiddenLockRecord) {
+        preferences.pinLock.set(record.pin?.let(::encodeLock).orEmpty())
+        clearLegacy()
+    }
+
+    private suspend fun savePin(hash: HiddenPinHash) {
+        preferences.pinLock.set(encodeLock(hash))
+        clearLegacy()
+    }
+
+    private suspend fun clearLegacy() {
+        preferences.pinHash.set("")
+        preferences.pinSalt.set("")
+    }
+
+    private suspend fun binding(): Pair<String, Long>? {
+        val text = preferences.syncedLock.changes().first()
+        val at = text.lastIndexOf(':').takeIf { it > 0 } ?: return null
+        return text.substring(0, at) to (text.substring(at + 1).toLongOrNull() ?: return null)
+    }
+
+    private suspend fun local(): Local {
+        decodeLock(preferences.pinLock.changes().first())?.let { return Local.Pbkdf2(it) }
+        val hash = preferences.pinHash.changes().first()
+        val salt = preferences.pinSalt.changes().first()
+        return if (hash.isNotEmpty() && salt.isNotEmpty()) Local.Legacy(salt, hash) else Local.None
+    }
+
+    private sealed interface Local {
+        fun matches(record: HiddenLockRecord): Boolean
+
+        data object None : Local {
+            override fun matches(record: HiddenLockRecord) = !record.enabled
+        }
+
+        data class Pbkdf2(val hash: HiddenPinHash) : Local {
+            override fun matches(record: HiddenLockRecord) = record.enabled && record.pin == hash
+        }
+
+        /** Hex SHA-256 of the salt's text and the PIN. */
+        data class Legacy(val salt: String, val hash: String) : Local {
+            override fun matches(record: HiddenLockRecord) = false
+
+            fun verify(pin: String): Boolean {
+                val digest = MessageDigest.getInstance("SHA-256")
+                digest.update(salt.toByteArray(Charsets.UTF_8))
+                digest.update(pin.toByteArray(Charsets.UTF_8))
+                val hex = digest.digest().joinToString("") { "%02x".format(it) }
+                return MessageDigest.isEqual(hex.toByteArray(Charsets.UTF_8), hash.toByteArray(Charsets.UTF_8))
+            }
+        }
+    }
+
+    internal companion object {
+        private const val TAG = "HiddenCategories"
+
+        fun encodeLock(hash: HiddenPinHash): String = "${hash.algorithm}:${hash.iterations}:${hash.salt}:${hash.verifier}"
+
+        /** Null for none, and for anything this version cannot check a PIN against. */
+        fun decodeLock(text: String): HiddenPinHash? {
+            val parts = text.split(':').takeIf { it.size == 4 } ?: return null
+            return HiddenPinHash(parts[0], parts[1].toIntOrNull() ?: return null, parts[2], parts[3]).takeIf { it.isValid }
+        }
+    }
 }

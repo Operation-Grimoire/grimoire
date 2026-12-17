@@ -221,6 +221,67 @@ class SqlSyncStoreTest {
         assertEquals(mapOf(old.ref to labelled, resume.ref to resume), store.records)
     }
 
+    @Test fun theLockAndThePendingLockAreKeptAsWritten() = runBlocking {
+        val pin = HiddenPin.hash("2468", ByteArray(16) { it.toByte() })
+        assertNull(store.lock)
+        assertNull(store.pendingLock)
+        for (record in listOf(HiddenLockRecord(true, pin, 4, stamp), HiddenLockRecord(false, null, 9, stamp.after(device)))) {
+            store.transaction { saveHiddenLock(record) }
+            assertEquals(record, store.lock)
+        }
+        val pendings = listOf(
+            PendingHiddenLock(HiddenLock.enabled(pin), stamp, null),
+            PendingHiddenLock(HiddenLock.DISABLED, stamp.after(device), stamp, "token", Rejection.CLOCK_AHEAD),
+            PendingHiddenLock(HiddenLock.enabled(pin), stamp, Hlc(5, 0, ""), batch = "other"),
+        )
+        for (pending in pendings) {
+            store.transaction { savePendingHiddenLock(pending) }
+            assertEquals(pending, store.pendingLock)
+        }
+        store.transaction { savePendingHiddenLock(null) }
+        assertNull(store.pendingLock)
+    }
+
+    @Test fun storingALockTellsTheMirror() = runBlocking {
+        val seen = ArrayList<HiddenLockRecord>()
+        val mirror = object : SyncMirror {
+            override suspend fun collect(sql: SyncSql, sync: SyncTransaction) {}
+            override suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord) {}
+            override suspend fun removed(sql: SyncSql, sync: SyncTransaction, record: SyncRecord) {}
+            override suspend fun settle(sql: SyncSql) {}
+            override suspend fun hiddenLockStored(sql: SyncSql, sync: SyncTransaction, record: HiddenLockRecord) { seen += record }
+        }
+        val record = HiddenLockRecord(false, null, 3, stamp)
+        SqliteSyncStore(mirror = mirror).transaction { saveHiddenLock(record) }
+        assertEquals(listOf(record), seen)
+    }
+
+    @Test fun aStoreFromBeforeTheLockGainsItsTablesAndPullsEverythingAgain() = runBlocking {
+        val stored = SyncRecord.Category("category1", "Fantasy", 0, true, seq = 2, hlc = stamp)
+        store.transaction {
+            saveState(SyncState("owner", device, cursor = "c1.1.3", fullResync = false))
+            enqueue(category(1), stamp, null)
+            put(stored, 1)
+        }
+        // The tables as the version before the lock made them.
+        store.database.transaction { sql ->
+            sql.execute("DROP TABLE sync_hidden_lock")
+            sql.execute("DROP TABLE sync_hidden_lock_outbox")
+            SyncSchema.upgrade(sql)
+        }
+        // A lock another device set before this one knew of locks is behind the cursor: a full pull brings it.
+        assertEquals(SyncState("owner", device, null, fullResync = true, generation = 2), store.state)
+        assertEquals(1, store.outbox.size)
+        assertEquals(mapOf(stored.ref to stored), store.records)
+        val record = HiddenLockRecord(false, null, 4, stamp)
+        store.transaction { saveHiddenLock(record) }
+        assertEquals(record, store.lock)
+        // Again, it finds nothing to do.
+        store.database.transaction { SyncSchema.upgrade(it) }
+        assertEquals(2L, store.state?.generation)
+        assertEquals(record, store.lock)
+    }
+
     @Test fun clearEmptiesAllSyncTablesAtomicallyWithoutInvokingMirror() = runBlocking {
         var mirrorCalls = 0
         val mirror = object : SyncMirror {
@@ -243,6 +304,15 @@ class SqlSyncStoreTest {
         assertNull(mirrored.state)
         assertTrue(mirrored.outbox.isEmpty())
         assertTrue(mirrored.records.isEmpty())
+
+        mirrored.transaction {
+            saveState(SyncState("owner", device))
+            saveHiddenLock(HiddenLockRecord(false, null, 1, stamp))
+            savePendingHiddenLock(PendingHiddenLock(HiddenLock.DISABLED, stamp, null))
+        }
+        mirrored.clear()
+        assertNull(mirrored.lock)
+        assertNull(mirrored.pendingLock)
     }
 
     @Test fun largeLibrarySeedsAcrossBoundedTransactions() = runBlocking {

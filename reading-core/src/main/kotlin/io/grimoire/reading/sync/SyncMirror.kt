@@ -37,4 +37,12 @@ interface SyncMirror {
      * itself word that a row is to be compared with sync in the next [collect].
      */
     suspend fun settle(sql: SyncSql)
+
+    /**
+     * The account's hidden-categories lock was stored: a newer one pulled, or the
+     * service's answer to this device's own. Unless [SyncTransaction.pendingHiddenLock]
+     * still holds a lock of this device, the app takes [record] as its own. By default
+     * nothing: an app may instead read [hiddenLockView] after each sync.
+     */
+    suspend fun hiddenLockStored(sql: SyncSql, sync: SyncTransaction, record: HiddenLockRecord) {}
 }

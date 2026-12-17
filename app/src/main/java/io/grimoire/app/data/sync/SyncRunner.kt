@@ -1,5 +1,7 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.reading.sync.HiddenLock
+import io.grimoire.reading.sync.HiddenLockView
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncAccountException
@@ -14,6 +16,8 @@ import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSessionProvider
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.cursorSeq as seqOf
+import io.grimoire.reading.sync.hiddenLockView
+import io.grimoire.reading.sync.queueHiddenLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -390,6 +394,21 @@ class SyncRunner(
      */
     fun nudge() {
         session?.wake?.trySend(Unit)
+    }
+
+    /**
+     * What sync knows of the account's hidden-categories lock, or null when this device
+     * does not sync (never set up, or it [left][leave]). Read whether sync runs or not.
+     */
+    suspend fun hiddenLockView(): HiddenLockView? = SqlSyncStore(database).transaction { hiddenLockView() }
+
+    /**
+     * Makes [lock] this device's pending lock, sent with the next sync. False, and nothing
+     * kept, when this device does not sync. Throws [IllegalArgumentException] for a lock the
+     * service would refuse. It does not ask for a sync: see [syncNow].
+     */
+    suspend fun queueHiddenLock(lock: HiddenLock): Boolean = SqlSyncStore(database).transaction {
+        queueHiddenLock(lock, clock, session?.engine?.monotonicAnchor ?: anchors.load()) != null
     }
 
     /** The sequence the saved sync cursor stands at ([io.grimoire.reading.sync.cursorSeq]), or null. */

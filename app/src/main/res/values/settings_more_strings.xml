@@ -103,9 +103,9 @@
     <string name="hidden_show_in_all_summary">When unlocked, also list hidden novels under the All tab</string>
     <string name="hidden_categories_section">Categories</string>
     <string name="hidden_default_category">Default — cannot be hidden</string>
-    <string name="hidden_remove_pin_action">Remove PIN and unhide all</string>
+    <string name="hidden_remove_pin_action">Remove PIN</string>
     <string name="hidden_remove_pin_title">Remove PIN?</string>
-    <string name="hidden_remove_pin_message">All hidden categories will become visible to anyone using the app.</string>
+    <string name="hidden_remove_pin_message">Hidden categories stay hidden until you set a new PIN. If you sync, the PIN is removed from your other devices too.</string>
     <string name="hidden_pin_label">PIN (4–8 digits)</string>
     <string name="hidden_confirm_pin">Confirm PIN</string>
     <string name="hidden_pin_mismatch">PINs don’t match</string>

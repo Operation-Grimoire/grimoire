@@ -103,9 +103,9 @@
     <string name="hidden_show_in_all_summary">解锁后，也在“全部”标签中列出隐藏小说</string>
     <string name="hidden_categories_section">分类</string>
     <string name="hidden_default_category">默认分类 — 无法隐藏</string>
-    <string name="hidden_remove_pin_action">移除 PIN 并取消隐藏全部分类</string>
+    <string name="hidden_remove_pin_action">移除 PIN</string>
     <string name="hidden_remove_pin_title">移除 PIN？</string>
-    <string name="hidden_remove_pin_message">所有隐藏分类都将对使用此应用的任何人可见。</string>
+    <string name="hidden_remove_pin_message">在你设置新 PIN 之前，隐藏分类会保持隐藏。如果你开启了同步，其他设备上的 PIN 也会被移除。</string>
     <string name="hidden_pin_label">PIN（4–8 位数字）</string>
     <string name="hidden_confirm_pin">确认 PIN</string>
     <string name="hidden_pin_mismatch">两次输入的 PIN 不一致</string>
