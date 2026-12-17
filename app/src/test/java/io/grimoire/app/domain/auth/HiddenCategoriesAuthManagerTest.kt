@@ -99,6 +99,9 @@ class HiddenCategoriesAuthManagerTest {
     private class MemoryPreferences : PreferenceStore {
         private val values = HashMap<String, MutableStateFlow<Any?>>()
 
+        /** The next write to this key fails, as a write that never reached the disk. */
+        var failNextSet: String? = null
+
         private fun <T> pref(key: String, default: T): Preference<T> = object : Preference<T> {
             private val flow = values.getOrPut(key) { MutableStateFlow(default) }
             override fun key() = key
@@ -106,7 +109,13 @@ class HiddenCategoriesAuthManagerTest {
 
             @Suppress("UNCHECKED_CAST")
             override fun changes(): Flow<T> = flow as Flow<T>
-            override suspend fun set(value: T) { flow.value = value }
+            override suspend fun set(value: T) {
+                if (failNextSet == key) {
+                    failNextSet = null
+                    throw java.io.IOException("write failed")
+                }
+                flow.value = value
+            }
         }
 
         override fun getBoolean(key: String, defaultValue: Boolean, readErrorValue: Boolean) = pref(key, defaultValue)
@@ -119,7 +128,8 @@ class HiddenCategoriesAuthManagerTest {
     private var now = 1_800_000_000_000L
     private val service = LockService { now }
     private val install = LibraryInstall(service, Random(1), Random(2))
-    private val preferences = HiddenCategoriesPreferences(MemoryPreferences())
+    private val store = MemoryPreferences()
+    private val preferences = HiddenCategoriesPreferences(store)
     private val failures = ArrayList<Exception>()
     private val remoteHash = HiddenPin.hash("1357", ByteArray(16) { 7 })
 
@@ -499,6 +509,54 @@ class HiddenCategoriesAuthManagerTest {
         assertEquals(HiddenLock.enabled(second), service.lockPushes.last().lock)
         assertEquals(second, service.lock?.pin)
         assertTrue(HiddenPin.verify("1357", second))
+    }
+
+    @Test fun aLockNotTakenIsTakenAgainAndTheOldPinIsNeverSentOverIt() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        auth.reconcile()
+        val bound = preferences.syncedLock.changes().first()
+        val pushes = service.lockPushes.size
+
+        now += 1_000
+        val remote = service.set(HiddenLock.enabled(remoteHash), now)
+        runner.syncNow()
+        runCurrent()
+        // Taking the account's lock fails, as a process that died before its write landed.
+        store.failNextSet = preferences.pinLock.key()
+        auth.reconcile()
+        assertEquals(1, failures.size)
+        assertEquals(bound, preferences.syncedLock.changes().first())
+        assertTrue(HiddenPin.verify("2468", localHash()!!))
+
+        // The next look takes it, and nothing of the old PIN goes.
+        auth.reconcile()
+        runCurrent()
+        auth.reconcile()
+        assertEquals(remoteHash, localHash())
+        assertEquals(pushes, service.lockPushes.size)
+        assertEquals(remote, service.lock)
+        assertEquals("owner:${remote.seq}", preferences.syncedLock.changes().first())
+    }
+
+    @Test fun aRefusedLockGoesWhenThePinIsRemovedAndNothingIsSent() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        service.refuseLocks = true
+        auth.setPin("2468")
+        runCurrent()
+        assertTrue(runner.hiddenLockView()?.pending?.rejection != null)
+
+        auth.clearPin()
+        runCurrent()
+        // The account never had a lock: there is nothing to remove, and the refused one is gone.
+        assertNull(runner.hiddenLockView()?.pending)
+        assertEquals(1, service.lockPushes.size)
+        assertNull(service.lock)
     }
 
     @Test fun anInvalidPinIsNeverSet() = runTest {

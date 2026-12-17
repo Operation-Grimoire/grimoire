@@ -176,13 +176,19 @@ class HiddenCategoriesAuthManager internal constructor(
             val record = view.record
             val agreed = binding()?.takeIf { it.first == view.account }?.second ?: 0L
             if (record != null && record.seq > agreed) {
-                preferences.syncedLock.set("${view.account}:${record.seq}")
+                val binding = "${view.account}:${record.seq}"
                 // This device's own lock, answered: the PIN here may have changed since, and is sent below.
-                if (record.hlc.deviceId != view.deviceId) {
+                if (record.hlc.deviceId == view.deviceId) {
+                    preferences.syncedLock.set(binding)
+                } else {
+                    // The PIN is taken before the binding says it agrees: should taking it fail or
+                    // the process die between, the next reconcile takes it again rather than
+                    // sending the old PIN here over the account's newer lock.
                     if (!local.matches(record)) {
                         adopt(record)
                         _isUnlocked.value = false
                     }
+                    preferences.syncedLock.set(binding)
                     // What this device set and the service refused is older than what it now holds.
                     if (setAside != null) sync.discardSetAside()
                     return
