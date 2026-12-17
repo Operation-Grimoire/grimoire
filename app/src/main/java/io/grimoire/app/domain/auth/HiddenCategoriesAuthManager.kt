@@ -101,22 +101,22 @@ class HiddenCategoriesAuthManager internal constructor(
         reconcile()
         val upgrade = HiddenPin.isValidPin(pin)
         val hash = if (upgrade) withContext(work) { HiddenPin.create(pin, random) } else null
-        val migrated = mutex.withLock {
-            when (val now = local()) {
-                // Still the PIN just checked.
-                legacy -> {
-                    if (hash != null) {
-                        savePin(hash)
-                        reconcileLocked()
-                    }
-                    hash != null
-                }
-                is Local.Pbkdf2 -> return withContext(work) { HiddenPin.verify(pin, now.hash) }
-                else -> return false
+        val (migrated, after) = mutex.withLock {
+            // Still the PIN just checked: it is re-hashed, unless it cannot be a synced PIN.
+            val migrated = hash != null && local() == legacy
+            if (migrated) {
+                savePin(checkNotNull(hash))
+                reconcileLocked()
             }
+            // Another device's lock may have come meanwhile: the PIN is checked against what is here now.
+            migrated to local()
         }
         if (migrated) sync.requestSync()
-        return true
+        return when (after) {
+            is Local.Pbkdf2 -> withContext(work) { HiddenPin.verify(pin, after.hash) }
+            is Local.Legacy -> withContext(work) { after.verify(pin) }
+            Local.None -> false
+        }
     }
 
     /**
@@ -166,11 +166,15 @@ class HiddenCategoriesAuthManager internal constructor(
      * Then [write] saves it here. Should the process die or [write] fail in between, the
      * pending lock is the newer choice and [reconcileLocked] writes it here.
      *
+     * Should queueing fail, [HiddenCategoriesPreferences.pinUnsent] keeps the change the
+     * newest until a reconcile queues it.
+     *
      * Not queued when there is nothing to tell: sync is off, the account has no lock and
      * none is on its way (a removal), or the first pull has not ended (a PIN, which then
      * waits for that pull as at sign-in).
      */
     private suspend fun changeLocked(lock: HiddenLock, write: suspend () -> Unit) {
+        var failed = false
         val queued = try {
             val view = sync.view()
             val active = view?.pending?.takeIf { it.rejection == null }
@@ -187,10 +191,14 @@ class HiddenCategoriesAuthManager internal constructor(
             throw cancelled
         } catch (failure: Exception) {
             report(failure)
+            failed = true
             false
         }
         write()
-        // Binds the account's lock when it is this one, and drops a refused lock it replaces.
+        // Saved after the PIN: the next reconcile queues it before it takes anything sync holds.
+        if (failed) preferences.pinUnsent.set(true)
+        // Binds the account's lock when it is this one, drops a refused lock it replaces, and
+        // queues the change again when it could not be queued.
         if (!queued) reconcileLocked()
     }
 
@@ -200,6 +208,14 @@ class HiddenCategoriesAuthManager internal constructor(
             if (view == null) {
                 // Not syncing: the next account starts from its own lock.
                 if (preferences.syncedLock.changes().first().isNotEmpty()) preferences.syncedLock.set("")
+                if (preferences.pinUnsent.changes().first()) preferences.pinUnsent.set(false)
+                return
+            }
+            if (preferences.pinUnsent.changes().first()) {
+                // A change here that could not be queued: newer than anything sync holds.
+                val unsent = local().lock
+                if (unsent != null && sync.queue(unsent)) sync.requestSync()
+                preferences.pinUnsent.set(false)
                 return
             }
             val local = local()
@@ -220,7 +236,13 @@ class HiddenCategoriesAuthManager internal constructor(
                 val binding = "${view.account}:${record.seq}"
                 // This device's own lock, answered: the PIN here may have changed since, and is sent below.
                 if (record.hlc.deviceId == view.deviceId) {
+                    // This device's own lock, sent before its save here landed: it is the newer
+                    // choice, and is written here before the binding says the PIN agrees. Every
+                    // change here is queued before it is saved, so a PIN that differs is the older.
+                    if (!local.matches(record)) adopt(record)
                     preferences.syncedLock.set(binding)
+                    if (setAside != null && setAside.lock != record.lock) sync.discardSetAside()
+                    return
                 } else {
                     // The PIN is taken before the binding says it agrees: should taking it fail or
                     // the process die between, the next reconcile takes it again rather than

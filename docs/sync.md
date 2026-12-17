@@ -161,7 +161,9 @@ reconciles it with `hiddenLockView` after every sync and every change here:
   session.
 - A PIN set or removed here is queued at once, before it is saved here, stamped above
   any lock sync holds: a lock another device set earlier cannot replace it. Should the
-  save here not land, the pending lock is written here.
+  save here not land, the pending lock (or this device's own lock, once answered) is
+  written here. Should queueing fail, the change is marked unsent and queued by the next
+  reconcile before anything sync holds is taken.
 - Otherwise a PIN here that differs from sync's is this device's change and is queued,
   with a sync at once. With no lock in sync, a PIN is sent only after the first full pull
   ends without one: a first sign-in takes the account's lock over the device's. A device
@@ -197,9 +199,9 @@ columns to `sync_chapter_states`, and keeps every row and queued edit. The engin
 over the resumes, labels and lock it pulled before, so the store then pulls every record
 again (a full pull, as after an expired cursor). It may run again.
 
-On a complete account reset, `SyncStore.clear()` deletes all six `SyncSchema`
+On a complete account reset, `SyncStore.clear()` deletes all eight `SyncSchema`
 tables (`sync_state`, `sync_outbox`, `sync_novels`, `sync_categories`,
-`sync_chapter_states`, `sync_resumes`) atomically in one transaction without invoking `SyncMirror`
+`sync_chapter_states`, `sync_resumes`, `sync_hidden_lock`, `sync_hidden_lock_outbox`) atomically in one transaction without invoking `SyncMirror`
 hooks. For initial seeding of large libraries, `SyncStore.queueChunked` /
 `SyncStore.seedInChunks` and `SqlSyncStore.seedInChunks` split seeding across bounded
 transactions (default 200 edits per chunk) so SQLite write locks stay short.

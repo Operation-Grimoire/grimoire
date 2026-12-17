@@ -141,6 +141,31 @@ class HiddenCategoriesAuthManagerTest {
 
     private fun connection(account: String = "owner") = SyncConnection(SyncSession(account, "http://127.0.0.1:1") { "token" })
 
+    /** The runner's sync, with failures and a look before each read when a test asks. */
+    private class FlakySync(private val inner: HiddenLockSync) : HiddenLockSync by inner {
+        var failQueues = 0
+        var views = 0
+        var beforeView: suspend (Int) -> Unit = {}
+
+        override suspend fun view(): io.grimoire.reading.sync.HiddenLockView? {
+            beforeView(++views)
+            return inner.view()
+        }
+
+        override suspend fun queue(lock: HiddenLock): Boolean {
+            if (failQueues > 0) {
+                failQueues--
+                throw java.io.IOException("queue failed")
+            }
+            return inner.queue(lock)
+        }
+    }
+
+    private fun flaky(runner: SyncRunner) = FlakySync(RunnerHiddenLockSync(runner))
+
+    private fun manager(sync: FlakySync) =
+        HiddenCategoriesAuthManager(preferences, { sync }, EmptyCoroutineContext, Random(4)) { failures += it }
+
     private fun manager(runner: SyncRunner) =
         HiddenCategoriesAuthManager(preferences, { RunnerHiddenLockSync(runner) }, EmptyCoroutineContext, Random(4)) { failures += it }
 
@@ -665,6 +690,92 @@ class HiddenCategoriesAuthManagerTest {
         auth.setPin("2468")
         assertNull(runner.hiddenLockView()?.pending)
         assertTrue(auth.hasPin.first())
+    }
+
+    @Test fun aPinWhoseSaveFailedButWasSentIsTakenFromTheAnswer() = runTest {
+        val runner = runner()
+        val auth = manager(runner)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        runCurrent()
+        auth.reconcile()
+        val pushes = service.lockPushes.size
+        auth.unlock()
+
+        store.failNextSet = preferences.pinLock.key()
+        assertTrue(runCatching { auth.setPin("1357") }.isFailure)
+        // The sync it asked for sends the new lock and stores the answer before anyone looks.
+        runCurrent()
+        assertNull(runner.hiddenLockView()?.pending)
+        val sent = service.lock!!.pin!!
+        assertTrue(HiddenPin.verify("1357", sent))
+        assertTrue(HiddenPin.verify("2468", localHash()!!))
+
+        auth.reconcile()
+        runCurrent()
+        assertEquals(sent, localHash())
+        assertTrue(auth.isUnlocked.value)
+        assertEquals(pushes + 1, service.lockPushes.size)
+        assertEquals(sent, service.lock?.pin)
+    }
+
+    @Test fun aPinWhoseQueueFailedIsSavedAndSentNext() = runTest {
+        val runner = runner()
+        val sync = flaky(runner)
+        val auth = manager(sync)
+        signIn(runner, auth)
+        sync.failQueues = 1
+        auth.setPin("1357")
+        assertEquals(1, failures.size)
+        val mine = localHash()!!
+        assertTrue(HiddenPin.verify("1357", mine))
+
+        auth.reconcile()
+        runCurrent()
+        assertEquals(mine, service.lock?.pin)
+        assertFalse(preferences.pinUnsent.changes().first())
+    }
+
+    @Test fun aChangeThatCouldNotBeQueuedIsNotUndoneByThisDevicesEarlierLock() = runTest {
+        val runner = runner()
+        val sync = flaky(runner)
+        val auth = manager(sync)
+        signIn(runner, auth)
+        auth.setPin("2468")
+        // Sent and answered, and not yet looked at here.
+        runCurrent()
+        val first = service.lock!!
+        sync.failQueues = 2
+        auth.setPin("1357")
+        val mine = localHash()!!
+        assertEquals(2, failures.size)
+        assertTrue(preferences.pinUnsent.changes().first())
+
+        auth.reconcile()
+        runCurrent()
+        auth.reconcile()
+        assertEquals(mine, localHash())
+        assertEquals(mine, service.lock?.pin)
+        assertTrue(service.lock!!.seq > first.seq)
+        assertFalse(preferences.pinUnsent.changes().first())
+    }
+
+    @Test fun anOldPinUnlockedAsAnotherDevicesLockArrivesIsCheckedAgainstThatLock() = runTest {
+        legacy("4321")
+        val runner = runner()
+        val sync = flaky(runner)
+        val auth = manager(sync)
+        signIn(runner, auth)
+        val start = sync.views
+        // The lock lands between the check of the old PIN and its re-hash being saved.
+        sync.beforeView = { n ->
+            if (n == start + 2) install.sync { saveHiddenLock(HiddenLockRecord(true, remoteHash, 99, Hlc(now, 0, "dev_other"))) }
+        }
+        auth.unlock()
+        assertFalse(auth.verifyPin("4321"))
+        assertEquals(remoteHash, localHash())
+        assertFalse(auth.isUnlocked.value)
+        assertTrue(auth.verifyPin("1357"))
     }
 
     @Test fun anInvalidPinIsNeverSet() = runTest {

@@ -21,6 +21,12 @@ class HiddenCategoriesPreferences @Inject constructor(store: PreferenceStore) {
      */
     val syncedLock = store.getString("hidden_pin_synced", "")
 
+    /**
+     * A PIN set or removed here could not be queued for sync. Until it is, the PIN here is
+     * the newest choice, over anything sync holds. Never synced.
+     */
+    val pinUnsent = store.getBoolean("hidden_pin_unsent", false)
+
     /** Stays on this device. */
     val biometricEnabled = store.getBoolean("hidden_biometric_enabled", false)
 }
