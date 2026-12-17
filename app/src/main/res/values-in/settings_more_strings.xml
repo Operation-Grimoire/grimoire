@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">Saat tidak terkunci, tampilkan juga novel tersembunyi di tab Semua</string>
     <string name="hidden_categories_section">Kategori</string>
     <string name="hidden_default_category">Default — tidak dapat disembunyikan</string>
-    <string name="hidden_remove_pin_action">Hapus PIN dan tampilkan semua</string>
+    <string name="hidden_remove_pin_action">Hapus PIN</string>
     <string name="hidden_remove_pin_title">Hapus PIN?</string>
-    <string name="hidden_remove_pin_message">Semua kategori tersembunyi akan terlihat oleh siapa pun yang menggunakan aplikasi.</string>
+    <string name="hidden_remove_pin_message">Kategori tersembunyi tetap tersembunyi sampai Anda menetapkan PIN baru. Jika Anda menyinkronkan, PIN juga dihapus dari perangkat Anda yang lain.</string>
     <string name="hidden_pin_label">PIN (4–8 digit)</string>
     <string name="hidden_confirm_pin">Konfirmasi PIN</string>
     <string name="hidden_pin_mismatch">PIN tidak cocok</string>

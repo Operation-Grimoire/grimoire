@@ -8,13 +8,17 @@ package io.grimoire.reading.sync
  * rely on for them.
  */
 class FakeSyncService(private val clock: () -> Long) {
-    data class Push(val token: String, val edits: List<StampedEdit>)
+    data class Push(val token: String, val edits: List<StampedEdit>, val lock: StampedHiddenLock? = null)
 
     private val records = HashMap<RecordRef, SyncRecord>()
     private val addedFrom = HashMap<RecordRef, Long>()
     private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
     private val devices = HashSet<String>()
-    private val receipts = HashMap<String, Pair<List<StampedEdit>, PushResponse>>()
+    private val receipts = HashMap<String, Pair<Push, PushResponse>>()
+
+    /** The account's hidden-categories lock. */
+    var lock: HiddenLockRecord? = null
+        private set
     private var seq = 0L
     private var pruneFloor = 0L
 
@@ -55,6 +59,13 @@ class FakeSyncService(private val clock: () -> Long) {
 
     fun forgetDevices() = devices.clear()
 
+    /** Another device set the lock. */
+    fun setLock(value: HiddenLock, hlc: Hlc): HiddenLockRecord =
+        HiddenLockRecord(value.enabled, value.pin, ++seq, hlc).also { lock = it }
+
+    /** The service answers locks with nothing: as one that does not know them. */
+    var ignoreLocks = false
+
     /** Removes every tombstone, as the service does once they are old. */
     fun prune() {
         val gone = records.values.filterIsInstance<SyncRecord.Deleted>()
@@ -73,21 +84,35 @@ class FakeSyncService(private val clock: () -> Long) {
             devices += deviceId
         }
 
-        override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+        override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse =
+            push(deviceId, clientToken, edits, null)
+
+        override suspend fun push(
+            deviceId: String,
+            clientToken: String,
+            edits: List<StampedEdit>,
+            hiddenLock: StampedHiddenLock?,
+        ): PushResponse {
             beforePush?.invoke()
-            pushes += Push(clientToken, edits)
+            val sent = Push(clientToken, edits, hiddenLock)
+            pushes += sent
             failPushes.removeFirstOrNull()?.let { throw SyncRemoteException(it) }
             if (pushes.size == failPush) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
             if (deviceId !in devices) throw SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
             val receipt = receipts[clientToken]
-            if (receipt != null && receipt.first != edits) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
+            if (receipt != null && receipt.first != sent) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
+            // A malformed lock costs the whole push, as on the service.
+            if (receipt == null && hiddenLock != null && !hiddenLock.lock.isValid) throw SyncRemoteException(RemoteFailure.INVALID)
             // A push answered before is answered the same way again, whatever has changed since.
             if (receipt == null && edits.any { unreadable(it.edit) }) {
                 throw SyncRemoteException(RemoteFailure.INVALID, unreadable = named(edits))
             }
             val now = clock()
             val response = receipt?.second
-                ?: PushResponse(edits.map { apply(it, now) }, now).also { receipts[clientToken] = edits to it }
+                ?: PushResponse(
+                    edits.map { apply(it, now) }, now,
+                    hiddenLock?.takeUnless { ignoreLocks }?.let { applyLock(it, now) },
+                ).also { receipts[clientToken] = sent to it }
             if (loseNextPushAnswer) {
                 loseNextPushAnswer = false
                 throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
@@ -105,7 +130,24 @@ class FakeSyncService(private val clock: () -> Long) {
             val changes = waiting.take(minOf(limit, pageSize))
             val next = if (changes.size < waiting.size) changes.last().seq else head
             val unfinished = fullFrom?.takeIf { next != head }
-            return PullResponse(changes, "c1.1.$next" + (unfinished?.let { ".$it" } ?: ""), next == head, clock())
+            // The lock comes with the page whose range holds its place in the sequence.
+            val held = lock?.takeIf { !ignoreLocks && it.seq in (from + 1)..next }
+            return PullResponse(changes, "c1.1.$next" + (unfinished?.let { ".$it" } ?: ""), next == head, clock(), held)
+        }
+    }
+
+    /** Answers each lock pushed in place of the service's rule, when it returns one. */
+    var lockAnswer: (StampedHiddenLock) -> HiddenLockResult? = { null }
+
+    private fun applyLock(sent: StampedHiddenLock, now: Long): HiddenLockResult {
+        lockAnswer(sent)?.let { return it }
+        if (sent.hlc.wallMillis > now + Hlc.MAX_AHEAD_MILLIS) return HiddenLockResult.Rejected(Rejection.CLOCK_AHEAD, now)
+        val current = lock
+        return when {
+            current == null || sent.hlc > current.hlc ->
+                HiddenLockResult.Accepted(EditResult.Outcome.APPLIED, setLock(sent.lock, sent.hlc))
+            current.hlc == sent.hlc -> HiddenLockResult.Accepted(EditResult.Outcome.ALREADY_APPLIED, current)
+            else -> HiddenLockResult.Accepted(EditResult.Outcome.SUPERSEDED, current)
         }
     }
 

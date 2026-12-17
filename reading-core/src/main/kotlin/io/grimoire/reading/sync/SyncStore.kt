@@ -140,6 +140,22 @@ interface SyncTransaction {
      * queued.
      */
     suspend fun removeOlderThan(generation: Long)
+
+    /**
+     * The account's hidden-categories lock as the service last returned it, or null. A
+     * store that keeps no lock (one written before locks were synced) returns null and
+     * ignores the writes below, so the engine never sends a lock from it.
+     */
+    suspend fun hiddenLock(): HiddenLockRecord? = null
+
+    /** Stores the lock as the service returned it, over whatever is there. */
+    suspend fun saveHiddenLock(record: HiddenLockRecord) {}
+
+    /** The lock this device set that the service has not answered, or null. */
+    suspend fun pendingHiddenLock(): PendingHiddenLock? = null
+
+    /** Replaces the pending lock; null removes it. */
+    suspend fun savePendingHiddenLock(pending: PendingHiddenLock?) {}
 }
 
 /**

@@ -18,6 +18,9 @@ data class SyncReport(
 
     /** A pull of every record finished. */
     val fullResync: Boolean = false,
+
+    /** The account's hidden-categories lock, when this sync stored a new one. */
+    val hiddenLock: HiddenLockRecord? = null,
 )
 
 /** The sync state on this device belongs to another account. */
@@ -111,13 +114,15 @@ class SyncEngine(
         val deviceId = store.transaction { open() }.deviceId
         var report = SyncReport()
         for (round in 1..MAX_ROUNDS) {
+            report = pushLock(deviceId, report)
             val pushed = push(deviceId, report)
             report = pull(deviceId, pushed.report)
             // The service could not read what was sent. That is an answer, so the
             // pull above was safe to run; the sync still fails.
             pushed.refused?.let { throw it }
-            // An edit queued meanwhile goes in the next round.
-            if (store.transaction { sendable(1) }.isEmpty()) break
+            // An edit or a lock set meanwhile goes in the next round. A lock already sent
+            // waits for the next sync: the service answered it with nothing.
+            if (store.transaction { sendable(1).isEmpty() && pendingHiddenLock()?.takeIf { it.rejection == null && it.batch == null } == null }) break
         }
         report
     }
@@ -130,6 +135,10 @@ class SyncEngine(
     suspend fun retryRejected(): Int = store.transaction {
         owned(state() ?: return@transaction 0)
         var count = 0
+        pendingHiddenLock()?.takeIf { it.rejection != null }?.let {
+            savePendingHiddenLock(it.copy(rejection = null))
+            count++
+        }
         scan { entry ->
             if (entry.rejection != null) {
                 replace(entry.copy(rejection = null))
@@ -462,6 +471,128 @@ class SyncEngine(
         return state.copy(lastQueued = last ?: state.lastQueued)
     }
 
+    /**
+     * Sends the device's pending hidden-categories lock, if any, in a push of its own:
+     * no edit, so a lock never shares the fate of an edit's push, nor an edit a lock's.
+     * Its token is saved before it goes, as for edits. The answer is stored, and the
+     * lock leaves the queue unless the device set another meanwhile. A lock the service
+     * finds too far ahead is re-stamped and sent again, up to [MAX_RESTAMPS] times; any
+     * other refusal sets it aside.
+     */
+    private suspend fun pushLock(deviceId: String, start: SyncReport): SyncReport {
+        var report = start
+        var restamps = 0
+        var retokened = false
+        while (true) {
+            val pending = store.transaction {
+                val current = pendingHiddenLock()?.takeIf { it.rejection == null } ?: return@transaction null
+                if (current.batch != null) return@transaction current
+                current.copy(batch = SyncIds.random(random)).also { savePendingHiddenLock(it) }
+            } ?: return report
+            val token = checkNotNull(pending.batch)
+            val response = try {
+                call(deviceId) { remote.push(deviceId, token, emptyList(), StampedHiddenLock(pending.lock, pending.hlc)) }
+            } catch (_: UnsupportedOperationException) {
+                // A remote that sends no lock keeps it queued for one that does.
+                return report
+            } catch (failure: SyncRemoteException) {
+                when {
+                    failure.failure == RemoteFailure.TOKEN_MISMATCH && !retokened -> {
+                        retokened = true
+                        store.transaction { if (pendingHiddenLock()?.batch == token) savePendingHiddenLock(pending.copy(batch = null)) }
+                        continue
+                    }
+                    // The push held nothing but the lock: the fault is in it.
+                    failure.failure == RemoteFailure.INVALID -> {
+                        store.transaction { setLockAside(token, Rejection.INVALID) }
+                        return report.copy(pushed = report.pushed + 1, rejected = report.rejected + 1)
+                    }
+                    else -> throw failure
+                }
+            }
+            val result = response.hiddenLock
+                // Answered without a word on the lock: kept, with its token, for a service that says.
+                ?: return report
+            val settled = store.transaction { settleLock(pending, token, response, result, park = restamps >= MAX_RESTAMPS) }
+            anchor = settled.anchor
+            report = report.copy(
+                pushed = report.pushed + if (settled.restamped) 0 else 1,
+                rejected = report.rejected + if (settled.parked) 1 else 0,
+                hiddenLock = settled.stored ?: report.hiddenLock,
+            )
+            if (!settled.restamped) return report
+            restamps++
+        }
+    }
+
+    private class LockSettled(
+        val stored: HiddenLockRecord?,
+        val restamped: Boolean,
+        val parked: Boolean,
+        val anchor: MonotonicAnchor?,
+    )
+
+    private suspend fun SyncTransaction.settleLock(
+        sent: PendingHiddenLock,
+        token: String,
+        response: PushResponse,
+        result: HiddenLockResult,
+        park: Boolean,
+    ): LockSettled {
+        val current = checkNotNull(state())
+        var next = current.copy(serverTime = response.serverTime, wallAtServerTime = clock.wallMillis())
+        var stored: HiddenLockRecord? = null
+        var restamped = false
+        var parked = false
+        // Null when the device set another lock meanwhile: that one still goes.
+        val still = pendingHiddenLock()?.takeIf { it.batch == token }
+        when (result) {
+            is HiddenLockResult.Accepted -> {
+                next = next.copy(
+                    floor = Hlc.newest(next.floor, result.record.hlc),
+                    accepted = Hlc.newest(next.accepted, sent.hlc),
+                )
+                if (still != null) savePendingHiddenLock(null)
+                stored = keepLock(result.record)
+            }
+            is HiddenLockResult.Rejected ->
+                if (result.reason == Rejection.CLOCK_AHEAD && !park) {
+                    if (still != null) {
+                        val serverTime = result.serverTime ?: response.serverTime
+                        // As an edit's re-stamp: never later than the device can prove.
+                        val stamp = (Hlc.newest(next.accepted, still.notBefore) ?: Hlc(serverTime, 0, "")).after(next.deviceId)
+                        savePendingHiddenLock(still.copy(hlc = stamp, batch = null))
+                    }
+                    restamped = true
+                } else {
+                    setLockAside(token, result.reason)
+                    parked = true
+                }
+        }
+        saveState(next)
+        val monoAt = clock.monotonicMillis()
+        return LockSettled(
+            stored, restamped, parked,
+            monoAt?.let { MonotonicAnchor(response.serverTime, next.wallAtServerTime!!, it, clock.generation()) },
+        )
+    }
+
+    private suspend fun SyncTransaction.setLockAside(token: String, reason: Rejection) {
+        val pending = pendingHiddenLock()?.takeIf { it.batch == token } ?: return
+        savePendingHiddenLock(pending.copy(batch = null, rejection = reason))
+    }
+
+    /**
+     * Stores [record] unless the one stored is newer: by stamp, then by place in the
+     * sequence. Returns it when stored.
+     */
+    private suspend fun SyncTransaction.keepLock(record: HiddenLockRecord): HiddenLockRecord? {
+        val stored = hiddenLock()
+        if (stored != null && (stored.hlc > record.hlc || (stored.hlc == record.hlc && stored.seq >= record.seq))) return null
+        saveHiddenLock(record)
+        return record
+    }
+
     private suspend fun pull(deviceId: String, start: SyncReport): SyncReport {
         var report = start
         var restarted = false
@@ -483,12 +614,16 @@ class SyncEngine(
             }
             val taken = store.transaction { take(page) }
             anchor = taken.anchor
-            report = report.copy(pulled = report.pulled + page.changes.size, fullResync = report.fullResync || taken.finished)
+            report = report.copy(
+                pulled = report.pulled + page.changes.size,
+                fullResync = report.fullResync || taken.finished,
+                hiddenLock = taken.lock ?: report.hiddenLock,
+            )
             if (page.upToDate) return report
         }
     }
 
-    private class Taken(val finished: Boolean, val anchor: MonotonicAnchor?)
+    private class Taken(val finished: Boolean, val anchor: MonotonicAnchor?, val lock: HiddenLockRecord? = null)
 
     /** Stores one page and its cursor together. */
     private suspend fun SyncTransaction.take(page: PullResponse): Taken {
@@ -497,6 +632,11 @@ class SyncEngine(
         for (record in page.changes) {
             floor = Hlc.newest(floor, record.hlc)
             keep(record, current.generation)
+        }
+        // On any page of a pull; taken when newer than the one stored.
+        val lock = page.hiddenLock?.let {
+            floor = Hlc.newest(floor, it.hlc)
+            keepLock(it)
         }
         val finished = current.fullResync && page.upToDate
         if (finished) removeOlderThan(current.generation)
@@ -509,7 +649,7 @@ class SyncEngine(
                 serverTime = page.serverTime, wallAtServerTime = wallAt,
             ),
         )
-        return Taken(finished, monoAt?.let { MonotonicAnchor(page.serverTime, wallAt, it, genAt) })
+        return Taken(finished, monoAt?.let { MonotonicAnchor(page.serverTime, wallAt, it, genAt) }, lock)
     }
 
     /** Every queued edit, in order. */

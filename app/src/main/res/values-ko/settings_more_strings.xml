@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">잠금 해제 상태일 때 숨긴 소설도 전체 탭에 표시</string>
     <string name="hidden_categories_section">카테고리</string>
     <string name="hidden_default_category">기본 · 숨길 수 없음</string>
-    <string name="hidden_remove_pin_action">PIN 삭제 및 모두 숨기기 해제</string>
+    <string name="hidden_remove_pin_action">PIN 삭제</string>
     <string name="hidden_remove_pin_title">PIN을 삭제할까요?</string>
-    <string name="hidden_remove_pin_message">숨긴 카테고리가 모두 앱을 사용하는 누구에게나 보이게 돼요.</string>
+    <string name="hidden_remove_pin_message">새 PIN을 설정할 때까지 숨긴 카테고리는 계속 숨겨져요. 동기화를 사용하면 다른 기기에서도 PIN이 삭제돼요.</string>
     <string name="hidden_pin_label">PIN (4–8자리)</string>
     <string name="hidden_confirm_pin">PIN 확인</string>
     <string name="hidden_pin_mismatch">PIN이 일치하지 않아요</string>

@@ -103,9 +103,9 @@
     <string name="hidden_show_in_all_summary">เมื่อปลดล็อก ให้แสดงนิยายที่ซ่อนในแท็บทั้งหมดด้วย</string>
     <string name="hidden_categories_section">หมวดหมู่</string>
     <string name="hidden_default_category">ค่าเริ่มต้น — ซ่อนไม่ได้</string>
-    <string name="hidden_remove_pin_action">ลบ PIN และเลิกซ่อนทั้งหมด</string>
+    <string name="hidden_remove_pin_action">ลบ PIN</string>
     <string name="hidden_remove_pin_title">ลบ PIN ไหม?</string>
-    <string name="hidden_remove_pin_message">หมวดหมู่ที่ซ่อนทั้งหมดจะมองเห็นได้สำหรับทุกคนที่ใช้แอป</string>
+    <string name="hidden_remove_pin_message">หมวดหมู่ที่ซ่อนจะยังคงซ่อนอยู่จนกว่าคุณจะตั้ง PIN ใหม่ หากคุณซิงค์ PIN จะถูกลบออกจากอุปกรณ์อื่นของคุณด้วย</string>
     <string name="hidden_pin_label">PIN (4–8 หลัก)</string>
     <string name="hidden_confirm_pin">ยืนยัน PIN</string>
     <string name="hidden_pin_mismatch">PIN ไม่ตรงกัน</string>

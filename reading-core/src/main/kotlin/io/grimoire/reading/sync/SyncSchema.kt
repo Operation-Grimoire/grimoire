@@ -16,6 +16,8 @@ object SyncSchema {
         "sync_categories",
         "sync_chapter_states",
         "sync_resumes",
+        "sync_hidden_lock",
+        "sync_hidden_lock_outbox",
     )
 
     val statements: List<String> = listOf(
@@ -112,6 +114,29 @@ object SyncSchema {
             chapterNumber REAL
         )
         """,
+        // One row: the account's hidden-categories lock, as the service returned it.
+        // `pin` is "algorithm:iterations:salt:verifier", and null when the lock is off.
+        """
+        CREATE TABLE IF NOT EXISTS sync_hidden_lock (
+            id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+            enabled INTEGER NOT NULL,
+            pin TEXT,
+            seq INTEGER NOT NULL,
+            hlc TEXT NOT NULL
+        )
+        """,
+        // One row: the lock this device set, until the service answers it.
+        """
+        CREATE TABLE IF NOT EXISTS sync_hidden_lock_outbox (
+            id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+            enabled INTEGER NOT NULL,
+            pin TEXT,
+            hlc TEXT NOT NULL,
+            notBefore TEXT,
+            batch TEXT,
+            rejection TEXT
+        )
+        """,
     ).map { it.trimIndent() }
 
     /** Columns a later version added to a table, in the order it added them. */
@@ -123,12 +148,12 @@ object SyncSchema {
     /**
      * Brings the tables of any version before this one up to date: it creates what is
      * missing, adds the columns a table lacks, and keeps every row. A store from before
-     * resumes pulls every record again in its next sync, which also brings their labels.
-     * It may run again.
+     * resumes, or before the hidden-categories lock, pulls every record again in its next
+     * sync, which also brings what it passed over. It may run again.
      */
     fun upgrade(sql: SyncSql) {
-        // The engine passed over the resumes it pulled before, and the labels: a full pull fetches them.
-        val unseen = columns(sql, "sync_resumes").isEmpty()
+        // The engine passed over the resumes it pulled before, the labels, and the lock: a full pull fetches them.
+        val unseen = columns(sql, "sync_resumes").isEmpty() || columns(sql, "sync_hidden_lock").isEmpty()
         statements.forEach { sql.execute(it) }
         if (unseen) sql.execute("UPDATE sync_state SET cursor = NULL, fullResync = 1, generation = generation + 1")
         for ((table, column, type) in ADDED) {

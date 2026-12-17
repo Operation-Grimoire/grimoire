@@ -54,7 +54,7 @@ class SyncStorageTest {
 
     /** The app's database as the app builds it, with the migrations a version 36 file needs. */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-        .addMigrations(MIGRATION_36_37, MIGRATION_37_38)
+        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
         .addCallback(DOWNLOAD_SCHEMA_CALLBACK)
         .addCallback(SYNC_SCHEMA_CALLBACK)
         .build()
@@ -109,7 +109,7 @@ class SyncStorageTest {
 
         db = open()
         assertEquals(library, db.library())
-        assertEquals(38, db.openHelper.readableDatabase.version)
+        assertEquals(39, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         for (table in TABLES) assertEquals(table, 0L, db.count(table))
         // Nothing notes a change until sync is set up.
@@ -138,7 +138,7 @@ class SyncStorageTest {
         }
 
         db = open()
-        assertEquals(38, db.openHelper.readableDatabase.version)
+        assertEquals(39, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         assertEquals(1L, db.count("sync_outbox"))
         assertEquals(1L, db.count("sync_chapter_states WHERE read = 1 AND firstReadAt = $T AND chapterTitle IS NULL AND chapterNumber IS NULL"))
@@ -311,7 +311,7 @@ class SyncStorageTest {
         const val T = 1_700_000_000_000L
         val TABLES = setOf(
             "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes", "sync_changes",
-            "sync_category_rows",
+            "sync_category_rows", "sync_hidden_lock", "sync_hidden_lock_outbox",
         )
     }
 }

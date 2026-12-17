@@ -132,9 +132,9 @@
     <string name="hidden_show_in_all_summary">عند فتح القفل، اعرض الروايات المخفية أيضًا ضمن «الكل»</string>
     <string name="hidden_categories_section">الفئات</string>
     <string name="hidden_default_category">الافتراضية — لا يمكن إخفاؤها</string>
-    <string name="hidden_remove_pin_action">إزالة رمز PIN وإظهار الكل</string>
+    <string name="hidden_remove_pin_action">إزالة رمز PIN</string>
     <string name="hidden_remove_pin_title">هل تريد إزالة رمز PIN؟</string>
-    <string name="hidden_remove_pin_message">ستصبح كل الفئات المخفية مرئية لأي شخص يستخدم التطبيق.</string>
+    <string name="hidden_remove_pin_message">ستبقى الفئات المخفية مخفية حتى تعيّن رمز PIN جديدًا. إذا كنت تستخدم المزامنة، فستتم إزالة رمز PIN من أجهزتك الأخرى أيضًا.</string>
     <string name="hidden_pin_label">رمز PIN (4–8 أرقام)</string>
     <string name="hidden_confirm_pin">تأكيد رمز PIN</string>
     <string name="hidden_pin_mismatch">رمزا PIN غير متطابقين</string>

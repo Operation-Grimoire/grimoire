@@ -12,11 +12,16 @@ interface TestSyncStore : SyncStore {
 
     /** Records the service has confirmed. */
     val records: Map<RecordRef, SyncRecord>
+
+    val lock: HiddenLockRecord?
+    val pendingLock: PendingHiddenLock?
 }
 
 /** A [SyncStore] in memory. A failed transaction leaves it as it was. */
 class MemorySyncStore : TestSyncStore {
-    private val lock = Mutex()
+    private val mutex = Mutex()
+    override var lock: HiddenLockRecord? = null
+    override var pendingLock: PendingHiddenLock? = null
     override var state: SyncState? = null
     override var outbox = TreeMap<Long, QueuedEdit>()
 
@@ -24,8 +29,8 @@ class MemorySyncStore : TestSyncStore {
     private var generations = HashMap<RecordRef, Long>()
     private var position = 0L
 
-    override suspend fun <T> transaction(block: suspend SyncTransaction.() -> T): T = lock.withLock {
-        val saved = listOf(state, TreeMap(outbox), HashMap(records), HashMap(generations), position)
+    override suspend fun <T> transaction(block: suspend SyncTransaction.() -> T): T = mutex.withLock {
+        val saved = listOf(state, TreeMap(outbox), HashMap(records), HashMap(generations), position, lock, pendingLock)
         try {
             transaction.block()
         } catch (failure: Throwable) {
@@ -36,12 +41,16 @@ class MemorySyncStore : TestSyncStore {
                 records = saved[2] as HashMap<RecordRef, SyncRecord>
                 generations = saved[3] as HashMap<RecordRef, Long>
                 position = saved[4] as Long
+                lock = saved[5] as HiddenLockRecord?
+                pendingLock = saved[6] as PendingHiddenLock?
             }
             throw failure
         }
     }
 
-    override suspend fun clear() = lock.withLock {
+    override suspend fun clear() = mutex.withLock {
+        lock = null
+        pendingLock = null
         state = null
         outbox.clear()
         records.clear()
@@ -77,6 +86,11 @@ class MemorySyncStore : TestSyncStore {
             records.remove(ref)
             generations.remove(ref)
         }
+
+        override suspend fun hiddenLock() = lock
+        override suspend fun saveHiddenLock(record: HiddenLockRecord) { lock = record }
+        override suspend fun pendingHiddenLock() = pendingLock
+        override suspend fun savePendingHiddenLock(pending: PendingHiddenLock?) { pendingLock = pending }
 
         override suspend fun removeOlderThan(generation: Long) {
             generations.filterValues { it < generation }.keys.forEach {

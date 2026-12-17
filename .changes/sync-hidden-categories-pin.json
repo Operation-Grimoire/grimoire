@@ -1,0 +1,7 @@
+{
+  "android": [
+    {"category": "feature", "text": "The hidden-categories PIN syncs with your Grimoire account: set, change or remove it on one device and your other devices follow. Unlocking and biometric unlock stay on each device."},
+    {"category": "other", "text": "Removing the hidden-categories PIN now keeps hidden categories hidden. Set a new PIN to see them again."}
+  ],
+  "desktop": []
+}

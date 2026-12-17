@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">ロック解除中は、非表示の小説も「すべて」タブに表示します</string>
     <string name="hidden_categories_section">カテゴリ</string>
     <string name="hidden_default_category">デフォルト — 非表示にできません</string>
-    <string name="hidden_remove_pin_action">PIN を削除してすべて再表示</string>
+    <string name="hidden_remove_pin_action">PIN を削除</string>
     <string name="hidden_remove_pin_title">PIN を削除しますか？</string>
-    <string name="hidden_remove_pin_message">すべての非表示カテゴリが、アプリを使う誰にでも見えるようになります。</string>
+    <string name="hidden_remove_pin_message">新しい PIN を設定するまで、非表示カテゴリは非表示のままです。同期している場合は、ほかのデバイスからも PIN が削除されます。</string>
     <string name="hidden_pin_label">PIN（4〜8桁）</string>
     <string name="hidden_confirm_pin">PIN を確認</string>
     <string name="hidden_pin_mismatch">PIN が一致しません</string>

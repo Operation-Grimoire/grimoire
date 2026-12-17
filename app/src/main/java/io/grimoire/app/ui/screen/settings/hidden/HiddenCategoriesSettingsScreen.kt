@@ -279,7 +279,7 @@ private fun PinEntryDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = pin,
-                    onValueChange = { pin = it.filter(Char::isDigit).take(8); error = null },
+                    onValueChange = { pin = it.filter { c -> c in '0'..'9' }.take(8); error = null },
                     label = { Text(stringResource(R.string.hidden_pin_label)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -289,7 +289,7 @@ private fun PinEntryDialog(
                     val errorMessage = error
                     OutlinedTextField(
                         value = confirm,
-                        onValueChange = { confirm = it.filter(Char::isDigit).take(8); error = null },
+                        onValueChange = { confirm = it.filter { c -> c in '0'..'9' }.take(8); error = null },
                         label = { Text(stringResource(R.string.hidden_confirm_pin)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),

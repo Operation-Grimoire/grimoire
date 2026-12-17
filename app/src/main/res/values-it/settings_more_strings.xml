@@ -104,9 +104,9 @@
     <string name="hidden_show_in_all_summary">Quando sbloccate, elenca i romanzi nascosti anche nella scheda Tutti</string>
     <string name="hidden_categories_section">Categorie</string>
     <string name="hidden_default_category">Predefinita: non può essere nascosta</string>
-    <string name="hidden_remove_pin_action">Rimuovi PIN e mostra tutte</string>
+    <string name="hidden_remove_pin_action">Rimuovi PIN</string>
     <string name="hidden_remove_pin_title">Rimuovere il PIN?</string>
-    <string name="hidden_remove_pin_message">Tutte le categorie nascoste diventeranno visibili a chiunque usi l’app.</string>
+    <string name="hidden_remove_pin_message">Le categorie nascoste restano nascoste finché non imposti un nuovo PIN. Se sincronizzi, il PIN viene rimosso anche dagli altri tuoi dispositivi.</string>
     <string name="hidden_pin_label">PIN (4–8 cifre)</string>
     <string name="hidden_confirm_pin">Conferma PIN</string>
     <string name="hidden_pin_mismatch">I PIN non corrispondono</string>

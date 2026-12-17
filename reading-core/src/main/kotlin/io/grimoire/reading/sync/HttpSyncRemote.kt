@@ -30,7 +30,14 @@ class HttpSyncRemote private constructor(
     }
 
     override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse =
-        http.read(http.call("POST", "/v1/sync/push", pushJson(deviceId, clientToken, edits)), ::readPush)
+        push(deviceId, clientToken, edits, null)
+
+    override suspend fun push(
+        deviceId: String,
+        clientToken: String,
+        edits: List<StampedEdit>,
+        hiddenLock: StampedHiddenLock?,
+    ): PushResponse = http.read(http.call("POST", "/v1/sync/push", pushJson(deviceId, clientToken, edits, hiddenLock)), ::readPush)
 
     override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
         val query = buildString {

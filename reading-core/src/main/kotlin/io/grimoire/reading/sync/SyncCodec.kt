@@ -28,6 +28,15 @@ internal fun decodeHlc(text: String): Hlc {
     return Hlc(parts[0].toLong(), parts[1].toInt(), parts[2])
 }
 
+/** A PIN hash as "algorithm:iterations:salt:verifier". Base64url has no colon. */
+internal fun encodePin(pin: HiddenPinHash): String = "${pin.algorithm}:${pin.iterations}:${pin.salt}:${pin.verifier}"
+
+internal fun decodePin(text: String): HiddenPinHash {
+    val parts = text.split(':')
+    require(parts.size == 4) { "Not a PIN hash" }
+    return HiddenPinHash(parts[0], requireNotNull(parts[1].toIntOrNull()) { "Not a PIN hash" }, parts[2], parts[3])
+}
+
 internal fun encodeEdit(edit: SyncEdit): String = buildJsonObject {
     put("format", FORMAT)
     when (edit) {

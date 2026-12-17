@@ -157,6 +157,43 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             if (gone != null) mirror?.removed(sql, this, gone)
         }
 
+        override suspend fun hiddenLock(): HiddenLockRecord? =
+            sql.query("SELECT enabled, pin, seq, hlc FROM sync_hidden_lock WHERE id = 1") {
+                HiddenLockRecord(it.long(0) != 0L, it.text(1)?.let(::decodePin), it.long(2)!!, decodeHlc(it.text(3)!!))
+            }.firstOrNull()
+
+        override suspend fun saveHiddenLock(record: HiddenLockRecord) {
+            sql.execute(
+                "INSERT OR REPLACE INTO sync_hidden_lock (id, enabled, pin, seq, hlc) VALUES (1, ?, ?, ?, ?)",
+                listOf(record.enabled.flag(), record.pin?.let(::encodePin), record.seq, encodeHlc(record.hlc)),
+            )
+            mirror?.hiddenLockStored(sql, this, record)
+        }
+
+        override suspend fun pendingHiddenLock(): PendingHiddenLock? = sql.query(
+            "SELECT enabled, pin, hlc, notBefore, batch, rejection FROM sync_hidden_lock_outbox WHERE id = 1",
+        ) {
+            PendingHiddenLock(
+                lock = HiddenLock(it.long(0) != 0L, it.text(1)?.let(::decodePin)), hlc = decodeHlc(it.text(2)!!),
+                notBefore = it.hlc(3), batch = it.text(4), rejection = it.text(5)?.let(::rejection),
+            )
+        }.firstOrNull()
+
+        override suspend fun savePendingHiddenLock(pending: PendingHiddenLock?) {
+            if (pending == null) {
+                sql.execute("DELETE FROM sync_hidden_lock_outbox")
+                return
+            }
+            sql.execute(
+                "INSERT OR REPLACE INTO sync_hidden_lock_outbox (id, enabled, pin, hlc, notBefore, batch, rejection) " +
+                    "VALUES (1, ?, ?, ?, ?, ?, ?)",
+                listOf(
+                    pending.lock.enabled.flag(), pending.lock.pin?.let(::encodePin), encodeHlc(pending.hlc),
+                    pending.notBefore?.let(::encodeHlc), pending.batch, pending.rejection?.name,
+                ),
+            )
+        }
+
         override suspend fun removeOlderThan(generation: Long) {
             val gone = if (mirror == null) emptyList() else SyncRecords(sql).olderThan(generation)
             for (table in SyncRecords.TABLES) sql.execute("DELETE FROM $table WHERE generation < ?", listOf(generation))

@@ -67,4 +67,8 @@ class SqliteSyncStore(
 
     override val records: Map<RecordRef, SyncRecord>
         get() = runBlocking { database.transaction { SyncRecords(it).all() } }.associateBy { it.ref }
+
+    override val lock: HiddenLockRecord? get() = runBlocking { transaction { hiddenLock() } }
+
+    override val pendingLock: PendingHiddenLock? get() = runBlocking { transaction { pendingHiddenLock() } }
 }
