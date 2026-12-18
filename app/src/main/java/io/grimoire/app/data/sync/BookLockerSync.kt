@@ -102,10 +102,13 @@ interface SyncedBookFiles {
  *   its place among the originals only once its size and hash check, then
  *   [imported] makes the book readable from it.
  * - **Remove from cloud** ([removeFromCloud]): the Book Locker's copy goes. The copy here
- *   and the novel stay, and so does every other device's copy. A file that leaves the
- *   cloud, here or on another device or the portal, is not uploaded again until a person
- *   asks ([uploadAgain]): `book_locker_files` remembers, for each account, which books
- *   had a file in the cloud.
+ *   and the novel stay, and so does every other device's copy. `book_locker_files`
+ *   remembers, per account, which books this device saw with a file in the cloud. A device
+ *   that removed the file, or that saw it in the cloud and then without it, marks it kept
+ *   local and does not upload it again until a person asks ([uploadAgain]). The service
+ *   keeps no mark of a removal (removing only clears the record's file), so a device that
+ *   never saw the file in the cloud, such as a new install, cannot tell a removed file
+ *   from one never uploaded, and uploads its copy.
  *
  * [original] finds the original of a book here, and [place] says where one goes.
  */
@@ -208,7 +211,7 @@ class BookLockerSync(
         for (book in waiting) {
             val file = original(book.novelUrl) ?: continue
             val size = file.length()
-            val novelFile = LocalBooks.file(book.novelUrl, size, book.title?.let { "$it.${LocalBooks.parse(book.novelUrl)!!.format.wire}" })
+            val novelFile = LocalBooks.file(book.novelUrl, size, uploadName(book.title, book.novelUrl))
             if (novelFile == null) {
                 set(book.novelUrl, BookTransfer.Failed(BookFileProblem.TOO_LARGE, upload = true))
                 continue
@@ -218,16 +221,18 @@ class BookLockerSync(
                 continue
             }
             set(book.novelUrl, BookTransfer.Uploading)
+            var sent = false
             val outcome = transfer(upload = true) {
                 // The name is the hash: a file that changed here is not the book's any more, and is not sent.
                 if (LocalBooks.sha256(file) != novelFile.sha256) throw BookFileMismatchException("The original here changed")
-                locker.upload(novelFile) { file.inputStream() }
+                sent = locker.upload(novelFile) { file.inputStream() }
             }
             when (outcome) {
                 null -> {
                     queue(SyncEdit.PutNovel(LocalBooks.parse(book.novelUrl)!!.novelId, LocalBooks.SOURCE_ID, book.novelUrl, file = novelFile))
                     queued = true
-                    held = held?.plus(size)
+                    // Bytes the locker had already are counted in its total.
+                    if (sent) held = held?.plus(size)
                     // Kept once the service answers the push that follows.
                     set(book.novelUrl, null)
                 }
@@ -365,17 +370,27 @@ class BookLockerSync(
         return BookTransfer.Failed(problem, upload)
     }
 
-    private companion object {
+    internal companion object {
+        /**
+         * The name a book's file goes up with: its title and the format's extension. A path
+         * separator in a title ("Fate/Zero") is part of the title, not a folder.
+         */
+        fun uploadName(title: String?, novelUrl: String): String? {
+            val format = LocalBooks.parse(novelUrl)?.format ?: return null
+            val name = title?.replace('/', '-')?.replace('\\', '-')?.trim()?.ifEmpty { null } ?: return null
+            return LocalBooks.fileName("$name.${format.wire}")
+        }
+
         /**
          * Per account, books whose file the Book Locker held ([IN_CLOUD]), and those whose file
          * left it ([KEPT_LOCAL]). Not a table of Room's, nor of sync's: made when first needed.
          */
-        const val TABLE = "CREATE TABLE IF NOT EXISTS book_locker_files (account TEXT NOT NULL, url TEXT NOT NULL, " +
+        private const val TABLE = "CREATE TABLE IF NOT EXISTS book_locker_files (account TEXT NOT NULL, url TEXT NOT NULL, " +
             "state TEXT NOT NULL, PRIMARY KEY (account, url))"
-        const val IN_CLOUD = "cloud"
-        const val KEPT_LOCAL = "local"
+        private const val IN_CLOUD = "cloud"
+        private const val KEPT_LOCAL = "local"
 
         /** A problem of the locker or the network, not of one file. */
-        val STOPPING = setOf(BookFileProblem.STORAGE_FULL, BookFileProblem.UNAVAILABLE, BookFileProblem.FAILED)
+        private val STOPPING = setOf(BookFileProblem.STORAGE_FULL, BookFileProblem.UNAVAILABLE, BookFileProblem.FAILED)
     }
 }

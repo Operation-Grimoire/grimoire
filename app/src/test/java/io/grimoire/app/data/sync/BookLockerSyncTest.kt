@@ -64,8 +64,8 @@ class BookLockerSyncTest {
     private val file = NovelFile(sha, bytes.size.toLong(), "epub", "application/epub+zip", "Book 1.epub")
     private var seq = 0L
 
-    private fun row(url: String = this.url, favorite: Boolean = true) =
-        install.save(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = url, title = "Book 1", favorite = favorite))
+    private fun row(url: String = this.url, favorite: Boolean = true, title: String = "Book 1") =
+        install.save(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = url, title = title, favorite = favorite))
 
     private fun record(file: NovelFile? = null, inLibrary: Boolean = true, url: String = this.url) = install.sync {
         put(SyncRecord.Novel(SyncIds.novelId(-1, url), -1, url, inLibrary, 1, seq = ++seq, hlc = Hlc(1, 0, "dev"), file = file), 1)
@@ -246,12 +246,68 @@ class BookLockerSyncTest {
         assertFalse(view().syncing)
     }
 
+    private val bytes2 = "Another book, a little longer".toByteArray()
+    private val sha2 = LocalBooks.sha256(bytes2.inputStream())
+    private val url2 = "txt:sha256:$sha2"
+
+    /** Two books waiting, this one first. */
+    private fun twoBooks() {
+        row(); record(); keep()
+        row(url = url2); record(url = url2); keep(bytes2, url2)
+    }
+
+    @Test fun aLockerThatIsDownStopsTheRestUntried() {
+        twoBooks()
+        locker.failFor[sha] = BookLockerUnavailableException("Off")
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.UNAVAILABLE, upload = true), sync.transfers.value[url])
+        assertNull(sync.transfers.value[url2])
+        assertEquals(listOf("status", "upload $sha"), locker.calls)
+        // The next sync tries the other.
+        assertEquals(listOf(url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+    }
+
+    @Test fun eachUploadCountsTowardsTheLimitOfTheNext() {
+        twoBooks()
+        locker.status = BookLockerStatus(true, 0, bytes.size + bytes2.size - 1L)
+        assertEquals(listOf(url), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url2])
+        assertEquals(1, locker.uploads.size)
+    }
+
+    @Test fun aFileTheLockerHasAlreadyIsNotCountedTwice() {
+        twoBooks()
+        // The locker counts the first book's bytes already; the second fits exactly.
+        locker.held += sha
+        locker.status = BookLockerStatus(true, bytes.size.toLong(), bytes.size + bytes2.size.toLong())
+        assertEquals(listOf(url, url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+        assertEquals(listOf(sha2), locker.uploads.map { it.sha256 })
+        assertNull(sync.transfers.value[url2])
+    }
+
+    @Test fun aTitleWithASlashIsOneFileName() {
+        assertEquals("Fate-Zero.epub", BookLockerSync.uploadName("Fate/Zero", url))
+        assertEquals("A-B-C.txt", BookLockerSync.uploadName("A\\B/C", url2))
+        assertNull(BookLockerSync.uploadName("  ", url))
+        assertNull(BookLockerSync.uploadName("Book", "epub:legacy"))
+        row(title = "Fate/Zero")
+        record()
+        keep()
+        val edits = upload()
+        assertEquals("Fate-Zero.epub", (edits.single() as SyncEdit.PutNovel).file?.fileName)
+        assertEquals("Fate-Zero.epub", locker.uploads.single().fileName)
+    }
+
     private inner class Locker : BookLockerRemote {
         var status = BookLockerStatus(true, 0, 1_000_000)
         var statusFailure: Exception? = null
         var uploadFailure: Exception? = null
         var downloadFailure: Exception? = null
         var deleteFailure: Exception? = null
+        /** Upload failures by hash. */
+        val failFor = HashMap<String, Exception>()
+        /** Hashes the account's locker holds already. */
+        val held = HashSet<String>()
         val calls = ArrayList<String>()
         val uploads = ArrayList<NovelFile>()
         val sent = ArrayList<ByteArray>()
@@ -268,6 +324,8 @@ class BookLockerSyncTest {
         override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean {
             calls += "upload ${file.sha256}"
             uploadFailure?.let { throw it }
+            failFor[file.sha256]?.let { throw it }
+            if (file.sha256 in held) return false
             uploads += file
             sent += open().use { it.readBytes() }
             return true

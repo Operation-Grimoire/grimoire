@@ -68,6 +68,9 @@ class BookImporterTest {
         }
     }
 
+    private fun txt(name: String = "Book.txt", text: String = "Chapter 1\nSome words here.\n\nChapter 2\nThe end.\n"): File =
+        File(root, name).apply { writeText(text) }
+
     private fun File.sha256() = MessageDigest.getInstance("SHA-256").digest(readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
 
     private fun import(file: File): NovelEntity = runBlocking {
@@ -247,6 +250,71 @@ class BookImporterTest {
         assertArrayEquals(file.readBytes(), files.original(novel.url)?.readBytes())
         assertEquals(emptyList<File>(), staged())
         assertEquals(2, database.chapterDao().getChaptersOnce(novel.id).size)
+    }
+
+    @Test fun aTextFileIsKeyedByItsFileAndTheFileStays() = runBlocking {
+        val file = txt()
+        val novel = import(file)
+        assertEquals("txt:sha256:${file.sha256()}", novel.url)
+        assertEquals(LOCAL_SOURCE_ID, novel.sourceId)
+        assertTrue(novel.favorite)
+        assertEquals(
+            listOf("${novel.url}/1" to "Chapter 1", "${novel.url}/2" to "Chapter 2"),
+            database.chapterDao().getChaptersOnce(novel.id).map { it.url to it.name },
+        )
+        assertArrayEquals(file.readBytes(), files.original(novel.url)?.readBytes())
+        assertEquals(emptyList<File>(), staged())
+    }
+
+    @Test fun anOldTextBookTakesItsKeyAndKeepsItsProgress() = runBlocking {
+        val old = "txt:${UUID.randomUUID()}"
+        val id = database.novelDao().upsert(
+            NovelEntity(sourceId = LOCAL_SOURCE_ID, url = old, title = "Book", author = null, favorite = true, userRating = 9),
+        )
+        database.chapterDao().insertAll(
+            listOf("Chapter 1" to 3, "Chapter 2" to 2).mapIndexed { n, (name, words) ->
+                ChapterEntity(
+                    novelId = id, url = "$old/$n", name = name, chapterNumber = n + 1f, read = n == 0, readProgress = 0.5f,
+                    firstReadAt = if (n == 0) 7 else null, wordCount = words, downloadStatus = 3,
+                )
+            },
+        )
+        database.readingHistoryDao().upsert(
+            ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = id, novelUrl = old, novelTitle = "Book", chapterUrl = "$old/1", chapterName = "Chapter 2", openedAt = 1),
+        )
+
+        val file = txt()
+        val keyed = import(file)
+        assertEquals(id, keyed.id)
+        assertEquals("txt:sha256:${file.sha256()}", keyed.url)
+        assertEquals(9, keyed.userRating)
+        val chapters = database.chapterDao().getChaptersOnce(id)
+        assertEquals(listOf("${keyed.url}/1", "${keyed.url}/2"), chapters.map { it.url })
+        assertEquals(listOf(true to 7L, false to null), chapters.map { it.read to it.firstReadAt })
+        assertEquals(listOf(0.5f, 0.5f), chapters.map { it.readProgress })
+        val history = database.readingHistoryDao().getAll().first().single()
+        assertEquals(keyed.url to "${keyed.url}/2", history.novelUrl to history.chapterUrl)
+        assertArrayEquals(file.readBytes(), files.original(keyed.url)?.readBytes())
+    }
+
+    @Test fun importKeptMakesADownloadedTextFileReadable() = runBlocking {
+        val content = "Chapter 1\nFirst chapter words.\n\nChapter 2\nSecond chapter words.\n"
+        val source = txt(name = "source.txt", text = content)
+        val url = "txt:sha256:${source.sha256()}"
+        val syncedId = database.novelDao().upsert(
+            NovelEntity(sourceId = LOCAL_SOURCE_ID, url = url, title = "Synced Title", favorite = true, userRating = 7),
+        )
+        files.place(url)!!.writeBytes(source.readBytes())
+
+        val result = importer.importKept(url, "Book.txt").getOrThrow()
+        assertEquals(syncedId, result.novelId)
+        val novel = database.novelDao().getById(syncedId)!!
+        assertEquals("Synced Title", novel.title)
+        assertTrue(novel.favorite)
+        assertEquals(7, novel.userRating)
+        val chapters = database.chapterDao().getChaptersOnce(syncedId)
+        assertEquals(listOf("$url/1" to "Chapter 1", "$url/2" to "Chapter 2"), chapters.map { it.url to it.name })
+        assertTrue(chapters.all { database.chapterDao().getContent(it.id) != null })
     }
 
     private companion object {

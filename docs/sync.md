@@ -325,9 +325,14 @@ The book is then imported from it as if the user had opened the file, keeping it
 title and reading state.
 
 **Remove from cloud.** `DELETE /v1/books/{novelId}/file` removes the stored file and
-clears `file` on the record. The book and its copy on each device stay. A device that
-deleted it remembers that and does not upload it again; another device that sees the
-file cleared keeps its copy and does not upload it either.
+clears `file` on the record. The book and its copy on each device stay. `book_locker_files`
+remembers, per account, which books this device saw with a file in the cloud: a device that
+deleted the file, or that saw it in the cloud and later sees `file` cleared, marks it kept
+local and does not upload it again until a person asks (`uploadAgain`). The wire contract
+carries no server-side removal tombstone (deleting only clears `file` to `null`), so a
+device that never observed the prior cloud copy — such as a new install or an offline device
+that never synced while the file was in the cloud — cannot distinguish a removed file from
+one that was never uploaded, and uploads its copy.
 
 **On screen.** The novel page of a synced local book shows whether its file is in the
 cloud, on this device, waiting or failing, and offers Download, Upload, Remove from cloud and

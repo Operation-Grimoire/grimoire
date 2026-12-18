@@ -42,6 +42,61 @@ internal fun bookLockerCardVisible(view: BookFileView): Boolean = when {
     else -> view.local && view.lockerEnabled == true
 }
 
+/** What the Book Locker card says first about a book's file. */
+internal enum class BookLockerLine { DOWNLOADING, UPLOADING, CLOUD_ONLY, NOT_UPLOADED, SAVED, KEPT_LOCAL, WAITING }
+
+/** What the Book Locker card offers to do. */
+internal enum class BookLockerAction { DOWNLOAD, RETRY_DOWNLOAD, RETRY_UPLOAD, UPLOAD, REMOVE, SIGN_IN }
+
+internal data class BookLockerCardState(
+    val line: BookLockerLine,
+    val problem: BookFileProblem? = null,
+    val action: BookLockerAction? = null,
+)
+
+/**
+ * What the card shows for [view]. A failed upload says the file is not in the Book
+ * Locker and offers it again; any other failure (a download, or removing it from the
+ * cloud) leaves what the file is where it was, with the reason, and offers the same
+ * action again.
+ */
+internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
+    val transfer = view.transfer
+    val failed = transfer as? BookTransfer.Failed
+    return when {
+        transfer == BookTransfer.Downloading -> BookLockerCardState(BookLockerLine.DOWNLOADING)
+        transfer == BookTransfer.Uploading -> BookLockerCardState(BookLockerLine.UPLOADING)
+        view.cloudOnly -> BookLockerCardState(
+            BookLockerLine.CLOUD_ONLY,
+            failed?.problem,
+            when {
+                !view.syncing -> BookLockerAction.SIGN_IN
+                failed != null -> BookLockerAction.RETRY_DOWNLOAD
+                else -> BookLockerAction.DOWNLOAD
+            },
+        )
+        failed != null && failed.upload && !view.inCloud -> BookLockerCardState(
+            BookLockerLine.NOT_UPLOADED,
+            failed.problem,
+            // A file the locker can never take is not offered again.
+            BookLockerAction.RETRY_UPLOAD.takeIf {
+                view.syncing && failed.problem != BookFileProblem.TOO_LARGE && failed.problem != BookFileProblem.BLOCKED
+            },
+        )
+        view.inCloud -> BookLockerCardState(
+            BookLockerLine.SAVED,
+            failed?.takeIf { !it.upload }?.problem,
+            BookLockerAction.REMOVE.takeIf { view.syncing },
+        )
+        view.keptLocal -> BookLockerCardState(
+            BookLockerLine.KEPT_LOCAL,
+            failed?.problem,
+            BookLockerAction.UPLOAD.takeIf { view.syncing },
+        )
+        else -> BookLockerCardState(BookLockerLine.WAITING, failed?.problem)
+    }
+}
+
 /**
  * An imported book's file and the Book Locker: a book that came from sync without its
  * file can be downloaded; one here shows whether it is uploaded, why not, and can leave
@@ -56,48 +111,47 @@ internal fun BookLockerCard(
     modifier: Modifier = Modifier,
 ) {
     var confirmRemove by remember { mutableStateOf(false) }
-    val transfer = view.transfer
     OutlinedCard(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when {
-                transfer == BookTransfer.Downloading -> {
-                    Line(stringResource(R.string.book_locker_downloading), download = true)
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                transfer == BookTransfer.Uploading -> {
-                    Line(stringResource(R.string.book_locker_uploading), download = false)
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                view.cloudOnly -> {
-                    Line(stringResource(R.string.book_locker_cloud_only), download = true)
-                    (transfer as? BookTransfer.Failed)?.let { Problem(it.problem) }
-                    if (view.syncing) {
-                        Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
-                            Icon(AppIcons.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(if (transfer is BookTransfer.Failed) R.string.book_locker_retry else R.string.book_locker_download))
-                        }
-                    } else {
-                        Text(stringResource(R.string.book_locker_sign_in), style = MaterialTheme.typography.bodySmall)
+            val state = bookLockerCardState(view)
+            Line(
+                stringResource(
+                    when (state.line) {
+                        BookLockerLine.DOWNLOADING -> R.string.book_locker_downloading
+                        BookLockerLine.UPLOADING -> R.string.book_locker_uploading
+                        BookLockerLine.CLOUD_ONLY -> R.string.book_locker_cloud_only
+                        BookLockerLine.NOT_UPLOADED -> R.string.book_locker_not_uploaded
+                        BookLockerLine.SAVED -> R.string.book_locker_saved
+                        BookLockerLine.KEPT_LOCAL -> R.string.book_locker_kept_local
+                        BookLockerLine.WAITING -> R.string.book_locker_waiting
+                    },
+                ),
+                download = state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.CLOUD_ONLY,
+            )
+            if (state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.UPLOADING) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            state.problem?.let { Problem(it) }
+            when (state.action) {
+                BookLockerAction.DOWNLOAD, BookLockerAction.RETRY_DOWNLOAD ->
+                    Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
+                        Icon(AppIcons.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(
+                                if (state.action == BookLockerAction.RETRY_DOWNLOAD) R.string.book_locker_retry else R.string.book_locker_download,
+                            ),
+                        )
                     }
-                }
-                transfer is BookTransfer.Failed -> {
-                    Line(stringResource(R.string.book_locker_not_uploaded), download = false)
-                    Problem(transfer.problem)
-                    // A file the locker can never take is not offered again.
-                    if (view.syncing && transfer.problem != BookFileProblem.TOO_LARGE && transfer.problem != BookFileProblem.BLOCKED) {
-                        TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_retry)) }
-                    }
-                }
-                view.inCloud -> {
-                    Line(stringResource(R.string.book_locker_saved), download = false)
-                    TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.book_locker_remove)) }
-                }
-                view.keptLocal -> {
-                    Line(stringResource(R.string.book_locker_kept_local), download = false)
+                BookLockerAction.RETRY_UPLOAD ->
+                    TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_retry)) }
+                BookLockerAction.UPLOAD ->
                     TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_upload)) }
-                }
-                else -> Line(stringResource(R.string.book_locker_waiting), download = false)
+                BookLockerAction.REMOVE ->
+                    TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.book_locker_remove)) }
+                BookLockerAction.SIGN_IN ->
+                    Text(stringResource(R.string.book_locker_sign_in), style = MaterialTheme.typography.bodySmall)
+                null -> Unit
             }
         }
     }

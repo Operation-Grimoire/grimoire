@@ -4,6 +4,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.grimoire.reading.sync.SyncSchema
+import io.grimoire.reading.sync.SyncSql
 
 /**
  * The tables sync adds to the app's database: the ones of [SyncSchema], and two
@@ -64,11 +65,47 @@ internal val MIGRATION_38_39 = object : Migration(38, 39) {
 }
 
 /**
- * Adds the store's Book Locker files to its novels. Every row stays. A device that already
- * syncs pulls every record again, which brings the files other devices kept before this version.
+ * Adds the store's Book Locker files to its novels, and heals any canonical imported book
+ * rows an older beta stored under source -1. A device that already syncs pulls every record
+ * again, which brings the files other devices kept before this version.
  */
 internal val MIGRATION_39_40 = object : Migration(39, 40) {
-    override fun migrate(db: SupportSQLiteDatabase) = SyncSchema.upgrade(SupportSyncSql(db))
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val sql = SupportSyncSql(db)
+        SyncSchema.upgrade(sql)
+        healStrayLocalBooks(sql)
+    }
+}
+
+/**
+ * An imported book keyed by its file syncs under the service's local source, -1, and is
+ * kept here under [io.grimoire.app.data.book.LOCAL_SOURCE_ID]. A version before 40 kept
+ * a record of such a book that it pulled under -1 as it came. Each of those rows becomes
+ * the local book; where this device has the book already, the stray row goes, with
+ * anything of its own. Nothing of this is noted for sync: the full pull that follows
+ * brings every record to the local row again.
+ */
+internal fun healStrayLocalBooks(sql: SyncSql) {
+    val stray = "sourceId = -1 AND (url GLOB 'epub:sha256:*' OR url GLOB 'txt:sha256:*')"
+    val duplicate = "SELECT id FROM novels s WHERE s.$stray AND EXISTS " +
+        "(SELECT 1 FROM novels k WHERE k.sourceId = 0 AND k.url = s.url)"
+    val chapters = "SELECT id FROM chapters WHERE novelId IN ($duplicate)"
+    // The capture triggers note what this changes; none of it is the user's.
+    val before = sql.query("SELECT COALESCE(MAX(id), 0) FROM sync_changes") { it.long(0)!! }.single()
+    sql.execute(
+        "DELETE FROM sync_changes WHERE (kind IN ('novel', 'resume') AND localId IN ($duplicate)) " +
+            "OR (kind = 'chapter' AND localId IN ($chapters))",
+    )
+    for (table in listOf("reading_states", "reading_state_receipts", "chapter_download_state", "reading_checkpoints", "chapter_content")) {
+        sql.execute("DELETE FROM $table WHERE chapterId IN ($chapters)")
+    }
+    sql.execute("DELETE FROM chapters WHERE novelId IN ($duplicate)")
+    for (table in listOf("reading_history", "browsing_history", "library_updates", "update_issues")) {
+        sql.execute("DELETE FROM $table WHERE novelId IN ($duplicate)")
+    }
+    sql.execute("DELETE FROM novels WHERE id IN ($duplicate)")
+    sql.execute("UPDATE novels SET sourceId = 0 WHERE $stray")
+    sql.execute("DELETE FROM sync_changes WHERE id > ? OR ($stray)", listOf(before))
 }
 
 /** A new install creates the same tables; Room runs no migration then. */

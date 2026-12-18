@@ -95,6 +95,12 @@ class BookImportStateTest {
         assertEquals(8, actual.userRating)
     }
 
+    @Test fun aKeyedTextFilesChaptersAreNumberedFromOne() {
+        val url = "txt:sha256:" + "a".repeat(64)
+        val book = parsed.copy(chapters = (1..3).map { BookChapter("Chapter $it", emptyList(), null) })
+        assertEquals(listOf("$url/1", "$url/2", "$url/3"), bookChapterUrls(url, book, keyed = true))
+    }
+
     /** The vectors of docs/sync.md, through what the importer does with a parsed chapter. */
     @Test fun chapterUrlsAreTheOnesEveryDeviceDerives() {
         val url = SyncIds.epubNovelUrl(HASH.uppercase())
