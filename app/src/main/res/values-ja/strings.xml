@@ -750,4 +750,26 @@
     <string name="browse_uninstall_private_description_multiple">これらの拡張機能は Grimoire から直ちに削除されます。</string>
     <string name="browse_uninstall_mixed_description">Grimoire 内のコピーは直ちに削除されます。アプリとしてインストールされたコピーの削除については Android が確認を求めます。</string>
     <string name="extensions_remove_unloaded_private_description">%1$s には Android アプリと使用できない Grimoire コピーの両方があります。削除するコピーを選択してください。</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">この本は Book Locker にあります。このデバイスで読むにはダウンロードしてください。</string>
+    <string name="book_locker_download">ダウンロード</string>
+    <string name="book_locker_downloading">Book Locker からダウンロード中…</string>
+    <string name="book_locker_uploading">Book Locker にアップロード中…</string>
+    <string name="book_locker_saved">Book Locker に保存済み</string>
+    <string name="book_locker_waiting">Book Locker へのアップロード待ち</string>
+    <string name="book_locker_not_uploaded">Book Locker にありません</string>
+    <string name="book_locker_kept_local">このデバイスのみに保存</string>
+    <string name="book_locker_upload">Book Locker にアップロード</string>
+    <string name="book_locker_remove">クラウドから削除</string>
+    <string name="book_locker_remove_title">Book Locker から削除しますか？</string>
+    <string name="book_locker_remove_text">Book Locker 内のコピーが削除されます。このデバイスと他のデバイスのコピーは残り、本はライブラリに残ります。</string>
+    <string name="book_locker_retry">再試行</string>
+    <string name="book_locker_sign_in">この本を Book Locker からダウンロードするにはサインインしてください。</string>
+    <string name="book_locker_error_too_large">Book Locker には大きすぎます（1ファイル 100 MB まで）</string>
+    <string name="book_locker_error_full">Book Locker がいっぱいです</string>
+    <string name="book_locker_error_blocked">このファイルは Book Locker に保存できません</string>
+    <string name="book_locker_error_unavailable">Book Locker は現在利用できません</string>
+    <string name="book_locker_error_not_found">この本はもう Book Locker にありません</string>
+    <string name="book_locker_error_damaged">ファイルがこの本と一致しません</string>
+    <string name="book_locker_error_failed">Book Locker に接続できませんでした</string>
 </resources>

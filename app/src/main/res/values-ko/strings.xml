@@ -750,4 +750,26 @@
     <string name="browse_uninstall_private_description_multiple">이 확장 프로그램들은 Grimoire에서 즉시 제거됩니다.</string>
     <string name="browse_uninstall_mixed_description">Grimoire 복사본은 즉시 제거됩니다. 앱으로 설치된 복사본 제거는 Android에서 확인을 요청합니다.</string>
     <string name="extensions_remove_unloaded_private_description">%1$s에는 Android 앱과 사용할 수 없는 Grimoire 복사본이 모두 있습니다. 제거할 복사본을 선택하세요.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">이 책은 Book Locker에 있습니다. 이 기기에서 읽으려면 다운로드하세요.</string>
+    <string name="book_locker_download">다운로드</string>
+    <string name="book_locker_downloading">Book Locker에서 다운로드 중…</string>
+    <string name="book_locker_uploading">Book Locker에 업로드 중…</string>
+    <string name="book_locker_saved">Book Locker에 저장됨</string>
+    <string name="book_locker_waiting">Book Locker 업로드 대기 중</string>
+    <string name="book_locker_not_uploaded">Book Locker에 없음</string>
+    <string name="book_locker_kept_local">이 기기에만 보관</string>
+    <string name="book_locker_upload">Book Locker에 업로드</string>
+    <string name="book_locker_remove">클라우드에서 제거</string>
+    <string name="book_locker_remove_title">Book Locker에서 제거할까요?</string>
+    <string name="book_locker_remove_text">Book Locker의 사본이 삭제됩니다. 이 기기와 다른 기기는 사본을 유지하며, 책은 서재에 남아 있습니다.</string>
+    <string name="book_locker_retry">다시 시도</string>
+    <string name="book_locker_sign_in">Book Locker에서 이 책을 다운로드하려면 로그인하세요.</string>
+    <string name="book_locker_error_too_large">Book Locker에 넣기에는 너무 큽니다(파일당 100MB)</string>
+    <string name="book_locker_error_full">Book Locker가 가득 찼습니다</string>
+    <string name="book_locker_error_blocked">이 파일은 Book Locker에 저장할 수 없습니다</string>
+    <string name="book_locker_error_unavailable">지금은 Book Locker를 사용할 수 없습니다</string>
+    <string name="book_locker_error_not_found">이 책은 더 이상 Book Locker에 없습니다</string>
+    <string name="book_locker_error_damaged">파일이 이 책과 일치하지 않습니다</string>
+    <string name="book_locker_error_failed">Book Locker에 연결할 수 없습니다</string>
 </resources>

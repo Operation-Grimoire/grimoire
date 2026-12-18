@@ -22,6 +22,10 @@ import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.CardeaAccountIdentity
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.preferences.IncognitoManager
+import io.grimoire.app.data.book.BookFileStore
+import io.grimoire.app.data.book.BookImporter
+import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.OkHttpBookFileTransport
 import io.grimoire.app.data.sync.OkHttpNudgeConnector
 import io.grimoire.app.data.sync.OkHttpSyncTransport
 import io.grimoire.app.data.sync.RoomSyncDatabase
@@ -34,6 +38,7 @@ import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.domain.auth.HiddenLockSync
 import io.grimoire.app.domain.auth.RunnerHiddenLockSync
 import io.grimoire.app.util.isMainProcess
+import io.grimoire.reading.sync.HttpBookLocker
 import io.grimoire.reading.sync.HttpCellRemote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -41,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import java.util.Optional
+import javax.inject.Provider
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -88,7 +94,31 @@ object AccountModule {
         database: AppDatabase,
         client: OkHttpClient,
         @SyncScope scope: CoroutineScope,
-    ): SyncRunner = appSyncRunner(context, database, client, scope)
+        books: BookLockerSync,
+    ): SyncRunner = appSyncRunner(context, database, client, scope, books)
+
+    /** Imported books' files in the Book Locker, moved by the [SyncRunner] after each sync. */
+    @Provides
+    @Singleton
+    fun provideBookLockerSync(
+        database: AppDatabase,
+        client: OkHttpClient,
+        files: BookFileStore,
+        importer: BookImporter,
+        runner: Provider<SyncRunner>,
+    ): BookLockerSync {
+        val transport = OkHttpSyncTransport(client)
+        val fileTransport = OkHttpBookFileTransport(client)
+        return BookLockerSync(
+            database = RoomSyncDatabase(database),
+            lockerFor = { session -> HttpBookLocker(session, transport, fileTransport) },
+            original = files::original,
+            place = files::place,
+            imported = { url, name -> importer.importKept(url, name) },
+            session = { runner.get().connection?.session },
+            changed = { runner.get().nudge() },
+        )
+    }
 
     @Provides
     @Singleton

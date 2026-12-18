@@ -31,7 +31,21 @@ class BookFileStoreTest {
         assertEquals(listOf("$ABC.epub"), everything())
         files.stage("not kept yet".toByteArray().inputStream())
         assertEquals(3L, files.usage())
-        for (other in listOf("epub:0f0e", "txt:sha256:$ABC", "epub:sha256:../$ABC", "$url/a.xhtml")) assertEquals(null, files.original(other))
+        for (other in listOf("epub:0f0e", "txt:sha256:$ABC", "pdf:sha256:$ABC", "epub:sha256:../$ABC", "$url/a.xhtml")) assertEquals(null, files.original(other))
+    }
+
+    @Test fun aTxtFileIsKeptByItsHashAndFoundByItsKeyedUrl() {
+        val staged = files.stage(bytes.inputStream(), io.grimoire.reading.sync.LocalBookFormat.TXT)
+        assertEquals("txt:sha256:$ABC", staged.novelUrl)
+        assertTrue(files.keep(staged))
+        assertArrayEquals(bytes, files.original("txt:sha256:$ABC")?.readBytes())
+        // Each format is its own file: the EPUB of the same hash is not this one.
+        assertEquals(null, files.original(url))
+        assertEquals(listOf("$ABC.txt"), everything())
+        // Where a download of a book goes, whether it is here or not.
+        assertEquals(java.io.File(root, "$ABC.epub"), files.place(url))
+        assertEquals(java.io.File(root, "$ABC.txt"), files.place("txt:sha256:$ABC"))
+        assertEquals(null, files.place("txt:legacy"))
     }
 
     @Test fun theSameFileIsKeptOnceAndRepairsADamagedOne() {

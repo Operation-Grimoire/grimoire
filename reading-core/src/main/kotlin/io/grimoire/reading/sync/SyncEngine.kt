@@ -21,6 +21,12 @@ data class SyncReport(
 
     /** The account's hidden-categories lock, when this sync stored a new one. */
     val hiddenLock: HiddenLockRecord? = null,
+
+    /**
+     * Book Locker files the service refused. Each `file` was taken out of its edit, and the
+     * rest of the edit sent as it was: the novel syncs without its file.
+     */
+    val fileRefusals: List<BookFileRefusal> = emptyList(),
 )
 
 /** The sync state on this device belongs to another account. */
@@ -292,7 +298,11 @@ class SyncEngine(
             val settled = store.transaction { settle(batch, response, park = restamps >= MAX_RESTAMPS) }
             anchor = settled.anchor
             if (settled.restamped) restamps++
-            report = report.copy(pushed = report.pushed + settled.answered, rejected = report.rejected + settled.parked)
+            report = report.copy(
+                pushed = report.pushed + settled.answered,
+                rejected = report.rejected + settled.parked,
+                fileRefusals = report.fileRefusals + settled.fileRefusals,
+            )
             if (found != null) {
                 for (entry in batch) {
                     val choice = (entry.edit as? SyncEdit.PutNovel)?.membership
@@ -348,6 +358,7 @@ class SyncEngine(
         val restamped: Boolean,
         val taken: List<Long>,
         val anchor: MonotonicAnchor?,
+        val fileRefusals: List<BookFileRefusal>,
     )
 
     private suspend fun SyncTransaction.settle(batch: List<QueuedEdit>, response: PushResponse, park: Boolean): Settled {
@@ -358,6 +369,8 @@ class SyncEngine(
         val clockAheadPositions = HashSet<Long>()
         var parked = 0
         val done = ArrayList<Long>()
+        val refusals = ArrayList<BookFileRefusal>()
+        var stripped = 0
         for ((entry, result) in batch.zip(response.results)) {
             when (result) {
                 is EditResult.Accepted -> {
@@ -371,7 +384,10 @@ class SyncEngine(
                     done += entry.position
                 }
                 is EditResult.Rejected ->
-                    if (result.reason == Rejection.CLOCK_AHEAD && !park) {
+                    if (result.reason != Rejection.CLOCK_AHEAD && fileRefused(entry, result)?.also { refusals += it } != null) {
+                        // The rest of the edit goes as it was, in a push of its own.
+                        stripped++
+                    } else if (result.reason == Rejection.CLOCK_AHEAD && !park) {
                         val serverTime = result.serverTime ?: response.serverTime
                         ahead = if (ahead == null) serverTime else minOf(ahead, serverTime)
                         clockAheadPositions += entry.position
@@ -391,7 +407,22 @@ class SyncEngine(
         ahead?.let { next = restamp(next, it, clockAheadPositions) }
         saveState(next)
         val nextAnchor = monoAt?.let { MonotonicAnchor(response.serverTime, wallAt, it, genAt) }
-        return Settled(done.size + parked, parked, ahead != null, done, nextAnchor)
+        return Settled(done.size + parked + stripped, parked, ahead != null, done, nextAnchor, refusals)
+    }
+
+    /**
+     * The service refused the Book Locker file of a [PutNovel][SyncEdit.PutNovel]. The file
+     * leaves the edit, which goes again without it: the novel's other fields are not held
+     * back by a file. Null for any other refusal.
+     */
+    private suspend fun SyncTransaction.fileRefused(entry: QueuedEdit, result: EditResult.Rejected): BookFileRefusal? {
+        val edit = entry.edit as? SyncEdit.PutNovel ?: return null
+        val file = edit.file ?: return null
+        val refusal = BookFileRefusal.of(edit.novelId, file, result) ?: return null
+        val rest = edit.copy(file = null)
+        if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(entry.position))
+        else replace(entry.copy(edit = rest, batch = null, rejection = null))
+        return refusal
     }
 
     private suspend fun SyncTransaction.keep(record: SyncRecord, generation: Long) {

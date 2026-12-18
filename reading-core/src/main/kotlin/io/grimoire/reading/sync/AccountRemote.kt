@@ -24,6 +24,12 @@ data class AccountSummary(
     /** RFC 3339 timestamp when the account was created. */
     val createdAt: String,
     val usage: AccountUsage,
+    /** False, or null from a service before the Book Locker, when the deployment has no Book Locker storage. */
+    val bookLockerEnabled: Boolean? = null,
+    /** Bytes the account's Book Locker holds. */
+    val bookBytes: Long? = null,
+    /** The account's Book Locker limit, in bytes. */
+    val bookStorageLimitBytes: Long? = null,
 )
 
 /** One registered device returned by `GET /v1/devices`. */

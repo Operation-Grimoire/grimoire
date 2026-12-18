@@ -282,6 +282,67 @@ class SqlSyncStoreTest {
         assertEquals(record, store.lock)
     }
 
+    @Test fun aBookLockerFileIsKeptWithItsNovel() = runBlocking {
+        val sha = "c".repeat(64)
+        val url = "txt:sha256:$sha"
+        val id = SyncIds.novelId(-1, url)
+        val file = NovelFile(sha, 42, "txt", "text/plain", "Book.txt")
+        val record = SyncRecord.Novel(id, -1, url, true, 1, NovelSnapshot("Book"), seq = 3, hlc = stamp, file = file)
+        store.transaction { put(record, 1) }
+        assertEquals(mapOf(record.ref to record), store.records)
+        // Cleared in the cloud: the record has none.
+        val cleared = record.copy(file = null, seq = 4)
+        store.transaction { put(cleared, 1) }
+        assertEquals(mapOf(record.ref to cleared), store.records)
+        // Unnamed, and of a format a later version adds.
+        val later = record.copy(file = file.copy(format = "pdf", mediaType = "application/pdf", fileName = null), seq = 5)
+        store.transaction { put(later, 1) }
+        assertEquals(mapOf(record.ref to later), store.records)
+        // A row this version cannot take as a file reads as one with none.
+        store.database.transaction { it.execute("UPDATE sync_novels SET fileSize = 0") }
+        assertEquals(mapOf(record.ref to later.copy(file = null)), store.records)
+        // Queued with a file, an edit reads back with it.
+        val edit = SyncEdit.PutNovel(id, -1, url, file = file)
+        store.transaction { enqueue(edit, stamp, null) }
+        assertEquals(edit, store.outbox.values.single().edit)
+    }
+
+    @Test fun aStoreFromBeforeFilesGainsTheirColumnsAndPullsEverythingAgain() = runBlocking {
+        val stored = SyncRecord.Novel(novel, 7, "/n/1", true, 1, NovelSnapshot("Title"), seq = 2, hlc = stamp)
+        store.transaction {
+            saveState(SyncState("owner", device, cursor = "c1.1.3", fullResync = false))
+            put(stored, 1)
+        }
+        // The table as the version before files made it.
+        store.database.transaction { sql ->
+            sql.execute("ALTER TABLE sync_novels RENAME TO sync_novels_new")
+            sql.execute(
+                "CREATE TABLE sync_novels (id TEXT PRIMARY KEY NOT NULL, sourceId INTEGER NOT NULL, url TEXT NOT NULL, " +
+                    "inLibrary INTEGER NOT NULL, membershipRevision INTEGER NOT NULL, title TEXT, author TEXT, coverUrl TEXT, " +
+                    "sourceName TEXT, overrides INTEGER NOT NULL, overrideTitle TEXT, overrideAuthor TEXT, categoryId TEXT, " +
+                    "rating INTEGER, seq INTEGER NOT NULL, hlc TEXT NOT NULL, generation INTEGER NOT NULL)",
+            )
+            sql.execute(
+                "INSERT INTO sync_novels SELECT id, sourceId, url, inLibrary, membershipRevision, title, author, coverUrl, " +
+                    "sourceName, overrides, overrideTitle, overrideAuthor, categoryId, rating, seq, hlc, generation FROM sync_novels_new",
+            )
+            sql.execute("DROP TABLE sync_novels_new")
+            SyncSchema.upgrade(sql)
+        }
+        // A file another device kept before this one knew of files is behind the cursor: a full pull brings it.
+        assertEquals(SyncState("owner", device, null, fullResync = true, generation = 2), store.state)
+        assertEquals(mapOf(stored.ref to stored), store.records)
+        store.database.transaction { sql ->
+            assertEquals(
+                listOf("fileSha256", "fileSize", "fileFormat", "fileMediaType", "fileName"),
+                SyncSchema.columns(sql, "sync_novels").takeLast(5),
+            )
+        }
+        // Again, it finds nothing to do.
+        store.database.transaction { SyncSchema.upgrade(it) }
+        assertEquals(2L, store.state?.generation)
+    }
+
     @Test fun clearEmptiesAllSyncTablesAtomicallyWithoutInvokingMirror() = runBlocking {
         var mirrorCalls = 0
         val mirror = object : SyncMirror {

@@ -806,4 +806,26 @@
     <string name="browse_uninstall_private_description_multiple">Ці розширення буде негайно видалено з Grimoire.</string>
     <string name="browse_uninstall_mixed_description">Копії Grimoire буде видалено негайно. Android попросить підтвердити видалення копій, встановлених як застосунки.</string>
     <string name="extensions_remove_unloaded_private_description">%1$s має і застосунок Android, і несправну копію Grimoire. Виберіть, яку копію видалити.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">Ця книга є у вашому Book Locker. Завантажте її, щоб читати на цьому пристрої.</string>
+    <string name="book_locker_download">Завантажити</string>
+    <string name="book_locker_downloading">Завантаження з Book Locker…</string>
+    <string name="book_locker_uploading">Надсилання до Book Locker…</string>
+    <string name="book_locker_saved">Збережено в Book Locker</string>
+    <string name="book_locker_waiting">Очікує надсилання до Book Locker</string>
+    <string name="book_locker_not_uploaded">Немає в Book Locker</string>
+    <string name="book_locker_kept_local">Лише на цьому пристрої</string>
+    <string name="book_locker_upload">Надіслати до Book Locker</string>
+    <string name="book_locker_remove">Видалити з хмари</string>
+    <string name="book_locker_remove_title">Видалити з Book Locker?</string>
+    <string name="book_locker_remove_text">Копію у вашому Book Locker буде видалено. Цей та інші ваші пристрої збережуть свої копії, а книга залишиться в бібліотеці.</string>
+    <string name="book_locker_retry">Спробувати ще раз</string>
+    <string name="book_locker_sign_in">Увійдіть, щоб завантажити цю книгу з Book Locker.</string>
+    <string name="book_locker_error_too_large">Завеликий файл для Book Locker (100 МБ на файл)</string>
+    <string name="book_locker_error_full">Ваш Book Locker заповнений</string>
+    <string name="book_locker_error_blocked">Цей файл не можна зберігати в Book Locker</string>
+    <string name="book_locker_error_unavailable">Book Locker зараз недоступний</string>
+    <string name="book_locker_error_not_found">Цієї книги більше немає в Book Locker</string>
+    <string name="book_locker_error_damaged">Файл не відповідає цій книзі</string>
+    <string name="book_locker_error_failed">Не вдалося з\'єднатися з Book Locker</string>
 </resources>

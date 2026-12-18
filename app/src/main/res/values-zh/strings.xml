@@ -749,4 +749,26 @@
     <string name="browse_uninstall_private_description_multiple">这些扩展将立即从 Grimoire 中移除。</string>
     <string name="browse_uninstall_mixed_description">Grimoire 内部副本将立即移除。Android 将要求您确认移除已作为应用安装的副本。</string>
     <string name="extensions_remove_unloaded_private_description">%1$s 同时存在 Android 应用和无法使用的 Grimoire 副本。请选择要移除的副本。</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">这本书在你的 Book Locker 中。下载后即可在此设备上阅读。</string>
+    <string name="book_locker_download">下载</string>
+    <string name="book_locker_downloading">正在从 Book Locker 下载…</string>
+    <string name="book_locker_uploading">正在上传到 Book Locker…</string>
+    <string name="book_locker_saved">已保存到 Book Locker</string>
+    <string name="book_locker_waiting">等待上传到 Book Locker</string>
+    <string name="book_locker_not_uploaded">不在 Book Locker 中</string>
+    <string name="book_locker_kept_local">仅保存在此设备上</string>
+    <string name="book_locker_upload">上传到 Book Locker</string>
+    <string name="book_locker_remove">从云端移除</string>
+    <string name="book_locker_remove_title">从 Book Locker 移除？</string>
+    <string name="book_locker_remove_text">Book Locker 中的副本将被删除。此设备和你的其他设备会保留各自的副本，书籍仍保留在书架中。</string>
+    <string name="book_locker_retry">重试</string>
+    <string name="book_locker_sign_in">登录后即可从 Book Locker 下载这本书。</string>
+    <string name="book_locker_error_too_large">文件太大，无法存入 Book Locker（每个文件 100 MB）</string>
+    <string name="book_locker_error_full">你的 Book Locker 已满</string>
+    <string name="book_locker_error_blocked">此文件无法存储在 Book Locker 中</string>
+    <string name="book_locker_error_unavailable">Book Locker 暂时不可用</string>
+    <string name="book_locker_error_not_found">这本书已不在你的 Book Locker 中</string>
+    <string name="book_locker_error_damaged">文件与这本书不匹配</string>
+    <string name="book_locker_error_failed">无法连接 Book Locker</string>
 </resources>

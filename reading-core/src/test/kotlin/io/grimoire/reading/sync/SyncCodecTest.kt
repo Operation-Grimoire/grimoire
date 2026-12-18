@@ -23,6 +23,14 @@ class SyncCodecTest {
             novel, -7, "/n/\"quoted\" \\ é \n", Membership(false, 0), NovelSnapshot("Title"),
             NovelOverrides(), Choice.Clear, Choice.Clear,
         ),
+        SyncEdit.PutNovel(
+            SyncIds.novelId(-1, "txt:sha256:${"a".repeat(64)}"), -1, "txt:sha256:${"a".repeat(64)}",
+            Membership(true, 0), file = NovelFile("a".repeat(64), 100_000_000, "txt", "text/plain", "Book \"1\".txt"),
+        ),
+        SyncEdit.PutNovel(
+            SyncIds.novelId(-1, "epub:sha256:${"b".repeat(64)}"), -1, "epub:sha256:${"b".repeat(64)}",
+            file = NovelFile("b".repeat(64), 1, "epub", "application/epub+zip"),
+        ),
         SyncEdit.PutCategory("category"),
         SyncEdit.PutCategory("category", "Fantasy", 10_000, true),
         SyncEdit.PutCategory("category", order = 0, hidden = false),

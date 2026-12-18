@@ -15,7 +15,13 @@ import java.util.UUID
  * The [SyncRunner] of the app's own database. It reaches the service with [client]
  * and hears of the library's changes from Room. Making one starts nothing.
  */
-fun appSyncRunner(context: Context, database: AppDatabase, client: OkHttpClient, scope: CoroutineScope): SyncRunner {
+fun appSyncRunner(
+    context: Context,
+    database: AppDatabase,
+    client: OkHttpClient,
+    scope: CoroutineScope,
+    books: SyncedBookFiles? = null,
+): SyncRunner {
     val transport = OkHttpSyncTransport(client)
     return SyncRunner(
         database = RoomSyncDatabase(database),
@@ -26,6 +32,7 @@ fun appSyncRunner(context: Context, database: AppDatabase, client: OkHttpClient,
         clock = AndroidSyncClock(context),
         anchors = PreferencesAnchorStore(context.getSharedPreferences(PreferencesAnchorStore.FILE, Context.MODE_PRIVATE)),
         installation = installationId(context.noBackupFilesDir.resolve("sync-installation")),
+        books = books,
     )
 }
 

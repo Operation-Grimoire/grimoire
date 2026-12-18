@@ -33,6 +33,7 @@ import io.grimoire.app.data.reading.BulkReadingCompletion
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import io.grimoire.reading.storage.LibraryRepository
+import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.local.entity.CategoryEntity
@@ -402,8 +403,9 @@ class NovelDetailViewModel @Inject constructor(
     private var loginCheckJob: Job? = null
 
     init {
-        // What was read on another device shows here once it arrives. A local book is not synced.
-        if (!isLocal) syncRunner.refresh()
+        // What was read on another device shows here once it arrives. Of local books, only
+        // one keyed by its file's hash is synced.
+        if (!isLocal || LocalBooks.parse(novelUrl) != null) syncRunner.refresh()
         if (isMigrationTarget) viewModelScope.launch {
             _migrateFromTitle.value = novelDao.getById(migrateFromId)?.title.orEmpty()
         }

@@ -6,6 +6,7 @@ import io.grimoire.reading.sync.Choice
 import io.grimoire.reading.sync.DEFAULT_SEED_CHUNK_SIZE
 import io.grimoire.reading.sync.EARLIEST_FIRST_READ
 import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.Membership
 import io.grimoire.reading.sync.MonotonicAnchor
 import io.grimoire.reading.sync.NovelOverrides
@@ -37,8 +38,15 @@ import kotlin.math.abs
  * Synced: whether a novel is in the library, its category, the user's rating and the
  * title and author the user gave it; each category; each chapter's read flag, first
  * read, progress and label (title and number); and the chapter opened last in each
- * novel, as where to resume it. Only novels in the library, and never a local book. The
- * default category belongs to the device: a novel in it has no category.
+ * novel, as where to resume it. Only novels in the library. The default category belongs
+ * to the device: a novel in it has no category.
+ *
+ * **An imported book** syncs when it is keyed by its file (`epub:sha256:<hex>` or
+ * `txt:sha256:<hex>`): here under the local source, on the service under
+ * [LocalBooks.SOURCE_ID]. One from before books were keyed by their file stays on the
+ * device. Its file goes to the Book Locker apart from this mirror (see `BookLockerSync`);
+ * a novel that comes from sync without its file here has a row and no chapters until the
+ * file is downloaded. Its cover is a file of this device and is not sent.
  *
  * Progress, labels and resumes go one way for now: what another device sent is kept in
  * the records, and no row takes it. A label is what this device's source calls the chapter.
@@ -47,7 +55,7 @@ import kotlin.math.abs
  * name of more than 500 characters is read as its first 500, and an empty author,
  * cover or override as none, and a chapter number below 0 as none. The row keeps what
  * it holds until sync next writes it. A novel or a chapter whose address the service
- * would refuse is not synced, as a local book is not.
+ * would refuse is not synced.
  *
  * **From the app to sync.** [install] adds triggers that note which row changed, and
  * when, in `sync_changes`. [collect] compares each noted row with what sync knows of
@@ -110,26 +118,35 @@ class LibraryMirror(
         }
         if (present.isNotEmpty()) {
             // An older version sent no labels, progress or resumes: they go once, for what was read by then.
-            if (present != wanted) noteWhatWasRead(sql)
+            if (present != wanted) {
+                noteImportedBooks(sql)
+                noteWhatWasRead(sql)
+            }
             return
         }
         sql.execute("DELETE FROM sync_category_rows WHERE localId NOT IN (SELECT id FROM categories WHERE isDefault = 0)")
         sql.execute("$NOTE SELECT '$CATEGORY', id, '$CHANGED', $NOW, NULL, NULL FROM categories WHERE isDefault = 0 ORDER BY id")
         sql.execute(
             "$NOTE SELECT '$NOVEL', id, '$ENTERED', $NOW, NULL, NULL FROM novels " +
-                "WHERE favorite = 1 AND sourceId != $LOCAL_SOURCE_ID ORDER BY id",
+                "WHERE favorite = 1 AND ${synced()} ORDER BY id",
         )
     }
+
+    /** An older version left imported books on the device: those keyed by their file enter sync once. */
+    private fun noteImportedBooks(sql: SyncSql) = sql.execute(
+        "$NOTE SELECT '$NOVEL', id, '$ENTERED', $NOW, NULL, NULL FROM novels " +
+            "WHERE favorite = 1 AND sourceId = $LOCAL_SOURCE_ID AND ${synced()} ORDER BY id",
+    )
 
     private fun noteWhatWasRead(sql: SyncSql) {
         sql.execute(
             "$NOTE SELECT '$CHAPTER', c.id, '$BACKFILL', $NOW, NULL, NULL FROM chapters c JOIN novels n ON n.id = c.novelId " +
-                "WHERE n.favorite = 1 AND n.sourceId != $LOCAL_SOURCE_ID AND (c.read = 1 OR c.firstReadAt IS NOT NULL " +
+                "WHERE n.favorite = 1 AND ${synced("n.")} AND (c.read = 1 OR c.firstReadAt IS NOT NULL " +
                 "OR c.readProgress > 0) ORDER BY c.id",
         )
         sql.execute(
             "$NOTE SELECT '$RESUME', id, '$BACKFILL', $NOW, NULL, NULL FROM novels WHERE favorite = 1 " +
-                "AND sourceId != $LOCAL_SOURCE_ID AND id IN (SELECT novelId FROM reading_history) ORDER BY id",
+                "AND ${synced()} AND id IN (SELECT novelId FROM reading_history) ORDER BY id",
         )
     }
 
@@ -308,8 +325,17 @@ class LibraryMirror(
         val rating: Int?,
         val overrides: NovelOverrides,
     ) {
-        /** A local book stays on the device, and so does a novel whose address the service would refuse. */
-        val synced get() = sourceId != LOCAL_SOURCE_ID && SyncLimits.url(url) != null
+        /** The novel's source on the service: [LocalBooks.SOURCE_ID] for an imported book. Null when it is not synced. */
+        val wireSource: Long? = wireSource(sourceId, url)
+
+        /** An imported book from before books were keyed by their file stays on the device, and so does a novel whose address the service would refuse. */
+        val synced get() = wireSource != null && SyncLimits.url(url) != null
+
+        /** Its sync id. Only for one that is [synced]. */
+        val novelId get() = SyncIds.novelId(checkNotNull(wireSource), url)
+
+        /** An imported book's cover is a file on this device: another one could not show it. */
+        val sentCover get() = cover.takeUnless { sourceId == LOCAL_SOURCE_ID }
     }
 
     /** A category with an empty name has a space for one: the service takes no empty name. */
@@ -413,8 +439,9 @@ class LibraryMirror(
         /** The row of a novel in the library here, by its sync id. */
         private fun libraryRow(novelId: String): Long? {
             val rows = libraryRows ?: sql.query(
-                "SELECT id, sourceId, url FROM novels WHERE favorite = 1 AND sourceId != $LOCAL_SOURCE_ID",
-            ) { SyncIds.novelId(it.long(1)!!, it.text(2)!!) to it.long(0)!! }.toMap().also { libraryRows = it }
+                "SELECT id, sourceId, url FROM novels WHERE favorite = 1 AND ${synced()}",
+            ) { row -> wireSource(row.long(1)!!, row.text(2)!!)?.let { SyncIds.novelId(it, row.text(2)!!) to row.long(0)!! } }
+                .filterNotNull().toMap().also { libraryRows = it }
             return rows[novelId]
         }
 
@@ -512,9 +539,9 @@ class LibraryMirror(
             // A row that is gone has said so in a note of its own.
             val row = novelRow("n.id = ?", localId) ?: return null
             if (!row.synced) return null
-            val id = SyncIds.novelId(row.sourceId, row.url)
+            val id = row.novelId
             val known = known(id, weighing = true)
-            val nothing = SyncEdit.PutNovel(id, row.sourceId, row.url)
+            val nothing = SyncEdit.PutNovel(id, checkNotNull(row.wireSource), row.url)
             // What the user changed here, and what the service refused: both are asked about.
             val asked = fields + known.refused
             if (!row.inLibrary) {
@@ -531,7 +558,7 @@ class LibraryMirror(
             if (!known.inLibrary) {
                 edit = edit.copy(
                     membership = Membership(true, known.revision),
-                    snapshot = NovelSnapshot(row.title, row.author, row.cover, known.sourceName),
+                    snapshot = NovelSnapshot(row.title, row.author, row.sentCover, known.sourceName),
                 )
             }
             val category = categoryRowOf(known.category)
@@ -587,9 +614,10 @@ class LibraryMirror(
         /** A novel in the library lost its row, or its row now names another novel. */
         private suspend fun novelLeft(sourceId: Long, url: String, at: Long) {
             if (novelRow("n.sourceId = ? AND n.url = ?", sourceId, url)?.inLibrary == true) return
-            val id = SyncIds.novelId(sourceId, url)
+            val wire = wireSource(sourceId, url) ?: return
+            val id = SyncIds.novelId(wire, url)
             val known = known(id, weighing = true)
-            if (known.inLibrary) queue(SyncEdit.PutNovel(id, sourceId, url, Membership(false, known.revision)), at)
+            if (known.inLibrary) queue(SyncEdit.PutNovel(id, wire, url, Membership(false, known.revision)), at)
         }
 
         private suspend fun categoryChanged(localId: Long, at: Long) {
@@ -630,9 +658,11 @@ class LibraryMirror(
         private suspend fun chapterChanged(localId: Long, fields: Set<String>, at: Long) {
             val found = sql.query(
                 "SELECT $CHAPTER_COLUMNS, n.sourceId, n.url FROM chapters c JOIN novels n ON n.id = c.novelId " +
-                    "WHERE c.id = ? AND n.favorite = 1 AND n.sourceId != $LOCAL_SOURCE_ID",
+                    "WHERE c.id = ? AND n.favorite = 1 AND ${synced("n.")}",
                 listOf(localId),
-            ) { chapterRow(it) to SyncLimits.url(it.text(8))?.let { url -> SyncIds.novelId(it.long(7)!!, url) } }.firstOrNull() ?: return
+            ) { row ->
+                chapterRow(row) to SyncLimits.url(row.text(8))?.let { url -> wireSource(row.long(7)!!, url)?.let { SyncIds.novelId(it, url) } }
+            }.firstOrNull() ?: return
             chapterChanged(found.second ?: return, found.first, fields, at)
         }
 
@@ -701,7 +731,7 @@ class LibraryMirror(
         /** The reader opened the chapter at [url] of the novel in row [localId]. */
         private suspend fun resumed(localId: Long, url: String?, at: Long) {
             val row = novelRow("n.id = ?", localId) ?: return
-            if (row.synced && row.inLibrary) resume(SyncIds.novelId(row.sourceId, row.url), localId, url, at)
+            if (row.synced && row.inLibrary) resume(row.novelId, localId, url, at)
         }
 
         /**
@@ -732,11 +762,13 @@ class LibraryMirror(
         // ---- From sync to the app ----
 
         suspend fun show(record: SyncRecord.Novel) {
-            if (record.sourceId == LOCAL_SOURCE_ID) return
+            // An imported book is under the local source here; one this version cannot key by its file is passed over.
+            val sourceId = localSource(record.sourceId, record.novelUrl) ?: return
             val waiting = known(record.novelId).waiting
             val category = categoryRowOf(record.categoryId)
             val overrides = record.overrides ?: NovelOverrides()
-            val row = novelRow("n.sourceId = ? AND n.url = ?", record.sourceId, record.novelUrl)
+            // A Book Locker file that was cleared changes nothing here: the copy on this device stays.
+            val row = novelRow("n.sourceId = ? AND n.url = ?", sourceId, record.novelUrl)
             if (row == null) {
                 if (!record.inLibrary || MEMBERSHIP in waiting) return
                 sql.execute(
@@ -745,7 +777,8 @@ class LibraryMirror(
                         "notifyOnNewChapters, notifyOnNewLockedChapters, autoDownloadNewChapters, overrideTitle, overrideAuthor) " +
                         "VALUES (?, ?, ?, ?, ?, '', 0, 1, 0, 0, ?, 0, 0, ?, 0, 0, 0, 0, ?, ?)",
                     listOf(
-                        record.sourceId, record.novelUrl, record.snapshot?.title ?: record.novelUrl, record.snapshot?.coverUrl,
+                        sourceId, record.novelUrl, record.snapshot?.title ?: record.novelUrl,
+                        record.snapshot?.coverUrl.takeUnless { sourceId == LOCAL_SOURCE_ID },
                         record.snapshot?.author, category, record.rating?.toLong(), overrides.title, overrides.author,
                     ),
                 )
@@ -911,10 +944,30 @@ class LibraryMirror(
         private fun note(kind: String, row: String, field: String, identity: String = "NULL, NULL", where: String = "") =
             "$NOTE SELECT '$kind', $row, '$field', $NOW, $identity$where;"
 
-        private const val SYNCED = "sourceId != $LOCAL_SOURCE_ID"
+        /**
+         * A novel row that syncs, in SQL: of a source, or an imported book keyed by its file.
+         * [wireSource] checks the URL in full; this only has to let no synced row through.
+         */
+        private fun synced(row: String = "") =
+            "(${row}sourceId != $LOCAL_SOURCE_ID OR ${row}url GLOB 'epub:sha256:*' OR ${row}url GLOB 'txt:sha256:*')"
+
+        /** The novel's source on the service, or null for a row that does not sync: an imported book from before keys. */
+        internal fun wireSource(sourceId: Long, url: String): Long? = when {
+            sourceId != LOCAL_SOURCE_ID -> sourceId
+            LocalBooks.parse(url) != null -> LocalBooks.SOURCE_ID
+            else -> null
+        }
+
+        /** The source of a record's novel here: the local one for an imported book. Null for one that is not kept here. */
+        internal fun localSource(sourceId: Long, url: String): Long? = when {
+            sourceId == LocalBooks.SOURCE_ID -> LOCAL_SOURCE_ID.takeIf { LocalBooks.parse(url) != null }
+            sourceId == LOCAL_SOURCE_ID -> null
+            else -> sourceId
+        }
+
         private const val NOT_INCOGNITO = "NOT EXISTS (SELECT 1 FROM $INCOGNITO)"
-        private const val OF_LIBRARY_NOVEL =
-            "EXISTS (SELECT 1 FROM novels WHERE id = NEW.novelId AND favorite = 1 AND $SYNCED)"
+        private val OF_LIBRARY_NOVEL =
+            "EXISTS (SELECT 1 FROM novels WHERE id = NEW.novelId AND favorite = 1 AND ${synced()})"
 
         /**
          * Each trigger appends a note and does nothing else, but for progress: the reader
@@ -923,25 +976,25 @@ class LibraryMirror(
          * checks that something changed.
          */
         val TRIGGERS: Map<String, String> = mapOf(
-            "novel_added" to "AFTER INSERT ON novels WHEN NEW.favorite = 1 AND NEW.$SYNCED " +
+            "novel_added" to "AFTER INSERT ON novels WHEN NEW.favorite = 1 AND ${synced("NEW.")} " +
                 "BEGIN ${note(NOVEL, "NEW.id", MEMBERSHIP)} END",
-            "novel_membership" to "AFTER UPDATE OF favorite ON novels WHEN OLD.favorite != NEW.favorite AND NEW.$SYNCED " +
+            "novel_membership" to "AFTER UPDATE OF favorite ON novels WHEN OLD.favorite != NEW.favorite AND ${synced("NEW.")} " +
                 "BEGIN ${note(NOVEL, "NEW.id", MEMBERSHIP)} END",
             "novel_category" to "AFTER UPDATE OF categoryId ON novels " +
-                "WHEN OLD.categoryId IS NOT NEW.categoryId AND NEW.favorite = 1 AND NEW.$SYNCED " +
+                "WHEN OLD.categoryId IS NOT NEW.categoryId AND NEW.favorite = 1 AND ${synced("NEW.")} " +
                 "BEGIN ${note(NOVEL, "NEW.id", IN_CATEGORY)} END",
             "novel_rating" to "AFTER UPDATE OF userRating ON novels " +
-                "WHEN OLD.userRating IS NOT NEW.userRating AND NEW.favorite = 1 AND NEW.$SYNCED " +
+                "WHEN OLD.userRating IS NOT NEW.userRating AND NEW.favorite = 1 AND ${synced("NEW.")} " +
                 "BEGIN ${note(NOVEL, "NEW.id", RATING)} END",
             "novel_overrides" to "AFTER UPDATE OF overrideTitle, overrideAuthor ON novels " +
                 "WHEN (OLD.overrideTitle IS NOT NEW.overrideTitle OR OLD.overrideAuthor IS NOT NEW.overrideAuthor) " +
-                "AND NEW.favorite = 1 AND NEW.$SYNCED " +
+                "AND NEW.favorite = 1 AND ${synced("NEW.")} " +
                 "BEGIN ${note(NOVEL, "NEW.id", OVERRIDES)} END",
             // The row names another novel now: the one it was leaves, the one it is enters.
             "novel_moved" to "AFTER UPDATE OF sourceId, url ON novels WHEN OLD.sourceId != NEW.sourceId OR OLD.url != NEW.url BEGIN " +
-                note(NOVEL, "OLD.id", LEFT, "OLD.sourceId, OLD.url", " WHERE OLD.favorite = 1 AND OLD.$SYNCED") + " " +
-                note(NOVEL, "NEW.id", MEMBERSHIP, where = " WHERE NEW.favorite = 1 AND NEW.$SYNCED") + " END",
-            "novel_removed" to "AFTER DELETE ON novels WHEN OLD.favorite = 1 AND OLD.$SYNCED " +
+                note(NOVEL, "OLD.id", LEFT, "OLD.sourceId, OLD.url", " WHERE OLD.favorite = 1 AND ${synced("OLD.")}") + " " +
+                note(NOVEL, "NEW.id", MEMBERSHIP, where = " WHERE NEW.favorite = 1 AND ${synced("NEW.")}") + " END",
+            "novel_removed" to "AFTER DELETE ON novels WHEN OLD.favorite = 1 AND ${synced("OLD.")} " +
                 "BEGIN ${note(NOVEL, "OLD.id", LEFT, "OLD.sourceId, OLD.url")} END",
             "category_added" to "AFTER INSERT ON categories WHEN NEW.isDefault = 0 " +
                 "BEGIN ${note(CATEGORY, "NEW.id", CHANGED)} END",

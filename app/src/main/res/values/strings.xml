@@ -766,4 +766,26 @@
     <string name="browse_uninstall_private_description_multiple">These extensions will be removed immediately from Grimoire.</string>
     <string name="browse_uninstall_mixed_description">Grimoire copies will be removed immediately. Android will ask you to confirm removing any installed app copies.</string>
     <string name="extensions_remove_unloaded_private_description">%1$s has both an Android app and an unusable Grimoire copy. Choose which copy to remove.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">This book is in your Book Locker. Download it to read it on this device.</string>
+    <string name="book_locker_download">Download</string>
+    <string name="book_locker_downloading">Downloading from your Book Locker…</string>
+    <string name="book_locker_uploading">Uploading to your Book Locker…</string>
+    <string name="book_locker_saved">Saved in your Book Locker</string>
+    <string name="book_locker_waiting">Waiting to upload to your Book Locker</string>
+    <string name="book_locker_not_uploaded">Not in your Book Locker</string>
+    <string name="book_locker_kept_local">Kept on this device only</string>
+    <string name="book_locker_upload">Upload to Book Locker</string>
+    <string name="book_locker_remove">Remove from cloud</string>
+    <string name="book_locker_remove_title">Remove from Book Locker?</string>
+    <string name="book_locker_remove_text">The copy in your Book Locker is deleted. This device and your other devices keep their copies, and the book stays in your library.</string>
+    <string name="book_locker_retry">Try again</string>
+    <string name="book_locker_sign_in">Sign in to download this book from your Book Locker.</string>
+    <string name="book_locker_error_too_large">Too large for the Book Locker (100 MB per file)</string>
+    <string name="book_locker_error_full">Your Book Locker is full</string>
+    <string name="book_locker_error_blocked">This file can\'t be stored in the Book Locker</string>
+    <string name="book_locker_error_unavailable">The Book Locker is unavailable right now</string>
+    <string name="book_locker_error_not_found">This book is no longer in your Book Locker</string>
+    <string name="book_locker_error_damaged">The file didn\'t match this book</string>
+    <string name="book_locker_error_failed">Couldn\'t reach the Book Locker</string>
 </resources>

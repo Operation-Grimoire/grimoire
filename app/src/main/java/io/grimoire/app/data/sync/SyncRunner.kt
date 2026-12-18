@@ -152,6 +152,8 @@ class SyncRunner(
     private val anchors: AnchorStore = AnchorStore.None,
     private val random: Random = SecureRandom(),
     private val settleMillis: Long = SETTLE,
+    /** Imported books' files in the Book Locker, moved after each sync. None: only the library syncs. */
+    private val books: SyncedBookFiles? = null,
     /**
      * This install, from storage that backups and device transfers leave out. A saved
      * device id is reused only on the install that saved it, so a restored copy of the
@@ -222,7 +224,29 @@ class SyncRunner(
             if (!offered) engine.retryRejected()
             offered = true
             return try {
-                engine.sync()
+                val report = engine.sync()
+                val files = books ?: return report
+                files.synced(report)
+                // A file failing never fails the library's sync.
+                val queued = try {
+                    files.upload(connection.session) { engine.queue(it) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (!queued) return report
+                // The service keeps the uploaded files now, not at the next sync.
+                val kept = engine.sync()
+                files.synced(kept)
+                SyncReport(
+                    pushed = report.pushed + kept.pushed,
+                    pulled = report.pulled + kept.pulled,
+                    rejected = report.rejected + kept.rejected,
+                    fullResync = report.fullResync || kept.fullResync,
+                    hiddenLock = kept.hiddenLock ?: report.hiddenLock,
+                    fileRefusals = report.fileRefusals + kept.fileRefusals,
+                )
             } finally {
                 anchors.save(engine.monotonicAnchor)
             }

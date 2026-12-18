@@ -195,8 +195,9 @@ A platform runs `SyncSchema.statements` in the migration that adds sync, and whe
 creates a new database. The statements create what is missing and change nothing
 that exists. A database that has sync from an older version runs `SyncSchema.upgrade`
 in its migration. It creates `sync_resumes` and the lock's tables, adds the label
-columns to `sync_chapter_states`, and keeps every row and queued edit. The engine passed
-over the resumes, labels and lock it pulled before, so the store then pulls every record
+columns to `sync_chapter_states` and the file columns to `sync_novels`, and keeps
+every row and queued edit. The engine passed
+over the resumes, labels, lock and files it pulled before, so the store then pulls every record
 again (a full pull, as after an expired cursor). It may run again.
 
 On a complete account reset, `SyncStore.clear()` deletes all eight `SyncSchema`
@@ -260,8 +261,10 @@ the new key with everything the user set on it, and its file is kept from then o
 When more than one old book matches, none is changed and a new one is added. An app
 backup made before that names the old key, so restoring it does not find the book.
 
-Local books are keyed but not synced yet: `LibraryMirror` passes over source id 0
-until the book locker (Phase 4).
+A text file is keyed the same way by its hash, as `txt:sha256:<64 lowercase hex>`,
+and kept as `files/books/<sha256>.txt`. Its chapters are `<novelUrl>/<n>`, numbered
+from 1 in the order the importer splits the file. Local books keyed this way sync with
+the account (see [Book Locker](#book-locker)); an older key does not.
 
 Shared deterministic test vectors (using `localSourceId = -1` and
 `sha256Hex = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`):
@@ -275,6 +278,71 @@ Shared deterministic test vectors (using `localSourceId = -1` and
 | `OEBPS/content.opf` | `../Text/ch 01.xhtml#sec1` | `Text/ch%2001.xhtml#sec1` | `chp_s7irgbatuitvr4udlq2y4jqsxz` |
 | `OEBPS/content.opf` | `Text/第1章.xhtml#` | `OEBPS/Text/%E7%AC%AC1%E7%AB%A0.xhtml` | `chp_njzj22g26gubqpcbanf6yxc3fr` |
 | `OEBPS/content.opf` | `Text/第1章.xhtml#節 1` | `OEBPS/Text/%E7%AC%AC1%E7%AB%A0.xhtml#%E7%AF%80%201` | `chp_xu3xie7ip5thz4hpljmwcbbver` |
+
+## Book Locker
+
+The Book Locker keeps the original file of an imported book with the account, so another
+device can download it. `LocalBooks`, `BookLocker.kt` and `HttpBookLocker` in
+`reading-core` hold the rules; the Android app drives them from `BookLockerSync`.
+
+**Identity.** A local book is synced under source id `-1` (Android stores it under 0
+and maps it). Its URL is `<format>:sha256:<64 lowercase hex>`, with format `epub` or
+`txt`, and its novel id is `SyncIds.novelId(-1, url)`. Only a book keyed this way is
+synced; a book with an older key stays on the device.
+
+**The file on the record.** A novel record may carry `file`: `sha256`, `size`
+(1..100,000,000 bytes), `format`, `mediaType` and an optional `fileName` (folders,
+control characters and runs of whitespace removed, at most 500 characters). The
+record syncs like any other: title, category, chapter states and resumes need no
+file. `LibraryMirror` never sends `file`. Only the uploader does, after the file is
+stored, and it reads size and hash from the bytes again, so a device never restates
+another size or format for a hash (the service refuses that as `invalid_file`).
+
+**Upload.** For each favorite local book whose record has no file:
+
+1. `GET /v1/account` says whether the locker is on.
+2. `POST /v1/books/upload` with the novel id, hash, size, format, media type and name.
+   The answer is `exists` (the account already has these bytes, even if the locker is at
+   its limit), `402` if the file would exceed storage, or an upload address with the
+   headers it requires.
+3. The file is sent with exactly those headers in one `PUT`, without the account's
+   token. The address must be HTTPS (plain HTTP only when the service itself is a
+   local build).
+4. A `putNovel` with `file` is queued and pushed in the same sync.
+
+**Refusals.** The service refuses a file on its own: `rejected` with reason
+`id_mismatch` and detail `invalid_file`, `file_missing`, `file_blocked` or
+`book_locker_unavailable`, or `quota_exceeded` with detail `book_storage`. The engine
+then drops `file` from the edit and sends the rest again, so a refused file holds back
+nothing else, and reports it in `SyncReport.fileRefusals`. Typed errors of the upload
+and download calls: `402` storage exceeded, `403` blocked, `404` not found, `503`
+locker unavailable.
+
+**Download.** `GET /v1/books/{novelId}/download` returns an address, its expiry and
+the file. The bytes stream to a temporary file beside the target; the length must not
+pass the stated size, and size and hash must match before the file is moved into place.
+The book is then imported from it as if the user had opened the file, keeping its
+title and reading state.
+
+**Remove from cloud.** `DELETE /v1/books/{novelId}/file` removes the stored file and
+clears `file` on the record. The book and its copy on each device stay. `book_locker_files`
+remembers, per account, which books this device saw with a file in the cloud: a device that
+deleted the file, or that saw it in the cloud and later sees `file` cleared, marks it kept
+local and does not upload it again until a person asks (`uploadAgain`). The wire contract
+carries no server-side removal tombstone (deleting only clears `file` to `null`), so a
+device that never observed the prior cloud copy — such as a new install or an offline device
+that never synced while the file was in the cloud — cannot distinguish a removed file from
+one that was never uploaded, and uploads its copy.
+
+**On screen.** The novel page of a synced local book shows whether its file is in the
+cloud, on this device, waiting or failing, and offers Download, Upload, Remove from cloud and
+Try again.
+
+| Call | Request |
+| --- | --- |
+| Prepare upload | `POST /v1/books/upload` -> `BookUpload.Exists` or `BookUpload.Required(uploadUrl, expiresAt, requiredHeaders)` |
+| Prepare download | `GET /v1/books/{novelId}/download` -> `BookDownload(downloadUrl, expiresAt, file)` |
+| Delete file | `DELETE /v1/books/{novelId}/file` -> `DeletedBookFile(novel, bookBytes)` |
 
 ## The service over HTTP
 
@@ -426,7 +494,8 @@ The store lives in the app's Room database, so a sync transaction is a Room
 transaction: the records, the queue and the app's rows change together or not at
 all. `RoomSyncDatabase` is the `SyncSqlDatabase`. Version 37 of the database adds the
 store's tables and two more (`LibrarySyncSchema`), and versions 38 (labels and resumes)
-and 39 (the hidden-categories lock) run `SyncSchema.upgrade`. They are not Room entities, and neither migration touches a
+39 (the hidden-categories lock) and 40 (Book Locker file columns on `sync_novels`)
+run `SyncSchema.upgrade`. They are not Room entities, and neither migration touches a
 table the app had.
 
 | Table | Holds |
@@ -441,8 +510,10 @@ reads `reading_history`, and never writes it.
 **What is synced.** Whether a novel is in the library, its category, the user's
 rating, and the title and author the user gave it. Each category: name, order,
 hidden. Each chapter's read flag, first read, progress and label. The chapter opened
-last in each novel, as its resume. Only novels in the library are synced, and never a
-local book. The default category belongs to the device: a novel in it has no category
+last in each novel, as its resume. Only novels in the library are synced. A local
+book syncs only when keyed by its file's hash, under source id `-1`, and without its
+cover (see [Book Locker](#book-locker)). `book_locker_files` remembers, per account,
+which files were in the cloud and which the user removed from it. The default category belongs to the device: a novel in it has no category
 in sync. The hidden-categories PIN's hash, as the account's lock (see
 [The hidden-categories lock](#the-hidden-categories-lock)).
 
@@ -593,7 +664,7 @@ own for it, and nothing more is written to the database.
 **When someone comes to look,** the app asks for what other devices changed with
 `refresh`: when the process comes to the foreground (`SyncOnForeground`, on
 `ProcessLifecycleOwner`), and when a novel's page opens (`NovelDetailViewModel`, not for
-a local book). Both may ask as often as they like. A `refresh` is dropped rather than
+a local book with an older key). Both may ask as often as they like. A `refresh` is dropped rather than
 kept for later, and cuts no backoff short and ends no halt.
 
 What the runner does after a failure depends on what failed. Nothing is lost
@@ -799,7 +870,8 @@ service's local build.
 - Keeping two accounts' libraries apart on one device: the question when another
   account signs in offers only to sync this library, or to sign out.
 - Sign-in with Google or Apple, and the account's devices, usage and deletion on screen.
-- Local books: the file locker, and the offer to upload books that have no original.
+- Local books: the offer to upload books that were imported before their original was
+  kept, and PDFs or other formats.
 - Merging categories of the same name from two devices.
 - Opening a novel at the place another device left it. Progress and resumes are sent and
   kept, and nothing shows what came from elsewhere.

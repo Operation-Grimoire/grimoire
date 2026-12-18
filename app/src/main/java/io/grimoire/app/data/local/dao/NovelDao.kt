@@ -102,6 +102,13 @@ interface NovelDao {
     """)
     suspend fun getUnkeyedEpubs(title: String): List<NovelEntity>
 
+    /** TXT books imported before books were keyed by their file, under a random key. */
+    @Query("""
+        SELECT * FROM novels WHERE sourceId = 0 AND title = :title
+          AND url LIKE 'txt:%' AND url NOT LIKE 'txt:sha256:%'
+    """)
+    suspend fun getUnkeyedTxts(title: String): List<NovelEntity>
+
     /** Membership writes must not copy stale metadata or modify categories/progress. */
     @Query("UPDATE novels SET favorite = :inLibrary WHERE sourceId = :sourceId AND url = :url")
     suspend fun setLibraryMembership(sourceId: Long, url: String, inLibrary: Boolean): Int

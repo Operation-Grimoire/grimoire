@@ -55,6 +55,12 @@ internal fun encodeEdit(edit: SyncEdit): String = buildJsonObject {
             edit.overrides?.let { group("overrides") { text("title", it.title); text("author", it.author) } }
             edit.category?.let { choice("category", it) { value -> JsonPrimitive(value) } }
             edit.rating?.let { choice("rating", it) { value -> JsonPrimitive(value) } }
+            edit.file?.let {
+                group("file") {
+                    put("sha256", it.sha256); put("size", it.size); put("format", it.format); put("mediaType", it.mediaType)
+                    text("name", it.fileName)
+                }
+            }
         }
         is SyncEdit.PutCategory -> {
             put("type", "category")
@@ -92,7 +98,7 @@ internal fun decodeEdit(text: String): SyncEdit {
     require(json.required("format").int() == FORMAT) { "A queued edit in a format this version does not read" }
     return when (val type = json.required("type").string()) {
         "novel" -> SyncEdit.PutNovel(
-            novelId = json.edit("id", "source", "url", "membership", "snapshot", "overrides", "category", "rating")
+            novelId = json.edit("id", "source", "url", "membership", "snapshot", "overrides", "category", "rating", "file")
                 .required("id").string(),
             sourceId = json.required("source").long(),
             novelUrl = json.required("url").string(),
@@ -105,6 +111,12 @@ internal fun decodeEdit(text: String): SyncEdit {
             overrides = json.group("overrides", "title", "author")?.let { NovelOverrides(it.text("title"), it.text("author")) },
             category = json.choice("category") { it.string() },
             rating = json.choice("rating") { it.int() },
+            file = json.group("file", "sha256", "size", "format", "mediaType", "name")?.let {
+                NovelFile(
+                    it.required("sha256").string(), it.required("size").long(), it.required("format").string(),
+                    it.required("mediaType").string(), it.text("name"),
+                )
+            },
         )
         "category" -> SyncEdit.PutCategory(
             categoryId = json.edit("id", "name", "order", "hidden").required("id").string(),

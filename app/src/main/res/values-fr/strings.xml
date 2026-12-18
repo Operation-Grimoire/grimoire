@@ -783,4 +783,26 @@
     <string name="browse_uninstall_private_description_multiple">Ces extensions seront immédiatement supprimées de Grimoire.</string>
     <string name="browse_uninstall_mixed_description">Les copies Grimoire seront supprimées immédiatement. Android vous demandera de confirmer la suppression des copies installées comme applications.</string>
     <string name="extensions_remove_unloaded_private_description">%1$s possède à la fois une application Android et une copie Grimoire inutilisable. Choisissez la copie à supprimer.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">Ce livre est dans votre Book Locker. Téléchargez-le pour le lire sur cet appareil.</string>
+    <string name="book_locker_download">Télécharger</string>
+    <string name="book_locker_downloading">Téléchargement depuis votre Book Locker…</string>
+    <string name="book_locker_uploading">Envoi vers votre Book Locker…</string>
+    <string name="book_locker_saved">Enregistré dans votre Book Locker</string>
+    <string name="book_locker_waiting">En attente d\'envoi vers votre Book Locker</string>
+    <string name="book_locker_not_uploaded">Pas dans votre Book Locker</string>
+    <string name="book_locker_kept_local">Uniquement sur cet appareil</string>
+    <string name="book_locker_upload">Envoyer vers le Book Locker</string>
+    <string name="book_locker_remove">Retirer du cloud</string>
+    <string name="book_locker_remove_title">Retirer du Book Locker ?</string>
+    <string name="book_locker_remove_text">La copie de votre Book Locker est supprimée. Cet appareil et vos autres appareils gardent leurs copies, et le livre reste dans votre bibliothèque.</string>
+    <string name="book_locker_retry">Réessayer</string>
+    <string name="book_locker_sign_in">Connectez-vous pour télécharger ce livre depuis votre Book Locker.</string>
+    <string name="book_locker_error_too_large">Trop volumineux pour le Book Locker (100 Mo par fichier)</string>
+    <string name="book_locker_error_full">Votre Book Locker est plein</string>
+    <string name="book_locker_error_blocked">Ce fichier ne peut pas être stocké dans le Book Locker</string>
+    <string name="book_locker_error_unavailable">Le Book Locker est indisponible pour le moment</string>
+    <string name="book_locker_error_not_found">Ce livre n\'est plus dans votre Book Locker</string>
+    <string name="book_locker_error_damaged">Le fichier ne correspond pas à ce livre</string>
+    <string name="book_locker_error_failed">Impossible de joindre le Book Locker</string>
 </resources>

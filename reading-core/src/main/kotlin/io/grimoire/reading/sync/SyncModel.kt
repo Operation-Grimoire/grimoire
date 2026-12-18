@@ -48,6 +48,8 @@ sealed interface SyncRecord {
         val rating: Int? = null,
         override val seq: Long,
         override val hlc: Hlc,
+        /** Imported books only: the file the Book Locker holds. Null when none, or it was deleted from the cloud. */
+        val file: NovelFile? = null,
     ) : SyncRecord {
         override val ref get() = RecordRef(RecordKind.NOVEL, novelId)
     }
@@ -135,9 +137,18 @@ sealed interface SyncEdit {
         val category: Choice<String>? = null,
         /** 1 to 10. */
         val rating: Choice<Int>? = null,
+        /**
+         * Imported books only: keep this file, uploaded first, in the Book Locker. It must be
+         * the file [novelUrl] names under [LocalBooks.SOURCE_ID]. The service refuses a file
+         * that restates another size or format for a hash it holds.
+         */
+        val file: NovelFile? = null,
     ) : SyncEdit {
         init {
             require(rating !is Choice.Set || rating.value in 1..10) { "A rating is from 1 to 10" }
+            require(file == null || (sourceId == LocalBooks.SOURCE_ID && novelUrl == file.novelUrl)) {
+                "A file belongs to the imported book its hash names"
+            }
         }
 
         override val target get() = RecordRef(RecordKind.NOVEL, novelId)
@@ -233,6 +244,9 @@ sealed interface EditResult {
     /** [record] is the record after this push, whichever edit won. */
     data class Accepted(val outcome: Outcome, val record: SyncRecord) : EditResult
 
-    /** [serverTime] comes with [Rejection.CLOCK_AHEAD]: the time to re-stamp against. */
-    data class Rejected(val reason: Rejection, val serverTime: Long? = null) : EditResult
+    /**
+     * [serverTime] comes with [Rejection.CLOCK_AHEAD]: the time to re-stamp against.
+     * [detail] says more, for a Book Locker file: see [BookFileRefusal].
+     */
+    data class Rejected(val reason: Rejection, val serverTime: Long? = null, val detail: String? = null) : EditResult
 }

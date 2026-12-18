@@ -750,4 +750,26 @@
     <string name="browse_uninstall_private_description_multiple">Các tiện ích này sẽ bị gỡ ngay lập tức khỏi Grimoire.</string>
     <string name="browse_uninstall_mixed_description">Các bản sao trong Grimoire sẽ bị gỡ ngay lập tức. Android sẽ yêu cầu bạn xác nhận khi gỡ các bản sao đã cài như ứng dụng.</string>
     <string name="extensions_remove_unloaded_private_description">%1$s có cả ứng dụng Android và bản sao Grimoire không thể sử dụng. Chọn bản sao muốn gỡ bỏ.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">Cuốn sách này có trong Book Locker của bạn. Tải xuống để đọc trên thiết bị này.</string>
+    <string name="book_locker_download">Tải xuống</string>
+    <string name="book_locker_downloading">Đang tải xuống từ Book Locker…</string>
+    <string name="book_locker_uploading">Đang tải lên Book Locker…</string>
+    <string name="book_locker_saved">Đã lưu trong Book Locker</string>
+    <string name="book_locker_waiting">Đang chờ tải lên Book Locker</string>
+    <string name="book_locker_not_uploaded">Không có trong Book Locker</string>
+    <string name="book_locker_kept_local">Chỉ lưu trên thiết bị này</string>
+    <string name="book_locker_upload">Tải lên Book Locker</string>
+    <string name="book_locker_remove">Xóa khỏi đám mây</string>
+    <string name="book_locker_remove_title">Xóa khỏi Book Locker?</string>
+    <string name="book_locker_remove_text">Bản sao trong Book Locker sẽ bị xóa. Thiết bị này và các thiết bị khác của bạn vẫn giữ bản sao, và sách vẫn ở trong thư viện của bạn.</string>
+    <string name="book_locker_retry">Thử lại</string>
+    <string name="book_locker_sign_in">Đăng nhập để tải cuốn sách này từ Book Locker của bạn.</string>
+    <string name="book_locker_error_too_large">Quá lớn cho Book Locker (100 MB mỗi tệp)</string>
+    <string name="book_locker_error_full">Book Locker của bạn đã đầy</string>
+    <string name="book_locker_error_blocked">Không thể lưu tệp này trong Book Locker</string>
+    <string name="book_locker_error_unavailable">Book Locker hiện không khả dụng</string>
+    <string name="book_locker_error_not_found">Cuốn sách này không còn trong Book Locker</string>
+    <string name="book_locker_error_damaged">Tệp không khớp với cuốn sách này</string>
+    <string name="book_locker_error_failed">Không thể kết nối Book Locker</string>
 </resources>

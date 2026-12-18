@@ -55,6 +55,7 @@ class LibrarySyncSchemaTest {
             MIGRATION_36_37.migrate(it.support)
             MIGRATION_37_38.migrate(it.support)
             MIGRATION_38_39.migrate(it.support)
+            MIGRATION_39_40.migrate(it.support)
         }
         SYNC_SCHEMA_CALLBACK.onCreate(database.support)
         assertEquals(upgraded.schema(), database.schema())
@@ -115,6 +116,83 @@ class LibrarySyncSchemaTest {
         MIGRATION_38_39.migrate(database.support)
         assertEquals(once, database.schema())
         assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        assertNull(database.roomAccepts())
+    }
+
+    @Test fun bookLockerFilesComeToADatabaseThatSyncsWithoutThem() {
+        MIGRATION_36_37.migrate(database.support)
+        // As version 39 had it: signed in, a novel synced, an edit on its way.
+        for (column in listOf("fileSha256", "fileSize", "fileFormat", "fileMediaType", "fileName")) {
+            database.sql.execute("ALTER TABLE sync_novels DROP COLUMN $column")
+        }
+        database.sql.execute(
+            "INSERT INTO sync_novels (id, sourceId, url, inLibrary, membershipRevision, overrides, seq, hlc, generation) " +
+                "VALUES ('nvl_1', 17, '/n/1', 1, 1, 0, 3, '9:0:dev_a', 1)",
+        )
+        database.sql.execute("INSERT INTO sync_outbox (kind, record, edit, hlc) VALUES ('NOVEL', 'nvl_1', '{}', '9:0:dev_a')")
+        database.sql.execute("INSERT INTO sync_state (id, account, deviceId, cursor, fullResync, generation) VALUES (1, 'owner', 'dev_a', 'c9', 0, 3)")
+        val queued = database.rows("sync_outbox")
+        val novels = database.rows("sync_novels")
+
+        MIGRATION_39_40.migrate(database.support)
+
+        assertEquals(queued, database.rows("sync_outbox"))
+        // The row stays, with no file.
+        assertEquals(novels.map { "$it|null|null|null|null|null" }, database.rows("sync_novels"))
+        // Files other devices kept are behind the cursor: a full pull brings them.
+        assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        val once = database.schema()
+        MIGRATION_39_40.migrate(database.support)
+        assertEquals(once, database.schema())
+        assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        assertNull(database.roomAccepts())
+    }
+
+    @Test fun aBookAnOlderVersionPulledUnderTheServicesLocalSourceBecomesTheLocalBook() {
+        MIGRATION_36_37.migrate(database.support)
+        val a = "epub:sha256:" + "a".repeat(64)
+        val b = "txt:sha256:" + "b".repeat(64)
+        fun novel(sourceId: Long, url: String, favorite: Int) = database.sql.execute(
+            "INSERT INTO novels (sourceId, url, title, genres, status, favorite, lastUpdated, chapterSortOrder, " +
+                "lastReadAt, lastAccessedAt, readerTextAlign, notifyOnNewChapters, notifyOnNewLockedChapters, " +
+                "autoDownloadNewChapters) VALUES ($sourceId, '$url', 'Book', '', 0, $favorite, 0, 0, 0, 0, 0, 0, 0, 0)",
+        )
+        novel(0, a, 1) // 1: imported here
+        novel(-1, a, 1) // 2: the same book, as a version before 40 pulled it
+        novel(-1, b, 1) // 3: a book only pulled
+        novel(-1, "/n/odd", 0) // 4: not a local book's key: left alone
+        database.sql.execute(
+            "INSERT INTO chapters (novelId, url, name, uploadDate, chapterNumber, read, readProgress, readAnchorItemIndex, " +
+                "readAnchorItemOffset, downloadStatus, queueOrder, wordCount, locked) " +
+                "VALUES (2, '$a/x', 'Stray', 0, 1, 1, 0, 0, 0, 0, 0, 0, 0), (1, '$a/x', 'Mine', 0, 1, 1, 0, 0, 0, 0, 0, 0, 0)",
+        )
+        database.sql.execute("INSERT INTO reading_states (chapterId, state) VALUES (1, 'stray'), (2, 'mine')")
+        database.sql.execute(
+            "INSERT INTO sync_changes (kind, localId, field, at, sourceId, url) VALUES ('novel', 2, 'left', 1, -1, '$a'), " +
+                "('novel', 2, 'membership', 1, NULL, NULL), " +
+                "('novel', 3, 'left', 1, -1, '$b'), " +
+                "('novel', 4, 'left', 1, -1, '/n/odd'), " +
+                "('novel', 1, 'entered', 1, NULL, NULL)",
+        )
+        // Simulate an already-syncing pre-40 database with capture triggers installed.
+        database.sql.execute(LibraryMirror.INCOGNITO_TABLE)
+        database.sql.execute("CREATE TABLE IF NOT EXISTS ${LibraryMirror.INCOGNITO_PROGRESS} (chapterId INTEGER PRIMARY KEY NOT NULL)")
+        LibraryMirror.TRIGGERS.forEach { (name, body) -> database.sql.execute("CREATE TRIGGER IF NOT EXISTS $name $body") }
+
+        MIGRATION_39_40.migrate(database.support)
+
+        assertEquals(
+            listOf("1|0|$a", "3|0|$b", "4|-1|/n/odd"),
+            database.sql.query("SELECT id, sourceId, url FROM novels ORDER BY id") { "${it.long(0)}|${it.long(1)}|${it.text(2)}" },
+        )
+        assertEquals(listOf("2|1|Mine"), database.sql.query("SELECT id, novelId, name FROM chapters") { "${it.long(0)}|${it.long(1)}|${it.text(2)}" })
+        assertEquals(listOf("2|mine"), database.sql.query("SELECT chapterId, state FROM reading_states") { "${it.long(0)}|${it.text(1)}" })
+        // Stray notes for both duplicate and pulled-only canonical local books (plus anything triggers emitted) are dropped;
+        // the user's own note and unrelated non-canonical rows stay.
+        assertEquals(
+            listOf("1|entered", "4|left"),
+            database.sql.query("SELECT localId, field FROM sync_changes ORDER BY localId") { "${it.long(0)}|${it.text(1)}" },
+        )
         assertNull(database.roomAccepts())
     }
 

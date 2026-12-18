@@ -104,6 +104,7 @@ private fun mutationJson(stamped: StampedEdit): JsonObject {
                 Choice.Clear -> put("clearRating", true)
                 null -> Unit
             }
+            edit.file?.let { put("file", novelFileJson(it)) }
         }
         is SyncEdit.PutCategory -> member("putCategory") {
             put("categoryId", edit.categoryId)
@@ -152,6 +153,45 @@ private fun mutationJson(stamped: StampedEdit): JsonObject {
         }
     }
 }
+
+internal fun novelFileJson(file: NovelFile): JsonObject = buildJsonObject {
+    put("sha256", file.sha256)
+    put("size", file.size)
+    put("format", file.format)
+    put("mediaType", file.mediaType)
+    text("fileName", file.fileName)
+}
+
+/** A file this version cannot take as one is passed over, as a field it does not know is. */
+private fun readNovelFile(json: JsonObject): NovelFile? = try {
+    NovelFile(
+        sha256 = json.string("sha256"),
+        size = json.required("size").long(),
+        format = json.string("format"),
+        mediaType = json.string("mediaType"),
+        fileName = json.textOrNull("fileName")?.ifEmpty { null },
+    )
+} catch (_: IllegalArgumentException) {
+    null
+}
+
+internal fun readBookUpload(json: JsonObject): BookUpload {
+    if (json.flag("exists")) return BookUpload.Exists
+    val headers = json.optional("requiredHeaders")?.obj()?.mapValues { (_, value) -> value.string() }.orEmpty()
+    return BookUpload.Required(json.string("uploadUrl"), json.textOrNull("expiresAt"), headers)
+}
+
+internal fun readBookDownload(json: JsonObject): BookDownload = BookDownload(
+    downloadUrl = json.string("downloadUrl"),
+    expiresAt = json.string("expiresAt"),
+    file = readNovelFile(json.required("file").obj()) ?: unreadable("a file out of the model's bounds"),
+)
+
+internal fun readDeletedBookFile(json: JsonObject): DeletedBookFile = DeletedBookFile(
+    novel = readRecord(buildJsonObject { put("novel", json.required("novel")) }) as? SyncRecord.Novel
+        ?: unreadable("no novel"),
+    bookBytes = json.required("bookBytes").long(),
+)
 
 private fun hlcJson(hlc: Hlc): JsonObject = buildJsonObject {
     put("wallMillis", hlc.wallMillis)
@@ -219,6 +259,9 @@ internal fun readAccountSummary(json: JsonObject): AccountSummary {
     }
     val usage = account.required("usage").obj()
     return AccountSummary(
+        bookLockerEnabled = account.optional("bookLockerEnabled")?.plain()?.booleanOrNull,
+        bookBytes = account.optional("bookBytes")?.long(),
+        bookStorageLimitBytes = account.optional("bookStorageLimitBytes")?.long(),
         status = status,
         createdAt = account.string("createdAt"),
         usage = AccountUsage(
@@ -274,6 +317,7 @@ internal fun novelRecordJson(record: SyncRecord.Novel): JsonObject = buildJsonOb
     }
     text("categoryId", record.categoryId)
     record.rating?.let { put("rating", it) }
+    record.file?.let { put("file", novelFileJson(it)) }
     put("seq", record.seq)
     put("hlc", hlcJson(record.hlc))
 }
@@ -331,6 +375,7 @@ private fun readResult(json: JsonObject): EditResult {
                 else -> Rejection.OTHER
             },
             value.optional("serverTime")?.let { timeMillis(it.string()) },
+            value.textOrNull("detail"),
         )
         // An outcome this version does not know cannot be read as accepted.
         else -> return EditResult.Rejected(Rejection.OTHER)
@@ -341,7 +386,7 @@ private fun readResult(json: JsonObject): EditResult {
 }
 
 /** Null for a record, or a deletion, of a kind this version does not know. */
-private fun readRecord(json: JsonObject): SyncRecord? {
+internal fun readRecord(json: JsonObject): SyncRecord? {
     val (name, value) = json.member()
     val seq by lazy { value.required("seq").long() }
     val hlc by lazy {
@@ -363,6 +408,7 @@ private fun readRecord(json: JsonObject): SyncRecord? {
             rating = value.optional("rating")?.int(),
             seq = seq,
             hlc = hlc,
+            file = value.optional("file")?.obj()?.let(::readNovelFile),
         )
         "category" -> SyncRecord.Category(
             categoryId = value.string("categoryId"),

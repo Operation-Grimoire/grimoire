@@ -41,6 +41,74 @@ open class SyncEngineTest {
 
     private fun inLibrary(n: Int) = (service.record(novel(n)) as SyncRecord.Novel).inLibrary
 
+    private fun book(n: Int): SyncEdit.PutNovel {
+        val sha = n.toString(16).repeat(64)
+        val url = LocalBooks.novelUrl("epub", sha)
+        return SyncEdit.PutNovel(SyncIds.novelId(-1, url), -1, url, file = NovelFile(sha, 1000L + n, "epub", "application/epub+zip", "Book $n.epub"))
+    }
+
+    @Test fun aFileTheServiceKeepsReachesAnotherDevice() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val book = book(1).copy(membership = Membership(true, 0), snapshot = NovelSnapshot("Book 1"))
+        a.queue(book)
+        assertEquals(emptyList<BookFileRefusal>(), a.sync().fileRefusals)
+        b.sync()
+        val record = b.store.records.getValue(book.target) as SyncRecord.Novel
+        assertEquals(book.file, record.file)
+        assertTrue(record.inLibrary)
+        assertEquals(-1L, record.sourceId)
+    }
+
+    @Test fun aRefusedFileLeavesTheRestOfItsEditAndHoldsBackNothing() = runBlocking {
+        val a = Device()
+        a.sync()
+        service.refuseFile = { "file_missing" }
+        val book = book(1).copy(membership = Membership(true, 0), snapshot = NovelSnapshot("Book 1"))
+        a.queue(book)
+        a.queue(chapter(2, 1, true))
+        a.queue(a.membership(3, true))
+        val report = a.sync()
+        assertEquals(listOf(BookFileRefusal(book.novelId, book.file!!, BookFileRefusal.Reason.FILE_MISSING, "file_missing")), report.fileRefusals)
+        assertEquals(0, report.rejected)
+        // The novel is in the library without its file, and the edits after it went too.
+        val record = service.record(book.target) as SyncRecord.Novel
+        assertTrue(record.inLibrary)
+        assertNull(record.file)
+        assertTrue(inLibrary(3))
+        assertNotNull(service.record(RecordRef(RecordKind.CHAPTER_STATE, chapter(2, 1, true).chapterId)))
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(service.live(), a.store.records)
+
+        // A file by itself that the service refuses leaves the queue with nothing left to send.
+        service.refuseFile = { "book_storage" }
+        a.queue(book(1))
+        val again = a.sync()
+        assertEquals(BookFileRefusal.Reason.STORAGE_EXCEEDED, again.fileRefusals.single().reason)
+        assertTrue(a.store.outbox.isEmpty())
+
+        // Taken once there is room.
+        service.refuseFile = { null }
+        a.queue(book(1))
+        assertTrue(a.sync().fileRefusals.isEmpty())
+        assertEquals(book.file, (service.record(book.target) as SyncRecord.Novel).file)
+    }
+
+    @Test fun aFileThatRestatesAnotherSizeForItsHashIsRefusedAndTheRecordKept() = runBlocking {
+        val a = Device()
+        val book = book(1).copy(membership = Membership(true, 0))
+        a.queue(book)
+        a.sync()
+        val restated = book(1).let { it.copy(file = it.file!!.copy(size = 7)) }
+        a.queue(restated)
+        a.queue(a.membership(2, true))
+        val report = a.sync()
+        assertEquals(BookFileRefusal.Reason.INVALID_FILE, report.fileRefusals.single().reason)
+        assertEquals(book.file, (a.store.records.getValue(book.target) as SyncRecord.Novel).file)
+        assertTrue(inLibrary(2))
+        assertTrue(a.store.outbox.isEmpty())
+    }
+
     @Test fun anEditReachesAnotherDevice() = runBlocking {
         val a = Device()
         val b = Device()

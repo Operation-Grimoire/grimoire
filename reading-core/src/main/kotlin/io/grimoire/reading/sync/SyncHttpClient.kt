@@ -18,24 +18,32 @@ internal class SyncHttpClient(
     private val transport: SyncTransport,
     private val canRefresh: Boolean,
 ) {
-    private val endpoint = SyncUrls.requireApiUrl(endpoint)
+    internal val endpoint = SyncUrls.requireApiUrl(endpoint)
 
     /**
      * Sends one request and returns the body of a 2xx answer. When [canRefresh] is true
      * and the service answers [RemoteFailure.SIGNED_OUT], asks [token] once with
      * `forceRefresh = true` and retries the request once.
      */
-    suspend fun call(method: String, path: String, body: JsonObject? = null): String {
+    suspend fun call(
+        method: String,
+        path: String,
+        body: JsonObject? = null,
+        /** An error of the operation's own, read before the ones every request shares; null passes. */
+        special: ((SyncHttpResponse) -> Exception?)? = null,
+    ): String {
         val bearer = fetchToken(forceRefresh = false)
             ?: throw SyncRemoteException(RemoteFailure.SIGNED_OUT, "Nobody is signed in")
         val first = sendOnce(method, path, body, bearer)
         if (first.status in 200..299) return first.body
+        special?.invoke(first)?.let { throw it }
         val failure = refusal(first)
         if (failure.failure != RemoteFailure.SIGNED_OUT || !canRefresh) throw failure
 
         val refreshed = fetchToken(forceRefresh = true) ?: throw failure
         val second = sendOnce(method, path, body, refreshed)
         if (second.status in 200..299) return second.body
+        special?.invoke(second)?.let { throw it }
         throw refusal(second)
     }
 
@@ -140,10 +148,10 @@ internal class SyncHttpClient(
         internal fun JsonObject.text(name: String): String? =
             (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-        private fun JsonObject.number(name: String): Long? =
+        internal fun JsonObject.number(name: String): Long? =
             (get(name) as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
 
-        private fun SyncHttpResponse.header(name: String): String? =
+        internal fun SyncHttpResponse.header(name: String): String? =
             headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
         /** Percent-encodes all but the characters a URL never needs encoded. */

@@ -39,6 +39,32 @@ object SyncUrls {
         return trimmed
     }
 
+    /**
+     * True when [url] is a presigned Book Locker URL a device may send a file to or fetch
+     * one from: `https://` with a host and no credentials or fragment, at most 4096
+     * characters. Its query is its signature. Plain `http://` passes only to this device's
+     * own address, and only with [allowLoopbackHttp], for tests and a local service.
+     */
+    fun isPresignedUrl(url: String, allowLoopbackHttp: Boolean = false): Boolean {
+        if (url.isEmpty() || url.length > MAX_PRESIGNED) return false
+        val address = try {
+            URI(url)
+        } catch (_: URISyntaxException) {
+            return false
+        }
+        if (address.host == null || address.rawUserInfo != null || address.rawFragment != null) return false
+        val scheme = address.scheme?.lowercase()
+        return scheme == "https" || (allowLoopbackHttp && scheme == "http" && loopback(address.host))
+    }
+
+    /** [url], or [IllegalArgumentException] when [isPresignedUrl] is false. */
+    fun requirePresignedUrl(url: String, allowLoopbackHttp: Boolean = false): String {
+        require(isPresignedUrl(url, allowLoopbackHttp)) { "A Book Locker file moves over HTTPS only" }
+        return url
+    }
+
+    private const val MAX_PRESIGNED = 4096
+
     private fun check(url: String, secure: String, plain: String): Boolean {
         val address = shape(url.trimEnd('/')) ?: return false
         val scheme = address.scheme?.lowercase()

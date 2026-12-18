@@ -508,6 +508,145 @@ class LibraryMirrorTest {
         a.assertQuiet()
     }
 
+    // ---- Imported books ----
+
+    private fun bookUrl(format: String, n: Int) = "$format:sha256:${n.toString(16).repeat(64)}"
+    private fun book(format: String, n: Int, favorite: Boolean = true) = NovelEntity(
+        sourceId = LOCAL_SOURCE_ID, url = bookUrl(format, n), title = "Book $n", author = "Writer $n",
+        thumbnailUrl = "file:///data/covers/$n.jpg", favorite = favorite,
+    )
+    private fun bookId(format: String, n: Int) = SyncIds.novelId(-1, bookUrl(format, n))
+
+    @Test fun anImportedBookKeyedByItsFileSyncsUnderTheLocalSourceOfTheService() {
+        val a = Device(install = false)
+        val epub = a.save(book("epub", 1))
+        val txt = a.save(book("txt", 2))
+        // From before books were keyed by their file: they stay here.
+        val legacyEpub = a.save(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = "epub:0123", title = "Old", favorite = true))
+        val legacyTxt = a.save(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = "txt:8d2c-uuid", title = "Old txt", favorite = true))
+        val epubChapter = "${bookUrl("epub", 1)}/OEBPS/ch1.xhtml"
+        a.save(ChapterEntity(novelId = epub, url = epubChapter, name = "One", chapterNumber = 1f, read = true, firstReadAt = T))
+        a.save(ChapterEntity(novelId = txt, url = "${bookUrl("txt", 2)}/1", name = "First", chapterNumber = 1f, readProgress = 0.5f))
+        for (legacy in listOf(legacyEpub, legacyTxt)) a.save(chapter(legacy, 1, read = true, firstReadAt = T))
+
+        a.install()
+        assertEquals(listOf("novel $epub entered", "novel $txt entered"), a.notes())
+        a.pulledAll()
+        val edits = a.edits()
+        assertEquals(
+            listOf(
+                // The cover is a file of this device: another could not show it.
+                SyncEdit.PutNovel(bookId("epub", 1), -1, bookUrl("epub", 1), Membership(true, 0), NovelSnapshot("Book 1", "Writer 1")),
+                SyncEdit.PutChapterState(
+                    SyncIds.chapterId(bookId("epub", 1), epubChapter), bookId("epub", 1), epubChapter, read(ReadCause.BULK), T,
+                    chapterTitle = "One", chapterNumber = 1.0,
+                ),
+                SyncEdit.PutNovel(bookId("txt", 2), -1, bookUrl("txt", 2), Membership(true, 0), NovelSnapshot("Book 2", "Writer 2")),
+                SyncEdit.PutChapterState(
+                    SyncIds.chapterId(bookId("txt", 2), "${bookUrl("txt", 2)}/1"), bookId("txt", 2), "${bookUrl("txt", 2)}/1",
+                    progress = ChapterProgress(0.5), chapterTitle = "First", chapterNumber = 1.0,
+                ),
+            ),
+            edits.filter { it !is SyncEdit.PutResume },
+        )
+        assertTrue(edits.none { it is SyncEdit.PutNovel && it.file != null })
+        a.sent()
+
+        // Rated and left the library here: the service hears it under its own source.
+        a.exec("UPDATE novels SET userRating = 7 WHERE id = ?", epub)
+        a.exec("UPDATE novels SET favorite = 0 WHERE id = ?", txt)
+        assertEquals(
+            listOf(
+                SyncEdit.PutNovel(bookId("epub", 1), -1, bookUrl("epub", 1), rating = Choice.Set(7)),
+                SyncEdit.PutNovel(bookId("txt", 2), -1, bookUrl("txt", 2), Membership(false, 1)),
+            ),
+            a.sent(),
+        )
+        // Nothing of the books from before keys went out.
+        assertTrue(service.values.none { it is SyncRecord.Novel && it.novelUrl.let { url -> url == "epub:0123" || url == "txt:8d2c-uuid" } })
+        a.assertQuiet()
+    }
+
+    @Test fun aLegacyBookThatTakesItsKeyEntersSync() {
+        val a = Device()
+        val old = a.save(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = "epub:0123", title = "Book 1", favorite = true))
+        a.assertQuiet()
+        // Imported again: the row takes the file's key.
+        a.exec("UPDATE novels SET url = ? WHERE id = ?", bookUrl("epub", 1), old)
+        assertEquals(listOf("novel $old membership"), a.notes())
+        assertEquals(
+            listOf(SyncEdit.PutNovel(bookId("epub", 1), -1, bookUrl("epub", 1), Membership(true, 0), NovelSnapshot("Book 1"))),
+            a.sent().filterIsInstance<SyncEdit.PutNovel>(),
+        )
+    }
+
+    @Test fun anOlderVersionsImportedBooksEnterSyncOnce() {
+        val a = Device()
+        val epub = a.save(book("epub", 1))
+        a.sent()
+        // As an older version left it: its triggers passed over imported books, and nothing of them went.
+        service.clear()
+        a.exec("DELETE FROM sync_outbox")
+        a.exec("DELETE FROM sync_novels")
+        a.exec("DROP TRIGGER ${LibraryMirror.PREFIX}novel_added")
+        a.install()
+        assertTrue("novel $epub entered" in a.notes())
+        assertEquals(
+            SyncEdit.PutNovel(bookId("epub", 1), -1, bookUrl("epub", 1), Membership(true, 0), NovelSnapshot("Book 1", "Writer 1")),
+            a.sent().filterIsInstance<SyncEdit.PutNovel>().single(),
+        )
+        // Installed again as it is, nothing more.
+        a.install()
+        assertEquals(emptyList<String>(), a.notes())
+    }
+
+    @Test fun anImportedBookFromAnotherDeviceComesWithoutItsFileAndKeepsTheCopyHereWhenTheCloudsGoes() {
+        val a = Device()
+        val sha = "1".repeat(64)
+        val url = "epub:sha256:$sha"
+        val file = io.grimoire.reading.sync.NovelFile(sha, 1234, "epub", "application/epub+zip", "Book 1.epub")
+        val record = SyncRecord.Novel(
+            SyncIds.novelId(-1, url), -1, url, true, 1, NovelSnapshot("Book 1", "Writer 1", "file:///elsewhere.jpg"),
+            seq = ++seq, hlc = STAMP, file = file,
+        )
+        val chapterUrl = "$url/OEBPS/ch1.xhtml"
+        val read = SyncRecord.ChapterState(
+            SyncIds.chapterId(record.novelId, chapterUrl), record.novelId, chapterUrl, true, T, seq = ++seq, hlc = STAMP,
+        )
+        a.pull(record, read)
+        a.pulledAll()
+        // A row in the library under the local source, with no chapters until its file is here, and no cover of another device's.
+        assertEquals(
+            listOf("$LOCAL_SOURCE_ID|$url|Book 1|null|1"),
+            a.database.sql.query("SELECT sourceId, url, title, thumbnailUrl, favorite FROM novels") {
+                "${it.long(0)}|${it.text(1)}|${it.text(2)}|${it.text(3)}|${it.long(4)}"
+            },
+        )
+        val row = a.long("SELECT id FROM novels WHERE url = ?", url)!!
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM chapters"))
+        a.edits()
+        a.assertQuiet()
+
+        // The file came down and was read: its chapters take what was read elsewhere.
+        a.save(ChapterEntity(novelId = row, url = chapterUrl, name = "One", chapterNumber = 1f))
+        // Its label goes to sync, which had none.
+        assertEquals(
+            listOf(SyncEdit.PutChapterState(read.chapterId, record.novelId, chapterUrl, chapterTitle = "One", chapterNumber = 1.0)),
+            a.sent(),
+        )
+        assertEquals(listOf("1|1|$T"), a.chapters())
+
+        // Deleted from the cloud: the novel and the copy here stay as they are.
+        a.pull(record.copy(file = null, seq = ++seq))
+        assertEquals(listOf("$row|1|null|null|null|null"), a.novels())
+        assertEquals(listOf("1|1|$T"), a.chapters())
+        a.assertQuiet()
+
+        // A record of the local source this version cannot key is passed over.
+        a.pull(SyncRecord.Novel(SyncIds.novelId(-1, "pdf:sha256:$sha"), -1, "pdf:sha256:$sha", true, 1, seq = ++seq, hlc = STAMP))
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM novels"))
+    }
+
     @Test fun leavingTheLibraryQueuesOnlyTheRemoval() {
         val a = Device()
         val novel = a.save(novel(1).copy(userRating = 5))

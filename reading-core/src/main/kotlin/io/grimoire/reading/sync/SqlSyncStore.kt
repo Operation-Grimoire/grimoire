@@ -114,12 +114,14 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             is SyncRecord.Novel -> sql.execute(
                 "INSERT OR REPLACE INTO sync_novels (id, sourceId, url, inLibrary, membershipRevision, title, author, " +
                     "coverUrl, sourceName, overrides, overrideTitle, overrideAuthor, categoryId, rating, seq, hlc, " +
-                    "generation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "generation, fileSha256, fileSize, fileFormat, fileMediaType, fileName) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 listOf(
                     record.novelId, record.sourceId, record.novelUrl, record.inLibrary.flag(), record.membershipRevision,
                     record.snapshot?.title, record.snapshot?.author, record.snapshot?.coverUrl, record.snapshot?.sourceName,
                     (record.overrides != null).flag(), record.overrides?.title, record.overrides?.author,
                     record.categoryId, record.rating?.toLong(), record.seq, encodeHlc(record.hlc), generation,
+                    record.file?.sha256, record.file?.size, record.file?.format, record.file?.mediaType, record.file?.fileName,
                 ),
             )
             is SyncRecord.Category -> sql.execute(

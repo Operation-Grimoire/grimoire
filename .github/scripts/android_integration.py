@@ -38,7 +38,7 @@ SYNC_TESTS = (
     "whatTheAppWritesIsQueuedAndWhatTheServiceSendsIsShown",
     "signingOutKeepsTheLibraryAndForgetsTheRest",
 )
-# Importing an EPUB into the app's real database and files.
+# Importing an EPUB or TXT book into the app's real database and files.
 BOOK_CLASS = "io.grimoire.app.data.book.BookImporterTest"
 BOOK_TESTS = (
     "anEpubIsKeyedByItsFileAndTheFileStays",
@@ -50,6 +50,9 @@ BOOK_TESTS = (
     "anOldBookThatTakesItsKeyLeavesItsBrowsingEntryAndNoOther",
     "illustrationsAndCoverFollowTheBook",
     "aFailedImportKeepsOnlyTheFileOfABookInTheLibrary",
+    "aTextFileIsKeyedByItsFileAndTheFileStays",
+    "anOldTextBookTakesItsKeyAndKeepsItsProgress",
+    "importKeptMakesADownloadedTextFileReadable",
 )
 CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"
