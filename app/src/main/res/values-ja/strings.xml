@@ -706,4 +706,44 @@
     <string name="bulk_completion_save_error">一部の変更が保存されました。残りの選択項目を保存するには、もう一度お試しください。</string>
     <string name="bulk_completion_word_count_error">一部の変更が保存されました。単語数を更新できませんでした。続けるには、もう一度お試しください。</string>
     <string name="bulk_completion_changed_error">一部の変更が保存されました。残りの項目を更新するには、もう一度選択してください。</string>
+    <!-- Private extension installation & management -->
+    <string name="browse_settings_private_extensions">Grimoire 内に拡張機能をインストール（推奨）</string>
+    <string name="browse_settings_private_extensions_summary">Android インストーラーの確認画面なしで拡張機能をインストール・更新します。アプリとしてインストール済みの拡張機能も引き続き検出されます。</string>
+    <string name="data_extensions">拡張機能</string>
+    <string name="extension_install_state_queued">待機中…</string>
+    <string name="extension_install_state_verifying">検証中…</string>
+    <string name="extension_install_state_installing">インストール中…</string>
+    <string name="extension_load_failure_conflict">プライベートコピーの署名者がインストール済みアプリと異なります</string>
+    <string name="extension_load_failure_invalid_file">プライベート拡張機能ファイルを安全に読み込めませんでした</string>
+    <string name="extension_load_failure_untrusted">プライベート拡張機能の署名検証に失敗しました</string>
+    <string name="extensions_install_with_system_fallback">代わりに Android インストーラーでインストール</string>
+    <string name="extensions_old_version_still_installed_hint">旧バージョンが Android アプリとして残っています · 削除</string>
+    <string name="extensions_shadowed_app_hint">アプリとしてもインストール済み · 削除</string>
+    <string name="novel_source_install_inline">%1$s をインストール</string>
+    <string name="extension_install_error_already_installed">このバージョンはすでにインストールされています</string>
+    <string name="extension_install_error_api_incompatible">新しいバージョンの Grimoire が必要です</string>
+    <string name="extension_install_error_commit_failed">拡張機能ファイルを保存できませんでした</string>
+    <string name="extension_install_error_corrupt">拡張機能パッケージが破損しているか読み取れません</string>
+    <string name="extension_install_error_downgrade">拡張機能を削除せずに古いバージョンへダウングレードできません</string>
+    <string name="extension_install_error_index_mismatch">拡張機能パッケージがリポジトリのインデックスと一致しません</string>
+    <string name="extension_install_error_missing_sha256">リポジトリのエントリに SHA-256 チェックサムがありません</string>
+    <string name="extension_install_error_native_libs">ネイティブライブラリを含む拡張機能はプライベートインストールできません</string>
+    <string name="extension_install_error_not_extension">ダウンロードしたパッケージは有効な Grimoire 拡張機能ではありません</string>
+    <string name="extension_install_error_signer_mismatch">拡張機能の署名が予期される署名者と一致しません</string>
+    <string name="extension_install_error_tofu_declined">インストールがキャンセルされました — 署名者が信頼されていません</string>
+    <string name="extension_install_error_too_large">拡張機能ファイルが許可された最大サイズを超えています</string>
+    <string name="extension_install_error_unsigned">拡張機能パッケージに署名がありません</string>
+    <string name="extensions_remove_android_app">アプリを削除</string>
+    <string name="extensions_remove_both_description">%1$s を削除しますか？Grimoire のコピーと Android アプリの両方が削除されます。</string>
+    <string name="extensions_remove_conflict_description">%1$s には Android アプリと別の鍵で署名された Grimoire コピーの両方があります。削除するコピーを選択してください。</string>
+    <string name="extensions_remove_old_copies">古いコピーを削除</string>
+    <string name="extensions_remove_private_copy">プライベートコピーを削除</string>
+    <string name="extensions_tofu_fingerprint">署名者: %1$s</string>
+    <string name="extensions_tofu_message">%2$s から %1$s をインストールしますか？同じ鍵で署名された今後の更新は自動的にインストールされます。</string>
+    <string name="extensions_tofu_package">パッケージ: %1$s</string>
+    <string name="extensions_tofu_title">カスタム拡張機能を信頼しますか？</string>
+    <string name="extensions_tofu_trust_install">信頼してインストール</string>
+    <plurals name="extensions_old_app_copies_banner">
+        <item quantity="other">%1$d 件の拡張機能が Android アプリとして残っています。古いコピーを削除しますか？</item>
+    </plurals>
 </resources>

@@ -738,4 +738,45 @@
     <string name="bulk_completion_save_error">Se guardaron algunos cambios. Vuelve a intentarlo para guardar el resto de la selección.</string>
     <string name="bulk_completion_word_count_error">Se guardaron algunos cambios. No se pudo actualizar el recuento de palabras. Vuelve a intentarlo para continuar.</string>
     <string name="bulk_completion_changed_error">Se guardaron algunos cambios. Vuelve a seleccionar los elementos restantes para actualizarlos.</string>
+    <!-- Private extension installation & management -->
+    <string name="browse_settings_private_extensions">Instalar extensiones dentro de Grimoire (recomendado)</string>
+    <string name="browse_settings_private_extensions_summary">Instala y actualiza extensiones sin avisos del instalador de Android. Las extensiones ya instaladas como aplicaciones se siguen detectando.</string>
+    <string name="data_extensions">Extensiones</string>
+    <string name="extension_install_state_queued">En cola…</string>
+    <string name="extension_install_state_verifying">Verificando…</string>
+    <string name="extension_install_state_installing">Instalando…</string>
+    <string name="extension_load_failure_conflict">La copia privada tiene un firmante distinto al de la aplicación instalada</string>
+    <string name="extension_load_failure_invalid_file">No se pudo cargar de forma segura el archivo privado de la extensión</string>
+    <string name="extension_load_failure_untrusted">La extensión privada no superó la verificación de firma</string>
+    <string name="extensions_install_with_system_fallback">Instalar con el instalador de Android en su lugar</string>
+    <string name="extensions_old_version_still_installed_hint">Versión anterior aún instalada como aplicación de Android · Eliminar</string>
+    <string name="extensions_shadowed_app_hint">También instalada como aplicación · Eliminar</string>
+    <string name="novel_source_install_inline">Instalar %1$s</string>
+    <string name="extension_install_error_already_installed">Esta versión ya está instalada</string>
+    <string name="extension_install_error_api_incompatible">Requiere una versión más reciente de Grimoire</string>
+    <string name="extension_install_error_commit_failed">No se pudo guardar el archivo de la extensión</string>
+    <string name="extension_install_error_corrupt">El paquete de la extensión está dañado o es ilegible</string>
+    <string name="extension_install_error_downgrade">No se puede volver a una versión anterior sin eliminar la extensión primero</string>
+    <string name="extension_install_error_index_mismatch">El paquete de la extensión no coincide con el índice del repositorio</string>
+    <string name="extension_install_error_missing_sha256">A la entrada del repositorio le falta la suma de verificación SHA-256</string>
+    <string name="extension_install_error_native_libs">Las extensiones con bibliotecas nativas no pueden instalarse de forma privada</string>
+    <string name="extension_install_error_not_extension">El paquete descargado no es una extensión válida de Grimoire</string>
+    <string name="extension_install_error_signer_mismatch">La firma de la extensión no coincide con el firmante esperado</string>
+    <string name="extension_install_error_tofu_declined">Instalación cancelada — firmante no confiable</string>
+    <string name="extension_install_error_too_large">El archivo de la extensión supera el tamaño máximo permitido</string>
+    <string name="extension_install_error_unsigned">El paquete de la extensión no está firmado</string>
+    <string name="extensions_remove_android_app">Eliminar aplicación</string>
+    <string name="extensions_remove_both_description">¿Eliminar %1$s? Esto eliminará la copia de Grimoire y la aplicación de Android.</string>
+    <string name="extensions_remove_conflict_description">%1$s tiene una aplicación de Android y una copia de Grimoire firmada con otra clave. Elige qué copia eliminar.</string>
+    <string name="extensions_remove_old_copies">Eliminar copias antiguas</string>
+    <string name="extensions_remove_private_copy">Eliminar copia privada</string>
+    <string name="extensions_tofu_fingerprint">Firmante: %1$s</string>
+    <string name="extensions_tofu_message">¿Instalar %1$s desde %2$s? Las futuras actualizaciones firmadas con la misma clave se instalarán automáticamente.</string>
+    <string name="extensions_tofu_package">Paquete: %1$s</string>
+    <string name="extensions_tofu_title">¿Confiar en la extensión personalizada?</string>
+    <string name="extensions_tofu_trust_install">Confiar e instalar</string>
+    <plurals name="extensions_old_app_copies_banner">
+        <item quantity="one">%1$d extensión sigue instalada como aplicación de Android. ¿Eliminar la copia antigua?</item>
+        <item quantity="other">%1$d extensiones siguen instaladas como aplicaciones de Android. ¿Eliminar las copias antiguas?</item>
+    </plurals>
 </resources>

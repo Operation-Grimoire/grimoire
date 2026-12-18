@@ -171,6 +171,6 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |
 | GitHub OAuth | `auth/github/*` and `di/GitHubAuthModule.kt` |
 | Grimoire account sign-in + sync screen | `auth/account/*`, `di/AccountModule.kt`, `ui/screen/settings/account/*` (service settings: `GRIMOIRE_*` BuildConfig fields) |
-| Extension discovery | `extension/ExtensionLoader.kt`, `extension/ExtensionManager.kt` |
+| Extension discovery & private install | `extension/ExtensionLoader.kt`, `extension/ExtensionManager.kt`, `extension/privateext/*`, `extension/ExtensionTrust.kt`, `extension/ExtensionInstallCoordinator.kt` ([`docs/extensions-private-install.md`](docs/extensions-private-install.md)) |
 | UI language + translations | `util/AppLocale.kt` (system per-app language on 13+), `res/xml/locales_config.xml`, `res/values-*/` (18 translations; Indonesian lives in `values-in`). A new string needs every translation or `LocaleCoverageTest` fails; it also fails when the locale lists drift. Strings used by `:shared-ui` composables live in its `composeResources` instead, with the same locales |
 | Source identity (derived from package, not declared) | `LoadedExtension.id` (← `sourceIdFor()` in the API); legacy ids re-keyed by `data/local/SourceIdMigrator.kt` |

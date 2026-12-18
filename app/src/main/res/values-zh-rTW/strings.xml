@@ -706,4 +706,44 @@
     <string name="bulk_completion_save_error">部分變更已儲存。請重試以儲存其餘選取項目。</string>
     <string name="bulk_completion_word_count_error">部分變更已儲存，但無法更新字數。請重試以繼續。</string>
     <string name="bulk_completion_changed_error">部分變更已儲存。請重新選取其餘項目以更新。</string>
+    <!-- Private extension installation & management -->
+    <string name="browse_settings_private_extensions">在 Grimoire 內部安裝擴充功能（建議）</string>
+    <string name="browse_settings_private_extensions_summary">無需 Android 安裝程式提示即可安裝和更新擴充功能。已作為應用程式安裝的擴充功能仍會被偵測。</string>
+    <string name="data_extensions">擴充功能</string>
+    <string name="extension_install_state_queued">排隊中…</string>
+    <string name="extension_install_state_verifying">正在驗證…</string>
+    <string name="extension_install_state_installing">正在安裝…</string>
+    <string name="extension_load_failure_conflict">內部副本的簽署者與已安裝的應用程式不同</string>
+    <string name="extension_load_failure_invalid_file">無法安全載入內部擴充功能檔案</string>
+    <string name="extension_load_failure_untrusted">內部擴充功能簽章驗證失敗</string>
+    <string name="extensions_install_with_system_fallback">改用 Android 安裝程式安裝</string>
+    <string name="extensions_old_version_still_installed_hint">舊版本仍作為 Android 應用程式安裝 · 移除</string>
+    <string name="extensions_shadowed_app_hint">也已作為應用程式安裝 · 移除</string>
+    <string name="novel_source_install_inline">安裝 %1$s</string>
+    <string name="extension_install_error_already_installed">此版本已安裝</string>
+    <string name="extension_install_error_api_incompatible">需要較新版本的 Grimoire</string>
+    <string name="extension_install_error_commit_failed">無法儲存擴充功能檔案</string>
+    <string name="extension_install_error_corrupt">擴充功能套件已損毀或無法讀取</string>
+    <string name="extension_install_error_downgrade">未先移除擴充功能時無法降級到舊版本</string>
+    <string name="extension_install_error_index_mismatch">擴充功能套件與儲存庫索引不相符</string>
+    <string name="extension_install_error_missing_sha256">儲存庫項目缺少 SHA-256 總和檢查碼</string>
+    <string name="extension_install_error_native_libs">包含原生程式庫的擴充功能無法在內部安裝</string>
+    <string name="extension_install_error_not_extension">下載的套件不是有效的 Grimoire 擴充功能</string>
+    <string name="extension_install_error_signer_mismatch">擴充功能簽章與預期簽署者不相符</string>
+    <string name="extension_install_error_tofu_declined">已取消安裝 — 未信任簽署者</string>
+    <string name="extension_install_error_too_large">擴充功能檔案超過允許的最大大小</string>
+    <string name="extension_install_error_unsigned">擴充功能套件未簽署</string>
+    <string name="extensions_remove_android_app">移除應用程式</string>
+    <string name="extensions_remove_both_description">移除 %1$s？這將同時移除 Grimoire 的副本和 Android 應用程式。</string>
+    <string name="extensions_remove_conflict_description">%1$s 同時存在 Android 應用程式和由不同金鑰簽署的 Grimoire 副本。請選擇要移除的副本。</string>
+    <string name="extensions_remove_old_copies">移除舊副本</string>
+    <string name="extensions_remove_private_copy">移除內部副本</string>
+    <string name="extensions_tofu_fingerprint">簽署者：%1$s</string>
+    <string name="extensions_tofu_message">從 %2$s 安裝 %1$s？使用相同金鑰簽署的後續更新將自動安裝。</string>
+    <string name="extensions_tofu_package">套件：%1$s</string>
+    <string name="extensions_tofu_title">信任自訂擴充功能？</string>
+    <string name="extensions_tofu_trust_install">信任並安裝</string>
+    <plurals name="extensions_old_app_copies_banner">
+        <item quantity="other">仍有 %1$d 個擴充功能作為 Android 應用程式安裝。要移除舊副本嗎？</item>
+    </plurals>
 </resources>

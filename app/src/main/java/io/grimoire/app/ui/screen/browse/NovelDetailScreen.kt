@@ -79,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -94,6 +95,8 @@ import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.novelupdates.NuInfoState
 import io.grimoire.app.domain.migration.MigrationState
+import io.grimoire.app.extension.InstallState
+import io.grimoire.app.ui.screen.extensions.TofuTrustDialog
 import io.grimoire.app.ui.component.AutoRetryOnReturn
 import io.grimoire.app.ui.component.ChapterItem
 import io.grimoire.app.ui.component.CloudflareBlockedCard
@@ -162,6 +165,27 @@ fun NovelDetailScreen(
     val migrationState by viewModel.migrationState.collectAsState()
     val sourceMissing by viewModel.sourceMissing.collectAsState()
     val missingSourceName by viewModel.missingSourceName.collectAsState()
+    val missingSourceAvailable by viewModel.missingSourceAvailable.collectAsState()
+    val missingSourceInstallState by viewModel.missingSourceInstallState.collectAsState()
+    val pendingTofu by viewModel.pendingTofu.collectAsState()
+    val detailContext = LocalContext.current
+    val missingInstallLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { viewModel.onSystemInstallResult() }
+    LaunchedEffect(Unit) {
+        viewModel.systemInstallEvents.collect { file ->
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                detailContext,
+                "${detailContext.packageName}.provider",
+                file,
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            missingInstallLauncher.launch(intent)
+        }
+    }
     val migrateFromTitle by viewModel.migrateFromTitle.collectAsState()
     val refreshSummary by viewModel.refreshSummary.collectAsState()
 
@@ -350,25 +374,73 @@ fun NovelDetailScreen(
         )
     }
 
+    LaunchedEffect(sourceMissing) {
+        if (!sourceMissing) showMissingSourceDialog = false
+    }
+
     if (showMissingSourceDialog) {
         val named = missingSourceName?.let { stringResource(R.string.novel_source_missing_named, it) }
             ?: stringResource(R.string.novel_source_missing_generic)
+        val avail = missingSourceAvailable
+        val installState = missingSourceInstallState
+        val isInstalling = installState is InstallState.Queued ||
+            installState is InstallState.Downloading ||
+            installState is InstallState.Verifying ||
+            installState is InstallState.Installing
         AlertDialog(
             onDismissRequest = { showMissingSourceDialog = false },
             icon = { Icon(AppIcons.WarningAmber, contentDescription = null) },
             title = { Text(stringResource(R.string.novel_source_missing_title)) },
-            text = { Text(stringResource(R.string.novel_source_missing_message, named)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showMissingSourceDialog = false
-                    onOpenExtensions(missingSourceName.orEmpty())
-                }) { Text(stringResource(R.string.action_open_extensions)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showMissingSourceDialog = false }) {
-                    Text(stringResource(R.string.action_close))
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.novel_source_missing_message, named))
+                    if (isInstalling) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else if (installState is InstallState.Error) {
+                        Text(
+                            installState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             },
+            confirmButton = {
+                if (avail != null) {
+                    TextButton(
+                        enabled = !isInstalling,
+                        onClick = { viewModel.installMissingSource() },
+                    ) {
+                        Text(stringResource(R.string.novel_source_install_inline, avail.name))
+                    }
+                } else {
+                    TextButton(onClick = {
+                        showMissingSourceDialog = false
+                        onOpenExtensions(missingSourceName.orEmpty())
+                    }) { Text(stringResource(R.string.action_open_extensions)) }
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (avail != null) {
+                        TextButton(onClick = {
+                            showMissingSourceDialog = false
+                            onOpenExtensions(missingSourceName.orEmpty())
+                        }) { Text(stringResource(R.string.action_open_extensions)) }
+                    }
+                    TextButton(onClick = { showMissingSourceDialog = false }) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                }
+            },
+        )
+    }
+
+    pendingTofu?.let { request ->
+        TofuTrustDialog(
+            request = request,
+            onApprove = viewModel::approveTofu,
+            onDecline = viewModel::declineTofu,
         )
     }
 

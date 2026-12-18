@@ -721,4 +721,45 @@
     <string name="bulk_completion_save_error">Some changes were saved. Retry to finish saving the selection.</string>
     <string name="bulk_completion_word_count_error">Some changes were saved. Word counts could not be updated. Retry to continue.</string>
     <string name="bulk_completion_changed_error">Some changes were saved. Select the remaining items again to update them.</string>
+    <!-- Private extension installation & management -->
+    <string name="browse_settings_private_extensions">Install extensions inside Grimoire (recommended)</string>
+    <string name="browse_settings_private_extensions_summary">Install and update extensions without Android installer prompts. Extensions already installed as apps are still discovered.</string>
+    <string name="data_extensions">Extensions</string>
+    <string name="extension_install_state_queued">Queued…</string>
+    <string name="extension_install_state_verifying">Verifying…</string>
+    <string name="extension_install_state_installing">Installing…</string>
+    <string name="extension_load_failure_conflict">Private copy has a different signer than the installed app</string>
+    <string name="extension_load_failure_invalid_file">Private extension file could not be loaded safely</string>
+    <string name="extension_load_failure_untrusted">Private extension failed signature verification</string>
+    <string name="extensions_install_with_system_fallback">Install with Android installer instead</string>
+    <string name="extensions_old_version_still_installed_hint">Old version still installed as an Android app · Remove</string>
+    <string name="extensions_shadowed_app_hint">Also installed as an app · Remove</string>
+    <string name="novel_source_install_inline">Install %1$s</string>
+    <string name="extension_install_error_already_installed">This version is already installed</string>
+    <string name="extension_install_error_api_incompatible">Requires a newer version of Grimoire</string>
+    <string name="extension_install_error_commit_failed">Could not save the extension file</string>
+    <string name="extension_install_error_corrupt">Extension package is corrupt or unreadable</string>
+    <string name="extension_install_error_downgrade">Cannot downgrade to an older version without removing the extension first</string>
+    <string name="extension_install_error_index_mismatch">Extension package does not match the repository index</string>
+    <string name="extension_install_error_missing_sha256">Repository entry is missing a SHA-256 checksum</string>
+    <string name="extension_install_error_native_libs">Extensions with native libraries cannot be installed privately</string>
+    <string name="extension_install_error_not_extension">Downloaded package is not a valid Grimoire extension</string>
+    <string name="extension_install_error_signer_mismatch">Extension signature does not match the expected signer</string>
+    <string name="extension_install_error_tofu_declined">Installation cancelled — signer not trusted</string>
+    <string name="extension_install_error_too_large">Extension file exceeds the maximum allowed size</string>
+    <string name="extension_install_error_unsigned">Extension package is unsigned</string>
+    <string name="extensions_remove_android_app">Remove app</string>
+    <string name="extensions_remove_both_description">Remove %1$s? This removes Grimoire’s copy and the Android app.</string>
+    <string name="extensions_remove_conflict_description">%1$s has both an Android app and a Grimoire copy signed by a different key. Choose which copy to remove.</string>
+    <string name="extensions_remove_old_copies">Remove old copies</string>
+    <string name="extensions_remove_private_copy">Remove private copy</string>
+    <string name="extensions_tofu_fingerprint">Signer: %1$s</string>
+    <string name="extensions_tofu_message">Install %1$s from %2$s? Future updates signed by the same key will install automatically.</string>
+    <string name="extensions_tofu_package">Package: %1$s</string>
+    <string name="extensions_tofu_title">Trust custom extension?</string>
+    <string name="extensions_tofu_trust_install">Trust &amp; install</string>
+    <plurals name="extensions_old_app_copies_banner">
+        <item quantity="one">%1$d extension is still installed as an Android app. Remove the old copy?</item>
+        <item quantity="other">%1$d extensions are still installed as Android apps. Remove the old copies?</item>
+    </plurals>
 </resources>

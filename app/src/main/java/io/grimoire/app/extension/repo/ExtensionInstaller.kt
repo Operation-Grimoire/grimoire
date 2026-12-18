@@ -22,6 +22,16 @@ class HashMismatchException(
     val actual: String,
 ) : Exception("Downloaded APK hash did not match: expected $expected, got $actual")
 
+class ApkTooLargeException(
+    val maxBytes: Long,
+) : Exception("Downloaded APK exceeded maximum allowed size of $maxBytes bytes")
+
+data class DownloadedApk(
+    val file: File,
+    val sha256: String,
+    val bytes: Long,
+)
+
 @Singleton
 class ExtensionInstaller internal constructor(
     private val cacheDir: File,
@@ -42,9 +52,23 @@ class ExtensionInstaller internal constructor(
         packageName: String,
         expectedSha256: String? = null,
         onProgress: (bytesRead: Long, totalBytes: Long) -> Unit = { _, _ -> },
-    ): Result<File> = withContext(Dispatchers.IO) {
+    ): Result<File> =
+        downloadToFile(
+            apkUrl = apkUrl,
+            targetFile = File(cacheDir, "$packageName.apk"),
+            expectedSha256 = expectedSha256,
+            onProgress = onProgress,
+        ).map { it.file }
+
+    suspend fun downloadToFile(
+        apkUrl: String,
+        targetFile: File,
+        expectedSha256: String? = null,
+        maxBytes: Long = DEFAULT_MAX_APK_BYTES,
+        onProgress: (bytesRead: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): Result<DownloadedApk> = withContext(Dispatchers.IO) {
         runCatching {
-            val file = File(cacheDir, "$packageName.apk")
+            targetFile.parentFile?.mkdirs()
             val digest = MessageDigest.getInstance("SHA-256")
             val req = Request.Builder()
                 .url(apkUrl)
@@ -68,37 +92,46 @@ class ExtensionInstaller internal constructor(
             } else {
                 direct
             }
-            download.use { response ->
-                if (!response.isSuccessful) failResponse(
-                    response,
-                    httpErrorMessage(response.code),
-                )
-                val body = response.body!!
-                val total = body.contentLength().coerceAtLeast(0L)
-                var read = 0L
-                onProgress(read, total)
-                file.outputStream().buffered().use { out ->
-                    body.byteStream().use { input ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            digest.update(buf, 0, n)
-                            read += n
-                            onProgress(read, total)
+            var read = 0L
+            try {
+                download.use { response ->
+                    if (!response.isSuccessful) failResponse(
+                        response,
+                        httpErrorMessage(response.code),
+                    )
+                    val body = response.body!!
+                    val contentLength = body.contentLength()
+                    if (contentLength > maxBytes) {
+                        throw ApkTooLargeException(maxBytes)
+                    }
+                    val total = contentLength.coerceAtLeast(0L)
+                    onProgress(read, total)
+                    targetFile.outputStream().buffered().use { out ->
+                        body.byteStream().use { input ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                read += n
+                                if (read > maxBytes) {
+                                    throw ApkTooLargeException(maxBytes)
+                                }
+                                out.write(buf, 0, n)
+                                digest.update(buf, 0, n)
+                                onProgress(read, total)
+                            }
                         }
                     }
                 }
-            }
-            if (expectedSha256 != null) {
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
-                    file.delete()
+                if (expectedSha256 != null && !actual.equals(expectedSha256.trim(), ignoreCase = true)) {
                     throw HashMismatchException(expectedSha256, actual)
                 }
+                DownloadedApk(file = targetFile, sha256 = actual, bytes = read)
+            } catch (t: Throwable) {
+                targetFile.delete()
+                throw t
             }
-            file
         }
     }
 
@@ -140,4 +173,9 @@ class ExtensionInstaller internal constructor(
 
     @Serializable
     private data class GitHubAsset(val id: Long, val name: String)
+
+    companion object {
+        /** 50 MiB cap for downloaded extension APKs (current APKs are ~1-2 MiB). */
+        const val DEFAULT_MAX_APK_BYTES: Long = 50L * 1024L * 1024L
+    }
 }

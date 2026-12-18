@@ -44,6 +44,7 @@ internal fun StorageUsageBar(
         StorageSlice(stringResource(R.string.data_book_files), breakdown.bookFileBytes, scheme.inversePrimary),
         StorageSlice(stringResource(R.string.data_cover_cache), breakdown.coverCacheBytes, scheme.secondary),
         StorageSlice(stringResource(R.string.data_database), breakdown.databaseBytes, scheme.error),
+        StorageSlice(stringResource(R.string.data_extensions), breakdown.privateExtensionsBytes, scheme.secondaryContainer),
         StorageSlice(stringResource(R.string.data_installer_files), breakdown.installerBytes, scheme.outline),
     ).filter { it.bytes > 0L }
     val total = slices.sumOf { it.bytes }

@@ -722,4 +722,45 @@
     <string name="bulk_completion_save_error">कुछ बदलाव सहेजे गए। बाकी चुने गए आइटम सहेजने के लिए फिर से प्रयास करें।</string>
     <string name="bulk_completion_word_count_error">कुछ बदलाव सहेजे गए। शब्दों की संख्या अपडेट नहीं हो सकी। जारी रखने के लिए फिर से प्रयास करें।</string>
     <string name="bulk_completion_changed_error">कुछ बदलाव सहेजे गए। बाकी आइटम अपडेट करने के लिए उन्हें फिर से चुनें।</string>
+    <!-- Private extension installation & management -->
+    <string name="browse_settings_private_extensions">Grimoire के अंदर एक्सटेंशन इंस्टॉल करें (अनुशंसित)</string>
+    <string name="browse_settings_private_extensions_summary">Android इंस्टॉलर प्रॉम्प्ट के बिना एक्सटेंशन इंस्टॉल और अपडेट करें। पहले से ऐप के रूप में इंस्टॉल किए गए एक्सटेंशन अभी भी खोजे जाएंगे।</string>
+    <string name="data_extensions">एक्सटेंशन</string>
+    <string name="extension_install_state_queued">कतार में…</string>
+    <string name="extension_install_state_verifying">सत्यापित किया जा रहा है…</string>
+    <string name="extension_install_state_installing">इंस्टॉल किया जा रहा है…</string>
+    <string name="extension_load_failure_conflict">प्राइवेट कॉपी का हस्ताक्षरकर्ता इंस्टॉल किए गए ऐप से अलग है</string>
+    <string name="extension_load_failure_invalid_file">प्राइवेट एक्सटेंशन फ़ाइल सुरक्षित रूप से लोड नहीं हो सकी</string>
+    <string name="extension_load_failure_untrusted">प्राइवेट एक्सटेंशन हस्ताक्षर सत्यापन में विफल रहा</string>
+    <string name="extensions_install_with_system_fallback">इसके बजाय Android इंस्टॉलर से इंस्टॉल करें</string>
+    <string name="extensions_old_version_still_installed_hint">पुराना संस्करण अभी भी Android ऐप के रूप में इंस्टॉल है · हटाएँ</string>
+    <string name="extensions_shadowed_app_hint">ऐप के रूप में भी इंस्टॉल है · हटाएँ</string>
+    <string name="novel_source_install_inline">%1$s इंस्टॉल करें</string>
+    <string name="extension_install_error_already_installed">यह संस्करण पहले से इंस्टॉल है</string>
+    <string name="extension_install_error_api_incompatible">Grimoire के नए संस्करण की आवश्यकता है</string>
+    <string name="extension_install_error_commit_failed">एक्सटेंशन फ़ाइल सहेजी नहीं जा सकी</string>
+    <string name="extension_install_error_corrupt">एक्सटेंशन पैकेज दूषित या अपठनीय है</string>
+    <string name="extension_install_error_downgrade">पहले एक्सटेंशन हटाए बिना पुराने संस्करण पर डाउनग्रेड नहीं किया जा सकता</string>
+    <string name="extension_install_error_index_mismatch">एक्सटेंशन पैकेज रिपॉजिटरी इंडेक्स से मेल नहीं खाता</string>
+    <string name="extension_install_error_missing_sha256">रिपॉजिटरी प्रविष्टि में SHA-256 चेकसम नहीं है</string>
+    <string name="extension_install_error_native_libs">नेटिव लाइब्रेरी वाले एक्सटेंशन प्राइवेट रूप से इंस्टॉल नहीं किए जा सकते</string>
+    <string name="extension_install_error_not_extension">डाउनलोड किया गया पैकेज मान्य Grimoire एक्सटेंशन नहीं है</string>
+    <string name="extension_install_error_signer_mismatch">एक्सटेंशन हस्ताक्षर अपेक्षित हस्ताक्षरकर्ता से मेल नहीं खाता</string>
+    <string name="extension_install_error_tofu_declined">इंस्टॉलेशन रद्द — हस्ताक्षरकर्ता विश्वसनीय नहीं है</string>
+    <string name="extension_install_error_too_large">एक्सटेंशन फ़ाइल अधिकतम अनुमत आकार से अधिक है</string>
+    <string name="extension_install_error_unsigned">एक्सटेंशन पैकेज हस्ताक्षरित नहीं है</string>
+    <string name="extensions_remove_android_app">ऐप हटाएँ</string>
+    <string name="extensions_remove_both_description">%1$s हटाएँ? यह Grimoire की कॉपी और Android ऐप दोनों को हटा देगा।</string>
+    <string name="extensions_remove_conflict_description">%1$s में Android ऐप और अलग कुंजी से हस्ताक्षरित Grimoire कॉपी दोनों हैं। चुनें कि कौन-सी कॉपी हटानी है।</string>
+    <string name="extensions_remove_old_copies">पुरानी कॉपी हटाएँ</string>
+    <string name="extensions_remove_private_copy">प्राइवेट कॉपी हटाएँ</string>
+    <string name="extensions_tofu_fingerprint">हस्ताक्षरकर्ता: %1$s</string>
+    <string name="extensions_tofu_message">%2$s से %1$s इंस्टॉल करें? उसी कुंजी से हस्ताक्षरित भविष्य के अपडेट अपने आप इंस्टॉल हो जाएंगे।</string>
+    <string name="extensions_tofu_package">पैकेज: %1$s</string>
+    <string name="extensions_tofu_title">कस्टम एक्सटेंशन पर भरोसा करें?</string>
+    <string name="extensions_tofu_trust_install">भरोसा करें और इंस्टॉल करें</string>
+    <plurals name="extensions_old_app_copies_banner">
+        <item quantity="one">%1$d एक्सटेंशन अभी भी Android ऐप के रूप में इंस्टॉल है। पुरानी कॉपी हटाएँ?</item>
+        <item quantity="other">%1$d एक्सटेंशन अभी भी Android ऐप के रूप में इंस्टॉल हैं। पुरानी कॉपी हटाएँ?</item>
+    </plurals>
 </resources>

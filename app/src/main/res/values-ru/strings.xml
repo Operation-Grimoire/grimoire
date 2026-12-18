@@ -754,4 +754,45 @@
     <string name="bulk_completion_save_error">Часть изменений сохранена. Повторите попытку, чтобы сохранить остальные изменения.</string>
     <string name="bulk_completion_word_count_error">Часть изменений сохранена. Не удалось обновить количество слов. Повторите попытку, чтобы продолжить.</string>
     <string name="bulk_completion_changed_error">Часть изменений сохранена. Выберите оставшиеся элементы снова, чтобы обновить их.</string>
+    <!-- Private extension installation & management -->
+    <string name="browse_settings_private_extensions">Устанавливать расширения внутри Grimoire (рекомендуется)</string>
+    <string name="browse_settings_private_extensions_summary">Устанавливайте и обновляйте расширения без диалогов установщика Android. Расширения, уже установленные как приложения, по-прежнему определяются.</string>
+    <string name="data_extensions">Расширения</string>
+    <string name="extension_install_state_queued">В очереди…</string>
+    <string name="extension_install_state_verifying">Проверка…</string>
+    <string name="extension_install_state_installing">Установка…</string>
+    <string name="extension_load_failure_conflict">Приватная копия подписана другим ключом, чем установленное приложение</string>
+    <string name="extension_load_failure_invalid_file">Не удалось безопасно загрузить файл приватного расширения</string>
+    <string name="extension_load_failure_untrusted">Приватное расширение не прошло проверку подписи</string>
+    <string name="extensions_install_with_system_fallback">Установить через установщик Android</string>
+    <string name="extensions_old_version_still_installed_hint">Старая версия всё ещё установлена как приложение Android · Удалить</string>
+    <string name="extensions_shadowed_app_hint">Также установлено как приложение · Удалить</string>
+    <string name="novel_source_install_inline">Установить %1$s</string>
+    <string name="extension_install_error_already_installed">Эта версия уже установлена</string>
+    <string name="extension_install_error_api_incompatible">Требуется более новая версия Grimoire</string>
+    <string name="extension_install_error_commit_failed">Не удалось сохранить файл расширения</string>
+    <string name="extension_install_error_corrupt">Пакет расширения повреждён или нечитаем</string>
+    <string name="extension_install_error_downgrade">Нельзя установить более старую версию без предварительного удаления расширения</string>
+    <string name="extension_install_error_index_mismatch">Пакет расширения не соответствует индексу репозитория</string>
+    <string name="extension_install_error_missing_sha256">В записи репозитория отсутствует контрольная сумма SHA-256</string>
+    <string name="extension_install_error_native_libs">Расширения с нативными библиотеками нельзя устанавливать приватно</string>
+    <string name="extension_install_error_not_extension">Загруженный пакет не является допустимым расширением Grimoire</string>
+    <string name="extension_install_error_signer_mismatch">Подпись расширения не совпадает с ожидаемой</string>
+    <string name="extension_install_error_tofu_declined">Установка отменена — ключ подписи не доверен</string>
+    <string name="extension_install_error_too_large">Файл расширения превышает максимально допустимый размер</string>
+    <string name="extension_install_error_unsigned">Пакет расширения не подписан</string>
+    <string name="extensions_remove_android_app">Удалить приложение</string>
+    <string name="extensions_remove_both_description">Удалить %1$s? Будут удалены копия Grimoire и приложение Android.</string>
+    <string name="extensions_remove_conflict_description">Для %1$s есть и приложение Android, и копия Grimoire, подписанная другим ключом. Выберите, какую копию удалить.</string>
+    <string name="extensions_remove_old_copies">Удалить старые копии</string>
+    <string name="extensions_remove_private_copy">Удалить приватную копию</string>
+    <string name="extensions_tofu_fingerprint">Подпись: %1$s</string>
+    <string name="extensions_tofu_message">Установить %1$s из %2$s? Будущие обновления с тем же ключом подписи будут устанавливаться автоматически.</string>
+    <string name="extensions_tofu_package">Пакет: %1$s</string>
+    <string name="extensions_tofu_title">Доверять стороннему расширению?</string>
+    <string name="extensions_tofu_trust_install">Доверять и установить</string>
+    <plurals name="extensions_old_app_copies_banner">
+        <item quantity="one">%1$d расширение всё ещё установлено как приложение Android. Удалить старую копию?</item>
+        <item quantity="other">%1$d расширений всё ещё установлены как приложения Android. Удалить старые копии?</item>
+    </plurals>
 </resources>

@@ -23,4 +23,9 @@ interface IntegrationTestEntryPoint {
     fun analytics(): AnalyticsPreferences
     fun incognito(): IncognitoManager
     fun openedHistory(): AndroidOpenedHistory
+    fun extensionManager(): io.grimoire.app.extension.ExtensionManager
+    fun privateExtensionInstaller(): io.grimoire.app.extension.privateext.PrivateExtensionInstaller
+    fun privateExtensionStore(): io.grimoire.app.extension.privateext.PrivateExtensionStore
+    fun extensionPackageParser(): io.grimoire.app.extension.ExtensionPackageParser
+    fun extensionLoader(): io.grimoire.app.extension.ExtensionLoader
 }

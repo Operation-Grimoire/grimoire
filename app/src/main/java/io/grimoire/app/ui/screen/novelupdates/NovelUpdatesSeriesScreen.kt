@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,8 +53,10 @@ import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.ui.component.ExpandableText
 import io.grimoire.app.ui.component.GenreChips
 import io.grimoire.app.ui.component.ZoomableCoverImage
-import io.grimoire.app.ui.screen.extensions.InstallState
+import io.grimoire.app.extension.InstallState
+import io.grimoire.app.ui.screen.extensions.TofuTrustDialog
 import io.grimoire.app.R
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,16 +74,25 @@ fun NovelUpdatesSeriesScreen(
     val installStates by viewModel.installStates.collectAsState()
     val isBookmarked by viewModel.isBookmarked.collectAsState()
 
-    // Mirror the Extensions screen's install handoff: the VM downloads + verifies
-    // the APK, then surfaces a File the screen hands to the system installer.
     val context = LocalContext.current
-    val pendingInstall by viewModel.pendingInstall.collectAsState()
+    val pendingTofu by viewModel.pendingTofu.collectAsState()
+    val systemInstallQueue = remember { mutableStateListOf<File>() }
+    var activeSystemInstall by remember { mutableStateOf<File?>(null) }
     val installLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
-    ) { viewModel.onInstallResult() }
-    LaunchedEffect(pendingInstall) {
-        pendingInstall?.let { file ->
-            viewModel.consumePendingInstall()
+    ) {
+        activeSystemInstall = null
+        viewModel.onInstallResult()
+    }
+    LaunchedEffect(Unit) {
+        viewModel.systemInstallEvents.collect { file ->
+            systemInstallQueue.add(file)
+        }
+    }
+    LaunchedEffect(activeSystemInstall, systemInstallQueue.size) {
+        if (activeSystemInstall == null && systemInstallQueue.isNotEmpty()) {
+            val file = systemInstallQueue.removeAt(0)
+            activeSystemInstall = file
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
@@ -266,6 +278,14 @@ fun NovelUpdatesSeriesScreen(
             }
         }
     }
+
+    pendingTofu?.let { request ->
+        TofuTrustDialog(
+            request = request,
+            onApprove = viewModel::approveTofu,
+            onDecline = viewModel::declineTofu,
+        )
+    }
 }
 
 /**
@@ -307,7 +327,10 @@ private fun NuSourceLinks(
                         )
                     }
                     when {
-                        install is InstallState.Downloading ->
+                        install is InstallState.Queued ||
+                            install is InstallState.Downloading ||
+                            install is InstallState.Verifying ||
+                            install is InstallState.Installing ->
                             CircularProgressIndicator(
                                 Modifier.size(22.dp),
                                 strokeWidth = 2.dp,

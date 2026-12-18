@@ -101,6 +101,11 @@ android {
 
         buildConfigField("String", "GIT_SHA", "\"$appGitSha\"")
         buildConfigField("String", "EXTENSIONS_API_VERSION", "\"$extensionsApiVersion\"")
+        buildConfigField(
+            "String",
+            "OFFICIAL_EXTENSION_SIGNER_SHA256",
+            "\"64af06095973e42f943c8bd9bdafb4cf168a33cd4d570b381c31e0524eb454de\"",
+        )
         buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$githubOAuthClientId\"")
         buildConfigField("String", "APTABASE_APP_KEY", "\"$aptabaseAppKey\"")
         buildConfigField("String", "GRIMOIRE_API_URL", "\"$grimoireApiUrl\"")

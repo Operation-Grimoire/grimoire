@@ -793,4 +793,45 @@
     <string name="bulk_completion_save_error">تم حفظ بعض التغييرات. أعد المحاولة لإكمال حفظ العناصر المحددة.</string>
     <string name="bulk_completion_word_count_error">تم حفظ بعض التغييرات، ولكن تعذر تحديث عدد الكلمات. أعد المحاولة للمتابعة.</string>
     <string name="bulk_completion_changed_error">تم حفظ بعض التغييرات. حدد العناصر المتبقية مرة أخرى لتحديثها.</string>
+    <!-- Private extension installation & management -->
+    <string name="browse_settings_private_extensions">تثبيت الإضافات داخل Grimoire (موصى به)</string>
+    <string name="browse_settings_private_extensions_summary">تثبيت الإضافات وتحديثها دون نوافذ مثبت Android. تظل الإضافات المثبتة كتطبيقات قابلة للاكتشاف.</string>
+    <string name="data_extensions">الإضافات</string>
+    <string name="extension_install_state_queued">في الانتظار…</string>
+    <string name="extension_install_state_verifying">جارٍ التحقق…</string>
+    <string name="extension_install_state_installing">جارٍ التثبيت…</string>
+    <string name="extension_load_failure_conflict">النسخة الخاصة موقعة بمفتاح مختلف عن التطبيق المثبت</string>
+    <string name="extension_load_failure_invalid_file">تعذر تحميل ملف الإضافة الخاص بأمان</string>
+    <string name="extension_load_failure_untrusted">فشل التحقق من توقيع الإضافة الخاصة</string>
+    <string name="extensions_install_with_system_fallback">التثبيت باستخدام مثبت Android بدلاً من ذلك</string>
+    <string name="extensions_old_version_still_installed_hint">النسخة القديمة ما زالت مثبتة كتطبيق Android · إزالة</string>
+    <string name="extensions_shadowed_app_hint">مثبتة أيضاً كتطبيق · إزالة</string>
+    <string name="novel_source_install_inline">تثبيت %1$s</string>
+    <string name="extension_install_error_already_installed">هذا الإصدار مثبت بالفعل</string>
+    <string name="extension_install_error_api_incompatible">يتطلب إصداراً أحدث من Grimoire</string>
+    <string name="extension_install_error_commit_failed">تعذر حفظ ملف الإضافة</string>
+    <string name="extension_install_error_corrupt">حزمة الإضافة تالفة أو غير قابلة للقراءة</string>
+    <string name="extension_install_error_downgrade">لا يمكن الرجوع إلى إصدار أقدم دون إزالة الإضافة أولاً</string>
+    <string name="extension_install_error_index_mismatch">حزمة الإضافة لا تطابق فهرس المستودع</string>
+    <string name="extension_install_error_missing_sha256">إدخال المستودع يفتقد إلى بصمة SHA-256</string>
+    <string name="extension_install_error_native_libs">لا يمكن تثبيت الإضافات التي تحتوي على مكتبات أصلية بشكل خاص</string>
+    <string name="extension_install_error_not_extension">الحزمة المنزلة ليست إضافة Grimoire صالحة</string>
+    <string name="extension_install_error_signer_mismatch">توقيع الإضافة لا يطابق المُوقّع المتوقع</string>
+    <string name="extension_install_error_tofu_declined">تم إلغاء التثبيت — المُوقّع غير موثوق به</string>
+    <string name="extension_install_error_too_large">يتجاوز ملف الإضافة الحد الأقصى المسموح به للحجم</string>
+    <string name="extension_install_error_unsigned">حزمة الإضافة غير موقّعة</string>
+    <string name="extensions_remove_android_app">إزالة التطبيق</string>
+    <string name="extensions_remove_both_description">إزالة %1$s؟ سيؤدي هذا إلى إزالة نسخة Grimoire وتطبيق Android.</string>
+    <string name="extensions_remove_conflict_description">يحتوي %1$s على تطبيق Android ونسخة Grimoire موقعة بمفتاح مختلف. اختر النسخة التي تريد إزالتها.</string>
+    <string name="extensions_remove_old_copies">إزالة النسخ القديمة</string>
+    <string name="extensions_remove_private_copy">إزالة النسخة الخاصة</string>
+    <string name="extensions_tofu_fingerprint">المُوقّع: %1$s</string>
+    <string name="extensions_tofu_message">تثبيت %1$s من %2$s؟ ستُثبّت التحديثات المستقبلية الموقعة بنفس المفتاح تلقائياً.</string>
+    <string name="extensions_tofu_package">الحزمة: %1$s</string>
+    <string name="extensions_tofu_title">الوثوق بالإضافة المخصصة؟</string>
+    <string name="extensions_tofu_trust_install">الوثوق والتثبيت</string>
+    <plurals name="extensions_old_app_copies_banner">
+        <item quantity="one">ما زالت %1$d إضافة مثبتة كتطبيق Android. هل تريد إزالة النسخة القديمة؟</item>
+        <item quantity="other">ما زالت %1$d إضافات مثبتة كتطبيقات Android. هل تريد إزالة النسخ القديمة؟</item>
+    </plurals>
 </resources>

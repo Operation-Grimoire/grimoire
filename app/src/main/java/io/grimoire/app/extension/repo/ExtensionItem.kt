@@ -2,6 +2,8 @@ package io.grimoire.app.extension.repo
 
 import io.grimoire.api.model.lang.Language
 import io.grimoire.api.source.AdultContent
+import io.grimoire.app.extension.ExtensionLoadFailure
+import io.grimoire.app.extension.ExtensionOrigin
 import io.grimoire.app.extension.LoadedExtension
 
 sealed interface ExtensionItem {
@@ -21,6 +23,39 @@ sealed interface ExtensionItem {
         is InstalledOnly -> loaded.isCompatible
         is Available -> true
     }
+    val loadFailure: ExtensionLoadFailure? get() = when (this) {
+        is Installed -> loaded.loadFailure
+        is InstalledOnly -> loaded.loadFailure
+        is Available -> null
+    }
+    val origin: ExtensionOrigin? get() = when (this) {
+        is Installed -> loaded.origin
+        is InstalledOnly -> loaded.origin
+        is Available -> null
+    }
+    val installedVersionCode: Long? get() = when (this) {
+        is Installed -> loaded.info.versionCode
+        is InstalledOnly -> loaded.info.versionCode
+        is Available -> null
+    }
+    val hasSharedCopy: Boolean get() = when (this) {
+        is Installed -> loaded.info.hasSharedCopy
+        is InstalledOnly -> loaded.info.hasSharedCopy
+        is Available -> false
+    }
+    val hasPrivateCopy: Boolean get() = when (this) {
+        is Installed -> loaded.info.hasPrivateCopy
+        is InstalledOnly -> loaded.info.hasPrivateCopy
+        is Available -> false
+    }
+    val hasConflictingPrivateCopy: Boolean get() = when (this) {
+        is Installed -> loaded.hasConflictingPrivateCopy
+        is InstalledOnly -> loaded.hasConflictingPrivateCopy
+        is Available -> false
+    }
+    /** True when Grimoire is running a newer private copy while an older Android app copy is still installed. */
+    val hasShadowedSharedCopy: Boolean
+        get() = origin == ExtensionOrigin.PRIVATE && hasSharedCopy
 
     /** Whether the source serves any adult content (PARTIAL or FULL) — drives the 18+ badge. */
     val isAdult: Boolean get() = adultContent != AdultContent.NONE
