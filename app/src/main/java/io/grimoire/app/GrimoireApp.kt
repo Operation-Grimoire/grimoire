@@ -27,7 +27,10 @@ import io.grimoire.app.data.schedule.ScheduleMigrator
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.di.AppStartHook
 import io.grimoire.app.di.GitHubAuthorized
+import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.repo.ExtensionRepository
+import io.grimoire.app.ui.component.ExtensionIconFetcher
+import io.grimoire.app.ui.component.ExtensionIconKeyer
 import io.grimoire.api.network.NetworkContext
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Job
@@ -48,6 +51,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject lateinit var libraryUpdateScheduler: LibraryUpdateScheduler
     @Inject lateinit var scheduleMigrator: ScheduleMigrator
     @Inject lateinit var sourceIdMigrator: SourceIdMigrator
+    @Inject lateinit var extensionManager: Lazy<ExtensionManager>
     @Inject lateinit var extensionRepository: Lazy<ExtensionRepository>
     @Inject lateinit var transientNovelPruner: TransientNovelPruner
     @Inject lateinit var crashLogStore: CrashLogStore
@@ -72,6 +76,10 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
             .build()
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .components {
+            add(ExtensionIconKeyer())
+            add(ExtensionIconFetcher.Factory(this@GrimoireApp, extensionManager))
+        }
         // Reuse the @GitHubAuthorized extension network stack so:
         //  - covers carry the WebView cf_clearance cookie + matching
         //    User-Agent (default stack), so Cloudflare-protected sites

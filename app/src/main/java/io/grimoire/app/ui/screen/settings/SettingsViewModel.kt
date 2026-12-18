@@ -3,8 +3,10 @@ package io.grimoire.app.ui.screen.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.grimoire.app.data.preferences.AppPreferences
 import io.grimoire.app.data.preferences.BrowseDisplayMode
 import io.grimoire.app.data.preferences.BrowsePreferences
+import io.grimoire.app.data.preferences.ExtensionInstallerMode
 import io.grimoire.ui.theme.ColorTheme
 import io.grimoire.app.data.preferences.LibraryDisplayMode
 import io.grimoire.app.data.preferences.LibraryPreferences
@@ -22,6 +24,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    private val appPreferences: AppPreferences,
     private val uiPreferences: UiPreferences,
     private val browsePreferences: BrowsePreferences,
     private val libraryPreferences: LibraryPreferences,
@@ -42,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     val browseGridColumns = browsePreferences.gridColumns.stateIn(viewModelScope)
     val browseShowNovelUpdates = browsePreferences.showNovelUpdates.stateIn(viewModelScope)
     val browseDuplicatePinned = browsePreferences.duplicatePinnedInLanguages.stateIn(viewModelScope)
+    val extensionInstallerMode = appPreferences.extensionInstaller.stateIn(viewModelScope)
     val libraryDisplayMode = libraryPreferences.displayMode.stateIn(viewModelScope)
     val libraryGridColumns = libraryPreferences.gridColumns.stateIn(viewModelScope)
     val libraryShowAllTab = libraryPreferences.showAllTab.stateIn(viewModelScope)
@@ -61,6 +65,8 @@ class SettingsViewModel @Inject constructor(
     fun setBrowseGridColumns(columns: Int) = viewModelScope.launch { browsePreferences.gridColumns.set(columns.coerceIn(2, 4)) }
     fun setBrowseShowNovelUpdates(enabled: Boolean) = viewModelScope.launch { browsePreferences.showNovelUpdates.set(enabled) }
     fun setBrowseDuplicatePinned(enabled: Boolean) = viewModelScope.launch { browsePreferences.duplicatePinnedInLanguages.set(enabled) }
+    fun setExtensionInstallerMode(mode: ExtensionInstallerMode) =
+        viewModelScope.launch { appPreferences.extensionInstaller.set(mode) }
     fun setLibraryDisplayMode(mode: LibraryDisplayMode) = viewModelScope.launch { libraryPreferences.displayMode.set(mode) }
     fun setLibraryGridColumns(columns: Int) = viewModelScope.launch { libraryPreferences.gridColumns.set(columns.coerceIn(2, 5)) }
     fun setLibraryShowAllTab(show: Boolean) = viewModelScope.launch { libraryPreferences.showAllTab.set(show) }

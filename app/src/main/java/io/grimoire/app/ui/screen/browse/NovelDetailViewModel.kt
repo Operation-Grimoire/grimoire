@@ -54,7 +54,11 @@ import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.domain.migration.MigrationState
 import io.grimoire.app.domain.migration.NovelMigrator
 import io.grimoire.app.domain.novelupdates.NovelUpdatesInfoRepository
+import io.grimoire.app.extension.ExtensionInstallCoordinator
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.extension.InstallState
+import io.grimoire.app.extension.TofuConfirmationRequest
+import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +92,7 @@ class NovelDetailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val extensionRepository: io.grimoire.app.extension.repo.ExtensionRepository,
+    private val installCoordinator: ExtensionInstallCoordinator,
     private val novelDao: NovelDao,
     private val libraryRepository: LibraryRepository,
     private val chapterDao: ChapterDao,
@@ -152,7 +157,10 @@ class NovelDetailViewModel @Inject constructor(
             else -> sourceIdFor(pkg)
         }
 
-    private val loaded get() = extensionManager.extensions.value.firstOrNull { it.info.packageName == pkg }
+    private val loaded
+        get() = extensionManager.extensions.value.firstOrNull {
+            it.info.packageName == pkg || (navSourceId > 0L && it.id == navSourceId)
+        }
     private val source get() = loaded?.source
 
     val sourceName: String get() = loaded?.info?.label ?: ""
@@ -184,6 +192,35 @@ class NovelDetailViewModel @Inject constructor(
         if (!missing) null
         else items.firstOrNull { sourceIdFor(it.packageName) == canonicalSourceId }?.name
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Available repo entry matching this novel's missing source, for 1-tap inline install. */
+    val missingSourceAvailable: StateFlow<ExtensionItem.Available?> = combine(
+        _sourceMissing,
+        extensionRepository.items,
+    ) { missing, items ->
+        if (!missing) null
+        else items.filterIsInstance<ExtensionItem.Available>()
+            .firstOrNull { sourceIdFor(it.packageName) == canonicalSourceId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val missingSourceInstallState: StateFlow<InstallState?> = combine(
+        missingSourceAvailable,
+        installCoordinator.installStates,
+    ) { item, states ->
+        item?.let { states[it.packageName] }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val pendingTofu: StateFlow<TofuConfirmationRequest?> = installCoordinator.pendingTofu
+    val pendingSystemInstall: StateFlow<File?> = installCoordinator.pendingSystemInstall
+
+    fun installMissingSource() {
+        missingSourceAvailable.value?.let { installCoordinator.install(it.remote) }
+    }
+
+    fun claimPendingSystemInstall(file: File): Boolean = installCoordinator.claimPendingSystemInstall(file)
+    fun onSystemInstallResult() = installCoordinator.onSystemInstallResult()
+    fun approveTofu() = installCoordinator.approveTofu()
+    fun declineTofu() = installCoordinator.declineTofu()
 
     /**
      * Diff produced by the most recent user-triggered [refresh]; the screen shows a
@@ -383,6 +420,16 @@ class NovelDetailViewModel @Inject constructor(
                 } else {
                     // Extension uninstalled — open the novel read-only from the DB.
                     loadCachedNovel()
+                }
+            }
+        }
+        // If the user installs the missing extension inline, clear the missing state and reload.
+        viewModelScope.launch {
+            extensionManager.extensions.collect {
+                if (_sourceMissing.value && source != null) {
+                    _sourceMissing.value = false
+                    loadNovel(forceRefresh = false)
+                    refreshLoginState()
                 }
             }
         }

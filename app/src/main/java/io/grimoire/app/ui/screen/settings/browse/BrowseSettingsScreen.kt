@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.data.preferences.BrowseDisplayMode
+import io.grimoire.app.data.preferences.ExtensionInstallerMode
 import io.grimoire.app.ui.screen.settings.SettingsViewModel
 import io.grimoire.app.R
 
@@ -38,6 +39,8 @@ fun BrowseSettingsScreen(
     val gridColumns by viewModel.browseGridColumns.collectAsState()
     val showNovelUpdates by viewModel.browseShowNovelUpdates.collectAsState()
     val duplicatePinned by viewModel.browseDuplicatePinned.collectAsState()
+    val extensionInstallerMode by viewModel.extensionInstallerMode.collectAsState()
+    val installPrivately = extensionInstallerMode == ExtensionInstallerMode.PRIVATE
 
     Scaffold(
         modifier = modifier,
@@ -132,6 +135,29 @@ fun BrowseSettingsScreen(
                     },
                     modifier = Modifier.clickable {
                         viewModel.setBrowseDuplicatePinned(!duplicatePinned)
+                    },
+                )
+            }
+
+            item {
+                val togglePrivateInstall: (Boolean) -> Unit = { enabled ->
+                    viewModel.setExtensionInstallerMode(
+                        if (enabled) ExtensionInstallerMode.PRIVATE else ExtensionInstallerMode.SYSTEM,
+                    )
+                }
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.browse_settings_private_extensions)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.browse_settings_private_extensions_summary))
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = installPrivately,
+                            onCheckedChange = togglePrivateInstall,
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        togglePrivateInstall(!installPrivately)
                     },
                 )
             }

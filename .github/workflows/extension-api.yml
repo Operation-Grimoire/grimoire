@@ -57,6 +57,22 @@ jobs:
             artifact=${module//\//-}
             cp "fixtures/src/$module/build/outputs/apk/debug/$artifact-debug.apk" "build/extension-api/$artifact.apk"
           done
+          # Build a versionCode+1 copy of en-webnovel (same debug signer) and a
+          # re-signed copy (different throwaway signer) for PrivateExtensionInstallTest.
+          python3 -c '
+          p = "fixtures/src/en/webnovel/build.gradle.kts"
+          s = open(p).read()
+          assert "versionCode = 32" in s, "Unexpected webnovel versionCode"
+          open(p, "w").write(s.replace("versionCode = 32", "versionCode = 33").replace("1.0.31", "1.0.32"))
+          '
+          fixtures/gradlew -p fixtures :en-webnovel:assembleDebug
+          cp fixtures/src/en/webnovel/build/outputs/apk/debug/en-webnovel-debug.apk build/extension-api/en-webnovel-vnext.apk
+          keytool -genkeypair -v -keystore /tmp/throwaway-ext.jks -storepass changeit -keypass changeit \
+            -alias throwaway -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Throwaway, O=Test"
+          APKSIGNER="$(ls -1 "${ANDROID_HOME}/build-tools"/*/apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" sign --ks /tmp/throwaway-ext.jks --ks-pass pass:changeit --key-pass pass:changeit \
+            --out build/extension-api/en-webnovel-resigned.apk build/extension-api/en-webnovel-vnext.apk
+          rm -f /tmp/throwaway-ext.jks
           cd build/extension-api
           sha256sum *.apk > sha256sums.txt
       - uses: actions/upload-artifact@v4
@@ -107,5 +123,6 @@ jobs:
             build/extension-api/checkpoint-adoption-result.log
             build/extension-api/reading-state-result.log
             build/extension-api/observation-result.log
+            build/extension-api/private-ext-result.log
             build/extension-api/sha256sums.txt
           if-no-files-found: error

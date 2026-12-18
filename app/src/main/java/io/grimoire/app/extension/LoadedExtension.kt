@@ -6,10 +6,33 @@ import io.grimoire.api.source.SourceInfo
 import io.grimoire.api.source.sourceIdFor
 import kotlinx.coroutines.CancellationException
 
+/**
+ * Reason a private extension archive was kept visible for management without
+ * loading its code into the process.
+ */
+enum class ExtensionLoadFailure {
+    /** A private copy exists with a different signer than the installed Android app copy. */
+    CONFLICT,
+    /** A private archive failed load-time signer or pin verification. */
+    UNTRUSTED,
+    /** A private archive failed read-only enforcement or canonical-path validation. */
+    INVALID_FILE,
+}
+
 data class LoadedExtension(
     val info: ExtensionInfo,
     val source: Source?,
+    val loadFailure: ExtensionLoadFailure? = null,
+    /**
+     * Non-null when a shared copy is loaded alongside an unloaded private copy
+     * that failed validation ([ExtensionLoadFailure.CONFLICT], [ExtensionLoadFailure.UNTRUSTED],
+     * or [ExtensionLoadFailure.INVALID_FILE]).
+     */
+    val privateCopyFailure: ExtensionLoadFailure? = null,
 ) {
+    /** True only when the winning shared copy has a private copy signed by a different key. */
+    val hasConflictingPrivateCopy: Boolean
+        get() = privateCopyFailure == ExtensionLoadFailure.CONFLICT
     // Rejected API requirements keep package identity without loading a Source.
     // Legacy/supported APKs still need a metadata probe for missing API methods.
     private val metadata = runCatching {
@@ -19,9 +42,10 @@ data class LoadedExtension(
         if (it is CancellationException || it is VirtualMachineError || it is ThreadDeath) throw it
     }
     val lang: String? get() = metadata.getOrNull()?.first
-    val isCompatible: Boolean get() = metadata.isSuccess
+    val isCompatible: Boolean get() = loadFailure == null && metadata.isSuccess
+    val origin: ExtensionOrigin get() = info.origin
     val requiredApiVersion: String?
-        get() = if (source == null) declaredExtensionApi(info.minimumApiVersion) else null
+        get() = if (source == null && loadFailure == null) declaredExtensionApi(info.minimumApiVersion) else null
 
     /** Canonical identity the app keys saved novels by — derived from the package, not [Source.id]. */
     val id: Long get() = sourceIdFor(info.packageName)

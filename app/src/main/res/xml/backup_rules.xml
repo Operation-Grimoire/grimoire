@@ -2,7 +2,8 @@
 <full-backup-content>
     <!-- Keep the app database and user covers. The DataStore mixes
          settings with credentials; GitHub auth also uses device keystore keys.
-         File caches, crash logs and future files are excluded by this allowlist. -->
+         File caches, crash logs, private extensions (file/exts/), and future
+         files are excluded by this allowlist. -->
     <include domain="database" path="." />
     <include domain="file" path="covers/" />
     <include domain="file" path="epub_covers/" />

@@ -80,3 +80,17 @@ grep -Fq 'OK (28 tests)' reading-state-result.log
 grep -Fq 'INSTRUMENTATION_CODE: -1' reading-state-result.log
 test "$(grep -Ec '^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$' reading-state-result.log)" -eq 28
 if grep -Eq 'FAILURES|INSTRUMENTATION_(FAILED|ABORTED)|INSTRUMENTATION_STATUS_CODE: -[234]' reading-state-result.log; then exit 1; fi
+
+adb shell mkdir -p /data/local/tmp/ext-fixtures
+for apk in en-caleredhair.apk en-webnovel.apk en-webnovel-vnext.apk en-webnovel-resigned.apk; do
+  adb push "$apk" "/data/local/tmp/ext-fixtures/$apk"
+done
+adb shell am instrument -w -r \
+  -e class io.grimoire.app.extension.PrivateExtensionInstallTest \
+  -e privateFixtures /data/local/tmp/ext-fixtures \
+  io.grimoire.app.test/androidx.test.runner.AndroidJUnitRunner | tee private-ext-result.log
+
+grep -Fq 'OK (7 tests)' private-ext-result.log
+grep -Fq 'INSTRUMENTATION_CODE: -1' private-ext-result.log
+test "$(grep -Ec '^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$' private-ext-result.log)" -eq 7
+if grep -Eq 'FAILURES|INSTRUMENTATION_(FAILED|ABORTED)|INSTRUMENTATION_STATUS_CODE: -[234]' private-ext-result.log; then exit 1; fi

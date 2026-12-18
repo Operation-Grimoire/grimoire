@@ -226,6 +226,14 @@ fun DataSettingsScreen(
                 }
                 item {
                     ListItem(
+                        headlineContent = { Text(stringResource(R.string.data_extensions)) },
+                        supportingContent = {
+                            Text(if (b == null) "…" else bytes(b.privateExtensionsBytes))
+                        },
+                    )
+                }
+                item {
+                    ListItem(
                         headlineContent = { Text(stringResource(R.string.data_installer_files)) },
                         supportingContent = {
                             Text(

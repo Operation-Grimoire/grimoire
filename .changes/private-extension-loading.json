@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "feature",
+      "text": "Install and update extensions directly inside Grimoire without Android installer prompts, with signature verification, per-package trust confirmation for custom repositories, and an option in Browse settings to switch back to the Android installer."
+    }
+  ],
+  "desktop": []
+}

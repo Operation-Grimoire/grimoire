@@ -1,22 +1,22 @@
 package io.grimoire.app.ui.screen.extensions
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.lang.Language
-import io.grimoire.app.R
 import io.grimoire.app.auth.github.GitHubAuthStore
-import io.grimoire.app.util.ContentLanguages
 import io.grimoire.app.data.local.entity.RepoEntity
-import io.grimoire.app.extension.repo.ExtensionInstaller
+import io.grimoire.app.data.preferences.AppLanguagePreferences
+import io.grimoire.app.data.preferences.stateIn
+import io.grimoire.app.extension.ExtensionInstallCoordinator
+import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.extension.ExtensionOrigin
+import io.grimoire.app.extension.InstallState
+import io.grimoire.app.extension.TofuConfirmationRequest
+import io.grimoire.app.extension.UninstallPlan
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
-import io.grimoire.app.extension.repo.GitHubRateLimitException
-import io.grimoire.app.data.preferences.stateIn
-import io.grimoire.app.extension.repo.HashMismatchException
-import io.grimoire.app.util.AppLocale
+import io.grimoire.app.util.ContentLanguages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,11 +33,6 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
-sealed class InstallState {
-    data class Downloading(val bytesRead: Long, val totalBytes: Long) : InstallState()
-    data class Error(val message: String) : InstallState()
-}
-
 /** Which extensions section the user is viewing on the Extensions screen. */
 enum class ExtensionSection { ALL, INSTALLED, AVAILABLE, UPDATES }
 
@@ -46,8 +41,8 @@ enum class AdultFilter { ALL, HIDE, ONLY }
 
 /**
  * Name/language-filtered, partitioned extension lists plus the available
- * language codes (for the chips) and the count of installed extensions with a
- * pending update (for the Updates chip badge).
+ * language codes (for the chips), pending update count, and packages that still
+ * have a shadowed Android app copy alongside a newer Grimoire-private copy.
  */
 data class ExtensionsUi(
     val installed: List<ExtensionItem> = emptyList(),
@@ -55,20 +50,17 @@ data class ExtensionsUi(
     val updates: List<ExtensionItem> = emptyList(),
     val languages: List<String> = emptyList(),
     val updateCount: Int = 0,
+    val shadowedSharedPackages: List<String> = emptyList(),
 )
 
 @HiltViewModel
 class ExtensionsViewModel @Inject constructor(
-    @ApplicationContext context: Context,
     private val repository: ExtensionRepository,
-    private val installer: ExtensionInstaller,
-    private val appLanguages: io.grimoire.app.data.preferences.AppLanguagePreferences,
-    private val extensionManager: io.grimoire.app.extension.ExtensionManager,
+    private val coordinator: ExtensionInstallCoordinator,
+    private val appLanguages: AppLanguagePreferences,
+    private val extensionManager: ExtensionManager,
     githubAuthStore: GitHubAuthStore,
 ) : ViewModel() {
-
-    /** Resources in the in-app UI language, for error text surfaced to the screen. */
-    private val localizedContext = AppLocale.wrap(context)
 
     val items: StateFlow<List<ExtensionItem>> = repository.items
     val isFetching: StateFlow<Boolean> = repository.isFetching
@@ -87,12 +79,23 @@ class ExtensionsViewModel @Inject constructor(
     val repos: StateFlow<List<RepoEntity>> = repository.reposFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _installStates = MutableStateFlow<Map<String, InstallState>>(emptyMap())
-    val installStates: StateFlow<Map<String, InstallState>> = _installStates.asStateFlow()
+    val installStates: StateFlow<Map<String, InstallState>> = coordinator.installStates
+    val pendingSystemInstall: StateFlow<File?> = coordinator.pendingSystemInstall
+    val pendingTofu: StateFlow<TofuConfirmationRequest?> = coordinator.pendingTofu
 
-    /** Non-null when an APK is ready to be installed. Screen consumes this and clears it. */
-    private val _pendingInstall = MutableStateFlow<File?>(null)
-    val pendingInstall: StateFlow<File?> = _pendingInstall.asStateFlow()
+    /** FIFO queue of package names awaiting sequential Android system uninstall dialogs. */
+    private val _pendingSystemUninstalls = MutableStateFlow<List<String>>(emptyList())
+    val pendingSystemUninstalls: StateFlow<List<String>> = _pendingSystemUninstalls.asStateFlow()
+
+    /**
+     * Packages whose Grimoire-private copy was removed during a "remove both"
+     * uninstall, where the user cancelled the follow-up Android app uninstall
+     * dialog — surfaced on the row as "Old version still installed as an Android app".
+     */
+    private val _cancelledSharedRemovals = MutableStateFlow<Set<String>>(emptySet())
+    val cancelledSharedRemovals: StateFlow<Set<String>> = _cancelledSharedRemovals.asStateFlow()
+
+    private val removedPrivateBeforeSystemUninstall = HashSet<String>()
 
     /**
      * True when a GitHub 403 rate limit was hit (during refresh or a download).
@@ -123,13 +126,6 @@ class ExtensionsViewModel @Inject constructor(
     fun setAdultFilter(value: AdultFilter) { _adultFilter.value = value }
     fun setSection(value: ExtensionSection) { _section.value = value }
 
-    /**
-     * Toggle a language in the *global* content-language selection. [allLanguages]
-     * is the full list of codes on offer, so an empty (= "all") selection can be
-     * materialised before removing one. Never collapses back to empty — the global
-     * set outlives this screen's language list, so "everything currently listed"
-     * is not the same as "no filter". Reapplies to loaded sources immediately.
-     */
     fun toggleLanguage(lang: String, allLanguages: List<String>) = viewModelScope.launch {
         val language = ContentLanguages.parse(lang) ?: return@launch
         val current = enabledLanguages.value.ifEmpty {
@@ -154,8 +150,6 @@ class ExtensionsViewModel @Inject constructor(
         _adultFilter,
     ) { all, query, enabledLangs, adultFilter ->
         val q = query.trim()
-        // Multi-language ("all") and unclassifiable codes are always shown — hide
-        // only what we can positively say is a language the user didn't pick.
         fun matchesLanguage(code: String): Boolean {
             if (enabledLangs.isEmpty()) return true
             val lang = Language.fromCode(code)
@@ -170,13 +164,14 @@ class ExtensionsViewModel @Inject constructor(
                     AdultFilter.ONLY -> item.isAdult
                 }
 
-        // Chip list: real codes only — "all" sources are always visible, so they
-        // get no chip.
         val languages = all.map { it.lang.lowercase() }
             .filter { it != "all" }
             .distinct()
             .sorted()
         val updateCount = all.filterIsInstance<ExtensionItem.Installed>().count { it.hasUpdate }
+        val shadowedSharedPackages = all
+            .filter { it.hasShadowedSharedCopy }
+            .map { it.packageName }
 
         val installed = (all.filterIsInstance<ExtensionItem.Installed>() +
             all.filterIsInstance<ExtensionItem.InstalledOnly>())
@@ -193,15 +188,14 @@ class ExtensionsViewModel @Inject constructor(
             updates = updates,
             languages = languages,
             updateCount = updateCount,
+            shadowedSharedPackages = shadowedSharedPackages,
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExtensionsUi())
 
-    /** Download every installed extension that has a newer version available. */
+    /** Download/install every installed extension that has a newer version available. */
     fun updateAll() {
-        items.value.filterIsInstance<ExtensionItem.Installed>()
-            .filter { it.hasUpdate }
-            .forEach { update(it) }
+        coordinator.updateAll(items.value.filterIsInstance<ExtensionItem.Installed>())
     }
 
     init {
@@ -209,60 +203,104 @@ class ExtensionsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.rateLimited.collect { if (it) _rateLimitPrompt.value = true }
         }
+        viewModelScope.launch {
+            coordinator.rateLimitPrompt.collect { if (it) _rateLimitPrompt.value = true }
+        }
     }
 
     fun dismissRateLimitPrompt() {
         _rateLimitPrompt.value = false
+        coordinator.dismissRateLimitPrompt()
     }
 
     fun refresh() {
         viewModelScope.launch { repository.refresh() }
     }
 
-    fun install(item: ExtensionItem.Available) =
-        doInstall(item.packageName, item.remote.url, item.remote.sha256)
+    fun install(item: ExtensionItem.Available) {
+        coordinator.install(item.remote)
+    }
 
-    fun update(item: ExtensionItem.Installed) =
-        doInstall(item.packageName, item.apkUrl, item.remote.sha256)
+    fun update(item: ExtensionItem.Installed) {
+        coordinator.install(item.remote)
+    }
 
-    private fun doInstall(pkg: String, apkUrl: String, expectedSha256: String?) {
+    fun installWithSystemInstaller(item: ExtensionItem) {
+        val remote = when (item) {
+            is ExtensionItem.Available -> item.remote
+            is ExtensionItem.Installed -> item.remote
+            is ExtensionItem.InstalledOnly -> return
+        }
+        coordinator.install(remote, forceSystem = true)
+    }
+
+    fun approveTofu() = coordinator.approveTofu()
+    fun declineTofu() = coordinator.declineTofu()
+
+    fun claimPendingSystemInstall(file: File): Boolean = coordinator.claimPendingSystemInstall(file)
+
+    /** Called by the Screen's ActivityResult callback after a system install dialog finishes. */
+    fun onInstallResult() = coordinator.onSystemInstallResult()
+
+    fun dismissInstallError(pkg: String) = coordinator.dismissError(pkg)
+
+    /** Removes an extension using [ExtensionManager.uninstall] (private delete and/or system uninstall). */
+    fun removeExtension(pkg: String) {
         viewModelScope.launch {
-            _installStates.update { it + (pkg to InstallState.Downloading(0L, 0L)) }
-            installer.download(apkUrl, pkg, expectedSha256) { read, total ->
-                _installStates.update { it + (pkg to InstallState.Downloading(read, total)) }
-            }
-                .onSuccess { file ->
-                    _installStates.update { it - pkg }
-                    _pendingInstall.value = file
+            when (val plan = extensionManager.uninstall(pkg)) {
+                UninstallPlan.RemovedPrivately -> {
+                    _cancelledSharedRemovals.update { it - pkg }
+                    repository.remerge()
                 }
-                .onFailure { e ->
-                    val msg = when (e) {
-                        is HashMismatchException ->
-                            localizedContext.getString(R.string.error_verification_failed)
-                        is GitHubRateLimitException -> {
-                            _rateLimitPrompt.value = true
-                            localizedContext.getString(R.string.extensions_rate_limit_title)
-                        }
-                        else -> e.message
-                            ?: localizedContext.getString(R.string.error_download_failed)
+                is UninstallPlan.LaunchSystemUninstall -> {
+                    if (plan.removedPrivateCopyFirst) {
+                        removedPrivateBeforeSystemUninstall.add(pkg)
+                        repository.remerge()
                     }
-                    _installStates.update { it + (pkg to InstallState.Error(msg)) }
+                    enqueueSystemUninstalls(listOf(plan.packageName))
                 }
+                UninstallPlan.NotFound -> repository.remerge()
+            }
         }
     }
 
-    /** Called by the Screen immediately after launching the install intent. */
-    fun consumePendingInstall() {
-        _pendingInstall.value = null
+    /** Removes only the Grimoire-private copy for [pkg] (e.g., to clear a signer conflict). */
+    fun removePrivateCopyOnly(pkg: String) {
+        viewModelScope.launch {
+            extensionManager.removePrivateCopyOnly(pkg)
+            repository.remerge()
+        }
     }
 
-    /** Called by the Screen's ActivityResult callback after the system install dialog finishes. */
-    fun onInstallResult() {
-        viewModelScope.launch { repository.refresh() }
+    /** Queues one or more Android app copies for sequential system uninstall dialogs. */
+    fun removeSystemAppCopies(packages: List<String>) {
+        enqueueSystemUninstalls(packages)
     }
 
-    fun dismissInstallError(pkg: String) {
-        _installStates.update { it - pkg }
+    private fun enqueueSystemUninstalls(packages: List<String>) {
+        if (packages.isEmpty()) return
+        _pendingSystemUninstalls.update { current ->
+            val existing = current.toSet()
+            current + packages.filter { it !in existing }
+        }
+    }
+
+    /** Called by the Screen after a queued `ACTION_UNINSTALL_PACKAGE` dialog closes. */
+    fun onSystemUninstallResult(pkg: String) {
+        _pendingSystemUninstalls.update { list ->
+            if (list.firstOrNull() == pkg) list.drop(1) else list.filterNot { it == pkg }
+        }
+        viewModelScope.launch {
+            extensionManager.refresh()
+            repository.remerge()
+            val stillInstalled = extensionManager.findInstalledInfo(pkg)
+            val wasBothRemoval = removedPrivateBeforeSystemUninstall.remove(pkg)
+            if (stillInstalled != null && stillInstalled.origin == ExtensionOrigin.SHARED && wasBothRemoval) {
+                _cancelledSharedRemovals.update { it + pkg }
+            } else if (stillInstalled == null || stillInstalled.origin == ExtensionOrigin.PRIVATE) {
+                _cancelledSharedRemovals.update { it - pkg }
+            }
+        }
     }
 
     fun addRepo(name: String, url: String) {

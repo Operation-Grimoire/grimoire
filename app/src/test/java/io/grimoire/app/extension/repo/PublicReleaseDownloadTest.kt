@@ -128,4 +128,65 @@ class PublicReleaseDownloadTest {
             assertEquals(listOf("$base/index.json", "$base/source.apk"), requests)
         }
     }
+
+    @Test fun downloadToStagingTargetComputesHashAndEnforcesSizeCap() = runBlocking {
+        val requests = mutableListOf<String>()
+        val installer = ExtensionInstaller(temporary.newFolder(), client(
+            mapOf("$base/source.apk" to (200 to "abcdef")), requests,
+        )) { "HTTP $it" }
+
+        val stagingDir = temporary.newFolder("staging")
+        val target = java.io.File(stagingDir, "source.pkg-1.part")
+        val downloaded = installer.downloadToFile(
+            apkUrl = "$base/source.apk",
+            targetFile = target,
+            maxBytes = 10L,
+        ).getOrThrow()
+        assertEquals(target, downloaded.file)
+        assertEquals(6L, downloaded.bytes)
+        assertEquals("abcdef", target.readText())
+        assertEquals(
+            "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721",
+            downloaded.sha256,
+        )
+
+        val oversizedTarget = java.io.File(stagingDir, "source.pkg-2.part")
+        val failure = installer.downloadToFile(
+            apkUrl = "$base/source.apk",
+            targetFile = oversizedTarget,
+            maxBytes = 4L,
+        ).exceptionOrNull()
+        assertTrue("Expected ApkTooLargeException, got $failure", failure is ApkTooLargeException)
+        assertFalse("Oversized partial file must be deleted", oversizedTarget.exists())
+    }
+
+    @Test fun downloadToStagingEnforcesSizeCapWhenContentLengthIsUnknown() = runBlocking {
+        val payload = "0123456789abcdef".toByteArray()
+        val streamingClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val body = object : okhttp3.ResponseBody() {
+                    override fun contentType() = null
+                    override fun contentLength(): Long = -1L
+                    override fun source(): okio.BufferedSource = okio.Buffer().write(payload)
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body)
+                    .build()
+            }
+            .build()
+        val installer = ExtensionInstaller(temporary.newFolder(), streamingClient) { "HTTP $it" }
+        val target = java.io.File(temporary.newFolder("stream-staging"), "stream.pkg.part")
+
+        val failure = installer.downloadToFile(
+            apkUrl = "$base/stream.apk",
+            targetFile = target,
+            maxBytes = 8L,
+        ).exceptionOrNull()
+        assertTrue("Expected ApkTooLargeException for unknown-length stream, got $failure", failure is ApkTooLargeException)
+        assertFalse("Partial .part file must be deleted on streaming overflow", target.exists())
+    }
 }

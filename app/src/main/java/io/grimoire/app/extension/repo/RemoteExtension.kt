@@ -15,6 +15,11 @@ data class RemoteExtension(
     val iconUrl: String? = null,
     val sha256: String? = null,
     /**
+     * Optional SHA-256 hex digest of the expected APK signing certificate
+     * (additive index field; enforced during private installs when present).
+     */
+    val signerSha256: String? = null,
+    /**
      * Adult-content rating from `@SourceInfo(adultContent = …)`, emitted into
      * `index.json` by the extensions-ci index generator. One of the
      * [io.grimoire.api.source.AdultContent] names (`NONE` / `PARTIAL` / `FULL`);
