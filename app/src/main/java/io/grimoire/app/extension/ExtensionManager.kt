@@ -67,7 +67,11 @@ class ExtensionManager @Inject constructor(
     )
 
     private sealed interface PrivateScanCandidate {
-        data class Valid(val info: ExtensionInfo) : PrivateScanCandidate
+        data class Valid(
+            val info: ExtensionInfo,
+            val fileLength: Long,
+            val fileLastModified: Long,
+        ) : PrivateScanCandidate
         data class Failed(val info: ExtensionInfo, val failure: ExtensionLoadFailure) : PrivateScanCandidate
     }
 
@@ -133,7 +137,7 @@ class ExtensionManager @Inject constructor(
         if (hadPrivate) {
             privateStore.delete(pkg)
             extensionTrust.revoke(pkg)
-            privateParseCache.remove(pkg)
+            scanMutex.withLock { privateParseCache.remove(pkg) }
         }
 
         if (hadShared) {
@@ -153,7 +157,7 @@ class ExtensionManager @Inject constructor(
         if (privateStore.hasPackage(pkg)) {
             privateStore.delete(pkg)
             extensionTrust.revoke(pkg)
-            privateParseCache.remove(pkg)
+            scanMutex.withLock { privateParseCache.remove(pkg) }
         }
         refresh()
     }
@@ -249,7 +253,7 @@ class ExtensionManager @Inject constructor(
                     if (shared != null) {
                         val sharedLoaded = loader.load(shared.copy(hasSharedCopy = true, hasPrivateCopy = true))
                         if (sharedLoaded != null) {
-                            loaded.add(sharedLoaded.copy(hasConflictingPrivateCopy = true))
+                            loaded.add(sharedLoaded.copy(privateCopyFailure = privateCandidate.failure))
                         }
                     } else {
                         loaded.add(
@@ -263,19 +267,32 @@ class ExtensionManager @Inject constructor(
                 }
                 is PrivateScanCandidate.Valid -> {
                     val selection = selectExtensionCandidate(shared = shared, private = privateCandidate.info)
+                    var winner = selection.winner
                     if (selection.stalePrivateToDelete) {
-                        runCatching { privateStore.delete(pkg) }
-                            .onFailure { Log.w(TAG, "Failed to remove stale private copy for $pkg", it) }
+                        val deleted = runCatching {
+                            privateStore.deleteIfVersionAtMost(
+                                pkg = pkg,
+                                maxVersionCode = selection.winner.versionCode,
+                                expectedLength = privateCandidate.fileLength,
+                                expectedLastModified = privateCandidate.fileLastModified,
+                            )
+                        }.onFailure {
+                            Log.w(TAG, "Failed to remove stale private copy for $pkg", it)
+                        }.getOrDefault(false)
                         privateParseCache.remove(pkg)
+                        if (!deleted) {
+                            // A newer private copy was committed concurrently; keep hasPrivateCopy accurate.
+                            winner = winner.copy(hasPrivateCopy = true)
+                        }
                     }
-                    val loadedWinner = loader.load(selection.winner)
+                    val loadedWinner = loader.load(winner)
                     if (loadedWinner != null) {
-                        val withConflict = if (selection.conflictPrivate != null) {
-                            loadedWinner.copy(hasConflictingPrivateCopy = true)
+                        val withFailure = if (selection.conflictPrivate != null) {
+                            loadedWinner.copy(privateCopyFailure = ExtensionLoadFailure.CONFLICT)
                         } else {
                             loadedWinner
                         }
-                        loaded.add(withConflict)
+                        loaded.add(withFailure)
                     }
                 }
             }
@@ -348,6 +365,8 @@ class ExtensionManager @Inject constructor(
         }
         return PrivateScanCandidate.Valid(
             info = parsed.toExtensionInfo(ExtensionOrigin.PRIVATE, extFile.path, contentKey),
+            fileLength = extFile.length(),
+            fileLastModified = extFile.lastModified(),
         )
     }
 

@@ -798,6 +798,12 @@
     <string name="extensions_tofu_trust_install">Zaufaj i zainstaluj</string>
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="one">%1$d rozszerzenie jest nadal zainstalowane jako aplikacja Android. Usunąć starą kopię?</item>
+        <item quantity="few">%1$d rozszerzenia są nadal zainstalowane jako aplikacje Android. Usunąć stare kopie?</item>
+        <item quantity="many">%1$d rozszerzeń jest nadal zainstalowanych jako aplikacje Android. Usunąć stare kopie?</item>
         <item quantity="other">%1$d rozszerzeń jest nadal zainstalowanych jako aplikacje Android. Usunąć stare kopie?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">To rozszerzenie zostanie natychmiast usunięte z Grimoire.</string>
+    <string name="browse_uninstall_private_description_multiple">Te rozszerzenia zostaną natychmiast usunięte z Grimoire.</string>
+    <string name="browse_uninstall_mixed_description">Kopie Grimoire zostaną usunięte natychmiast. Android poprosi o potwierdzenie usunięcia kopii zainstalowanych jako aplikacje.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s ma zarówno aplikację Android, jak i nieużywalną kopię Grimoire. Wybierz kopię do usunięcia.</string>
 </resources>

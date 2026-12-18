@@ -746,4 +746,8 @@
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="other">%1$d ekstensi masih terpasang sebagai aplikasi Android. Hapus salinan lama?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">Ekstensi ini akan segera dihapus dari Grimoire.</string>
+    <string name="browse_uninstall_private_description_multiple">Ekstensi ini akan segera dihapus dari Grimoire.</string>
+    <string name="browse_uninstall_mixed_description">Salinan Grimoire akan segera dihapus. Android akan meminta konfirmasi untuk menghapus salinan yang terpasang sebagai aplikasi.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s memiliki aplikasi Android dan salinan Grimoire yang tidak dapat digunakan. Pilih salinan yang akan dihapus.</string>
 </resources>

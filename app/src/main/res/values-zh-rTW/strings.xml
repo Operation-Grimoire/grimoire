@@ -746,4 +746,8 @@
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="other">仍有 %1$d 個擴充功能作為 Android 應用程式安裝。要移除舊副本嗎？</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">此擴充功能將立即從 Grimoire 中移除。</string>
+    <string name="browse_uninstall_private_description_multiple">這些擴充功能將立即從 Grimoire 中移除。</string>
+    <string name="browse_uninstall_mixed_description">Grimoire 內部副本將立即移除。Android 將要求您確認移除已作為應用程式安裝的副本。</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s 同時存在 Android 應用程式和無法使用的 Grimoire 副本。請選擇要移除的副本。</string>
 </resources>

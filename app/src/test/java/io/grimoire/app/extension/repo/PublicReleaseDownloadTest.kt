@@ -159,4 +159,34 @@ class PublicReleaseDownloadTest {
         assertTrue("Expected ApkTooLargeException, got $failure", failure is ApkTooLargeException)
         assertFalse("Oversized partial file must be deleted", oversizedTarget.exists())
     }
+
+    @Test fun downloadToStagingEnforcesSizeCapWhenContentLengthIsUnknown() = runBlocking {
+        val payload = "0123456789abcdef".toByteArray()
+        val streamingClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val body = object : okhttp3.ResponseBody() {
+                    override fun contentType() = null
+                    override fun contentLength(): Long = -1L
+                    override fun source(): okio.BufferedSource = okio.Buffer().write(payload)
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body)
+                    .build()
+            }
+            .build()
+        val installer = ExtensionInstaller(temporary.newFolder(), streamingClient) { "HTTP $it" }
+        val target = java.io.File(temporary.newFolder("stream-staging"), "stream.pkg.part")
+
+        val failure = installer.downloadToFile(
+            apkUrl = "$base/stream.apk",
+            targetFile = target,
+            maxBytes = 8L,
+        ).exceptionOrNull()
+        assertTrue("Expected ApkTooLargeException for unknown-length stream, got $failure", failure is ApkTooLargeException)
+        assertFalse("Partial .part file must be deleted on streaming overflow", target.exists())
+    }
 }

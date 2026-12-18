@@ -23,9 +23,16 @@ data class LoadedExtension(
     val info: ExtensionInfo,
     val source: Source?,
     val loadFailure: ExtensionLoadFailure? = null,
-    /** True when the winning shared copy is accompanied by an unloaded private copy with a different signer. */
-    val hasConflictingPrivateCopy: Boolean = false,
+    /**
+     * Non-null when a shared copy is loaded alongside an unloaded private copy
+     * that failed validation ([ExtensionLoadFailure.CONFLICT], [ExtensionLoadFailure.UNTRUSTED],
+     * or [ExtensionLoadFailure.INVALID_FILE]).
+     */
+    val privateCopyFailure: ExtensionLoadFailure? = null,
 ) {
+    /** True only when the winning shared copy has a private copy signed by a different key. */
+    val hasConflictingPrivateCopy: Boolean
+        get() = privateCopyFailure == ExtensionLoadFailure.CONFLICT
     // Rejected API requirements keep package identity without loading a Source.
     // Legacy/supported APKs still need a metadata probe for missing API methods.
     private val metadata = runCatching {

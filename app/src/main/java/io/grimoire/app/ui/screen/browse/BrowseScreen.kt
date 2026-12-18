@@ -327,6 +327,19 @@ fun BrowseScreen(
 
     if (showUninstallConfirm) {
         val count = selected.size
+        val selectedItems = installed.usable.filter { it.packageName in selected }
+        val anyShared = selectedItems.any { it.hasSharedCopy }
+        val anyPrivate = selectedItems.any { it.hasPrivateCopy }
+        val descriptionRes = when {
+            !anyShared -> if (count == 1) {
+                R.string.browse_uninstall_private_description_single
+            } else {
+                R.string.browse_uninstall_private_description_multiple
+            }
+            anyPrivate -> R.string.browse_uninstall_mixed_description
+            count == 1 -> R.string.browse_uninstall_description_single
+            else -> R.string.browse_uninstall_description_multiple
+        }
         AlertDialog(
             onDismissRequest = { showUninstallConfirm = false },
             title = {
@@ -338,17 +351,7 @@ fun BrowseScreen(
                     ),
                 )
             },
-            text = {
-                Text(
-                    stringResource(
-                        if (count == 1) {
-                            R.string.browse_uninstall_description_single
-                        } else {
-                            R.string.browse_uninstall_description_multiple
-                        },
-                    ),
-                )
-            },
+            text = { Text(stringResource(descriptionRes)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.uninstall(selected)

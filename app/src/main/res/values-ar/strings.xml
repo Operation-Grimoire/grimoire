@@ -834,4 +834,8 @@
         <item quantity="one">ما زالت %1$d إضافة مثبتة كتطبيق Android. هل تريد إزالة النسخة القديمة؟</item>
         <item quantity="other">ما زالت %1$d إضافات مثبتة كتطبيقات Android. هل تريد إزالة النسخ القديمة؟</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">ستتم إزالة هذه الإضافة فوراً من Grimoire.</string>
+    <string name="browse_uninstall_private_description_multiple">ستتم إزالة هذه الإضافات فوراً من Grimoire.</string>
+    <string name="browse_uninstall_mixed_description">ستتم إزالة نسخ Grimoire فوراً. سيطلب Android تأكيد إزالة أي نسخ مثبتة كتطبيقات.</string>
+    <string name="extensions_remove_unloaded_private_description">يحتوي %1$s على تطبيق Android ونسخة Grimoire غير قابلة للاستخدام. اختر النسخة التي تريد إزالتها.</string>
 </resources>

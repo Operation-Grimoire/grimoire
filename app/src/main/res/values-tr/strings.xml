@@ -761,4 +761,8 @@
         <item quantity="one">%1$d eklenti hâlâ Android uygulaması olarak yüklü. Eski kopya kaldırılsın mı?</item>
         <item quantity="other">%1$d eklenti hâlâ Android uygulaması olarak yüklü. Eski kopyalar kaldırılsın mı?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">Bu eklenti Grimoire’dan hemen kaldırılacak.</string>
+    <string name="browse_uninstall_private_description_multiple">Bu eklentiler Grimoire’dan hemen kaldırılacak.</string>
+    <string name="browse_uninstall_mixed_description">Grimoire kopyaları hemen kaldırılacak. Android, uygulama olarak yüklü kopyaların kaldırılmasını onaylamanızı isteyecektir.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s için hem Android uygulaması hem de kullanılamayan bir Grimoire kopyası var. Hangi kopyanın kaldırılacağını seçin.</string>
 </resources>

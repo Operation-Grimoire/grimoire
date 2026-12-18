@@ -157,4 +157,81 @@ class PrivateExtensionStoreTest {
         assertFalse(finalExt.exists())
         assertNull(store.readReceipt(pkg))
     }
+
+    @Test
+    fun deleteIfVersionAtMostPreservesConcurrentlyCommittedNewerVersion() = runBlocking {
+        val store = store()
+        val pkg = "io.grimoire.extension.en.racetest"
+
+        val v5 = store.newStagingFile(pkg).apply { writeText("v5") }
+        store.commit(pkg, v5, receipt(pkg, 5, sha = "sha5"))
+
+        // Concurrent installer commits v6 before stale scan tries to sweep v5.
+        val v6 = store.newStagingFile(pkg).apply { writeText("v6") }
+        store.commit(pkg, v6, receipt(pkg, 6, sha = "sha6"))
+
+        val deleted = store.deleteIfVersionAtMost(pkg, maxVersionCode = 5L)
+        assertFalse("Must not delete newly committed v6 when sweeping <= v5", deleted)
+        assertTrue(store.extFile(pkg).isFile)
+        assertEquals("v6", store.extFile(pkg).readText())
+        assertEquals(6L, store.readReceipt(pkg)?.versionCode)
+
+        // Sweeping with maxVersionCode >= 6 deletes v6 cleanly.
+        assertTrue(store.deleteIfVersionAtMost(pkg, maxVersionCode = 6L))
+        assertFalse(store.extFile(pkg).exists())
+        assertNull(store.readReceipt(pkg))
+    }
+
+    @Test
+    fun renameFailureInCommitRestoresPreviousReceiptAndDeletesStaging() = runBlocking {
+        val store = store()
+        val pkg = "io.grimoire.extension.en.rollback"
+
+        val v1 = store.newStagingFile(pkg).apply { writeText("apk-v1") }
+        val extFile = store.commit(pkg, v1, receipt(pkg, 1, sha = "sha1"))
+        assertEquals(1L, store.readReceipt(pkg)?.versionCode)
+
+        // Force File.renameTo(targetExt) to fail on POSIX by replacing targetExt with a non-empty directory.
+        assertTrue(extFile.delete())
+        assertTrue(extFile.mkdir())
+        File(extFile, "blocker").writeText("block")
+
+        val v2 = store.newStagingFile(pkg).apply { writeText("apk-v2") }
+        try {
+            store.commit(pkg, v2, receipt(pkg, 2, sha = "sha2"))
+            fail("Expected IOException when renameTo target is a non-empty directory")
+        } catch (_: Exception) {
+            // expected
+        }
+
+        assertFalse("Failed staging .part must be deleted", v2.exists())
+        val restored = store.readReceipt(pkg)
+        assertNotNull("Previous v1 receipt must be restored after rename failure", restored)
+        assertEquals(1L, restored!!.versionCode)
+        assertEquals("sha1", restored.sha256)
+    }
+
+    @Test
+    fun firstInstallRenameFailureDeletesNewlyWrittenReceiptAndStaging() = runBlocking {
+        val store = store()
+        val pkg = "io.grimoire.extension.en.firstfail"
+
+        // Create a non-empty directory at targetExt so first-install renameTo fails after writing receipt.
+        val targetExt = store.extFile(pkg)
+        targetExt.parentFile!!.mkdirs()
+        assertTrue(targetExt.mkdir())
+        File(targetExt, "blocker").writeText("block")
+
+        val v1 = store.newStagingFile(pkg).apply { writeText("apk-v1") }
+        try {
+            store.commit(pkg, v1, receipt(pkg, 1, sha = "sha1"))
+            fail("Expected IOException when renameTo target is a non-empty directory")
+        } catch (_: Exception) {
+            // expected
+        }
+
+        assertFalse("Failed staging .part must be deleted", v1.exists())
+        assertFalse("Newly written receipt must be rolled back on first-install failure", store.receiptFile(pkg).exists())
+        assertNull(store.readReceipt(pkg))
+    }
 }

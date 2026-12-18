@@ -763,4 +763,8 @@
         <item quantity="one">%1$d एक्सटेंशन अभी भी Android ऐप के रूप में इंस्टॉल है। पुरानी कॉपी हटाएँ?</item>
         <item quantity="other">%1$d एक्सटेंशन अभी भी Android ऐप के रूप में इंस्टॉल हैं। पुरानी कॉपी हटाएँ?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">यह एक्सटेंशन Grimoire से तुरंत हटा दिया जाएगा।</string>
+    <string name="browse_uninstall_private_description_multiple">ये एक्सटेंशन Grimoire से तुरंत हटा दिए जाएंगे।</string>
+    <string name="browse_uninstall_mixed_description">Grimoire कॉपियाँ तुरंत हटा दी जाएंगी। Android किसी भी इंस्टॉल किए गए ऐप कॉपी को हटाने की पुष्टि करने के लिए कहेगा।</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s में Android ऐप और एक अनुपयोगी Grimoire कॉपी दोनों हैं। चुनें कि कौन-सी कॉपी हटानी है।</string>
 </resources>

@@ -822,9 +822,17 @@ private fun ExtensionRow(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                if (item.hasConflictingPrivateCopy) {
+                item.privateCopyFailure?.let { failure ->
+                    val privateFailureText = when (failure) {
+                        ExtensionLoadFailure.CONFLICT ->
+                            stringResource(R.string.extension_load_failure_conflict)
+                        ExtensionLoadFailure.UNTRUSTED ->
+                            stringResource(R.string.extension_load_failure_untrusted)
+                        ExtensionLoadFailure.INVALID_FILE ->
+                            stringResource(R.string.extension_load_failure_invalid_file)
+                    }
                     Text(
-                        stringResource(R.string.extension_load_failure_conflict),
+                        privateFailureText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                     )

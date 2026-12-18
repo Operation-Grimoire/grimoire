@@ -746,4 +746,8 @@
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="other">확장 프로그램 %1$d개가 아직 Android 앱으로 설치되어 있습니다. 이전 복사본을 제거할까요?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">이 확장 프로그램은 Grimoire에서 즉시 제거됩니다.</string>
+    <string name="browse_uninstall_private_description_multiple">이 확장 프로그램들은 Grimoire에서 즉시 제거됩니다.</string>
+    <string name="browse_uninstall_mixed_description">Grimoire 복사본은 즉시 제거됩니다. 앱으로 설치된 복사본 제거는 Android에서 확인을 요청합니다.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s에는 Android 앱과 사용할 수 없는 Grimoire 복사본이 모두 있습니다. 제거할 복사본을 선택하세요.</string>
 </resources>

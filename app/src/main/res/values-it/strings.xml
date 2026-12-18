@@ -777,4 +777,8 @@
         <item quantity="one">%1$d estensione è ancora installata come app Android. Rimuovere la vecchia copia?</item>
         <item quantity="other">%1$d estensioni sono ancora installate come app Android. Rimuovere le vecchie copie?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">Questa estensione verrà rimossa immediatamente da Grimoire.</string>
+    <string name="browse_uninstall_private_description_multiple">Queste estensioni verranno rimosse immediatamente da Grimoire.</string>
+    <string name="browse_uninstall_mixed_description">Le copie di Grimoire verranno rimosse immediatamente. Android ti chiederà di confermare la rimozione delle copie installate come app.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s ha sia un’app Android sia una copia Grimoire inutilizzabile. Scegli quale copia rimuovere.</string>
 </resources>

@@ -1,9 +1,12 @@
 package io.grimoire.app.extension
 
+import io.grimoire.app.extension.privateext.PrivateExtensionReceipt
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.extension.repo.RemoteExtension
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -307,14 +310,38 @@ class PrivateExtensionVerificationTest {
     }
 
     @Test
-    fun archiveNativeLibCheckDetectsSoUnderLibDirectory() {
+    fun archiveZipInspectionDetectsDexCodePresenceAndNativeLibs() {
         val pureJvmZip = File(temp.root, "pure.apk")
         ZipOutputStream(pureJvmZip.outputStream()).use { zos ->
             zos.putNextEntry(ZipEntry("classes.dex"))
             zos.write(byteArrayOf(1, 2, 3))
             zos.closeEntry()
         }
+        val pureInfo = ExtensionPackageParser.inspectArchiveZip(pureJvmZip)
+        assertNotNull(pureInfo)
+        assertTrue(pureInfo!!.hasDexCode)
+        assertFalse(pureInfo.hasNativeLibs)
+        assertTrue(ExtensionPackageParser.archiveContainsDexCode(pureJvmZip))
         assertFalse(ExtensionPackageParser.archiveContainsNativeLibs(pureJvmZip))
+
+        val noDexZip = File(temp.root, "nodex.apk")
+        ZipOutputStream(noDexZip.outputStream()).use { zos ->
+            zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+            zos.write(byteArrayOf(1, 2, 3))
+            zos.closeEntry()
+        }
+        val noDexInfo = ExtensionPackageParser.inspectArchiveZip(noDexZip)
+        assertNotNull(noDexInfo)
+        assertFalse(noDexInfo!!.hasDexCode)
+        assertFalse(noDexInfo.hasNativeLibs)
+        assertFalse(ExtensionPackageParser.archiveContainsDexCode(noDexZip))
+        expectFailure(ExtensionInstallFailureReason.NO_CODE) {
+            verifyPrivateExtensionArchive(
+                entry(), officialUrl, goodSha,
+                archive(hasCode = noDexInfo.hasDexCode),
+                "1.5.0", officialUrl, officialSigner,
+            )
+        }
 
         val nativeZip = File(temp.root, "native.apk")
         ZipOutputStream(nativeZip.outputStream()).use { zos ->
@@ -325,6 +352,64 @@ class PrivateExtensionVerificationTest {
             zos.write(byteArrayOf(4, 5, 6))
             zos.closeEntry()
         }
+        val nativeInfo = ExtensionPackageParser.inspectArchiveZip(nativeZip)
+        assertNotNull(nativeInfo)
+        assertTrue(nativeInfo!!.hasDexCode)
+        assertTrue(nativeInfo.hasNativeLibs)
         assertTrue(ExtensionPackageParser.archiveContainsNativeLibs(nativeZip))
+    }
+
+    @Test
+    fun verifyLoadedPrivateArchiveChecksReceiptSignersOfficialPinAndTofu() = runBlocking {
+        val tofu = object : TofuTrustStore {
+            val entries = mutableMapOf<String, Set<String>>()
+            override suspend fun trustedSigners(repoIndexUrl: String, pkg: String): Set<String>? =
+                entries["$repoIndexUrl|$pkg"]
+            override suspend fun trust(repoIndexUrl: String, pkg: String, signers: Set<String>) {
+                entries["$repoIndexUrl|$pkg"] = signers
+            }
+            override suspend fun isAnyTrusted(pkg: String, signers: Set<String>): Boolean =
+                entries.entries.any { (k, v) -> k.endsWith("|$pkg") && signersMatchForUpdate(v, signers) }
+            override suspend fun revoke(pkg: String) {
+                entries.keys.removeIf { it.endsWith("|$pkg") }
+            }
+        }
+        val trust = ExtensionTrust(
+            tofuStore = tofu,
+            officialRepoIndexUrl = officialUrl,
+            officialSignerSha256 = officialSigner,
+            hostApiVersion = "1.5.0",
+        )
+        val pkg = "io.grimoire.extension.en.sample"
+        val officialReceipt = PrivateExtensionReceipt(
+            pkg = pkg,
+            versionCode = 5,
+            versionName = "1.0.5",
+            sha256 = goodSha,
+            signerSha256 = setOf(officialSigner),
+            repoIndexUrl = officialUrl,
+            installedAt = 1000L,
+            minApi = "1.5",
+        )
+
+        // Valid official archive matching receipt and pin
+        assertTrue(trust.verifyLoadedPrivateArchive(archive(signerSha256 = setOf(officialSigner)), officialReceipt))
+
+        // Mismatched receipt signers -> false
+        assertFalse(trust.verifyLoadedPrivateArchive(archive(signerSha256 = setOf(otherSigner)), officialReceipt))
+
+        // Official-repo receipt whose recorded signer does not match official pin -> false
+        val tamperedOfficialReceipt = officialReceipt.copy(signerSha256 = setOf(otherSigner))
+        assertFalse(trust.verifyLoadedPrivateArchive(archive(signerSha256 = setOf(otherSigner)), tamperedOfficialReceipt))
+
+        // Missing receipt with unknown signer and empty TOFU -> false
+        assertFalse(trust.verifyLoadedPrivateArchive(archive(signerSha256 = setOf(otherSigner)), null))
+
+        // Missing receipt with pinned official signer -> true
+        assertTrue(trust.verifyLoadedPrivateArchive(archive(signerSha256 = setOf(officialSigner)), null))
+
+        // Missing receipt with TOFU-trusted custom signer -> true
+        tofu.trust(customUrl, pkg, setOf(otherSigner))
+        assertTrue(trust.verifyLoadedPrivateArchive(archive(signerSha256 = setOf(otherSigner)), null))
     }
 }

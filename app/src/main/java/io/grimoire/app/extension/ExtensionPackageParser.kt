@@ -1,6 +1,5 @@
 package io.grimoire.app.extension
 
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -149,8 +148,7 @@ class ExtensionPackageParser @Inject constructor() {
         }
         val label = runCatching { appInfo.loadLabel(pm).toString() }
             .getOrDefault(pkg.packageName)
-        val hasCode = (appInfo.flags and ApplicationInfo.FLAG_HAS_CODE) != 0
-        val hasNativeLibs = archiveContainsNativeLibs(apkFile)
+        val zipInspection = inspectArchiveZip(apkFile) ?: return null
 
         return ParsedExtensionArchive(
             packageName = pkg.packageName,
@@ -160,8 +158,8 @@ class ExtensionPackageParser @Inject constructor() {
             isGrimoireExtension = isExt,
             sourceClassName = className,
             minimumApiVersion = minApi,
-            hasCode = hasCode,
-            hasNativeLibs = hasNativeLibs,
+            hasCode = zipInspection.hasDexCode,
+            hasNativeLibs = zipInspection.hasNativeLibs,
             signerSha256 = extractSignerSha256(pkg),
         )
     }
@@ -198,22 +196,45 @@ class ExtensionPackageParser @Inject constructor() {
         const val META_CLASS = "grimoire.extension.class"
         const val META_MIN_API = "grimoire.extension.minApi"
 
+        data class ArchiveZipInspection(
+            val hasDexCode: Boolean,
+            val hasNativeLibs: Boolean,
+        )
+
+        /**
+         * Single-pass ZIP inspection of an extension APK archive:
+         * - verifies `classes.dex` is present (reliable across all API levels,
+         *   unlike `ApplicationInfo.FLAG_HAS_CODE` from `getPackageArchiveInfo`),
+         * - checks for any native library entry under `lib/` (defense in depth:
+         *   Grimoire extensions are pure JVM).
+         * Returns null if the archive cannot be opened as a valid ZIP.
+         */
+        fun inspectArchiveZip(archiveFile: File): ArchiveZipInspection? = runCatching {
+            ZipFile(archiveFile).use { zip ->
+                var hasDexCode = false
+                var hasNativeLibs = false
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    if (entry.name == "classes.dex") hasDexCode = true
+                    if (entry.name.startsWith("lib/")) hasNativeLibs = true
+                    if (hasDexCode && hasNativeLibs) break
+                }
+                ArchiveZipInspection(hasDexCode = hasDexCode, hasNativeLibs = hasNativeLibs)
+            }
+        }.getOrNull()
+
         /**
          * Returns true if [archiveFile] contains any native library entry under
          * `lib/` (defense in depth: Grimoire extensions are pure JVM).
          */
-        fun archiveContainsNativeLibs(archiveFile: File): Boolean = runCatching {
-            ZipFile(archiveFile).use { zip ->
-                val entries = zip.entries()
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    if (!entry.isDirectory && entry.name.startsWith("lib/")) {
-                        return@use true
-                    }
-                }
-                false
-            }
-        }.getOrDefault(true)
+        fun archiveContainsNativeLibs(archiveFile: File): Boolean =
+            inspectArchiveZip(archiveFile)?.hasNativeLibs ?: true
+
+        /** Returns true if [archiveFile] contains a `classes.dex` entry. */
+        fun archiveContainsDexCode(archiveFile: File): Boolean =
+            inspectArchiveZip(archiveFile)?.hasDexCode ?: false
 
         fun sha256Hex(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256")

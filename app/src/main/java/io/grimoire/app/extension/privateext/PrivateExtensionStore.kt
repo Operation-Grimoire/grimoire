@@ -203,6 +203,37 @@ class PrivateExtensionStore internal constructor(
         deleteLocked(pkg)
     }
 
+    /**
+     * Conditionally deletes `<pkg>.ext` and `<pkg>.json` under [withPackageLock]
+     * only if the on-disk receipt version is at most [maxVersionCode] (or, when
+     * no receipt exists, the `.ext` file still matches [expectedLength] and
+     * [expectedLastModified]). Prevents a stale scan from deleting a newer
+     * version committed concurrently by [PrivateExtensionInstaller].
+     */
+    suspend fun deleteIfVersionAtMost(
+        pkg: String,
+        maxVersionCode: Long,
+        expectedLength: Long = -1L,
+        expectedLastModified: Long = -1L,
+    ): Boolean = withPackageLock(pkg) {
+        val currentReceipt = readReceipt(pkg)
+        if (currentReceipt != null) {
+            if (currentReceipt.versionCode > maxVersionCode) {
+                return@withPackageLock false
+            }
+        } else {
+            val ext = extFile(pkg)
+            if (ext.isFile &&
+                expectedLength >= 0L &&
+                expectedLastModified >= 0L &&
+                (ext.length() != expectedLength || ext.lastModified() != expectedLastModified)
+            ) {
+                return@withPackageLock false
+            }
+        }
+        deleteLocked(pkg)
+    }
+
     internal fun deleteLocked(pkg: String): Boolean {
         validatePackageName(pkg)
         val extDeleted = extFile(pkg).let { !it.exists() || it.delete() }

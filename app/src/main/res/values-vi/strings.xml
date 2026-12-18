@@ -746,4 +746,8 @@
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="other">%1$d tiện ích vẫn được cài đặt như ứng dụng Android. Gỡ các bản cũ?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">Tiện ích này sẽ bị gỡ ngay lập tức khỏi Grimoire.</string>
+    <string name="browse_uninstall_private_description_multiple">Các tiện ích này sẽ bị gỡ ngay lập tức khỏi Grimoire.</string>
+    <string name="browse_uninstall_mixed_description">Các bản sao trong Grimoire sẽ bị gỡ ngay lập tức. Android sẽ yêu cầu bạn xác nhận khi gỡ các bản sao đã cài như ứng dụng.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s có cả ứng dụng Android và bản sao Grimoire không thể sử dụng. Chọn bản sao muốn gỡ bỏ.</string>
 </resources>

@@ -746,4 +746,8 @@
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="other">%1$d 件の拡張機能が Android アプリとして残っています。古いコピーを削除しますか？</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">この拡張機能は Grimoire から直ちに削除されます。</string>
+    <string name="browse_uninstall_private_description_multiple">これらの拡張機能は Grimoire から直ちに削除されます。</string>
+    <string name="browse_uninstall_mixed_description">Grimoire 内のコピーは直ちに削除されます。アプリとしてインストールされたコピーの削除については Android が確認を求めます。</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s には Android アプリと使用できない Grimoire コピーの両方があります。削除するコピーを選択してください。</string>
 </resources>

@@ -762,4 +762,8 @@
         <item quantity="one">%1$d extension is still installed as an Android app. Remove the old copy?</item>
         <item quantity="other">%1$d extensions are still installed as Android apps. Remove the old copies?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">This extension will be removed immediately from Grimoire.</string>
+    <string name="browse_uninstall_private_description_multiple">These extensions will be removed immediately from Grimoire.</string>
+    <string name="browse_uninstall_mixed_description">Grimoire copies will be removed immediately. Android will ask you to confirm removing any installed app copies.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s has both an Android app and an unusable Grimoire copy. Choose which copy to remove.</string>
 </resources>

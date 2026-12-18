@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.extension.ExtensionLoadFailure
 import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
 
@@ -116,11 +117,18 @@ internal fun RemoveExtensionDialog(
     onRemoveSystemAppOnly: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (item.hasConflictingPrivateCopy) {
+    item.privateCopyFailure?.let { failure ->
+        val description = when (failure) {
+            ExtensionLoadFailure.CONFLICT ->
+                stringResource(R.string.extensions_remove_conflict_description, item.name)
+            ExtensionLoadFailure.UNTRUSTED,
+            ExtensionLoadFailure.INVALID_FILE ->
+                stringResource(R.string.extensions_remove_unloaded_private_description, item.name)
+        }
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.extensions_remove_title)) },
-            text = { Text(stringResource(R.string.extensions_remove_conflict_description, item.name)) },
+            text = { Text(description) },
             confirmButton = {
                 TextButton(onClick = onRemovePrivateOnly) {
                     Text(stringResource(R.string.extensions_remove_private_copy))

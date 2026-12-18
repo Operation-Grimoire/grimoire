@@ -48,6 +48,11 @@ sealed interface ExtensionItem {
         is InstalledOnly -> loaded.info.hasPrivateCopy
         is Available -> false
     }
+    val privateCopyFailure: ExtensionLoadFailure? get() = when (this) {
+        is Installed -> loaded.privateCopyFailure
+        is InstalledOnly -> loaded.privateCopyFailure
+        is Available -> null
+    }
     val hasConflictingPrivateCopy: Boolean get() = when (this) {
         is Installed -> loaded.hasConflictingPrivateCopy
         is InstalledOnly -> loaded.hasConflictingPrivateCopy

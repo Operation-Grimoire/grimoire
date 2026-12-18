@@ -745,4 +745,8 @@
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="other">ยังมีส่วนขยาย %1$d รายการติดตั้งเป็นแอป Android อยู่ ต้องการลบสำเนาเก่าหรือไม่?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">ส่วนขยายนี้จะถูกลบออกจาก Grimoire ทันที</string>
+    <string name="browse_uninstall_private_description_multiple">ส่วนขยายเหล่านี้จะถูกลบออกจาก Grimoire ทันที</string>
+    <string name="browse_uninstall_mixed_description">สำเนาของ Grimoire จะถูกลบทันที และ Android จะขอให้คุณยืนยันการลบสำเนาที่ติดตั้งเป็นแอป</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s มีทั้งแอป Android และสำเนา Grimoire ที่ใช้งานไม่ได้ เลือกว่าจะลบสำเนาใด</string>
 </resources>

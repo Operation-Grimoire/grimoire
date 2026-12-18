@@ -793,6 +793,12 @@
     <string name="extensions_tofu_trust_install">Доверять и установить</string>
     <plurals name="extensions_old_app_copies_banner">
         <item quantity="one">%1$d расширение всё ещё установлено как приложение Android. Удалить старую копию?</item>
+        <item quantity="few">%1$d расширения всё ещё установлены как приложения Android. Удалить старые копии?</item>
+        <item quantity="many">%1$d расширений всё ещё установлены как приложения Android. Удалить старые копии?</item>
         <item quantity="other">%1$d расширений всё ещё установлены как приложения Android. Удалить старые копии?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">Это расширение будет немедленно удалено из Grimoire.</string>
+    <string name="browse_uninstall_private_description_multiple">Эти расширения будут немедленно удалены из Grimoire.</string>
+    <string name="browse_uninstall_mixed_description">Копии Grimoire будут удалены немедленно. Android попросит подтвердить удаление копий, установленных как приложения.</string>
+    <string name="extensions_remove_unloaded_private_description">Для %1$s есть и приложение Android, и неисправная копия Grimoire. Выберите, какую копию удалить.</string>
 </resources>

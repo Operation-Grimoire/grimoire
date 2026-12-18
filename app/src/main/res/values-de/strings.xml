@@ -762,4 +762,8 @@
         <item quantity="one">%1$d Erweiterung ist noch als Android-App installiert. Alte Kopie entfernen?</item>
         <item quantity="other">%1$d Erweiterungen sind noch als Android-Apps installiert. Alte Kopien entfernen?</item>
     </plurals>
+    <string name="browse_uninstall_private_description_single">Diese Erweiterung wird sofort aus Grimoire entfernt.</string>
+    <string name="browse_uninstall_private_description_multiple">Diese Erweiterungen werden sofort aus Grimoire entfernt.</string>
+    <string name="browse_uninstall_mixed_description">Grimoire-Kopien werden sofort entfernt. Android bittet um Bestätigung zum Entfernen installierter App-Kopien.</string>
+    <string name="extensions_remove_unloaded_private_description">%1$s ist sowohl als Android-App als auch als unbrauchbare Grimoire-Kopie vorhanden. Wähle aus, welche Kopie entfernt werden soll.</string>
 </resources>
