@@ -16,6 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 class PrivateExtensionStoreTest {
 
@@ -183,6 +184,52 @@ class PrivateExtensionStoreTest {
     }
 
     @Test
+    fun deleteIfVersionAtMostReceiptlessBranchChecksLengthAndLastModified() = runBlocking {
+        val store = store()
+        val pkg = "io.grimoire.extension.en.receiptless"
+        val ext = store.extFile(pkg)
+        ext.parentFile!!.mkdirs()
+        ext.writeText("receiptless-payload")
+        assertNull(store.readReceipt(pkg))
+
+        val length = ext.length()
+        val lastModified = ext.lastModified()
+
+        // Mismatched length must not delete the file.
+        assertFalse(
+            store.deleteIfVersionAtMost(
+                pkg = pkg,
+                maxVersionCode = 5L,
+                expectedLength = length + 1L,
+                expectedLastModified = lastModified,
+            ),
+        )
+        assertTrue(ext.isFile)
+
+        // Mismatched lastModified must not delete the file.
+        assertFalse(
+            store.deleteIfVersionAtMost(
+                pkg = pkg,
+                maxVersionCode = 5L,
+                expectedLength = length,
+                expectedLastModified = lastModified - 1_000L,
+            ),
+        )
+        assertTrue(ext.isFile)
+
+        // Matching length and lastModified deletes the receiptless file.
+        assertTrue(
+            store.deleteIfVersionAtMost(
+                pkg = pkg,
+                maxVersionCode = 5L,
+                expectedLength = length,
+                expectedLastModified = lastModified,
+            ),
+        )
+        assertFalse(ext.exists())
+    }
+
+    @Test
     fun renameFailureInCommitRestoresPreviousReceiptAndDeletesStaging() = runBlocking {
         val store = store()
         val pkg = "io.grimoire.extension.en.rollback"
@@ -200,8 +247,11 @@ class PrivateExtensionStoreTest {
         try {
             store.commit(pkg, v2, receipt(pkg, 2, sha = "sha2"))
             fail("Expected IOException when renameTo target is a non-empty directory")
-        } catch (_: Exception) {
-            // expected
+        } catch (e: IOException) {
+            assertTrue(
+                "Expected post-receipt rename failure, got: ${e.message}",
+                e.message?.contains("Failed to atomically commit extension") == true,
+            )
         }
 
         assertFalse("Failed staging .part must be deleted", v2.exists())
@@ -226,8 +276,11 @@ class PrivateExtensionStoreTest {
         try {
             store.commit(pkg, v1, receipt(pkg, 1, sha = "sha1"))
             fail("Expected IOException when renameTo target is a non-empty directory")
-        } catch (_: Exception) {
-            // expected
+        } catch (e: IOException) {
+            assertTrue(
+                "Expected post-receipt rename failure, got: ${e.message}",
+                e.message?.contains("Failed to atomically commit extension") == true,
+            )
         }
 
         assertFalse("Failed staging .part must be deleted", v1.exists())

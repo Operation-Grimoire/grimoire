@@ -5,19 +5,16 @@ import io.grimoire.app.data.preferences.ExtensionInstallerMode
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.extension.repo.RemoteExtension
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -127,10 +124,10 @@ class ExtensionInstallCoordinatorTest {
     }
 
     @Test
-    fun updateAllInSystemModeEmitsAllHandOffsViaFifoChannel() = runBlocking {
+    fun updateAllInSystemModeQueuesFifoAndDequeuesOnlyAfterCompletion() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            val emitted = CopyOnWriteArrayList<File>()
+            val refreshes = AtomicInteger(0)
             val coordinator = ExtensionInstallCoordinator(
                 scope = scope,
                 modeProvider = { ExtensionInstallerMode.SYSTEM },
@@ -142,30 +139,40 @@ class ExtensionInstallCoordinatorTest {
                 },
                 privateInstaller = { _, _, _, _, _ -> error("PRIVATE mode should not run") },
                 onPrivateInstalled = {},
-                onSystemInstallFinished = {},
+                onSystemInstallFinished = { refreshes.incrementAndGet() },
                 errorMapper = { (it.message ?: "err") to false },
                 tofuDeclinedMessage = { "declined" },
                 maxConcurrentDownloads = 2,
             )
 
-            val collectorDone = CompletableDeferred<Unit>()
-            val collectorJob = launch {
-                val files = coordinator.systemInstallEvents.take(5).toList()
-                emitted.addAll(files)
-                collectorDone.complete(Unit)
-            }
-
             val updates = (1..5).map(::installedItem)
             coordinator.updateAll(updates)
 
-            withTimeout(5_000) { collectorDone.await() }
-            collectorJob.cancel()
+            // Wait for all 5 downloads to finish so all 5 APKs sit in the coordinator's FIFO queue.
+            withTimeout(5_000) {
+                coordinator.installStates.first { it.isEmpty() }
+            }
 
-            assertEquals(5, emitted.size)
+            val claimed = mutableListOf<File>()
+            repeat(5) {
+                val head = withTimeout(5_000) { coordinator.pendingSystemInstall.first { it != null }!! }
+                assertTrue("First claim for ${head.name} must succeed", coordinator.claimPendingSystemInstall(head))
+                // While active, pendingSystemInstall clears so Activity recreation cannot double-launch.
+                assertNull(coordinator.pendingSystemInstall.value)
+                assertFalse("Duplicate claim while active must fail", coordinator.claimPendingSystemInstall(head))
+                claimed.add(head)
+                coordinator.onSystemInstallResult()
+            }
+
+            assertNull("Queue must be empty after all 5 completions", coordinator.pendingSystemInstall.value)
+            assertEquals(5, claimed.size)
             assertEquals(
                 updates.map { "${it.packageName}.apk" }.toSet(),
-                emitted.map { it.name }.toSet(),
+                claimed.map { it.name }.toSet(),
             )
+            withTimeout(5_000) {
+                while (refreshes.get() < 5) delay(10)
+            }
         } finally {
             scope.cancel()
         }
@@ -191,8 +198,11 @@ class ExtensionInstallCoordinatorTest {
             val entryNoSha = remote(1, sha256 = null)
             coordinator.install(entryNoSha, repo = customRepo)
 
-            val file = withTimeout(5_000) { coordinator.systemInstallEvents.first() }
+            val file = withTimeout(5_000) { coordinator.pendingSystemInstall.first { it != null }!! }
             assertEquals("${entryNoSha.pkg}.apk", file.name)
+            assertTrue(coordinator.claimPendingSystemInstall(file))
+            coordinator.onSystemInstallResult()
+            assertNull(coordinator.pendingSystemInstall.value)
         } finally {
             scope.cancel()
         }

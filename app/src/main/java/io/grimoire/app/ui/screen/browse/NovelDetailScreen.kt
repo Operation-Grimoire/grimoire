@@ -168,12 +168,14 @@ fun NovelDetailScreen(
     val missingSourceAvailable by viewModel.missingSourceAvailable.collectAsState()
     val missingSourceInstallState by viewModel.missingSourceInstallState.collectAsState()
     val pendingTofu by viewModel.pendingTofu.collectAsState()
+    val pendingSystemInstall by viewModel.pendingSystemInstall.collectAsState()
     val detailContext = LocalContext.current
     val missingInstallLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { viewModel.onSystemInstallResult() }
-    LaunchedEffect(Unit) {
-        viewModel.systemInstallEvents.collect { file ->
+    LaunchedEffect(pendingSystemInstall) {
+        val file = pendingSystemInstall ?: return@LaunchedEffect
+        if (viewModel.claimPendingSystemInstall(file)) {
             val uri = androidx.core.content.FileProvider.getUriForFile(
                 detailContext,
                 "${detailContext.packageName}.provider",

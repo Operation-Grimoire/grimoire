@@ -19,13 +19,10 @@ import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -63,8 +60,9 @@ data class TofuConfirmationRequest(
  *
  * Shared by Extensions, NovelUpdates series, and Novel detail screens so
  * installs survive screen navigation, "Update all" uses bounded concurrency
- * (at most 2 downloads in flight, serialized commits), and SYSTEM mode emits
- * downloaded APKs on a FIFO [Channel] instead of dropping concurrent prompts.
+ * (at most 2 downloads in flight, serialized commits), and SYSTEM mode holds a
+ * process-lifetime FIFO queue that dequeues only after each system installer
+ * activity completes.
  */
 @Singleton
 class ExtensionInstallCoordinator internal constructor(
@@ -123,15 +121,23 @@ class ExtensionInstallCoordinator internal constructor(
 
     private val downloadSemaphore = Semaphore(maxConcurrentDownloads)
     private val commitMutex = Mutex()
+    private val systemInstallLock = Any()
+    private val systemInstallQueue = ArrayDeque<File>()
+    private var activeSystemInstall: File? = null
     private val tofuLock = Any()
     private val tofuQueue = ArrayDeque<TofuConfirmationRequest>()
 
     private val _installStates = MutableStateFlow<Map<String, InstallState>>(emptyMap())
     val installStates: StateFlow<Map<String, InstallState>> = _installStates.asStateFlow()
 
-    /** FIFO stream of APKs to hand off to Android's system package installer in SYSTEM mode. */
-    private val _systemInstallEvents = Channel<File>(Channel.UNLIMITED)
-    val systemInstallEvents: Flow<File> = _systemInstallEvents.receiveAsFlow()
+    /**
+     * Head of the FIFO queue of APKs waiting to be handed to Android's system
+     * package installer in SYSTEM mode. Null when the queue is empty or while
+     * a system installer activity is currently active. Survives Activity
+     * recreation and screen navigation without dropping queued APKs.
+     */
+    private val _pendingSystemInstall = MutableStateFlow<File?>(null)
+    val pendingSystemInstall: StateFlow<File?> = _pendingSystemInstall.asStateFlow()
 
     private val _pendingTofu = MutableStateFlow<TofuConfirmationRequest?>(null)
     val pendingTofu: StateFlow<TofuConfirmationRequest?> = _pendingTofu.asStateFlow()
@@ -182,8 +188,37 @@ class ExtensionInstallCoordinator internal constructor(
         }
     }
 
-    /** Called by UI after a system install activity finishes. */
+    /**
+     * Atomically marks [file] as the active in-flight system installer prompt so
+     * concurrent screens or activity recreation cannot double-launch it. Returns
+     * true iff this caller claimed [file] and should launch the install intent.
+     */
+    fun claimPendingSystemInstall(file: File): Boolean = synchronized(systemInstallLock) {
+        if (activeSystemInstall != null || systemInstallQueue.firstOrNull() != file) {
+            return@synchronized false
+        }
+        activeSystemInstall = file
+        _pendingSystemInstall.value = null
+        true
+    }
+
+    /**
+     * Called by UI after a system install activity finishes. Dequeues the
+     * completed APK, publishes the next queued APK (if any), and refreshes.
+     */
     fun onSystemInstallResult() {
+        synchronized(systemInstallLock) {
+            val finished = activeSystemInstall
+            activeSystemInstall = null
+            if (finished != null) {
+                if (systemInstallQueue.firstOrNull() == finished) {
+                    systemInstallQueue.removeFirst()
+                } else {
+                    systemInstallQueue.remove(finished)
+                }
+            }
+            _pendingSystemInstall.value = systemInstallQueue.firstOrNull()
+        }
         scope.launch { onSystemInstallFinished() }
     }
 
@@ -236,11 +271,22 @@ class ExtensionInstallCoordinator internal constructor(
         result
             .onSuccess { file ->
                 _installStates.update { it - pkg }
-                _systemInstallEvents.trySend(file)
+                enqueueSystemInstall(file)
             }
             .onFailure { error ->
                 handleFailure(pkg, error)
             }
+    }
+
+    private fun enqueueSystemInstall(file: File) {
+        synchronized(systemInstallLock) {
+            if (systemInstallQueue.none { it.path == file.path }) {
+                systemInstallQueue.addLast(file)
+            }
+            if (activeSystemInstall == null) {
+                _pendingSystemInstall.value = systemInstallQueue.firstOrNull()
+            }
+        }
     }
 
     private suspend fun runPrivateInstall(

@@ -54,6 +54,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,7 +98,7 @@ fun BrowseScreen(
     val extensionUpdateCount by viewModel.extensionUpdateCount.collectAsState()
     val pendingSystemUninstalls by viewModel.pendingSystemUninstalls.collectAsState()
 
-    var activeSystemUninstall by remember { mutableStateOf<String?>(null) }
+    var activeSystemUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val uninstallLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {

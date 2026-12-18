@@ -19,7 +19,6 @@ import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.util.ContentLanguages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -81,7 +80,7 @@ class ExtensionsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val installStates: StateFlow<Map<String, InstallState>> = coordinator.installStates
-    val systemInstallEvents: Flow<File> = coordinator.systemInstallEvents
+    val pendingSystemInstall: StateFlow<File?> = coordinator.pendingSystemInstall
     val pendingTofu: StateFlow<TofuConfirmationRequest?> = coordinator.pendingTofu
 
     /** FIFO queue of package names awaiting sequential Android system uninstall dialogs. */
@@ -237,6 +236,8 @@ class ExtensionsViewModel @Inject constructor(
 
     fun approveTofu() = coordinator.approveTofu()
     fun declineTofu() = coordinator.declineTofu()
+
+    fun claimPendingSystemInstall(file: File): Boolean = coordinator.claimPendingSystemInstall(file)
 
     /** Called by the Screen's ActivityResult callback after a system install dialog finishes. */
     fun onInstallResult() = coordinator.onSystemInstallResult()

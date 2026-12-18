@@ -62,10 +62,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +86,6 @@ import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.extension.ExtensionLoadFailure
 import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.repo.ExtensionItem
-import java.io.File
 import io.grimoire.app.ui.PendingAddRepo
 import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.app.ui.component.SearchCancelToolbar
@@ -130,27 +129,17 @@ fun ExtensionsScreen(
     val section by viewModel.section.collectAsState()
 
     val context = LocalContext.current
+    val pendingSystemInstall by viewModel.pendingSystemInstall.collectAsState()
     val pendingTofu by viewModel.pendingTofu.collectAsState()
     val pendingSystemUninstalls by viewModel.pendingSystemUninstalls.collectAsState()
     val cancelledSharedRemovals by viewModel.cancelledSharedRemovals.collectAsState()
 
-    val systemInstallQueue = remember { mutableStateListOf<File>() }
-    var activeSystemInstall by remember { mutableStateOf<File?>(null) }
     val installLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
-    ) {
-        activeSystemInstall = null
-        viewModel.onInstallResult()
-    }
-    LaunchedEffect(Unit) {
-        viewModel.systemInstallEvents.collect { file ->
-            systemInstallQueue.add(file)
-        }
-    }
-    LaunchedEffect(activeSystemInstall, systemInstallQueue.size) {
-        if (activeSystemInstall == null && systemInstallQueue.isNotEmpty()) {
-            val file = systemInstallQueue.removeAt(0)
-            activeSystemInstall = file
+    ) { viewModel.onInstallResult() }
+    LaunchedEffect(pendingSystemInstall) {
+        val file = pendingSystemInstall ?: return@LaunchedEffect
+        if (viewModel.claimPendingSystemInstall(file)) {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
@@ -160,7 +149,7 @@ fun ExtensionsScreen(
         }
     }
 
-    var activeSystemUninstall by remember { mutableStateOf<String?>(null) }
+    var activeSystemUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val uninstallLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {

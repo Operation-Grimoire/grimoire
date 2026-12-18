@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,7 +55,6 @@ import io.grimoire.app.ui.component.ZoomableCoverImage
 import io.grimoire.app.extension.InstallState
 import io.grimoire.app.ui.screen.extensions.TofuTrustDialog
 import io.grimoire.app.R
-import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,24 +73,14 @@ fun NovelUpdatesSeriesScreen(
     val isBookmarked by viewModel.isBookmarked.collectAsState()
 
     val context = LocalContext.current
+    val pendingSystemInstall by viewModel.pendingSystemInstall.collectAsState()
     val pendingTofu by viewModel.pendingTofu.collectAsState()
-    val systemInstallQueue = remember { mutableStateListOf<File>() }
-    var activeSystemInstall by remember { mutableStateOf<File?>(null) }
     val installLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
-    ) {
-        activeSystemInstall = null
-        viewModel.onInstallResult()
-    }
-    LaunchedEffect(Unit) {
-        viewModel.systemInstallEvents.collect { file ->
-            systemInstallQueue.add(file)
-        }
-    }
-    LaunchedEffect(activeSystemInstall, systemInstallQueue.size) {
-        if (activeSystemInstall == null && systemInstallQueue.isNotEmpty()) {
-            val file = systemInstallQueue.removeAt(0)
-            activeSystemInstall = file
+    ) { viewModel.onInstallResult() }
+    LaunchedEffect(pendingSystemInstall) {
+        val file = pendingSystemInstall ?: return@LaunchedEffect
+        if (viewModel.claimPendingSystemInstall(file)) {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")

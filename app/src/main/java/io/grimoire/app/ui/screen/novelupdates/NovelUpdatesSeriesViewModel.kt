@@ -15,7 +15,6 @@ import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,8 +60,8 @@ class NovelUpdatesSeriesViewModel @Inject constructor(
     /** Per-package install progress/errors, keyed by package name. */
     val installStates: StateFlow<Map<String, InstallState>> = coordinator.installStates
 
-    /** FIFO stream of APKs to hand to the system installer when SYSTEM mode is active. */
-    val systemInstallEvents: Flow<File> = coordinator.systemInstallEvents
+    /** Head of the coordinator-backed FIFO queue of APKs awaiting the Android installer in SYSTEM mode. */
+    val pendingSystemInstall: StateFlow<File?> = coordinator.pendingSystemInstall
 
     val pendingTofu: StateFlow<TofuConfirmationRequest?> = coordinator.pendingTofu
 
@@ -136,6 +135,8 @@ class NovelUpdatesSeriesViewModel @Inject constructor(
 
     fun approveTofu() = coordinator.approveTofu()
     fun declineTofu() = coordinator.declineTofu()
+
+    fun claimPendingSystemInstall(file: File): Boolean = coordinator.claimPendingSystemInstall(file)
 
     /**
      * Called after a system install dialog finishes; refreshes and re-resolves

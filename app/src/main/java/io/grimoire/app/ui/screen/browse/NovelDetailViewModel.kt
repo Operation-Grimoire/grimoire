@@ -211,12 +211,13 @@ class NovelDetailViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val pendingTofu: StateFlow<TofuConfirmationRequest?> = installCoordinator.pendingTofu
-    val systemInstallEvents: kotlinx.coroutines.flow.Flow<File> = installCoordinator.systemInstallEvents
+    val pendingSystemInstall: StateFlow<File?> = installCoordinator.pendingSystemInstall
 
     fun installMissingSource() {
         missingSourceAvailable.value?.let { installCoordinator.install(it.remote) }
     }
 
+    fun claimPendingSystemInstall(file: File): Boolean = installCoordinator.claimPendingSystemInstall(file)
     fun onSystemInstallResult() = installCoordinator.onSystemInstallResult()
     fun approveTofu() = installCoordinator.approveTofu()
     fun declineTofu() = installCoordinator.declineTofu()
