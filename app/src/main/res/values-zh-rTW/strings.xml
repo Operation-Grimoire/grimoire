@@ -706,4 +706,26 @@
     <string name="bulk_completion_save_error">部分變更已儲存。請重試以儲存其餘選取項目。</string>
     <string name="bulk_completion_word_count_error">部分變更已儲存，但無法更新字數。請重試以繼續。</string>
     <string name="bulk_completion_changed_error">部分變更已儲存。請重新選取其餘項目以更新。</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">這本書在你的 Book Locker 中。下載後即可在此裝置上閱讀。</string>
+    <string name="book_locker_download">下載</string>
+    <string name="book_locker_downloading">正在從 Book Locker 下載…</string>
+    <string name="book_locker_uploading">正在上傳到 Book Locker…</string>
+    <string name="book_locker_saved">已儲存到 Book Locker</string>
+    <string name="book_locker_waiting">等待上傳到 Book Locker</string>
+    <string name="book_locker_not_uploaded">不在 Book Locker 中</string>
+    <string name="book_locker_kept_local">僅保存在此裝置上</string>
+    <string name="book_locker_upload">上傳到 Book Locker</string>
+    <string name="book_locker_remove">從雲端移除</string>
+    <string name="book_locker_remove_title">從 Book Locker 移除？</string>
+    <string name="book_locker_remove_text">Book Locker 中的副本將被刪除。此裝置和你的其他裝置會保留各自的副本，書籍仍保留在書櫃中。</string>
+    <string name="book_locker_retry">重試</string>
+    <string name="book_locker_sign_in">登入後即可從 Book Locker 下載這本書。</string>
+    <string name="book_locker_error_too_large">檔案太大，無法存入 Book Locker（每個檔案 100 MB）</string>
+    <string name="book_locker_error_full">你的 Book Locker 已滿</string>
+    <string name="book_locker_error_blocked">此檔案無法儲存在 Book Locker 中</string>
+    <string name="book_locker_error_unavailable">Book Locker 暫時無法使用</string>
+    <string name="book_locker_error_not_found">這本書已不在你的 Book Locker 中</string>
+    <string name="book_locker_error_damaged">檔案與這本書不符</string>
+    <string name="book_locker_error_failed">無法連線至 Book Locker</string>
 </resources>

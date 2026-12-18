@@ -127,8 +127,11 @@ fun NovelDetailScreen(
     onMigrationComplete: (pkg: String, url: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: NovelDetailViewModel = hiltViewModel(),
+    bookLocker: BookLockerViewModel = hiltViewModel(),
 ) {
     val novel by viewModel.novel.collectAsState()
+    val bookFile by bookLocker.view.collectAsState()
+    val showBookLocker = bookFile?.let(::bookLockerCardVisible) == true
     val chapters by viewModel.chapters.collectAsState()
     val isLoadingNovel by viewModel.isLoadingNovel.collectAsState()
     val isLoadingChapters by viewModel.isLoadingChapters.collectAsState()
@@ -266,7 +269,7 @@ fun NovelDetailScreen(
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex < 2 } }
 
     // Number of LazyColumn items before chapter items — used for fast scroller label
-    val chapterHeaderOffset by remember(isLoadingNovel, novelError, novel, chaptersError, isFavorite, categories, nuState, showLoginBanner) {
+    val chapterHeaderOffset by remember(isLoadingNovel, novelError, novel, chaptersError, isFavorite, categories, nuState, showLoginBanner, showBookLocker) {
         derivedStateOf {
             var count = 1 // novel header / skeleton / error
             if (!isLoadingNovel && novelError == null) {
@@ -275,6 +278,7 @@ fun NovelDetailScreen(
                 if (!novel.description.isNullOrBlank()) count++
             }
             if (nuState !is NuInfoState.Idle && nuState !is NuInfoState.Disabled) count++ // NovelUpdates section
+            if (!isLoadingNovel && novelError == null && showBookLocker) count++ // Book Locker card
             count++ // chapter controls row
             if (chaptersError != null) count++
             if (showLoginBanner) count++ // locked-chapters login banner
@@ -980,6 +984,19 @@ fun NovelDetailScreen(
                                 viewModel = viewModel,
                                 onOpenWebView = onOpenWebView,
                                 onOpenNuSeries = onOpenNuSeries,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
+                    // An imported book's file in the Book Locker
+                    if (!isLoadingNovel && novelError == null && showBookLocker) {
+                        item(key = "book_locker") {
+                            BookLockerCard(
+                                view = bookFile!!,
+                                onDownload = bookLocker::download,
+                                onRemoveFromCloud = bookLocker::removeFromCloud,
+                                onUploadAgain = bookLocker::uploadAgain,
                                 modifier = Modifier.animateItem(),
                             )
                         }

@@ -1,0 +1,186 @@
+package io.grimoire.reading.sync
+
+import io.grimoire.reading.sync.SyncHttpClient.Companion.number
+import io.grimoire.reading.sync.SyncHttpClient.Companion.text
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.URI
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.UUID
+
+/**
+ * [BookLockerRemote] over HTTP. It reaches the service as [HttpSyncRemote] does, with the
+ * same address rules, headers and token refresh, and moves file bytes with [files].
+ *
+ * A presigned URL is `https://`. Plain `http://` to this device's own address is taken
+ * only when the service itself is on this device's own address, as in tests.
+ */
+class HttpBookLocker private constructor(
+    private val http: SyncHttpClient,
+    private val files: BookFileTransport,
+) : BookLockerRemote {
+    constructor(
+        endpoint: String,
+        token: suspend (forceRefresh: Boolean) -> String?,
+        transport: SyncTransport,
+        files: BookFileTransport,
+    ) : this(SyncHttpClient(endpoint, token, transport, canRefresh = true), files)
+
+    constructor(
+        session: SyncSession,
+        transport: SyncTransport,
+        files: BookFileTransport,
+    ) : this(SyncHttpClient(session.endpoint, session::idToken, transport, canRefresh = true), files)
+
+    private val loopbackService: Boolean = URI(http.endpoint).let {
+        it.scheme.equals("http", ignoreCase = true) && SyncUrls.loopback(it.host)
+    }
+
+    override suspend fun status(): BookLockerStatus =
+        http.read(http.call("GET", "/v1/account"), ::readAccountSummary).bookLocker
+
+    override suspend fun prepareUpload(file: NovelFile): BookUpload {
+        if (file.size > LocalBooks.MAX_FILE_SIZE) throw BookFileTooLargeException(file.size)
+        val novelId = SyncIds.novelId(LocalBooks.SOURCE_ID, file.novelUrl)
+        val body = buildJsonObject {
+            put("novelId", novelId)
+            put("sha256", file.sha256)
+            put("size", file.size)
+            put("format", file.format)
+            put("mediaType", file.mediaType)
+            file.fileName?.let { put("fileName", it) }
+        }
+        return http.read(http.call("POST", "/v1/books/upload", body, ::bookError)) { json ->
+            val answer = readBookUpload(json)
+            if (answer is BookUpload.Required && !SyncUrls.isPresignedUrl(answer.uploadUrl, loopbackService)) {
+                throw IllegalArgumentException("An upload address that is not HTTPS")
+            }
+            answer
+        }
+    }
+
+    override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean {
+        val upload = prepareUpload(file) as? BookUpload.Required ?: return false
+        // Exactly what the store signed. The token never goes to it.
+        val headers = upload.requiredHeaders.ifEmpty {
+            mapOf(
+                "Content-Length" to file.size.toString(),
+                "Content-Type" to file.mediaType,
+                "x-amz-checksum-sha256" to LocalBooks.checksumHeader(file.sha256),
+            )
+        }
+        val status = try {
+            files.put(upload.uploadUrl, headers, file.size, open)
+        } catch (failure: IOException) {
+            throw BookTransferException(null, "The upload did not arrive: ${failure.message}", failure)
+        }
+        if (status !in 200..299) throw BookTransferException(status, "The store refused the upload (HTTP $status)")
+        return true
+    }
+
+    override suspend fun prepareDownload(novelId: String): BookDownload =
+        http.read(http.call("GET", "/v1/books/${SyncHttpClient.percent(novelId)}/download", special = ::bookError)) { json ->
+            val answer = readBookDownload(json)
+            if (!SyncUrls.isPresignedUrl(answer.downloadUrl, loopbackService)) {
+                throw IllegalArgumentException("A download address that is not HTTPS")
+            }
+            answer
+        }
+
+    override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile {
+        val download = prepareDownload(novelId)
+        val file = download.file
+        if (SyncIds.novelId(LocalBooks.SOURCE_ID, file.novelUrl) != novelId) {
+            throw BookFileMismatchException("The locker named a file of another novel")
+        }
+        if (expected != null && (expected.sha256 != file.sha256 || expected.size != file.size)) {
+            throw BookFileMismatchException("The locker holds another file than the one asked for")
+        }
+        val folder = target.absoluteFile.parentFile ?: throw IOException("No folder for $target")
+        return withContext(Dispatchers.IO) {
+            folder.mkdirs()
+            val temp = File(folder, ".${target.name}.${UUID.randomUUID()}.part")
+            try {
+                val (size, sha256) = try {
+                    files.get(download.downloadUrl) { status, length, body ->
+                        if (status !in 200..299) throw BookTransferException(status, "The store refused the download (HTTP $status)")
+                        if (length != null && length != file.size) {
+                            throw BookFileMismatchException("The store sent $length bytes for a file of ${file.size}")
+                        }
+                        copyChecked(body, temp, file.size)
+                    }
+                } catch (failure: IOException) {
+                    throw BookTransferException(null, "The download did not arrive: ${failure.message}", failure)
+                }
+                if (size != file.size) throw BookFileMismatchException("The store sent $size bytes for a file of ${file.size}")
+                if (sha256 != file.sha256) throw BookFileMismatchException("The bytes are not the file: another SHA-256")
+                move(temp, target)
+                file
+            } finally {
+                temp.delete()
+            }
+        }
+    }
+
+    override suspend fun deleteFile(novelId: String): DeletedBookFile =
+        http.read(http.call("DELETE", "/v1/books/${SyncHttpClient.percent(novelId)}/file", special = ::bookError), ::readDeletedBookFile)
+
+    private companion object {
+        /** Copies at most [limit] bytes to [target], and hashes them. More than [limit] is no copy of the file. */
+        fun copyChecked(body: InputStream, target: File, limit: Long): Pair<Long, String> {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var size = 0L
+            target.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = body.read(buffer)
+                    if (read < 0) break
+                    size += read
+                    if (size > limit) throw BookFileMismatchException("The store sent more than the file's $limit bytes")
+                    digest.update(buffer, 0, read)
+                    out.write(buffer, 0, read)
+                }
+                out.fd.sync()
+            }
+            return size to LocalBooks.hex(digest.digest())
+        }
+
+        fun move(from: File, to: File) {
+            try {
+                Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+
+        /** The Book Locker's own errors. A bare status says as much only where no other error has it. */
+        fun bookError(response: SyncHttpResponse): Exception? {
+            val error = try {
+                Json.parseToJsonElement(response.body) as? JsonObject
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+            val type = error?.text("__type")?.substringAfterLast('#')
+            val said = "${error?.text("message") ?: "No message"} (HTTP ${response.status})"
+            return when {
+                type == "BookStorageExceededException" || (type == null && response.status == 402) ->
+                    BookStorageExceededException(error?.number("bookBytes"), error?.number("bookStorageLimitBytes"), said)
+                type == "BookFileBlockedException" -> BookFileBlockedException(error.text("novelId"), said)
+                type == "BookNotFoundException" || (type == null && response.status == 404) ->
+                    BookNotFoundException(error?.text("novelId"), said)
+                type == "BookLockerUnavailableException" -> BookLockerUnavailableException(said)
+                else -> null
+            }
+        }
+    }
+}

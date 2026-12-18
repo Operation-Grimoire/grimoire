@@ -52,6 +52,9 @@ class FakeSyncService(private val clock: () -> Long) {
         named = { edits -> edits.indices.filter { unreadable(edits[it].edit) } }
     }
 
+    /** The detail of a refusal of a Book Locker file, such as `file_missing`; null takes the file. */
+    var refuseFile: (NovelFile) -> String? = { null }
+
     fun record(ref: RecordRef): SyncRecord? = records[ref]
 
     /** Every record that is not deleted. */
@@ -195,6 +198,16 @@ class FakeSyncService(private val clock: () -> Long) {
             is SyncEdit.PutNovel -> {
                 var novel = before as? SyncRecord.Novel
                     ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = stamp)
+                edit.file?.let { file ->
+                    val held = novel.file
+                    val detail = refuseFile(file)
+                        ?: "invalid_file".takeIf { held != null && held.sha256 == file.sha256 && (held.size != file.size || held.format != file.format) }
+                    if (detail != null) {
+                        val reason = if (detail == "book_storage") Rejection.QUOTA_EXCEEDED else Rejection.ID_MISMATCH
+                        return EditResult.Rejected(reason, detail = detail)
+                    }
+                    newest<NovelFile?>("file", novel.file, file) { novel = novel.copy(file = it) }
+                }
                 edit.membership?.takeIf { it.inLibrary != novel.inLibrary }?.let { choice ->
                     val current = choice.baseRevision >= novel.membershipRevision
                     val removalWins = !choice.inLibrary && choice.baseRevision >= (addedFrom[ref] ?: 0)

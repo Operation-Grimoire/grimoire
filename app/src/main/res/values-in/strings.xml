@@ -706,4 +706,26 @@
     <string name="bulk_completion_save_error">Sebagian perubahan telah disimpan. Coba lagi untuk menyimpan sisa pilihan.</string>
     <string name="bulk_completion_word_count_error">Sebagian perubahan telah disimpan. Jumlah kata tidak dapat diperbarui. Coba lagi untuk melanjutkan.</string>
     <string name="bulk_completion_changed_error">Sebagian perubahan telah disimpan. Pilih kembali item yang tersisa untuk memperbaruinya.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">Buku ini ada di Book Locker Anda. Unduh untuk membacanya di perangkat ini.</string>
+    <string name="book_locker_download">Unduh</string>
+    <string name="book_locker_downloading">Mengunduh dari Book Locker…</string>
+    <string name="book_locker_uploading">Mengunggah ke Book Locker…</string>
+    <string name="book_locker_saved">Tersimpan di Book Locker Anda</string>
+    <string name="book_locker_waiting">Menunggu diunggah ke Book Locker</string>
+    <string name="book_locker_not_uploaded">Tidak ada di Book Locker Anda</string>
+    <string name="book_locker_kept_local">Hanya di perangkat ini</string>
+    <string name="book_locker_upload">Unggah ke Book Locker</string>
+    <string name="book_locker_remove">Hapus dari cloud</string>
+    <string name="book_locker_remove_title">Hapus dari Book Locker?</string>
+    <string name="book_locker_remove_text">Salinan di Book Locker Anda akan dihapus. Perangkat ini dan perangkat Anda yang lain tetap menyimpan salinannya, dan buku tetap ada di pustaka Anda.</string>
+    <string name="book_locker_retry">Coba lagi</string>
+    <string name="book_locker_sign_in">Masuk untuk mengunduh buku ini dari Book Locker Anda.</string>
+    <string name="book_locker_error_too_large">Terlalu besar untuk Book Locker (100 MB per file)</string>
+    <string name="book_locker_error_full">Book Locker Anda penuh</string>
+    <string name="book_locker_error_blocked">File ini tidak dapat disimpan di Book Locker</string>
+    <string name="book_locker_error_unavailable">Book Locker sedang tidak tersedia</string>
+    <string name="book_locker_error_not_found">Buku ini sudah tidak ada di Book Locker Anda</string>
+    <string name="book_locker_error_damaged">File tidak cocok dengan buku ini</string>
+    <string name="book_locker_error_failed">Tidak dapat menghubungi Book Locker</string>
 </resources>

@@ -1,0 +1,7 @@
+{
+  "android": [
+    {"category": "feature", "text": "Book Locker: imported EPUB and TXT books sync with your Grimoire account, and their files upload so your other devices can download them from the book's page. Remove from cloud keeps the book on your devices."},
+    {"category": "other", "text": "Imported TXT files are now kept on the device like EPUBs, so the same file imported again is the same book."}
+  ],
+  "desktop": []
+}

@@ -71,7 +71,12 @@ object SyncSchema {
             rating INTEGER,
             seq INTEGER NOT NULL,
             hlc TEXT NOT NULL,
-            generation INTEGER NOT NULL
+            generation INTEGER NOT NULL,
+            fileSha256 TEXT,
+            fileSize INTEGER,
+            fileFormat TEXT,
+            fileMediaType TEXT,
+            fileName TEXT
         )
         """,
         """
@@ -143,17 +148,25 @@ object SyncSchema {
     private val ADDED = listOf(
         Triple("sync_chapter_states", "chapterTitle", "TEXT"),
         Triple("sync_chapter_states", "chapterNumber", "REAL"),
+        // A Book Locker file: all five, or none.
+        Triple("sync_novels", "fileSha256", "TEXT"),
+        Triple("sync_novels", "fileSize", "INTEGER"),
+        Triple("sync_novels", "fileFormat", "TEXT"),
+        Triple("sync_novels", "fileMediaType", "TEXT"),
+        Triple("sync_novels", "fileName", "TEXT"),
     )
 
     /**
      * Brings the tables of any version before this one up to date: it creates what is
      * missing, adds the columns a table lacks, and keeps every row. A store from before
-     * resumes, or before the hidden-categories lock, pulls every record again in its next
-     * sync, which also brings what it passed over. It may run again.
+     * resumes, before the hidden-categories lock, or before Book Locker files, pulls every
+     * record again in its next sync, which also brings what it passed over. It may run again.
      */
     fun upgrade(sql: SyncSql) {
-        // The engine passed over the resumes it pulled before, the labels, and the lock: a full pull fetches them.
-        val unseen = columns(sql, "sync_resumes").isEmpty() || columns(sql, "sync_hidden_lock").isEmpty()
+        // The engine passed over the resumes it pulled before, the labels, the lock and the files: a full pull fetches them.
+        val novels = columns(sql, "sync_novels")
+        val unseen = columns(sql, "sync_resumes").isEmpty() || columns(sql, "sync_hidden_lock").isEmpty() ||
+            (novels.isNotEmpty() && "fileSha256" !in novels)
         statements.forEach { sql.execute(it) }
         if (unseen) sql.execute("UPDATE sync_state SET cursor = NULL, fullResync = 1, generation = generation + 1")
         for ((table, column, type) in ADDED) {

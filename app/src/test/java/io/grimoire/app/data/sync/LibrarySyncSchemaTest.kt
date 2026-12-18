@@ -55,6 +55,7 @@ class LibrarySyncSchemaTest {
             MIGRATION_36_37.migrate(it.support)
             MIGRATION_37_38.migrate(it.support)
             MIGRATION_38_39.migrate(it.support)
+            MIGRATION_39_40.migrate(it.support)
         }
         SYNC_SCHEMA_CALLBACK.onCreate(database.support)
         assertEquals(upgraded.schema(), database.schema())
@@ -113,6 +114,35 @@ class LibrarySyncSchemaTest {
         assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
         val once = database.schema()
         MIGRATION_38_39.migrate(database.support)
+        assertEquals(once, database.schema())
+        assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        assertNull(database.roomAccepts())
+    }
+
+    @Test fun bookLockerFilesComeToADatabaseThatSyncsWithoutThem() {
+        MIGRATION_36_37.migrate(database.support)
+        // As version 39 had it: signed in, a novel synced, an edit on its way.
+        for (column in listOf("fileSha256", "fileSize", "fileFormat", "fileMediaType", "fileName")) {
+            database.sql.execute("ALTER TABLE sync_novels DROP COLUMN $column")
+        }
+        database.sql.execute(
+            "INSERT INTO sync_novels (id, sourceId, url, inLibrary, membershipRevision, overrides, seq, hlc, generation) " +
+                "VALUES ('nvl_1', 17, '/n/1', 1, 1, 0, 3, '9:0:dev_a', 1)",
+        )
+        database.sql.execute("INSERT INTO sync_outbox (kind, record, edit, hlc) VALUES ('NOVEL', 'nvl_1', '{}', '9:0:dev_a')")
+        database.sql.execute("INSERT INTO sync_state (id, account, deviceId, cursor, fullResync, generation) VALUES (1, 'owner', 'dev_a', 'c9', 0, 3)")
+        val queued = database.rows("sync_outbox")
+        val novels = database.rows("sync_novels")
+
+        MIGRATION_39_40.migrate(database.support)
+
+        assertEquals(queued, database.rows("sync_outbox"))
+        // The row stays, with no file.
+        assertEquals(novels.map { "$it|null|null|null|null|null" }, database.rows("sync_novels"))
+        // Files other devices kept are behind the cursor: a full pull brings them.
+        assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
+        val once = database.schema()
+        MIGRATION_39_40.migrate(database.support)
         assertEquals(once, database.schema())
         assertEquals(listOf("null|1|4"), database.sql.query("SELECT cursor, fullResync, generation FROM sync_state") { "${it.text(0)}|${it.long(1)}|${it.long(2)}" })
         assertNull(database.roomAccepts())

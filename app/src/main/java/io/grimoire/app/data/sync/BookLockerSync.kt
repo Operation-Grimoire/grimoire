@@ -1,0 +1,381 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.reading.sync.BookFileBlockedException
+import io.grimoire.reading.sync.BookFileMismatchException
+import io.grimoire.reading.sync.BookFileRefusal
+import io.grimoire.reading.sync.BookFileTooLargeException
+import io.grimoire.reading.sync.BookLockerException
+import io.grimoire.reading.sync.BookLockerRemote
+import io.grimoire.reading.sync.BookLockerUnavailableException
+import io.grimoire.reading.sync.BookNotFoundException
+import io.grimoire.reading.sync.BookStorageExceededException
+import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.NovelFile
+import io.grimoire.reading.sync.RecordKind
+import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncRemoteException
+import io.grimoire.reading.sync.SyncReport
+import io.grimoire.reading.sync.SyncSession
+import io.grimoire.reading.sync.SyncSqlDatabase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.io.File
+
+/** Why a book's file is not in the Book Locker, or could not come from it. */
+enum class BookFileProblem {
+    /** Larger than the Book Locker takes (100 MB). */
+    TOO_LARGE,
+
+    /** The account's Book Locker is full. */
+    STORAGE_FULL,
+
+    /** Removed under a takedown notice: it cannot be stored again. */
+    BLOCKED,
+
+    /** The service has no Book Locker storage now. */
+    UNAVAILABLE,
+
+    /** The Book Locker has no file for the book any more. */
+    NOT_FOUND,
+
+    /** The bytes were not the book's file. Nothing was kept. */
+    DAMAGED,
+
+    /** The network or the service failed: it is tried again later. */
+    FAILED,
+}
+
+/** What one imported book's file is doing on this device. */
+sealed interface BookTransfer {
+    data object Uploading : BookTransfer
+
+    data object Downloading : BookTransfer
+
+    data class Failed(val problem: BookFileProblem, val upload: Boolean) : BookTransfer
+}
+
+/** One imported book's file as this device sees it: here, in the Book Locker, or both. */
+data class BookFileView(
+    /** The original is on this device. */
+    val local: Boolean,
+    /** The Book Locker holds the file sync knows for the book. */
+    val inCloud: Boolean,
+    /** Sync is on, so the file can move. */
+    val syncing: Boolean,
+    val transfer: BookTransfer? = null,
+    /** Removed from the cloud, here or elsewhere: it stays on this device until a person uploads it again. */
+    val keptLocal: Boolean = false,
+    /** The account's Book Locker takes files: true or false once the service said, null before. */
+    val lockerEnabled: Boolean? = null,
+) {
+    /** The book came from sync and its file is not here yet: it can be downloaded. */
+    val cloudOnly get() = !local && inCloud
+}
+
+/**
+ * Hooks the Book Locker into each sync. [SyncRunner] calls [synced] with every sync's
+ * report, then [upload]; when that queued any file, it syncs once more so the service
+ * keeps the files at once.
+ */
+interface SyncedBookFiles {
+    /** What a sync's answer said of files the service refused. */
+    suspend fun synced(report: SyncReport)
+
+    /** Uploads the files that wait, and queues each with [queue]. True when any was queued. */
+    suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean
+}
+
+/**
+ * Imported books (EPUB and TXT files keyed by their SHA-256) in the Book Locker.
+ *
+ * - **Upload**, after a sync: each imported book in the library that the service holds
+ *   without a file, whose original is here, goes up once, then a `putNovel` with its
+ *   file is queued so the service keeps it. Nothing goes when the account's locker is off.
+ *   A file that fails waits; nothing it does holds back the library's sync.
+ * - **Download**, when asked ([download]): the file of a book that came from sync goes to
+ *   its place among the originals only once its size and hash check, then
+ *   [imported] makes the book readable from it.
+ * - **Remove from cloud** ([removeFromCloud]): the Book Locker's copy goes. The copy here
+ *   and the novel stay, and so does every other device's copy. A file that leaves the
+ *   cloud, here or on another device or the portal, is not uploaded again until a person
+ *   asks ([uploadAgain]): `book_locker_files` remembers, for each account, which books
+ *   had a file in the cloud.
+ *
+ * [original] finds the original of a book here, and [place] says where one goes.
+ */
+class BookLockerSync(
+    private val database: SyncSqlDatabase,
+    private val lockerFor: (SyncSession) -> BookLockerRemote,
+    private val original: (novelUrl: String) -> File?,
+    private val place: (novelUrl: String) -> File?,
+    private val imported: suspend (novelUrl: String, fileName: String?) -> Result<*>,
+    /** The session of the running sync, or null when sync is off. */
+    private val session: () -> SyncSession?,
+    /** Asks for a sync, after something changed the service's records. */
+    private val changed: () -> Unit = {},
+) : SyncedBookFiles {
+    private val _transfers = MutableStateFlow<Map<String, BookTransfer>>(emptyMap())
+
+    /** What each imported book's file is doing now, by novel URL. */
+    val transfers: StateFlow<Map<String, BookTransfer>> = _transfers.asStateFlow()
+
+    private val _version = MutableStateFlow(0L)
+
+    /** Moves on whenever what [view] says may have changed. */
+    val version: StateFlow<Long> = _version.asStateFlow()
+
+    private fun touched() = _version.update { it + 1 }
+
+    /** Whether the account's Book Locker took files when last asked; null before it was. */
+    @Volatile private var enabled: Boolean? = null
+
+    private fun set(novelUrl: String, transfer: BookTransfer?) {
+        _transfers.update { if (transfer == null) it - novelUrl else it + (novelUrl to transfer) }
+        touched()
+    }
+
+    /** What sync and this device know of the file of the book at [novelUrl]. Null for a book with no file to sync. */
+    suspend fun view(novelUrl: String): BookFileView? {
+        val key = LocalBooks.parse(novelUrl) ?: return null
+        val account = session()?.accountId
+        val (cloud, kept) = database.transaction { sql ->
+            sql.execute(TABLE)
+            val cloud = sql.query("SELECT fileSha256 FROM sync_novels WHERE id = ?", listOf(key.novelId)) { it.text(0) }.firstOrNull()
+            val kept = account != null && sql.query(
+                "SELECT 1 FROM book_locker_files WHERE account = ? AND url = ? AND state = '$KEPT_LOCAL'", listOf(account, novelUrl),
+            ) { it }.isNotEmpty()
+            cloud to kept
+        }
+        return BookFileView(
+            local = original(novelUrl) != null,
+            inCloud = cloud == key.sha256,
+            syncing = account != null,
+            transfer = _transfers.value[novelUrl],
+            keptLocal = kept && cloud == null,
+            lockerEnabled = enabled,
+        )
+    }
+
+    override suspend fun synced(report: SyncReport) {
+        if (report.fileRefusals.isEmpty()) {
+            if (report.pulled > 0 || report.pushed > 0) touched()
+            return
+        }
+        for (refusal in report.fileRefusals) {
+            val problem = when (refusal.reason) {
+                BookFileRefusal.Reason.STORAGE_EXCEEDED -> BookFileProblem.STORAGE_FULL
+                BookFileRefusal.Reason.FILE_BLOCKED -> BookFileProblem.BLOCKED
+                BookFileRefusal.Reason.LOCKER_UNAVAILABLE -> BookFileProblem.UNAVAILABLE
+                BookFileRefusal.Reason.INVALID_FILE -> BookFileProblem.DAMAGED
+                BookFileRefusal.Reason.FILE_MISSING, BookFileRefusal.Reason.OTHER -> BookFileProblem.FAILED
+            }
+            set(refusal.file.novelUrl, BookTransfer.Failed(problem, upload = true))
+        }
+    }
+
+    /** A book that waits for its upload, as sync and this device have it. */
+    private class Waiting(val novelUrl: String, val title: String?)
+
+    override suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean {
+        val waiting = waiting(session.accountId).filter { book ->
+            // What failed waits for a person, or for the next start of the app, before it is tried again.
+            val transfer = _transfers.value[book.novelUrl]
+            (transfer !is BookTransfer.Failed || !transfer.upload) && original(book.novelUrl) != null
+        }
+        if (waiting.isEmpty()) return false
+        val locker = lockerFor(session)
+        val status = try {
+            locker.status()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
+        if (enabled != status.enabled) {
+            enabled = status.enabled
+            touched()
+        }
+        // The account's locker is off: nothing goes, and nothing is wrong with the books.
+        if (!status.enabled) return false
+        var held = status.bookBytes
+        var queued = false
+        for (book in waiting) {
+            val file = original(book.novelUrl) ?: continue
+            val size = file.length()
+            val novelFile = LocalBooks.file(book.novelUrl, size, book.title?.let { "$it.${LocalBooks.parse(book.novelUrl)!!.format.wire}" })
+            if (novelFile == null) {
+                set(book.novelUrl, BookTransfer.Failed(BookFileProblem.TOO_LARGE, upload = true))
+                continue
+            }
+            if (held != null && status.bookStorageLimitBytes != null && held + size > status.bookStorageLimitBytes!!) {
+                set(book.novelUrl, BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true))
+                continue
+            }
+            set(book.novelUrl, BookTransfer.Uploading)
+            val outcome = transfer(upload = true) {
+                // The name is the hash: a file that changed here is not the book's any more, and is not sent.
+                if (LocalBooks.sha256(file) != novelFile.sha256) throw BookFileMismatchException("The original here changed")
+                locker.upload(novelFile) { file.inputStream() }
+            }
+            when (outcome) {
+                null -> {
+                    queue(SyncEdit.PutNovel(LocalBooks.parse(book.novelUrl)!!.novelId, LocalBooks.SOURCE_ID, book.novelUrl, file = novelFile))
+                    queued = true
+                    held = held?.plus(size)
+                    // Kept once the service answers the push that follows.
+                    set(book.novelUrl, null)
+                }
+                else -> {
+                    set(book.novelUrl, outcome)
+                    // The locker or the network is down: the rest would fail the same way.
+                    if (outcome.problem in STOPPING) break
+                }
+            }
+        }
+        return queued
+    }
+
+    /**
+     * Imported books in the library that the service holds with no file, and no file queued
+     * for, but those whose file left the cloud. It first notes which books have a file in
+     * the cloud, and which had one and have none now.
+     */
+    private suspend fun waiting(account: String): List<Waiting> {
+        val rows = database.transaction { sql ->
+            sql.execute(TABLE)
+            val local = LocalBooks.SOURCE_ID
+            sql.execute(
+                "INSERT OR REPLACE INTO book_locker_files (account, url, state) SELECT ?, url, '$IN_CLOUD' FROM sync_novels " +
+                    "WHERE sourceId = $local AND fileSha256 IS NOT NULL",
+                listOf(account),
+            )
+            sql.execute(
+                "UPDATE book_locker_files SET state = '$KEPT_LOCAL' WHERE account = ? AND state = '$IN_CLOUD' AND url IN " +
+                    "(SELECT url FROM sync_novels WHERE sourceId = $local AND fileSha256 IS NULL)",
+                listOf(account),
+            )
+            sql.query(
+                "SELECT n.url, n.title FROM novels n JOIN sync_novels s ON s.sourceId = $local AND s.url = n.url " +
+                    "WHERE n.favorite = 1 AND n.sourceId = $LOCAL_SOURCE_ID AND s.inLibrary = 1 AND s.fileSha256 IS NULL " +
+                    "AND NOT EXISTS (SELECT 1 FROM book_locker_files k WHERE k.account = ? AND k.url = n.url AND k.state = '$KEPT_LOCAL') " +
+                    "ORDER BY n.id",
+                listOf(account),
+            ) { Waiting(it.text(0)!!, it.text(1)) }
+        }.filter { LocalBooks.parse(it.novelUrl) != null }
+        if (rows.isEmpty()) return rows
+        return SqlSyncStore(database).transaction {
+            rows.filter { book ->
+                val ref = RecordRef(RecordKind.NOVEL, LocalBooks.parse(book.novelUrl)!!.novelId)
+                queuedFor(ref, 0).none { (it.edit as? SyncEdit.PutNovel)?.file != null }
+            }
+        }
+    }
+
+    /**
+     * Downloads the file of the book at [novelUrl] from the Book Locker and makes the book
+     * readable from it. False, with the reason in [transfers], when it could not.
+     */
+    suspend fun download(novelUrl: String): Boolean {
+        val key = LocalBooks.parse(novelUrl) ?: return false
+        val running = session() ?: return false
+        val target = place(novelUrl) ?: return false
+        if (_transfers.value[novelUrl] == BookTransfer.Downloading) return false
+        set(novelUrl, BookTransfer.Downloading)
+        val expected = database.transaction { sql ->
+            sql.query(
+                "SELECT fileSha256, fileSize, fileFormat, fileMediaType, fileName FROM sync_novels WHERE id = ?", listOf(key.novelId),
+            ) { row -> row.text(0)?.let { runCatching { NovelFile(it, row.long(1)!!, row.text(2)!!, row.text(3)!!, row.text(4)) }.getOrNull() } }
+                .firstOrNull()
+        }
+        var name: String? = expected?.fileName
+        val outcome = transfer(upload = false) {
+            name = lockerFor(running).download(key.novelId, target, expected?.takeIf { it.sha256 == key.sha256 }).fileName
+            imported(novelUrl, name).getOrThrow()
+        }
+        set(novelUrl, outcome)
+        return outcome == null
+    }
+
+    /** Deletes the Book Locker's copy of the book at [novelUrl]. The copy here stays. */
+    suspend fun removeFromCloud(novelUrl: String): Boolean {
+        val key = LocalBooks.parse(novelUrl) ?: return false
+        val running = session() ?: return false
+        val outcome = transfer(upload = false) { lockerFor(running).deleteFile(key.novelId) }
+        // Gone already is what was asked for.
+        val done = outcome == null || outcome.problem == BookFileProblem.NOT_FOUND
+        if (done) {
+            // It stays out of the cloud until a person asks again: the next sync would upload it.
+            database.transaction { sql ->
+                sql.execute(TABLE)
+                sql.execute(
+                    "INSERT OR REPLACE INTO book_locker_files (account, url, state) VALUES (?, ?, '$KEPT_LOCAL')",
+                    listOf(running.accountId, novelUrl),
+                )
+            }
+            changed()
+        }
+        set(novelUrl, if (done) null else outcome)
+        return done
+    }
+
+    /** Lets the file of the book at [novelUrl] go up in the next sync: after a failure, or after it left the cloud. */
+    suspend fun uploadAgain(novelUrl: String) {
+        session()?.accountId?.let { account ->
+            database.transaction { sql ->
+                sql.execute(TABLE)
+                sql.execute("DELETE FROM book_locker_files WHERE account = ? AND url = ?", listOf(account, novelUrl))
+            }
+        }
+        set(novelUrl, null)
+        changed()
+    }
+
+    /** Runs [block], and says what went wrong in it, or null when nothing did. */
+    private suspend fun transfer(upload: Boolean, block: suspend () -> Unit): BookTransfer.Failed? {
+        val problem = try {
+            block()
+            return null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: BookFileTooLargeException) {
+            BookFileProblem.TOO_LARGE
+        } catch (_: BookStorageExceededException) {
+            BookFileProblem.STORAGE_FULL
+        } catch (_: BookFileBlockedException) {
+            BookFileProblem.BLOCKED
+        } catch (_: BookLockerUnavailableException) {
+            BookFileProblem.UNAVAILABLE
+        } catch (_: BookNotFoundException) {
+            BookFileProblem.NOT_FOUND
+        } catch (_: BookFileMismatchException) {
+            BookFileProblem.DAMAGED
+        } catch (_: BookLockerException) {
+            BookFileProblem.FAILED
+        } catch (_: SyncRemoteException) {
+            BookFileProblem.FAILED
+        } catch (_: Exception) {
+            BookFileProblem.FAILED
+        }
+        return BookTransfer.Failed(problem, upload)
+    }
+
+    private companion object {
+        /**
+         * Per account, books whose file the Book Locker held ([IN_CLOUD]), and those whose file
+         * left it ([KEPT_LOCAL]). Not a table of Room's, nor of sync's: made when first needed.
+         */
+        const val TABLE = "CREATE TABLE IF NOT EXISTS book_locker_files (account TEXT NOT NULL, url TEXT NOT NULL, " +
+            "state TEXT NOT NULL, PRIMARY KEY (account, url))"
+        const val IN_CLOUD = "cloud"
+        const val KEPT_LOCAL = "local"
+
+        /** A problem of the locker or the network, not of one file. */
+        val STOPPING = setOf(BookFileProblem.STORAGE_FULL, BookFileProblem.UNAVAILABLE, BookFileProblem.FAILED)
+    }
+}

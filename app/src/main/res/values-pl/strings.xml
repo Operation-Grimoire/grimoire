@@ -759,4 +759,26 @@
     <string name="bulk_completion_save_error">Zapisano część zmian. Spróbuj ponownie, aby zapisać pozostałe pozycje.</string>
     <string name="bulk_completion_word_count_error">Zapisano część zmian. Nie udało się zaktualizować liczby słów. Spróbuj ponownie, aby kontynuować.</string>
     <string name="bulk_completion_changed_error">Zapisano część zmian. Zaznacz ponownie pozostałe pozycje, aby je zaktualizować.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">Ta książka jest w Twoim Book Locker. Pobierz ją, aby czytać na tym urządzeniu.</string>
+    <string name="book_locker_download">Pobierz</string>
+    <string name="book_locker_downloading">Pobieranie z Book Locker…</string>
+    <string name="book_locker_uploading">Wysyłanie do Book Locker…</string>
+    <string name="book_locker_saved">Zapisano w Book Locker</string>
+    <string name="book_locker_waiting">Czeka na wysłanie do Book Locker</string>
+    <string name="book_locker_not_uploaded">Nie ma jej w Book Locker</string>
+    <string name="book_locker_kept_local">Tylko na tym urządzeniu</string>
+    <string name="book_locker_upload">Wyślij do Book Locker</string>
+    <string name="book_locker_remove">Usuń z chmury</string>
+    <string name="book_locker_remove_title">Usunąć z Book Locker?</string>
+    <string name="book_locker_remove_text">Kopia w Twoim Book Locker zostanie usunięta. To i inne Twoje urządzenia zachowają swoje kopie, a książka zostanie w bibliotece.</string>
+    <string name="book_locker_retry">Spróbuj ponownie</string>
+    <string name="book_locker_sign_in">Zaloguj się, aby pobrać tę książkę z Book Locker.</string>
+    <string name="book_locker_error_too_large">Za duży dla Book Locker (100 MB na plik)</string>
+    <string name="book_locker_error_full">Twój Book Locker jest pełny</string>
+    <string name="book_locker_error_blocked">Tego pliku nie można przechowywać w Book Locker</string>
+    <string name="book_locker_error_unavailable">Book Locker jest teraz niedostępny</string>
+    <string name="book_locker_error_not_found">Tej książki nie ma już w Twoim Book Locker</string>
+    <string name="book_locker_error_damaged">Plik nie pasuje do tej książki</string>
+    <string name="book_locker_error_failed">Nie udało się połączyć z Book Locker</string>
 </resources>

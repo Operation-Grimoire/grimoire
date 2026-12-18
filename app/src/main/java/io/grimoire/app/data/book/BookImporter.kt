@@ -17,7 +17,8 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.encodeChapterContent
 import io.grimoire.reading.StoredChapterContent
 import io.grimoire.reading.chapterWordCount
-import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.LocalBookFormat
+import io.grimoire.reading.sync.LocalBooks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -52,7 +53,7 @@ data class StagedBook(
     val coverBytes: ByteArray?,
     val chapterCount: Int,
     internal val parsed: ParsedBook,
-    /** The file of an EPUB, until [BookImporter.commit] keeps it or [BookImporter.discard] deletes it. */
+    /** The file of the book, until [BookImporter.commit] keeps it or [BookImporter.discard] deletes it. */
     internal val file: StagedFile? = null,
 )
 
@@ -70,10 +71,11 @@ class BookImporter @Inject constructor(
      * Reads and parses the book at [uri] without touching the library, so the
      * caller can show a metadata preview before the user decides to add it.
      * The returned [StagedBook] retains everything needed by [commit]. It holds a copy
-     * of an EPUB, so it has to end in [commit] or [discard].
+     * of the file, so it has to end in [commit] or [discard].
      *
-     * An EPUB is keyed by the SHA-256 of its file, so the same file is the same book on
-     * every device and at every import. A TXT file has a random key.
+     * A book is keyed by the SHA-256 of its file (`epub:sha256:<hex>`, `txt:sha256:<hex>`),
+     * so the same file is the same book on every device and at every import, and the
+     * Book Locker can keep it.
      */
     suspend fun stage(uri: Uri): Result<StagedBook> = withContext(Dispatchers.IO) {
         runCatching {
@@ -93,7 +95,7 @@ class BookImporter @Inject constructor(
         val file = files.stage(input)
         try {
             val parsed = EpubParser.parse(file.file, originalName).withEachPlaceOnce()
-            return stagedBook(SyncIds.epubNovelUrl(file.sha256), parsed, file)
+            return stagedBook(file.novelUrl, parsed, file)
         } catch (failure: Throwable) {
             files.discard(file)
             throw failure
@@ -101,12 +103,12 @@ class BookImporter @Inject constructor(
     }
 
     private fun stageTxt(input: InputStream, originalName: String?): StagedBook {
-        val temp = File.createTempFile("import", ".txt", context.cacheDir)
+        val file = files.stage(input, LocalBookFormat.TXT)
         try {
-            temp.outputStream().use { input.copyTo(it) }
-            return stagedBook("txt:${UUID.randomUUID()}", TxtParser.parse(temp, originalName), file = null)
-        } finally {
-            temp.delete()
+            return stagedBook(file.novelUrl, TxtParser.parse(file.file, originalName), file)
+        } catch (failure: Throwable) {
+            files.discard(file)
+            throw failure
         }
     }
 
@@ -148,11 +150,11 @@ class BookImporter @Inject constructor(
                         url = staged.url,
                         favorite = true,
                         markRead = true,
-                        keyed = staged.file != null,
+                        keyed = staged.file?.format,
                     )
                 } catch (failure: Throwable) {
                     withContext(NonCancellable) {
-                        if (new && novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url) == null) files.delete(staged.file!!.sha256)
+                        if (new && novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url) == null) files.delete(staged.file!!)
                     }
                     throw failure
                 }
@@ -160,10 +162,39 @@ class BookImporter @Inject constructor(
         }
 
     /** The one book imported before books were keyed by their file that this file is, if there is one. */
-    private suspend fun unkeyed(parsed: ParsedBook, wordCounts: List<Int>): NovelEntity? =
-        novelDao.getUnkeyedEpubs(parsed.title)
+    private suspend fun unkeyed(format: LocalBookFormat, parsed: ParsedBook, wordCounts: List<Int>): NovelEntity? =
+        when (format) {
+            LocalBookFormat.EPUB -> novelDao.getUnkeyedEpubs(parsed.title)
+            LocalBookFormat.TXT -> novelDao.getUnkeyedTxts(parsed.title)
+        }
             .filter { it.author == parsed.author && isSameBook(chapterDao.getChaptersOnce(it.id), parsed, wordCounts) }
             .singleOrNull()
+
+    /**
+     * Makes the book at [novelUrl] readable from its original, which a download from the
+     * Book Locker has just put in place: its chapters are extracted as at import. The row
+     * keeps its place in the library and what the user set on it.
+     */
+    suspend fun importKept(novelUrl: String, originalName: String?): Result<BookImportResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val key = requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }
+            val original = requireNotNull(files.original(novelUrl)) { "The book's file is not here" }
+            val parsed = when (key.format) {
+                LocalBookFormat.EPUB -> EpubParser.parse(original, originalName).withEachPlaceOnce()
+                LocalBookFormat.TXT -> TxtParser.parse(original, originalName)
+            }
+            val existing = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, novelUrl)
+            persist(
+                // A title the user or another device gave stays.
+                parsed = existing?.title?.takeIf { it.isNotBlank() && it != novelUrl }?.let { parsed.copy(title = it) } ?: parsed,
+                sourceId = LOCAL_SOURCE_ID,
+                url = novelUrl,
+                favorite = false,
+                markRead = false,
+                keyed = key.format,
+            )
+        }
+    }
 
     /**
      * Stores [bytes] (a complete EPUB delivered by an extension source) as a
@@ -217,8 +248,8 @@ class BookImporter @Inject constructor(
      * [url]. Re-importing the same (sourceId, url) replaces its chapters and
      * preserves existing user metadata and reading state. [favorite] applies
      * adds the book to the library and never removes it; [markRead] updates the
-     * novel's last-read time. [keyed] is for a local EPUB: [url] is its file's hash,
-     * and each chapter's URL is its place in the book.
+     * novel's last-read time. [keyed] is for a local book of that format: [url] is its
+     * file's hash, and each chapter's URL is its place in the book.
      */
     private suspend fun persist(
         parsed: ParsedBook,
@@ -226,18 +257,18 @@ class BookImporter @Inject constructor(
         url: String,
         favorite: Boolean,
         markRead: Boolean,
-        keyed: Boolean = false,
+        keyed: LocalBookFormat? = null,
     ): BookImportResult {
         val thumbnailUrl = parsed.cover?.let { cover ->
             val dir = File(context.filesDir, "epub_covers").apply { mkdirs() }
             // The same file has the same cover: imported again, it takes the place of the one here.
-            val name = if (keyed) url.substringAfterLast(':') else UUID.randomUUID().toString()
+            val name = if (keyed != null) url.substringAfterLast(':') else UUID.randomUUID().toString()
             val out = File(dir, "$name.${cover.extension}")
             out.writeBytes(cover.bytes)
             Uri.fromFile(out).toString()
         }
 
-        val urls = bookChapterUrls(url, parsed, keyed)
+        val urls = bookChapterUrls(url, parsed, keyed != null)
         val pages = parsed.chapters.map { ch ->
             ch.pages.mapIndexed { pageIndex, page ->
                 when (page) {
@@ -252,7 +283,7 @@ class BookImporter @Inject constructor(
         var left = emptyList<String>()
         // One transaction: a book is never seen with its new key and its old chapters.
         val novelId = database.withTransaction {
-            val existing = novelDao.getBySourceUrl(sourceId, url) ?: if (keyed) unkeyed(parsed, wordCounts) else null
+            val existing = novelDao.getBySourceUrl(sourceId, url) ?: keyed?.let { unkeyed(it, parsed, wordCounts) }
             novelDao.upsert(
                 mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
                     System.currentTimeMillis()),
@@ -272,7 +303,7 @@ class BookImporter @Inject constructor(
             // A book that takes its key was compared chapter by chapter already.
             val before = if (existing != null && existing.url != url) previousRows(previous, parsed) else null
             val priorByIndex = before?.map { it.firstOrNull() } ?: matchPreviousBookChapters(
-                previous, parsed.chapters.map { it.title }, if (keyed) urls else emptyList(),
+                previous, parsed.chapters.map { it.title }, if (keyed != null) urls else emptyList(),
             )
             val entities = parsed.chapters.mapIndexed { index, ch ->
                 ChapterEntity(

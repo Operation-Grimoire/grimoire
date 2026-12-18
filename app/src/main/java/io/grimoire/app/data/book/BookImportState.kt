@@ -41,11 +41,13 @@ internal fun mergeBookMetadata(
 /**
  * The chapter URLs of [parsed] under [novelUrl], in document order. With [keyed], for a
  * local EPUB, each is the chapter's place in the book, so every device derives the same
- * one. Otherwise it is the chapter's number.
+ * one; for a TXT file keyed by its hash, `<url>/<n>` with `n` counted from 1. Otherwise
+ * it is the chapter's index.
  */
 internal fun bookChapterUrls(novelUrl: String, parsed: ParsedBook, keyed: Boolean): List<String> =
     parsed.chapters.mapIndexed { index, chapter ->
         if (!keyed) return@mapIndexed "$novelUrl/$index"
+        if (novelUrl.startsWith("txt:")) return@mapIndexed "$novelUrl/${index + 1}"
         val href = checkNotNull(chapter.href) { "A chapter of an EPUB has a place in it" }
         // The href is from the root of the archive already.
         SyncIds.epubChapterUrl(novelUrl, "", href)

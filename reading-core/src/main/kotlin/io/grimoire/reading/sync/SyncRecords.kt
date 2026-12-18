@@ -35,7 +35,8 @@ class SyncRecords(private val sql: SyncSql) {
 
     private fun novels(where: String, args: List<Any?>): List<SyncRecord.Novel> = sql.query(
         "SELECT id, sourceId, url, inLibrary, membershipRevision, title, author, coverUrl, sourceName, overrides, " +
-            "overrideTitle, overrideAuthor, categoryId, rating, seq, hlc FROM sync_novels $where",
+            "overrideTitle, overrideAuthor, categoryId, rating, seq, hlc, fileSha256, fileSize, fileFormat, fileMediaType, " +
+            "fileName FROM sync_novels $where",
         args,
     ) {
         SyncRecord.Novel(
@@ -44,6 +45,10 @@ class SyncRecords(private val sql: SyncSql) {
             snapshot = it.text(5)?.let { title -> NovelSnapshot(title, it.text(6), it.text(7), it.text(8)) },
             overrides = if (it.long(9) != 0L) NovelOverrides(it.text(10), it.text(11)) else null,
             categoryId = it.text(12), rating = it.long(13)?.toInt(), seq = it.long(14)!!, hlc = decodeHlc(it.text(15)!!),
+            file = it.text(16)?.let { sha256 ->
+                // A row a later version wrote with a file this one cannot take reads as one with none.
+                runCatching { NovelFile(sha256, it.long(17)!!, it.text(18)!!, it.text(19)!!, it.text(20)) }.getOrNull()
+            },
         )
     }
 

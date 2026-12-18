@@ -793,4 +793,26 @@
     <string name="bulk_completion_save_error">تم حفظ بعض التغييرات. أعد المحاولة لإكمال حفظ العناصر المحددة.</string>
     <string name="bulk_completion_word_count_error">تم حفظ بعض التغييرات، ولكن تعذر تحديث عدد الكلمات. أعد المحاولة للمتابعة.</string>
     <string name="bulk_completion_changed_error">تم حفظ بعض التغييرات. حدد العناصر المتبقية مرة أخرى لتحديثها.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">هذا الكتاب في Book Locker الخاص بك. نزّله لقراءته على هذا الجهاز.</string>
+    <string name="book_locker_download">تنزيل</string>
+    <string name="book_locker_downloading">جارٍ التنزيل من Book Locker…</string>
+    <string name="book_locker_uploading">جارٍ الرفع إلى Book Locker…</string>
+    <string name="book_locker_saved">محفوظ في Book Locker</string>
+    <string name="book_locker_waiting">في انتظار الرفع إلى Book Locker</string>
+    <string name="book_locker_not_uploaded">ليس في Book Locker</string>
+    <string name="book_locker_kept_local">على هذا الجهاز فقط</string>
+    <string name="book_locker_upload">رفع إلى Book Locker</string>
+    <string name="book_locker_remove">إزالة من السحابة</string>
+    <string name="book_locker_remove_title">إزالة من Book Locker؟</string>
+    <string name="book_locker_remove_text">ستُحذف النسخة الموجودة في Book Locker. يحتفظ هذا الجهاز وأجهزتك الأخرى بنسخها، ويبقى الكتاب في مكتبتك.</string>
+    <string name="book_locker_retry">إعادة المحاولة</string>
+    <string name="book_locker_sign_in">سجّل الدخول لتنزيل هذا الكتاب من Book Locker.</string>
+    <string name="book_locker_error_too_large">كبير جدًا على Book Locker (‏100 ميغابايت لكل ملف)</string>
+    <string name="book_locker_error_full">Book Locker ممتلئ</string>
+    <string name="book_locker_error_blocked">لا يمكن تخزين هذا الملف في Book Locker</string>
+    <string name="book_locker_error_unavailable">Book Locker غير متاح حاليًا</string>
+    <string name="book_locker_error_not_found">لم يعد هذا الكتاب في Book Locker</string>
+    <string name="book_locker_error_damaged">الملف لا يطابق هذا الكتاب</string>
+    <string name="book_locker_error_failed">تعذّر الوصول إلى Book Locker</string>
 </resources>

@@ -46,6 +46,7 @@ class SyncRunnerTest {
     private fun TestScope.runner(
         clock: SyncClock = SyncClock.wallOnly { testScheduler.currentTime },
         remoteFor: (SyncSession) -> SyncRemote = { remote },
+        books: SyncedBookFiles? = null,
     ) = SyncRunner(
         database = database,
         scope = backgroundScope,
@@ -55,7 +56,40 @@ class SyncRunnerTest {
         clock = clock,
         random = Random(1),
         settleMillis = SETTLE,
+        books = books,
     )
+
+    /** Book Locker files as the runner moves them: [upload] says what each sync does. */
+    private class Books(val upload: suspend (queue: suspend (SyncEdit) -> Unit) -> Boolean) : SyncedBookFiles {
+        val reports = ArrayList<SyncReport>()
+        override suspend fun synced(report: SyncReport) { reports += report }
+        override suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean = upload.invoke(queue)
+    }
+
+    @Test fun aBookFileThatFailsNeverFailsTheSync() = runTest {
+        val books = Books { throw IllegalStateException("The locker is gone") }
+        val runner = runner(books = books)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncStatus.Synced(SyncReport(fullResync = true), 0, INTERVAL), runner.status.value)
+        assertEquals(listOf("register", "pull"), remote.calls)
+        assertEquals(listOf(SyncReport(fullResync = true)), books.reports)
+    }
+
+    @Test fun aFileQueuedAfterASyncIsSentInOneMoreAtOnce() = runTest {
+        var once = true
+        val books = Books { queue ->
+            if (once) queue(SyncEdit.PutCategory("cat_book", "Books"))
+            once.also { once = false }
+        }
+        val runner = runner(books = books)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(listOf("register", "pull", "push 1", "pull"), remote.calls)
+        val synced = runner.status.value as SyncStatus.Synced
+        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), synced.report)
+        assertEquals(2, books.reports.size)
+    }
 
     private fun triggers(): Int = database.sql.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'") {
         it.long(0)!!.toInt()

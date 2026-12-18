@@ -720,4 +720,26 @@
     <string name="bulk_completion_save_error">Bazı değişiklikler kaydedildi. Seçimin geri kalanını kaydetmek için tekrar deneyin.</string>
     <string name="bulk_completion_word_count_error">Bazı değişiklikler kaydedildi. Kelime sayıları güncellenemedi. Devam etmek için tekrar deneyin.</string>
     <string name="bulk_completion_changed_error">Bazı değişiklikler kaydedildi. Kalan öğeleri güncellemek için yeniden seçin.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">Bu kitap Book Locker\'ınızda. Bu cihazda okumak için indirin.</string>
+    <string name="book_locker_download">İndir</string>
+    <string name="book_locker_downloading">Book Locker\'dan indiriliyor…</string>
+    <string name="book_locker_uploading">Book Locker\'a yükleniyor…</string>
+    <string name="book_locker_saved">Book Locker\'ınıza kaydedildi</string>
+    <string name="book_locker_waiting">Book Locker\'a yüklenmeyi bekliyor</string>
+    <string name="book_locker_not_uploaded">Book Locker\'ınızda değil</string>
+    <string name="book_locker_kept_local">Yalnızca bu cihazda</string>
+    <string name="book_locker_upload">Book Locker\'a yükle</string>
+    <string name="book_locker_remove">Buluttan kaldır</string>
+    <string name="book_locker_remove_title">Book Locker\'dan kaldırılsın mı?</string>
+    <string name="book_locker_remove_text">Book Locker\'ınızdaki kopya silinir. Bu cihaz ve diğer cihazlarınız kopyalarını korur, kitap kütüphanenizde kalır.</string>
+    <string name="book_locker_retry">Tekrar dene</string>
+    <string name="book_locker_sign_in">Bu kitabı Book Locker\'ınızdan indirmek için oturum açın.</string>
+    <string name="book_locker_error_too_large">Book Locker için çok büyük (dosya başına 100 MB)</string>
+    <string name="book_locker_error_full">Book Locker\'ınız dolu</string>
+    <string name="book_locker_error_blocked">Bu dosya Book Locker\'da saklanamaz</string>
+    <string name="book_locker_error_unavailable">Book Locker şu anda kullanılamıyor</string>
+    <string name="book_locker_error_not_found">Bu kitap artık Book Locker\'ınızda değil</string>
+    <string name="book_locker_error_damaged">Dosya bu kitapla eşleşmedi</string>
+    <string name="book_locker_error_failed">Book Locker\'a ulaşılamadı</string>
 </resources>

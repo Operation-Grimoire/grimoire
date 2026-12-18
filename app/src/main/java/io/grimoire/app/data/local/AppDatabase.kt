@@ -49,8 +49,9 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
         ReadingHistoryEntity::class,
         BrowsingHistoryEntity::class,
     ],
-    // 37 adds the sync tables, which are not entities: see LibrarySyncSchema. 39 adds the hidden-categories lock to them.
-    version = 39,
+    // 37 adds the sync tables, which are not entities: see LibrarySyncSchema. 39 adds the hidden-categories lock to them,
+    // 40 the Book Locker files of imported books.
+    version = 40,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

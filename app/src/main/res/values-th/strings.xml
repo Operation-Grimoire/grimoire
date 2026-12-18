@@ -705,4 +705,26 @@
     <string name="bulk_completion_save_error">บันทึกการเปลี่ยนแปลงบางส่วนแล้ว ลองอีกครั้งเพื่อบันทึกรายการที่เลือกที่เหลือ</string>
     <string name="bulk_completion_word_count_error">บันทึกการเปลี่ยนแปลงบางส่วนแล้ว แต่ไม่สามารถอัปเดตจำนวนคำได้ ลองอีกครั้งเพื่อดำเนินการต่อ</string>
     <string name="bulk_completion_changed_error">บันทึกการเปลี่ยนแปลงบางส่วนแล้ว เลือกรายการที่เหลืออีกครั้งเพื่ออัปเดต</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">หนังสือเล่มนี้อยู่ใน Book Locker ของคุณ ดาวน์โหลดเพื่ออ่านบนอุปกรณ์นี้</string>
+    <string name="book_locker_download">ดาวน์โหลด</string>
+    <string name="book_locker_downloading">กำลังดาวน์โหลดจาก Book Locker…</string>
+    <string name="book_locker_uploading">กำลังอัปโหลดไปยัง Book Locker…</string>
+    <string name="book_locker_saved">บันทึกใน Book Locker แล้ว</string>
+    <string name="book_locker_waiting">รออัปโหลดไปยัง Book Locker</string>
+    <string name="book_locker_not_uploaded">ไม่อยู่ใน Book Locker</string>
+    <string name="book_locker_kept_local">เก็บไว้บนอุปกรณ์นี้เท่านั้น</string>
+    <string name="book_locker_upload">อัปโหลดไปยัง Book Locker</string>
+    <string name="book_locker_remove">นำออกจากคลาวด์</string>
+    <string name="book_locker_remove_title">นำออกจาก Book Locker หรือไม่</string>
+    <string name="book_locker_remove_text">สำเนาใน Book Locker จะถูกลบ อุปกรณ์นี้และอุปกรณ์อื่นของคุณยังเก็บสำเนาไว้ และหนังสือยังอยู่ในคลังของคุณ</string>
+    <string name="book_locker_retry">ลองอีกครั้ง</string>
+    <string name="book_locker_sign_in">ลงชื่อเข้าใช้เพื่อดาวน์โหลดหนังสือเล่มนี้จาก Book Locker</string>
+    <string name="book_locker_error_too_large">ใหญ่เกินไปสำหรับ Book Locker (100 MB ต่อไฟล์)</string>
+    <string name="book_locker_error_full">Book Locker ของคุณเต็มแล้ว</string>
+    <string name="book_locker_error_blocked">ไม่สามารถเก็บไฟล์นี้ใน Book Locker ได้</string>
+    <string name="book_locker_error_unavailable">Book Locker ไม่พร้อมใช้งานในขณะนี้</string>
+    <string name="book_locker_error_not_found">หนังสือเล่มนี้ไม่อยู่ใน Book Locker แล้ว</string>
+    <string name="book_locker_error_damaged">ไฟล์ไม่ตรงกับหนังสือเล่มนี้</string>
+    <string name="book_locker_error_failed">ติดต่อ Book Locker ไม่ได้</string>
 </resources>

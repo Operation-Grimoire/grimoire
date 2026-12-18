@@ -1,0 +1,292 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.BookFileBlockedException
+import io.grimoire.reading.sync.BookFileMismatchException
+import io.grimoire.reading.sync.BookFileRefusal
+import io.grimoire.reading.sync.BookLockerRemote
+import io.grimoire.reading.sync.BookLockerStatus
+import io.grimoire.reading.sync.BookLockerUnavailableException
+import io.grimoire.reading.sync.BookStorageExceededException
+import io.grimoire.reading.sync.BookTransferException
+import io.grimoire.reading.sync.BookUpload
+import io.grimoire.reading.sync.DeletedBookFile
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.NovelFile
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncReport
+import io.grimoire.reading.sync.SyncSession
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.InputStream
+import java.io.RandomAccessFile
+import java.util.Random
+
+/** [BookLockerSync] on the app's tables: what it uploads after a sync, and what a download makes of a book. */
+class BookLockerSyncTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val install = LibraryInstall(StandInRemote(), Random(1), Random(2))
+    private val locker = Locker()
+    private var session: SyncSession? = SyncSession("owner", "https://sync.test") { "token" }
+    private val imported = ArrayList<Pair<String, String?>>()
+    private var changes = 0
+    private val books by lazy { folder.newFolder("books") }
+
+    private val sync = BookLockerSync(
+        database = install.database,
+        lockerFor = { locker },
+        original = { url -> place(url)?.takeIf { it.isFile } },
+        place = ::place,
+        imported = { url, name -> imported += url to name; Result.success(Unit) },
+        session = { session },
+        changed = { changes++ },
+    )
+
+    private fun place(url: String): File? = LocalBooks.parse(url)?.let { File(books, "${it.sha256}.${it.format.wire}") }
+
+    private val bytes = "The whole of a book".toByteArray()
+    private val sha = LocalBooks.sha256(bytes.inputStream())
+    private val url = "epub:sha256:$sha"
+    private val novelId = SyncIds.novelId(-1, url)
+    private val file = NovelFile(sha, bytes.size.toLong(), "epub", "application/epub+zip", "Book 1.epub")
+    private var seq = 0L
+
+    private fun row(url: String = this.url, favorite: Boolean = true) =
+        install.save(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = url, title = "Book 1", favorite = favorite))
+
+    private fun record(file: NovelFile? = null, inLibrary: Boolean = true, url: String = this.url) = install.sync {
+        put(SyncRecord.Novel(SyncIds.novelId(-1, url), -1, url, inLibrary, 1, seq = ++seq, hlc = Hlc(1, 0, "dev"), file = file), 1)
+    }
+
+    private fun keep(content: ByteArray = bytes, url: String = this.url) = place(url)!!.writeBytes(content)
+
+    private fun upload(): List<SyncEdit> = runBlocking {
+        val queued = ArrayList<SyncEdit>()
+        sync.upload(session!!) { queued += it }
+        queued
+    }
+
+    private fun view() = runBlocking { sync.view(url)!! }
+
+    @Test fun aBookTheServiceHoldsWithoutItsFileIsUploadedAndItsFileQueued() {
+        row()
+        record()
+        keep()
+        assertEquals(listOf(SyncEdit.PutNovel(novelId, -1, url, file = file)), upload())
+        assertEquals(listOf(file), locker.uploads)
+        assertArrayEquals(bytes, locker.sent.single())
+        assertNull(view().transfer)
+        assertEquals(true, view().lockerEnabled)
+
+        // Queued already: not again.
+        install.sync { enqueue(SyncEdit.PutNovel(novelId, -1, url, file = file), Hlc(2, 0, "dev"), null) }
+        assertEquals(emptyList<SyncEdit>(), upload())
+        // Kept by the service: in the cloud, and not again.
+        install.sync { dequeue(queued(0, 10).map { it.position }) }
+        record(file)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertTrue(view().inCloud)
+        assertTrue(view().local)
+        assertEquals(1, locker.uploads.size)
+    }
+
+    @Test fun onlyBooksInTheLibraryThatTheServiceKnowsAndThatAreHereGoUp() {
+        // Not yet known to the service.
+        row()
+        keep()
+        assertEquals(emptyList<SyncEdit>(), upload())
+        // Known, but out of the library.
+        record(inLibrary = false)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        // In the library, and its file not here.
+        record()
+        place(url)!!.delete()
+        assertEquals(emptyList<SyncEdit>(), upload())
+        // A book from before keys is never asked about.
+        row(url = "epub:legacy")
+        assertEquals(emptyList<String>(), locker.calls)
+        assertNull(runBlocking { sync.view("epub:legacy") })
+    }
+
+    @Test fun nothingGoesWhileTheAccountsLockerIsOff() {
+        row(); record(); keep()
+        locker.status = BookLockerStatus(false)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertTrue(locker.uploads.isEmpty())
+        assertEquals(false, view().lockerEnabled)
+        assertNull(view().transfer)
+        // A failure to ask is no reason to fail anything either.
+        locker.statusFailure = BookTransferException(null, "No answer")
+        assertEquals(emptyList<SyncEdit>(), upload())
+    }
+
+    @Test fun aFileThatCannotGoUpSaysWhyAndWaitsForAPerson() {
+        row(); record(); keep()
+        locker.uploadFailure = BookStorageExceededException(99, 100, "Full")
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), view().transfer)
+        // The next sync leaves it.
+        locker.uploadFailure = null
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertTrue(locker.uploads.isEmpty())
+        // Asked again, it goes.
+        runBlocking { sync.uploadAgain(url) }
+        assertEquals(1, changes)
+        assertEquals(1, upload().size)
+
+        for ((failure, problem) in listOf(
+            BookFileBlockedException(novelId, "Taken down") to BookFileProblem.BLOCKED,
+            BookLockerUnavailableException("Off") to BookFileProblem.UNAVAILABLE,
+            BookTransferException(500, "Store") to BookFileProblem.FAILED,
+        )) {
+            runBlocking { sync.uploadAgain(url) }
+            locker.uploadFailure = failure
+            assertEquals(emptyList<SyncEdit>(), upload())
+            assertEquals(BookTransfer.Failed(problem, upload = true), view().transfer)
+        }
+    }
+
+    @Test fun aFileTooLargeOrNotTheBooksIsNeverSent() {
+        // 100 MB and one byte, as a sparse file.
+        val big = "f".repeat(64)
+        val bigUrl = "txt:sha256:$big"
+        row(url = bigUrl); record(url = bigUrl)
+        RandomAccessFile(place(bigUrl)!!, "rw").use { it.setLength(LocalBooks.MAX_FILE_SIZE + 1) }
+        // The original here changed since it was imported: its name is no longer its hash.
+        row(); record(); keep("Changed since".toByteArray())
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertTrue(locker.uploads.isEmpty())
+        assertEquals(BookTransfer.Failed(BookFileProblem.TOO_LARGE, upload = true), sync.transfers.value[bigUrl])
+        assertEquals(BookTransfer.Failed(BookFileProblem.DAMAGED, upload = true), view().transfer)
+    }
+
+    @Test fun aFileThatDoesNotFitTheLimitIsNotSent() {
+        row(); record(); keep()
+        locker.status = BookLockerStatus(true, 100, 100 + bytes.size.toLong() - 1)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertTrue(locker.uploads.isEmpty())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), view().transfer)
+    }
+
+    @Test fun aFileTheServiceRefusedSaysWhy() = runBlocking {
+        sync.synced(SyncReport(fileRefusals = listOf(BookFileRefusal(novelId, file, BookFileRefusal.Reason.STORAGE_EXCEEDED, "book_storage"))))
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
+        sync.synced(SyncReport(fileRefusals = listOf(BookFileRefusal(novelId, file, BookFileRefusal.Reason.INVALID_FILE, "invalid_file"))))
+        assertEquals(BookTransfer.Failed(BookFileProblem.DAMAGED, upload = true), sync.transfers.value[url])
+    }
+
+    @Test fun aFileThatLeftTheCloudIsNotUploadedAgainUntilAPersonAsks() {
+        row(); keep()
+        record(file)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        // Deleted from the cloud on another device or the portal: the copy here stays, and stays here.
+        record(null)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertTrue(view().keptLocal)
+        assertTrue(view().local)
+        assertFalse(view().inCloud)
+        assertTrue(locker.uploads.isEmpty())
+        runBlocking { sync.uploadAgain(url) }
+        assertFalse(view().keptLocal)
+        assertEquals(1, upload().size)
+    }
+
+    @Test fun removingFromTheCloudKeepsTheCopyHere() = runBlocking {
+        row(); keep(); record(file)
+        assertTrue(sync.removeFromCloud(url))
+        assertEquals(listOf("delete $novelId"), locker.calls.filter { it.startsWith("delete") })
+        assertEquals(1, changes)
+        // The next pull clears the file; the copy here is not touched, nor uploaded again.
+        record(null)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertArrayEquals(bytes, place(url)!!.readBytes())
+        assertTrue(view().keptLocal)
+        // Gone already is as good.
+        locker.deleteFailure = io.grimoire.reading.sync.BookNotFoundException(novelId, "None")
+        assertTrue(sync.removeFromCloud(url))
+        locker.deleteFailure = BookTransferException(null, "No answer")
+        assertFalse(sync.removeFromCloud(url))
+        assertEquals(BookTransfer.Failed(BookFileProblem.FAILED, upload = false), view().transfer)
+    }
+
+    @Test fun aDownloadMakesTheBookReadableOnlyFromTheRightBytes() = runBlocking {
+        row(); record(file)
+        assertTrue(view().cloudOnly)
+        locker.downloadFailure = BookFileMismatchException("Another hash")
+        assertFalse(sync.download(url))
+        assertEquals(BookTransfer.Failed(BookFileProblem.DAMAGED, upload = false), view().transfer)
+        assertTrue(imported.isEmpty())
+        assertFalse(place(url)!!.exists())
+
+        locker.downloadFailure = null
+        assertTrue(sync.download(url))
+        assertArrayEquals(bytes, place(url)!!.readBytes())
+        assertEquals(listOf(url to "Book 1.epub"), imported)
+        assertEquals(file, locker.expected)
+        assertNull(view().transfer)
+        assertFalse(view().cloudOnly)
+        assertTrue(view().local)
+
+        // Signed out: nothing moves.
+        session = null
+        assertFalse(sync.download(url))
+        assertFalse(view().syncing)
+    }
+
+    private inner class Locker : BookLockerRemote {
+        var status = BookLockerStatus(true, 0, 1_000_000)
+        var statusFailure: Exception? = null
+        var uploadFailure: Exception? = null
+        var downloadFailure: Exception? = null
+        var deleteFailure: Exception? = null
+        val calls = ArrayList<String>()
+        val uploads = ArrayList<NovelFile>()
+        val sent = ArrayList<ByteArray>()
+        var expected: NovelFile? = null
+
+        override suspend fun status(): BookLockerStatus {
+            calls += "status"
+            statusFailure?.let { throw it }
+            return status
+        }
+
+        override suspend fun prepareUpload(file: NovelFile): BookUpload = error("Not asked")
+
+        override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean {
+            calls += "upload ${file.sha256}"
+            uploadFailure?.let { throw it }
+            uploads += file
+            sent += open().use { it.readBytes() }
+            return true
+        }
+
+        override suspend fun prepareDownload(novelId: String) = error("Not asked")
+
+        override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile {
+            calls += "download $novelId"
+            this.expected = expected
+            downloadFailure?.let { throw it }
+            target.writeBytes(bytes)
+            return file
+        }
+
+        override suspend fun deleteFile(novelId: String): DeletedBookFile {
+            calls += "delete $novelId"
+            deleteFailure?.let { throw it }
+            return DeletedBookFile(SyncRecord.Novel(novelId, -1, url, true, 1, seq = 9, hlc = Hlc(1, 0, "server")), 0)
+        }
+    }
+}

@@ -2,6 +2,9 @@ package io.grimoire.app.data.book
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.grimoire.reading.sync.LocalBookFormat
+import io.grimoire.reading.sync.LocalBookKey
+import io.grimoire.reading.sync.LocalBooks
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -12,12 +15,20 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** A book file copied into the app, with the SHA-256 of its bytes, that no book owns yet. */
-class StagedFile internal constructor(internal val file: File, val sha256: String)
+class StagedFile internal constructor(
+    internal val file: File,
+    val sha256: String,
+    val format: LocalBookFormat = LocalBookFormat.EPUB,
+) {
+    /** The canonical URL of the book this file is: `<format>:sha256:<hex>`. */
+    val novelUrl: String get() = LocalBooks.novelUrl(format.wire, sha256)
+}
 
 /**
- * The original files of imported EPUBs, as `books/<sha256>.epub` in the app's own
- * storage. The book is keyed by the same hash, so its URL finds the file. Uploading a
- * book and parsing it again both need the bytes that were imported.
+ * The original files of imported books, as `books/<sha256>.epub` or `books/<sha256>.txt`
+ * in the app's own storage. The book is keyed by the same hash, so its URL finds the
+ * file. Uploading a book to the Book Locker, downloading it on another device and parsing
+ * it again all need the bytes that were imported, unchanged.
  */
 @Singleton
 class BookFileStore internal constructor(private val root: File) {
@@ -30,15 +41,15 @@ class BookFileStore internal constructor(private val root: File) {
     }
 
     /** Copies [input] and hashes what was copied. */
-    fun stage(input: InputStream): StagedFile {
-        val file = File(staging.apply { mkdirs() }, "${UUID.randomUUID()}.epub")
+    fun stage(input: InputStream, format: LocalBookFormat = LocalBookFormat.EPUB): StagedFile {
+        val file = File(staging.apply { mkdirs() }, "${UUID.randomUUID()}.${format.wire}")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             file.outputStream().use { output ->
                 DigestInputStream(input, digest).copyTo(output)
                 output.fd.sync()
             }
-            return StagedFile(file, digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) })
+            return StagedFile(file, digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }, format)
         } catch (failure: Throwable) {
             file.delete()
             throw failure
@@ -47,7 +58,7 @@ class BookFileStore internal constructor(private val root: File) {
 
     /** Keeps [staged] as the original of its book. True when it was not here before. */
     fun keep(staged: StagedFile): Boolean {
-        val kept = file(staged.sha256)
+        val kept = file(LocalBookKey(staged.format, staged.sha256))
         val new = !kept.isFile
         // The same bytes as the file already there. Taking its place repairs one that was damaged.
         if (!staged.file.renameTo(kept)) throw IOException("The book file could not be kept")
@@ -59,19 +70,20 @@ class BookFileStore internal constructor(private val root: File) {
     }
 
     /** The original of the book with this URL. Null for a book that has none here. */
-    fun original(novelUrl: String): File? =
-        KEYED.matchEntire(novelUrl)?.let { file(it.groupValues[1]) }?.takeIf { it.isFile }
+    fun original(novelUrl: String): File? = LocalBooks.parse(novelUrl)?.let(::file)?.takeIf { it.isFile }
+
+    /**
+     * Where the original of the book with this URL is kept, whether it is here or not: a
+     * download from the Book Locker goes there. Null for a URL that names no file.
+     */
+    fun place(novelUrl: String): File? = LocalBooks.parse(novelUrl)?.let(::file)?.also { root.mkdirs() }
 
     /** Bytes of every original kept here. */
     fun usage(): Long = root.listFiles { file -> file.isFile }.orEmpty().sumOf { it.length() }
 
-    internal fun delete(sha256: String) {
-        file(sha256).delete()
+    internal fun delete(staged: StagedFile) {
+        file(LocalBookKey(staged.format, staged.sha256)).delete()
     }
 
-    private fun file(sha256: String) = File(root, "$sha256.epub")
-
-    private companion object {
-        val KEYED = Regex("epub:sha256:([0-9a-f]{64})")
-    }
+    private fun file(key: LocalBookKey) = File(root, "${key.sha256}.${key.format.wire}")
 }

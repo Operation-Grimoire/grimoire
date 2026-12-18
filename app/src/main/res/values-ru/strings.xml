@@ -754,4 +754,26 @@
     <string name="bulk_completion_save_error">Часть изменений сохранена. Повторите попытку, чтобы сохранить остальные изменения.</string>
     <string name="bulk_completion_word_count_error">Часть изменений сохранена. Не удалось обновить количество слов. Повторите попытку, чтобы продолжить.</string>
     <string name="bulk_completion_changed_error">Часть изменений сохранена. Выберите оставшиеся элементы снова, чтобы обновить их.</string>
+    <!-- Book Locker: imported books' files in the cloud -->
+    <string name="book_locker_cloud_only">Эта книга есть в вашем Book Locker. Скачайте её, чтобы читать на этом устройстве.</string>
+    <string name="book_locker_download">Скачать</string>
+    <string name="book_locker_downloading">Загрузка из Book Locker…</string>
+    <string name="book_locker_uploading">Отправка в Book Locker…</string>
+    <string name="book_locker_saved">Сохранено в Book Locker</string>
+    <string name="book_locker_waiting">Ожидает отправки в Book Locker</string>
+    <string name="book_locker_not_uploaded">Нет в Book Locker</string>
+    <string name="book_locker_kept_local">Только на этом устройстве</string>
+    <string name="book_locker_upload">Отправить в Book Locker</string>
+    <string name="book_locker_remove">Удалить из облака</string>
+    <string name="book_locker_remove_title">Удалить из Book Locker?</string>
+    <string name="book_locker_remove_text">Копия в вашем Book Locker будет удалена. Это и другие ваши устройства сохранят свои копии, а книга останется в библиотеке.</string>
+    <string name="book_locker_retry">Повторить</string>
+    <string name="book_locker_sign_in">Войдите, чтобы скачать эту книгу из Book Locker.</string>
+    <string name="book_locker_error_too_large">Слишком большой файл для Book Locker (100 МБ на файл)</string>
+    <string name="book_locker_error_full">Ваш Book Locker заполнен</string>
+    <string name="book_locker_error_blocked">Этот файл нельзя хранить в Book Locker</string>
+    <string name="book_locker_error_unavailable">Book Locker сейчас недоступен</string>
+    <string name="book_locker_error_not_found">Этой книги больше нет в Book Locker</string>
+    <string name="book_locker_error_damaged">Файл не соответствует этой книге</string>
+    <string name="book_locker_error_failed">Не удалось связаться с Book Locker</string>
 </resources>
