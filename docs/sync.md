@@ -300,11 +300,11 @@ another size or format for a hash (the service refuses that as `invalid_file`).
 
 **Upload.** For each favorite local book whose record has no file:
 
-1. `GET /v1/account` says whether the locker is on, how many bytes it holds and its
-   limit. A file that does not fit is not tried.
+1. `GET /v1/account` says whether the locker is on.
 2. `POST /v1/books/upload` with the novel id, hash, size, format, media type and name.
-   The answer is `exists` (the account already has these bytes) or an upload address
-   with the headers it requires.
+   The answer is `exists` (the account already has these bytes, even if the locker is at
+   its limit), `402` if the file would exceed storage, or an upload address with the
+   headers it requires.
 3. The file is sent with exactly those headers in one `PUT`, without the account's
    token. The address must be HTTPS (plain HTTP only when the service itself is a
    local build).

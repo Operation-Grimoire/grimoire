@@ -20,6 +20,7 @@ import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -42,6 +43,7 @@ class BookLockerSyncTest {
     private val locker = Locker()
     private var session: SyncSession? = SyncSession("owner", "https://sync.test") { "token" }
     private val imported = ArrayList<Pair<String, String?>>()
+    private var importFailure: Throwable? = null
     private var changes = 0
     private val books by lazy { folder.newFolder("books") }
 
@@ -50,7 +52,14 @@ class BookLockerSyncTest {
         lockerFor = { locker },
         original = { url -> place(url)?.takeIf { it.isFile } },
         place = ::place,
-        imported = { url, name -> imported += url to name; Result.success(Unit) },
+        imported = { url, name ->
+            importFailure?.let { failure ->
+                if (failure is CancellationException) throw failure
+                return@BookLockerSync Result.failure<Unit>(failure)
+            }
+            imported += url to name
+            Result.success(Unit)
+        },
         session = { session },
         changed = { changes++ },
     )
@@ -285,6 +294,58 @@ class BookLockerSyncTest {
         assertNull(sync.transfers.value[url2])
     }
 
+    @Test fun aDownloadWhoseImportFailsRemovesThePlacedFileAndStaysCloudOnly() = runBlocking {
+        row(); record(file)
+        assertTrue(view().cloudOnly)
+        importFailure = IllegalStateException("parse failed")
+        assertFalse(sync.download(url))
+        assertFalse(place(url)!!.exists())
+        assertTrue(view().cloudOnly)
+        assertEquals(BookTransfer.Failed(BookFileProblem.FAILED, upload = false), view().transfer)
+
+        // Retrying once the import succeeds downloads and keeps the file.
+        importFailure = null
+        assertTrue(sync.download(url))
+        assertTrue(place(url)!!.isFile)
+        assertFalse(view().cloudOnly)
+        assertNull(view().transfer)
+    }
+
+    @Test fun aCancelledImportDuringDownloadRemovesThePlacedFileAndClearsTransfer() = runBlocking {
+        row(); record(file)
+        importFailure = CancellationException("cancelled")
+        var caught = false
+        try {
+            sync.download(url)
+        } catch (_: CancellationException) {
+            caught = true
+        }
+        assertTrue(caught)
+        assertFalse(place(url)!!.exists())
+        assertTrue(view().cloudOnly)
+        assertNull(view().transfer)
+    }
+
+    @Test fun aFileTheLockerHasAlreadyStillLinksEvenAtTheStorageLimit() {
+        twoBooks()
+        // At 100% quota already: book 1 already exists on the locker so it still links; book 2 exceeds quota.
+        locker.held += sha
+        locker.status = BookLockerStatus(true, bytes.size.toLong(), bytes.size.toLong())
+        assertEquals(listOf(url), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+        assertTrue(locker.uploads.isEmpty())
+        assertNull(sync.transfers.value[url])
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url2])
+    }
+
+    @Test fun aStorageFullFailureStopsTheRestUntried() {
+        twoBooks()
+        locker.status = BookLockerStatus(true, 100, 100)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
+        assertNull(sync.transfers.value[url2])
+        assertEquals(listOf("status", "upload $sha"), locker.calls)
+    }
+
     @Test fun aTitleWithASlashIsOneFileName() {
         assertEquals("Fate-Zero.epub", BookLockerSync.uploadName("Fate/Zero", url))
         assertEquals("A-B-C.txt", BookLockerSync.uploadName("A\\B/C", url2))
@@ -326,6 +387,11 @@ class BookLockerSyncTest {
             uploadFailure?.let { throw it }
             failFor[file.sha256]?.let { throw it }
             if (file.sha256 in held) return false
+            val limit = status.bookStorageLimitBytes
+            val used = (status.bookBytes ?: 0L) + uploads.sumOf { it.size }
+            if (limit != null && used + file.size > limit) {
+                throw BookStorageExceededException(used, limit, "Full")
+            }
             uploads += file
             sent += open().use { it.readBytes() }
             return true

@@ -206,7 +206,6 @@ class BookLockerSync(
         }
         // The account's locker is off: nothing goes, and nothing is wrong with the books.
         if (!status.enabled) return false
-        var held = status.bookBytes
         var queued = false
         for (book in waiting) {
             val file = original(book.novelUrl) ?: continue
@@ -216,23 +215,18 @@ class BookLockerSync(
                 set(book.novelUrl, BookTransfer.Failed(BookFileProblem.TOO_LARGE, upload = true))
                 continue
             }
-            if (held != null && status.bookStorageLimitBytes != null && held + size > status.bookStorageLimitBytes!!) {
-                set(book.novelUrl, BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true))
-                continue
-            }
             set(book.novelUrl, BookTransfer.Uploading)
-            var sent = false
             val outcome = transfer(upload = true) {
                 // The name is the hash: a file that changed here is not the book's any more, and is not sent.
                 if (LocalBooks.sha256(file) != novelFile.sha256) throw BookFileMismatchException("The original here changed")
-                sent = locker.upload(novelFile) { file.inputStream() }
+                // Ask the locker directly: if it already holds these bytes, prepareUpload returns exists even at quota;
+                // otherwise the service returns 402 before any file bytes are uploaded.
+                locker.upload(novelFile) { file.inputStream() }
             }
             when (outcome) {
                 null -> {
                     queue(SyncEdit.PutNovel(LocalBooks.parse(book.novelUrl)!!.novelId, LocalBooks.SOURCE_ID, book.novelUrl, file = novelFile))
                     queued = true
-                    // Bytes the locker had already are counted in its total.
-                    if (sent) held = held?.plus(size)
                     // Kept once the service answers the push that follows.
                     set(book.novelUrl, null)
                 }
@@ -298,10 +292,22 @@ class BookLockerSync(
             ) { row -> row.text(0)?.let { runCatching { NovelFile(it, row.long(1)!!, row.text(2)!!, row.text(3)!!, row.text(4)) }.getOrNull() } }
                 .firstOrNull()
         }
+        val hadFile = target.isFile
         var name: String? = expected?.fileName
-        val outcome = transfer(upload = false) {
-            name = lockerFor(running).download(key.novelId, target, expected?.takeIf { it.sha256 == key.sha256 }).fileName
-            imported(novelUrl, name).getOrThrow()
+        val outcome = try {
+            transfer(upload = false) {
+                name = lockerFor(running).download(key.novelId, target, expected?.takeIf { it.sha256 == key.sha256 }).fileName
+                imported(novelUrl, name).getOrThrow()
+            }
+        } catch (cancelled: CancellationException) {
+            // Do not leave a newly downloaded file behind when importing it was cancelled.
+            if (!hadFile && target.isFile) target.delete()
+            set(novelUrl, null)
+            throw cancelled
+        }
+        if (outcome != null && !hadFile && target.isFile) {
+            // Keep the book cloud-only if importing the downloaded file failed so the user can retry.
+            target.delete()
         }
         set(novelUrl, outcome)
         return outcome == null

@@ -170,6 +170,8 @@ class LibrarySyncSchemaTest {
         database.sql.execute(
             "INSERT INTO sync_changes (kind, localId, field, at, sourceId, url) VALUES ('novel', 2, 'left', 1, -1, '$a'), " +
                 "('novel', 2, 'membership', 1, NULL, NULL), " +
+                "('novel', 3, 'left', 1, -1, '$b'), " +
+                "('novel', 4, 'left', 1, -1, '/n/odd'), " +
                 "('novel', 1, 'entered', 1, NULL, NULL)",
         )
         // Simulate an already-syncing pre-40 database with capture triggers installed.
@@ -185,8 +187,12 @@ class LibrarySyncSchemaTest {
         )
         assertEquals(listOf("2|1|Mine"), database.sql.query("SELECT id, novelId, name FROM chapters") { "${it.long(0)}|${it.long(1)}|${it.text(2)}" })
         assertEquals(listOf("2|mine"), database.sql.query("SELECT chapterId, state FROM reading_states") { "${it.long(0)}|${it.text(1)}" })
-        // A stray's note (and anything the triggers emitted during healing) would tell the service the book left; the user's own stays.
-        assertEquals(listOf("1|entered"), database.sql.query("SELECT localId, field FROM sync_changes") { "${it.long(0)}|${it.text(1)}" })
+        // Stray notes for both duplicate and pulled-only canonical local books (plus anything triggers emitted) are dropped;
+        // the user's own note and unrelated non-canonical rows stay.
+        assertEquals(
+            listOf("1|entered", "4|left"),
+            database.sql.query("SELECT localId, field FROM sync_changes ORDER BY localId") { "${it.long(0)}|${it.text(1)}" },
+        )
         assertNull(database.roomAccepts())
     }
 
