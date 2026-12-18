@@ -5,6 +5,8 @@ import android.content.Intent
 import io.grimoire.ui.component.PlainTooltipIconButton
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +54,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +96,27 @@ fun BrowseScreen(
     val pinned by viewModel.pinnedPackages.collectAsState()
     val showNovelUpdates by viewModel.showNovelUpdates.collectAsState()
     val extensionUpdateCount by viewModel.extensionUpdateCount.collectAsState()
-    val context = LocalContext.current
+    val pendingSystemUninstalls by viewModel.pendingSystemUninstalls.collectAsState()
+
+    var activeSystemUninstall by rememberSaveable { mutableStateOf<String?>(null) }
+    val uninstallLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val finished = activeSystemUninstall
+        activeSystemUninstall = null
+        if (finished != null) viewModel.onSystemUninstallResult(finished)
+    }
+    LaunchedEffect(activeSystemUninstall, pendingSystemUninstalls) {
+        if (activeSystemUninstall == null && pendingSystemUninstalls.isNotEmpty()) {
+            val pkg = pendingSystemUninstalls.first()
+            activeSystemUninstall = pkg
+            @Suppress("DEPRECATION")
+            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE).apply {
+                data = Uri.parse("package:$pkg")
+            }
+            uninstallLauncher.launch(intent)
+        }
+    }
 
     var selected by remember { mutableStateOf(emptySet<String>()) }
     val selectionMode = selected.isNotEmpty()
@@ -224,6 +247,7 @@ fun BrowseScreen(
                             lang = item.lang,
                             packageName = item.packageName,
                             iconUrl = item.iconUrl,
+                            installedVersionCode = item.installedVersionCode,
                             pinned = true,
                             adult = item.isAdult,
                             selected = item.packageName in selected,
@@ -241,6 +265,7 @@ fun BrowseScreen(
                                 lang = item.lang,
                                 packageName = item.packageName,
                                 iconUrl = item.iconUrl,
+                                installedVersionCode = item.installedVersionCode,
                                 pinned = item.packageName in pinned,
                                 adult = item.isAdult,
                                 selected = item.packageName in selected,
@@ -303,6 +328,19 @@ fun BrowseScreen(
 
     if (showUninstallConfirm) {
         val count = selected.size
+        val selectedItems = installed.usable.filter { it.packageName in selected }
+        val anyShared = selectedItems.any { it.hasSharedCopy }
+        val anyPrivate = selectedItems.any { it.hasPrivateCopy }
+        val descriptionRes = when {
+            !anyShared -> if (count == 1) {
+                R.string.browse_uninstall_private_description_single
+            } else {
+                R.string.browse_uninstall_private_description_multiple
+            }
+            anyPrivate -> R.string.browse_uninstall_mixed_description
+            count == 1 -> R.string.browse_uninstall_description_single
+            else -> R.string.browse_uninstall_description_multiple
+        }
         AlertDialog(
             onDismissRequest = { showUninstallConfirm = false },
             title = {
@@ -314,28 +352,10 @@ fun BrowseScreen(
                     ),
                 )
             },
-            text = {
-                Text(
-                    stringResource(
-                        if (count == 1) {
-                            R.string.browse_uninstall_description_single
-                        } else {
-                            R.string.browse_uninstall_description_multiple
-                        },
-                    ),
-                )
-            },
+            text = { Text(stringResource(descriptionRes)) },
             confirmButton = {
                 TextButton(onClick = {
-                    selected.forEach { pkg ->
-                        @Suppress("DEPRECATION")
-                        context.startActivity(
-                            Intent(Intent.ACTION_UNINSTALL_PACKAGE).apply {
-                                data = Uri.parse("package:$pkg")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                        )
-                    }
+                    viewModel.uninstall(selected)
                     showUninstallConfirm = false
                     clearSelection()
                 }) { Text(stringResource(R.string.browse_uninstall)) }

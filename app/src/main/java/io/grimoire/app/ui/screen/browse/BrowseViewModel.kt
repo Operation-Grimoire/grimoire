@@ -14,6 +14,7 @@ import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.preferences.BrowsePreferences
 import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.extension.UninstallPlan
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.util.AppLocale
@@ -115,8 +116,48 @@ class BrowseViewModel @Inject constructor(
     private val _languageFilter = MutableStateFlow<String?>(null)
     val languageFilter: StateFlow<String?> = _languageFilter.asStateFlow()
 
+    /** FIFO queue of package names awaiting sequential Android system uninstall dialogs. */
+    private val _pendingSystemUninstalls = MutableStateFlow<List<String>>(emptyList())
+    val pendingSystemUninstalls: StateFlow<List<String>> = _pendingSystemUninstalls.asStateFlow()
+
     fun setNameFilter(query: String) { _nameFilter.value = query }
     fun setLanguageFilter(lang: String?) { _languageFilter.value = lang }
+
+    /** Uninstalls [packages] via [ExtensionManager.uninstall]; private copies remove immediately, shared copies queue sequentially. */
+    fun uninstall(packages: Set<String>) {
+        if (packages.isEmpty()) return
+        viewModelScope.launch {
+            val systemQueue = mutableListOf<String>()
+            var changed = false
+            for (pkg in packages) {
+                when (val plan = extensionManager.uninstall(pkg)) {
+                    UninstallPlan.RemovedPrivately -> changed = true
+                    is UninstallPlan.LaunchSystemUninstall -> {
+                        if (plan.removedPrivateCopyFirst) changed = true
+                        systemQueue.add(plan.packageName)
+                    }
+                    UninstallPlan.NotFound -> {}
+                }
+            }
+            if (changed) repository.remerge()
+            if (systemQueue.isNotEmpty()) {
+                _pendingSystemUninstalls.update { current ->
+                    val existing = current.toSet()
+                    current + systemQueue.filter { it !in existing }
+                }
+            }
+        }
+    }
+
+    fun onSystemUninstallResult(pkg: String) {
+        _pendingSystemUninstalls.update { list ->
+            if (list.firstOrNull() == pkg) list.drop(1) else list.filterNot { it == pkg }
+        }
+        viewModelScope.launch {
+            extensionManager.refresh()
+            repository.remerge()
+        }
+    }
 
     /** Pin or unpin a batch of sources at once (used by the selection action bar). */
     fun setPinned(packages: Set<String>, pinned: Boolean) {

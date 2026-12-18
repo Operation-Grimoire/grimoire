@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +83,8 @@ import io.grimoire.api.source.feature.MultiHostSource
 import io.grimoire.api.source.feature.MultiLanguageSource
 import io.grimoire.api.source.feature.WebViewLoginSource
 import io.grimoire.app.data.local.entity.RepoEntity
+import io.grimoire.app.extension.ExtensionLoadFailure
+import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.ui.PendingAddRepo
 import io.grimoire.app.ui.component.AppSearchField
@@ -126,11 +129,45 @@ fun ExtensionsScreen(
     val section by viewModel.section.collectAsState()
 
     val context = LocalContext.current
-    val pendingInstall by viewModel.pendingInstall.collectAsState()
+    val pendingSystemInstall by viewModel.pendingSystemInstall.collectAsState()
+    val pendingTofu by viewModel.pendingTofu.collectAsState()
+    val pendingSystemUninstalls by viewModel.pendingSystemUninstalls.collectAsState()
+    val cancelledSharedRemovals by viewModel.cancelledSharedRemovals.collectAsState()
 
     val installLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
+        ActivityResultContracts.StartActivityForResult(),
     ) { viewModel.onInstallResult() }
+    LaunchedEffect(pendingSystemInstall) {
+        val file = pendingSystemInstall ?: return@LaunchedEffect
+        if (viewModel.claimPendingSystemInstall(file)) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            installLauncher.launch(intent)
+        }
+    }
+
+    var activeSystemUninstall by rememberSaveable { mutableStateOf<String?>(null) }
+    val uninstallLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val finished = activeSystemUninstall
+        activeSystemUninstall = null
+        if (finished != null) viewModel.onSystemUninstallResult(finished)
+    }
+    LaunchedEffect(activeSystemUninstall, pendingSystemUninstalls) {
+        if (activeSystemUninstall == null && pendingSystemUninstalls.isNotEmpty()) {
+            val pkg = pendingSystemUninstalls.first()
+            activeSystemUninstall = pkg
+            @Suppress("DEPRECATION")
+            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE).apply {
+                data = android.net.Uri.parse("package:$pkg")
+            }
+            uninstallLauncher.launch(intent)
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -144,18 +181,6 @@ fun ExtensionsScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(pendingInstall) {
-        pendingInstall?.let { file ->
-            viewModel.consumePendingInstall()
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            installLauncher.launch(intent)
-        }
     }
 
     var showRepos by remember { mutableStateOf(false) }
@@ -288,15 +313,29 @@ fun ExtensionsScreen(
                         }
                     }
 
+                    if (ui.shadowedSharedPackages.isNotEmpty()) {
+                        item(key = "__shadowed_shared__") {
+                            ShadowedSharedCopiesBanner(
+                                count = ui.shadowedSharedPackages.size,
+                                onRemoveOldCopies = {
+                                    viewModel.removeSystemAppCopies(ui.shadowedSharedPackages)
+                                },
+                            )
+                        }
+                    }
+
                     val extensionRow: @Composable (ExtensionItem) -> Unit = { item ->
                         ExtensionRow(
                             item = item,
                             state = installStates[item.packageName],
+                            wasCancelledSharedRemoval = item.packageName in cancelledSharedRemovals,
                             onInstall = viewModel::install,
                             onUpdate = viewModel::update,
+                            onFallbackSystemInstall = viewModel::installWithSystemInstaller,
                             onDismissError = viewModel::dismissInstallError,
                             onSettings = onOpenSourceSettings,
                             onRemove = { pendingRemove = it },
+                            onRemoveShadowedApp = { viewModel.removeSystemAppCopies(listOf(item.packageName)) },
                         )
                         HorizontalDivider()
                     }
@@ -568,33 +607,54 @@ fun ExtensionsScreen(
         )
     }
 
+    pendingTofu?.let { request ->
+        TofuTrustDialog(
+            request = request,
+            onApprove = viewModel::approveTofu,
+            onDecline = viewModel::declineTofu,
+        )
+    }
+
     pendingRemove?.let { item ->
-        AlertDialog(
-            onDismissRequest = { pendingRemove = null },
-            title = { Text(stringResource(R.string.extensions_remove_title)) },
-            text = { Text(stringResource(R.string.extensions_remove_description, item.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    @Suppress("DEPRECATION")
-                    context.startActivity(
-                        Intent(Intent.ACTION_UNINSTALL_PACKAGE).apply {
-                            data = android.net.Uri.parse("package:${item.packageName}")
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                    )
-                    pendingRemove = null
-                }) { Text(stringResource(R.string.action_remove)) }
+        RemoveExtensionDialog(
+            item = item,
+            onRemoveAll = {
+                viewModel.removeExtension(item.packageName)
+                pendingRemove = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingRemove = null }) { Text(stringResource(R.string.action_cancel)) }
+            onRemovePrivateOnly = {
+                viewModel.removePrivateCopyOnly(item.packageName)
+                pendingRemove = null
             },
+            onRemoveSystemAppOnly = {
+                viewModel.removeSystemAppCopies(listOf(item.packageName))
+                pendingRemove = null
+            },
+            onDismiss = { pendingRemove = null },
         )
     }
 }
 
 @Composable
-private fun InstallProgressRow(state: InstallState?) {
+private fun InstallProgressRow(
+    state: InstallState?,
+    onFallbackSystemInstall: (() -> Unit)? = null,
+) {
     when (state) {
+        is InstallState.Queued -> {
+            Column {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                )
+                Text(
+                    text = stringResource(R.string.extension_install_state_queued),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         is InstallState.Downloading -> {
             val total = state.totalBytes
             Column {
@@ -619,12 +679,52 @@ private fun InstallProgressRow(state: InstallState?) {
                 )
             }
         }
+        is InstallState.Verifying -> {
+            Column {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                )
+                Text(
+                    text = stringResource(R.string.extension_install_state_verifying),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        is InstallState.Installing -> {
+            Column {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                )
+                Text(
+                    text = stringResource(R.string.extension_install_state_installing),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         is InstallState.Error -> {
-            Text(
-                state.message,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error,
-            )
+            Column {
+                Text(
+                    state.message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                if (state.canFallbackToSystem && onFallbackSystemInstall != null) {
+                    Text(
+                        text = stringResource(R.string.extensions_install_with_system_fallback),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .clickable(onClick = onFallbackSystemInstall),
+                    )
+                }
+            }
         }
         null -> {}
     }
@@ -659,15 +759,22 @@ private fun ExtensionSectionHeader(text: String) {
 private fun ExtensionRow(
     item: ExtensionItem,
     state: InstallState?,
+    wasCancelledSharedRemoval: Boolean,
     onInstall: (ExtensionItem.Available) -> Unit,
     onUpdate: (ExtensionItem.Installed) -> Unit,
+    onFallbackSystemInstall: (ExtensionItem) -> Unit,
     onDismissError: (String) -> Unit,
     onSettings: (String) -> Unit,
     onRemove: (ExtensionItem) -> Unit,
+    onRemoveShadowedApp: () -> Unit,
 ) {
     val isInstalled = item is ExtensionItem.Installed || item is ExtensionItem.InstalledOnly
     val hasUpdate = item is ExtensionItem.Installed && item.hasUpdate
     val hasSettings = item.hasSettings()
+    val isBusy = state is InstallState.Queued ||
+        state is InstallState.Downloading ||
+        state is InstallState.Verifying ||
+        state is InstallState.Installing
     // availableLanguages() is suspend (a source may scrape its language menu).
     val languages by produceState<List<String>?>(null, item) { value = item.multiLanguageOptions() }
     SourceListItem(
@@ -675,6 +782,7 @@ private fun ExtensionRow(
         lang = item.lang,
         packageName = item.packageName,
         iconUrl = item.iconUrl,
+        installedVersionCode = item.installedVersionCode,
         adult = item.isAdult,
         onClick = {
             if (isInstalled) { if (hasSettings) onSettings(item.packageName) }
@@ -684,12 +792,57 @@ private fun ExtensionRow(
             Column {
                 Text("${languageLabel(item.lang)} · v${item.versionName}")
                 if (!item.isCompatible) {
-                    val requiredApi = item.requiredApiVersion
+                    val failureText = when (item.loadFailure) {
+                        ExtensionLoadFailure.UNTRUSTED ->
+                            stringResource(R.string.extension_load_failure_untrusted)
+                        ExtensionLoadFailure.INVALID_FILE ->
+                            stringResource(R.string.extension_load_failure_invalid_file)
+                        ExtensionLoadFailure.CONFLICT ->
+                            stringResource(R.string.extension_load_failure_conflict)
+                        null -> {
+                            val requiredApi = item.requiredApiVersion
+                            if (requiredApi == null) stringResource(R.string.error_source_not_available)
+                            else stringResource(R.string.extension_api_required, requiredApi, io.grimoire.app.BuildConfig.EXTENSIONS_API_VERSION)
+                        }
+                    }
                     Text(
-                        if (requiredApi == null) stringResource(R.string.error_source_not_available)
-                        else stringResource(R.string.extension_api_required, requiredApi, io.grimoire.app.BuildConfig.EXTENSIONS_API_VERSION),
+                        failureText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                item.privateCopyFailure?.let { failure ->
+                    val privateFailureText = when (failure) {
+                        ExtensionLoadFailure.CONFLICT ->
+                            stringResource(R.string.extension_load_failure_conflict)
+                        ExtensionLoadFailure.UNTRUSTED ->
+                            stringResource(R.string.extension_load_failure_untrusted)
+                        ExtensionLoadFailure.INVALID_FILE ->
+                            stringResource(R.string.extension_load_failure_invalid_file)
+                    }
+                    Text(
+                        privateFailureText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (item.hasShadowedSharedCopy) {
+                    Text(
+                        stringResource(R.string.extensions_shadowed_app_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .clickable(onClick = onRemoveShadowedApp),
+                    )
+                } else if (wasCancelledSharedRemoval) {
+                    Text(
+                        stringResource(R.string.extensions_old_version_still_installed_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .clickable(onClick = onRemoveShadowedApp),
                     )
                 }
                 val langs = languages
@@ -710,7 +863,12 @@ private fun ExtensionRow(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                InstallProgressRow(state)
+                InstallProgressRow(
+                    state = state,
+                    onFallbackSystemInstall = if (item !is ExtensionItem.InstalledOnly) {
+                        { onFallbackSystemInstall(item) }
+                    } else null,
+                )
             }
         },
         trailing = {
@@ -722,6 +880,10 @@ private fun ExtensionRow(
                     when {
                         state is InstallState.Downloading -> Text(
                             "${downloadPercent(state)}%",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        isBusy -> Text(
+                            "…",
                             style = MaterialTheme.typography.labelMedium,
                         )
                         state is InstallState.Error -> OutlinedButton(onClick = {
@@ -741,15 +903,19 @@ private fun ExtensionRow(
                         Icon(AppIcons.Delete, contentDescription = stringResource(R.string.action_remove))
                     }
                 } else {
-                    when (state) {
-                        is InstallState.Downloading -> Text(
+                    when {
+                        state is InstallState.Downloading -> Text(
                             "${downloadPercent(state)}%",
                             style = MaterialTheme.typography.labelMedium,
                         )
-                        is InstallState.Error -> OutlinedButton(onClick = {
+                        isBusy -> Text(
+                            "…",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        state is InstallState.Error -> OutlinedButton(onClick = {
                             (item as? ExtensionItem.Available)?.let(onInstall)
                         }) { Text(stringResource(R.string.action_retry)) }
-                        null -> PlainTooltipIconButton(onClick = {
+                        state == null -> PlainTooltipIconButton(onClick = {
                             (item as? ExtensionItem.Available)?.let(onInstall)
                         }, tooltip = stringResource(R.string.action_install)) {
                             Icon(AppIcons.Download, contentDescription = stringResource(R.string.action_install))

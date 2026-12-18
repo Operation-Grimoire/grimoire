@@ -35,6 +35,10 @@ class ExtensionRepository @Inject constructor(
     private val _items = MutableStateFlow<List<ExtensionItem>>(emptyList())
     val items: StateFlow<List<ExtensionItem>> = _items.asStateFlow()
 
+    // Tracks which repository supplied each RemoteExtension in the latest merge.
+    @Volatile
+    private var lastRemoteByPkg: Map<String, Pair<RemoteExtension, RepoEntity>> = emptyMap()
+
     private val _isFetching = MutableStateFlow(false)
     val isFetching: StateFlow<Boolean> = _isFetching.asStateFlow()
 
@@ -64,6 +68,45 @@ class ExtensionRepository @Inject constructor(
         .map { list -> list.count { it is ExtensionItem.Installed && it.hasUpdate } }
         .stateIn(scope, SharingStarted.Eagerly, 0)
 
+    /** Returns the [RepoEntity] that supplied [pkg] in the most recent index load, if known. */
+    fun repoFor(pkg: String): RepoEntity? = lastRemoteByPkg[pkg]?.second
+
+    /**
+     * Resolves the [RepoEntity] owning [pkg], falling back to scanning cached
+     * indexes from enabled repos if [refresh] hasn't populated [lastRemoteByPkg] yet.
+     */
+    suspend fun resolveRepoFor(pkg: String): RepoEntity? {
+        lastRemoteByPkg[pkg]?.second?.let { return it }
+        var resolved: RepoEntity? = null
+        for (repo in repoDao.getEnabled()) {
+            val entries = fetcher.loadCached(repo.indexUrl) ?: continue
+            if (entries.any { it.pkg == pkg }) {
+                resolved = repo
+            }
+        }
+        return resolved
+    }
+
+    /**
+     * Lightweight local re-merge against the cached index with no network I/O.
+     * Used after private installs or removals so the UI flips immediately.
+     */
+    suspend fun remerge() {
+        val installed = extensionManager.installedExtensions.value
+            .associateBy { it.info.packageName }
+        val remote = if (lastRemoteByPkg.isNotEmpty()) {
+            lastRemoteByPkg.mapValues { it.value.first }
+        } else {
+            val cached = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
+            for (repo in repoDao.getEnabled()) {
+                fetcher.loadCached(repo.indexUrl)?.forEach { cached[it.pkg] = it to repo }
+            }
+            if (cached.isNotEmpty()) lastRemoteByPkg = cached
+            cached.mapValues { it.value.first }
+        }
+        _items.value = merge(installed, remote)
+    }
+
     suspend fun refresh() {
         _isFetching.value = true
         _fetchError.value = null
@@ -74,20 +117,23 @@ class ExtensionRepository @Inject constructor(
             val enabledRepos = repoDao.getEnabled()
 
             // Fast path: emit cached index immediately so UI isn't blank.
-            val cached = mutableMapOf<String, RemoteExtension>()
+            val cached = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
             for (repo in enabledRepos) {
-                fetcher.loadCached(repo.indexUrl)?.forEach { cached[it.pkg] = it }
+                fetcher.loadCached(repo.indexUrl)?.forEach { cached[it.pkg] = it to repo }
             }
-            if (cached.isNotEmpty()) _items.value = merge(installed, cached)
+            if (cached.isNotEmpty()) {
+                lastRemoteByPkg = cached
+                _items.value = merge(installed, cached.mapValues { it.value.first })
+            }
 
             // Slow path: fetch fresh index, then re-emit.
-            val fresh = mutableMapOf<String, RemoteExtension>()
+            val fresh = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
             val errors = mutableListOf<String>()
             val authRequired = mutableListOf<RepoEntity>()
             var rateLimited = false
             for (repo in enabledRepos) {
                 fetcher.fetch(repo.indexUrl)
-                    .onSuccess { list -> list.forEach { fresh[it.pkg] = it } }
+                    .onSuccess { list -> list.forEach { fresh[it.pkg] = it to repo } }
                     .onFailure { e ->
                         if (e is IndexAuthRequiredException) authRequired.add(repo)
                         if (e is GitHubRateLimitException) rateLimited = true
@@ -98,7 +144,7 @@ class ExtensionRepository @Inject constructor(
                         // successful repo's fresh data still wins (assignment
                         // above overrides putIfAbsent here).
                         fetcher.loadCached(repo.indexUrl)?.forEach {
-                            fresh.putIfAbsent(it.pkg, it)
+                            fresh.putIfAbsent(it.pkg, it to repo)
                         }
                     }
             }
@@ -106,7 +152,8 @@ class ExtensionRepository @Inject constructor(
             _fetchError.value = errors.takeIf { it.isNotEmpty() }?.joinToString("\n")
             _authRequiredRepos.value = authRequired
             _rateLimited.value = rateLimited
-            _items.value = merge(installed, fresh)
+            lastRemoteByPkg = fresh
+            _items.value = merge(installed, fresh.mapValues { it.value.first })
         } finally {
             _isFetching.value = false
         }
@@ -169,13 +216,19 @@ class ExtensionRepository @Inject constructor(
         extensionManager.refresh()
         val installed = extensionManager.extensions.value.associateBy { it.info.packageName }
 
-        val remotes = mutableMapOf<String, RemoteExtension>()
+        val remotes = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
         for (repo in repoDao.getEnabled()) {
             val list = fetcher.loadCached(repo.indexUrl) ?: fetcher.fetch(repo.indexUrl).getOrNull()
-            list?.forEach { remotes[it.pkg] = it }
+            list?.forEach { remotes[it.pkg] = it to repo }
+        }
+        if (remotes.isNotEmpty()) {
+            val updated = lastRemoteByPkg.toMutableMap()
+            updated.putAll(remotes)
+            lastRemoteByPkg = updated
         }
 
         return remotes.values
+            .map { it.first }
             .filter { rem -> rem.novelUpdatesGroups.any { normalizeGroupKey(it) in wanted } }
             .map { rem ->
                 installed[rem.pkg]?.let { ExtensionItem.Installed(it, rem) }
@@ -204,8 +257,8 @@ class ExtensionRepository @Inject constructor(
         // The official first-party extension catalogue, shipped enabled by
         // default. The index is the `index.json` asset on the repo's rolling
         // `latest` release.
-        private const val DEFAULT_REPO_NAME = "Grimoire Extensions"
-        private const val DEFAULT_REPO_INDEX_URL =
+        const val DEFAULT_REPO_NAME = "Grimoire Extensions"
+        const val DEFAULT_REPO_INDEX_URL =
             "https://github.com/Operation-Grimoire/grimoire-extensions/" +
                 "releases/download/latest/index.json"
     }

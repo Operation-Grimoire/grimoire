@@ -42,6 +42,7 @@ internal fun SourceListItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconUrl: String? = null,
+    installedVersionCode: Long? = null,
     pinned: Boolean = false,
     adult: Boolean = false,
     selected: Boolean = false,
@@ -91,7 +92,14 @@ internal fun SourceListItem(
             }
         },
         supportingContent = supporting ?: { Text(languageLabel(lang)) },
-        leadingContent = { ExtensionIcon(packageName, lang, iconUrl) },
+        leadingContent = {
+            ExtensionIcon(
+                packageName = packageName,
+                lang = lang,
+                iconUrl = iconUrl,
+                installedVersionCode = installedVersionCode,
+            )
+        },
         trailingContent = trailing,
         modifier = modifier
             .fillMaxWidth()

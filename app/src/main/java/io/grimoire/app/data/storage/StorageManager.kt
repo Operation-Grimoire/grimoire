@@ -9,6 +9,7 @@ import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.TransientNovelPruner
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.extension.privateext.PrivateExtensionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -30,13 +31,14 @@ data class StorageBreakdown(
     val databaseBytes: Long,
     val installerCount: Int,
     val installerBytes: Long,
+    val privateExtensionsBytes: Long = 0L,
     val deviceFreeBytes: Long,
     val deviceTotalBytes: Long,
 ) {
     /** Total on-disk bytes Grimoire accounts for here (the sum of the byte buckets). */
     val appTotalBytes: Long
         get() = downloadedTextBytes + downloadedImageBytes + bookFileBytes + coverCacheBytes +
-            databaseBytes + installerBytes
+            databaseBytes + installerBytes + privateExtensionsBytes
 }
 
 /**
@@ -52,6 +54,7 @@ class StorageManager @Inject constructor(
     private val chapterImageStore: ChapterImageStore,
     private val bookFileStore: BookFileStore,
     private val transientNovelPruner: TransientNovelPruner,
+    private val privateExtensionStore: PrivateExtensionStore,
 ) {
 
     suspend fun measure(): StorageBreakdown = withContext(Dispatchers.IO) {
@@ -72,6 +75,7 @@ class StorageManager @Inject constructor(
             databaseBytes = databaseBytes(),
             installerCount = installers.size,
             installerBytes = installers.sumOf { it.length() },
+            privateExtensionsBytes = privateExtensionStore.usageBytes(),
             deviceFreeBytes = device.availableBytes,
             deviceTotalBytes = device.totalBytes,
         )
