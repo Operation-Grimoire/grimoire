@@ -29,16 +29,23 @@ import io.grimoire.app.data.libraryupdate.ISSUE_CHAPTER_LIST_CHANGED
 import io.grimoire.app.data.libraryupdate.ISSUE_NO_CHAPTERS
 import io.grimoire.app.data.libraryupdate.reconcileFetchedChapters
 import io.grimoire.app.data.local.dao.ChapterDao
+import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.reading.BulkReadingCompletion
+import io.grimoire.app.data.reading.ResolvedResume
+import io.grimoire.app.data.reading.resolveResume
+import io.grimoire.app.data.reading.selectContinueChapter
+import io.grimoire.app.data.reading.shouldShowContinueLabel
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import io.grimoire.reading.storage.LibraryRepository
 import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import io.grimoire.app.data.local.entity.UpdateIssueEntity
 import io.grimoire.app.data.local.entity.UpdateIssueSeverity
 import io.grimoire.app.data.download.ChapterDownloadStatus
@@ -78,6 +85,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
@@ -97,6 +105,7 @@ class NovelDetailViewModel @Inject constructor(
     private val novelDao: NovelDao,
     private val libraryRepository: LibraryRepository,
     private val chapterDao: ChapterDao,
+    private val readingHistoryDao: ReadingHistoryDao,
     novelCompletion: NovelReadingCompletionFacade,
     private val browsingHistoryDao: io.grimoire.app.data.local.dao.BrowsingHistoryDao,
     private val incognitoManager: io.grimoire.app.data.preferences.IncognitoManager,
@@ -272,6 +281,49 @@ class NovelDetailViewModel @Inject constructor(
         .flatMapLatest { id -> if (id > 0L) chapterDao.getChapters(id) else flowOf(emptyList()) }
         .debounce(50)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val latestReadingHistory: StateFlow<ReadingHistoryEntity?> = _liveNovelId
+        .flatMapLatest { id -> if (id > 0L) readingHistoryDao.latestForNovel(id) else flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val syncedResume: StateFlow<SyncRecord.Resume?> = combine(
+        syncRunner.synced.onStart { emit(Unit) },
+        latestReadingHistory,
+    ) { _, _ -> Unit }
+        .map { syncRunner.resumeFor(canonicalSourceId, novelUrl) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val resolvedResume: StateFlow<ResolvedResume?> = combine(
+        chapters,
+        latestReadingHistory,
+        syncedResume,
+    ) { list, history, resume ->
+        resolveResume(
+            sourceId = canonicalSourceId,
+            novelUrl = novelUrl,
+            chapters = list,
+            latestHistoryChapterUrl = history?.chapterUrl,
+            latestHistoryOpenedAt = history?.openedAt,
+            syncedResume = resume,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Chapter opened by the Continue FAB, honoring synced/local resume state. */
+    val continueChapter: StateFlow<ChapterEntity?> = combine(
+        chapters,
+        resolvedResume,
+    ) { list, resume ->
+        selectContinueChapter(list, resume)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** True when the primary FAB should show "Continue" instead of "Start". */
+    val showContinueLabel: StateFlow<Boolean> = combine(
+        chapters,
+        resolvedResume,
+    ) { list, resume ->
+        shouldShowContinueLabel(list, resume)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     /** True once the chapter list contains at least one account-locked chapter. */
     val hasLockedChapters: StateFlow<Boolean> = chapters

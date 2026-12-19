@@ -415,6 +415,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">Розблоковано</string>
     <string name="novel_chapter_number">Розділ %1$s</string>
+    <string name="novel_untitled_chapter">Розділ без назви</string>
     <string name="novel_new_chapters_title">Нові розділи</string>
     <string name="novel_new_chapters_description">Виберіть, що робити, коли синхронізація знаходить нові розділи цієї новели.</string>
     <string name="novel_notify_new">Сповіщати про нові розділи</string>

@@ -504,9 +504,9 @@ table the app had.
 | `sync_changes` | Notes of what the app changed: which row, which field, and when. |
 | `sync_category_rows` | The sync id of each category row. A category's row id differs between devices. |
 
-`LibraryMirror` is the `SyncMirror`. The app reads and writes `novels`, `categories`
-and `chapters` as before, and the mirror keeps them and the records in step. It also
-reads `reading_history`, and never writes it.
+`LibraryMirror` is the `SyncMirror`. The app reads and writes `novels`, `categories`,
+`chapters` and `reading_history` as before, and the mirror keeps them and the records in
+step.
 
 **What is synced.** Whether a novel is in the library, its category, the user's
 rating, and the title and author the user gave it. Each category: name, order,
@@ -518,10 +518,30 @@ which files were in the cloud and which the user removed from it. The default ca
 in sync. The hidden-categories PIN's hash, as the account's lock (see
 [The hidden-categories lock](#the-hidden-categories-lock)).
 
-**Progress, labels and resumes go one way for now.** This device sends its own. What
-another device sent is kept in the records, and no row of the app takes it: the reader
-opens a novel where this device left it. No anchor is sent, so a resume names the
-chapter and not the place in it.
+**Progress and resumes sync two-way; labels go one way.** Incoming chapter progress
+(`ChapterState.progress.fraction`, clamped to `0.0..1.0` and normalized to Float precision)
+is written to `chapters.readProgress` on pull and when late-fetched chapters arrive
+(`chapter_added`), resetting stale local viewport offsets (`readAnchorItemIndex`,
+`readAnchorItemOffset`) and deleting stale `reading_checkpoints` rows so opening the
+chapter jumps straight to the synced percentage (without replacing fine-grained local
+checkpoints when the fraction is unchanged, and without touching `read`/`firstReadAt`
+when unchanged so guarded `reading_states` bindings stay intact). Chapters with a queued
+local progress edit, chapters actively open in the reader (`ActiveReaderTracker`), and
+chapters whose progress was saved in the current incognito session are never overwritten;
+if remote progress is deferred while a chapter is active, it is reconciled once the reader
+flushes and closes without writing newer local progress. Incoming `Resume` records update
+`reading_history` (when the source package is known) and `novels.lastReadAt` when the
+resume's HLC timestamp is at least as new as the novel's latest local reading-history
+entry (and never while incognito is on or while a local `PutResume` edit is queued),
+recording provenance in `sync_mirrored_resumes` so removing a `Resume` reverts mirrored
+projections without deleting genuine local history. Already-signed-in installs upgrading
+to two-way apply run a one-shot local reconcile of previously stored `sync_chapter_states`
+progress and `sync_resumes` without overwriting pending edits. "Continue" (Novel Detail
+FAB and Library tab re-tap) reads both `reading_history` and `sync_resumes` so picking up
+a novel last read on another device opens the synced resume chapter at its synced
+percentage. Chapter labels (`chapterTitle`, `chapterNumber`) remain one-way: local
+chapters keep the names and numbers their source gave them. No anchor is sent, so a resume
+names the chapter and not a paragraph anchor inside it.
 
 - A label goes with every chapter edit. By itself it goes when the source renames a
   chapter somebody read here, and for a chapter sync holds without one.

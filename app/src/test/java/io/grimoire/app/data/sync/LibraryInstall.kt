@@ -1,5 +1,7 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.app.data.book.LOCAL_PKG
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -18,9 +20,21 @@ import java.util.Random
  * One install of the app as sync sees it: the app's database with the sync tables,
  * the mirror, the store and the engine. Rows are written the way Room writes them.
  */
-internal open class LibraryInstall(remote: SyncRemote, mirrorRandom: Random, engineRandom: Random) {
+internal open class LibraryInstall(
+    remote: SyncRemote,
+    mirrorRandom: Random,
+    engineRandom: Random,
+    sourcePackageFor: (Long) -> String? = { if (it == LOCAL_SOURCE_ID) LOCAL_PKG else "source" },
+    deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
+    fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
+) {
     val database = LibraryDatabase().also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
-    val mirror = LibraryMirror(mirrorRandom)
+    val mirror = LibraryMirror(
+        random = mirrorRandom,
+        sourcePackageFor = sourcePackageFor,
+        deferIfChapterActive = deferIfChapterActive,
+        fallbackChapterName = fallbackChapterName,
+    )
     val store = SqlSyncStore(database, mirror)
     val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote, random = engineRandom)
 

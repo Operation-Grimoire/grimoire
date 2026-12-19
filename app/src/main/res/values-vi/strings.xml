@@ -382,6 +382,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">Đã mở khóa</string>
     <string name="novel_chapter_number">Chương %1$s</string>
+    <string name="novel_untitled_chapter">Chương chưa đặt tên</string>
     <string name="novel_new_chapters_title">Chương mới</string>
     <string name="novel_new_chapters_description">Chọn điều sẽ xảy ra khi đồng bộ tìm thấy chương mới cho truyện này.</string>
     <string name="novel_notify_new">Thông báo khi có chương mới</string>

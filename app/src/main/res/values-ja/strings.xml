@@ -382,6 +382,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">ロック解除済み</string>
     <string name="novel_chapter_number">第%1$s章</string>
+    <string name="novel_untitled_chapter">無題の章</string>
     <string name="novel_new_chapters_title">新しい章</string>
     <string name="novel_new_chapters_description">同期でこの小説の新しい章が見つかったときの動作を選択します。</string>
     <string name="novel_notify_new">新しい章を通知</string>

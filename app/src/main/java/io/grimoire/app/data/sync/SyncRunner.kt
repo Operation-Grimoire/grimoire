@@ -1,13 +1,19 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.app.data.reading.DeferredChapterRelease
 import io.grimoire.reading.sync.HiddenLock
 import io.grimoire.reading.sync.HiddenLockView
+import io.grimoire.reading.sync.RecordKind
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEngine
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncLimits
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRecords
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncReport
@@ -154,6 +160,19 @@ class SyncRunner(
     private val settleMillis: Long = SETTLE,
     /** Imported books' files in the Book Locker, moved after each sync. None: only the library syncs. */
     private val books: SyncedBookFiles? = null,
+    /** Package name for a synced novel's source id, used when applying synced resumes to reading history. */
+    private val sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
+    /**
+     * Atomically checks whether a chapter row is currently open in the active reader and, if so,
+     * defers remote progress reconciliation (`reset = true` when a tombstone removed the record).
+     */
+    private val deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
+    /** Emits deferred reconciliations once an active reader closes without writing local progress. */
+    private val deferredReleases: Flow<DeferredChapterRelease> = emptyFlow(),
+    /** Formats a fallback display name when a synced resume's chapter has no local or remote title. */
+    private val fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
+    /** Diagnostic hook invoked when background reconciliation of a deferred chapter fails. */
+    private val onDeferredReconcileFailure: (Exception) -> Unit = {},
     /**
      * This install, from storage that backups and device transfers leave out. A saved
      * device id is reused only on the install that saved it, so a restored copy of the
@@ -212,6 +231,32 @@ class SyncRunner(
         }
 
         private var offered = false
+        private val pendingDeferredLock = Any()
+        private val pendingDeferred = LinkedHashMap<Long, Boolean>()
+        private val deferredMutex = Mutex()
+
+        fun rememberDeferred(release: DeferredChapterRelease) {
+            synchronized(pendingDeferredLock) {
+                pendingDeferred[release.chapterId] = release.reset
+            }
+        }
+
+        suspend fun reconcilePendingDeferred() = deferredMutex.withLock {
+            while (true) {
+                val snapshot = synchronized(pendingDeferredLock) {
+                    if (pendingDeferred.isEmpty()) return@withLock
+                    pendingDeferred.entries.map { DeferredChapterRelease(it.key, it.value) }
+                }
+                for (release in snapshot) {
+                    mirror.reconcileDeferredChapter(store, release.chapterId, release.reset)
+                    synchronized(pendingDeferredLock) {
+                        if (pendingDeferred[release.chapterId] == release.reset) {
+                            pendingDeferred.remove(release.chapterId)
+                        }
+                    }
+                }
+            }
+        }
 
         /** One sync. The library's changes are queued first, in short transactions. */
         suspend fun sync(): SyncReport {
@@ -220,11 +265,13 @@ class SyncRunner(
                 engine.queueChunked(emptyList())
                 first = false
             }
+            reconcilePendingDeferred()
             mirror.seed(store)
             if (!offered) engine.retryRejected()
             offered = true
             return try {
                 val report = engine.sync()
+                reconcilePendingDeferred()
                 val files = books ?: return report
                 files.synced(report)
                 // A file failing never fails the library's sync.
@@ -298,7 +345,14 @@ class SyncRunner(
     private suspend fun begin(connection: SyncConnection, takeLibrary: Boolean) {
         val remote = remoteFor(connection.session)
         lateinit var engine: SyncEngine
-        val mirror = LibraryMirror(random, clock) { engine.monotonicAnchor }
+        val mirror = LibraryMirror(
+            random = random,
+            clock = clock,
+            sourcePackageFor = sourcePackageFor,
+            deferIfChapterActive = deferIfChapterActive,
+            fallbackChapterName = fallbackChapterName,
+            anchor = { engine.monotonicAnchor },
+        )
         val store = SqlSyncStore(database, mirror)
         engine = SyncEngine(connection.account, device, store, remote, clock, random, anchors.load())
         val first = database.transaction { sql ->
@@ -446,6 +500,41 @@ class SyncRunner(
         database.transaction { sql -> sql.query("SELECT cursor FROM sync_state") { it.text(0) }.firstOrNull() },
     )
 
+    /**
+     * The latest synced resume record for the novel at ([sourceId], [novelUrl]), or null when
+     * sync is not set up on this device, no resume record is stored for the novel, or a local
+     * resume edit is still queued or uncollected (so the device's pending open wins over a
+     * stored remote record).
+     */
+    suspend fun resumeFor(sourceId: Long, novelUrl: String): SyncRecord.Resume? {
+        val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return null
+        if (SyncLimits.url(novelUrl) == null) return null
+        val novelId = SyncIds.novelId(wireSource, novelUrl)
+        return database.transaction { sql ->
+            val tables = sql.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sync_resumes', 'sync_outbox', 'sync_changes')",
+            ) { it.text(0)!! }.toSet()
+            if ("sync_resumes" !in tables) return@transaction null
+            if ("sync_outbox" in tables && sql.query(
+                    "SELECT 1 FROM sync_outbox WHERE kind = ? AND record = ? AND rejection IS NULL LIMIT 1",
+                    listOf(RecordKind.RESUME.name, novelId),
+                ) { it }.isNotEmpty()
+            ) {
+                return@transaction null
+            }
+            if ("sync_changes" in tables && sql.query(
+                    "SELECT 1 FROM sync_changes sc JOIN novels n ON n.id = sc.localId " +
+                        "WHERE sc.kind = '${LibraryMirror.RESUME}' AND sc.field = '${LibraryMirror.OPENED}' " +
+                        "AND n.sourceId = ? AND n.url = ? LIMIT 1",
+                    listOf(sourceId, novelUrl),
+                ) { it }.isNotEmpty()
+            ) {
+                return@transaction null
+            }
+            SyncRecords(sql).resume(novelId)
+        }
+    }
+
     private fun elapsed(): Long = clock.monotonicMillis() ?: clock.wallMillis()
 
     /** Runs to its end even when the caller is cancelled, so that [status] is never left behind. */
@@ -460,6 +549,7 @@ class SyncRunner(
 
     private suspend fun run(session: Session): Unit = coroutineScope {
         launch { watch(session) }
+        launch { watchDeferred(session) }
         val interval = session.connection.intervalMillis
         var failures = 0
         // Milliseconds to the next sync of its own; null waits for a request.
@@ -530,6 +620,28 @@ class SyncRunner(
             _status.value = SyncStatus.Failed(
                 remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it }, refusal?.quotaCode,
             )
+        }
+    }
+
+    /** Reconciles stored remote progress once an active reader closes without writing newer local progress. */
+    private suspend fun watchDeferred(session: Session) {
+        deferredReleases.collect { release ->
+            session.rememberDeferred(release)
+            try {
+                session.reconcilePendingDeferred()
+            } catch (failure: Exception) {
+                currentCoroutineContext().ensureActive()
+                onDeferredReconcileFailure(failure)
+                if (this@SyncRunner.session === session && _status.value != SyncStatus.Syncing) {
+                    val now = clock.wallMillis()
+                    _status.value = SyncStatus.Failed(
+                        failure = null,
+                        message = failure.message ?: failure.javaClass.simpleName,
+                        at = now,
+                        next = now + session.connection.intervalMillis,
+                    )
+                }
+            }
         }
     }
 

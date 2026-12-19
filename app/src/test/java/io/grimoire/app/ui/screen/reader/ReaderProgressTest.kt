@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -38,6 +39,35 @@ class ReaderProgressTest {
         writer.submit(backward); release.complete(Unit); job.join()
         assertTrue(writer.hasPending()); writer.flush()!!.join()
         assertEquals(listOf(first, backward), written); assertFalse(writer.hasPending())
+    }
+
+    @Test fun awaitIdleWaitsForInFlightWriteAndPersistsNewerPositionWithoutExplicitFlush() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val written = mutableListOf<ReaderPosition>()
+        val writer = ReaderProgressWriter(this) {
+            if (written.isEmpty()) {
+                entered.complete(Unit)
+                release.await()
+            }
+            written += it
+        }
+        val first = ReaderPosition(1, 0.3f, 3, 0)
+        val newer = ReaderPosition(1, 0.7f, 7, 12)
+        writer.submit(first)
+        writer.flush()
+        withTimeout(5_000) { entered.await() }
+
+        writer.submit(newer)
+        val idle = launch { writer.awaitIdle() }
+        delay(20)
+        assertFalse("awaitIdle must remain suspended while the barrier holds the in-flight write", idle.isCompleted)
+        assertTrue(written.isEmpty())
+
+        release.complete(Unit)
+        withTimeout(5_000) { idle.join() }
+        assertEquals(listOf(first, newer), written)
+        assertFalse(writer.hasPending())
     }
 
     @Test fun progressMustBelongToBothTheCurrentChapterAndItsPages() {

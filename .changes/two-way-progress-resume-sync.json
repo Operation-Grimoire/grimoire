@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "feature",
+      "text": "In-chapter reading progress and resume positions now sync two-way across devices so picking up a novel read elsewhere opens the synced chapter at its synced percentage."
+    }
+  ],
+  "desktop": []
+}

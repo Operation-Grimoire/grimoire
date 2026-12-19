@@ -2,11 +2,16 @@ package io.grimoire.app.data.sync
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import io.grimoire.app.BuildConfig
+import io.grimoire.app.R
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.reading.DeferredChapterRelease
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.SyncDevice
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.UUID
@@ -21,6 +26,10 @@ fun appSyncRunner(
     client: OkHttpClient,
     scope: CoroutineScope,
     books: SyncedBookFiles? = null,
+    sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
+    deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
+    deferredReleases: Flow<DeferredChapterRelease> = emptyFlow(),
+    onDeferredReconcileFailure: (Exception) -> Unit = { Log.w("GrimoireSync", "Failed to reconcile deferred chapter progress", it) },
 ): SyncRunner {
     val transport = OkHttpSyncTransport(client)
     return SyncRunner(
@@ -33,6 +42,17 @@ fun appSyncRunner(
         anchors = PreferencesAnchorStore(context.getSharedPreferences(PreferencesAnchorStore.FILE, Context.MODE_PRIVATE)),
         installation = installationId(context.noBackupFilesDir.resolve("sync-installation")),
         books = books,
+        sourcePackageFor = sourcePackageFor,
+        deferIfChapterActive = deferIfChapterActive,
+        deferredReleases = deferredReleases,
+        fallbackChapterName = { number ->
+            if (number != null && number >= 0.0 && number.isFinite()) {
+                context.getString(R.string.novel_chapter_number, LibraryMirror.formatChapterNumber(number))
+            } else {
+                context.getString(R.string.novel_untitled_chapter)
+            }
+        },
+        onDeferredReconcileFailure = onDeferredReconcileFailure,
     )
 }
 

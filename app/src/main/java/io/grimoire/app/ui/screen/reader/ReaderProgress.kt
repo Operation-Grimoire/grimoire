@@ -79,4 +79,10 @@ internal class ReaderProgressWriter(
     }
 
     fun hasPending(): Boolean = pending.isNotEmpty()
+
+    /** Flushes any pending position and waits until all in-flight writes finish. */
+    suspend fun awaitIdle() {
+        flush()?.join()
+        writes.withLock {}
+    }
 }

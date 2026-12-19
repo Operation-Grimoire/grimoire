@@ -10,6 +10,8 @@ import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.source.web.PageListSource
 import io.grimoire.app.R
+import io.grimoire.app.data.reading.ActiveChapterGuard
+import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
 import io.grimoire.app.util.imageUrl
@@ -96,6 +98,7 @@ class ReaderViewModel @Inject constructor(
     readingStateDao: ReadingStateDao,
     private val novelDao: NovelDao,
     private val openedHistory: AndroidOpenedHistory,
+    private val activeReaderTracker: ActiveReaderTracker,
     private val incognitoManager: io.grimoire.app.data.preferences.IncognitoManager,
     private val readerPreferences: ReaderPreferences,
     private val libraryPreferences: LibraryPreferences,
@@ -148,15 +151,20 @@ class ReaderViewModel @Inject constructor(
     private val livePosition = MutableStateFlow<ReaderPosition?>(null)
     private val persistenceJob = SupervisorJob()
     private val persistenceScope = CoroutineScope(persistenceJob + Dispatchers.Main.immediate)
-    private val progressWriter = ReaderProgressWriter(persistenceScope, onFailure = ::positionSaveFailed) { position ->
+    private val progressWriter: ReaderProgressWriter = ReaderProgressWriter(persistenceScope, onFailure = ::positionSaveFailed) { position ->
         checkpoints.flush()
         val checkpoint = position.checkpoint
         if (checkpoint != null && checkpoints.isRevoked(checkpoint)) {
             if (_content.value?.checkpoint === checkpoint) _positionNotice.value = CheckpointNotice.RELOAD
         } else {
             chapterDao.setReadAnchor(position.chapterId, position.fraction, position.anchorIndex, position.anchorOffset)
+            activeChapterGuard.markLocalProgressWritten(position.chapterId)
         }
         _saveError.value = null
+    }
+    private val activeChapterGuard: ActiveChapterGuard = ActiveChapterGuard(activeReaderTracker, persistenceScope) {
+        progressWriter.awaitIdle()
+        checkpoints.flush()
     }
 
     val currentChapter: StateFlow<ChapterEntity?> = combine(_chapters, _currentIndex, livePosition) { chapters, idx, position ->
@@ -407,6 +415,7 @@ class ReaderViewModel @Inject constructor(
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
         checkpoints.retire()
         flushProgress()
+        activeChapterGuard.switchTo(chapter.id)
         loadPagesJob?.cancel()
         _content.value = null
         visualWriter.setTarget(null)
@@ -440,13 +449,16 @@ class ReaderViewModel @Inject constructor(
                         chapterImageStore.localImageUri(fresh.novelId, fresh.url, page.index, result.cacheRevision)
                     }
                 }
-                val prepared = prepareReaderCheckpoint(loaded, checkpoints,
-                    LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
-                        fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0 || fresh.readProgress != 0f
-                    })
+                val legacyViewport = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
+                    fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0
+                }
+                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress)
                 // Some extensions return normally even after cancellation.
                 currentCoroutineContext().ensureActive()
                 if (_chapters.value.getOrNull(_currentIndex.value)?.id != chapter.id) return@launch
+                if (fresh != chapter && livePosition.value?.chapterId != chapter.id) {
+                    _chapters.update { list -> list.map { if (it.id == fresh.id) fresh else it } }
+                }
                 _content.value = prepared
                 _positionNotice.value = prepared.checkpoint?.restore?.notice
                 persistenceScope.launch { synchronizeVisualWriter() }
@@ -560,6 +572,7 @@ class ReaderViewModel @Inject constructor(
         flushProgress()
         persistenceScope.launch { flushCompletions() }
         persistenceScope.launch { try { checkpoints.flush() } catch (failure: Exception) { positionSaveFailed(failure) } }
+        activeChapterGuard.switchTo(null)
         // Finish queued writes after viewModelScope is cancelled, then release this scope.
         persistenceJob.complete()
         super.onCleared()
@@ -571,9 +584,14 @@ class ReaderViewModel @Inject constructor(
 
     fun acceptCheckpointPosition(projection: ReadingProjection, index: Int) {
         if (leaving || _content.value?.projection !== projection) return
-        val load = _content.value?.checkpoint ?: return
+        val content = _content.value ?: return
+        val load = content.checkpoint ?: return
         checkpoints.userPosition(load)
-        if (checkpoints.capture(load, index) != null) { _positionNotice.value = null; retryPositionSave() }
+        if (checkpoints.capture(load, index) != null) {
+            activeChapterGuard.markLocalProgressWritten(content.chapterId)
+            _positionNotice.value = null
+            retryPositionSave()
+        }
     }
 
     private fun positionSaveFailed(failure: Exception) {

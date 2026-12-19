@@ -393,6 +393,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">अनलॉक हुआ</string>
     <string name="novel_chapter_number">अध्याय %1$s</string>
+    <string name="novel_untitled_chapter">बिना शीर्षक वाला अध्याय</string>
     <string name="novel_new_chapters_title">नए अध्याय</string>
     <string name="novel_new_chapters_description">चुनें कि सिंक को इस उपन्यास के नए अध्याय मिलने पर क्या हो।</string>
     <string name="novel_notify_new">नए अध्यायों की सूचना दें</string>
