@@ -19,7 +19,7 @@
     <string name="account_sign_out">Keluar</string>
     <string name="account_sign_out_confirm_title">Keluar?</string>
     <string name="account_sign_out_confirm_body">Pustaka Anda tetap ada di perangkat ini. Sinkronisasi dijeda selama Anda keluar. Sebagian perubahan yang belum disinkronkan mungkin hilang.</string>
-    <string name="account_what_syncs">Pustaka, kategori, rating, bab yang sudah dibaca, progres baca, PIN kategori tersembunyi, dan buku EPUB/TXT impor (melalui Book Locker) disinkronkan. Unduhan ekstensi dan pengaturan aplikasi tetap di perangkat ini.</string>
+    <string name="account_what_syncs">Pustaka, kategori, rating, bab yang sudah dibaca, PIN kategori tersembunyi, dan buku EPUB/TXT impor (melalui Book Locker) disinkronkan. Unduhan ekstensi, posisi baca, dan pengaturan aplikasi tetap di perangkat ini.</string>
     <string name="account_library_choice_title">Pustaka ini pernah disinkronkan dengan akun lain</string>
     <string name="account_library_choice_body">Sinkronkan juga dengan akun ini? Novel, kategori, dan bab yang sudah dibaca akan ditambahkan ke akun ini. Untuk novel yang sudah ada di akun ini, rating dan detail lain dari perangkat ini dapat menggantikan yang ada di akun. Atau keluar untuk membiarkannya apa adanya.</string>
     <string name="account_library_choice_confirm">Sinkronkan pustaka ini</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">Akun Anda masih disiapkan. Ketuk Sinkronkan sekarang sebentar lagi.</string>
     <string name="sync_status_deleting">Akun ini sedang dihapus, jadi tidak lagi disinkronkan.</string>
     <string name="sync_status_account_unavailable">Akun ini tidak dapat disinkronkan saat ini.</string>
-    <string name="sync_status_quota">Akun Anda telah mencapai batas. Perubahan baru menunggu sampai ada ruang.</string>
+    <string name="sync_status_quota">Akun Anda telah mencapai batas. Kosongkan ruang atau tingkatkan paket di Kelola akun, lalu ketuk Sinkronkan sekarang.</string>
     <string name="sync_status_quota_code">Batas: %1$s</string>
     <string name="sync_status_failed">Sinkronisasi gagal. Ketuk Sinkronkan sekarang untuk mencoba lagi.</string>
     <string name="sync_status_failed_retrying">Sinkronisasi gagal. Percobaan berikutnya: %1$s</string>

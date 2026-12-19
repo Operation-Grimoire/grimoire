@@ -19,7 +19,7 @@
     <string name="account_sign_out">Esci</string>
     <string name="account_sign_out_confirm_title">Uscire?</string>
     <string name="account_sign_out_confirm_body">La tua libreria resta su questo dispositivo. La sincronizzazione è sospesa mentre sei disconnesso. Alcune modifiche non sincronizzate potrebbero andare perse.</string>
-    <string name="account_what_syncs">Vengono sincronizzati libreria, categorie, valutazioni, capitoli letti, avanzamento di lettura, PIN delle categorie nascoste e libri EPUB/TXT importati (tramite Book Locker). I download delle estensioni e le impostazioni dell\'app restano su questo dispositivo.</string>
+    <string name="account_what_syncs">Vengono sincronizzati libreria, categorie, valutazioni, capitoli letti, PIN delle categorie nascoste e libri EPUB/TXT importati (tramite Book Locker). I download delle estensioni, le posizioni di lettura e le impostazioni dell\'app restano su questo dispositivo.</string>
     <string name="account_library_choice_title">Questa libreria è stata sincronizzata con un altro account</string>
     <string name="account_library_choice_body">Sincronizzarla anche con questo account? I suoi romanzi, categorie e capitoli letti verranno aggiunti a questo account. Per i romanzi già presenti nell\'account, le valutazioni e altri dettagli di questo dispositivo possono sostituire quelli dell\'account. Oppure esci per lasciarla com\'è.</string>
     <string name="account_library_choice_confirm">Sincronizza questa libreria</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">Il tuo account è ancora in fase di configurazione. Tocca Sincronizza ora tra un momento.</string>
     <string name="sync_status_deleting">Questo account è in fase di eliminazione, quindi non viene più sincronizzato.</string>
     <string name="sync_status_account_unavailable">Questo account non può sincronizzarsi in questo momento.</string>
-    <string name="sync_status_quota">Il tuo account ha raggiunto un limite. Le nuove modifiche attendono finché non c\'è spazio.</string>
+    <string name="sync_status_quota">Il tuo account ha raggiunto un limite. Libera spazio o aggiorna il piano in Gestisci account, poi tocca Sincronizza ora.</string>
     <string name="sync_status_quota_code">Limite: %1$s</string>
     <string name="sync_status_failed">Sincronizzazione non riuscita. Tocca Sincronizza ora per riprovare.</string>
     <string name="sync_status_failed_retrying">Sincronizzazione non riuscita. Prossimo tentativo: %1$s</string>

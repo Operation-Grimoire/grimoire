@@ -19,7 +19,7 @@
     <string name="account_sign_out">تسجيل الخروج</string>
     <string name="account_sign_out_confirm_title">هل تريد تسجيل الخروج؟</string>
     <string name="account_sign_out_confirm_body">تبقى مكتبتك على هذا الجهاز. تتوقف المزامنة ما دمت خارج الحساب. قد تفقد بعض التغييرات التي لم تتم مزامنتها.</string>
-    <string name="account_what_syncs">تتم مزامنة مكتبتك وفئاتك وتقييماتك والفصول المقروءة وتقدم القراءة ورمز PIN للفئات المخفية وكتب EPUB/TXT المستوردة (عبر Book Locker). تبقى تنزيلات الإضافات وإعدادات التطبيق على هذا الجهاز.</string>
+    <string name="account_what_syncs">تتم مزامنة مكتبتك وفئاتك وتقييماتك والفصول المقروءة ورمز PIN للفئات المخفية وكتب EPUB/TXT المستوردة (عبر Book Locker). تبقى تنزيلات الإضافات ومواضع القراءة وإعدادات التطبيق على هذا الجهاز.</string>
     <string name="account_library_choice_title">تمت مزامنة هذه المكتبة مع حساب آخر</string>
     <string name="account_library_choice_body">هل تريد مزامنتها مع هذا الحساب أيضًا؟ ستُضاف رواياتها وفئاتها وفصولها المقروءة إلى هذا الحساب. وللروايات الموجودة بالفعل في هذا الحساب، قد تحل تقييمات هذا الجهاز وتفاصيله الأخرى محل ما في الحساب. أو سجّل الخروج لإبقائها كما هي.</string>
     <string name="account_library_choice_confirm">زامن هذه المكتبة</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">لا يزال حسابك قيد الإعداد. انقر على زامن الآن بعد قليل.</string>
     <string name="sync_status_deleting">يجري حذف هذا الحساب، لذا لم يعد يُزامن.</string>
     <string name="sync_status_account_unavailable">لا يمكن لهذا الحساب المزامنة الآن.</string>
-    <string name="sync_status_quota">وصل حسابك إلى حدٍّ ما. تنتظر التغييرات الجديدة حتى تتوفر مساحة.</string>
+    <string name="sync_status_quota">وصل حسابك إلى الحد الأقصى. أفرغ بعض المساحة أو قم بالترقية من إدارة الحساب، ثم اضغط زامن الآن.</string>
     <string name="sync_status_quota_code">الحد: %1$s</string>
     <string name="sync_status_failed">فشلت المزامنة. انقر على زامن الآن للمحاولة مرة أخرى.</string>
     <string name="sync_status_failed_retrying">فشلت المزامنة. المحاولة التالية: %1$s</string>

@@ -63,8 +63,10 @@ class SyncRunnerTest {
     /** Book Locker files as the runner moves them: [upload] says what each sync does. */
     private class Books(val upload: suspend (queue: suspend (SyncEdit) -> Unit) -> Boolean) : SyncedBookFiles {
         val reports = ArrayList<SyncReport>()
+        var resets = 0
         override suspend fun synced(report: SyncReport) { reports += report }
         override suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean = upload.invoke(queue)
+        override fun reset() { resets++ }
     }
 
     @Test fun aBookFileThatFailsNeverFailsTheSync() = runTest {
@@ -90,6 +92,16 @@ class SyncRunnerTest {
         val synced = runner.status.value as SyncStatus.Synced
         assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), synced.report)
         assertEquals(2, books.reports.size)
+    }
+
+    @Test fun leavingSyncResetsBookLockerState() = runTest {
+        val books = Books { false }
+        val runner = runner(books = books)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(0, books.resets)
+        runner.leave()
+        assertEquals(1, books.resets)
     }
 
     private fun triggers(): Int = database.sql.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'") {

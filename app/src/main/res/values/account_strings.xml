@@ -19,7 +19,7 @@
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_confirm_title">Sign out?</string>
     <string name="account_sign_out_confirm_body">Your library stays on this device. Sync stops and some unsynced changes may be lost.</string>
-    <string name="account_what_syncs">Your library, categories, ratings, read chapters, reading progress, hidden-categories PIN and imported EPUB/TXT books (via Book Locker) sync. Extension downloads and app settings stay on this device.</string>
+    <string name="account_what_syncs">Your library, categories, ratings, read chapters, hidden-categories PIN and imported EPUB/TXT books (via Book Locker) sync. Extension downloads, reading positions and app settings stay on this device.</string>
     <string name="account_library_choice_title">This library was synced with another account</string>
     <string name="account_library_choice_body">Sync it with this account too? Its novels, categories and read chapters are added to this account. For novels already in this account, this device\'s ratings and other details can replace the account\'s. Or sign out to keep it as it is.</string>
     <string name="account_library_choice_confirm">Sync this library</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">Your account is still being set up. Tap Sync now in a moment.</string>
     <string name="sync_status_deleting">This account is being deleted, so it no longer syncs.</string>
     <string name="sync_status_account_unavailable">This account can\'t sync right now.</string>
-    <string name="sync_status_quota">Your account has reached a limit. New changes wait until there is room.</string>
+    <string name="sync_status_quota">Your account has reached a limit. Free up space or upgrade in Manage account, then tap Sync now.</string>
     <string name="sync_status_quota_code">Limit: %1$s</string>
     <string name="sync_status_failed">Sync failed. Tap Sync now to try again.</string>
     <string name="sync_status_failed_retrying">Sync failed. Next try: %1$s</string>

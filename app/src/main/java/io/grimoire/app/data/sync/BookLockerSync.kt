@@ -152,9 +152,6 @@ class BookLockerSync(
     /** Latched when an upload or push fails with storage full so subsequent syncs don't hammer `/v1/books/upload`. */
     @Volatile private var storageFull: Boolean = false
 
-    /** `(bookBytes, bookStorageLimitBytes)` from `GET /v1/account` when [storageFull] latched. */
-    @Volatile private var storageFullStatus: Pair<Long?, Long?>? = null
-
     /** The account this in-memory state belongs to. */
     @Volatile private var lastAccount: String? = null
 
@@ -163,7 +160,6 @@ class BookLockerSync(
         enabled = null
         storageUsage = null
         storageFull = false
-        storageFullStatus = null
         lastAccount = null
         touched()
     }
@@ -254,23 +250,13 @@ class BookLockerSync(
         // The account's locker is off: nothing goes, and nothing is wrong with the books.
         if (!status.enabled) return false
         if (storageFull) {
-            val current = status.bookBytes to status.bookStorageLimitBytes
-            val previous = storageFullStatus
-            val freedOrExpanded = previous == null ||
-                (status.bookStorageLimitBytes != null && previous.second != null && status.bookStorageLimitBytes!! > previous.second!!) ||
-                (status.bookBytes != null && previous.first != null && status.bookBytes!! < previous.first!!)
-            val hasRoom = freedOrExpanded &&
-                status.bookBytes != null && status.bookStorageLimitBytes != null &&
-                waiting.any { book ->
-                    val size = original(book.novelUrl)?.length() ?: 0L
-                    size in 1..LocalBooks.MAX_FILE_SIZE && status.fits(size)
-                }
-            if (!hasRoom) {
-                if (previous == null) storageFullStatus = current
-                return false
+            val knownUsage = status.bookBytes != null && status.bookStorageLimitBytes != null
+            val hasRoom = knownUsage && waiting.any { book ->
+                val size = original(book.novelUrl)?.length() ?: 0L
+                size in 1..LocalBooks.MAX_FILE_SIZE && status.fits(size)
             }
+            if (!hasRoom) return false
             storageFull = false
-            storageFullStatus = null
         }
         var queued = false
         for (book in waiting) {
@@ -299,7 +285,6 @@ class BookLockerSync(
                 else -> {
                     if (outcome.problem == BookFileProblem.STORAGE_FULL) {
                         storageFull = true
-                        storageFullStatus = status.bookBytes to status.bookStorageLimitBytes
                     }
                     set(book.novelUrl, outcome)
                     // The locker or the network is down: the rest would fail the same way.
@@ -395,7 +380,6 @@ class BookLockerSync(
         val done = outcome == null || outcome.problem == BookFileProblem.NOT_FOUND
         if (done) {
             storageFull = false
-            storageFullStatus = null
             remainingBytes?.let { bytes -> storageUsage?.let { updateUsage(bytes, it.limitBytes) } }
             // It stays out of the cloud until a person asks again: the next sync would upload it.
             database.transaction { sql ->
@@ -414,7 +398,6 @@ class BookLockerSync(
     /** Lets the file of the book at [novelUrl] go up in the next sync: after a failure, or after it left the cloud. */
     suspend fun uploadAgain(novelUrl: String) {
         storageFull = false
-        storageFullStatus = null
         session()?.accountId?.let { account ->
             database.transaction { sql ->
                 sql.execute(TABLE)

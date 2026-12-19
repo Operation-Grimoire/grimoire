@@ -19,7 +19,7 @@
     <string name="account_sign_out">Abmelden</string>
     <string name="account_sign_out_confirm_title">Abmelden?</string>
     <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Solange du abgemeldet bist, pausiert die Synchronisierung. Einige noch nicht synchronisierte Änderungen können verloren gehen.</string>
-    <string name="account_what_syncs">Bibliothek, Kategorien, Bewertungen, gelesene Kapitel, Lesefortschritt, PIN für versteckte Kategorien sowie importierte EPUB-/TXT-Bücher (über den Book Locker) werden synchronisiert. Erweiterungs-Downloads und App-Einstellungen bleiben auf diesem Gerät.</string>
+    <string name="account_what_syncs">Bibliothek, Kategorien, Bewertungen, gelesene Kapitel, PIN für versteckte Kategorien sowie importierte EPUB-/TXT-Bücher (über den Book Locker) werden synchronisiert. Erweiterungs-Downloads, Lesepositionen und App-Einstellungen bleiben auf diesem Gerät.</string>
     <string name="account_library_choice_title">Diese Bibliothek wurde mit einem anderen Konto synchronisiert</string>
     <string name="account_library_choice_body">Auch mit diesem Konto synchronisieren? Ihre Romane, Kategorien und gelesenen Kapitel werden diesem Konto hinzugefügt. Bei Romanen, die schon im Konto sind, können Bewertungen und andere Angaben dieses Geräts die des Kontos ersetzen. Oder melde dich ab, um sie unverändert zu lassen.</string>
     <string name="account_library_choice_confirm">Diese Bibliothek synchronisieren</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">Dein Konto wird noch eingerichtet. Tippe gleich auf „Jetzt synchronisieren“.</string>
     <string name="sync_status_deleting">Dieses Konto wird gelöscht und synchronisiert daher nicht mehr.</string>
     <string name="sync_status_account_unavailable">Dieses Konto kann gerade nicht synchronisieren.</string>
-    <string name="sync_status_quota">Dein Konto hat ein Limit erreicht. Neue Änderungen warten, bis wieder Platz ist.</string>
+    <string name="sync_status_quota">Dein Konto hat ein Limit erreicht. Schaffe Platz oder führe unter Konto verwalten ein Upgrade durch und tippe dann auf Jetzt synchronisieren.</string>
     <string name="sync_status_quota_code">Limit: %1$s</string>
     <string name="sync_status_failed">Synchronisierung fehlgeschlagen. Tippe auf „Jetzt synchronisieren“, um es erneut zu versuchen.</string>
     <string name="sync_status_failed_retrying">Synchronisierung fehlgeschlagen. Nächster Versuch: %1$s</string>

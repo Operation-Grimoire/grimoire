@@ -19,7 +19,7 @@
     <string name="account_sign_out">ออกจากระบบ</string>
     <string name="account_sign_out_confirm_title">ออกจากระบบหรือไม่</string>
     <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ การเปลี่ยนแปลงบางอย่างที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
-    <string name="account_what_syncs">คลังหนังสือ หมวดหมู่ คะแนน ตอนที่อ่านแล้ว ความคืบหน้าการอ่าน รหัส PIN ของหมวดหมู่ที่ซ่อน และหนังสือ EPUB/TXT ที่นำเข้า (ผ่าน Book Locker) จะถูกซิงค์ ส่วนการดาวน์โหลดจากส่วนขยายและการตั้งค่าแอปจะอยู่ในอุปกรณ์นี้</string>
+    <string name="account_what_syncs">คลังหนังสือ หมวดหมู่ คะแนน ตอนที่อ่านแล้ว รหัส PIN ของหมวดหมู่ที่ซ่อน และหนังสือ EPUB/TXT ที่นำเข้า (ผ่าน Book Locker) จะถูกซิงค์ ส่วนการดาวน์โหลดจากส่วนขยาย ตำแหน่งการอ่าน และการตั้งค่าแอปจะอยู่ในอุปกรณ์นี้</string>
     <string name="account_library_choice_title">คลังหนังสือนี้เคยซิงค์กับบัญชีอื่น</string>
     <string name="account_library_choice_body">ซิงค์กับบัญชีนี้ด้วยหรือไม่ นิยาย หมวดหมู่ และตอนที่อ่านแล้วจะถูกเพิ่มในบัญชีนี้ สำหรับนิยายที่มีอยู่ในบัญชีนี้แล้ว คะแนนและรายละเอียดอื่นจากอุปกรณ์นี้อาจแทนที่ข้อมูลในบัญชี หรือออกจากระบบเพื่อเก็บไว้ตามเดิม</string>
     <string name="account_library_choice_confirm">ซิงค์คลังหนังสือนี้</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">บัญชีของคุณยังตั้งค่าอยู่ แตะซิงค์ตอนนี้อีกสักครู่</string>
     <string name="sync_status_deleting">บัญชีนี้กำลังถูกลบ จึงไม่ซิงค์อีกต่อไป</string>
     <string name="sync_status_account_unavailable">บัญชีนี้ซิงค์ไม่ได้ในขณะนี้</string>
-    <string name="sync_status_quota">บัญชีของคุณถึงขีดจำกัดแล้ว การเปลี่ยนแปลงใหม่จะรอจนกว่าจะมีพื้นที่</string>
+    <string name="sync_status_quota">บัญชีของคุณถึงขีดจำกัดแล้ว เพิ่มพื้นที่ว่างหรืออัปเกรดในจัดการบัญชี แล้วแตะซิงค์ตอนนี้</string>
     <string name="sync_status_quota_code">ขีดจำกัด: %1$s</string>
     <string name="sync_status_failed">การซิงค์ล้มเหลว แตะซิงค์ตอนนี้เพื่อลองอีกครั้ง</string>
     <string name="sync_status_failed_retrying">การซิงค์ล้มเหลว ลองครั้งถัดไป: %1$s</string>
