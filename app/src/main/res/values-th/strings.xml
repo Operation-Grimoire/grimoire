@@ -381,6 +381,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">ปลดล็อกแล้ว</string>
     <string name="novel_chapter_number">ตอนที่ %1$s</string>
+    <string name="novel_untitled_chapter">ตอนไม่มีชื่อ</string>
     <string name="novel_new_chapters_title">ตอนใหม่</string>
     <string name="novel_new_chapters_description">เลือกสิ่งที่จะเกิดขึ้นเมื่อการซิงค์พบตอนใหม่ของนิยายเรื่องนี้</string>
     <string name="novel_notify_new">แจ้งเตือนเมื่อมีตอนใหม่</string>

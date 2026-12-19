@@ -392,6 +392,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">Unlocked</string>
     <string name="novel_chapter_number">Chapter %1$s</string>
+    <string name="novel_untitled_chapter">Untitled chapter</string>
     <string name="novel_new_chapters_title">New chapters</string>
     <string name="novel_new_chapters_description">Choose what happens when sync finds new chapters for this novel.</string>
     <string name="novel_notify_new">Notify on new chapters</string>

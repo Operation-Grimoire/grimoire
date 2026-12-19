@@ -404,6 +404,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">Desbloqueado</string>
     <string name="novel_chapter_number">Capítulo %1$s</string>
+    <string name="novel_untitled_chapter">Capítulo sem título</string>
     <string name="novel_new_chapters_title">Novos capítulos</string>
     <string name="novel_new_chapters_description">Escolha o que acontece quando a sincronização encontra novos capítulos desta novel.</string>
     <string name="novel_notify_new">Notificar novos capítulos</string>

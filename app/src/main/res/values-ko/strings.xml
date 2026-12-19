@@ -382,6 +382,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">잠금 해제됨</string>
     <string name="novel_chapter_number">챕터 %1$s</string>
+    <string name="novel_untitled_chapter">제목 없는 챕터</string>
     <string name="novel_new_chapters_title">새 챕터</string>
     <string name="novel_new_chapters_description">동기화로 이 소설의 새 챕터를 찾았을 때 어떻게 할지 선택하세요.</string>
     <string name="novel_notify_new">새 챕터 알림</string>

@@ -381,6 +381,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">已解锁</string>
     <string name="novel_chapter_number">第 %1$s 章</string>
+    <string name="novel_untitled_chapter">无标题章节</string>
     <string name="novel_new_chapters_title">新章节</string>
     <string name="novel_new_chapters_description">选择同步发现此小说的新章节时执行的操作。</string>
     <string name="novel_notify_new">新章节通知</string>

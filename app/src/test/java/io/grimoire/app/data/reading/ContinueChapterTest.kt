@@ -131,6 +131,22 @@ class ContinueChapterTest {
     }
 
     @Test
+    fun pendingLocalResumeTakesPrecedenceOverHigherHlcSyncedResume() {
+        val chapters = listOf(chapter(1), chapter(2), chapter(3))
+        val resolved = resolveResume(
+            sourceId = sourceId,
+            novelUrl = novelUrl,
+            chapters = chapters,
+            latestHistoryChapterUrl = "/c/1",
+            latestHistoryOpenedAt = 1_000L,
+            syncedResume = resume("/c/3", 5_000L),
+            hasPendingLocalResume = true,
+        )
+        assertEquals(ResolvedResume("/c/1", 1_000L), resolved)
+        assertEquals("/c/1", selectContinueChapter(chapters, resolved)?.url)
+    }
+
+    @Test
     fun resolvesSyncedResumeForCanonicalLocalBooks() {
         val bookUrl = "epub:sha256:" + "a".repeat(64)
         val bookNovelId = SyncIds.novelId(LocalBooks.SOURCE_ID, bookUrl)
@@ -154,39 +170,64 @@ class ContinueChapterTest {
     }
 
     @Test
-    fun activeReaderTrackerHandlesReentrantEnterAndDeferredRelease() = runTest {
+    fun activeReaderTrackerHandlesReentrantEnterAtomicDeferAndSuperseding() = runTest {
         val tracker = ActiveReaderTracker()
-        val released = ArrayList<Long>()
+        val released = ArrayList<DeferredChapterRelease>()
         val job = backgroundScope.launch { tracker.releasedDeferred.collect { released += it } }
         runCurrent()
 
         assertFalse(tracker.isActive(42L))
+        assertFalse(tracker.deferIfActive(42L, reset = false))
         tracker.enter(42L)
         tracker.enter(42L)
-        tracker.markDeferred(42L)
+        assertTrue(tracker.deferIfActive(42L, reset = false))
         assertTrue(tracker.isActive(42L))
         tracker.leave(42L)
         assertTrue(tracker.isActive(42L))
-        assertEquals(emptyList<Long>(), released)
+        assertEquals(emptyList<DeferredChapterRelease>(), released)
         tracker.leave(42L)
         runCurrent()
         assertFalse(tracker.isActive(42L))
-        assertEquals(listOf(42L), released)
+        assertEquals(listOf(DeferredChapterRelease(42L, reset = false)), released)
 
         // Writing local progress suppresses deferred release.
         tracker.enter(43L)
-        tracker.markDeferred(43L)
+        assertTrue(tracker.deferIfActive(43L, reset = true))
         tracker.leave(43L, wroteLocalProgress = true)
         runCurrent()
         assertFalse(tracker.isActive(43L))
-        assertEquals(listOf(42L), released)
+        assertEquals(listOf(DeferredChapterRelease(42L, reset = false)), released)
+
+        // Tombstone reset while active emits reset = true, and a newer update supersedes reset = true.
+        tracker.enter(44L)
+        assertTrue(tracker.deferIfActive(44L, reset = true))
+        tracker.leave(44L)
+        runCurrent()
+        assertEquals(
+            listOf(DeferredChapterRelease(42L, reset = false), DeferredChapterRelease(44L, reset = true)),
+            released,
+        )
+
+        tracker.enter(45L)
+        assertTrue(tracker.deferIfActive(45L, reset = true))
+        assertTrue(tracker.deferIfActive(45L, reset = false))
+        tracker.leave(45L)
+        runCurrent()
+        assertEquals(
+            listOf(
+                DeferredChapterRelease(42L, reset = false),
+                DeferredChapterRelease(44L, reset = true),
+                DeferredChapterRelease(45L, reset = false),
+            ),
+            released,
+        )
         job.cancel()
     }
 
     @Test
     fun activeChapterGuardKeepsOutgoingChapterActiveUntilPendingWritesComplete() = runTest {
         val tracker = ActiveReaderTracker()
-        val released = ArrayList<Long>()
+        val released = ArrayList<DeferredChapterRelease>()
         val collectJob = backgroundScope.launch { tracker.releasedDeferred.collect { released += it } }
         var flushBarrier = CompletableDeferred<Unit>()
         val guard = ActiveChapterGuard(tracker, backgroundScope) { flushBarrier.await() }
@@ -194,7 +235,7 @@ class ContinueChapterTest {
 
         // Open chapter 1 and simulate a remote pull deferred while active.
         guard.switchTo(1L)
-        tracker.markDeferred(1L)
+        assertTrue(tracker.deferIfActive(1L, reset = false))
         assertTrue(tracker.isActive(1L))
 
         // Switch to chapter 2 while chapter 1's async flush is still in flight.
@@ -202,19 +243,19 @@ class ContinueChapterTest {
         runCurrent()
         assertTrue(tracker.isActive(2L))
         assertTrue("Outgoing chapter must stay active until flush finishes", tracker.isActive(1L))
-        assertEquals(emptyList<Long>(), released)
+        assertEquals(emptyList<DeferredChapterRelease>(), released)
 
         // Complete flush without local write -> chapter 1 leaves and triggers deferred reconcile.
         flushBarrier.complete(Unit)
         runCurrent()
         assertFalse(tracker.isActive(1L))
         assertTrue(tracker.isActive(2L))
-        assertEquals(listOf(1L), released)
+        assertEquals(listOf(DeferredChapterRelease(1L, reset = false)), released)
 
         // During teardown (switchTo(null)), chapter 2 stays active until its pending write finishes;
         // a local progress write suppresses deferred remote overwrite.
         flushBarrier = CompletableDeferred()
-        tracker.markDeferred(2L)
+        assertTrue(tracker.deferIfActive(2L, reset = false))
         guard.switchTo(null)
         runCurrent()
         assertTrue("Teardown chapter must stay active until flush finishes", tracker.isActive(2L))
@@ -222,7 +263,7 @@ class ContinueChapterTest {
         flushBarrier.complete(Unit)
         runCurrent()
         assertFalse(tracker.isActive(2L))
-        assertEquals(listOf(1L), released)
+        assertEquals(listOf(DeferredChapterRelease(1L, reset = false)), released)
         collectJob.cancel()
     }
 

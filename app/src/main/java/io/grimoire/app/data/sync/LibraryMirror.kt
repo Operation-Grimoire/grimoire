@@ -87,10 +87,13 @@ class LibraryMirror(
     private val clock: SyncClock = SyncClock.SYSTEM,
     /** Package name for a synced novel's source id, used when applying synced resumes to reading history. */
     private val sourcePackageFor: (Long) -> String? = ::defaultSourcePackageFor,
-    /** True while a chapter is open in the active reader so background sync does not clobber its live session. */
-    private val isChapterActive: (Long) -> Boolean = { false },
-    /** Called when incoming chapter progress is skipped because the chapter is currently active in the reader. */
-    private val onDeferredChapter: (Long) -> Unit = {},
+    /**
+     * Atomically checks whether a chapter row is currently open in the active reader and, if so,
+     * defers remote progress reconciliation (`reset = true` when a tombstone removed the record).
+     */
+    private val deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
+    /** Formats a fallback display name when a synced resume's chapter has no local or remote title. */
+    private val fallbackChapterName: (Double?) -> String = ::defaultFallbackChapterName,
     /** The engine's anchor: with it, a wall clock that was set back does not date an edit too early. */
     private val anchor: () -> MonotonicAnchor? = { null },
 ) : SyncMirror {
@@ -229,6 +232,16 @@ class LibraryMirror(
                     seed.notes.removeFirst()
                     continue
                 }
+                if (note.kind == UPGRADE && RECONCILE in note.fields) {
+                    val progress = seed.reconcile ?: ReconcileProgress().also { seed.reconcile = it }
+                    val step = pass.reconcileStoredPage(progress, room)
+                    room -= step.processed
+                    if (!step.finished) continue
+                    seed.reconcile = null
+                    seed.notes.removeFirst()
+                    done += note.ids
+                    continue
+                }
                 val entered = seed.entered ?: pass.take(note).also { room-- }
                 if (entered != null) {
                     val weighed = pass.chaptersOf(entered, note.at, seed.after, room)
@@ -257,7 +270,16 @@ class LibraryMirror(
         /** The novel of the first note when its chapters are being weighed, and the last one that was. */
         var entered: Entered? = null
         var after = 0L
+
+        /** Cursor through a paged one-shot upgrade reconciliation across transactions. */
+        var reconcile: ReconcileProgress? = null
     }
+
+    /** Cursor through stored chapter progress (phase 0) and resumes (phase 1) during upgrade reconciliation. */
+    private class ReconcileProgress(var phase: Int = 0, var afterId: String = "")
+
+    /** One bounded page of upgrade reconciliation. */
+    private class ReconcileStep(val processed: Int, val finished: Boolean)
 
     /** A novel that came into sync: its chapters are to be weighed too. */
     private class Entered(val novelId: String, val localId: Long)
@@ -286,7 +308,10 @@ class LibraryMirror(
         when (record) {
             is SyncRecord.Novel -> pass.show(record.copy(inLibrary = false))
             is SyncRecord.Category -> pass.remove(record)
-            is SyncRecord.ChapterState -> pass.show(record.copy(read = false, firstReadAt = null, progress = ChapterProgress(0.0)))
+            is SyncRecord.ChapterState -> pass.show(
+                record.copy(read = false, firstReadAt = null, progress = ChapterProgress(0.0)),
+                removing = true,
+            )
             is SyncRecord.Resume -> pass.remove(record)
             is SyncRecord.Deleted, is SyncRecord.Other -> Unit
         }
@@ -294,13 +319,15 @@ class LibraryMirror(
 
     /**
      * Reconciles stored remote progress for [localId] after the active reader closes without
-     * writing newer local progress. Runs in one sync transaction, collecting pending notes first
-     * and settling mirror writes so no compensating edit is queued.
+     * writing newer local progress. When [reset] is true and no newer stored progress exists,
+     * clears local progress, legacy offsets, and portable checkpoint. Runs in one sync
+     * transaction, collecting pending notes first and settling mirror writes so no compensating
+     * edit is queued.
      */
-    suspend fun reconcileDeferredChapter(store: SqlSyncStore, localId: Long) {
+    suspend fun reconcileDeferredChapter(store: SqlSyncStore, localId: Long, reset: Boolean = false) {
         store.seedInChunks(1) { sql, sync, _ ->
             collect(sql, sync)
-            Pass(sql, sync, emptySet()).reconcileChapterProgress(localId)
+            Pass(sql, sync, emptySet()).reconcileChapterProgress(localId, reset)
             settle(sql)
             false
         }
@@ -503,7 +530,24 @@ class LibraryMirror(
         private fun categoryIdOf(localId: Long): String? =
             sql.query("SELECT id FROM sync_category_rows WHERE localId = ?", listOf(localId)) { it.text(0)!! }.firstOrNull()
 
-        /** The row of a novel in the library here, by its sync id. */
+        private fun hasUncollectedNote(kind: String, localId: Long, field: String): Boolean = sql.query(
+            "SELECT 1 FROM sync_changes WHERE kind = ? AND localId = ? AND field = ? AND id <= ? LIMIT 1",
+            listOf(kind, localId, field, before),
+        ) { it }.isNotEmpty()
+
+        /**
+         * Finds the local novel row with mirrored resume provenance for [novelId], regardless of
+         * whether the novel is still marked favorite (a restore removes the novel before its resume).
+         */
+        private fun mirroredResumeNovelRow(novelId: String): Long? {
+            if (!hasMirroredResumesTable()) return null
+            return sql.query(
+                "SELECT n.id, n.sourceId, n.url FROM $MIRRORED_RESUMES m JOIN novels n ON n.id = m.novelId WHERE ${synced("n.")}",
+            ) { row ->
+                val id = wireSource(row.long(1)!!, row.text(2)!!)?.let { SyncIds.novelId(it, row.text(2)!!) }
+                if (id == novelId) row.long(0)!! else null
+            }.firstOrNull { it != null }
+        }
         private fun libraryRow(novelId: String): Long? {
             val rows = libraryRows ?: sql.query(
                 "SELECT id, sourceId, url FROM novels WHERE favorite = 1 AND ${synced()}",
@@ -579,16 +623,50 @@ class LibraryMirror(
         }
 
         private suspend fun reconcileStoredState() {
-            for (record in records.all()) {
-                when (record) {
-                    is SyncRecord.ChapterState -> if (record.progress != null) show(record, progressOnly = true)
-                    is SyncRecord.Resume -> show(record)
-                    else -> Unit
-                }
-            }
+            val progress = ReconcileProgress()
+            while (!reconcileStoredPage(progress, DEFAULT_SEED_CHUNK_SIZE).finished) Unit
         }
 
-        suspend fun reconcileChapterProgress(localId: Long) {
+        suspend fun reconcileStoredPage(progress: ReconcileProgress, limit: Int): ReconcileStep {
+            var remaining = limit
+            var processed = 0
+            if (progress.phase == 0) {
+                val ids = sql.query(
+                    "SELECT id FROM sync_chapter_states WHERE progress IS NOT NULL AND id > ? ORDER BY id LIMIT ?",
+                    listOf(progress.afterId, remaining.toLong()),
+                ) { it.text(0)!! }
+                for (id in ids) {
+                    records.chapterState(id)?.takeIf { it.progress != null }?.let {
+                        show(it, progressOnly = true, respectUncollectedNotes = true)
+                    }
+                }
+                processed += ids.size
+                remaining -= ids.size
+                if (ids.size >= limit) {
+                    progress.afterId = ids.last()
+                    return ReconcileStep(processed, finished = false)
+                }
+                progress.phase = 1
+                progress.afterId = ""
+            }
+            if (remaining <= 0) return ReconcileStep(processed, finished = false)
+            val resumeLimit = remaining
+            val resumeIds = sql.query(
+                "SELECT id FROM sync_resumes WHERE id > ? ORDER BY id LIMIT ?",
+                listOf(progress.afterId, resumeLimit.toLong()),
+            ) { it.text(0)!! }
+            for (id in resumeIds) {
+                records.resume(id)?.let { show(it, respectUncollectedNotes = true) }
+            }
+            processed += resumeIds.size
+            if (resumeIds.size >= resumeLimit) {
+                progress.afterId = resumeIds.last()
+                return ReconcileStep(processed, finished = false)
+            }
+            return ReconcileStep(processed, finished = true)
+        }
+
+        suspend fun reconcileChapterProgress(localId: Long, reset: Boolean = false) {
             val found = sql.query(
                 "SELECT c.url, n.sourceId, n.url FROM chapters c JOIN novels n ON n.id = c.novelId " +
                     "WHERE c.id = ? AND n.favorite = 1 AND ${synced("n.")}",
@@ -598,11 +676,28 @@ class LibraryMirror(
                 val novelUrl = SyncLimits.url(row.text(2))
                 val wire = novelUrl?.let { wireSource(row.long(1)!!, it) }
                 if (chapterUrl != null && novelUrl != null && wire != null) {
-                    SyncIds.chapterId(SyncIds.novelId(wire, novelUrl), chapterUrl)
+                    val novelId = SyncIds.novelId(wire, novelUrl)
+                    Triple(novelId, SyncIds.chapterId(novelId, chapterUrl), chapterUrl)
                 } else null
             }.firstOrNull() ?: return
-            val record = records.chapterState(found)?.takeIf { it.progress != null } ?: return
-            show(record, progressOnly = true)
+            val (novelId, chapterId, chapterUrl) = found
+            val stored = records.chapterState(chapterId)
+            when {
+                stored?.progress != null -> show(stored, progressOnly = true)
+                reset -> show(
+                    SyncRecord.ChapterState(
+                        chapterId = chapterId,
+                        novelId = novelId,
+                        chapterUrl = chapterUrl,
+                        read = false,
+                        progress = ChapterProgress(0.0),
+                        seq = 0,
+                        hlc = Hlc(0, 0, ""),
+                    ),
+                    progressOnly = true,
+                    removing = true,
+                )
+            }
         }
 
         /**
@@ -796,10 +891,11 @@ class LibraryMirror(
                 ?.let { ChapterProgress(it) }
             // Adopt stored progress for newly fetched or entering chapters that have no local progress yet.
             val enteringChapter = NEW in fields || fields.isEmpty()
-            val adoptedProgress = normalizedFraction?.takeIf {
+            val wantsAdopt = normalizedFraction?.takeIf {
                 enteringChapter && PROGRESS !in fields && (row.progress == null || row.progress == 0.0) &&
-                    it != row.progress && !isChapterActive(row.localId) && !(isIncognito() && isIncognitoProgress(row.localId))
+                    it != row.progress && !(isIncognito() && isIncognitoProgress(row.localId))
             }
+            val adoptedProgress = wantsAdopt?.takeUnless { deferIfChapterActive(row.localId, false) }
             // The label goes with whatever else there is to say. By itself it goes when the source
             // renames a chapter, and for a chapter sync knows without one, as an older version left it.
             val known = record != null || waiting.isNotEmpty()
@@ -996,7 +1092,12 @@ class LibraryMirror(
             }
         }
 
-        suspend fun show(record: SyncRecord.ChapterState, progressOnly: Boolean = false) {
+        suspend fun show(
+            record: SyncRecord.ChapterState,
+            progressOnly: Boolean = false,
+            removing: Boolean = false,
+            respectUncollectedNotes: Boolean = false,
+        ) {
             // Outside the library a novel's chapters are not sync's to write. They are weighed when it enters.
             val novelRow = libraryRow(record.novelId)?.takeIf { it !in entering } ?: return
             val rows = chapterRows.getOrPut(novelRow) {
@@ -1013,9 +1114,9 @@ class LibraryMirror(
                 // As the service has it, also when that is later or not at all: a restore can clear a first read.
                 val firstReadAt = if (progressOnly || waiting.any { it.firstReadAt != null }) row.firstReadAt else record.firstReadAt
                 val wantsProgress = remoteProgress != null && !waitingProgress && remoteProgress != row.progress &&
-                    !(isIncognito() && isIncognitoProgress(localId))
-                val active = wantsProgress && isChapterActive(localId)
-                if (active) onDeferredChapter(localId)
+                    !(isIncognito() && isIncognitoProgress(localId)) &&
+                    !(respectUncollectedNotes && hasUncollectedNote(CHAPTER, localId, PROGRESS))
+                val active = wantsProgress && deferIfChapterActive(localId, removing)
                 val applyProgress = wantsProgress && !active
                 val readChanged = !progressOnly && (read != row.read || firstReadAt != row.firstReadAt)
                 when {
@@ -1029,14 +1130,14 @@ class LibraryMirror(
             }
         }
 
-        suspend fun show(record: SyncRecord.Resume) {
+        suspend fun show(record: SyncRecord.Resume, respectUncollectedNotes: Boolean = false) {
             val novelRow = libraryRow(record.novelId)?.takeIf { it !in entering } ?: return
             val chapter = chapterForResume(record.novelId, novelRow, record.chapterId) ?: return
-            applyResume(record, novelRow, chapter)
+            applyResume(record, novelRow, chapter, respectUncollectedNotes)
         }
 
         suspend fun remove(record: SyncRecord.Resume) {
-            val novelRow = libraryRow(record.novelId)?.takeIf { it !in entering } ?: return
+            val novelRow = mirroredResumeNovelRow(record.novelId)?.takeIf { it !in entering } ?: return
             if (waiting(record.ref).any { it is SyncEdit.PutResume }) return
             revertMirroredResume(novelRow, revertLastReadAt = true)
         }
@@ -1064,9 +1165,15 @@ class LibraryMirror(
             return sql.query("SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.id = ?", listOf(localId), ::chapterRow).firstOrNull()
         }
 
-        private suspend fun applyResume(record: SyncRecord.Resume, novelRow: Long, chapter: ChapterRow) {
+        private suspend fun applyResume(
+            record: SyncRecord.Resume,
+            novelRow: Long,
+            chapter: ChapterRow,
+            respectUncollectedNotes: Boolean = false,
+        ) {
             if (isIncognito()) return
             if (waiting(record.ref).any { it is SyncEdit.PutResume }) return
+            if (respectUncollectedNotes && hasUncollectedNote(RESUME, novelRow, OPENED)) return
             val novel = sql.query(
                 "SELECT sourceId, url, title, thumbnailUrl, lastReadAt FROM novels WHERE id = ?",
                 listOf(novelRow),
@@ -1088,7 +1195,13 @@ class LibraryMirror(
             var trackedHistoryId: Long? = priorMirror?.historyRowId?.takeIf { priorMirror.chapterUrl == chapter.url }
             var trackedPreviousOpenedAt: Long? = priorMirror?.previousOpenedAt?.takeIf { priorMirror.chapterUrl == chapter.url }
             if (sourcePackage != null && (latest == null || latest.first != chapter.url || latest.second != resumeAt)) {
-                val chapterName = chapter.rawName.ifBlank { record.chapterTitle ?: chapter.url }
+                val chapterName = chapter.rawName.trim().ifEmpty {
+                    record.chapterTitle?.trim()?.ifEmpty { null }
+                        ?: fallbackChapterName(
+                            chapter.rawChapterNumber.takeIf { it >= 0.0 && it.isFinite() }
+                                ?: record.chapterNumber?.takeIf { it >= 0.0 && it.isFinite() },
+                        )
+                }
                 val existing = sql.query(
                     "SELECT id, openedAt FROM reading_history WHERE sourcePackage = ? AND novelUrl = ? AND chapterUrl = ?",
                     listOf(sourcePackage, novel.url, chapter.url),
@@ -1243,7 +1356,7 @@ class LibraryMirror(
         private const val CHAPTER = "chapter"
 
         /** The novel of the row has a chapter to resume it at. */
-        private const val RESUME = "resume"
+        const val RESUME = "resume"
 
         /** One-shot upgrade note to apply previously stored progress and resumes on upgraded installs. */
         private const val UPGRADE = "upgrade"
@@ -1273,7 +1386,7 @@ class LibraryMirror(
         const val PROGRESS = "progress"
 
         // Of a resume: the reader opened a chapter.
-        private const val OPENED = "opened"
+        const val OPENED = "opened"
 
         /**
          * Of a chapter or a resume: sync may lack its label, progress or resume, as an older
@@ -1306,6 +1419,15 @@ class LibraryMirror(
 
         internal fun defaultSourcePackageFor(sourceId: Long): String? =
             if (sourceId == LOCAL_SOURCE_ID) LOCAL_PKG else null
+
+        internal fun formatChapterNumber(number: Double): String {
+            val floatValue = number.toFloat()
+            return if (floatValue % 1f == 0f) floatValue.toLong().toString() else floatValue.toString()
+        }
+
+        internal fun defaultFallbackChapterName(number: Double?): String =
+            if (number != null && number >= 0.0 && number.isFinite()) "Chapter ${formatChapterNumber(number)}"
+            else "Untitled chapter"
 
         /** Normalizes a progress fraction to the Float precision stored in `chapters.readProgress`. */
         private fun Double.asProgress(): Double? = takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)?.toFloat()?.toString()?.toDouble()

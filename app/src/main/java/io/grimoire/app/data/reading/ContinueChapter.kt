@@ -24,7 +24,8 @@ internal const val REREAD_AFTER_COMPLETION_MS = 1_000L
 /**
  * Resolves the resume target for a novel from the latest local reading-history entry and the
  * latest synced [SyncRecord.Resume], preferring whichever is newer (breaking ties in favor of
- * the synced resume).
+ * the synced resume). When [hasPendingLocalResume] is true, a local resume edit is still queued
+ * and takes precedence over [syncedResume] just as the mirror guards local history.
  */
 internal fun resolveResume(
     sourceId: Long,
@@ -33,8 +34,10 @@ internal fun resolveResume(
     latestHistoryChapterUrl: String?,
     latestHistoryOpenedAt: Long?,
     syncedResume: SyncRecord.Resume?,
+    hasPendingLocalResume: Boolean = false,
 ): ResolvedResume? {
-    val syncedChapterUrl = syncedResume?.let { resume ->
+    val effectiveSyncedResume = syncedResume.takeUnless { hasPendingLocalResume }
+    val syncedChapterUrl = effectiveSyncedResume?.let { resume ->
         val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return@let null
         val novelId = SyncIds.novelId(wireSource, novelUrl)
         if (resume.novelId != novelId) return@let null
@@ -42,7 +45,7 @@ internal fun resolveResume(
             SyncLimits.url(chapter.url) != null && SyncIds.chapterId(novelId, chapter.url) == resume.chapterId
         }?.url
     }
-    val syncedAt = syncedResume?.hlc?.wallMillis
+    val syncedAt = effectiveSyncedResume?.hlc?.wallMillis
     return when {
         syncedChapterUrl != null &&
             (latestHistoryChapterUrl == null || (syncedAt != null && (latestHistoryOpenedAt == null || syncedAt >= latestHistoryOpenedAt))) ->

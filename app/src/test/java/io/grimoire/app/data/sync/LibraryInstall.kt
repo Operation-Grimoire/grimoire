@@ -25,15 +25,15 @@ internal open class LibraryInstall(
     mirrorRandom: Random,
     engineRandom: Random,
     sourcePackageFor: (Long) -> String? = { if (it == LOCAL_SOURCE_ID) LOCAL_PKG else "source" },
-    isChapterActive: (Long) -> Boolean = { false },
-    onDeferredChapter: (Long) -> Unit = {},
+    deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
+    fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
 ) {
     val database = LibraryDatabase().also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
     val mirror = LibraryMirror(
         random = mirrorRandom,
         sourcePackageFor = sourcePackageFor,
-        isChapterActive = isChapterActive,
-        onDeferredChapter = onDeferredChapter,
+        deferIfChapterActive = deferIfChapterActive,
+        fallbackChapterName = fallbackChapterName,
     )
     val store = SqlSyncStore(database, mirror)
     val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote, random = engineRandom)

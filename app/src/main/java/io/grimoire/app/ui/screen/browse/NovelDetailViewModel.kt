@@ -287,8 +287,10 @@ class NovelDetailViewModel @Inject constructor(
         .flatMapLatest { id -> if (id > 0L) readingHistoryDao.latestForNovel(id) else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val syncedResume: StateFlow<SyncRecord.Resume?> = syncRunner.synced
-        .onStart { emit(Unit) }
+    private val syncedResume: StateFlow<SyncRecord.Resume?> = combine(
+        syncRunner.synced.onStart { emit(Unit) },
+        latestReadingHistory,
+    ) { _, _ -> Unit }
         .map { syncRunner.resumeFor(canonicalSourceId, novelUrl) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

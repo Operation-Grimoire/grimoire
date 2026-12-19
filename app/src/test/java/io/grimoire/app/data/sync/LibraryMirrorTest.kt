@@ -4,6 +4,8 @@ import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.ActiveReaderTracker
+import io.grimoire.app.data.reading.DeferredChapterRelease
 import io.grimoire.reading.sync.ChapterProgress
 import io.grimoire.reading.sync.Choice
 import io.grimoire.reading.sync.EditResult
@@ -19,6 +21,7 @@ import io.grimoire.reading.sync.ReadIntent
 import io.grimoire.reading.sync.RecordKind
 import io.grimoire.reading.sync.RecordRef
 import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
@@ -26,7 +29,12 @@ import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncReport
+import io.grimoire.reading.sync.SyncSql
+import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.SyncState
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -112,9 +120,9 @@ class LibraryMirrorTest {
         install: Boolean = true,
         state: Boolean = true,
         sourcePackageFor: (Long) -> String? = { if (it == LOCAL_SOURCE_ID) "local" else "source" },
-        isChapterActive: (Long) -> Boolean = { false },
-        onDeferredChapter: (Long) -> Unit = {},
-    ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, isChapterActive, onDeferredChapter) {
+        deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
+        fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
+    ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, deferIfChapterActive, fallbackChapterName) {
         init {
             if (install) install()
             if (state) runBlocking { store.transaction { saveState(SyncState("owner", DEVICE)) } }
@@ -1153,7 +1161,7 @@ class LibraryMirrorTest {
 
     @Test fun queuedLocalProgressAndActiveReaderAreNotOverwrittenByRemotePull() {
         var activeId: Long? = null
-        val a = Device(isChapterActive = { it == activeId })
+        val a = Device(deferIfChapterActive = { id, _ -> id == activeId })
         a.pulledAll()
         val novel = a.save(novel(1))
         a.save(chapter(novel, 1).copy(readAnchorItemIndex = 5, readAnchorItemOffset = 10))
@@ -1259,8 +1267,13 @@ class LibraryMirrorTest {
 
     @Test fun deferredProgressAppliesWhenActiveReaderClosesWithoutLocalWriteAndRespectsLocalWrite() = runBlocking {
         var activeId: Long? = null
-        val deferred = ArrayList<Long>()
-        val a = Device(isChapterActive = { it == activeId }, onDeferredChapter = { deferred += it })
+        val deferred = ArrayList<Pair<Long, Boolean>>()
+        val a = Device(deferIfChapterActive = { id, reset ->
+            if (id == activeId) {
+                deferred += id to reset
+                true
+            } else false
+        })
         a.pulledAll()
         val novel = a.save(novel(1))
         a.save(chapter(novel, 1).copy(readProgress = 0.2f, readAnchorItemIndex = 3, readAnchorItemOffset = 7))
@@ -1271,7 +1284,7 @@ class LibraryMirrorTest {
         // Pull 0.85 while chapter 1 is active -> deferred, local row untouched.
         activeId = 1L
         a.pull(chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.85)))
-        assertEquals(listOf(1L), deferred)
+        assertEquals(listOf(1L to false), deferred)
         assertEquals(0.2, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
         assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
 
@@ -1290,6 +1303,237 @@ class LibraryMirrorTest {
         a.mirror.reconcileDeferredChapter(a.store, 2L)
         assertEquals(0.5, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
         assertEquals(listOf(state(1, 2).copy(progress = ChapterProgress(0.5))), a.edits())
+    }
+
+    @Test fun deferredTombstoneRemovalClearsActiveChapterOnCloseAndIsSupersededByNewerState() = runBlocking {
+        val tracker = ActiveReaderTracker()
+        val a = Device(deferIfChapterActive = tracker::deferIfActive)
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(readProgress = 0.65f, readAnchorItemIndex = 4, readAnchorItemOffset = 18))
+        a.save(chapter(novel, 2).copy(readProgress = 0.65f, readAnchorItemIndex = 5, readAnchorItemOffset = 22))
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'cp1'), (2, 'cp2')")
+        a.sent()
+
+        // Chapter 1: active at 0.65 with offsets and checkpoint; removing stored ChapterState defers reset.
+        tracker.enter(1L)
+        a.sync { remove(RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 1))) }
+        assertEquals(
+            "0.65|4|18",
+            a.database.sql.query("SELECT readProgress, readAnchorItemIndex, readAnchorItemOffset FROM chapters WHERE id = 1") {
+                "${it.double(0)!!.toFloat()}|${it.long(1)}|${it.long(2)}"
+            }.single(),
+        )
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+
+        // Close chapter 1 without a local write -> deferred reset clears progress, offsets, and checkpoint without echo.
+        var release1: DeferredChapterRelease? = null
+        val wait1 = launch(start = CoroutineStart.UNDISPATCHED) { release1 = tracker.releasedDeferred.first() }
+        tracker.leave(1L, wroteLocalProgress = false)
+        wait1.join()
+        assertEquals(DeferredChapterRelease(1L, reset = true), release1)
+        a.mirror.reconcileDeferredChapter(a.store, release1!!.chapterId, release1!!.reset)
+        assertEquals(
+            "0.0|0|0",
+            a.database.sql.query("SELECT readProgress, readAnchorItemIndex, readAnchorItemOffset FROM chapters WHERE id = 1") {
+                "${it.double(0)}|${it.long(1)}|${it.long(2)}"
+            }.single(),
+        )
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        a.assertQuiet()
+
+        // Chapter 2: tombstone removal followed by a newer remote state while still active supersedes the reset.
+        tracker.enter(2L)
+        a.sync { remove(RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 2))) }
+        a.pull(chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.4)))
+        var release2: DeferredChapterRelease? = null
+        val wait2 = launch(start = CoroutineStart.UNDISPATCHED) { release2 = tracker.releasedDeferred.first() }
+        tracker.leave(2L, wroteLocalProgress = false)
+        wait2.join()
+        assertEquals(DeferredChapterRelease(2L, reset = false), release2)
+        a.mirror.reconcileDeferredChapter(a.store, release2!!.chapterId, release2!!.reset)
+        assertEquals(0.4, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 2"))
+        a.assertQuiet()
+    }
+
+    @Test fun lateFetchedChapterActiveBeforeCollectDefersProgressAndReconcilesOnClose() = runBlocking {
+        val tracker = ActiveReaderTracker()
+        val a = Device(deferIfChapterActive = tracker::deferIfActive)
+        a.pull(
+            novelRecord(1),
+            chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.65)),
+        )
+        // Chapter is inserted and opened before sync consumes its chapter_added note.
+        val chId = a.save(chapter(1, 1))
+        tracker.enter(chId)
+        assertEquals(emptyList<SyncEdit>(), a.edits())
+        assertEquals(0.0, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = ?", listOf(chId)) { it.double(0)!! }.single(), 1e-6)
+
+        var release: DeferredChapterRelease? = null
+        val wait = launch(start = CoroutineStart.UNDISPATCHED) { release = tracker.releasedDeferred.first() }
+        tracker.leave(chId, wroteLocalProgress = false)
+        wait.join()
+        assertEquals(DeferredChapterRelease(chId, reset = false), release)
+        a.mirror.reconcileDeferredChapter(a.store, release!!.chapterId, release!!.reset)
+        assertEquals(0.65, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = ?", listOf(chId)) { it.double(0)!! }.single(), 1e-6)
+        a.assertQuiet()
+    }
+
+    @Test fun restoreRemovingBothNovelAndResumeRevertsMirroredHistoryAndLastReadAt() {
+        val a = Device()
+        val one = a.save(novel(1))
+        val two = a.save(novel(2))
+        for (c in 1..3) {
+            a.save(chapter(one, c).copy(chapterNumber = c.toFloat()))
+            a.save(chapter(two, c).copy(chapterNumber = c.toFloat()))
+        }
+        a.sent()
+
+        // Novel 1: remote-only history. Novel 2: genuine local history (/c/1 at T) + remote resume (/c/3).
+        a.open(two, "/c/1", T)
+        a.exec("UPDATE novels SET lastReadAt = ? WHERE id = ?", T, two)
+        a.sent()
+        val base2 = a.long("SELECT openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC LIMIT 1", two)!!
+        a.exec("UPDATE novels SET lastReadAt = ? WHERE id = ?", base2, two)
+
+        val r1 = SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(T + 5_000, 0, "dev_other"))
+        val r2 = SyncRecord.Resume(novelId(2), chapterId(2, 3), null, ++seq, Hlc(base2 + 10_000, 0, "dev_other"))
+        a.pull(r1, r2)
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_history WHERE novelId = ?", one))
+        assertEquals(T + 5_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", one))
+        assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", two))
+
+        // Full-pull restore removes both novels (clearing favorite = 0 first) and their resumes.
+        a.sync { removeOlderThan(2) }
+        assertEquals(0L, a.long("SELECT favorite FROM novels WHERE id = ?", one))
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history WHERE novelId = ?", one))
+        assertEquals(0L, a.long("SELECT lastReadAt FROM novels WHERE id = ?", one))
+        assertEquals(0L, a.long("SELECT favorite FROM novels WHERE id = ?", two))
+        assertEquals(listOf("/c/1"), a.database.sql.query("SELECT chapterUrl FROM reading_history WHERE novelId = ?", listOf(two)) { it.text(0)!! })
+        assertEquals(T, a.long("SELECT openedAt FROM reading_history WHERE novelId = ?", two))
+        assertEquals(T, a.long("SELECT lastReadAt FROM novels WHERE id = ?", two))
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM ${LibraryMirror.MIRRORED_RESUMES}"))
+        a.assertQuiet()
+    }
+
+    @Test fun removingResumeAfterLocalOpenAndTwoNewerRemoteResumesRestoresOriginalOpenedAt() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(chapterNumber = 1f))
+        a.sent()
+
+        // Local open of /c/1 at T, synced, then overwritten twice by newer remote resumes for /c/1.
+        a.open(novel, "/c/1", T)
+        a.exec("UPDATE novels SET lastReadAt = ? WHERE id = ?", T, novel)
+        a.sent()
+        val base = maxOf(T, a.long("SELECT openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC LIMIT 1", novel)!!)
+
+        val r1 = SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(base + 5_000, 0, "dev_other"))
+        val r2 = SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(base + 10_000, 0, "dev_other"))
+        a.pull(r1)
+        assertEquals(base + 5_000, a.long("SELECT openedAt FROM reading_history WHERE novelId = ?", novel))
+        a.pull(r2)
+        assertEquals(base + 10_000, a.long("SELECT openedAt FROM reading_history WHERE novelId = ?", novel))
+        assertEquals(base + 10_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
+
+        // Removing the synced resume must restore the original local openedAt == T and novels.lastReadAt == T.
+        a.sync { remove(r2.ref) }
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_history WHERE novelId = ?", novel))
+        assertEquals("/c/1", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ?", novel))
+        assertEquals(T, a.long("SELECT openedAt FROM reading_history WHERE novelId = ?", novel))
+        assertEquals(T, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
+        a.assertQuiet()
+    }
+
+    @Test fun upgradedInstallReconcilesStoredProgressAndResumesInBoundedPages() = runBlocking {
+        val a = Device()
+        a.pulledAll()
+        val n1 = a.save(novel(1))
+        val n2 = a.save(novel(2))
+        val n3 = a.save(novel(3))
+        for (c in 1..5) a.save(chapter(n1, c).copy(chapterNumber = c.toFloat()))
+        a.save(chapter(n2, 1).copy(chapterNumber = 1f))
+        a.save(chapter(n3, 1).copy(chapterNumber = 1f))
+        a.sent()
+
+        a.exec("DROP TABLE ${LibraryMirror.MIRRORED_RESUMES}")
+        for (c in 1..5) {
+            a.exec(
+                "INSERT OR REPLACE INTO sync_chapter_states (id, novelId, chapterUrl, read, firstReadAt, progress, anchor, seq, hlc, generation) " +
+                    "VALUES (?, ?, ?, 0, NULL, ?, NULL, ?, '$T:0:dev_other', 1)",
+                chapterId(1, c), novelId(1), "/c/$c", c * 0.15, 10L + c,
+            )
+        }
+        for ((idx, pair) in listOf(1 to 5, 2 to 1, 3 to 1).withIndex()) {
+            val (n, ch) = pair
+            a.exec(
+                "INSERT OR REPLACE INTO sync_resumes (id, chapterId, anchor, seq, hlc, generation) VALUES (?, ?, NULL, ?, '${T + 5_000 + idx}:0:dev_other', 1)",
+                novelId(n), chapterId(n, ch), 20L + idx,
+            )
+        }
+
+        a.install()
+        var transactions = 0
+        val countingDb = object : SyncSqlDatabase {
+            override suspend fun <T> transaction(block: suspend (SyncSql) -> T): T {
+                transactions++
+                return a.database.transaction(block)
+            }
+        }
+        val pagedStore = SqlSyncStore(countingDb, a.mirror)
+        a.mirror.seed(pagedStore, chunkSize = 2)
+
+        // 5 chapter states + 3 resumes at chunkSize = 2 requires at least 4 bounded transactions.
+        assertTrue("Expected bounded multi-transaction paging, got $transactions transactions", transactions >= 4)
+        for (c in 1..5) {
+            assertEquals(
+                c * 0.15,
+                a.database.sql.query("SELECT readProgress FROM chapters WHERE novelId = ? AND url = ?", listOf(n1, "/c/$c")) {
+                    it.double(0)!!
+                }.single(),
+                1e-5,
+            )
+        }
+        assertEquals("/c/5", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ?", n1))
+        assertEquals("/c/1", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ?", n2))
+        assertEquals("/c/1", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ?", n3))
+        a.assertQuiet()
+    }
+
+    @Test fun incomingResumeUsesBrowsingHistorySourcePackageWhenInstalledSourceIsUnknown() {
+        val a = Device(sourcePackageFor = { null })
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(chapterNumber = 1f))
+        a.sent()
+
+        a.exec(
+            "INSERT INTO browsing_history (sourcePackage, novelId, novelUrl, novelTitle, openedAt) VALUES (?, ?, ?, ?, ?)",
+            "io.grimoire.ext.cached", novel, "/n/1", "Novel 1", T - 1_000,
+        )
+        val resume = SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 5_000, 0, "dev_other"))
+        a.pull(resume)
+        assertEquals("io.grimoire.ext.cached", a.text("SELECT sourcePackage FROM reading_history WHERE novelId = ?", novel))
+        assertEquals("/c/1", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ?", novel))
+        assertEquals(T + 5_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
+        a.assertQuiet()
+    }
+
+    @Test fun incomingResumeWithBlankChapterNameUsesCleanFallbackInsteadOfRawUrl() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(name = "", chapterNumber = 5f))
+        a.save(chapter(novel, 2).copy(name = "   ", chapterNumber = -1f))
+        a.sent()
+
+        // Blank local name + null remote title with chapterNumber = 5 -> "Chapter 5", never "/c/1".
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 5_000, 0, "dev_other"), chapterTitle = null))
+        assertEquals("Chapter 5", a.text("SELECT chapterName FROM reading_history WHERE novelId = ? AND chapterUrl = '/c/1'", novel))
+
+        // Blank local name + null remote title with no chapter number -> "Untitled chapter", never "/c/2".
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(T + 10_000, 0, "dev_other"), chapterTitle = null))
+        assertEquals("Untitled chapter", a.text("SELECT chapterName FROM reading_history WHERE novelId = ? AND chapterUrl = '/c/2'", novel))
+        a.assertQuiet()
     }
 
     @Test fun removingResumeRevertsMirroredHistoryAndLastReadAtWithoutDeletingLocalHistory() {
@@ -1424,7 +1668,7 @@ class LibraryMirrorTest {
             novelRecord(1),
             chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.65)),
         )
-        // Chapter is inserted later with read = true, local firstReadAt, and zero progress.
+        // Pre-populate local read metadata with zero progress to isolate progress adoption from read-state writes.
         a.save(chapter(1, 1, read = true, firstReadAt = T).copy(readProgress = 0f))
         val queued = a.edits()
         assertEquals(listOf(state(1, 1).copy(read = read(ReadCause.BULK), firstReadAt = T, progress = null)), queued)

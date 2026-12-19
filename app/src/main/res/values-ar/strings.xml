@@ -437,6 +437,7 @@
     </plurals>
     <string name="novel_refresh_unlocked">تم فتح القفل</string>
     <string name="novel_chapter_number">الفصل %1$s</string>
+    <string name="novel_untitled_chapter">فصل بلا عنوان</string>
     <string name="novel_new_chapters_title">الفصول الجديدة</string>
     <string name="novel_new_chapters_description">اختر ما يحدث عندما تعثر المزامنة على فصول جديدة لهذه الرواية.</string>
     <string name="novel_notify_new">الإشعار بالفصول الجديدة</string>
