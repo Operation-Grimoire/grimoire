@@ -19,7 +19,7 @@
     <string name="account_sign_out">Sair</string>
     <string name="account_sign_out_confirm_title">Sair?</string>
     <string name="account_sign_out_confirm_body">Sua biblioteca continua neste dispositivo. A sincronização fica pausada enquanto você estiver desconectado. Algumas alterações não sincronizadas podem ser perdidas.</string>
-    <string name="account_what_syncs">Sua biblioteca, categorias, avaliações e capítulos lidos são sincronizados. Downloads, posições de leitura e livros locais ficam neste dispositivo.</string>
+    <string name="account_what_syncs">Sua biblioteca, categorias, avaliações, capítulos lidos, progresso de leitura, PIN de categorias ocultas e livros EPUB/TXT importados (pelo Book Locker) são sincronizados. Downloads de extensões e configurações do app ficam neste dispositivo.</string>
     <string name="account_library_choice_title">Esta biblioteca foi sincronizada com outra conta</string>
     <string name="account_library_choice_body">Sincronizá-la também com esta conta? Seus romances, categorias e capítulos lidos serão adicionados a esta conta. Para romances que já estão na conta, as avaliações e outros detalhes deste dispositivo podem substituir os da conta. Ou saia para deixá-la como está.</string>
     <string name="account_library_choice_confirm">Sincronizar esta biblioteca</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Tente novamente ou esqueça-a e entre do zero. Esquecê-la desconecta você: sua biblioteca continua neste dispositivo, mas alterações não sincronizadas podem ser perdidas.</string>
     <string name="account_restore_retry">Tentar novamente</string>
     <string name="account_restore_forget">Esquecer sessão salva</string>
+    <string name="sync_status_device_limit">Limite de dispositivos atingido</string>
+    <string name="sync_status_device_limit_body">O limite de dispositivos sincronizados do seu plano foi atingido. Remova um dispositivo antigo ou faça upgrade em Gerenciar conta e toque em Sincronizar agora.</string>
+    <string name="sync_status_book_storage_limit">Armazenamento do Book Locker cheio</string>
+    <string name="sync_status_book_storage_limit_body">Libere espaço ou faça upgrade do seu plano em Gerenciar conta e toque em Sincronizar agora.</string>
+    <string name="sync_quota_book_storage">Armazenamento do Book Locker</string>
 </resources>

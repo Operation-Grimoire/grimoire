@@ -315,7 +315,7 @@ another size or format for a hash (the service refuses that as `invalid_file`).
 `book_locker_unavailable`, or `quota_exceeded` with detail `book_storage`. The engine
 then drops `file` from the edit and sends the rest again, so a refused file holds back
 nothing else, and reports it in `SyncReport.fileRefusals`. Typed errors of the upload
-and download calls: `402` storage exceeded, `403` blocked, `404` not found, `503`
+and download calls: `402` storage exceeded (`BookStorageExceededException`, `PlanLimitException` with `reason: book_storage`, `ServiceQuotaExceededException` with `quotaCode: book_storage`, or bare `402` on upload only), `403` blocked, `404` not found, `503`
 locker unavailable.
 
 **Download.** `GET /v1/books/{novelId}/download` returns an address, its expiry and
@@ -444,7 +444,7 @@ stays the one source of truth: a nudge only says "pull now".
 | Account not yet provisioned (`AccessDeniedException` `account_not_provisioned`) | `ACCOUNT_NOT_PROVISIONED` |
 | Account being deleted (`AccessDeniedException` `account_deleting`) | `ACCOUNT_DELETING` |
 | Any other `AccessDeniedException` reason | `ACCOUNT_UNAVAILABLE` |
-| The account is at a limit (`ServiceQuotaExceededException`, HTTP 402; populates `quotaCode`) | `QUOTA_EXCEEDED` |
+| The account is at a limit (`ServiceQuotaExceededException`, `PlanLimitException`, or HTTP 402; populates `quotaCode` from `quotaCode` or `reason`) | `QUOTA_EXCEEDED` |
 | It is busy (`ThrottlingException`, HTTP 429; populates `retryAfterSeconds` from body or `Retry-After` header), or it failed (`InternalServerException`) | `UNAVAILABLE` |
 
 The service's name for the error decides these, not the status the answer came
@@ -455,6 +455,7 @@ something between the device and the service:
 | Status | `RemoteFailure` |
 | --- | --- |
 | 401 | `SIGNED_OUT` |
+| 402 | `QUOTA_EXCEEDED` |
 | 400, 413, 414, 422, 431 | `INVALID` |
 | Any other | `UNAVAILABLE` |
 
@@ -674,8 +675,8 @@ either way (see `SyncEngine.sync`).
 | --- | --- |
 | `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` cuts the wait short; a change of the library or a `refresh` does not |
 | The same, with a wait the service asked for (`retryAfterSeconds`) | Not before that wait is over, also when it is longer than the interval. `syncNow` does not cut it short: the sync then comes at its end. More than a day is taken for a day |
-| `SIGNED_OUT`, `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE`, or the store belongs to another account | None until `syncNow` or `start`. The queue stays as it is |
-| Anything else, also a failure on the device | After the interval. `SyncStatus.Failed.quotaCode` names the limit of a `QUOTA_EXCEEDED` |
+| `SIGNED_OUT`, `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE`, `QUOTA_EXCEEDED`, or the store belongs to another account | None until `syncNow` or `start`. The queue stays as it is. `SyncStatus.Failed.quotaCode` names the limit of a `QUOTA_EXCEEDED` |
+| Anything else, also a failure on the device | After the interval |
 
 `start` refuses an address `HttpSyncRemote` refuses, and an account other than
 the one the store holds. In both cases it installs nothing. `stop` cancels the sync
@@ -769,7 +770,7 @@ from earlier attempts, in place of the success checkmark.
 The screen reads the runner's `SyncStatus`: syncing, the time of the last sync, an
 outage with the time of the next try, and its own line for `SIGNED_OUT`,
 `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE` and
-`QUOTA_EXCEEDED` (with the limit's translated name, for the service's `QuotaCode`s). "Sync now" also turns sync back on when it
+`QUOTA_EXCEEDED` (with dedicated device-limit and Book Locker storage messaging, the limit's translated name, and a direct Manage account link). "Sync now" also turns sync back on when it
 is off for a signed-in account.
 
 If Android ends the app while the person is in the browser, Cardea starts the app with

@@ -767,6 +767,7 @@
     <string name="book_locker_sign_in">登入後即可從 Book Locker 下載這本書。</string>
     <string name="book_locker_error_too_large">檔案太大，無法存入 Book Locker（每個檔案 100 MB）</string>
     <string name="book_locker_error_full">你的 Book Locker 已滿</string>
+    <string name="book_locker_error_full_usage">你的 Book Locker 已滿（已使用 %1$s / %2$s）</string>
     <string name="book_locker_error_blocked">此檔案無法儲存在 Book Locker 中</string>
     <string name="book_locker_error_unavailable">Book Locker 暫時無法使用</string>
     <string name="book_locker_error_not_found">這本書已不在你的 Book Locker 中</string>

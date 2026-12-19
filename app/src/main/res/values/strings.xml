@@ -783,6 +783,7 @@
     <string name="book_locker_sign_in">Sign in to download this book from your Book Locker.</string>
     <string name="book_locker_error_too_large">Too large for the Book Locker (100 MB per file)</string>
     <string name="book_locker_error_full">Your Book Locker is full</string>
+    <string name="book_locker_error_full_usage">Your Book Locker is full (%1$s of %2$s used)</string>
     <string name="book_locker_error_blocked">This file can\'t be stored in the Book Locker</string>
     <string name="book_locker_error_unavailable">The Book Locker is unavailable right now</string>
     <string name="book_locker_error_not_found">This book is no longer in your Book Locker</string>

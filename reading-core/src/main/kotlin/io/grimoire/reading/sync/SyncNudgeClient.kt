@@ -68,9 +68,9 @@ data class NudgeTiming(
  *   backoff. None of that is a sync failure: the pull cadence goes on as before, and a
  *   lost nudge only delays a change to the next pull.
  *
- * [run] returns only when the service refused the account itself (signed out, not
- * provisioned, being deleted, unavailable): asking again would get the same answer.
- * Cancelling it closes the socket.
+ * [run] returns only when the service refused the account or its plan limits (signed out,
+ * not provisioned, being deleted, unavailable, quota exceeded): asking again would get the
+ * same answer. Cancelling it closes the socket.
  */
 class SyncNudgeClient(
     private val ticket: suspend () -> WsTicket,
@@ -188,12 +188,13 @@ class SyncNudgeClient(
     }
 
     companion object {
-        /** Refusals of the account itself: the client stops instead of asking again. */
+        /** Refusals of the account or its plan limits: the client stops instead of asking again. */
         val STOPPING = setOf(
             RemoteFailure.SIGNED_OUT,
             RemoteFailure.ACCOUNT_NOT_PROVISIONED,
             RemoteFailure.ACCOUNT_DELETING,
             RemoteFailure.ACCOUNT_UNAVAILABLE,
+            RemoteFailure.QUOTA_EXCEEDED,
         )
     }
 }

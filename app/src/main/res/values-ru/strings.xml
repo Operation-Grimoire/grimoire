@@ -818,6 +818,7 @@
     <string name="book_locker_sign_in">Войдите, чтобы скачать эту книгу из Book Locker.</string>
     <string name="book_locker_error_too_large">Слишком большой файл для Book Locker (100 МБ на файл)</string>
     <string name="book_locker_error_full">Ваш Book Locker заполнен</string>
+    <string name="book_locker_error_full_usage">Ваш Book Locker заполнен (использовано %1$s из %2$s)</string>
     <string name="book_locker_error_blocked">Этот файл нельзя хранить в Book Locker</string>
     <string name="book_locker_error_unavailable">Book Locker сейчас недоступен</string>
     <string name="book_locker_error_not_found">Этой книги больше нет в Book Locker</string>

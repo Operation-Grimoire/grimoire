@@ -19,7 +19,7 @@
     <string name="account_sign_out">Keluar</string>
     <string name="account_sign_out_confirm_title">Keluar?</string>
     <string name="account_sign_out_confirm_body">Pustaka Anda tetap ada di perangkat ini. Sinkronisasi dijeda selama Anda keluar. Sebagian perubahan yang belum disinkronkan mungkin hilang.</string>
-    <string name="account_what_syncs">Pustaka, kategori, rating, dan bab yang sudah dibaca disinkronkan. Unduhan, posisi baca, dan buku lokal tetap di perangkat ini.</string>
+    <string name="account_what_syncs">Pustaka, kategori, rating, bab yang sudah dibaca, progres baca, PIN kategori tersembunyi, dan buku EPUB/TXT impor (melalui Book Locker) disinkronkan. Unduhan ekstensi dan pengaturan aplikasi tetap di perangkat ini.</string>
     <string name="account_library_choice_title">Pustaka ini pernah disinkronkan dengan akun lain</string>
     <string name="account_library_choice_body">Sinkronkan juga dengan akun ini? Novel, kategori, dan bab yang sudah dibaca akan ditambahkan ke akun ini. Untuk novel yang sudah ada di akun ini, rating dan detail lain dari perangkat ini dapat menggantikan yang ada di akun. Atau keluar untuk membiarkannya apa adanya.</string>
     <string name="account_library_choice_confirm">Sinkronkan pustaka ini</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Coba lagi, atau lupakan sesi ini dan masuk dari awal. Melupakannya akan membuat Anda keluar: pustaka Anda tetap ada di perangkat ini, tetapi perubahan yang belum disinkronkan mungkin hilang.</string>
     <string name="account_restore_retry">Coba lagi</string>
     <string name="account_restore_forget">Lupakan sesi tersimpan</string>
+    <string name="sync_status_device_limit">Batas perangkat tercapai</string>
+    <string name="sync_status_device_limit_body">Batas perangkat sinkronisasi paket Anda sudah penuh. Hapus perangkat lama atau tingkatkan paket di Kelola akun, lalu ketuk Sinkronkan sekarang.</string>
+    <string name="sync_status_book_storage_limit">Penyimpanan Book Locker penuh</string>
+    <string name="sync_status_book_storage_limit_body">Kosongkan ruang atau tingkatkan paket di Kelola akun, lalu ketuk Sinkronkan sekarang.</string>
+    <string name="sync_quota_book_storage">Penyimpanan Book Locker</string>
 </resources>

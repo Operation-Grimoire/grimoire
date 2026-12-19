@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -286,10 +287,11 @@ class SyncRunnerAccountTest {
 
     @Test fun theStatusNamesTheLimitTheAccountIsAt() = runTest {
         val runner = runner()
-        remote.refusal = SyncRemoteException(RemoteFailure.QUOTA_EXCEEDED, "full", quotaCode = "devices")
+        remote.refusal = SyncRemoteException(RemoteFailure.QUOTA_EXCEEDED, "full", quotaCode = "device_limit")
         runner.start(connection)
         runCurrent()
-        assertEquals(SyncStatus.Failed(RemoteFailure.QUOTA_EXCEEDED, "full", 0, INTERVAL, "devices"), runner.status.value)
+        assertEquals(SyncStatus.Failed(RemoteFailure.QUOTA_EXCEEDED, "full", 0, null, "device_limit"), runner.status.value)
+        assertNull(runner.live.value)
     }
 
     @Test fun nobodySignedInStartsNothing() = runTest {

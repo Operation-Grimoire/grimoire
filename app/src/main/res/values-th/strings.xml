@@ -766,6 +766,7 @@
     <string name="book_locker_sign_in">ลงชื่อเข้าใช้เพื่อดาวน์โหลดหนังสือเล่มนี้จาก Book Locker</string>
     <string name="book_locker_error_too_large">ใหญ่เกินไปสำหรับ Book Locker (100 MB ต่อไฟล์)</string>
     <string name="book_locker_error_full">Book Locker ของคุณเต็มแล้ว</string>
+    <string name="book_locker_error_full_usage">Book Locker ของคุณเต็มแล้ว (ใช้ไป %1$s จาก %2$s)</string>
     <string name="book_locker_error_blocked">ไม่สามารถเก็บไฟล์นี้ใน Book Locker ได้</string>
     <string name="book_locker_error_unavailable">Book Locker ไม่พร้อมใช้งานในขณะนี้</string>
     <string name="book_locker_error_not_found">หนังสือเล่มนี้ไม่อยู่ใน Book Locker แล้ว</string>

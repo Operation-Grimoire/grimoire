@@ -1,0 +1,7 @@
+{
+  "android": [
+    {"category": "fix", "text": "Account sync and Book Locker now clearly report plan limits (such as syncing device limits and Book Locker storage full), stop background retry loops cleanly, and offer a direct Manage account button."},
+    {"category": "other", "text": "Updated the Account & sync summary to accurately describe synced reading progress, hidden-categories PIN, and Book Locker files, and forwarded HTTP Retry-After headers on rate-limited sync responses."}
+  ],
+  "desktop": []
+}

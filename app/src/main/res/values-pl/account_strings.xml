@@ -19,7 +19,7 @@
     <string name="account_sign_out">Wyloguj się</string>
     <string name="account_sign_out_confirm_title">Wylogować się?</string>
     <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
-    <string name="account_what_syncs">Synchronizowane są biblioteka, kategorie, oceny i przeczytane rozdziały. Pobrane pliki, pozycje czytania i lokalne książki zostają na tym urządzeniu.</string>
+    <string name="account_what_syncs">Synchronizowane są biblioteka, kategorie, oceny, przeczytane rozdziały, postęp czytania, kod PIN ukrytych kategorii oraz zaimportowane książki EPUB/TXT (przez Book Locker). Pobrane rozdziały z rozszerzeń i ustawienia aplikacji zostają na tym urządzeniu.</string>
     <string name="account_library_choice_title">Ta biblioteka była synchronizowana z innym kontem</string>
     <string name="account_library_choice_body">Synchronizować ją również z tym kontem? Jej powieści, kategorie i przeczytane rozdziały zostaną dodane do tego konta. W przypadku powieści, które już są na koncie, oceny i inne dane z tego urządzenia mogą zastąpić te z konta. Możesz też się wylogować i zostawić ją bez zmian.</string>
     <string name="account_library_choice_confirm">Synchronizuj tę bibliotekę</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Spróbuj ponownie albo zapomnij ją i zaloguj się od nowa. Zapomnienie jej wylogowuje: biblioteka zostaje na tym urządzeniu, ale niezsynchronizowane zmiany mogą zostać utracone.</string>
     <string name="account_restore_retry">Spróbuj ponownie</string>
     <string name="account_restore_forget">Zapomnij zapisaną sesję</string>
+    <string name="sync_status_device_limit">Osiągnięto limit urządzeń</string>
+    <string name="sync_status_device_limit_body">Limit synchronizowanych urządzeń w Twoim planie został wyczerpany. Usuń starsze urządzenie lub ulepsz plan w Zarządzaj kontem, a następnie stuknij Synchronizuj teraz.</string>
+    <string name="sync_status_book_storage_limit">Pamięć Book Locker jest pełna</string>
+    <string name="sync_status_book_storage_limit_body">Zwolnij miejsce lub ulepsz plan w Zarządzaj kontem, a następnie stuknij Synchronizuj teraz.</string>
+    <string name="sync_quota_book_storage">Pamięć Book Locker</string>
 </resources>

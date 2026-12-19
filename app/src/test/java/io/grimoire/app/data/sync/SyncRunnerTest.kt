@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -367,12 +368,12 @@ class SyncRunnerTest {
     @Test fun anotherKindOfFailureStartsTheBackoffOver() = runTest {
         val runner = runner()
         remote.failures.addAll(
-            listOf(RemoteFailure.UNAVAILABLE, RemoteFailure.UNAVAILABLE, RemoteFailure.QUOTA_EXCEEDED, RemoteFailure.UNAVAILABLE),
+            listOf(RemoteFailure.UNAVAILABLE, RemoteFailure.UNAVAILABLE, RemoteFailure.INVALID, RemoteFailure.UNAVAILABLE),
         )
         runner.start(connection)
         advanceTimeBy(SyncRunner.RETRY_BASE * 3 + 1)
         val refused = runner.status.value as SyncStatus.Failed
-        assertEquals(RemoteFailure.QUOTA_EXCEEDED, refused.failure)
+        assertEquals(RemoteFailure.INVALID, refused.failure)
 
         advanceTimeBy(INTERVAL)
         val failed = runner.status.value as SyncStatus.Failed
@@ -447,7 +448,7 @@ class SyncRunnerTest {
 
     @Test fun aRefusalOfTheRequestWaitsForTheInterval() = runTest {
         val runner = runner()
-        remote.failures.add(RemoteFailure.QUOTA_EXCEEDED)
+        remote.failures.add(RemoteFailure.INVALID)
         runner.start(connection)
         runCurrent()
         assertEquals(INTERVAL, (runner.status.value as SyncStatus.Failed).next)
@@ -455,6 +456,35 @@ class SyncRunnerTest {
         assertEquals(1, remote.pulls())
         advanceTimeBy(2)
         assertEquals(2, remote.pulls())
+    }
+
+    @Test fun quotaExceededHaltsSyncAndClearsLiveUntilSyncNow() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertTrue(runner.live.value != null)
+
+        remote.failures.add(RemoteFailure.QUOTA_EXCEEDED)
+        assertTrue(runner.syncNow())
+        runCurrent()
+        val failed = runner.status.value as SyncStatus.Failed
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, failed.failure)
+        assertNull(failed.next)
+        assertNull(runner.live.value)
+
+        // Neither time, foreground refreshes, nor local edits retry while halted.
+        val pullsBefore = remote.pulls()
+        addNovel(1)
+        changes.emit(Unit)
+        runner.refresh()
+        advanceTimeBy(INTERVAL * 3)
+        assertEquals(pullsBefore, remote.pulls())
+
+        // Manual "Sync now" resumes and restores live once the limit is resolved.
+        assertTrue(runner.syncNow())
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertTrue(runner.live.value != null)
     }
 
     @Test fun aFailureOnTheDeviceIsReportedAndTriedAgain() = runTest {

@@ -255,6 +255,25 @@ class BookLockerTest {
         failure<BookLockerUnavailableException> { locker.prepareUpload(file) }
         wire.answer("""{"message":"Payment"}""", 402)
         assertNull(failure<BookStorageExceededException> { locker.prepareUpload(file) }.bookBytes)
+        // PlanLimitException(book_storage) and ServiceQuotaExceededException(book_storage) also surface as BookStorageExceededException.
+        wire.answer("""{"__type":"PlanLimitException","reason":"book_storage","message":"Full","bookBytes":95000000,"bookStorageLimitBytes":100000000}""", 402)
+        val planFull = failure<BookStorageExceededException> { locker.prepareUpload(file) }
+        assertEquals(95_000_000L, planFull.bookBytes)
+        assertEquals(100_000_000L, planFull.bookStorageLimitBytes)
+        wire.answer("""{"__type":"ServiceQuotaExceededException","quotaCode":"book_storage","message":"Full","bookBytes":98000000,"bookStorageLimitBytes":100000000}""", 402)
+        val quotaFull = failure<BookStorageExceededException> { locker.prepareUpload(file) }
+        assertEquals(98_000_000L, quotaFull.bookBytes)
+        assertEquals(100_000_000L, quotaFull.bookStorageLimitBytes)
+        // PlanLimitException(device_limit) on upload is not storage-full: it falls through to SyncRemoteException(QUOTA_EXCEEDED).
+        wire.answer("""{"__type":"PlanLimitException","reason":"device_limit","message":"Device limit"}""", 402)
+        val deviceLimit = failure<SyncRemoteException> { locker.prepareUpload(file) }
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, deviceLimit.failure)
+        assertEquals("device_limit", deviceLimit.quotaCode)
+        // Bare HTTP 402 on download/delete is not misread as storage-full: it falls through to QUOTA_EXCEEDED.
+        wire.answer("""{"message":"Payment"}""", 402)
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, failure<SyncRemoteException> { locker.prepareDownload(novelId) }.failure)
+        wire.answer("""{"message":"Payment"}""", 402)
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, failure<SyncRemoteException> { locker.deleteFile(novelId) }.failure)
         // What every request shares stays as it was.
         wire.answer("""{"__type":"AccessDeniedException","reason":"account_deleting","message":"Deleting"}""", 403)
         assertEquals(RemoteFailure.ACCOUNT_DELETING, failure<SyncRemoteException> { locker.prepareUpload(file) }.failure)

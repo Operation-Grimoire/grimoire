@@ -19,7 +19,7 @@
     <string name="account_sign_out">로그아웃</string>
     <string name="account_sign_out_confirm_title">로그아웃할까요?</string>
     <string name="account_sign_out_confirm_body">서재는 이 기기에 남아 있습니다. 로그아웃한 동안 동기화가 중지됩니다. 동기화되지 않은 변경 사항 중 일부가 사라질 수 있습니다.</string>
-    <string name="account_what_syncs">서재, 카테고리, 평점, 읽은 챕터가 동기화됩니다. 다운로드, 읽던 위치, 로컬 책은 이 기기에 남습니다.</string>
+    <string name="account_what_syncs">서재, 카테고리, 평점, 읽은 챕터, 읽기 진행률, 숨김 카테고리 PIN 및 가져온 EPUB/TXT 책(Book Locker 사용)이 동기화됩니다. 확장 프로그램 다운로드와 앱 설정은 이 기기에 남습니다.</string>
     <string name="account_library_choice_title">이 서재는 다른 계정과 동기화되어 있었습니다</string>
     <string name="account_library_choice_body">이 계정과도 동기화할까요? 소설, 카테고리, 읽은 챕터가 이 계정에 추가됩니다. 이미 이 계정에 있는 소설은 이 기기의 평점 등 정보가 계정의 정보를 대체할 수 있습니다. 그대로 두려면 로그아웃하세요.</string>
     <string name="account_library_choice_confirm">이 서재 동기화</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">다시 시도하거나, 저장된 정보를 지우고 처음부터 로그인하세요. 지우면 로그아웃됩니다. 서재는 이 기기에 남지만 동기화되지 않은 변경 사항은 사라질 수 있습니다.</string>
     <string name="account_restore_retry">다시 시도</string>
     <string name="account_restore_forget">저장된 로그인 정보 지우기</string>
+    <string name="sync_status_device_limit">기기 한도에 도달했습니다</string>
+    <string name="sync_status_device_limit_body">요금제의 동기화 기기 한도가 가득 찼습니다. 계정 관리에서 이전 기기를 제거하거나 요금제를 업그레이드한 후 지금 동기화를 누르세요.</string>
+    <string name="sync_status_book_storage_limit">Book Locker 저장 공간이 가득 찼습니다</string>
+    <string name="sync_status_book_storage_limit_body">계정 관리에서 공간을 확보하거나 요금제를 업그레이드한 후 지금 동기화를 누르세요.</string>
+    <string name="sync_quota_book_storage">Book Locker 저장 공간</string>
 </resources>

@@ -343,7 +343,45 @@ class BookLockerSyncTest {
         assertEquals(emptyList<SyncEdit>(), upload())
         assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
         assertNull(sync.transfers.value[url2])
+        assertEquals(BookLockerUsage(100, 100), view().storageUsage)
         assertEquals(listOf("status", "upload $sha"), locker.calls)
+
+        // Subsequent background syncs do not hammer /v1/books/upload with remaining waiting books while storage is still full.
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(listOf("status", "upload $sha", "status"), locker.calls)
+        assertNull(sync.transfers.value[url2])
+
+        // Once fresh GET /v1/account shows room (e.g. plan upgrade or remote deletion), the latch clears automatically.
+        locker.status = BookLockerStatus(true, 100, 100 + bytes2.size.toLong())
+        assertEquals(listOf(url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+        assertEquals(BookLockerUsage(100, 100 + bytes2.size.toLong()), view().storageUsage)
+    }
+
+    @Test fun storageFullLatchClearsOnRemoveFromCloudAndResetClearsInMemoryState() = runBlocking {
+        twoBooks()
+        locker.status = BookLockerStatus(true, 100, 100)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
+        assertEquals(true, view().lockerEnabled)
+        assertEquals(BookLockerUsage(100, 100), view().storageUsage)
+
+        // Removing a book from cloud clears the storage-full latch so remaining books can upload once there is room.
+        locker.status = BookLockerStatus(true, 0, 1000)
+        assertTrue(sync.removeFromCloud(url))
+        assertEquals(listOf(url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+
+        // Reset (on sign-out / account switch) clears transfers, lockerEnabled, usage, and storage-full latch.
+        locker.status = BookLockerStatus(true, 100, 100)
+        sync.uploadAgain(url)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
+        sync.reset()
+        assertTrue(sync.transfers.value.isEmpty())
+        assertNull(view().lockerEnabled)
+        assertNull(view().storageUsage)
+        assertNull(view().transfer)
+        locker.status = BookLockerStatus(true, 0, 1000)
+        assertEquals(listOf(url, url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
     }
 
     @Test fun aTitleWithASlashIsOneFileName() {

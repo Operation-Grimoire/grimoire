@@ -19,7 +19,7 @@
     <string name="account_sign_out">登出</string>
     <string name="account_sign_out_confirm_title">要登出嗎？</string>
     <string name="account_sign_out_confirm_body">你的書櫃會保留在此裝置上。登出期間會暫停同步。部分未同步的變更可能會遺失。</string>
-    <string name="account_what_syncs">同步書櫃、分類、評分和已讀章節。下載內容、閱讀位置和本機書籍保留在此裝置上。</string>
+    <string name="account_what_syncs">同步書櫃、分類、評分、已讀章節、閱讀進度、隱藏分類 PIN 碼以及匯入的 EPUB/TXT 書籍（透過 Book Locker）。擴充功能下載內容與應用程式設定保留在此裝置上。</string>
     <string name="account_library_choice_title">此書櫃曾與另一個帳號同步</string>
     <string name="account_library_choice_body">也與此帳號同步嗎？其中的小說、分類和已讀章節將新增到此帳號。對於此帳號中已有的小說，此裝置上的評分等資訊可能會取代帳號中的資訊。或登出以保持原樣。</string>
     <string name="account_library_choice_confirm">同步此書櫃</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">請重試，或忘記它並重新登入。忘記後會登出：你的書櫃會保留在此裝置上，但未同步的變更可能會遺失。</string>
     <string name="account_restore_retry">重試</string>
     <string name="account_restore_forget">忘記已儲存的登入資訊</string>
+    <string name="sync_status_device_limit">已達裝置數量上限</string>
+    <string name="sync_status_device_limit_body">目前方案的同步裝置數量已滿。請在管理帳戶中移除舊裝置或升級方案，然後點擊立即同步。</string>
+    <string name="sync_status_book_storage_limit">Book Locker 儲存空間已滿</string>
+    <string name="sync_status_book_storage_limit_body">請在管理帳戶中釋放空間或升級方案，然後點擊立即同步。</string>
+    <string name="sync_quota_book_storage">Book Locker 儲存空間</string>
 </resources>

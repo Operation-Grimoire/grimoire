@@ -19,7 +19,7 @@
     <string name="account_sign_out">تسجيل الخروج</string>
     <string name="account_sign_out_confirm_title">هل تريد تسجيل الخروج؟</string>
     <string name="account_sign_out_confirm_body">تبقى مكتبتك على هذا الجهاز. تتوقف المزامنة ما دمت خارج الحساب. قد تفقد بعض التغييرات التي لم تتم مزامنتها.</string>
-    <string name="account_what_syncs">تتم مزامنة مكتبتك وفئاتك وتقييماتك والفصول المقروءة. تبقى التنزيلات ومواضع القراءة والكتب المحلية على هذا الجهاز.</string>
+    <string name="account_what_syncs">تتم مزامنة مكتبتك وفئاتك وتقييماتك والفصول المقروءة وتقدم القراءة ورمز PIN للفئات المخفية وكتب EPUB/TXT المستوردة (عبر Book Locker). تبقى تنزيلات الإضافات وإعدادات التطبيق على هذا الجهاز.</string>
     <string name="account_library_choice_title">تمت مزامنة هذه المكتبة مع حساب آخر</string>
     <string name="account_library_choice_body">هل تريد مزامنتها مع هذا الحساب أيضًا؟ ستُضاف رواياتها وفئاتها وفصولها المقروءة إلى هذا الحساب. وللروايات الموجودة بالفعل في هذا الحساب، قد تحل تقييمات هذا الجهاز وتفاصيله الأخرى محل ما في الحساب. أو سجّل الخروج لإبقائها كما هي.</string>
     <string name="account_library_choice_confirm">زامن هذه المكتبة</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">حاول مجددًا، أو انسَها وسجّل الدخول من البداية. نسيانها يسجّل خروجك: تبقى مكتبتك على هذا الجهاز، لكن قد تفقد التغييرات التي لم تتم مزامنتها.</string>
     <string name="account_restore_retry">حاول مجددًا</string>
     <string name="account_restore_forget">نسيان بيانات الدخول المحفوظة</string>
+    <string name="sync_status_device_limit">تم بلوغ حد الأجهزة</string>
+    <string name="sync_status_device_limit_body">بلغت الحد الأقصى لأجهزة المزامنة في خطتك. أزل جهازًا قديمًا أو قم بالترقية من إدارة الحساب، ثم اضغط زامن الآن.</string>
+    <string name="sync_status_book_storage_limit">مساحة تخزين Book Locker ممتلئة</string>
+    <string name="sync_status_book_storage_limit_body">أفرغ بعض المساحة أو قم بترقية خطتك من إدارة الحساب، ثم اضغط زامن الآن.</string>
+    <string name="sync_quota_book_storage">تخزين Book Locker</string>
 </resources>

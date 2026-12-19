@@ -100,7 +100,7 @@ internal class SyncHttpClient(
                 "client_token_mismatch" -> RemoteFailure.TOKEN_MISMATCH
                 else -> RemoteFailure.UNAVAILABLE
             }
-            "ServiceQuotaExceededException" -> RemoteFailure.QUOTA_EXCEEDED
+            "ServiceQuotaExceededException", "PlanLimitException" -> RemoteFailure.QUOTA_EXCEEDED
             // The service is busy or failed, whatever status that came with: nothing is wrong with the request.
             "ThrottlingException", "InternalServerException" -> RemoteFailure.UNAVAILABLE
             // Another error of the service's, one a later service added, or the word
@@ -109,6 +109,7 @@ internal class SyncHttpClient(
             // again one edit at a time. The rest is worth the same request later.
             else -> when (response.status) {
                 401 -> RemoteFailure.SIGNED_OUT
+                402 -> RemoteFailure.QUOTA_EXCEEDED
                 400, 413, 414, 422, 431 -> RemoteFailure.INVALID
                 else -> RemoteFailure.UNAVAILABLE
             }
@@ -126,8 +127,9 @@ internal class SyncHttpClient(
             error?.number("retryAfterSeconds")?.takeIf { it >= 0 }
                 ?: response.header("retry-after")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
         } else null
-        val quotaCode = if (type == "ServiceQuotaExceededException" || response.status == 402) {
+        val quotaCode = if (failure == RemoteFailure.QUOTA_EXCEEDED) {
             error?.text("quotaCode")?.takeIf { it.isNotEmpty() }
+                ?: reason?.takeIf { it.isNotEmpty() }
         } else null
         return SyncRemoteException(
             failure = failure,

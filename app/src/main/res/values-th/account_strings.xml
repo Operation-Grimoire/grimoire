@@ -19,7 +19,7 @@
     <string name="account_sign_out">ออกจากระบบ</string>
     <string name="account_sign_out_confirm_title">ออกจากระบบหรือไม่</string>
     <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ การเปลี่ยนแปลงบางอย่างที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
-    <string name="account_what_syncs">คลังหนังสือ หมวดหมู่ คะแนน และตอนที่อ่านแล้วจะถูกซิงค์ ส่วนการดาวน์โหลด ตำแหน่งการอ่าน และหนังสือในเครื่องจะอยู่ในอุปกรณ์นี้</string>
+    <string name="account_what_syncs">คลังหนังสือ หมวดหมู่ คะแนน ตอนที่อ่านแล้ว ความคืบหน้าการอ่าน รหัส PIN ของหมวดหมู่ที่ซ่อน และหนังสือ EPUB/TXT ที่นำเข้า (ผ่าน Book Locker) จะถูกซิงค์ ส่วนการดาวน์โหลดจากส่วนขยายและการตั้งค่าแอปจะอยู่ในอุปกรณ์นี้</string>
     <string name="account_library_choice_title">คลังหนังสือนี้เคยซิงค์กับบัญชีอื่น</string>
     <string name="account_library_choice_body">ซิงค์กับบัญชีนี้ด้วยหรือไม่ นิยาย หมวดหมู่ และตอนที่อ่านแล้วจะถูกเพิ่มในบัญชีนี้ สำหรับนิยายที่มีอยู่ในบัญชีนี้แล้ว คะแนนและรายละเอียดอื่นจากอุปกรณ์นี้อาจแทนที่ข้อมูลในบัญชี หรือออกจากระบบเพื่อเก็บไว้ตามเดิม</string>
     <string name="account_library_choice_confirm">ซิงค์คลังหนังสือนี้</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">ลองอีกครั้ง หรือลืมข้อมูลนี้แล้วลงชื่อเข้าใช้ใหม่ตั้งแต่ต้น การลืมจะทำให้คุณออกจากระบบ คลังหนังสือยังอยู่ในอุปกรณ์นี้ แต่การเปลี่ยนแปลงที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
     <string name="account_restore_retry">ลองอีกครั้ง</string>
     <string name="account_restore_forget">ลืมการลงชื่อเข้าใช้ที่บันทึกไว้</string>
+    <string name="sync_status_device_limit">ครบจำนวนอุปกรณ์สูงสุดแล้ว</string>
+    <string name="sync_status_device_limit_body">จำนวนอุปกรณ์ที่ซิงค์ได้ในแผนของคุณเต็มแล้ว ลบอุปกรณ์เก่าหรืออัปเกรดแผนในจัดการบัญชี แล้วแตะซิงค์ตอนนี้</string>
+    <string name="sync_status_book_storage_limit">พื้นที่จัดเก็บ Book Locker เต็มแล้ว</string>
+    <string name="sync_status_book_storage_limit_body">เพิ่มพื้นที่ว่างหรืออัปเกรดแผนในจัดการบัญชี แล้วแตะซิงค์ตอนนี้</string>
+    <string name="sync_quota_book_storage">พื้นที่จัดเก็บ Book Locker</string>
 </resources>

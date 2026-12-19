@@ -800,6 +800,7 @@
     <string name="book_locker_sign_in">Connectez-vous pour télécharger ce livre depuis votre Book Locker.</string>
     <string name="book_locker_error_too_large">Trop volumineux pour le Book Locker (100 Mo par fichier)</string>
     <string name="book_locker_error_full">Votre Book Locker est plein</string>
+    <string name="book_locker_error_full_usage">Votre Book Locker est plein (%1$s sur %2$s utilisés)</string>
     <string name="book_locker_error_blocked">Ce fichier ne peut pas être stocké dans le Book Locker</string>
     <string name="book_locker_error_unavailable">Le Book Locker est indisponible pour le moment</string>
     <string name="book_locker_error_not_found">Ce livre n\'est plus dans votre Book Locker</string>

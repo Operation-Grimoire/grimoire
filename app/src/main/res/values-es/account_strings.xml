@@ -19,7 +19,7 @@
     <string name="account_sign_out">Cerrar sesión</string>
     <string name="account_sign_out_confirm_title">¿Cerrar sesión?</string>
     <string name="account_sign_out_confirm_body">Tu biblioteca se queda en este dispositivo. La sincronización se pausa mientras la sesión está cerrada. Es posible que se pierdan algunos cambios sin sincronizar.</string>
-    <string name="account_what_syncs">Se sincronizan tu biblioteca, categorías, valoraciones y capítulos leídos. Las descargas, posiciones de lectura y libros locales se quedan en este dispositivo.</string>
+    <string name="account_what_syncs">Se sincronizan tu biblioteca, categorías, valoraciones, capítulos leídos, progreso de lectura, PIN de categorías ocultas y libros EPUB/TXT importados (mediante Book Locker). Las descargas de extensiones y los ajustes de la app se quedan en este dispositivo.</string>
     <string name="account_library_choice_title">Esta biblioteca se sincronizó con otra cuenta</string>
     <string name="account_library_choice_body">¿Sincronizarla también con esta cuenta? Sus novelas, categorías y capítulos leídos se añadirán a esta cuenta. En las novelas que ya están en la cuenta, las valoraciones y otros datos de este dispositivo pueden reemplazar los de la cuenta. O cierra sesión para dejarla como está.</string>
     <string name="account_library_choice_confirm">Sincronizar esta biblioteca</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Vuelve a intentarlo, u olvídala e inicia sesión desde el principio. Olvidarla cierra tu sesión: tu biblioteca se queda en este dispositivo, pero pueden perderse cambios sin sincronizar.</string>
     <string name="account_restore_retry">Reintentar</string>
     <string name="account_restore_forget">Olvidar sesión guardada</string>
+    <string name="sync_status_device_limit">Límite de dispositivos alcanzado</string>
+    <string name="sync_status_device_limit_body">Has alcanzado el límite de dispositivos sincronizados de tu plan. Elimina un dispositivo antiguo o mejora tu plan en Gestionar cuenta y luego pulsa Sincronizar ahora.</string>
+    <string name="sync_status_book_storage_limit">Almacenamiento de Book Locker lleno</string>
+    <string name="sync_status_book_storage_limit_body">Libera espacio o mejora tu plan en Gestionar cuenta y luego pulsa Sincronizar ahora.</string>
+    <string name="sync_quota_book_storage">Almacenamiento de Book Locker</string>
 </resources>

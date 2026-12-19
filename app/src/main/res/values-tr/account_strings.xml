@@ -19,7 +19,7 @@
     <string name="account_sign_out">Oturumu kapat</string>
     <string name="account_sign_out_confirm_title">Oturum kapatılsın mı?</string>
     <string name="account_sign_out_confirm_body">Kitaplığın bu cihazda kalır. Oturum kapalıyken eşitleme duraklatılır. Henüz eşitlenmemiş bazı değişiklikler kaybolabilir.</string>
-    <string name="account_what_syncs">Kitaplığın, kategorilerin, puanların ve okunan bölümlerin eşitlenir. İndirmeler, okuma konumları ve yerel kitaplar bu cihazda kalır.</string>
+    <string name="account_what_syncs">Kitaplığın, kategorilerin, puanların, okunan bölümlerin, okuma ilerlemen, gizli kategori PIN\'i ve içe aktarılan EPUB/TXT kitapların (Book Locker ile) eşitlenir. Eklenti indirmeleri ve uygulama ayarları bu cihazda kalır.</string>
     <string name="account_library_choice_title">Bu kitaplık başka bir hesapla eşitlenmişti</string>
     <string name="account_library_choice_body">Bu hesapla da eşitlensin mi? Romanları, kategorileri ve okunan bölümleri bu hesaba eklenir. Bu hesapta zaten bulunan romanlarda, bu cihazın puanları ve diğer bilgileri hesaptakilerin yerine geçebilir. Ya da olduğu gibi bırakmak için oturumu kapat.</string>
     <string name="account_library_choice_confirm">Bu kitaplığı eşitle</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Yeniden dene ya da onu unutup baştan oturum aç. Unutmak oturumunu kapatır: kitaplığın bu cihazda kalır ama eşitlenmemiş değişiklikler kaybolabilir.</string>
     <string name="account_restore_retry">Yeniden dene</string>
     <string name="account_restore_forget">Kayıtlı oturumu unut</string>
+    <string name="sync_status_device_limit">Cihaz sınırına ulaşıldı</string>
+    <string name="sync_status_device_limit_body">Planındaki eşitleme cihazı sınırı doldu. Hesabı yönet bölümünden eski bir cihazı kaldır veya planını yükselt, ardından Şimdi eşitle\'ye dokun.</string>
+    <string name="sync_status_book_storage_limit">Book Locker depolama alanı dolu</string>
+    <string name="sync_status_book_storage_limit_body">Hesabı yönet bölümünden yer aç veya planını yükselt, ardından Şimdi eşitle\'ye dokun.</string>
+    <string name="sync_quota_book_storage">Book Locker depolaması</string>
 </resources>

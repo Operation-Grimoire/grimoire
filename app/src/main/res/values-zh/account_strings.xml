@@ -19,7 +19,7 @@
     <string name="account_sign_out">退出登录</string>
     <string name="account_sign_out_confirm_title">要退出登录吗？</string>
     <string name="account_sign_out_confirm_body">你的书库会保留在此设备上。退出登录期间会暂停同步。部分未同步的更改可能会丢失。</string>
-    <string name="account_what_syncs">同步书库、分类、评分和已读章节。下载内容、阅读位置和本地书籍保留在此设备上。</string>
+    <string name="account_what_syncs">同步书库、分类、评分、已读章节、阅读进度、隐藏分类 PIN 码以及导入的 EPUB/TXT 书籍（通过 Book Locker）。扩展下载内容和应用设置保留在此设备上。</string>
     <string name="account_library_choice_title">此书库曾与另一个账号同步</string>
     <string name="account_library_choice_body">也与此账号同步吗？其中的小说、分类和已读章节将添加到此账号。对于此账号中已有的小说，此设备上的评分等信息可能会替换账号中的信息。或者退出登录以保持原样。</string>
     <string name="account_library_choice_confirm">同步此书库</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">请重试，或忘记它并重新登录。忘记后会退出登录：你的书库会保留在此设备上，但未同步的更改可能会丢失。</string>
     <string name="account_restore_retry">重试</string>
     <string name="account_restore_forget">忘记已保存的登录信息</string>
+    <string name="sync_status_device_limit">已达设备数量上限</string>
+    <string name="sync_status_device_limit_body">当前套餐的同步设备数量已满。请在管理账户中移除旧设备或升级套餐，然后点击立即同步。</string>
+    <string name="sync_status_book_storage_limit">Book Locker 存储空间已满</string>
+    <string name="sync_status_book_storage_limit_body">请在管理账户中释放空间或升级套餐，然后点击立即同步。</string>
+    <string name="sync_quota_book_storage">Book Locker 存储空间</string>
 </resources>

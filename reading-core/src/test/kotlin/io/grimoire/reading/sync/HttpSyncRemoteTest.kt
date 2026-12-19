@@ -294,13 +294,15 @@ class HttpSyncRemoteTest {
             Triple(403, service("AccessDeniedException", "account_deleting"), RemoteFailure.ACCOUNT_DELETING),
             Triple(403, service("AccessDeniedException", "a_later_reason"), RemoteFailure.ACCOUNT_UNAVAILABLE),
             Triple(402, service("ServiceQuotaExceededException", null), RemoteFailure.QUOTA_EXCEEDED),
+            Triple(402, service("PlanLimitException", "device_limit"), RemoteFailure.QUOTA_EXCEEDED),
+            Triple(402, service("org.grimoireapp.cloud#PlanLimitException", "book_storage"), RemoteFailure.QUOTA_EXCEEDED),
             Triple(429, service("ThrottlingException", null), RemoteFailure.UNAVAILABLE),
             Triple(500, service("InternalServerException", null), RemoteFailure.UNAVAILABLE),
             Triple(404, service("ResourceNotFoundException", null), RemoteFailure.UNAVAILABLE),
             Triple(409, service("org.grimoireapp.cloud#ConflictException", "cursor_expired"), RemoteFailure.CURSOR_EXPIRED),
             // An error a later service added: its status says what it can.
             Triple(409, service("AnErrorFromALaterService", "cursor_expired"), RemoteFailure.UNAVAILABLE),
-            Triple(402, service("AnErrorFromALaterService", null), RemoteFailure.UNAVAILABLE),
+            Triple(402, service("AnErrorFromALaterService", null), RemoteFailure.QUOTA_EXCEEDED),
             Triple(422, service("AnErrorFromALaterService", null), RemoteFailure.INVALID),
             // The service's own word for busy or failed counts for more than the status it came with.
             Triple(400, service("ThrottlingException", null), RemoteFailure.UNAVAILABLE),
@@ -308,6 +310,7 @@ class HttpSyncRemoteTest {
             Triple(422, service("com.example.availability#ThrottlingException", null), RemoteFailure.UNAVAILABLE),
             // Not the service's own answers. Only a status that can be about what was sent is invalid.
             Triple(401, "", RemoteFailure.SIGNED_OUT),
+            Triple(402, "", RemoteFailure.QUOTA_EXCEEDED),
             Triple(400, "Bad request", RemoteFailure.INVALID),
             Triple(413, "Too large", RemoteFailure.INVALID),
             Triple(414, "", RemoteFailure.INVALID),
@@ -399,6 +402,27 @@ class HttpSyncRemoteTest {
             assertEquals(code, err.quotaCode)
             assertNull(err.retryAfterSeconds)
         }
+
+        // 402 PlanLimitException with reason (device_limit, book_storage).
+        for (reason in listOf("device_limit", "book_storage")) {
+            val plan = Wire()
+            plan.answer(
+                """{"message":"Plan limit reached.","requestId":"r-3","reason":"$reason","__type":"PlanLimitException"}""",
+                status = 402,
+            )
+            val err = failure { plan.remote.register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, "1.0")) }
+            assertEquals(RemoteFailure.QUOTA_EXCEEDED, err.failure)
+            assertEquals(reason, err.quotaCode)
+            assertNull(err.retryAfterSeconds)
+        }
+
+        // Bare HTTP 402 without __type falls back to QUOTA_EXCEEDED with null quotaCode.
+        val bare = Wire()
+        bare.answer("""{"message":"Payment required."}""", status = 402)
+        val bareErr = failure { bare.remote.pull(DEVICE, null, 200) }
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, bareErr.failure)
+        assertNull(bareErr.quotaCode)
+        assertNull(bareErr.retryAfterSeconds)
     }
 
     @Test fun sessionBackedRemoteRefreshesTokenOnceOnSignedOut() = runBlocking {

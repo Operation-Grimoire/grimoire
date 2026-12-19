@@ -767,6 +767,7 @@
     <string name="book_locker_sign_in">Book Locker에서 이 책을 다운로드하려면 로그인하세요.</string>
     <string name="book_locker_error_too_large">Book Locker에 넣기에는 너무 큽니다(파일당 100MB)</string>
     <string name="book_locker_error_full">Book Locker가 가득 찼습니다</string>
+    <string name="book_locker_error_full_usage">Book Locker가 가득 찼습니다 (%2$s 중 %1$s 사용됨)</string>
     <string name="book_locker_error_blocked">이 파일은 Book Locker에 저장할 수 없습니다</string>
     <string name="book_locker_error_unavailable">지금은 Book Locker를 사용할 수 없습니다</string>
     <string name="book_locker_error_not_found">이 책은 더 이상 Book Locker에 없습니다</string>

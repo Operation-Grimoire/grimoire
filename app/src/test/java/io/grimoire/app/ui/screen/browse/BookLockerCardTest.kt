@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
+import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.BookTransfer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +17,16 @@ class BookLockerCardTest {
         keptLocal: Boolean = false,
         syncing: Boolean = true,
         lockerEnabled: Boolean? = true,
-    ) = BookFileView(local = local, inCloud = inCloud, syncing = syncing, transfer = transfer, keptLocal = keptLocal, lockerEnabled = lockerEnabled)
+        storageUsage: BookLockerUsage? = null,
+    ) = BookFileView(
+        local = local,
+        inCloud = inCloud,
+        syncing = syncing,
+        transfer = transfer,
+        keptLocal = keptLocal,
+        lockerEnabled = lockerEnabled,
+        storageUsage = storageUsage,
+    )
 
     @Test fun visibilityCoversAllFourBranches() {
         // Branch 1: cloud-only or any active/failed transfer is always visible, even signed out or without lockerEnabled.
@@ -50,6 +60,20 @@ class BookLockerCardTest {
         assertEquals(
             BookLockerCardState(BookLockerLine.NOT_UPLOADED, BookFileProblem.TOO_LARGE),
             bookLockerCardState(view(transfer = BookTransfer.Failed(BookFileProblem.TOO_LARGE, upload = true))),
+        )
+        // Storage full exposes Manage account CTA and usage context alongside retry.
+        val usage = BookLockerUsage(98_000_000L, 100_000_000L)
+        assertEquals(
+            BookLockerCardState(
+                BookLockerLine.NOT_UPLOADED,
+                BookFileProblem.STORAGE_FULL,
+                BookLockerAction.RETRY_UPLOAD,
+                showManageAccount = true,
+                storageUsage = usage,
+            ),
+            bookLockerCardState(
+                view(transfer = BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), storageUsage = usage),
+            ),
         )
     }
 

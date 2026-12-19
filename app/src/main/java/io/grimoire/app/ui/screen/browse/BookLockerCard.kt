@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.browse
 
+import android.text.format.Formatter
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +26,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.auth.account.AccountConfig
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
+import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.BookTransfer
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.CloudDownload
@@ -52,6 +59,8 @@ internal data class BookLockerCardState(
     val line: BookLockerLine,
     val problem: BookFileProblem? = null,
     val action: BookLockerAction? = null,
+    val showManageAccount: Boolean = false,
+    val storageUsage: BookLockerUsage? = null,
 )
 
 /**
@@ -63,7 +72,7 @@ internal data class BookLockerCardState(
 internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
     val transfer = view.transfer
     val failed = transfer as? BookTransfer.Failed
-    return when {
+    val state = when {
         transfer == BookTransfer.Downloading -> BookLockerCardState(BookLockerLine.DOWNLOADING)
         transfer == BookTransfer.Uploading -> BookLockerCardState(BookLockerLine.UPLOADING)
         view.cloudOnly -> BookLockerCardState(
@@ -95,6 +104,11 @@ internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
         )
         else -> BookLockerCardState(BookLockerLine.WAITING, failed?.problem)
     }
+    return if (state.problem == BookFileProblem.STORAGE_FULL) {
+        state.copy(showManageAccount = true, storageUsage = view.storageUsage)
+    } else {
+        state
+    }
 }
 
 /**
@@ -111,6 +125,15 @@ internal fun BookLockerCard(
     modifier: Modifier = Modifier,
 ) {
     var confirmRemove by remember { mutableStateOf(false) }
+    val browser = LocalUriHandler.current
+    val context = LocalContext.current
+    val openManageAccount: () -> Unit = {
+        try {
+            browser.openUri(AccountConfig.PORTAL)
+        } catch (_: IllegalArgumentException) {
+            Toast.makeText(context, R.string.account_problem_no_browser, Toast.LENGTH_SHORT).show()
+        }
+    }
     OutlinedCard(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val state = bookLockerCardState(view)
@@ -131,27 +154,49 @@ internal fun BookLockerCard(
             if (state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.UPLOADING) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            state.problem?.let { Problem(it) }
-            when (state.action) {
-                BookLockerAction.DOWNLOAD, BookLockerAction.RETRY_DOWNLOAD ->
-                    Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
-                        Icon(AppIcons.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(
-                                if (state.action == BookLockerAction.RETRY_DOWNLOAD) R.string.book_locker_retry else R.string.book_locker_download,
-                            ),
-                        )
+            state.problem?.let { Problem(it, state.storageUsage) }
+            if (state.showManageAccount) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(onClick = openManageAccount) {
+                        Text(stringResource(R.string.account_manage))
                     }
-                BookLockerAction.RETRY_UPLOAD ->
-                    TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_retry)) }
-                BookLockerAction.UPLOAD ->
-                    TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_upload)) }
-                BookLockerAction.REMOVE ->
-                    TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.book_locker_remove)) }
-                BookLockerAction.SIGN_IN ->
-                    Text(stringResource(R.string.book_locker_sign_in), style = MaterialTheme.typography.bodySmall)
-                null -> Unit
+                    when (state.action) {
+                        BookLockerAction.RETRY_UPLOAD ->
+                            TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_retry)) }
+                        BookLockerAction.UPLOAD ->
+                            TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_upload)) }
+                        BookLockerAction.DOWNLOAD, BookLockerAction.RETRY_DOWNLOAD ->
+                            TextButton(onClick = onDownload) { Text(stringResource(R.string.book_locker_retry)) }
+                        BookLockerAction.REMOVE ->
+                            TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.book_locker_remove)) }
+                        BookLockerAction.SIGN_IN, null -> Unit
+                    }
+                }
+            } else {
+                when (state.action) {
+                    BookLockerAction.DOWNLOAD, BookLockerAction.RETRY_DOWNLOAD ->
+                        Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
+                            Icon(AppIcons.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(
+                                    if (state.action == BookLockerAction.RETRY_DOWNLOAD) R.string.book_locker_retry else R.string.book_locker_download,
+                                ),
+                            )
+                        }
+                    BookLockerAction.RETRY_UPLOAD ->
+                        TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_retry)) }
+                    BookLockerAction.UPLOAD ->
+                        TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_upload)) }
+                    BookLockerAction.REMOVE ->
+                        TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.book_locker_remove)) }
+                    BookLockerAction.SIGN_IN ->
+                        Text(stringResource(R.string.book_locker_sign_in), style = MaterialTheme.typography.bodySmall)
+                    null -> Unit
+                }
             }
         }
     }
@@ -187,19 +232,27 @@ private fun Line(text: String, download: Boolean) {
 }
 
 @Composable
-private fun Problem(problem: BookFileProblem) {
+private fun Problem(problem: BookFileProblem, storageUsage: BookLockerUsage? = null) {
+    val context = LocalContext.current
+    val text = when (problem) {
+        BookFileProblem.TOO_LARGE -> stringResource(R.string.book_locker_error_too_large)
+        BookFileProblem.STORAGE_FULL -> if (storageUsage != null) {
+            stringResource(
+                R.string.book_locker_error_full_usage,
+                Formatter.formatShortFileSize(context, storageUsage.usedBytes),
+                Formatter.formatShortFileSize(context, storageUsage.limitBytes),
+            )
+        } else {
+            stringResource(R.string.book_locker_error_full)
+        }
+        BookFileProblem.BLOCKED -> stringResource(R.string.book_locker_error_blocked)
+        BookFileProblem.UNAVAILABLE -> stringResource(R.string.book_locker_error_unavailable)
+        BookFileProblem.NOT_FOUND -> stringResource(R.string.book_locker_error_not_found)
+        BookFileProblem.DAMAGED -> stringResource(R.string.book_locker_error_damaged)
+        BookFileProblem.FAILED -> stringResource(R.string.book_locker_error_failed)
+    }
     Text(
-        stringResource(
-            when (problem) {
-                BookFileProblem.TOO_LARGE -> R.string.book_locker_error_too_large
-                BookFileProblem.STORAGE_FULL -> R.string.book_locker_error_full
-                BookFileProblem.BLOCKED -> R.string.book_locker_error_blocked
-                BookFileProblem.UNAVAILABLE -> R.string.book_locker_error_unavailable
-                BookFileProblem.NOT_FOUND -> R.string.book_locker_error_not_found
-                BookFileProblem.DAMAGED -> R.string.book_locker_error_damaged
-                BookFileProblem.FAILED -> R.string.book_locker_error_failed
-            },
-        ),
+        text,
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodySmall,
     )
