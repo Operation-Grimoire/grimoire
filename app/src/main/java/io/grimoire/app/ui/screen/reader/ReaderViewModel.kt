@@ -10,6 +10,7 @@ import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.source.web.PageListSource
 import io.grimoire.app.R
+import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
 import io.grimoire.app.util.imageUrl
@@ -96,6 +97,7 @@ class ReaderViewModel @Inject constructor(
     readingStateDao: ReadingStateDao,
     private val novelDao: NovelDao,
     private val openedHistory: AndroidOpenedHistory,
+    private val activeReaderTracker: ActiveReaderTracker,
     private val incognitoManager: io.grimoire.app.data.preferences.IncognitoManager,
     private val readerPreferences: ReaderPreferences,
     private val libraryPreferences: LibraryPreferences,
@@ -141,6 +143,7 @@ class ReaderViewModel @Inject constructor(
     internal val completionNotice: StateFlow<CompletionSaveNotice?> = _completionNotice.asStateFlow()
     private var leaving = false
     private var cleared = false
+    private var activeTrackedChapterId: Long? = null
     private val _saveError = MutableStateFlow<String?>(null)
     internal val saveError: StateFlow<String?> = _saveError.asStateFlow()
     private val _positionNotice = MutableStateFlow<CheckpointNotice?>(null)
@@ -403,8 +406,17 @@ class ReaderViewModel @Inject constructor(
 
     fun loadPages() = loadPages(preloaded = null)
 
+    private fun trackActiveChapter(chapterId: Long?) {
+        val previous = activeTrackedChapterId
+        if (previous == chapterId) return
+        if (previous != null) activeReaderTracker.leave(previous)
+        if (chapterId != null) activeReaderTracker.enter(chapterId)
+        activeTrackedChapterId = chapterId
+    }
+
     private fun loadPages(preloaded: TtsChapterContent?) {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
+        trackActiveChapter(chapter.id)
         checkpoints.retire()
         flushProgress()
         loadPagesJob?.cancel()
@@ -440,13 +452,16 @@ class ReaderViewModel @Inject constructor(
                         chapterImageStore.localImageUri(fresh.novelId, fresh.url, page.index, result.cacheRevision)
                     }
                 }
-                val prepared = prepareReaderCheckpoint(loaded, checkpoints,
-                    LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
-                        fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0 || fresh.readProgress != 0f
-                    })
+                val legacyViewport = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
+                    fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0
+                }
+                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress)
                 // Some extensions return normally even after cancellation.
                 currentCoroutineContext().ensureActive()
                 if (_chapters.value.getOrNull(_currentIndex.value)?.id != chapter.id) return@launch
+                if (fresh != chapter && livePosition.value?.chapterId != chapter.id) {
+                    _chapters.update { list -> list.map { if (it.id == fresh.id) fresh else it } }
+                }
                 _content.value = prepared
                 _positionNotice.value = prepared.checkpoint?.restore?.notice
                 persistenceScope.launch { synchronizeVisualWriter() }
@@ -555,6 +570,7 @@ class ReaderViewModel @Inject constructor(
     override fun onCleared() {
         cleared = true
         leaving = true
+        trackActiveChapter(null)
         visualWriter.setTarget(null)
         checkpoints.retire()
         flushProgress()

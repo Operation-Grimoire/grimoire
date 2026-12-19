@@ -13,9 +13,11 @@ import io.grimoire.reading.anchor.ReadingProjection
 import io.grimoire.reading.anchor.ReaderCheckpointLoad
 import io.grimoire.reading.anchor.ReaderCheckpoints
 import io.grimoire.reading.anchor.LegacyReaderViewport
+import io.grimoire.reading.anchor.ReaderViewport
 import io.grimoire.reading.storage.ChapterStorageObservation
 import java.util.Collections
 import java.util.UUID
+import kotlin.math.roundToInt
 
 /** Atomically published load. Audio keeps its previous input; the screen uses the mapped body. */
 internal class ReaderContent(
@@ -23,15 +25,38 @@ internal class ReaderContent(
     val storageObservation: ChapterStorageObservation? = null,
     val checkpoint: ReaderCheckpointLoad? = null,
     val loaded: LoadedChapter? = null,
+    val syncedViewport: ReaderViewport? = null,
 ) {
     // Stable lazy-item identity for this load; not a measured-layout or persistence/session token.
     val loadKey: String = UUID.randomUUID().toString()
+
+    fun restoreViewport(): ReaderViewport? = syncedViewport ?: checkpoint?.restore?.viewport
+}
+
+/** Maps a synced fraction-only reading progress (`0 < readProgress <= 1`) to a viewport item index. */
+internal fun syncedProgressViewport(readProgress: Float, itemCount: Int): ReaderViewport? {
+    if (!readProgress.isFinite() || readProgress <= 0f || itemCount <= 1) return null
+    val clamped = readProgress.coerceIn(0f, 1f)
+    val index = (clamped * (itemCount - 1)).roundToInt().coerceIn(0, itemCount - 1)
+    return ReaderViewport(index = index, offset = 0, end = clamped >= 1f)
 }
 
 /** Production preparation, also exercised with real Room in instrumentation. No restore callback writes. */
-internal suspend fun prepareReaderCheckpoint(content: ReaderContent, checkpoints: ReaderCheckpoints,
-    legacy: LegacyReaderViewport?): ReaderContent = ReaderContent(content.chapterId, content.projection, content.pages,
-        content.storageObservation, checkpoints.open(content.projection, content.storageObservation, legacy), content.loaded)
+internal suspend fun prepareReaderCheckpoint(
+    content: ReaderContent,
+    checkpoints: ReaderCheckpoints,
+    legacy: LegacyReaderViewport?,
+    readProgress: Float = 0f,
+): ReaderContent {
+    val load = checkpoints.open(content.projection, content.storageObservation, legacy)
+    val synced = if (legacy == null && load.restore.logical == null && load.restore.notice == null) {
+        syncedProgressViewport(readProgress, content.projection.itemCount)
+    } else null
+    return ReaderContent(
+        content.chapterId, content.projection, content.pages,
+        content.storageObservation, load, content.loaded, synced,
+    )
+}
 
 internal fun androidReaderContent(
     chapterId: Long, key: ChapterKey?, loaded: LoadedChapter,

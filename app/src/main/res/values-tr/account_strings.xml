@@ -19,7 +19,7 @@
     <string name="account_sign_out">Oturumu kapat</string>
     <string name="account_sign_out_confirm_title">Oturum kapatılsın mı?</string>
     <string name="account_sign_out_confirm_body">Kitaplığın bu cihazda kalır. Oturum kapalıyken eşitleme duraklatılır. Henüz eşitlenmemiş bazı değişiklikler kaybolabilir.</string>
-    <string name="account_what_syncs">Kitaplığın, kategorilerin, puanların, okunan bölümlerin, gizli kategori PIN\'i ve içe aktarılan EPUB/TXT kitapların (Book Locker ile) eşitlenir. Eklenti indirmeleri, okuma konumları ve uygulama ayarları bu cihazda kalır.</string>
+    <string name="account_what_syncs">Kitaplığın, kategorilerin, puanların, okunan bölümlerin, okuma ilerlemen ve kaldığın yer, gizli kategori PIN\'i ve içe aktarılan EPUB/TXT kitapların (Book Locker ile) eşitlenir. Eklenti indirmeleri ve uygulama ayarları bu cihazda kalır.</string>
     <string name="account_library_choice_title">Bu kitaplık başka bir hesapla eşitlenmişti</string>
     <string name="account_library_choice_body">Bu hesapla da eşitlensin mi? Romanları, kategorileri ve okunan bölümleri bu hesaba eklenir. Bu hesapta zaten bulunan romanlarda, bu cihazın puanları ve diğer bilgileri hesaptakilerin yerine geçebilir. Ya da olduğu gibi bırakmak için oturumu kapat.</string>
     <string name="account_library_choice_confirm">Bu kitaplığı eşitle</string>

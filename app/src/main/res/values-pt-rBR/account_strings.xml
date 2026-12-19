@@ -19,7 +19,7 @@
     <string name="account_sign_out">Sair</string>
     <string name="account_sign_out_confirm_title">Sair?</string>
     <string name="account_sign_out_confirm_body">Sua biblioteca continua neste dispositivo. A sincronização fica pausada enquanto você estiver desconectado. Algumas alterações não sincronizadas podem ser perdidas.</string>
-    <string name="account_what_syncs">Sua biblioteca, categorias, avaliações, capítulos lidos, PIN de categorias ocultas e livros EPUB/TXT importados (pelo Book Locker) são sincronizados. Downloads de extensões, posições de leitura e configurações do app ficam neste dispositivo.</string>
+    <string name="account_what_syncs">Sua biblioteca, categorias, avaliações, capítulos lidos, progresso e posição de leitura, PIN de categorias ocultas e livros EPUB/TXT importados (pelo Book Locker) são sincronizados. Downloads de extensões e configurações do app ficam neste dispositivo.</string>
     <string name="account_library_choice_title">Esta biblioteca foi sincronizada com outra conta</string>
     <string name="account_library_choice_body">Sincronizá-la também com esta conta? Seus romances, categorias e capítulos lidos serão adicionados a esta conta. Para romances que já estão na conta, as avaliações e outros detalhes deste dispositivo podem substituir os da conta. Ou saia para deixá-la como está.</string>
     <string name="account_library_choice_confirm">Sincronizar esta biblioteca</string>

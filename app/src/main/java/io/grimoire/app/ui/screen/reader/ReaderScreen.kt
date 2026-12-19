@@ -286,7 +286,7 @@ fun ReaderScreen(
         val total = snapshotFlow { listState.layoutInfo }
             .first { info -> info.visibleItemsInfo.any { it.key.toString().startsWith(prefix) } }
             .totalItemsCount
-        val viewport = readerContent?.checkpoint?.restore?.viewport
+        val viewport = readerContent?.restoreViewport()
         val targetIndex = (viewport?.index ?: chapter.readAnchorItemIndex).coerceIn(0, total - 1)
         listState.scrollToItem(targetIndex, viewport?.offset ?: chapter.readAnchorItemOffset.coerceAtLeast(0))
         restoredScrollContent = readerContent

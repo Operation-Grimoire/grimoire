@@ -10,8 +10,12 @@ import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.LibraryUpdateDao
 import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.preferences.IncognitoManager
+import io.grimoire.app.data.reading.resolveResumeChapterUrl
+import io.grimoire.app.data.reading.selectContinueChapter
+import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.repo.ExtensionRepository
@@ -31,6 +35,8 @@ class MoreViewModel @Inject constructor(
     extensionRepository: ExtensionRepository,
     private val authManager: HiddenCategoriesAuthManager,
     private val novelDao: NovelDao,
+    private val readingHistoryDao: ReadingHistoryDao,
+    private val syncRunner: SyncRunner,
     private val extensionManager: ExtensionManager,
     private val incognitoManager: IncognitoManager,
 ) : ViewModel() {
@@ -71,9 +77,11 @@ class MoreViewModel @Inject constructor(
      * most-recently-read library novel's detail page followed by its reader,
      * navigated in order so backing out of the reader lands on the novel's
      * detail rather than the bare library. Picks the same chapter the novel
-     * detail "Continue" FAB would: the first unread, unlocked chapter, else the
-     * last unlocked, else the last chapter. Returns null when nothing has been
-     * read yet, or the novel has no openable chapter / installed source.
+     * detail "Continue" FAB would: the latest local/synced resume chapter (or
+     * the next unread chapter after it if already finished), else the first
+     * unread unlocked chapter, else the last unlocked, else the last chapter.
+     * Returns null when nothing has been read yet, or the novel has no openable
+     * chapter / installed source.
      */
     suspend fun resolveResumeReadingRoutes(): List<String>? {
         // Locked → skip hidden-category novels, matching the library's own
@@ -82,10 +90,17 @@ class MoreViewModel @Inject constructor(
         val novel = novelDao.getMostRecentlyReadFavorite(excludeHidden) ?: return null
         // getChaptersOnce returns chapters ordered by chapterNumber ascending.
         val chapters = chapterDao.getChaptersOnce(novel.id)
-        val target = chapters.firstOrNull { !it.read && !it.locked }
-            ?: chapters.lastOrNull { !it.locked }
-            ?: chapters.lastOrNull()
-            ?: return null
+        val history = readingHistoryDao.latestForNovelOnce(novel.id)
+        val syncedResume = syncRunner.resumeFor(novel.sourceId, novel.url)
+        val resumeUrl = resolveResumeChapterUrl(
+            sourceId = novel.sourceId,
+            novelUrl = novel.url,
+            chapters = chapters,
+            latestHistoryChapterUrl = history?.chapterUrl,
+            latestHistoryOpenedAt = history?.openedAt,
+            syncedResume = syncedResume,
+        )
+        val target = selectContinueChapter(chapters, resumeUrl) ?: return null
         val pkg = if (novel.sourceId == LOCAL_SOURCE_ID) {
             LOCAL_PKG
         } else {

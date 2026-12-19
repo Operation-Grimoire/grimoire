@@ -21,6 +21,8 @@ fun appSyncRunner(
     client: OkHttpClient,
     scope: CoroutineScope,
     books: SyncedBookFiles? = null,
+    sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
+    isChapterActive: (Long) -> Boolean = { false },
 ): SyncRunner {
     val transport = OkHttpSyncTransport(client)
     return SyncRunner(
@@ -33,6 +35,8 @@ fun appSyncRunner(
         anchors = PreferencesAnchorStore(context.getSharedPreferences(PreferencesAnchorStore.FILE, Context.MODE_PRIVATE)),
         installation = installationId(context.noBackupFilesDir.resolve("sync-installation")),
         books = books,
+        sourcePackageFor = sourcePackageFor,
+        isChapterActive = isChapterActive,
     )
 }
 

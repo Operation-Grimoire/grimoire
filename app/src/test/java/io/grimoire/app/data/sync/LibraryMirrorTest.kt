@@ -108,7 +108,12 @@ class LibraryMirrorTest {
         }
     }
 
-    private inner class Device(install: Boolean = true, state: Boolean = true) : LibraryInstall(remote, Random(++seed), Random(++seed)) {
+    private inner class Device(
+        install: Boolean = true,
+        state: Boolean = true,
+        sourcePackageFor: (Long) -> String? = { if (it == LOCAL_SOURCE_ID) "local" else "source" },
+        isChapterActive: (Long) -> Boolean = { false },
+    ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, isChapterActive) {
         init {
             if (install) install()
             if (state) runBlocking { store.transaction { saveState(SyncState("owner", DEVICE)) } }
@@ -1019,19 +1024,27 @@ class LibraryMirrorTest {
         a.assertQuiet()
     }
 
-    @Test fun progressLabelsAndPlacesOfOtherDevicesAreKeptAndNotShown() {
+    @Test fun incomingProgressAndResumesAreAppliedWhileLabelsStayLocal() {
         val a = Device()
         val novel = a.save(novel(1))
-        a.save(chapter(novel, 1))
+        a.save(chapter(novel, 1).copy(readAnchorItemIndex = 4, readAnchorItemOffset = 22))
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'stale-checkpoint')")
         a.sent()
-        val rows = a.database.rows("chapters")
         val record = chapterRecord(1, 1, read = false)
             .copy(progress = ChapterProgress(0.8), chapterTitle = "Their name", chapterNumber = 4.0)
         val resume = SyncRecord.Resume(novelId(1), chapterId(1, 1), "anchor", ++seq, STAMP, "Their name", 4.0)
         a.pull(record, resume)
 
-        assertEquals(rows, a.database.rows("chapters"))
-        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+        // Progress is applied and stale local anchors/checkpoints are cleared; source labels stay local.
+        assertEquals("0.8|0|0|Chapter 1|-1.0", a.database.sql.query(
+            "SELECT readProgress, readAnchorItemIndex, readAnchorItemOffset, name, chapterNumber FROM chapters WHERE id = 1",
+        ) { "${it.double(0)}|${it.long(1)}|${it.long(2)}|${it.text(3)}|${it.double(4)}" }.single())
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints"))
+        // Resume updates reading_history and novels.lastReadAt without echoing back to sync.
+        assertEquals(listOf("source|/c/1|$T"), a.database.sql.query(
+            "SELECT sourcePackage, chapterUrl, openedAt FROM reading_history WHERE novelId = ?", listOf(novel),
+        ) { "${it.text(0)}|${it.text(1)}|${it.long(2)}" })
+        assertEquals(T, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
         assertEquals("Their name", a.text("SELECT chapterTitle FROM sync_chapter_states"))
         assertEquals("Their name", a.text("SELECT chapterTitle FROM sync_resumes"))
         a.assertQuiet()
@@ -1041,6 +1054,203 @@ class LibraryMirrorTest {
         assertEquals(listOf(state(1, 1).copy(progress = ChapterProgress(0.1))), a.sent())
         a.sync { remove(resume.ref) }
         assertEquals(0L, a.long("SELECT COUNT(*) FROM sync_resumes"))
+    }
+
+    @Test fun incomingProgressPreservesCheckpointWhenUnchangedAndHandlesDoublePrecisionWithoutEcho() {
+        val a = Device()
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(readProgress = 0.5f, readAnchorItemIndex = 9, readAnchorItemOffset = 15))
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'local-checkpoint')")
+        a.sent()
+
+        // Same fraction (or null progress) keeps the fine-grained local checkpoint and offsets intact.
+        a.pull(chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.5)))
+        a.pull(chapterRecord(1, 1, read = true, firstReadAt = T).copy(progress = null))
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        assertEquals("9|15", a.database.sql.query(
+            "SELECT readAnchorItemIndex, readAnchorItemOffset FROM chapters WHERE id = 1",
+        ) { "${it.long(0)}|${it.long(1)}" }.single())
+        a.assertQuiet()
+
+        // High-precision Double from another platform (1/3) clears stale checkpoint, stores Float-normalized value, and never echoes.
+        a.pull(chapterRecord(1, 1, read = true, firstReadAt = T).copy(progress = ChapterProgress(1.0 / 3.0)))
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        assertEquals("0|0", a.database.sql.query(
+            "SELECT readAnchorItemIndex, readAnchorItemOffset FROM chapters WHERE id = 1",
+        ) { "${it.long(0)}|${it.long(1)}" }.single())
+        // Pulling the same Double again preserves a newly recorded local checkpoint (no spurious Float-rounding mismatch).
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'fresh-local')")
+        a.pull(chapterRecord(1, 1, read = true, firstReadAt = T).copy(progress = ChapterProgress(1.0 / 3.0)))
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        a.assertQuiet()
+    }
+
+    @Test fun lateFetchedChaptersReconcileStoredProgressAndResumeWithoutEcho() {
+        val a = Device()
+        val resumeAt = T + 5_000
+        a.pull(
+            novelRecord(1),
+            chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.65)),
+            SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(resumeAt, 0, "dev_other"), "Chapter 2", 2.0),
+        )
+        // Before chapters are fetched, the resume stays stored in sync_resumes without touching reading_history.
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+        assertEquals(0L, a.long("SELECT lastReadAt FROM novels WHERE id = 1"))
+
+        // Chapter list arrives later: chapter_added reconciles both stored progress and stored resume.
+        for (c in 1..3) a.save(chapter(1, c).copy(chapterNumber = c.toFloat()))
+        a.assertQuiet()
+        assertEquals(0.65, a.database.sql.query("SELECT readProgress FROM chapters WHERE url = '/c/2'") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(listOf("source|/c/2|$resumeAt"), a.database.sql.query(
+            "SELECT sourcePackage, chapterUrl, openedAt FROM reading_history WHERE novelId = 1",
+        ) { "${it.text(0)}|${it.text(1)}|${it.long(2)}" })
+        assertEquals(resumeAt, a.long("SELECT lastReadAt FROM novels WHERE id = 1"))
+    }
+
+    @Test fun incomingResumeDoesNotRegressNewerLocalReadOrOverwriteQueuedEdit() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c).copy(chapterNumber = c.toFloat()))
+        a.sent()
+
+        // Local device opens chapter 2 and pushes it; server stamps it with its current HLC time.
+        a.open(novel, "/c/2", T + 10_000)
+        a.sent()
+        val base = a.long("SELECT openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novel)!!
+        // An older remote resume must NOT regress reading_history or novels.lastReadAt.
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(base - 10_000, 0, "dev_other")))
+        assertEquals("/c/2", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novel))
+        a.assertQuiet()
+
+        // Newer remote resume applies cleanly.
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 3), null, ++seq, Hlc(base + 10_000, 0, "dev_other")))
+        assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novel))
+        assertEquals(base + 10_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
+        a.assertQuiet()
+
+        // Same-millisecond tie with an already-existing older history row (/c/2) promotes the incoming resume chapter.
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(base + 10_000, 1, "dev_other")))
+        assertEquals("/c/2", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novel))
+        a.assertQuiet()
+
+        // A local queued PutResume is NOT overwritten while still waiting in the outbox.
+        a.open(novel, "/c/1", base + 15_000)
+        assertEquals(1, a.edits().size)
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 3), null, ++seq, Hlc(base + 20_000, 0, "dev_other")))
+        assertEquals("/c/1", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novel))
+        // Once settled, a newer remote resume applies.
+        a.sent()
+        val afterSent = a.long("SELECT openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novel)!!
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 3), null, ++seq, Hlc(afterSent + 10_000, 0, "dev_other")))
+        assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novel))
+        a.assertQuiet()
+    }
+
+    @Test fun queuedLocalProgressAndActiveReaderAreNotOverwrittenByRemotePull() {
+        var activeId: Long? = null
+        val a = Device(isChapterActive = { it == activeId })
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(readAnchorItemIndex = 5, readAnchorItemOffset = 10))
+        a.save(chapter(novel, 2).copy(readProgress = 0.2f, readAnchorItemIndex = 3, readAnchorItemOffset = 7))
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'cp1'), (2, 'cp2')")
+        a.sent()
+
+        // Chapter 1 has a local queued progress edit -> pull must not overwrite it or delete its checkpoint.
+        a.exec("UPDATE chapters SET readProgress = 0.4 WHERE id = 1")
+        assertEquals(1, a.edits().size)
+        a.pull(chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.9)))
+        assertEquals(0.4, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        a.sent()
+
+        // Chapter 2 is actively open in the reader -> background pull must not clobber progress or revoke checkpoint.
+        activeId = 2L
+        a.pull(chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.85)))
+        assertEquals(0.2, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 2"))
+        assertEquals("3|7", a.database.sql.query("SELECT readAnchorItemIndex, readAnchorItemOffset FROM chapters WHERE id = 2") { "${it.long(0)}|${it.long(1)}" }.single())
+        a.assertQuiet()
+
+        // Once the reader closes, a remote pull applies cleanly.
+        activeId = null
+        a.pull(chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.85)))
+        assertEquals(0.85, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 2"))
+        a.assertQuiet()
+    }
+
+    @Test fun incognitoSessionProtectsLocalProgressAndDoesNotLeakOrMutateHistory() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1))
+        a.save(chapter(novel, 2))
+        a.sent()
+        val incognito = SyncIncognito(a.database)
+        runBlocking { incognito.set(true) }
+
+        // User reads chapter 1 in incognito.
+        a.exec("UPDATE chapters SET readProgress = 0.4 WHERE id = 1")
+        a.assertQuiet()
+
+        // Remote pull arrives while incognito is on:
+        // - chapter 1 (read in incognito) is NOT clobbered.
+        // - chapter 2 (not read in incognito) takes synced 0.5 without being marked as incognito progress.
+        // - remote resume does not mutate reading_history during incognito (stays in sync_resumes).
+        a.pull(
+            chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.8)),
+            chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.5)),
+            SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, STAMP),
+        )
+        assertEquals(0.4, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0.5, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM ${LibraryMirror.INCOGNITO_PROGRESS} WHERE chapterId = 1"))
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM ${LibraryMirror.INCOGNITO_PROGRESS} WHERE chapterId = 2"))
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+        assertEquals(chapterId(1, 2), a.text("SELECT chapterId FROM sync_resumes WHERE id = ?", novelId(1)))
+        a.assertQuiet()
+    }
+
+    @Test fun twoDevicesConvergeOnProgressAndResumeWithoutEcho() = runBlocking {
+        val a = Device(install = false, state = false)
+        val b = Device(install = false, state = false)
+        val novelA = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novelA, c).copy(chapterNumber = c.toFloat()))
+        a.install()
+        b.install()
+        a.engine.sync()
+        b.engine.sync()
+        for (c in 1..3) b.save(chapter(1, c).copy(chapterNumber = c.toFloat()))
+        b.engine.sync()
+
+        // Device A reads chapter 2 to 65%.
+        a.open(novelA, "/c/2", T)
+        a.exec("UPDATE chapters SET readProgress = 0.65 WHERE id = 2")
+        a.engine.sync()
+
+        // Device B pulls and converges on chapter 2 at 65%.
+        b.engine.sync()
+        assertEquals(0.65, b.database.sql.query("SELECT readProgress FROM chapters WHERE url = '/c/2'") { it.double(0)!! }.single(), 1e-6)
+        assertEquals("/c/2", b.text("SELECT chapterUrl FROM reading_history WHERE novelId = 1 ORDER BY openedAt DESC, id DESC LIMIT 1"))
+        assertTrue((b.long("SELECT lastReadAt FROM novels WHERE id = 1") ?: 0L) > 0L)
+        // Neither device echoes back.
+        assertEquals(SyncReport(), b.engine.sync())
+        assertEquals(SyncReport(), a.engine.sync())
+        a.assertQuiet()
+        b.assertQuiet()
+
+        // Device B advances to chapter 3 at 40%.
+        val latestB = b.long("SELECT openedAt FROM reading_history WHERE novelId = 1 ORDER BY openedAt DESC LIMIT 1")!!
+        b.open(1, "/c/3", latestB + 5_000)
+        b.exec("UPDATE chapters SET readProgress = 0.4 WHERE url = '/c/3'")
+        b.engine.sync()
+
+        a.engine.sync()
+        assertEquals(0.4, a.database.sql.query("SELECT readProgress FROM chapters WHERE url = '/c/3'") { it.double(0)!! }.single(), 1e-6)
+        assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novelA))
+        assertEquals(SyncReport(), a.engine.sync())
+        a.assertQuiet()
     }
 
     @Test fun whatWasReadBeforeLabelsWereSentFillsOnlyWhatTheAccountLacks() {
@@ -1143,7 +1353,7 @@ class LibraryMirrorTest {
         // Sync lacks the progress (as an older version left it), and the update notes the gap.
         val ref = chapterRecord(1, 1).ref
         service.remove(ref)
-        a.sync { remove(ref) }
+        a.exec("DELETE FROM sync_chapter_states")
         a.exec("INSERT INTO sync_changes (kind, localId, field, at) VALUES ('chapter', 1, '${LibraryMirror.BACKFILL}', 0)")
         // Marked read before the full pull ends: the read state goes, the gap waits.
         a.exec("UPDATE chapters SET read = 1")

@@ -8,6 +8,10 @@ import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEngine
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncLimits
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRecords
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncReport
@@ -154,6 +158,10 @@ class SyncRunner(
     private val settleMillis: Long = SETTLE,
     /** Imported books' files in the Book Locker, moved after each sync. None: only the library syncs. */
     private val books: SyncedBookFiles? = null,
+    /** Package name for a synced novel's source id, used when applying synced resumes to reading history. */
+    private val sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
+    /** True while a chapter row is open in the active reader so background sync does not clobber its live session. */
+    private val isChapterActive: (Long) -> Boolean = { false },
     /**
      * This install, from storage that backups and device transfers leave out. A saved
      * device id is reused only on the install that saved it, so a restored copy of the
@@ -298,7 +306,13 @@ class SyncRunner(
     private suspend fun begin(connection: SyncConnection, takeLibrary: Boolean) {
         val remote = remoteFor(connection.session)
         lateinit var engine: SyncEngine
-        val mirror = LibraryMirror(random, clock) { engine.monotonicAnchor }
+        val mirror = LibraryMirror(
+            random = random,
+            clock = clock,
+            anchor = { engine.monotonicAnchor },
+            sourcePackageFor = sourcePackageFor,
+            isChapterActive = isChapterActive,
+        )
         val store = SqlSyncStore(database, mirror)
         engine = SyncEngine(connection.account, device, store, remote, clock, random, anchors.load())
         val first = database.transaction { sql ->
@@ -445,6 +459,22 @@ class SyncRunner(
     suspend fun cursorSeq(): Long? = seqOf(
         database.transaction { sql -> sql.query("SELECT cursor FROM sync_state") { it.text(0) }.firstOrNull() },
     )
+
+    /**
+     * The latest synced resume record for the novel at ([sourceId], [novelUrl]), or null when
+     * sync is not set up on this device or no resume record is stored for the novel.
+     */
+    suspend fun resumeFor(sourceId: Long, novelUrl: String): SyncRecord.Resume? {
+        val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return null
+        if (SyncLimits.url(novelUrl) == null) return null
+        val novelId = SyncIds.novelId(wireSource, novelUrl)
+        return database.transaction { sql ->
+            val hasTable = sql.query(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_resumes'",
+            ) { it }.isNotEmpty()
+            if (hasTable) SyncRecords(sql).resume(novelId) else null
+        }
+    }
 
     private fun elapsed(): Long = clock.monotonicMillis() ?: clock.wallMillis()
 

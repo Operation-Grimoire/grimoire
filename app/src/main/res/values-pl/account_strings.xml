@@ -19,7 +19,7 @@
     <string name="account_sign_out">Wyloguj się</string>
     <string name="account_sign_out_confirm_title">Wylogować się?</string>
     <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
-    <string name="account_what_syncs">Synchronizowane są biblioteka, kategorie, oceny, przeczytane rozdziały, kod PIN ukrytych kategorii oraz zaimportowane książki EPUB/TXT (przez Book Locker). Pobrane rozdziały z rozszerzeń, pozycje czytania i ustawienia aplikacji zostają na tym urządzeniu.</string>
+    <string name="account_what_syncs">Synchronizowane są biblioteka, kategorie, oceny, przeczytane rozdziały, postęp i miejsce czytania, kod PIN ukrytych kategorii oraz zaimportowane książki EPUB/TXT (przez Book Locker). Pobrane rozdziały z rozszerzeń i ustawienia aplikacji zostają na tym urządzeniu.</string>
     <string name="account_library_choice_title">Ta biblioteka była synchronizowana z innym kontem</string>
     <string name="account_library_choice_body">Synchronizować ją również z tym kontem? Jej powieści, kategorie i przeczytane rozdziały zostaną dodane do tego konta. W przypadku powieści, które już są na koncie, oceny i inne dane z tego urządzenia mogą zastąpić te z konta. Możesz też się wylogować i zostawić ją bez zmian.</string>
     <string name="account_library_choice_confirm">Synchronizuj tę bibliotekę</string>

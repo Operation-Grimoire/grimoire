@@ -261,15 +261,7 @@ fun NovelDetailScreen(
         derivedStateOf { chapters.any { it.uploadDate > 0L } }
     }
 
-    val continueChapter by remember(chapters) {
-        derivedStateOf {
-            val sorted = chapters.sortedBy { it.chapterNumber }
-            // Don't send the reader into a locked chapter from the Continue FAB.
-            sorted.firstOrNull { !it.read && !it.locked }
-                ?: sorted.lastOrNull { !it.locked }
-                ?: sorted.lastOrNull()
-        }
-    }
+    val continueChapter by viewModel.continueChapter.collectAsState()
 
     // Nudge the user to sign in only when it would actually help: there are
     // locked chapters and the source supports login but isn't signed in.

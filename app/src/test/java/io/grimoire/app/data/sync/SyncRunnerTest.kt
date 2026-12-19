@@ -3,12 +3,15 @@ package io.grimoire.app.data.sync
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.reading.sync.ChapterProgress
+import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.PullResponse
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
@@ -678,6 +681,59 @@ class SyncRunnerTest {
         val text = connection.toString()
         assertFalse(text, "reader@example.test" in text)
         assertTrue(text, "127.0.0.1" in text)
+    }
+
+    @Test fun incomingProgressAndResumeTriggerNoEchoPushAndExposeResumeForNovel() = runTest {
+        val novel = addNovel(1)
+        install.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1", chapterNumber = 1f))
+        val novelId = SyncIds.novelId(17L, "/n/1")
+        val chapterId = SyncIds.chapterId(novelId, "/c/1")
+        val resumeRecord = SyncRecord.Resume(novelId, chapterId, seq = 2, hlc = Hlc(5_000L, 0, "dev_desktop"))
+        val chapterRecord = SyncRecord.ChapterState(
+            chapterId = chapterId,
+            novelId = novelId,
+            chapterUrl = "/c/1",
+            read = false,
+            progress = ChapterProgress(0.75),
+            seq = 1,
+            hlc = Hlc(5_000L, 0, "dev_desktop"),
+        )
+        var pulled = false
+        val pullRemote = object : SyncRemote by remote {
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+                remote.calls += "pull"
+                if (!pulled) {
+                    pulled = true
+                    return PullResponse(listOf(chapterRecord, resumeRecord), "2", true, 5_000L)
+                }
+                return PullResponse(emptyList(), "2", true, 5_000L)
+            }
+        }
+        val runner = SyncRunner(
+            database = database,
+            scope = backgroundScope,
+            device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            remoteFor = { pullRemote },
+            changes = changes,
+            clock = SyncClock.wallOnly { testScheduler.currentTime },
+            random = Random(1),
+            settleMillis = SETTLE,
+            sourcePackageFor = { "io.grimoire.ext.test" },
+        )
+        assertNull(runner.resumeFor(17L, "/n/1"))
+        runner.start(connection)
+        runCurrent()
+        assertEquals(resumeRecord, runner.resumeFor(17L, "/n/1"))
+        assertEquals(0.75, database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals("/c/1", database.sql.query("SELECT chapterUrl FROM reading_history WHERE novelId = ?", listOf(novel)) { it.text(0)!! }.single())
+        assertEquals(5_000L, database.sql.query("SELECT lastReadAt FROM novels WHERE id = ?", listOf(novel)) { it.long(0)!! }.single())
+
+        // Room invalidation after mirror writes must NOT trigger an echo sync or push.
+        remote.calls.clear()
+        changes.emit(Unit)
+        advanceTimeBy(SyncRunner.SPACING * 2)
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(0L, count("sync_changes"))
     }
 
     @Test fun aConnectionHasAnAccountAndASaneInterval() {
