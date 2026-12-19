@@ -13,7 +13,7 @@ import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.preferences.IncognitoManager
-import io.grimoire.app.data.reading.resolveResumeChapterUrl
+import io.grimoire.app.data.reading.resolveResume
 import io.grimoire.app.data.reading.selectContinueChapter
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
@@ -92,7 +92,7 @@ class MoreViewModel @Inject constructor(
         val chapters = chapterDao.getChaptersOnce(novel.id)
         val history = readingHistoryDao.latestForNovelOnce(novel.id)
         val syncedResume = syncRunner.resumeFor(novel.sourceId, novel.url)
-        val resumeUrl = resolveResumeChapterUrl(
+        val resume = resolveResume(
             sourceId = novel.sourceId,
             novelUrl = novel.url,
             chapters = chapters,
@@ -100,7 +100,7 @@ class MoreViewModel @Inject constructor(
             latestHistoryOpenedAt = history?.openedAt,
             syncedResume = syncedResume,
         )
-        val target = selectContinueChapter(chapters, resumeUrl) ?: return null
+        val target = selectContinueChapter(chapters, resume) ?: return null
         val pkg = if (novel.sourceId == LOCAL_SOURCE_ID) {
             LOCAL_PKG
         } else {

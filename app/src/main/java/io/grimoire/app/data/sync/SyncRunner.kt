@@ -162,6 +162,10 @@ class SyncRunner(
     private val sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
     /** True while a chapter row is open in the active reader so background sync does not clobber its live session. */
     private val isChapterActive: (Long) -> Boolean = { false },
+    /** Called when incoming progress is skipped because the chapter is currently active in the reader. */
+    private val onDeferredChapter: (Long) -> Unit = {},
+    /** Emits chapter ids whose active reader closed without writing local progress after a deferred pull. */
+    private val deferredReleases: Flow<Long> = emptyFlow(),
     /**
      * This install, from storage that backups and device transfers leave out. A saved
      * device id is reused only on the install that saved it, so a restored copy of the
@@ -220,6 +224,10 @@ class SyncRunner(
         }
 
         private var offered = false
+
+        suspend fun reconcileDeferredChapter(chapterId: Long) {
+            mirror.reconcileDeferredChapter(store, chapterId)
+        }
 
         /** One sync. The library's changes are queued first, in short transactions. */
         suspend fun sync(): SyncReport {
@@ -309,9 +317,10 @@ class SyncRunner(
         val mirror = LibraryMirror(
             random = random,
             clock = clock,
-            anchor = { engine.monotonicAnchor },
             sourcePackageFor = sourcePackageFor,
             isChapterActive = isChapterActive,
+            onDeferredChapter = onDeferredChapter,
+            anchor = { engine.monotonicAnchor },
         )
         val store = SqlSyncStore(database, mirror)
         engine = SyncEngine(connection.account, device, store, remote, clock, random, anchors.load())
@@ -490,6 +499,7 @@ class SyncRunner(
 
     private suspend fun run(session: Session): Unit = coroutineScope {
         launch { watch(session) }
+        launch { watchDeferred(session) }
         val interval = session.connection.intervalMillis
         var failures = 0
         // Milliseconds to the next sync of its own; null waits for a request.
@@ -560,6 +570,19 @@ class SyncRunner(
             _status.value = SyncStatus.Failed(
                 remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it }, refusal?.quotaCode,
             )
+        }
+    }
+
+    /** Reconciles stored remote progress once an active reader closes without writing newer local progress. */
+    private suspend fun watchDeferred(session: Session) {
+        deferredReleases.collect { chapterId ->
+            try {
+                session.reconcileDeferredChapter(chapterId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort reconcile; the stored record remains in sync_chapter_states.
+            }
         }
     }
 

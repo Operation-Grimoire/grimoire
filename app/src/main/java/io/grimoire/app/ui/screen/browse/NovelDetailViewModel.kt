@@ -31,8 +31,10 @@ import io.grimoire.app.data.libraryupdate.reconcileFetchedChapters
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.reading.BulkReadingCompletion
-import io.grimoire.app.data.reading.resolveResumeChapterUrl
+import io.grimoire.app.data.reading.ResolvedResume
+import io.grimoire.app.data.reading.resolveResume
 import io.grimoire.app.data.reading.selectContinueChapter
+import io.grimoire.app.data.reading.shouldShowContinueLabel
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import io.grimoire.reading.storage.LibraryRepository
@@ -290,13 +292,12 @@ class NovelDetailViewModel @Inject constructor(
         .map { syncRunner.resumeFor(canonicalSourceId, novelUrl) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /** Chapter opened by the Continue FAB, honoring synced/local resume state. */
-    val continueChapter: StateFlow<ChapterEntity?> = combine(
+    private val resolvedResume: StateFlow<ResolvedResume?> = combine(
         chapters,
         latestReadingHistory,
         syncedResume,
     ) { list, history, resume ->
-        val resumeUrl = resolveResumeChapterUrl(
+        resolveResume(
             sourceId = canonicalSourceId,
             novelUrl = novelUrl,
             chapters = list,
@@ -304,8 +305,23 @@ class NovelDetailViewModel @Inject constructor(
             latestHistoryOpenedAt = history?.openedAt,
             syncedResume = resume,
         )
-        selectContinueChapter(list, resumeUrl)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Chapter opened by the Continue FAB, honoring synced/local resume state. */
+    val continueChapter: StateFlow<ChapterEntity?> = combine(
+        chapters,
+        resolvedResume,
+    ) { list, resume ->
+        selectContinueChapter(list, resume)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** True when the primary FAB should show "Continue" instead of "Start". */
+    val showContinueLabel: StateFlow<Boolean> = combine(
+        chapters,
+        resolvedResume,
+    ) { list, resume ->
+        shouldShowContinueLabel(list, resume)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     /** True once the chapter list contains at least one account-locked chapter. */
     val hasLockedChapters: StateFlow<Boolean> = chapters

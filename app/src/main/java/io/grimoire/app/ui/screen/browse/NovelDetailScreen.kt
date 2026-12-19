@@ -262,6 +262,7 @@ fun NovelDetailScreen(
     }
 
     val continueChapter by viewModel.continueChapter.collectAsState()
+    val showContinueLabel by viewModel.showContinueLabel.collectAsState()
 
     // Nudge the user to sign in only when it would actually help: there are
     // locked chapters and the source supports login but isn't signed in.
@@ -621,7 +622,7 @@ fun NovelDetailScreen(
                     },
                     icon = { Icon(AppIcons.PlayArrow, contentDescription = null) },
                     text = {
-                        Text(stringResource(if (chapters.none { it.read }) R.string.novel_start else R.string.novel_continue))
+                        Text(stringResource(if (showContinueLabel) R.string.novel_continue else R.string.novel_start))
                     },
                     expanded = fabExpanded,
                     modifier = Modifier.tourTarget(TourKey.NovelRead),

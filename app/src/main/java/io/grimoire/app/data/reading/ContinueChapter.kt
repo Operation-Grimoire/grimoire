@@ -7,17 +7,33 @@ import io.grimoire.reading.sync.SyncLimits
 import io.grimoire.reading.sync.SyncRecord
 
 /**
- * Resolves the chapter URL to resume a novel on from the latest local reading-history
- * entry and the latest synced [SyncRecord.Resume], preferring whichever is newer.
+ * Resolved resume target for a novel, carrying the chapter URL and the timestamp it was opened.
  */
-internal fun resolveResumeChapterUrl(
+internal data class ResolvedResume(
+    val chapterUrl: String,
+    val openedAt: Long?,
+)
+
+/**
+ * Margin above [ChapterEntity.firstReadAt] required to treat a reopen of a completed chapter as
+ * a genuine reread rather than partial progress left behind when a chapter is marked read
+ * (completion timestamps are floored to whole seconds).
+ */
+internal const val REREAD_AFTER_COMPLETION_MS = 1_000L
+
+/**
+ * Resolves the resume target for a novel from the latest local reading-history entry and the
+ * latest synced [SyncRecord.Resume], preferring whichever is newer (breaking ties in favor of
+ * the synced resume).
+ */
+internal fun resolveResume(
     sourceId: Long,
     novelUrl: String,
     chapters: List<ChapterEntity>,
     latestHistoryChapterUrl: String?,
     latestHistoryOpenedAt: Long?,
     syncedResume: SyncRecord.Resume?,
-): String? {
+): ResolvedResume? {
     val syncedChapterUrl = syncedResume?.let { resume ->
         val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return@let null
         val novelId = SyncIds.novelId(wireSource, novelUrl)
@@ -30,9 +46,10 @@ internal fun resolveResumeChapterUrl(
     return when {
         syncedChapterUrl != null &&
             (latestHistoryChapterUrl == null || (syncedAt != null && (latestHistoryOpenedAt == null || syncedAt >= latestHistoryOpenedAt))) ->
-            syncedChapterUrl
-        latestHistoryChapterUrl != null -> latestHistoryChapterUrl
-        else -> syncedChapterUrl
+            ResolvedResume(syncedChapterUrl, syncedAt)
+        latestHistoryChapterUrl != null -> ResolvedResume(latestHistoryChapterUrl, latestHistoryOpenedAt)
+        syncedChapterUrl != null -> ResolvedResume(syncedChapterUrl, syncedAt)
+        else -> null
     }
 }
 
@@ -41,24 +58,33 @@ internal fun resolveResumeChapterUrl(
  * continue-reading shortcut.
  *
  * When a resume chapter exists and is unlocked:
- * - If unread, or if read with partial in-chapter progress (`0 < readProgress < 1`), resume it directly.
- * - If already finished (`read` and not mid-chapter), advance to the next unread unlocked chapter after it.
+ * - If unread, resume it directly.
+ * - If already read, resume it only when it is a genuine reread reopened after completion
+ *   (`openedAt >= firstReadAt + REREAD_AFTER_COMPLETION_MS`) with partial progress (`0 < readProgress < 1`).
+ * - Otherwise (finished or explicitly marked read), advance to the next unread unlocked chapter after it.
  *
- * Otherwise falls back to the first unread unlocked chapter, else the last unlocked chapter,
+ * Falls back to the first unread unlocked chapter, else the last unlocked chapter,
  * else the last chapter.
  */
 internal fun selectContinueChapter(
     chapters: List<ChapterEntity>,
-    resumeChapterUrl: String?,
+    resume: ResolvedResume?,
 ): ChapterEntity? {
     if (chapters.isEmpty()) return null
     val sorted = chapters.sortedBy { it.chapterNumber }
-    val resumeIndex = resumeChapterUrl?.let { url -> sorted.indexOfFirst { it.url == url } } ?: -1
+    val resumeIndex = resume?.chapterUrl?.let { url -> sorted.indexOfFirst { it.url == url } } ?: -1
     if (resumeIndex >= 0) {
-        val resume = sorted[resumeIndex]
-        if (!resume.locked) {
-            val midChapter = resume.readProgress > 0f && resume.readProgress < 1f
-            if (!resume.read || midChapter) return resume
+        val target = sorted[resumeIndex]
+        if (!target.locked) {
+            if (!target.read) return target
+            val firstReadAt = target.firstReadAt
+            val openedAt = resume?.openedAt
+            val rereadInProgress = firstReadAt != null &&
+                openedAt != null &&
+                openedAt >= firstReadAt + REREAD_AFTER_COMPLETION_MS &&
+                target.readProgress > 0f &&
+                target.readProgress < 1f
+            if (rereadInProgress) return target
             sorted.drop(resumeIndex + 1).firstOrNull { !it.read && !it.locked }?.let { return it }
         }
     }
@@ -66,3 +92,12 @@ internal fun selectContinueChapter(
         ?: sorted.lastOrNull { !it.locked }
         ?: sorted.lastOrNull()
 }
+
+/**
+ * True when the Novel Detail primary action should say "Continue" rather than "Start":
+ * any chapter is read or has partial progress, or a local/synced resume target exists.
+ */
+internal fun shouldShowContinueLabel(
+    chapters: List<ChapterEntity>,
+    resume: ResolvedResume?,
+): Boolean = resume != null || chapters.any { it.read || it.readProgress > 0f }

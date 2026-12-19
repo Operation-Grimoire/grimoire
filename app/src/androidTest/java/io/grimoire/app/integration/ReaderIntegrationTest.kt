@@ -272,6 +272,34 @@ class ReaderIntegrationTest {
         back()
     }
 
+    @Test fun syncedProgressFractionRestoresParagraphWithoutWriteback() = journey("synced-progress-restore") {
+        io { db.chapterDao().setReadAnchor(1, 0.6f, 0, 0) }
+        assertNull(checkpoint())
+        assertEquals(0.6f, first().readProgress, 0f)
+        assertEquals(0, first().readAnchorItemIndex)
+        assertEquals(0, first().readAnchorItemOffset)
+        assertFalse(first().read)
+
+        openDetail()
+        // Unfinished chapter with synced progress shows "Continue" on the FAB instead of "Start".
+        waitText(context.getString(R.string.novel_continue))
+        compose.onNodeWithText(firstName).performScrollTo().performClick()
+        // 40 paragraphs + title + end = 42 items; round(0.6 * 41) = 25 -> paragraphs[24].
+        val expectedParagraph = paragraphs[24].trim()
+        waitText(expectedParagraph)
+        compose.onNodeWithText(expectedParagraph).assertIsDisplayed()
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText(context.getString(R.string.reader_position_legacy)).fetchSemanticsNodes().size)
+        // Backing out without user scroll must not write back progress or invent a checkpoint.
+        back()
+        assertNull(checkpoint())
+        assertEquals(0.6f, first().readProgress, 0f)
+        assertEquals(0, first().readAnchorItemIndex)
+        assertEquals(0, first().readAnchorItemOffset)
+        assertFalse(first().read)
+        snapshot("synced-progress-restore-passed")
+    }
+
     @Test fun restoredEndDoesNotMarkReadUntilExplicitNextNavigation() = journey("completion") {
         io {
             val saved = RoomSavedChapterDao(db)

@@ -7,6 +7,8 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.SyncDevice
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.UUID
@@ -23,6 +25,8 @@ fun appSyncRunner(
     books: SyncedBookFiles? = null,
     sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
     isChapterActive: (Long) -> Boolean = { false },
+    onDeferredChapter: (Long) -> Unit = {},
+    deferredReleases: Flow<Long> = emptyFlow(),
 ): SyncRunner {
     val transport = OkHttpSyncTransport(client)
     return SyncRunner(
@@ -37,6 +41,8 @@ fun appSyncRunner(
         books = books,
         sourcePackageFor = sourcePackageFor,
         isChapterActive = isChapterActive,
+        onDeferredChapter = onDeferredChapter,
+        deferredReleases = deferredReleases,
     )
 }
 

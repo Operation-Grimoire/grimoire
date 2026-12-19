@@ -112,6 +112,8 @@ object AccountModule {
             else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
         },
         isChapterActive = activeReader::isActive,
+        onDeferredChapter = activeReader::markDeferred,
+        deferredReleases = activeReader.releasedDeferred,
     )
 
     /** Imported books' files in the Book Locker, moved by the [SyncRunner] after each sync. */

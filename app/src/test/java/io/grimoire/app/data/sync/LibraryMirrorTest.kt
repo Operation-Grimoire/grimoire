@@ -113,7 +113,8 @@ class LibraryMirrorTest {
         state: Boolean = true,
         sourcePackageFor: (Long) -> String? = { if (it == LOCAL_SOURCE_ID) "local" else "source" },
         isChapterActive: (Long) -> Boolean = { false },
-    ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, isChapterActive) {
+        onDeferredChapter: (Long) -> Unit = {},
+    ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, isChapterActive, onDeferredChapter) {
         init {
             if (install) install()
             if (state) runBlocking { store.transaction { saveState(SyncState("owner", DEVICE)) } }
@@ -188,7 +189,8 @@ class LibraryMirrorTest {
 
         a.install()
         assertEquals(
-            LibraryMirror.TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}",
+            LibraryMirror.TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+                "table ${LibraryMirror.MIRRORED_RESUMES}",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()
@@ -201,7 +203,9 @@ class LibraryMirrorTest {
         a.uninstall()
         // Whether incognito is on outlasts a sign-out.
         assertEquals(
-            schema.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}", a.database.schema().keys,
+            schema.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+                "table ${LibraryMirror.MIRRORED_RESUMES}",
+            a.database.schema().keys,
         )
         assertEquals(emptyList<String>(), a.notes())
         assertEquals(original, a.categoryId(3))
@@ -1251,6 +1255,181 @@ class LibraryMirrorTest {
         assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novelA))
         assertEquals(SyncReport(), a.engine.sync())
         a.assertQuiet()
+    }
+
+    @Test fun deferredProgressAppliesWhenActiveReaderClosesWithoutLocalWriteAndRespectsLocalWrite() = runBlocking {
+        var activeId: Long? = null
+        val deferred = ArrayList<Long>()
+        val a = Device(isChapterActive = { it == activeId }, onDeferredChapter = { deferred += it })
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(readProgress = 0.2f, readAnchorItemIndex = 3, readAnchorItemOffset = 7))
+        a.save(chapter(novel, 2).copy(readProgress = 0.2f, readAnchorItemIndex = 4, readAnchorItemOffset = 8))
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'cp1'), (2, 'cp2')")
+        a.sent()
+
+        // Pull 0.85 while chapter 1 is active -> deferred, local row untouched.
+        activeId = 1L
+        a.pull(chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.85)))
+        assertEquals(listOf(1L), deferred)
+        assertEquals(0.2, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+
+        // Reader closes chapter 1 without local writes -> reconcile applies 0.85 without queueing an echo.
+        activeId = null
+        a.mirror.reconcileDeferredChapter(a.store, 1L)
+        assertEquals(0.85, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        a.assertQuiet()
+
+        // Pull 0.85 while chapter 2 is active, then user writes local 0.50 -> reconcile must NOT overwrite 0.50.
+        activeId = 2L
+        a.pull(chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.85)))
+        a.exec("UPDATE chapters SET readProgress = 0.5 WHERE id = 2")
+        activeId = null
+        a.mirror.reconcileDeferredChapter(a.store, 2L)
+        assertEquals(0.5, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(listOf(state(1, 2).copy(progress = ChapterProgress(0.5))), a.edits())
+    }
+
+    @Test fun removingResumeRevertsMirroredHistoryAndLastReadAtWithoutDeletingLocalHistory() {
+        val a = Device()
+        val one = a.save(novel(1))
+        val two = a.save(novel(2))
+        for (c in 1..3) {
+            a.save(chapter(one, c).copy(chapterNumber = c.toFloat()))
+            a.save(chapter(two, c).copy(chapterNumber = c.toFloat()))
+        }
+        a.sent()
+
+        // Novel 1 has no local history: pulling a resume projects history and lastReadAt, removing it reverts both.
+        val r1 = SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(T + 5_000, 0, "dev_other"))
+        a.pull(r1)
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_history WHERE novelId = ?", one))
+        assertEquals(T + 5_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", one))
+        a.sync { remove(r1.ref) }
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history WHERE novelId = ?", one))
+        assertEquals(0L, a.long("SELECT lastReadAt FROM novels WHERE id = ?", one))
+        a.assertQuiet()
+
+        // Novel 2 has genuine local history (/c/1 at T): pulling remote /c/3 then removing it reverts /c/3 and restores /c/1.
+        a.open(two, "/c/1", T)
+        a.exec("UPDATE novels SET lastReadAt = ? WHERE id = ?", T, two)
+        a.sent()
+        val base2 = a.long("SELECT openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC LIMIT 1", two)!!
+        a.exec("UPDATE novels SET lastReadAt = ? WHERE id = ?", base2, two)
+        val r2 = SyncRecord.Resume(novelId(2), chapterId(2, 3), null, ++seq, Hlc(base2 + 10_000, 0, "dev_other"))
+        a.pull(r2)
+        assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", two))
+        assertEquals(base2 + 10_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", two))
+        a.sync { remove(r2.ref) }
+        assertEquals(listOf("/c/1"), a.database.sql.query("SELECT chapterUrl FROM reading_history WHERE novelId = ?", listOf(two)) { it.text(0)!! })
+        assertEquals(T, a.long("SELECT openedAt FROM reading_history WHERE novelId = ?", two))
+        assertEquals(T, a.long("SELECT lastReadAt FROM novels WHERE id = ?", two))
+        a.assertQuiet()
+    }
+
+    @Test fun upgradedInstallReconcilesStoredProgressAndResumesOnceWithoutOverwritingPendingEdits() = runBlocking {
+        val a = Device()
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(chapterNumber = 1f))
+        a.save(chapter(novel, 2).copy(chapterNumber = 2f))
+        a.sent()
+
+        // Simulate an already-signed-in pre-two-way install: sync tables already hold progress and resume,
+        // local chapters/history have not applied them yet, and sync_mirrored_resumes does not exist.
+        a.exec("DROP TABLE ${LibraryMirror.MIRRORED_RESUMES}")
+        a.exec(
+            "INSERT OR REPLACE INTO sync_chapter_states (id, novelId, chapterUrl, read, firstReadAt, progress, anchor, seq, hlc, generation) " +
+                "VALUES (?, ?, '/c/1', 0, NULL, 0.75, NULL, 10, '$T:0:dev_other', 1), " +
+                "(?, ?, '/c/2', 0, NULL, 0.90, NULL, 11, '$T:0:dev_other', 1)",
+            chapterId(1, 1), novelId(1), chapterId(1, 2), novelId(1),
+        )
+        a.exec(
+            "INSERT OR REPLACE INTO sync_resumes (id, chapterId, anchor, seq, hlc, generation) VALUES (?, ?, NULL, 12, '${T + 5_000}:0:dev_other', 1)",
+            novelId(1), chapterId(1, 1),
+        )
+        // Chapter 2 also has an unsent local progress change made offline before upgrade.
+        a.exec("UPDATE chapters SET readProgress = 0.4 WHERE id = 2")
+
+        // Upgrade install notes one-shot reconcile; seeding reconciles ch 1 + resume while preserving ch 2's local 0.4 edit.
+        a.install()
+        a.mirror.seed(a.store)
+        assertEquals(0.75, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0.4, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
+        assertEquals("/c/1", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC LIMIT 1", novel))
+        assertEquals(T + 5_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
+        assertEquals(listOf(state(1, 2).copy(progress = ChapterProgress(0.4), chapterNumber = 2.0)), a.edits())
+
+        // Installing again does not schedule another upgrade reconcile.
+        a.sent()
+        a.install()
+        a.assertQuiet()
+    }
+
+    @Test fun progressOnlyPullPreservesGuardedReadingStateBinding() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(readAnchorItemIndex = 2, readAnchorItemOffset = 10))
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'cp')")
+        a.exec("INSERT INTO reading_states (chapterId, state) VALUES (1, 'tts-session-binding')")
+        a.sent()
+
+        // Progress-only pull (read and firstReadAt unchanged) must NOT fire reading_state_legacy trigger.
+        a.pull(chapterRecord(1, 1, read = false, firstReadAt = null).copy(progress = ChapterProgress(0.65)))
+        assertEquals(0.65, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        assertEquals("tts-session-binding", a.text("SELECT state FROM reading_states WHERE chapterId = 1"))
+        a.assertQuiet()
+    }
+
+    @Test fun incomingResumeWithoutKnownSourcePackageAdvancesLastReadAtWithoutInsertingHistory() {
+        val a = Device(sourcePackageFor = { null })
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(chapterNumber = 1f))
+        a.sent()
+
+        val resume = SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 5_000, 0, "dev_other"))
+        a.pull(resume)
+        assertEquals(T + 5_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+        a.assertQuiet()
+
+        // Removing the resume reverts the mirrored lastReadAt as well.
+        a.sync { remove(resume.ref) }
+        assertEquals(0L, a.long("SELECT lastReadAt FROM novels WHERE id = ?", novel))
+        a.assertQuiet()
+    }
+
+    @Test fun removingStoredChapterStateClearsProgressOffsetsAndCheckpointWithoutEcho() {
+        val a = Device()
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        a.save(chapter(novel, 1).copy(readProgress = 0.65f, readAnchorItemIndex = 4, readAnchorItemOffset = 18))
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'cp')")
+        a.sent()
+
+        a.sync { remove(RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 1))) }
+        assertEquals("0.0|0|0", a.database.sql.query(
+            "SELECT readProgress, readAnchorItemIndex, readAnchorItemOffset FROM chapters WHERE id = 1",
+        ) { "${it.double(0)}|${it.long(1)}|${it.long(2)}" }.single())
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        a.assertQuiet()
+    }
+
+    @Test fun lateFetchedChapterAdoptsRemoteProgressWithoutErasingLocalReadMetadata() {
+        val a = Device()
+        a.pull(
+            novelRecord(1),
+            chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.65)),
+        )
+        // Chapter is inserted later with read = true, local firstReadAt, and zero progress.
+        a.save(chapter(1, 1, read = true, firstReadAt = T).copy(readProgress = 0f))
+        val queued = a.edits()
+        assertEquals(listOf(state(1, 1).copy(read = read(ReadCause.BULK), firstReadAt = T, progress = null)), queued)
+        assertEquals(0.65, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(listOf("1|1|$T"), a.chapters())
     }
 
     @Test fun whatWasReadBeforeLabelsWereSentFillsOnlyWhatTheAccountLacks() {

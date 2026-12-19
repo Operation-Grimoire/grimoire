@@ -10,6 +10,7 @@ import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.source.web.PageListSource
 import io.grimoire.app.R
+import io.grimoire.app.data.reading.ActiveChapterGuard
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
@@ -143,7 +144,6 @@ class ReaderViewModel @Inject constructor(
     internal val completionNotice: StateFlow<CompletionSaveNotice?> = _completionNotice.asStateFlow()
     private var leaving = false
     private var cleared = false
-    private var activeTrackedChapterId: Long? = null
     private val _saveError = MutableStateFlow<String?>(null)
     internal val saveError: StateFlow<String?> = _saveError.asStateFlow()
     private val _positionNotice = MutableStateFlow<CheckpointNotice?>(null)
@@ -151,15 +151,20 @@ class ReaderViewModel @Inject constructor(
     private val livePosition = MutableStateFlow<ReaderPosition?>(null)
     private val persistenceJob = SupervisorJob()
     private val persistenceScope = CoroutineScope(persistenceJob + Dispatchers.Main.immediate)
-    private val progressWriter = ReaderProgressWriter(persistenceScope, onFailure = ::positionSaveFailed) { position ->
+    private val progressWriter: ReaderProgressWriter = ReaderProgressWriter(persistenceScope, onFailure = ::positionSaveFailed) { position ->
         checkpoints.flush()
         val checkpoint = position.checkpoint
         if (checkpoint != null && checkpoints.isRevoked(checkpoint)) {
             if (_content.value?.checkpoint === checkpoint) _positionNotice.value = CheckpointNotice.RELOAD
         } else {
             chapterDao.setReadAnchor(position.chapterId, position.fraction, position.anchorIndex, position.anchorOffset)
+            activeChapterGuard.markLocalProgressWritten(position.chapterId)
         }
         _saveError.value = null
+    }
+    private val activeChapterGuard: ActiveChapterGuard = ActiveChapterGuard(activeReaderTracker, persistenceScope) {
+        progressWriter.awaitIdle()
+        checkpoints.flush()
     }
 
     val currentChapter: StateFlow<ChapterEntity?> = combine(_chapters, _currentIndex, livePosition) { chapters, idx, position ->
@@ -406,19 +411,11 @@ class ReaderViewModel @Inject constructor(
 
     fun loadPages() = loadPages(preloaded = null)
 
-    private fun trackActiveChapter(chapterId: Long?) {
-        val previous = activeTrackedChapterId
-        if (previous == chapterId) return
-        if (previous != null) activeReaderTracker.leave(previous)
-        if (chapterId != null) activeReaderTracker.enter(chapterId)
-        activeTrackedChapterId = chapterId
-    }
-
     private fun loadPages(preloaded: TtsChapterContent?) {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
-        trackActiveChapter(chapter.id)
         checkpoints.retire()
         flushProgress()
+        activeChapterGuard.switchTo(chapter.id)
         loadPagesJob?.cancel()
         _content.value = null
         visualWriter.setTarget(null)
@@ -570,12 +567,12 @@ class ReaderViewModel @Inject constructor(
     override fun onCleared() {
         cleared = true
         leaving = true
-        trackActiveChapter(null)
         visualWriter.setTarget(null)
         checkpoints.retire()
         flushProgress()
         persistenceScope.launch { flushCompletions() }
         persistenceScope.launch { try { checkpoints.flush() } catch (failure: Exception) { positionSaveFailed(failure) } }
+        activeChapterGuard.switchTo(null)
         // Finish queued writes after viewModelScope is cancelled, then release this scope.
         persistenceJob.complete()
         super.onCleared()
@@ -587,9 +584,14 @@ class ReaderViewModel @Inject constructor(
 
     fun acceptCheckpointPosition(projection: ReadingProjection, index: Int) {
         if (leaving || _content.value?.projection !== projection) return
-        val load = _content.value?.checkpoint ?: return
+        val content = _content.value ?: return
+        val load = content.checkpoint ?: return
         checkpoints.userPosition(load)
-        if (checkpoints.capture(load, index) != null) { _positionNotice.value = null; retryPositionSave() }
+        if (checkpoints.capture(load, index) != null) {
+            activeChapterGuard.markLocalProgressWritten(content.chapterId)
+            _positionNotice.value = null
+            retryPositionSave()
+        }
     }
 
     private fun positionSaveFailed(failure: Exception) {

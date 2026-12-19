@@ -524,16 +524,22 @@ is written to `chapters.readProgress` on pull and when late-fetched chapters arr
 (`chapter_added`), resetting stale local viewport offsets (`readAnchorItemIndex`,
 `readAnchorItemOffset`) and deleting stale `reading_checkpoints` rows so opening the
 chapter jumps straight to the synced percentage (without replacing fine-grained local
-checkpoints when the fraction is unchanged). Chapters with a queued local progress edit,
-chapters actively open in the reader (`ActiveReaderTracker`), and chapters whose progress
-was saved in the current incognito session are never overwritten. Incoming `Resume` records
-update `reading_history` (when the source package is known) and `novels.lastReadAt` when
-the resume's HLC timestamp is at least as new as the novel's latest local reading-history
-entry (and never while incognito is on or while a local `PutResume` edit is queued), and
-also reconcile when newly fetched chapters insert the resume chapter later. "Continue"
-(Novel Detail FAB and Library tab re-tap) reads both `reading_history` and `sync_resumes`
-so picking up a novel last read on another device opens the synced resume chapter at its
-synced percentage. Chapter labels (`chapterTitle`, `chapterNumber`) remain one-way: local
+checkpoints when the fraction is unchanged, and without touching `read`/`firstReadAt`
+when unchanged so guarded `reading_states` bindings stay intact). Chapters with a queued
+local progress edit, chapters actively open in the reader (`ActiveReaderTracker`), and
+chapters whose progress was saved in the current incognito session are never overwritten;
+if remote progress is deferred while a chapter is active, it is reconciled once the reader
+flushes and closes without writing newer local progress. Incoming `Resume` records update
+`reading_history` (when the source package is known) and `novels.lastReadAt` when the
+resume's HLC timestamp is at least as new as the novel's latest local reading-history
+entry (and never while incognito is on or while a local `PutResume` edit is queued),
+recording provenance in `sync_mirrored_resumes` so removing a `Resume` reverts mirrored
+projections without deleting genuine local history. Already-signed-in installs upgrading
+to two-way apply run a one-shot local reconcile of previously stored `sync_chapter_states`
+progress and `sync_resumes` without overwriting pending edits. "Continue" (Novel Detail
+FAB and Library tab re-tap) reads both `reading_history` and `sync_resumes` so picking up
+a novel last read on another device opens the synced resume chapter at its synced
+percentage. Chapter labels (`chapterTitle`, `chapterNumber`) remain one-way: local
 chapters keep the names and numbers their source gave them. No anchor is sent, so a resume
 names the chapter and not a paragraph anchor inside it.
 

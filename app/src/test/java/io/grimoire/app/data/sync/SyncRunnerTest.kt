@@ -2,6 +2,7 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.reading.sync.ChapterProgress
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.PullResponse
@@ -734,6 +735,66 @@ class SyncRunnerTest {
         advanceTimeBy(SyncRunner.SPACING * 2)
         assertEquals(emptyList<String>(), remote.calls)
         assertEquals(0L, count("sync_changes"))
+    }
+
+    @Test fun deferredRemoteProgressIsReconciledWhenActiveReaderClosesWithoutEcho() = runTest {
+        val novel = addNovel(1)
+        install.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1", chapterNumber = 1f, readProgress = 0.2f, readAnchorItemIndex = 3, readAnchorItemOffset = 9))
+        exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'cp1')")
+        val novelId = SyncIds.novelId(17L, "/n/1")
+        val chapterId = SyncIds.chapterId(novelId, "/c/1")
+        val remoteState = SyncRecord.ChapterState(
+            chapterId = chapterId,
+            novelId = novelId,
+            chapterUrl = "/c/1",
+            read = false,
+            progress = ChapterProgress(0.85),
+            seq = 1,
+            hlc = Hlc(5_000L, 0, "dev_desktop"),
+        )
+        var pulled = false
+        val pullRemote = object : SyncRemote by remote {
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+                remote.calls += "pull"
+                if (!pulled) {
+                    pulled = true
+                    return PullResponse(listOf(remoteState), "1", true, 5_000L)
+                }
+                return PullResponse(emptyList(), "1", true, 5_000L)
+            }
+        }
+        val tracker = ActiveReaderTracker()
+        tracker.enter(1L)
+        val runner = SyncRunner(
+            database = database,
+            scope = backgroundScope,
+            device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            remoteFor = { pullRemote },
+            changes = changes,
+            clock = SyncClock.wallOnly { testScheduler.currentTime },
+            random = Random(1),
+            settleMillis = SETTLE,
+            sourcePackageFor = { "io.grimoire.ext.test" },
+            isChapterActive = tracker::isActive,
+            onDeferredChapter = tracker::markDeferred,
+            deferredReleases = tracker.releasedDeferred,
+        )
+        runner.start(connection)
+        runCurrent()
+        // While active, local chapter stays untouched at 0.2 with its checkpoint intact.
+        assertEquals(0.2, database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(1L, count("reading_checkpoints"))
+
+        // Closing the active reader without local writes reconciles the deferred 0.85 with no echo.
+        remote.calls.clear()
+        tracker.leave(1L, wroteLocalProgress = false)
+        runCurrent()
+        assertEquals(0.85, database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0L, count("reading_checkpoints"))
+        assertEquals(0L, count("sync_changes"))
+        changes.emit(Unit)
+        advanceTimeBy(SyncRunner.SPACING * 2)
+        assertEquals(emptyList<String>(), remote.calls)
     }
 
     @Test fun aConnectionHasAnAccountAndASaneInterval() {
