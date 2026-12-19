@@ -616,14 +616,13 @@ fun NovelDetailScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (continueChapter != null && !viewModel.isMigrationTarget && !selectionMode) {
+                val continueLabel = stringResource(if (showContinueLabel) R.string.novel_continue else R.string.novel_start)
                 ExtendedFloatingActionButton(
                     onClick = {
                         onChapterClick(viewModel.pkg, viewModel.novelUrl, continueChapter!!.url, continueChapter!!.novelId)
                     },
-                    icon = { Icon(AppIcons.PlayArrow, contentDescription = null) },
-                    text = {
-                        Text(stringResource(if (showContinueLabel) R.string.novel_continue else R.string.novel_start))
-                    },
+                    icon = { Icon(AppIcons.PlayArrow, contentDescription = continueLabel) },
+                    text = { Text(continueLabel) },
                     expanded = fabExpanded,
                     modifier = Modifier.tourTarget(TourKey.NovelRead),
                 )
