@@ -19,7 +19,7 @@
     <string name="account_sign_out">Se déconnecter</string>
     <string name="account_sign_out_confirm_title">Se déconnecter ?</string>
     <string name="account_sign_out_confirm_body">Votre bibliothèque reste sur cet appareil. La synchronisation est suspendue pendant la déconnexion. Certaines modifications non synchronisées risquent d’être perdues.</string>
-    <string name="account_what_syncs">Votre bibliothèque, vos catégories, vos notes et vos chapitres lus sont synchronisés. Les téléchargements, positions de lecture et livres locaux restent sur cet appareil.</string>
+    <string name="account_what_syncs">Votre bibliothèque, vos catégories, vos notes, vos chapitres lus, le code PIN des catégories masquées et vos livres EPUB/TXT importés (via Book Locker) sont synchronisés. Les téléchargements d\'extensions, les positions de lecture et les paramètres de l\'application restent sur cet appareil.</string>
     <string name="account_library_choice_title">Cette bibliothèque a été synchronisée avec un autre compte</string>
     <string name="account_library_choice_body">La synchroniser aussi avec ce compte ? Ses romans, catégories et chapitres lus seront ajoutés à ce compte. Pour les romans déjà présents dans le compte, les notes et autres détails de cet appareil peuvent remplacer ceux du compte. Ou déconnectez-vous pour la laisser telle quelle.</string>
     <string name="account_library_choice_confirm">Synchroniser cette bibliothèque</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">Votre compte est encore en cours de création. Touchez Synchroniser maintenant dans un instant.</string>
     <string name="sync_status_deleting">Ce compte est en cours de suppression et n\'est donc plus synchronisé.</string>
     <string name="sync_status_account_unavailable">Ce compte ne peut pas être synchronisé pour le moment.</string>
-    <string name="sync_status_quota">Votre compte a atteint une limite. Les nouvelles modifications attendront qu\'il y ait de la place.</string>
+    <string name="sync_status_quota">Votre compte a atteint une limite. Libérez de l\'espace ou changez d\'offre dans Gérer le compte, puis appuyez sur Synchroniser maintenant.</string>
     <string name="sync_status_quota_code">Limite : %1$s</string>
     <string name="sync_status_failed">La synchronisation a échoué. Touchez Synchroniser maintenant pour réessayer.</string>
     <string name="sync_status_failed_retrying">La synchronisation a échoué. Prochain essai : %1$s</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Réessayez, ou oubliez-la et reconnectez-vous depuis le début. L’oublier vous déconnecte : votre bibliothèque reste sur cet appareil, mais des modifications non synchronisées risquent d’être perdues.</string>
     <string name="account_restore_retry">Réessayer</string>
     <string name="account_restore_forget">Oublier la session enregistrée</string>
+    <string name="sync_status_device_limit">Limite d\'appareils atteinte</string>
+    <string name="sync_status_device_limit_body">La limite d\'appareils synchronisés de votre offre est atteinte. Supprimez un ancien appareil ou changez d\'offre dans Gérer le compte, puis appuyez sur Synchroniser maintenant.</string>
+    <string name="sync_status_book_storage_limit">Stockage Book Locker plein</string>
+    <string name="sync_status_book_storage_limit_body">Libérez de l\'espace ou changez d\'offre dans Gérer le compte, puis appuyez sur Synchroniser maintenant.</string>
+    <string name="sync_quota_book_storage">Stockage Book Locker</string>
 </resources>

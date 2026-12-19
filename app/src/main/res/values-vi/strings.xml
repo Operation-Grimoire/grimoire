@@ -767,6 +767,7 @@
     <string name="book_locker_sign_in">Đăng nhập để tải cuốn sách này từ Book Locker của bạn.</string>
     <string name="book_locker_error_too_large">Quá lớn cho Book Locker (100 MB mỗi tệp)</string>
     <string name="book_locker_error_full">Book Locker của bạn đã đầy</string>
+    <string name="book_locker_error_full_usage">Book Locker của bạn đã đầy (đã dùng %1$s / %2$s)</string>
     <string name="book_locker_error_blocked">Không thể lưu tệp này trong Book Locker</string>
     <string name="book_locker_error_unavailable">Book Locker hiện không khả dụng</string>
     <string name="book_locker_error_not_found">Cuốn sách này không còn trong Book Locker</string>

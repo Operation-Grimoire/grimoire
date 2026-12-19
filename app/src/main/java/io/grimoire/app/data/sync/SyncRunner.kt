@@ -385,6 +385,7 @@ class SyncRunner(
             SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
         }
         anchors.save(null)
+        books?.reset()
     }
 
     /**
@@ -579,7 +580,7 @@ class SyncRunner(
         /** What only a person can change: asking again by itself would get the same answer. */
         val HALTING = setOf(
             RemoteFailure.SIGNED_OUT, RemoteFailure.ACCOUNT_NOT_PROVISIONED, RemoteFailure.ACCOUNT_DELETING,
-            RemoteFailure.ACCOUNT_UNAVAILABLE,
+            RemoteFailure.ACCOUNT_UNAVAILABLE, RemoteFailure.QUOTA_EXCEEDED,
         )
     }
 }

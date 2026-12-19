@@ -228,7 +228,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
             // Clear browse rows left stale by previous sessions on cold start.
             runCatching { transientNovelPruner.prune() }
         }
-        // Empty in a release build.
+        // Runs app-wide startup hooks (account sync, foreground refresh/nudges, hidden-lock sync, incognito sync, and debug hooks).
         startHooks.forEach { it.onAppStart() }
     }
 

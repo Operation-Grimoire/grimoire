@@ -19,7 +19,7 @@
     <string name="account_sign_out">Đăng xuất</string>
     <string name="account_sign_out_confirm_title">Đăng xuất?</string>
     <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
-    <string name="account_what_syncs">Thư viện, danh mục, đánh giá và các chương đã đọc được đồng bộ. Bản tải xuống, vị trí đọc và sách cục bộ ở lại trên thiết bị này.</string>
+    <string name="account_what_syncs">Thư viện, danh mục, đánh giá, các chương đã đọc, mã PIN danh mục ẩn và sách EPUB/TXT đã nhập (qua Book Locker) được đồng bộ. Bản tải xuống từ tiện ích mở rộng, vị trí đọc và cài đặt ứng dụng ở lại trên thiết bị này.</string>
     <string name="account_library_choice_title">Thư viện này đã được đồng bộ với một tài khoản khác</string>
     <string name="account_library_choice_body">Đồng bộ thư viện này với tài khoản này nữa? Truyện, danh mục và các chương đã đọc sẽ được thêm vào tài khoản này. Với những truyện đã có trong tài khoản, điểm đánh giá và các thông tin khác trên thiết bị này có thể thay thế thông tin trong tài khoản. Hoặc đăng xuất để giữ nguyên.</string>
     <string name="account_library_choice_confirm">Đồng bộ thư viện này</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">Tài khoản của bạn vẫn đang được thiết lập. Hãy nhấn Đồng bộ ngay sau giây lát.</string>
     <string name="sync_status_deleting">Tài khoản này đang bị xóa nên không còn đồng bộ.</string>
     <string name="sync_status_account_unavailable">Tài khoản này hiện không thể đồng bộ.</string>
-    <string name="sync_status_quota">Tài khoản của bạn đã đạt giới hạn. Các thay đổi mới sẽ chờ đến khi có chỗ.</string>
+    <string name="sync_status_quota">Tài khoản của bạn đã đạt giới hạn. Hãy giải phóng dung lượng hoặc nâng cấp trong Quản lý tài khoản, rồi nhấn Đồng bộ ngay.</string>
     <string name="sync_status_quota_code">Giới hạn: %1$s</string>
     <string name="sync_status_failed">Đồng bộ thất bại. Nhấn Đồng bộ ngay để thử lại.</string>
     <string name="sync_status_failed_retrying">Đồng bộ thất bại. Lần thử tiếp theo: %1$s</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Hãy thử lại, hoặc quên phiên này và đăng nhập lại từ đầu. Quên phiên sẽ đăng xuất bạn: thư viện vẫn ở trên thiết bị này, nhưng các thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_restore_retry">Thử lại</string>
     <string name="account_restore_forget">Quên phiên đăng nhập đã lưu</string>
+    <string name="sync_status_device_limit">Đã đạt giới hạn thiết bị</string>
+    <string name="sync_status_device_limit_body">Đã đầy giới hạn thiết bị đồng bộ của gói dịch vụ. Hãy xóa thiết bị cũ hoặc nâng cấp trong Quản lý tài khoản, rồi nhấn Đồng bộ ngay.</string>
+    <string name="sync_status_book_storage_limit">Dung lượng Book Locker đã đầy</string>
+    <string name="sync_status_book_storage_limit_body">Hãy giải phóng dung lượng hoặc nâng cấp gói trong Quản lý tài khoản, rồi nhấn Đồng bộ ngay.</string>
+    <string name="sync_quota_book_storage">Dung lượng Book Locker</string>
 </resources>

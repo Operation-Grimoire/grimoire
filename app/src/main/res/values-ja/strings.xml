@@ -767,6 +767,7 @@
     <string name="book_locker_sign_in">この本を Book Locker からダウンロードするにはサインインしてください。</string>
     <string name="book_locker_error_too_large">Book Locker には大きすぎます（1ファイル 100 MB まで）</string>
     <string name="book_locker_error_full">Book Locker がいっぱいです</string>
+    <string name="book_locker_error_full_usage">Book Locker がいっぱいです（%2$s 中 %1$s 使用済み）</string>
     <string name="book_locker_error_blocked">このファイルは Book Locker に保存できません</string>
     <string name="book_locker_error_unavailable">Book Locker は現在利用できません</string>
     <string name="book_locker_error_not_found">この本はもう Book Locker にありません</string>

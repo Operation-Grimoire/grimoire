@@ -343,7 +343,103 @@ class BookLockerSyncTest {
         assertEquals(emptyList<SyncEdit>(), upload())
         assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
         assertNull(sync.transfers.value[url2])
+        assertEquals(BookLockerUsage(100, 100), view().storageUsage)
         assertEquals(listOf("status", "upload $sha"), locker.calls)
+
+        // Subsequent background syncs do not hammer /v1/books/upload with remaining waiting books while storage is still full.
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(listOf("status", "upload $sha", "status"), locker.calls)
+        assertNull(sync.transfers.value[url2])
+
+        // Once fresh GET /v1/account shows room (e.g. plan upgrade or remote deletion), the latch clears automatically.
+        locker.status = BookLockerStatus(true, 100, 100 + bytes2.size.toLong())
+        assertEquals(listOf(url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+        assertEquals(BookLockerUsage(100, 100 + bytes2.size.toLong()), view().storageUsage)
+    }
+
+    @Test fun storageFullLatchClearsOnRemoveFromCloudAndResetClearsInMemoryState() = runBlocking {
+        twoBooks()
+        locker.status = BookLockerStatus(true, 100, 100)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
+        assertEquals(true, view().lockerEnabled)
+        assertEquals(BookLockerUsage(100, 100), view().storageUsage)
+
+        // While latched at 100/100, another upload pass stops after status without attempting book 2.
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(listOf("status", "upload $sha", "status"), locker.calls)
+
+        // Removing a book from cloud clears the latch and updates usage from DeletedBookFile.bookBytes,
+        // even when GET /v1/account status has not changed from 100/100 yet.
+        locker.deleteBookBytes = 40
+        assertTrue(sync.removeFromCloud(url))
+        assertEquals(BookLockerUsage(40, 100), view().storageUsage)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertTrue("removeFromCloud must clear the latch so upload $sha2 is attempted", "upload $sha2" in locker.calls)
+
+        // Reset (on sign-out / account switch) clears transfers, lockerEnabled, usage, and storage-full latch.
+        sync.reset()
+        assertTrue(sync.transfers.value.isEmpty())
+        assertNull(view().lockerEnabled)
+        assertNull(view().storageUsage)
+        assertNull(view().transfer)
+        locker.status = BookLockerStatus(true, 0, 1000)
+        assertEquals(listOf(url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+    }
+
+    @Test fun aSmallerBookStillUploadsWhenALargerBookExceedsStorage() {
+        val largeBytes = ByteArray(60) { 'a'.code.toByte() }
+        val largeSha = LocalBooks.sha256(largeBytes.inputStream())
+        val largeUrl = "epub:sha256:$largeSha"
+        val smallBytes = ByteArray(10) { 'b'.code.toByte() }
+        val smallSha = LocalBooks.sha256(smallBytes.inputStream())
+        val smallUrl = "txt:sha256:$smallSha"
+        row(url = largeUrl, title = "Large"); record(url = largeUrl); keep(largeBytes, largeUrl)
+        row(url = smallUrl, title = "Small"); record(url = smallUrl); keep(smallBytes, smallUrl)
+
+        locker.status = BookLockerStatus(true, 50, 100)
+        // Pass 1: Large (60 bytes) fails STORAGE_FULL at 50/100, breaking before Small (10 bytes).
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[largeUrl])
+        assertNull(sync.transfers.value[smallUrl])
+
+        // Pass 2: Status is still 50/100, but Small (10 bytes) fits (50 + 10 <= 100), so it uploads cleanly.
+        assertEquals(listOf(smallUrl), upload().map { (it as SyncEdit.PutNovel).novelUrl })
+        assertNull(sync.transfers.value[smallUrl])
+    }
+
+    @Test fun switchingAccountsInUploadClearsPriorInMemoryStateAndLatch() = runBlocking {
+        twoBooks()
+        locker.status = BookLockerStatus(true, 100, 100)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
+        assertEquals(true, view().lockerEnabled)
+        assertEquals(BookLockerUsage(100, 100), view().storageUsage)
+
+        // Switching to a different account inside upload() clears the prior account's transfers, usage, and latch.
+        val otherSession = SyncSession("other", "https://sync.test") { "other-token" }
+        session = otherSession
+        locker.status = BookLockerStatus(true, 0, 1000)
+        val queued = ArrayList<SyncEdit>()
+        sync.upload(otherSession) { queued += it }
+        assertEquals(listOf(url, url2), queued.map { (it as SyncEdit.PutNovel).novelUrl })
+        assertTrue(sync.transfers.value.isEmpty())
+        assertEquals(BookLockerUsage(0, 1000), view().storageUsage)
+    }
+
+    @Test fun aStorageExceededPushRefusalLatchesUntilRoomOpens() = runBlocking {
+        twoBooks()
+        locker.status = BookLockerStatus(true, 100, 100)
+        sync.synced(SyncReport(fileRefusals = listOf(BookFileRefusal(novelId, file, BookFileRefusal.Reason.STORAGE_EXCEEDED, "book_storage"))))
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), sync.transfers.value[url])
+
+        // Next sync checks status, sees no room for book 2, and does not call /v1/books/upload.
+        assertEquals(emptyList<SyncEdit>(), upload())
+        assertEquals(listOf("status"), locker.calls)
+
+        // Once room opens, book 2 uploads cleanly.
+        locker.status = BookLockerStatus(true, 0, 1000)
+        assertEquals(listOf(url2), upload().map { (it as SyncEdit.PutNovel).novelUrl })
     }
 
     @Test fun aTitleWithASlashIsOneFileName() {
@@ -365,6 +461,7 @@ class BookLockerSyncTest {
         var uploadFailure: Exception? = null
         var downloadFailure: Exception? = null
         var deleteFailure: Exception? = null
+        var deleteBookBytes: Long = 0L
         /** Upload failures by hash. */
         val failFor = HashMap<String, Exception>()
         /** Hashes the account's locker holds already. */
@@ -410,7 +507,7 @@ class BookLockerSyncTest {
         override suspend fun deleteFile(novelId: String): DeletedBookFile {
             calls += "delete $novelId"
             deleteFailure?.let { throw it }
-            return DeletedBookFile(SyncRecord.Novel(novelId, -1, url, true, 1, seq = 9, hlc = Hlc(1, 0, "server")), 0)
+            return DeletedBookFile(SyncRecord.Novel(novelId, -1, url, true, 1, seq = 9, hlc = Hlc(1, 0, "server")), deleteBookBytes)
         }
     }
 }

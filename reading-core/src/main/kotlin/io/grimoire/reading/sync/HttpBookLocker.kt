@@ -60,7 +60,7 @@ class HttpBookLocker private constructor(
             put("mediaType", file.mediaType)
             file.fileName?.let { put("fileName", it) }
         }
-        return http.read(http.call("POST", "/v1/books/upload", body, ::bookError)) { json ->
+        return http.read(http.call("POST", "/v1/books/upload", body) { bookError(it, upload = true) }) { json ->
             val answer = readBookUpload(json)
             if (answer is BookUpload.Required && !SyncUrls.isPresignedUrl(answer.uploadUrl, loopbackService)) {
                 throw IllegalArgumentException("An upload address that is not HTTPS")
@@ -89,7 +89,7 @@ class HttpBookLocker private constructor(
     }
 
     override suspend fun prepareDownload(novelId: String): BookDownload =
-        http.read(http.call("GET", "/v1/books/${SyncHttpClient.percent(novelId)}/download", special = ::bookError)) { json ->
+        http.read(http.call("GET", "/v1/books/${SyncHttpClient.percent(novelId)}/download", special = { bookError(it, upload = false) })) { json ->
             val answer = readBookDownload(json)
             if (!SyncUrls.isPresignedUrl(answer.downloadUrl, loopbackService)) {
                 throw IllegalArgumentException("A download address that is not HTTPS")
@@ -133,7 +133,7 @@ class HttpBookLocker private constructor(
     }
 
     override suspend fun deleteFile(novelId: String): DeletedBookFile =
-        http.read(http.call("DELETE", "/v1/books/${SyncHttpClient.percent(novelId)}/file", special = ::bookError), ::readDeletedBookFile)
+        http.read(http.call("DELETE", "/v1/books/${SyncHttpClient.percent(novelId)}/file", special = { bookError(it, upload = false) }), ::readDeletedBookFile)
 
     private companion object {
         /** Copies at most [limit] bytes to [target], and hashes them. More than [limit] is no copy of the file. */
@@ -164,16 +164,22 @@ class HttpBookLocker private constructor(
         }
 
         /** The Book Locker's own errors. A bare status says as much only where no other error has it. */
-        fun bookError(response: SyncHttpResponse): Exception? {
+        fun bookError(response: SyncHttpResponse, upload: Boolean): Exception? {
             val error = try {
                 Json.parseToJsonElement(response.body) as? JsonObject
             } catch (_: IllegalArgumentException) {
                 null
             }
             val type = error?.text("__type")?.substringAfterLast('#')
+            val reason = error?.text("reason")
+            val quotaCode = error?.text("quotaCode")
             val said = "${error?.text("message") ?: "No message"} (HTTP ${response.status})"
+            val storageExceeded = type == "BookStorageExceededException" ||
+                (type == "PlanLimitException" && reason == "book_storage") ||
+                (type == "ServiceQuotaExceededException" && quotaCode == "book_storage") ||
+                (upload && type == null && response.status == 402)
             return when {
-                type == "BookStorageExceededException" || (type == null && response.status == 402) ->
+                storageExceeded ->
                     BookStorageExceededException(error?.number("bookBytes"), error?.number("bookStorageLimitBytes"), said)
                 type == "BookFileBlockedException" -> BookFileBlockedException(error.text("novelId"), said)
                 type == "BookNotFoundException" || (type == null && response.status == 404) ->

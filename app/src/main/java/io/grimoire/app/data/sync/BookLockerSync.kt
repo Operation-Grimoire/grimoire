@@ -60,6 +60,9 @@ sealed interface BookTransfer {
     data class Failed(val problem: BookFileProblem, val upload: Boolean) : BookTransfer
 }
 
+/** Account Book Locker storage usage reported by the service, in bytes. */
+data class BookLockerUsage(val usedBytes: Long, val limitBytes: Long)
+
 /** One imported book's file as this device sees it: here, in the Book Locker, or both. */
 data class BookFileView(
     /** The original is on this device. */
@@ -73,6 +76,8 @@ data class BookFileView(
     val keptLocal: Boolean = false,
     /** The account's Book Locker takes files: true or false once the service said, null before. */
     val lockerEnabled: Boolean? = null,
+    /** Latest account storage usage reported by the service, if known. */
+    val storageUsage: BookLockerUsage? = null,
 ) {
     /** The book came from sync and its file is not here yet: it can be downloaded. */
     val cloudOnly get() = !local && inCloud
@@ -89,6 +94,9 @@ interface SyncedBookFiles {
 
     /** Uploads the files that wait, and queues each with [queue]. True when any was queued. */
     suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean
+
+    /** Clears in-memory state when signing out or switching accounts. */
+    fun reset() {}
 }
 
 /**
@@ -138,6 +146,34 @@ class BookLockerSync(
     /** Whether the account's Book Locker took files when last asked; null before it was. */
     @Volatile private var enabled: Boolean? = null
 
+    /** Latest storage usage reported by `GET /v1/account` or a storage-exceeded response. */
+    @Volatile private var storageUsage: BookLockerUsage? = null
+
+    /** Latched when an upload or push fails with storage full so subsequent syncs don't hammer `/v1/books/upload`. */
+    @Volatile private var storageFull: Boolean = false
+
+    /** The account this in-memory state belongs to. */
+    @Volatile private var lastAccount: String? = null
+
+    override fun reset() {
+        _transfers.value = emptyMap()
+        enabled = null
+        storageUsage = null
+        storageFull = false
+        lastAccount = null
+        touched()
+    }
+
+    private fun updateUsage(usedBytes: Long?, limitBytes: Long?) {
+        if (usedBytes != null && limitBytes != null && usedBytes >= 0 && limitBytes > 0) {
+            val next = BookLockerUsage(usedBytes, limitBytes)
+            if (storageUsage != next) {
+                storageUsage = next
+                touched()
+            }
+        }
+    }
+
     private fun set(novelUrl: String, transfer: BookTransfer?) {
         _transfers.update { if (transfer == null) it - novelUrl else it + (novelUrl to transfer) }
         touched()
@@ -162,6 +198,7 @@ class BookLockerSync(
             transfer = _transfers.value[novelUrl],
             keptLocal = kept && cloud == null,
             lockerEnabled = enabled,
+            storageUsage = storageUsage,
         )
     }
 
@@ -172,7 +209,10 @@ class BookLockerSync(
         }
         for (refusal in report.fileRefusals) {
             val problem = when (refusal.reason) {
-                BookFileRefusal.Reason.STORAGE_EXCEEDED -> BookFileProblem.STORAGE_FULL
+                BookFileRefusal.Reason.STORAGE_EXCEEDED -> {
+                    storageFull = true
+                    BookFileProblem.STORAGE_FULL
+                }
                 BookFileRefusal.Reason.FILE_BLOCKED -> BookFileProblem.BLOCKED
                 BookFileRefusal.Reason.LOCKER_UNAVAILABLE -> BookFileProblem.UNAVAILABLE
                 BookFileRefusal.Reason.INVALID_FILE -> BookFileProblem.DAMAGED
@@ -186,6 +226,8 @@ class BookLockerSync(
     private class Waiting(val novelUrl: String, val title: String?)
 
     override suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean {
+        if (lastAccount != null && lastAccount != session.accountId) reset()
+        lastAccount = session.accountId
         val waiting = waiting(session.accountId).filter { book ->
             // What failed waits for a person, or for the next start of the app, before it is tried again.
             val transfer = _transfers.value[book.novelUrl]
@@ -204,8 +246,18 @@ class BookLockerSync(
             enabled = status.enabled
             touched()
         }
+        updateUsage(status.bookBytes, status.bookStorageLimitBytes)
         // The account's locker is off: nothing goes, and nothing is wrong with the books.
         if (!status.enabled) return false
+        if (storageFull) {
+            val knownUsage = status.bookBytes != null && status.bookStorageLimitBytes != null
+            val hasRoom = knownUsage && waiting.any { book ->
+                val size = original(book.novelUrl)?.length() ?: 0L
+                size in 1..LocalBooks.MAX_FILE_SIZE && status.fits(size)
+            }
+            if (!hasRoom) return false
+            storageFull = false
+        }
         var queued = false
         for (book in waiting) {
             val file = original(book.novelUrl) ?: continue
@@ -231,6 +283,9 @@ class BookLockerSync(
                     set(book.novelUrl, null)
                 }
                 else -> {
+                    if (outcome.problem == BookFileProblem.STORAGE_FULL) {
+                        storageFull = true
+                    }
                     set(book.novelUrl, outcome)
                     // The locker or the network is down: the rest would fail the same way.
                     if (outcome.problem in STOPPING) break
@@ -317,10 +372,15 @@ class BookLockerSync(
     suspend fun removeFromCloud(novelUrl: String): Boolean {
         val key = LocalBooks.parse(novelUrl) ?: return false
         val running = session() ?: return false
-        val outcome = transfer(upload = false) { lockerFor(running).deleteFile(key.novelId) }
+        var remainingBytes: Long? = null
+        val outcome = transfer(upload = false) {
+            remainingBytes = lockerFor(running).deleteFile(key.novelId).bookBytes
+        }
         // Gone already is what was asked for.
         val done = outcome == null || outcome.problem == BookFileProblem.NOT_FOUND
         if (done) {
+            storageFull = false
+            remainingBytes?.let { bytes -> storageUsage?.let { updateUsage(bytes, it.limitBytes) } }
             // It stays out of the cloud until a person asks again: the next sync would upload it.
             database.transaction { sql ->
                 sql.execute(TABLE)
@@ -337,6 +397,7 @@ class BookLockerSync(
 
     /** Lets the file of the book at [novelUrl] go up in the next sync: after a failure, or after it left the cloud. */
     suspend fun uploadAgain(novelUrl: String) {
+        storageFull = false
         session()?.accountId?.let { account ->
             database.transaction { sql ->
                 sql.execute(TABLE)
@@ -356,7 +417,8 @@ class BookLockerSync(
             throw cancelled
         } catch (_: BookFileTooLargeException) {
             BookFileProblem.TOO_LARGE
-        } catch (_: BookStorageExceededException) {
+        } catch (full: BookStorageExceededException) {
+            updateUsage(full.bookBytes, full.bookStorageLimitBytes)
             BookFileProblem.STORAGE_FULL
         } catch (_: BookFileBlockedException) {
             BookFileProblem.BLOCKED

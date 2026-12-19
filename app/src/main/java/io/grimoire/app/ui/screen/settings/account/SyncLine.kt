@@ -28,7 +28,10 @@ internal sealed interface SyncLine {
     data object AccountUnavailable : SyncLine
 
     /** The account is at a limit ([code] names it when the service did). */
-    data class Quota(val code: String?, val next: Long?) : SyncLine
+    data class Quota(val code: String?, val next: Long?) : SyncLine {
+        val isDeviceLimit: Boolean get() = code == "device_limit" || code == "devices"
+        val isBookStorageLimit: Boolean get() = code == "book_storage"
+    }
 
     /** Anything else, also a failure on the device: again at [next], or on "Sync now" when null. */
     data class Failed(val next: Long?) : SyncLine
@@ -39,6 +42,9 @@ internal sealed interface SyncLine {
             Off, Syncing, is Synced, is Retrying -> false
             else -> true
         }
+
+    /** Whether the status should offer a direct Manage account CTA to resolve a plan limit. */
+    val showManageAccount: Boolean get() = this is Quota
 }
 
 internal fun syncLineOf(status: SyncStatus): SyncLine = when (status) {
@@ -68,6 +74,7 @@ internal fun quotaName(code: String): Int? = when (code) {
     "chapter_states" -> R.string.sync_quota_chapter_states
     "categories" -> R.string.sync_quota_categories
     "sources" -> R.string.sync_quota_sources
-    "devices" -> R.string.sync_quota_devices
+    "devices", "device_limit" -> R.string.sync_quota_devices
+    "book_storage" -> R.string.sync_quota_book_storage
     else -> null
 }

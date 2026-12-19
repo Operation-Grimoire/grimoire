@@ -45,7 +45,8 @@ class OkHttpSyncTransport(client: OkHttpClient) : SyncTransport {
                         // Nobody waits for the answer of a sync that was cancelled: it is not read.
                         if (!continuation.isActive) return
                         val answer = try {
-                            SyncHttpResponse(it.code, read(it))
+                            val responseHeaders = it.headers.toMultimap().mapValues { (_, values) -> values.joinToString(", ") }
+                            SyncHttpResponse(it.code, read(it), responseHeaders)
                         } catch (failure: Throwable) {
                             // Whatever went wrong, the sync hears of it. Left here, it would wait for ever.
                             if (continuation.isActive) continuation.resumeWithException(failure)

@@ -60,6 +60,17 @@ class AccountScreenStateTest {
         assertEquals(SyncLine.Quota("novels", 99), syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, next = 99, quotaCode = "novels")))
         assertEquals(SyncLine.Quota(null, null), syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = " ")))
         assertTrue(SyncLine.Quota(null, null).isProblem)
+        assertTrue(SyncLine.Quota(null, null).showManageAccount)
+        val deviceLimit = syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "device_limit")) as SyncLine.Quota
+        assertTrue(deviceLimit.isDeviceLimit)
+        assertFalse(deviceLimit.isBookStorageLimit)
+        assertTrue(deviceLimit.isProblem)
+        assertTrue(deviceLimit.showManageAccount)
+        val bookStorage = syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "book_storage")) as SyncLine.Quota
+        assertTrue(bookStorage.isBookStorageLimit)
+        assertFalse(bookStorage.isDeviceLimit)
+        assertTrue(bookStorage.showManageAccount)
+        assertFalse(SyncLine.Synced(1).showManageAccount)
     }
 
     @Test fun anyOtherFailureSaysWhenItRunsAgain() {
@@ -70,7 +81,7 @@ class AccountScreenStateTest {
     }
 
     @Test fun everyLimitTheServiceNamesHasAName() {
-        for (code in listOf("novels", "chapter_states", "categories", "sources", "devices")) {
+        for (code in listOf("novels", "chapter_states", "categories", "sources", "devices", "device_limit", "book_storage")) {
             assertTrue(code, quotaName(code) != null)
         }
         assertEquals(null, quotaName("storage"))

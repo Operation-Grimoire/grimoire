@@ -191,6 +191,19 @@ class SyncNudgeClientTest {
         }
     }
 
+    @Test fun quotaExceededStopsImmediatelyWithoutReconnecting() = runTest {
+        ticketFailures += SyncRemoteException(RemoteFailure.QUOTA_EXCEEDED, "Device limit", quotaCode = "device_limit")
+        var ended: RemoteFailure? = null
+        val run = backgroundScope.launch { ended = client().run() }
+        runCurrent()
+        assertFalse(run.isActive)
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, ended)
+        assertTrue(sockets.isEmpty())
+        advanceTimeBy(timing.backoffMax * 5)
+        assertTrue(tickets.isEmpty())
+        assertTrue(sockets.isEmpty())
+    }
+
     @Test fun aStableSocketStartsTheBackoffOver() = runTest {
         started()
         repeat(4) {

@@ -137,6 +137,20 @@ class OkHttpSyncTransportTest {
         assertEquals("{}", put.body)
     }
 
+    @Test fun responseHeadersIncludingRetryAfterAreForwarded() {
+        val server = server {
+            said(
+                429,
+                """{"__type":"ThrottlingException","message":"Slow down"}""",
+                mapOf("Retry-After" to "45", "X-Request-Id" to "req-1"),
+            )
+        }
+        val answer = send(SyncHttpRequest("GET", "${server.url}/v1/sync/changes?deviceId=dev_a&maxResults=200", emptyMap()))
+        assertEquals(429, answer.status)
+        assertEquals("45", answer.headers["retry-after"])
+        assertEquals("req-1", answer.headers["x-request-id"])
+    }
+
     @Test fun aRedirectIsAnAnswerAndIsNotFollowed() {
         val elsewhere = server { said(200, "{}") }
         for (status in listOf(301, 302, 307, 308)) {

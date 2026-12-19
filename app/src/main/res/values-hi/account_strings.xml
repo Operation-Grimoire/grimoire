@@ -19,7 +19,7 @@
     <string name="account_sign_out">साइन आउट करें</string>
     <string name="account_sign_out_confirm_title">साइन आउट करें?</string>
     <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। साइन आउट रहने पर सिंक रुक जाता है। जो बदलाव सिंक नहीं हुए हैं उनमें से कुछ खो सकते हैं।</string>
-    <string name="account_what_syncs">आपकी लाइब्रेरी, श्रेणियाँ, रेटिंग और पढ़े गए अध्याय सिंक होते हैं। डाउनलोड, पढ़ने की स्थिति और लोकल किताबें इस डिवाइस पर रहती हैं।</string>
+    <string name="account_what_syncs">आपकी लाइब्रेरी, श्रेणियाँ, रेटिंग, पढ़े गए अध्याय, छिपी श्रेणियों का PIN और आयात की गई EPUB/TXT किताबें (Book Locker के माध्यम से) सिंक होती हैं। एक्सटेंशन डाउनलोड, पढ़ने की स्थिति और ऐप सेटिंग्स इस डिवाइस पर रहती हैं।</string>
     <string name="account_library_choice_title">यह लाइब्रेरी किसी दूसरे खाते के साथ सिंक की गई थी</string>
     <string name="account_library_choice_body">क्या इसे इस खाते के साथ भी सिंक करें? इसके उपन्यास, श्रेणियाँ और पढ़े गए अध्याय इस खाते में जोड़ दिए जाएँगे। जो उपन्यास पहले से इस खाते में हैं, उनके लिए इस डिवाइस की रेटिंग और अन्य विवरण खाते वाले की जगह ले सकते हैं। या इसे जैसा है वैसा रखने के लिए साइन आउट करें।</string>
     <string name="account_library_choice_confirm">यह लाइब्रेरी सिंक करें</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">आपका खाता अभी सेट किया जा रहा है। थोड़ी देर में अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_deleting">यह खाता हटाया जा रहा है, इसलिए अब सिंक नहीं होता।</string>
     <string name="sync_status_account_unavailable">यह खाता अभी सिंक नहीं कर सकता।</string>
-    <string name="sync_status_quota">आपका खाता एक सीमा तक पहुँच गया है। नए बदलाव जगह होने तक प्रतीक्षा करेंगे।</string>
+    <string name="sync_status_quota">आपका खाता एक सीमा तक पहुँच गया है। खाता प्रबंधित करें में जगह खाली करें या प्लान अपग्रेड करें, फिर अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_quota_code">सीमा: %1$s</string>
     <string name="sync_status_failed">सिंक विफल रहा। फिर से कोशिश करने के लिए अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_failed_retrying">सिंक विफल रहा। अगली कोशिश: %1$s</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">फिर से कोशिश करें, या इसे भूलकर शुरू से साइन इन करें। भूलने पर आप साइन आउट हो जाते हैं: आपकी लाइब्रेरी इस डिवाइस पर रहती है, लेकिन जो बदलाव सिंक नहीं हुए हैं वे खो सकते हैं।</string>
     <string name="account_restore_retry">फिर से कोशिश करें</string>
     <string name="account_restore_forget">सहेजा गया साइन इन भूलें</string>
+    <string name="sync_status_device_limit">डिवाइस सीमा पूरी हो गई</string>
+    <string name="sync_status_device_limit_body">आपके प्लान की सिंक होने वाले डिवाइस की सीमा भर गई है। खाता प्रबंधित करें में पुराना डिवाइस हटाएँ या प्लान अपग्रेड करें, फिर अभी सिंक करें पर टैप करें।</string>
+    <string name="sync_status_book_storage_limit">Book Locker स्टोरेज भर गया है</string>
+    <string name="sync_status_book_storage_limit_body">खाता प्रबंधित करें में जगह खाली करें या प्लान अपग्रेड करें, फिर अभी सिंक करें पर टैप करें।</string>
+    <string name="sync_quota_book_storage">Book Locker स्टोरेज</string>
 </resources>

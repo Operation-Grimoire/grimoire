@@ -241,14 +241,15 @@ private fun SignedInBody(
 
     val browser = LocalUriHandler.current
     val context = LocalContext.current
+    val openManageAccount: () -> Unit = {
+        try {
+            manageAccount(browser::openUri)
+        } catch (_: IllegalArgumentException) {
+            Toast.makeText(context, R.string.account_problem_no_browser, Toast.LENGTH_SHORT).show()
+        }
+    }
     TextButton(
-        onClick = {
-            try {
-                manageAccount(browser::openUri)
-            } catch (_: IllegalArgumentException) {
-                Toast.makeText(context, R.string.account_problem_no_browser, Toast.LENGTH_SHORT).show()
-            }
-        },
+        onClick = openManageAccount,
         modifier = Modifier.padding(horizontal = 16.dp),
     ) {
         Text(stringResource(R.string.account_manage))
@@ -257,7 +258,7 @@ private fun SignedInBody(
     if (state.libraryChoice) {
         LibraryChoiceCard { onTakeLibrary(account.subject) }
     } else {
-        SyncStatusItem(syncLineOf(state.sync))
+        SyncStatusItem(syncLineOf(state.sync), onManageAccount = openManageAccount)
     }
     val syncing = state.sync is SyncStatus.Syncing
     Row(
@@ -286,7 +287,7 @@ private fun SignedInBody(
 }
 
 @Composable
-private fun SyncStatusItem(line: SyncLine) {
+private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
     val time: (Long) -> String = { at ->
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(java.util.Date(at))
     }
@@ -300,27 +301,45 @@ private fun SyncStatusItem(line: SyncLine) {
         SyncLine.NotProvisioned -> AppIcons.Schedule to stringResource(R.string.sync_status_not_provisioned)
         SyncLine.Deleting -> AppIcons.WarningAmber to stringResource(R.string.sync_status_deleting)
         SyncLine.AccountUnavailable -> AppIcons.ErrorOutline to stringResource(R.string.sync_status_account_unavailable)
-        is SyncLine.Quota -> AppIcons.WarningAmber to stringResource(R.string.sync_status_quota)
+        is SyncLine.Quota -> AppIcons.WarningAmber to when {
+            line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit)
+            line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit)
+            else -> stringResource(R.string.sync_status_quota)
+        }
         is SyncLine.Failed -> AppIcons.ErrorOutline to (
             line.next?.let { stringResource(R.string.sync_status_failed_retrying, time(it)) }
                 ?: stringResource(R.string.sync_status_failed)
             )
     }
     // The service's code is an identifier: only a limit this version can name is shown.
-    val detail = (line as? SyncLine.Quota)?.code?.let(::quotaName)
-        ?.let { stringResource(R.string.sync_status_quota_code, stringResource(it)) }
+    val detail = when {
+        line is SyncLine.Quota && line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
+        line is SyncLine.Quota && line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)
+        line is SyncLine.Quota -> line.code?.let(::quotaName)?.let { stringResource(R.string.sync_status_quota_code, stringResource(it)) }
+        else -> null
+    }
     val tint = if (line.isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    ListItem(
-        leadingContent = {
-            if (line == SyncLine.Syncing) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(icon, contentDescription = null, tint = tint)
+    Column {
+        ListItem(
+            leadingContent = {
+                if (line == SyncLine.Syncing) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(icon, contentDescription = null, tint = tint)
+                }
+            },
+            headlineContent = { Text(text) },
+            supportingContent = detail?.let { { Text(it) } },
+        )
+        if (line.showManageAccount) {
+            FilledTonalButton(
+                onClick = onManageAccount,
+                modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+            ) {
+                Text(stringResource(R.string.account_manage))
             }
-        },
-        headlineContent = { Text(text) },
-        supportingContent = detail?.let { { Text(it) } },
-    )
+        }
+    }
 }
 
 @Composable

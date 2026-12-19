@@ -83,7 +83,8 @@ class SyncRemoteException(
     val retryAfterSeconds: Long? = null,
     /**
      * With [RemoteFailure.QUOTA_EXCEEDED] (HTTP 402): which limit the account reached
-     * (for example `novels`, `chapter_states`, `categories`, `sources`, `devices`), if given.
+     * (for example `novels`, `chapter_states`, `categories`, `sources`, `devices`,
+     * `device_limit`, `book_storage`), if given via `quotaCode` or `reason`.
      */
     val quotaCode: String? = null,
 ) : Exception(message ?: failure.name, cause)

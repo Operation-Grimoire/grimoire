@@ -19,7 +19,7 @@
     <string name="account_sign_out">Выйти</string>
     <string name="account_sign_out_confirm_title">Выйти из аккаунта?</string>
     <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. После выхода синхронизация приостанавливается до следующего входа. Часть несинхронизированных изменений может быть потеряна.</string>
-    <string name="account_what_syncs">Синхронизируются библиотека, категории, оценки и прочитанные главы. Загрузки, позиции чтения и локальные книги остаются на этом устройстве.</string>
+    <string name="account_what_syncs">Синхронизируются библиотека, категории, оценки, прочитанные главы, PIN-код скрытых категорий и импортированные книги EPUB/TXT (через Book Locker). Загрузки расширений, позиции чтения и настройки приложения остаются на этом устройстве.</string>
     <string name="account_library_choice_title">Эта библиотека синхронизировалась с другим аккаунтом</string>
     <string name="account_library_choice_body">Синхронизировать её и с этим аккаунтом? Её новеллы, категории и прочитанные главы будут добавлены в этот аккаунт. Для новелл, которые уже есть в аккаунте, оценки и другие данные с этого устройства могут заменить данные аккаунта. Или выйдите, чтобы оставить её как есть.</string>
     <string name="account_library_choice_confirm">Синхронизировать эту библиотеку</string>
@@ -36,7 +36,7 @@
     <string name="sync_status_not_provisioned">Ваш аккаунт ещё настраивается. Нажмите «Синхронизировать» чуть позже.</string>
     <string name="sync_status_deleting">Этот аккаунт удаляется, поэтому больше не синхронизируется.</string>
     <string name="sync_status_account_unavailable">Этот аккаунт сейчас не может синхронизироваться.</string>
-    <string name="sync_status_quota">Ваш аккаунт достиг лимита. Новые изменения подождут, пока не освободится место.</string>
+    <string name="sync_status_quota">Аккаунт достиг лимита. Освободите место или обновите тариф в разделе Управление аккаунтом, затем нажмите Синхронизировать.</string>
     <string name="sync_status_quota_code">Лимит: %1$s</string>
     <string name="sync_status_failed">Синхронизация не удалась. Нажмите «Синхронизировать», чтобы повторить.</string>
     <string name="sync_status_failed_retrying">Синхронизация не удалась. Следующая попытка: %1$s</string>
@@ -59,4 +59,9 @@
     <string name="account_restore_failed_body">Повторите попытку или забудьте их и войдите заново. Это выполнит выход: библиотека останется на этом устройстве, но несинхронизированные изменения могут быть потеряны.</string>
     <string name="account_restore_retry">Повторить</string>
     <string name="account_restore_forget">Забыть сохранённый вход</string>
+    <string name="sync_status_device_limit">Достигнут лимит устройств</string>
+    <string name="sync_status_device_limit_body">Лимит синхронизируемых устройств вашего тарифа исчерпан. Удалите старое устройство или обновите тариф в разделе Управление аккаунтом, затем нажмите Синхронизировать.</string>
+    <string name="sync_status_book_storage_limit">Хранилище Book Locker заполнено</string>
+    <string name="sync_status_book_storage_limit_body">Освободите место или обновите тариф в разделе Управление аккаунтом, затем нажмите Синхронизировать.</string>
+    <string name="sync_quota_book_storage">Хранилище Book Locker</string>
 </resources>

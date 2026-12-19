@@ -767,6 +767,7 @@
     <string name="book_locker_sign_in">Masuk untuk mengunduh buku ini dari Book Locker Anda.</string>
     <string name="book_locker_error_too_large">Terlalu besar untuk Book Locker (100 MB per file)</string>
     <string name="book_locker_error_full">Book Locker Anda penuh</string>
+    <string name="book_locker_error_full_usage">Book Locker Anda penuh (%1$s dari %2$s digunakan)</string>
     <string name="book_locker_error_blocked">File ini tidak dapat disimpan di Book Locker</string>
     <string name="book_locker_error_unavailable">Book Locker sedang tidak tersedia</string>
     <string name="book_locker_error_not_found">Buku ini sudah tidak ada di Book Locker Anda</string>

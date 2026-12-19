@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -62,8 +63,10 @@ class SyncRunnerTest {
     /** Book Locker files as the runner moves them: [upload] says what each sync does. */
     private class Books(val upload: suspend (queue: suspend (SyncEdit) -> Unit) -> Boolean) : SyncedBookFiles {
         val reports = ArrayList<SyncReport>()
+        var resets = 0
         override suspend fun synced(report: SyncReport) { reports += report }
         override suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean = upload.invoke(queue)
+        override fun reset() { resets++ }
     }
 
     @Test fun aBookFileThatFailsNeverFailsTheSync() = runTest {
@@ -89,6 +92,16 @@ class SyncRunnerTest {
         val synced = runner.status.value as SyncStatus.Synced
         assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), synced.report)
         assertEquals(2, books.reports.size)
+    }
+
+    @Test fun leavingSyncResetsBookLockerState() = runTest {
+        val books = Books { false }
+        val runner = runner(books = books)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(0, books.resets)
+        runner.leave()
+        assertEquals(1, books.resets)
     }
 
     private fun triggers(): Int = database.sql.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_capture_%'") {
@@ -367,12 +380,12 @@ class SyncRunnerTest {
     @Test fun anotherKindOfFailureStartsTheBackoffOver() = runTest {
         val runner = runner()
         remote.failures.addAll(
-            listOf(RemoteFailure.UNAVAILABLE, RemoteFailure.UNAVAILABLE, RemoteFailure.QUOTA_EXCEEDED, RemoteFailure.UNAVAILABLE),
+            listOf(RemoteFailure.UNAVAILABLE, RemoteFailure.UNAVAILABLE, RemoteFailure.INVALID, RemoteFailure.UNAVAILABLE),
         )
         runner.start(connection)
         advanceTimeBy(SyncRunner.RETRY_BASE * 3 + 1)
         val refused = runner.status.value as SyncStatus.Failed
-        assertEquals(RemoteFailure.QUOTA_EXCEEDED, refused.failure)
+        assertEquals(RemoteFailure.INVALID, refused.failure)
 
         advanceTimeBy(INTERVAL)
         val failed = runner.status.value as SyncStatus.Failed
@@ -447,7 +460,7 @@ class SyncRunnerTest {
 
     @Test fun aRefusalOfTheRequestWaitsForTheInterval() = runTest {
         val runner = runner()
-        remote.failures.add(RemoteFailure.QUOTA_EXCEEDED)
+        remote.failures.add(RemoteFailure.INVALID)
         runner.start(connection)
         runCurrent()
         assertEquals(INTERVAL, (runner.status.value as SyncStatus.Failed).next)
@@ -455,6 +468,35 @@ class SyncRunnerTest {
         assertEquals(1, remote.pulls())
         advanceTimeBy(2)
         assertEquals(2, remote.pulls())
+    }
+
+    @Test fun quotaExceededHaltsSyncAndClearsLiveUntilSyncNow() = runTest {
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertTrue(runner.live.value != null)
+
+        remote.failures.add(RemoteFailure.QUOTA_EXCEEDED)
+        assertTrue(runner.syncNow())
+        runCurrent()
+        val failed = runner.status.value as SyncStatus.Failed
+        assertEquals(RemoteFailure.QUOTA_EXCEEDED, failed.failure)
+        assertNull(failed.next)
+        assertNull(runner.live.value)
+
+        // Neither time, foreground refreshes, nor local edits retry while halted.
+        val pullsBefore = remote.pulls()
+        addNovel(1)
+        changes.emit(Unit)
+        runner.refresh()
+        advanceTimeBy(INTERVAL * 3)
+        assertEquals(pullsBefore, remote.pulls())
+
+        // Manual "Sync now" resumes and restores live once the limit is resolved.
+        assertTrue(runner.syncNow())
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertTrue(runner.live.value != null)
     }
 
     @Test fun aFailureOnTheDeviceIsReportedAndTriedAgain() = runTest {
