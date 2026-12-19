@@ -17,6 +17,7 @@ TESTS = (
     "signInCancellationReturnsWithoutAccountScreen",
     "signOutDoesNotLaunchBrowser",
     "inputBackColdReopenAndRecreationRestoreOfflinePosition",
+    "syncedProgressFractionRestoresParagraphWithoutWriteback",
     "restoredEndDoesNotMarkReadUntilExplicitNextNavigation",
     "failedCheckpointSaveCanBeDismissedAndRetriedWithoutLosingInput",
     "manualReadFailureRetriesExactCommandAndUnreadSurvivesReopen",

@@ -19,7 +19,7 @@
     <string name="account_sign_out">Keluar</string>
     <string name="account_sign_out_confirm_title">Keluar?</string>
     <string name="account_sign_out_confirm_body">Pustaka Anda tetap ada di perangkat ini. Sinkronisasi dijeda selama Anda keluar. Sebagian perubahan yang belum disinkronkan mungkin hilang.</string>
-    <string name="account_what_syncs">Pustaka, kategori, rating, bab yang sudah dibaca, PIN kategori tersembunyi, dan buku EPUB/TXT impor (melalui Book Locker) disinkronkan. Unduhan ekstensi, posisi baca, dan pengaturan aplikasi tetap di perangkat ini.</string>
+    <string name="account_what_syncs">Pustaka, kategori, rating, bab yang sudah dibaca, progres dan posisi baca, PIN kategori tersembunyi, dan buku EPUB/TXT impor (melalui Book Locker) disinkronkan. Unduhan ekstensi dan pengaturan aplikasi tetap di perangkat ini.</string>
     <string name="account_library_choice_title">Pustaka ini pernah disinkronkan dengan akun lain</string>
     <string name="account_library_choice_body">Sinkronkan juga dengan akun ini? Novel, kategori, dan bab yang sudah dibaca akan ditambahkan ke akun ini. Untuk novel yang sudah ada di akun ini, rating dan detail lain dari perangkat ini dapat menggantikan yang ada di akun. Atau keluar untuk membiarkannya apa adanya.</string>
     <string name="account_library_choice_confirm">Sinkronkan pustaka ini</string>

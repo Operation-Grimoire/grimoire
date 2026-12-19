@@ -6,6 +6,11 @@ import io.grimoire.reading.*
 import io.grimoire.reading.anchor.*
 import io.grimoire.reading.storage.ChapterStorageObservation
 import io.grimoire.reading.storage.ChapterContentPresence
+import io.grimoire.reading.storage.CheckpointCommand
+import io.grimoire.reading.storage.CheckpointCommit
+import io.grimoire.reading.storage.ReadingCheckpointDao
+import io.grimoire.reading.storage.ReadingSession
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -78,5 +83,54 @@ class ReaderContentTest {
         val block = coarse.position as AnchorPosition.Block
         assertEquals(AnchorPrecision.BLOCK_START, block.precision)
         assertEquals(0, block.textOffset)
+    }
+
+    @Test fun syncedProgressViewportMapsFractionToRenderedItemIndex() {
+        assertNull(syncedProgressViewport(0f, 100))
+        assertNull(syncedProgressViewport(-0.2f, 100))
+        assertNull(syncedProgressViewport(Float.NaN, 100))
+        assertNull(syncedProgressViewport(0.5f, 1))
+        assertEquals(ReaderViewport(50, 0, end = false), syncedProgressViewport(0.5f, 101))
+        assertEquals(ReaderViewport(65, 0, end = false), syncedProgressViewport(0.65f, 101))
+        assertEquals(ReaderViewport(100, 0, end = true), syncedProgressViewport(1f, 101))
+        assertEquals(ReaderViewport(100, 0, end = true), syncedProgressViewport(1.5f, 101))
+    }
+
+    @Test fun prepareReaderCheckpointRestoresSyncedProgressOnlyWhenNoLocalCheckpointOrLegacyAnchorExists() = runBlocking {
+        var storedAnchor: ReadingAnchor? = null
+        val dao = object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
+                ReadingSession("s1", observation, document, storedAnchor)
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit =
+                CheckpointCommit.Committed(command.anchor, command.sequence, false)
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = storedAnchor
+        }
+        val checkpoints = ReaderCheckpoints(dao)
+        val loaded = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
+        // projection has 6 items: title(0), 4 body items(1..4), end(5).
+
+        // 1. No checkpoint, no legacy anchor, synced readProgress = 0.6f -> index 3, no LEGACY banner.
+        val fromSync = prepareReaderCheckpoint(loaded, checkpoints, legacy = null, readProgress = 0.6f)
+        assertNull(fromSync.checkpoint!!.restore.notice)
+        assertEquals(ReaderViewport(3, 0, end = false), fromSync.restoreViewport())
+
+        // 2. Legacy anchor present -> legacy anchor wins with LEGACY notice, syncedViewport is null.
+        val fromLegacy = prepareReaderCheckpoint(loaded, checkpoints, legacy = LegacyReaderViewport(2, 17), readProgress = 0.6f)
+        assertEquals(CheckpointNotice.LEGACY, fromLegacy.checkpoint!!.restore.notice)
+        assertNull(fromLegacy.syncedViewport)
+        assertEquals(ReaderViewport(2, 17), fromLegacy.restoreViewport())
+
+        // 3. Portable checkpoint present -> portable anchor wins over synced readProgress.
+        storedAnchor = loaded.projection.capture(1)!!
+        val fromAnchor = prepareReaderCheckpoint(loaded, checkpoints, legacy = null, readProgress = 0.8f)
+        assertNull(fromAnchor.syncedViewport)
+        assertEquals(ReaderViewport(1, 0, end = false), fromAnchor.restoreViewport())
+
+        // 4. Empty chapter body -> EMPTY notice, syncedViewport is null.
+        storedAnchor = null
+        val emptyLoaded = androidReaderContent(7, key, LoadedChapter(emptyList(), ChapterOrigin.SOURCE))
+        val fromEmpty = prepareReaderCheckpoint(emptyLoaded, checkpoints, legacy = null, readProgress = 0.6f)
+        assertEquals(CheckpointNotice.EMPTY, fromEmpty.checkpoint!!.restore.notice)
+        assertNull(fromEmpty.syncedViewport)
     }
 }

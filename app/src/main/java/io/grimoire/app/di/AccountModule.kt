@@ -24,6 +24,10 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.preferences.IncognitoManager
 import io.grimoire.app.data.book.BookFileStore
 import io.grimoire.app.data.book.BookImporter
+import io.grimoire.app.data.book.LOCAL_PKG
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.reading.ActiveReaderTracker
+import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.OkHttpBookFileTransport
 import io.grimoire.app.data.sync.OkHttpNudgeConnector
@@ -95,7 +99,22 @@ object AccountModule {
         client: OkHttpClient,
         @SyncScope scope: CoroutineScope,
         books: BookLockerSync,
-    ): SyncRunner = appSyncRunner(context, database, client, scope, books)
+        extensionManager: ExtensionManager,
+        activeReader: ActiveReaderTracker,
+    ): SyncRunner = appSyncRunner(
+        context = context,
+        database = database,
+        client = client,
+        scope = scope,
+        books = books,
+        sourcePackageFor = { sourceId ->
+            if (sourceId == LOCAL_SOURCE_ID) LOCAL_PKG
+            else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
+        },
+        isChapterActive = activeReader::isActive,
+        onDeferredChapter = activeReader::markDeferred,
+        deferredReleases = activeReader.releasedDeferred,
+    )
 
     /** Imported books' files in the Book Locker, moved by the [SyncRunner] after each sync. */
     @Provides

@@ -261,15 +261,8 @@ fun NovelDetailScreen(
         derivedStateOf { chapters.any { it.uploadDate > 0L } }
     }
 
-    val continueChapter by remember(chapters) {
-        derivedStateOf {
-            val sorted = chapters.sortedBy { it.chapterNumber }
-            // Don't send the reader into a locked chapter from the Continue FAB.
-            sorted.firstOrNull { !it.read && !it.locked }
-                ?: sorted.lastOrNull { !it.locked }
-                ?: sorted.lastOrNull()
-        }
-    }
+    val continueChapter by viewModel.continueChapter.collectAsState()
+    val showContinueLabel by viewModel.showContinueLabel.collectAsState()
 
     // Nudge the user to sign in only when it would actually help: there are
     // locked chapters and the source supports login but isn't signed in.
@@ -623,14 +616,13 @@ fun NovelDetailScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (continueChapter != null && !viewModel.isMigrationTarget && !selectionMode) {
+                val continueLabel = stringResource(if (showContinueLabel) R.string.novel_continue else R.string.novel_start)
                 ExtendedFloatingActionButton(
                     onClick = {
                         onChapterClick(viewModel.pkg, viewModel.novelUrl, continueChapter!!.url, continueChapter!!.novelId)
                     },
-                    icon = { Icon(AppIcons.PlayArrow, contentDescription = null) },
-                    text = {
-                        Text(stringResource(if (chapters.none { it.read }) R.string.novel_start else R.string.novel_continue))
-                    },
+                    icon = { Icon(AppIcons.PlayArrow, contentDescription = continueLabel) },
+                    text = { Text(continueLabel) },
                     expanded = fabExpanded,
                     modifier = Modifier.tourTarget(TourKey.NovelRead),
                 )
