@@ -9,9 +9,7 @@
     <string name="action_show_more">もっと見る</string>
     <string name="action_collapse">折りたたむ</string>
     <string name="action_clear_log">ログを消去</string>
-    <string name="action_set">設定</string>
-    <string name="action_choose">選択</string>
-    <string name="action_restore">復元</string>
+    <string name="action_set">時刻を設定</string>
     <string name="action_disconnect">連携を解除</string>
     <string name="action_dismiss">閉じる</string>
     <string name="action_try_again">もう一度試す</string>
@@ -33,8 +31,6 @@
     <!-- More -->
     <string name="more_title">その他</string>
     <string name="more_incognito">シークレット</string>
-    <string name="more_incognito_enabled">このセッションでは履歴を記録しません</string>
-    <string name="more_incognito_disabled">読書と閲覧の履歴を一時停止</string>
     <string name="incognito_banner">履歴は一時停止中です</string>
     <string name="more_updates">更新</string>
     <plurals name="more_subscribed_updates_summary">
@@ -43,55 +39,45 @@
     <plurals name="more_updates_summary">
         <item quantity="other">ライブラリに新しい章が%1$d件</item>
     </plurals>
-    <string name="more_no_new_chapters">新しい章はありません</string>
     <string name="more_history">履歴</string>
-    <string name="more_history_summary">最近読んだ章と閲覧した小説</string>
     <string name="more_downloads">ダウンロード</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="other">%1$d件を処理中</item>
     </plurals>
-    <string name="more_downloads_summary">ダウンロード済みの章とキュー</string>
     <string name="more_tasks">タスク</string>
-    <string name="more_tasks_summary">実行中のダウンロードと同期、およびその履歴</string>
-    <string name="more_update_warnings">更新の警告</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">%1$d作品の確認が必要です</item>
     </plurals>
-    <string name="more_no_refresh_problems">更新の問題はありません</string>
     <string name="more_statistics">統計</string>
-    <string name="more_statistics_summary">あなたの読書状況</string>
-    <string name="more_settings_summary">外観、ライブラリ、リーダー、バックアップ</string>
     <string name="more_tours">ツアー</string>
-    <string name="more_tours_summary">アプリ内のガイドツアーをもう一度見る</string>
     <string name="more_about">このアプリについて</string>
-    <string name="more_about_summary">バージョン、アップデートチャンネル、ライセンス</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">開始</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">ウェルカムツアー</string>
-    <string name="tour_welcome_description">基本の使い方: ライブラリ、ブラウズ、ソース、設定。</string>
+    <string name="tour_welcome_description">ライブラリ、閲覧、拡張機能、設定。</string>
     <string name="tour_step_welcome_title">Grimoire へようこそ</string>
-    <string name="tour_step_welcome_body">基本をざっと紹介します。20秒ほどで終わります。</string>
+    <string name="tour_step_welcome_body">このツアーは約 20 秒です。</string>
     <string name="tour_step_library_title">ライブラリ</string>
     <string name="tour_step_library_body">追加した小説はここに、カテゴリ別に整理されて並びます。</string>
     <string name="tour_step_browse_title">ブラウズ</string>
     <string name="tour_step_browse_body">「ブラウズ」をタップすると、ソース全体から小説を探せます。</string>
-    <string name="tour_step_extensions_title">ソースと拡張機能</string>
-    <string name="tour_step_extensions_body">ソースはここからインストールします。開いて利用できるものを確認しましょう。</string>
+    <string name="tour_step_extensions_title">拡張機能</string>
+    <string name="tour_step_extensions_body">ここで拡張機能をインストールすると、小説のソースを追加できます。</string>
     <string name="tour_open_extensions">拡張機能を開く</string>
     <string name="tour_step_repositories_title">リポジトリ</string>
-    <string name="tour_step_repositories_body">ソースはリポジトリから提供されます。公式リポジトリは追加済みです。ここをタップすると、リポジトリの管理や独自のリポジトリの追加ができます。</string>
-    <string name="tour_step_more_title">その他の機能</string>
+    <string name="tour_step_repositories_body">拡張機能はリポジトリから提供されます。公式リポジトリは追加済みです。ここをタップして独自のものを追加できます。</string>
+    <string name="tour_step_more_title">その他</string>
     <string name="tour_step_more_body">ダウンロード、統計、バックアップ、設定は「その他」にあります。</string>
-    <string name="tour_step_done_title">準備完了です</string>
-    <string name="tour_step_done_body">ツアーは「その他 → ツアー」からいつでも見直せます。</string>
+    <string name="tour_step_done_title">ツアー完了</string>
+    <string name="tour_step_done_body">ツアーは「その他」タブからいつでも見直せます。</string>
     <string name="tour_library_title">ライブラリのツアー</string>
     <string name="tour_library_description">検索、絞り込み、カテゴリ、一括操作。</string>
     <string name="tour_step_library_find_title">検索と絞り込み</string>
     <string name="tour_step_library_find_body">ライブラリを検索したり、ステータス、ソース、評価などで並べ替え・絞り込みができます。</string>
     <string name="tour_step_library_refresh_title">新しい章を確認</string>
-    <string name="tour_step_library_refresh_body">ライブラリ全体、または表示中のカテゴリだけを更新できます。</string>
+    <string name="tour_step_library_refresh_body">ライブラリ全体、または表示中のカテゴリだけを更新します。</string>
     <string name="tour_step_library_menu_title">カテゴリとインポート</string>
     <string name="tour_step_library_menu_body">ここでカテゴリを作成し、スワイプで切り替えます。EPUB/TXT ファイルのインポートもできます。</string>
     <string name="tour_step_library_select_title">まとめて選択</string>
@@ -107,7 +93,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">NovelUpdates のランキング、最新リリース、検索から小説を見つけられます。このセクションはブラウズの設定で非表示にできます。</string>
     <string name="tour_step_browse_extensions_title">拡張機能の管理</string>
-    <string name="tour_step_browse_extensions_body">ソースのインストール、更新、削除ができます。アップデートがあるとここにバッジが表示されます。</string>
+    <string name="tour_step_browse_extensions_body">拡張機能のインストール、更新、削除ができます。更新があるとここにバッジが表示されます。</string>
     <string name="tour_novel_title">小説ページのツアー</string>
     <string name="tour_novel_description">ライブラリ、新しい章の通知、ダウンロード、章のツール。</string>
     <string name="tour_novel_hint">次に小説を開いたときに始まります</string>
@@ -126,7 +112,7 @@
     <string name="tour_reader_hint">次に章を開いたときに始まります</string>
     <string name="tour_step_reader_tap_title">操作パネルを表示</string>
     <string name="tour_step_reader_tap_body">ページをタップすると、リーダーの操作パネルを表示・非表示にできます。試してみましょう。</string>
-    <string name="tour_step_reader_settings_title">自分好みに</string>
+    <string name="tour_step_reader_settings_title">リーダーの設定</string>
     <string name="tour_step_reader_settings_body">フォント、文字サイズ、間隔、色などを変更できます。</string>
     <string name="tour_step_reader_read_aloud_title">読み上げ</string>
     <string name="tour_step_reader_read_aloud_body">章を読む代わりに聴けます。</string>
@@ -135,14 +121,13 @@
     <string name="tour_step_reader_mark_read_title">既読にする</string>
     <string name="tour_step_reader_mark_read_body">この章を既読または未読にします。</string>
     <string name="tour_step_reader_webview_title">ウェブサイトを開く</string>
-    <string name="tour_step_reader_webview_body">ソースのウェブサイトで章を開きます。ログインや CAPTCHA、読み込めなかった章に便利です。</string>
+    <string name="tour_step_reader_webview_body">章が読み込めないときやサインインが必要なときは、ソースのウェブサイトで開けます。</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">診断</string>
-    <string name="privacy_diagnostics_note">診断データは匿名で、個人データ、小説のタイトル、リンクは一切含まれません。オンにしない限り、すべてオフのままです。</string>
+    <string name="privacy_diagnostics_note">診断データは匿名で、個人データ、小説のタイトル、リンクは一切含まれません。</string>
     <string name="privacy_crash_reports">クラッシュレポートを送信</string>
-    <string name="privacy_crash_reports_summary">アプリがクラッシュしたときの匿名のスタックトレース</string>
-    <string name="privacy_usage_analytics">匿名の利用状況データを送信</string>
+    <string name="privacy_crash_reports_summary">アプリがクラッシュしたときの詳細</string>
+    <string name="privacy_usage_analytics">使用状況を送信</string>
     <string name="privacy_usage_analytics_summary">どの機能が使われているかを、今後の開発の参考にします</string>
 
     <!-- Chapter download notifications -->
@@ -159,7 +144,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">アップデートをダウンロード中</string>
     <string name="app_update_notification_downloading_version">アップデート %1$s をダウンロード中</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%、%2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">開始しています…</string>
     <string name="app_update_notification_ready">アップデートをインストールできます</string>
@@ -173,10 +158,11 @@
     <string name="downloads_title">ダウンロード</string>
     <string name="downloads_settings">ダウンロード設定</string>
     <string name="downloads_no_filter_matches">選択したフィルタに一致するダウンロードはありません。</string>
+    <string name="downloads_clear_filters">フィルタを解除</string>
     <string name="downloads_parallel">同時ダウンロード</string>
     <string name="downloads_parallel_summary">同時にダウンロードする章の数</string>
     <string name="downloads_move_to_top">先頭に移動</string>
-    <string name="downloads_cancel_failed">失敗分をキャンセル</string>
+    <string name="downloads_cancel_failed">失敗したダウンロードを消去</string>
     <string name="downloads_redownload">もう一度ダウンロード</string>
     <string name="downloads_delete_download">ダウンロードを削除</string>
     <string name="downloads_delete_options">ダウンロードのオプション</string>
@@ -192,45 +178,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">統計</string>
-    <string name="statistics_reading">読書</string>
     <string name="statistics_chapters_read">読んだ章</string>
     <string name="statistics_words_read">読んだ語数</string>
     <string name="statistics_novels_completed">読了した小説</string>
     <string name="statistics_novels_started">読み始めた小説</string>
-    <string name="statistics_average_words">1章あたりの平均語数</string>
     <string name="statistics_last_read">最後に読んだ日</string>
     <string name="statistics_library">ライブラリ</string>
-    <string name="statistics_library_novels">ライブラリの小説</string>
-    <string name="statistics_library_chapters">ライブラリの章</string>
-    <string name="statistics_library_unread">ライブラリの未読</string>
-    <string name="statistics_downloaded">ダウンロード済み</string>
+    <string name="statistics_library_novels">小説</string>
+    <string name="statistics_library_chapters">章</string>
+    <string name="statistics_library_unread">未読</string>
+    <string name="statistics_downloaded">ダウンロード済みの章</string>
     <string name="statistics_empty_hint">章を読むと統計の記録が始まります。</string>
-    <string name="statistics_counting_hint">統計は各章を1回だけ数えます。未読に戻しても減りません。</string>
 
     <!-- Tasks -->
     <string name="tasks_title">タスク</string>
-    <string name="tasks_empty">タスクはまだありません。\nダウンロードやライブラリの同期は実行中にここに表示され、\n結果は下に残ります。</string>
+    <string name="tasks_empty">タスクはまだありません。\nダウンロードとライブラリの更新がここに表示されます。</string>
     <string name="tasks_running">実行中</string>
     <string name="tasks_history">履歴</string>
     <string name="tasks_clear_title">タスクログを消去しますか？</string>
-    <string name="tasks_clear_message">完了したライブラリの同期とダウンロードの履歴を削除します。実行中のタスクには影響しません。</string>
+    <string name="tasks_clear_message">完了したダウンロードとライブラリの更新をこの一覧から削除します。実行中のタスクには影響しません。</string>
     <string name="tasks_cancel_named">%1$s をキャンセル</string>
     <string name="tasks_finished_with_errors">エラーありで完了</string>
+    <string name="tasks_error_unknown">問題が発生しました。しばらくしてからもう一度お試しください。</string>
+    <string name="tasks_error_timed_out">接続がタイムアウトしました</string>
+    <string name="tasks_error_offline">インターネットに接続していません</string>
     <string name="tasks_updating_library">ライブラリを更新中</string>
     <string name="tasks_starting">開始しています…</string>
     <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d作品</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">章をダウンロード中</string>
     <plurals name="tasks_chapters_remaining"><item quantity="other">残り%1$d章</item></plurals>
     <string name="tasks_downloads">ダウンロード</string>
-    <string name="tasks_library_sync">ライブラリの同期</string>
+    <string name="tasks_library_sync">ライブラリの更新</string>
     <plurals name="tasks_downloaded_summary"><item quantity="other">%1$d章をダウンロードしました</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="other">%1$d件失敗</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="other">%1$d作品を確認しました</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="other">新しい章 %1$d件</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="other">警告 %1$d件</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">エラー %1$d件</item></plurals>
-    <string name="tasks_sync_failed">ライブラリの同期に失敗しました · %1$s</string>
     <string name="library_update_downloading_new">新しい章をダウンロード中</string>
     <string name="library_update_unexpected_error">問題が発生しました</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ロックされた新しい章 %1$d件</item></plurals>
@@ -280,7 +263,7 @@
     <!-- Crash report -->
     <string name="crash_title">アプリがクラッシュしました</string>
     <string name="crash_empty">クラッシュレポートはありません。</string>
-    <string name="crash_description">前回の実行時にアプリが予期せず終了しました。報告していただくと修正に役立ちます。下のクラッシュ詳細は自動で入力されます。コピーして他の場所で共有することもできます。</string>
+    <string name="crash_description">Grimoire が予期せず終了しました。修正のためにレポートを送信してください。</string>
     <string name="crash_no_browser">GitHub を開けるブラウザがありません。</string>
     <string name="crash_report_github">GitHub で報告</string>
     <string name="crash_details_copied">クラッシュの詳細をコピーしました。</string>

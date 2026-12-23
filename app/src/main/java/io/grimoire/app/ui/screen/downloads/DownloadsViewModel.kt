@@ -1,5 +1,9 @@
 package io.grimoire.app.ui.screen.downloads
 
+import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.LOCAL_PKG
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,7 +36,7 @@ internal data class NovelDownloads(
 )
 
 /** Everything the Downloads screen renders: the filtered groups plus the
- *  unfiltered per-status counts that drive the filter segments. */
+ *  unfiltered per-status counts that drive the filter chips. */
 internal data class DownloadsUiState(
     val novels: List<NovelDownloads>,
     val statusCounts: Map<DownloadStatusFilter, Int>,
@@ -45,6 +49,7 @@ class DownloadsViewModel @Inject constructor(
     private val chapterDao: ChapterDao,
     private val novelDao: NovelDao,
     private val downloadManager: DownloadManager,
+    private val extensionManager: ExtensionManager,
     authManager: HiddenCategoriesAuthManager,
 ) : ViewModel() {
 
@@ -84,9 +89,23 @@ class DownloadsViewModel @Inject constructor(
     internal fun toggleStatusFilter(filter: DownloadStatusFilter) =
         statusFilters.update { if (filter in it) it - filter else it + filter }
 
-    /** Clear all status filters (the "All" chip). */
+    /** Clear all status filters. */
     fun clearStatusFilters() {
         statusFilters.value = emptySet()
+    }
+
+    /** Reader route for a chapter, or null when its extension is not installed. */
+    internal fun readerRoute(novel: NovelEntity, chapter: ChapterEntity): String? {
+        val pkg = if (novel.sourceId == LOCAL_SOURCE_ID) {
+            LOCAL_PKG
+        } else {
+            extensionManager.extensions.value
+                .firstOrNull { it.id == novel.sourceId }
+                ?.info?.packageName ?: return null
+        }
+        return "reader?pkg=${Uri.encode(pkg)}" +
+            "&novelUrl=${Uri.encode(novel.url)}" +
+            "&chapterUrl=${Uri.encode(chapter.url)}&novelId=${novel.id}"
     }
 
     fun togglePause() {

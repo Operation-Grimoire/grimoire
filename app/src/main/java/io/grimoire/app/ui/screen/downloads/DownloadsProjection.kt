@@ -78,13 +78,8 @@ private fun countByStatus(chapters: List<ChapterEntity>): DownloadCounts {
 }
 
 /**
- * Narrow each novel's chapter list to the union of the selected filters' statuses, dropping
- * novels left with nothing. [DownloadCounts] are preserved from the full set so the header
- * still shows the complete tally. An empty filter set returns the input unchanged.
- */
-/**
  * Chapters per filter category across the *unfiltered* groups — drives the
- * count badges on the filter segments and the "any downloads at all?" check,
+ * counts on the filter chips and the "any downloads at all?" check,
  * so the filter row can stay visible (and show real numbers) even while the
  * active selection matches nothing.
  */
@@ -93,6 +88,11 @@ internal fun countByFilter(grouped: List<NovelDownloads>): Map<DownloadStatusFil
         grouped.sumOf { nd -> nd.chapters.count { it.downloadStatus in filter.ordinals } }
     }
 
+/**
+ * Narrow each novel's chapter list to the union of the selected filters' statuses, dropping
+ * novels left with nothing. [DownloadCounts] are preserved from the full set so the header
+ * still shows the complete tally. An empty filter set returns the input unchanged.
+ */
 internal fun applyStatusFilter(
     downloads: List<NovelDownloads>,
     filters: Set<DownloadStatusFilter>,
@@ -104,3 +104,10 @@ internal fun applyStatusFilter(
         if (visible.isEmpty()) null else nd.copy(chapters = visible)
     }
 }
+
+/** The filter chips to show: those that match something, and any that are on so they can be turned off. */
+internal fun visibleStatusFilters(
+    counts: Map<DownloadStatusFilter, Int>,
+    selected: Set<DownloadStatusFilter>,
+): List<DownloadStatusFilter> =
+    DownloadStatusFilter.entries.filter { (counts[it] ?: 0) > 0 || it in selected }

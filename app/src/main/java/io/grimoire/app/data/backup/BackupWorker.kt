@@ -22,7 +22,7 @@ class BackupWorker @AssistedInject constructor(
         val folderUriString = backupPreferences.backupFolderUri.changes().first()
         if (folderUriString.isBlank()) {
             backupPreferences.lastAutoBackupSuccess.set(false)
-            backupPreferences.lastAutoBackupMessage.set("No backup folder selected")
+            backupPreferences.lastAutoBackupMessage.set(BackupError.FOLDER_UNAVAILABLE.name)
             backupPreferences.lastAutoBackupAt.set(System.currentTimeMillis().toString())
             return Result.failure()
         }
@@ -34,15 +34,13 @@ class BackupWorker @AssistedInject constructor(
                 backupPreferences.lastAutoBackupAt.set(System.currentTimeMillis().toString())
                 backupPreferences.lastAutoBackupFile.set(result.fileName)
                 backupPreferences.lastAutoBackupSuccess.set(true)
-                backupPreferences.lastAutoBackupMessage.set(
-                    "Backed up ${result.novelCount} novels"
-                )
+                backupPreferences.lastAutoBackupMessage.set("")
                 Result.success()
             }
             is BackupResult.Failure -> {
                 backupPreferences.lastAutoBackupAt.set(System.currentTimeMillis().toString())
                 backupPreferences.lastAutoBackupSuccess.set(false)
-                backupPreferences.lastAutoBackupMessage.set(result.message)
+                backupPreferences.lastAutoBackupMessage.set(result.error.name)
                 if (shouldRetryBackup(result.retryable, runAttemptCount)) Result.retry() else Result.failure()
             }
         }
@@ -50,6 +48,5 @@ class BackupWorker @AssistedInject constructor(
 
     companion object {
         const val UNIQUE_PERIODIC_NAME = "grimoire-auto-backup"
-        const val ONE_OFF_NAME = "grimoire-one-off-backup"
     }
 }

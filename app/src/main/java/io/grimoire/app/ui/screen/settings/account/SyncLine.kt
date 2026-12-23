@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.settings.account
 
+import io.grimoire.app.auth.account.AccountSyncState
 import androidx.annotation.StringRes
 import io.grimoire.app.R
 import io.grimoire.app.data.sync.SyncStatus
@@ -67,14 +68,56 @@ internal fun syncLineOf(status: SyncStatus): SyncLine = when (status) {
     }
 }
 
-/** The name of the limit the service calls [code], or null for one this version does not know. */
+/** The headline for the limit the service calls [code]. One this version does not know gets the general one. */
 @StringRes
-internal fun quotaName(code: String): Int? = when (code) {
+internal fun quotaHeadline(code: String?): Int = when (code) {
     "novels" -> R.string.sync_quota_novels
     "chapter_states" -> R.string.sync_quota_chapter_states
     "categories" -> R.string.sync_quota_categories
     "sources" -> R.string.sync_quota_sources
-    "devices", "device_limit" -> R.string.sync_quota_devices
-    "book_storage" -> R.string.sync_quota_book_storage
-    else -> null
+    "devices", "device_limit" -> R.string.sync_status_device_limit
+    "book_storage" -> R.string.sync_status_book_storage_limit
+    else -> R.string.sync_status_quota
+}
+
+/** What the account row of the settings menu says under its title. */
+internal enum class AccountRowLine {
+    /** The saved session is still being read. */
+    LOADING,
+    SIGNED_OUT,
+    SIGNED_IN,
+    EXPIRED,
+    RESTORE_FAILED,
+
+    /** Sync waits for the person to say whether this library goes to the account. */
+    LIBRARY_CHOICE,
+    LIMIT,
+
+    /** Some edits were refused; the rest synced. */
+    REJECTED,
+    SYNC_FAILED,
+    ;
+
+    val isProblem: Boolean
+        get() = when (this) {
+            LOADING, SIGNED_OUT, SIGNED_IN -> false
+            else -> true
+        }
+}
+
+internal fun accountRowLine(state: AccountSyncState): AccountRowLine = when (state.mode()) {
+    AccountScreenMode.LOADING -> AccountRowLine.LOADING
+    AccountScreenMode.RESTORE_FAILED -> AccountRowLine.RESTORE_FAILED
+    AccountScreenMode.SIGNED_OUT -> AccountRowLine.SIGNED_OUT
+    AccountScreenMode.EXPIRED -> AccountRowLine.EXPIRED
+    AccountScreenMode.SIGNED_IN -> when {
+        state.libraryChoice -> AccountRowLine.LIBRARY_CHOICE
+        else -> when (val line = syncLineOf(state.sync)) {
+            is SyncLine.Quota -> AccountRowLine.LIMIT
+            is SyncLine.Rejected -> AccountRowLine.REJECTED
+            // The account is still being made, which needs no action.
+            SyncLine.NotProvisioned -> AccountRowLine.SIGNED_IN
+            else -> if (line.isProblem) AccountRowLine.SYNC_FAILED else AccountRowLine.SIGNED_IN
+        }
+    }
 }

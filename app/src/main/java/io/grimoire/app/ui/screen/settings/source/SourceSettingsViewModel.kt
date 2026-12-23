@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.settings.source
 
+import android.util.Log
+import io.grimoire.app.ui.screen.settings.common.SettingWriter
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -61,8 +63,10 @@ class SourceSettingsViewModel @Inject constructor(
     private val _values = MutableStateFlow<Map<String, String>>(emptyMap())
     val values: StateFlow<Map<String, String>> = _values.asStateFlow()
 
-    private val _saved = MutableStateFlow(false)
-    val saved: StateFlow<Boolean> = _saved.asStateFlow()
+    private val writer = SettingWriter(viewModelScope)
+
+    /** Text fields edited since they were last saved. */
+    private val unsavedText = mutableSetOf<String>()
 
     /** Whether the source supports validating its configuration (e.g. login). */
     val canValidate: Boolean = loaded?.source is ConfigurableSource
@@ -96,9 +100,8 @@ class SourceSettingsViewModel @Inject constructor(
     }
 
     /**
-     * Summary shown on the "Content languages" nav row. Reflects the effective
-     * set the source is using right now — "Using global · 3 languages",
-     * "Using global · no filter", "Override · 2 languages", etc.
+     * Shown on the "Content languages" row: whether this source has its own set, and
+     * how many languages the set it uses now has (0 means every language).
      */
     data class LanguageSummary(val override: Boolean, val languageCount: Int)
 
@@ -203,14 +206,35 @@ class SourceSettingsViewModel @Inject constructor(
         is SourcePreference.Switch -> pref.default.toString()
     }
 
-    fun update(key: String, value: String) {
-        _values.update { it + (key to value) }
-        _saved.value = false
+    /** Changes a setting. A switch is saved at once, text when [saveText] is called. */
+    fun update(pref: SourcePreference, value: String) {
+        // The saved values are still being read and would overwrite this one.
+        if (pref.key !in _values.value) return
+        _values.update { it + (pref.key to value) }
         _validation.value = ValidationState.Idle
+        when (pref) {
+            is SourcePreference.EditText -> unsavedText += pref.key
+            is SourcePreference.Switch -> save(setOf(pref.key))
+        }
+    }
+
+    /** Saves edited text fields: when one loses focus, and when the screen is left. */
+    fun saveText() {
+        if (unsavedText.isEmpty()) return
+        save(unsavedText.toSet())
+        unsavedText.clear()
+    }
+
+    private fun save(keys: Set<String>) {
+        val changed = _values.value.filterKeys { it in keys }
+        writer.write {
+            changed.forEach { (key, value) -> sourceSettings.pref(pkg, key).set(value) }
+            extensionManager.reapplyPreferences(pkg)
+        }
     }
 
     /**
-     * Pushes the pending (unsaved) values into the source and asks it to
+     * Saves pending text, pushes the values into the source and asks it to
      * validate them, so the user can confirm e.g. their login works before
      * relying on it.
      */
@@ -229,6 +253,7 @@ class SourceSettingsViewModel @Inject constructor(
     fun validate() {
         val configurable = loaded?.source as? ConfigurableSource ?: return
         if (_validation.value is ValidationState.Running) return
+        saveText()
         _validation.value = ValidationState.Running
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -249,21 +274,10 @@ class SourceSettingsViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    ValidationState.Done(
-                        false,
-                        e.message ?: localizedContext.getString(R.string.source_validate_failed),
-                    )
+                    Log.w("SourceSettings", "Could not check the settings of $pkg", e)
+                    ValidationState.Done(false, localizedContext.getString(R.string.source_validate_failed))
                 },
             )
-        }
-    }
-
-    fun save() {
-        val snapshot = _values.value
-        viewModelScope.launch {
-            snapshot.forEach { (key, value) -> sourceSettings.pref(pkg, key).set(value) }
-            extensionManager.reapplyPreferences(pkg)
-            _saved.value = true
         }
     }
 }

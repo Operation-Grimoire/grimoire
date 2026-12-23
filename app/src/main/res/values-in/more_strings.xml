@@ -9,9 +9,7 @@
     <string name="action_show_more">Tampilkan lebih banyak</string>
     <string name="action_collapse">Ciutkan</string>
     <string name="action_clear_log">Hapus log</string>
-    <string name="action_set">Setel</string>
-    <string name="action_choose">Pilih</string>
-    <string name="action_restore">Pulihkan</string>
+    <string name="action_set">Setel waktu</string>
     <string name="action_disconnect">Putuskan</string>
     <string name="action_dismiss">Tutup</string>
     <string name="action_try_again">Coba lagi</string>
@@ -33,8 +31,6 @@
     <!-- More -->
     <string name="more_title">Lainnya</string>
     <string name="more_incognito">Penyamaran</string>
-    <string name="more_incognito_enabled">Riwayat tidak dicatat di sesi ini</string>
-    <string name="more_incognito_disabled">Jeda riwayat baca &amp; jelajah</string>
     <string name="incognito_banner">Riwayat dijeda</string>
     <string name="more_updates">Pembaruan</string>
     <plurals name="more_subscribed_updates_summary">
@@ -43,55 +39,45 @@
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d bab baru di seluruh pustaka Anda</item>
     </plurals>
-    <string name="more_no_new_chapters">Tidak ada bab baru</string>
     <string name="more_history">Riwayat</string>
-    <string name="more_history_summary">Bab yang baru dibaca dan novel yang dijelajahi</string>
     <string name="more_downloads">Unduhan</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="other">%1$d sedang berjalan</item>
     </plurals>
-    <string name="more_downloads_summary">Bab yang diunduh dan antrean</string>
     <string name="more_tasks">Tugas</string>
-    <string name="more_tasks_summary">Unduhan dan sinkronisasi yang berjalan, beserta riwayatnya</string>
-    <string name="more_update_warnings">Peringatan pembaruan</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">%1$d novel perlu diperhatikan</item>
     </plurals>
-    <string name="more_no_refresh_problems">Tidak ada masalah penyegaran</string>
     <string name="more_statistics">Statistik</string>
-    <string name="more_statistics_summary">Aktivitas membaca Anda</string>
-    <string name="more_settings_summary">Tampilan, pustaka, pembaca, cadangan</string>
     <string name="more_tours">Tur</string>
-    <string name="more_tours_summary">Putar ulang tur panduan dalam aplikasi</string>
     <string name="more_about">Tentang</string>
-    <string name="more_about_summary">Versi, kanal pembaruan, lisensi</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">Mulai</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">Tur sambutan</string>
-    <string name="tour_welcome_description">Hal-hal penting: pustaka, penjelajahan, sumber, dan setelan.</string>
+    <string name="tour_welcome_description">Pustaka, penjelajahan, ekstensi, dan setelan.</string>
     <string name="tour_step_welcome_title">Selamat datang di Grimoire</string>
-    <string name="tour_step_welcome_body">Tur singkat hal-hal penting — hanya sekitar 20 detik.</string>
+    <string name="tour_step_welcome_body">Tur ini memakan waktu sekitar 20 detik.</string>
     <string name="tour_step_library_title">Pustaka Anda</string>
     <string name="tour_step_library_body">Novel yang Anda tambahkan tersimpan di sini, tertata dalam kategori.</string>
     <string name="tour_step_browse_title">Jelajahi</string>
     <string name="tour_step_browse_body">Ketuk Jelajahi untuk menemukan novel dari sumber-sumber Anda.</string>
-    <string name="tour_step_extensions_title">Sumber &amp; ekstensi</string>
-    <string name="tour_step_extensions_body">Sumber dipasang dari sini. Buka untuk melihat apa saja yang tersedia.</string>
+    <string name="tour_step_extensions_title">Ekstensi</string>
+    <string name="tour_step_extensions_body">Pasang ekstensi di sini untuk menambahkan sumber novel.</string>
     <string name="tour_open_extensions">Buka ekstensi</string>
     <string name="tour_step_repositories_title">Repositori</string>
-    <string name="tour_step_repositories_body">Sumber berasal dari repositori. Repositori resmi sudah ditambahkan — ketuk di sini untuk mengelolanya atau menambahkan milik Anda sendiri.</string>
-    <string name="tour_step_more_title">Semua yang lain</string>
+    <string name="tour_step_repositories_body">Ekstensi berasal dari repositori. Repositori resmi sudah ditambahkan. Ketuk di sini untuk menambahkan milik Anda.</string>
+    <string name="tour_step_more_title">Lainnya</string>
     <string name="tour_step_more_body">Unduhan, statistik, cadangan, dan setelan ada di Lainnya.</string>
-    <string name="tour_step_done_title">Semua siap</string>
-    <string name="tour_step_done_body">Putar ulang tur apa pun dari Lainnya → Tur.</string>
+    <string name="tour_step_done_title">Tur selesai</string>
+    <string name="tour_step_done_body">Anda dapat memutar ulang tur apa pun dari tab Lainnya.</string>
     <string name="tour_library_title">Tur pustaka</string>
     <string name="tour_library_description">Pencarian, filter, kategori, dan tindakan massal.</string>
     <string name="tour_step_library_find_title">Cari dan filter</string>
     <string name="tour_step_library_find_body">Cari di pustaka Anda, atau urutkan dan filter berdasarkan status, sumber, rating, dan lainnya.</string>
     <string name="tour_step_library_refresh_title">Periksa bab baru</string>
-    <string name="tour_step_library_refresh_body">Segarkan seluruh pustaka, atau hanya kategori yang sedang Anda lihat.</string>
+    <string name="tour_step_library_refresh_body">Perbarui seluruh pustaka, atau hanya kategori yang sedang Anda lihat.</string>
     <string name="tour_step_library_menu_title">Kategori &amp; impor</string>
     <string name="tour_step_library_menu_body">Buat kategori di sini, lalu geser untuk berpindah di antaranya. Anda juga bisa mengimpor file EPUB/TXT.</string>
     <string name="tour_step_library_select_title">Pilih beberapa</string>
@@ -107,7 +93,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">Temukan novel lewat peringkat, rilis terbaru, dan pencarian NovelUpdates. Anda dapat menyembunyikan bagian ini di setelan Jelajahi.</string>
     <string name="tour_step_browse_extensions_title">Kelola ekstensi</string>
-    <string name="tour_step_browse_extensions_body">Pasang, perbarui, dan hapus sumber. Lencana muncul di sini saat ada pembaruan.</string>
+    <string name="tour_step_browse_extensions_body">Pasang, perbarui, dan hapus ekstensi. Lencana muncul di sini saat ada pembaruan.</string>
     <string name="tour_novel_title">Tur halaman novel</string>
     <string name="tour_novel_description">Pustaka Anda, notifikasi bab baru, unduhan, dan alat bab.</string>
     <string name="tour_novel_hint">Dimulai saat Anda membuka novel berikutnya</string>
@@ -120,13 +106,13 @@
     <string name="tour_step_novel_chapters_title">Alat bab</string>
     <string name="tour_step_novel_chapters_body">Cari dan urutkan daftar bab. Ketuk jumlah bab untuk melompat ke salah satunya, atau tekan lama bab untuk memilih beberapa.</string>
     <string name="tour_step_novel_read_title">Mulai membaca</string>
-    <string name="tour_step_novel_read_body">Mulai dari bab pertama, atau lanjutkan tepat dari tempat terakhir Anda.</string>
+    <string name="tour_step_novel_read_body">Mulai dari bab pertama, atau lanjutkan dari posisi terakhir.</string>
     <string name="tour_reader_title">Tur pembaca</string>
     <string name="tour_reader_description">Kontrol pembaca, tampilan, dan bacakan.</string>
     <string name="tour_reader_hint">Dimulai saat Anda membuka bab berikutnya</string>
     <string name="tour_step_reader_tap_title">Tampilkan kontrol</string>
     <string name="tour_step_reader_tap_body">Ketuk halaman untuk menampilkan atau menyembunyikan kontrol pembaca. Coba sekarang.</string>
-    <string name="tour_step_reader_settings_title">Sesuaikan selera</string>
+    <string name="tour_step_reader_settings_title">Setelan pembaca</string>
     <string name="tour_step_reader_settings_body">Ubah font, ukuran teks, spasi, warna, dan lainnya.</string>
     <string name="tour_step_reader_read_aloud_title">Bacakan</string>
     <string name="tour_step_reader_read_aloud_body">Dengarkan bab alih-alih membacanya.</string>
@@ -135,14 +121,13 @@
     <string name="tour_step_reader_mark_read_title">Tandai sudah dibaca</string>
     <string name="tour_step_reader_mark_read_body">Tandai bab ini sudah dibaca atau belum dibaca.</string>
     <string name="tour_step_reader_webview_title">Buka situs web</string>
-    <string name="tour_step_reader_webview_body">Buka bab di situs web sumber, berguna untuk login, captcha, atau bab yang gagal dimuat.</string>
+    <string name="tour_step_reader_webview_body">Buka bab di situs sumber jika tidak termuat atau perlu masuk.</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">Diagnostik</string>
-    <string name="privacy_diagnostics_note">Diagnostik bersifat anonim dan tidak pernah menyertakan data pribadi, judul novel, atau tautan. Semuanya nonaktif kecuali Anda mengaktifkannya.</string>
+    <string name="privacy_diagnostics_note">Diagnostik bersifat anonim dan tidak pernah menyertakan data pribadi, judul novel, atau tautan.</string>
     <string name="privacy_crash_reports">Kirim laporan crash</string>
-    <string name="privacy_crash_reports_summary">Stack trace anonim saat aplikasi crash</string>
-    <string name="privacy_usage_analytics">Kirim analitik penggunaan anonim</string>
+    <string name="privacy_crash_reports_summary">Detail tentang apa yang salah saat aplikasi berhenti</string>
+    <string name="privacy_usage_analytics">Kirim statistik penggunaan</string>
     <string name="privacy_usage_analytics_summary">Fitur mana yang dipakai, untuk menentukan apa yang dibangun</string>
 
     <!-- Chapter download notifications -->
@@ -159,7 +144,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">Mengunduh pembaruan</string>
     <string name="app_update_notification_downloading_version">Mengunduh pembaruan %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%, %2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">Memulai…</string>
     <string name="app_update_notification_ready">Pembaruan siap dipasang</string>
@@ -173,11 +158,12 @@
     <string name="downloads_title">Unduhan</string>
     <string name="downloads_settings">Setelan unduhan</string>
     <string name="downloads_no_filter_matches">Tidak ada unduhan yang cocok dengan filter yang dipilih.</string>
+    <string name="downloads_clear_filters">Hapus filter</string>
     <string name="downloads_parallel">Unduhan paralel</string>
     <string name="downloads_parallel_summary">Jumlah bab yang diunduh sekaligus</string>
     <string name="downloads_move_to_top">Pindahkan ke atas</string>
-    <string name="downloads_cancel_failed">Batalkan yang gagal</string>
-    <string name="downloads_redownload">Unduh ulang</string>
+    <string name="downloads_cancel_failed">Hapus unduhan yang gagal</string>
+    <string name="downloads_redownload">Unduh lagi</string>
     <string name="downloads_delete_download">Hapus unduhan</string>
     <string name="downloads_delete_options">Opsi unduhan</string>
     <string name="downloads_empty">Tidak ada unduhan</string>
@@ -192,45 +178,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">Statistik</string>
-    <string name="statistics_reading">Membaca</string>
     <string name="statistics_chapters_read">Bab dibaca</string>
     <string name="statistics_words_read">Kata dibaca</string>
     <string name="statistics_novels_completed">Novel selesai</string>
     <string name="statistics_novels_started">Novel dimulai</string>
-    <string name="statistics_average_words">Rata-rata kata / bab</string>
     <string name="statistics_last_read">Terakhir dibaca</string>
     <string name="statistics_library">Pustaka</string>
-    <string name="statistics_library_novels">Novel di pustaka</string>
-    <string name="statistics_library_chapters">Bab di pustaka</string>
-    <string name="statistics_library_unread">Belum dibaca di pustaka</string>
-    <string name="statistics_downloaded">Diunduh</string>
+    <string name="statistics_library_novels">Novel</string>
+    <string name="statistics_library_chapters">Bab</string>
+    <string name="statistics_library_unread">Belum dibaca</string>
+    <string name="statistics_downloaded">Bab yang diunduh</string>
     <string name="statistics_empty_hint">Baca beberapa bab untuk mulai mencatat statistik.</string>
-    <string name="statistics_counting_hint">Statistik menghitung setiap bab sekali — menandai belum dibaca tidak mengurangi hitungan.</string>
 
     <!-- Tasks -->
     <string name="tasks_title">Tugas</string>
-    <string name="tasks_empty">Belum ada tugas.\nUnduhan dan sinkronisasi pustaka muncul di sini saat berjalan,\ndan hasilnya disimpan di bawah.</string>
+    <string name="tasks_empty">Belum ada tugas.\nUnduhan dan pembaruan pustaka muncul di sini.</string>
     <string name="tasks_running">Berjalan</string>
     <string name="tasks_history">Riwayat</string>
     <string name="tasks_clear_title">Hapus log tugas?</string>
-    <string name="tasks_clear_message">Menghapus riwayat sinkronisasi pustaka dan unduhan yang telah selesai. Tugas yang sedang berjalan tidak terpengaruh.</string>
+    <string name="tasks_clear_message">Menghapus unduhan dan pembaruan pustaka yang selesai dari daftar ini. Tugas yang berjalan tidak terpengaruh.</string>
     <string name="tasks_cancel_named">Batalkan %1$s</string>
     <string name="tasks_finished_with_errors">Selesai dengan error</string>
+    <string name="tasks_error_unknown">Terjadi kesalahan. Coba lagi nanti.</string>
+    <string name="tasks_error_timed_out">Waktu koneksi habis</string>
+    <string name="tasks_error_offline">Tidak ada koneksi internet</string>
     <string name="tasks_updating_library">Memperbarui pustaka</string>
     <string name="tasks_starting">Memulai…</string>
     <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d novel</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">Mengunduh bab</string>
     <plurals name="tasks_chapters_remaining"><item quantity="other">%1$d bab tersisa</item></plurals>
     <string name="tasks_downloads">Unduhan</string>
-    <string name="tasks_library_sync">Sinkronisasi pustaka</string>
+    <string name="tasks_library_sync">Pembaruan pustaka</string>
     <plurals name="tasks_downloaded_summary"><item quantity="other">%1$d bab diunduh</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="other">%1$d gagal</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="other">%1$d novel diperiksa</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="other">%1$d bab baru</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="other">%1$d peringatan</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d error</item></plurals>
-    <string name="tasks_sync_failed">Sinkronisasi pustaka gagal · %1$s</string>
     <string name="library_update_downloading_new">Mengunduh bab baru</string>
     <string name="library_update_unexpected_error">Terjadi kesalahan</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d bab terkunci baru</item></plurals>
@@ -280,7 +263,7 @@
     <!-- Crash report -->
     <string name="crash_title">Aplikasi crash</string>
     <string name="crash_empty">Tidak ada laporan crash.</string>
-    <string name="crash_description">Aplikasi tertutup secara tiba-tiba saat terakhir dijalankan. Mengirim laporan membantu memperbaikinya — detail crash di bawah sudah diisi untuk Anda. Anda juga bisa menyalinnya untuk dibagikan di tempat lain.</string>
+    <string name="crash_description">Grimoire tertutup secara tak terduga. Kirim laporan untuk membantu memperbaikinya.</string>
     <string name="crash_no_browser">Tidak ada browser untuk membuka GitHub.</string>
     <string name="crash_report_github">Laporkan di GitHub</string>
     <string name="crash_details_copied">Detail crash disalin.</string>

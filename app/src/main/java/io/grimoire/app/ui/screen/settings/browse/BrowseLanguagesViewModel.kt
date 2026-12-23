@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.settings.browse
 
+import io.grimoire.app.ui.screen.settings.common.SettingWriter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,11 +23,12 @@ class BrowseLanguagesViewModel @Inject constructor(
 
     val available: List<Language> = ContentLanguages.SELECTABLE
 
-    private val _enabled = MutableStateFlow<Set<Language>>(emptySet())
-    val enabled: StateFlow<Set<Language>> = _enabled.asStateFlow()
+    private val writer = SettingWriter(viewModelScope)
 
-    private val _saved = MutableStateFlow(false)
-    val saved: StateFlow<Boolean> = _saved.asStateFlow()
+    private val _enabled = MutableStateFlow<Set<Language>?>(null)
+
+    /** Null until the saved languages have been read. */
+    val enabled: StateFlow<Set<Language>?> = _enabled.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -36,16 +37,12 @@ class BrowseLanguagesViewModel @Inject constructor(
     }
 
     fun toggle(language: Language) {
-        _enabled.update { if (language in it) it - language else it + language }
-        _saved.value = false
-    }
-
-    fun save() {
-        val snapshot = _enabled.value
-        viewModelScope.launch {
-            appLanguages.enabled.set(snapshot)
+        val current = _enabled.value ?: return
+        val changed = if (language in current) current - language else current + language
+        _enabled.value = changed
+        writer.write {
+            appLanguages.enabled.set(changed)
             extensionManager.reapplyAllPreferences()
-            _saved.value = true
         }
     }
 }

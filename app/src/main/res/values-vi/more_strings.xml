@@ -9,9 +9,7 @@
     <string name="action_show_more">Xem thêm</string>
     <string name="action_collapse">Thu gọn</string>
     <string name="action_clear_log">Xóa nhật ký</string>
-    <string name="action_set">Đặt</string>
-    <string name="action_choose">Chọn</string>
-    <string name="action_restore">Khôi phục</string>
+    <string name="action_set">Đặt giờ</string>
     <string name="action_disconnect">Ngắt kết nối</string>
     <string name="action_dismiss">Bỏ qua</string>
     <string name="action_try_again">Thử lại</string>
@@ -33,8 +31,6 @@
     <!-- More -->
     <string name="more_title">Thêm</string>
     <string name="more_incognito">Ẩn danh</string>
-    <string name="more_incognito_enabled">Không ghi lịch sử trong phiên này</string>
-    <string name="more_incognito_disabled">Tạm dừng lịch sử đọc &amp; duyệt</string>
     <string name="incognito_banner">Lịch sử đang tạm dừng</string>
     <string name="more_updates">Cập nhật</string>
     <plurals name="more_subscribed_updates_summary">
@@ -43,55 +39,45 @@
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d chương mới trong thư viện của bạn</item>
     </plurals>
-    <string name="more_no_new_chapters">Không có chương mới</string>
     <string name="more_history">Lịch sử</string>
-    <string name="more_history_summary">Chương đã đọc và truyện đã duyệt gần đây</string>
     <string name="more_downloads">Tải xuống</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="other">%1$d đang tải</item>
     </plurals>
-    <string name="more_downloads_summary">Chương đã tải và hàng chờ</string>
     <string name="more_tasks">Tác vụ</string>
-    <string name="more_tasks_summary">Các lượt tải xuống và đồng bộ đang chạy, kèm lịch sử</string>
-    <string name="more_update_warnings">Cảnh báo cập nhật</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">%1$d truyện cần chú ý</item>
     </plurals>
-    <string name="more_no_refresh_problems">Không có lỗi làm mới</string>
     <string name="more_statistics">Thống kê</string>
-    <string name="more_statistics_summary">Hoạt động đọc của bạn</string>
-    <string name="more_settings_summary">Giao diện, thư viện, trình đọc, sao lưu</string>
     <string name="more_tours">Hướng dẫn</string>
-    <string name="more_tours_summary">Xem lại các hướng dẫn trong ứng dụng</string>
     <string name="more_about">Giới thiệu</string>
-    <string name="more_about_summary">Phiên bản, kênh cập nhật, giấy phép</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">Bắt đầu</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">Hướng dẫn chào mừng</string>
-    <string name="tour_welcome_description">Những điều cơ bản: thư viện, duyệt truyện, nguồn và cài đặt.</string>
+    <string name="tour_welcome_description">Thư viện, duyệt, tiện ích và cài đặt.</string>
     <string name="tour_step_welcome_title">Chào mừng đến với Grimoire</string>
-    <string name="tour_step_welcome_body">Hướng dẫn nhanh những điều cơ bản — chỉ mất khoảng 20 giây.</string>
+    <string name="tour_step_welcome_body">Phần hướng dẫn này mất khoảng 20 giây.</string>
     <string name="tour_step_library_title">Thư viện của bạn</string>
     <string name="tour_step_library_body">Truyện bạn thêm sẽ nằm ở đây, được sắp xếp theo danh mục.</string>
     <string name="tour_step_browse_title">Duyệt</string>
     <string name="tour_step_browse_body">Chạm vào Duyệt để tìm truyện trên các nguồn của bạn.</string>
-    <string name="tour_step_extensions_title">Nguồn &amp; tiện ích</string>
-    <string name="tour_step_extensions_body">Cài nguồn từ đây. Mở ra để xem những gì có sẵn.</string>
+    <string name="tour_step_extensions_title">Tiện ích</string>
+    <string name="tour_step_extensions_body">Cài tiện ích tại đây để thêm nguồn truyện.</string>
     <string name="tour_open_extensions">Mở tiện ích</string>
     <string name="tour_step_repositories_title">Kho tiện ích</string>
-    <string name="tour_step_repositories_body">Nguồn đến từ các kho. Kho chính thức đã được thêm sẵn — chạm vào đây để quản lý hoặc thêm kho của riêng bạn.</string>
-    <string name="tour_step_more_title">Mọi thứ khác</string>
+    <string name="tour_step_repositories_body">Tiện ích đến từ các kho. Kho chính thức đã được thêm sẵn. Chạm vào đây để thêm kho của bạn.</string>
+    <string name="tour_step_more_title">Thêm</string>
     <string name="tour_step_more_body">Tải xuống, thống kê, sao lưu và cài đặt nằm trong mục Thêm.</string>
-    <string name="tour_step_done_title">Bạn đã sẵn sàng</string>
-    <string name="tour_step_done_body">Xem lại bất kỳ hướng dẫn nào trong Thêm → Hướng dẫn.</string>
+    <string name="tour_step_done_title">Đã xong phần hướng dẫn</string>
+    <string name="tour_step_done_body">Bạn có thể xem lại mọi phần hướng dẫn trong thẻ Thêm.</string>
     <string name="tour_library_title">Hướng dẫn thư viện</string>
     <string name="tour_library_description">Tìm kiếm, lọc, danh mục và thao tác hàng loạt.</string>
     <string name="tour_step_library_find_title">Tìm và lọc</string>
     <string name="tour_step_library_find_body">Tìm trong thư viện, hoặc sắp xếp và lọc theo trạng thái, nguồn, đánh giá và nhiều hơn nữa.</string>
     <string name="tour_step_library_refresh_title">Kiểm tra chương mới</string>
-    <string name="tour_step_library_refresh_body">Làm mới toàn bộ thư viện, hoặc chỉ danh mục bạn đang xem.</string>
+    <string name="tour_step_library_refresh_body">Cập nhật toàn bộ thư viện hoặc chỉ danh mục bạn đang xem.</string>
     <string name="tour_step_library_menu_title">Danh mục &amp; nhập</string>
     <string name="tour_step_library_menu_body">Tạo danh mục tại đây, rồi vuốt để chuyển giữa chúng. Bạn cũng có thể nhập tệp EPUB/TXT.</string>
     <string name="tour_step_library_select_title">Chọn nhiều</string>
@@ -107,7 +93,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">Khám phá truyện qua bảng xếp hạng, bản phát hành mới nhất và tìm kiếm của NovelUpdates. Bạn có thể ẩn mục này trong cài đặt Duyệt.</string>
     <string name="tour_step_browse_extensions_title">Quản lý tiện ích</string>
-    <string name="tour_step_browse_extensions_body">Cài đặt, cập nhật và gỡ nguồn. Huy hiệu sẽ hiện ở đây khi có bản cập nhật.</string>
+    <string name="tour_step_browse_extensions_body">Cài, cập nhật và gỡ tiện ích. Huy hiệu sẽ hiện ở đây khi có bản cập nhật.</string>
     <string name="tour_novel_title">Hướng dẫn trang truyện</string>
     <string name="tour_novel_description">Thư viện, thông báo chương mới, tải xuống và công cụ chương.</string>
     <string name="tour_novel_hint">Bắt đầu vào lần tới bạn mở một truyện</string>
@@ -120,13 +106,13 @@
     <string name="tour_step_novel_chapters_title">Công cụ chương</string>
     <string name="tour_step_novel_chapters_body">Tìm và sắp xếp danh sách chương. Chạm vào số chương để nhảy tới một chương, hoặc nhấn giữ để chọn nhiều chương.</string>
     <string name="tour_step_novel_read_title">Bắt đầu đọc</string>
-    <string name="tour_step_novel_read_body">Bắt đầu từ chương đầu tiên, hoặc đọc tiếp từ chỗ bạn dừng lại.</string>
+    <string name="tour_step_novel_read_body">Bắt đầu từ chương đầu, hoặc đọc tiếp từ chỗ đã dừng.</string>
     <string name="tour_reader_title">Hướng dẫn trình đọc</string>
     <string name="tour_reader_description">Điều khiển trình đọc, giao diện và đọc to.</string>
     <string name="tour_reader_hint">Bắt đầu vào lần tới bạn mở một chương</string>
     <string name="tour_step_reader_tap_title">Hiện điều khiển</string>
     <string name="tour_step_reader_tap_body">Chạm vào trang để hiện hoặc ẩn điều khiển trình đọc. Thử ngay nhé.</string>
-    <string name="tour_step_reader_settings_title">Tùy chỉnh theo ý bạn</string>
+    <string name="tour_step_reader_settings_title">Cài đặt trình đọc</string>
     <string name="tour_step_reader_settings_body">Đổi phông chữ, cỡ chữ, giãn cách, màu sắc và nhiều hơn nữa.</string>
     <string name="tour_step_reader_read_aloud_title">Đọc to</string>
     <string name="tour_step_reader_read_aloud_body">Nghe chương thay vì đọc.</string>
@@ -135,14 +121,13 @@
     <string name="tour_step_reader_mark_read_title">Đánh dấu đã đọc</string>
     <string name="tour_step_reader_mark_read_body">Đánh dấu chương này là đã đọc hoặc chưa đọc.</string>
     <string name="tour_step_reader_webview_title">Mở trang web</string>
-    <string name="tour_step_reader_webview_body">Mở chương trên trang web của nguồn, tiện khi cần đăng nhập, giải captcha hoặc khi chương không tải được.</string>
+    <string name="tour_step_reader_webview_body">Mở chương trên trang web của nguồn nếu không tải được hoặc cần đăng nhập.</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">Chẩn đoán</string>
-    <string name="privacy_diagnostics_note">Dữ liệu chẩn đoán là ẩn danh và không bao giờ chứa dữ liệu cá nhân, tên truyện hay liên kết. Mọi thứ đều tắt cho đến khi bạn bật.</string>
+    <string name="privacy_diagnostics_note">Dữ liệu chẩn đoán là ẩn danh và không bao giờ chứa dữ liệu cá nhân, tên truyện hay liên kết.</string>
     <string name="privacy_crash_reports">Gửi báo cáo sự cố</string>
-    <string name="privacy_crash_reports_summary">Dấu vết ngăn xếp ẩn danh khi ứng dụng gặp sự cố</string>
-    <string name="privacy_usage_analytics">Gửi phân tích sử dụng ẩn danh</string>
+    <string name="privacy_crash_reports_summary">Chi tiết về lỗi khi ứng dụng gặp sự cố</string>
+    <string name="privacy_usage_analytics">Gửi số liệu sử dụng</string>
     <string name="privacy_usage_analytics_summary">Những tính năng nào được dùng, để định hướng phát triển</string>
 
     <!-- Chapter download notifications -->
@@ -159,7 +144,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">Đang tải bản cập nhật</string>
     <string name="app_update_notification_downloading_version">Đang tải bản cập nhật %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%, %2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">Đang bắt đầu…</string>
     <string name="app_update_notification_ready">Bản cập nhật đã sẵn sàng để cài</string>
@@ -173,11 +158,12 @@
     <string name="downloads_title">Tải xuống</string>
     <string name="downloads_settings">Cài đặt tải xuống</string>
     <string name="downloads_no_filter_matches">Không có bản tải xuống nào khớp với bộ lọc đã chọn.</string>
+    <string name="downloads_clear_filters">Xóa bộ lọc</string>
     <string name="downloads_parallel">Tải song song</string>
     <string name="downloads_parallel_summary">Số chương được tải cùng lúc</string>
     <string name="downloads_move_to_top">Chuyển lên đầu</string>
-    <string name="downloads_cancel_failed">Hủy các bản bị lỗi</string>
-    <string name="downloads_redownload">Tải lại</string>
+    <string name="downloads_cancel_failed">Xóa bản tải xuống lỗi</string>
+    <string name="downloads_redownload">Tải xuống lại</string>
     <string name="downloads_delete_download">Xóa bản tải xuống</string>
     <string name="downloads_delete_options">Tùy chọn tải xuống</string>
     <string name="downloads_empty">Không có bản tải xuống</string>
@@ -192,45 +178,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">Thống kê</string>
-    <string name="statistics_reading">Đọc</string>
     <string name="statistics_chapters_read">Số chương đã đọc</string>
     <string name="statistics_words_read">Số từ đã đọc</string>
     <string name="statistics_novels_completed">Truyện đã đọc xong</string>
     <string name="statistics_novels_started">Truyện đã bắt đầu</string>
-    <string name="statistics_average_words">Số từ TB / chương</string>
     <string name="statistics_last_read">Đọc gần nhất</string>
     <string name="statistics_library">Thư viện</string>
-    <string name="statistics_library_novels">Truyện trong thư viện</string>
-    <string name="statistics_library_chapters">Chương trong thư viện</string>
-    <string name="statistics_library_unread">Chưa đọc trong thư viện</string>
-    <string name="statistics_downloaded">Đã tải</string>
+    <string name="statistics_library_novels">Truyện</string>
+    <string name="statistics_library_chapters">Chương</string>
+    <string name="statistics_library_unread">Chưa đọc</string>
+    <string name="statistics_downloaded">Chương đã tải xuống</string>
     <string name="statistics_empty_hint">Hãy đọc vài chương để bắt đầu theo dõi thống kê.</string>
-    <string name="statistics_counting_hint">Mỗi chương chỉ được tính một lần — đánh dấu chưa đọc không làm giảm số liệu.</string>
 
     <!-- Tasks -->
     <string name="tasks_title">Tác vụ</string>
-    <string name="tasks_empty">Chưa có tác vụ nào.\nCác lượt tải xuống và đồng bộ thư viện sẽ hiện ở đây khi đang chạy,\nvà kết quả được lưu lại bên dưới.</string>
+    <string name="tasks_empty">Chưa có tác vụ nào.\nLượt tải xuống và cập nhật thư viện sẽ hiện ở đây.</string>
     <string name="tasks_running">Đang chạy</string>
     <string name="tasks_history">Lịch sử</string>
     <string name="tasks_clear_title">Xóa nhật ký tác vụ?</string>
-    <string name="tasks_clear_message">Xóa lịch sử các lượt đồng bộ thư viện và tải xuống đã hoàn tất. Các tác vụ đang chạy không bị ảnh hưởng.</string>
+    <string name="tasks_clear_message">Xóa các lượt tải xuống và cập nhật thư viện đã xong khỏi danh sách này. Tác vụ đang chạy không bị ảnh hưởng.</string>
     <string name="tasks_cancel_named">Hủy %1$s</string>
     <string name="tasks_finished_with_errors">Đã xong nhưng có lỗi</string>
+    <string name="tasks_error_unknown">Đã xảy ra lỗi. Hãy thử lại sau.</string>
+    <string name="tasks_error_timed_out">Kết nối đã hết thời gian chờ</string>
+    <string name="tasks_error_offline">Không có kết nối internet</string>
     <string name="tasks_updating_library">Đang cập nhật thư viện</string>
     <string name="tasks_starting">Đang bắt đầu…</string>
     <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d truyện</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">Đang tải chương</string>
     <plurals name="tasks_chapters_remaining"><item quantity="other">Còn %1$d chương</item></plurals>
     <string name="tasks_downloads">Tải xuống</string>
-    <string name="tasks_library_sync">Đồng bộ thư viện</string>
+    <string name="tasks_library_sync">Cập nhật thư viện</string>
     <plurals name="tasks_downloaded_summary"><item quantity="other">Đã tải %1$d chương</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="other">%1$d thất bại</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="other">Đã kiểm tra %1$d truyện</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="other">%1$d chương mới</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="other">%1$d cảnh báo</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d lỗi</item></plurals>
-    <string name="tasks_sync_failed">Đồng bộ thư viện thất bại · %1$s</string>
     <string name="library_update_downloading_new">Đang tải chương mới</string>
     <string name="library_update_unexpected_error">Đã xảy ra lỗi</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d chương bị khóa mới</item></plurals>
@@ -280,7 +263,7 @@
     <!-- Crash report -->
     <string name="crash_title">Ứng dụng gặp sự cố</string>
     <string name="crash_empty">Không có báo cáo sự cố.</string>
-    <string name="crash_description">Lần chạy trước, ứng dụng đã đóng đột ngột. Gửi báo cáo sẽ giúp khắc phục lỗi — thông tin sự cố bên dưới đã được điền sẵn. Bạn cũng có thể sao chép để chia sẻ ở nơi khác.</string>
+    <string name="crash_description">Grimoire đã đóng đột ngột. Hãy gửi báo cáo để giúp khắc phục.</string>
     <string name="crash_no_browser">Không có trình duyệt để mở GitHub.</string>
     <string name="crash_report_github">Báo cáo trên GitHub</string>
     <string name="crash_details_copied">Đã sao chép thông tin sự cố.</string>

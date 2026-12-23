@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">Paramètres</string>
+    <string name="settings_group_reading">Lecture</string>
+    <string name="settings_group_data">Données et confidentialité</string>
+    <string name="settings_group_novels">Romans</string>
+    <string name="settings_group_general">Général</string>
     <string name="settings_appearance_title">Apparence</string>
-    <string name="settings_appearance_subtitle">Thème, couleurs dynamiques</string>
     <string name="settings_behavior_title">Comportement</string>
-    <string name="settings_behavior_subtitle">Retour haptique</string>
     <string name="settings_library_title">Bibliothèque</string>
-    <string name="settings_library_subtitle">Mode d’affichage, colonnes de la grille</string>
     <string name="settings_browse_title">Parcourir</string>
-    <string name="settings_browse_subtitle">Mode d’affichage, colonnes de la grille</string>
     <string name="settings_languages_title">Langues</string>
-    <string name="settings_languages_subtitle">Langue de l’application, langue des sources</string>
     <string name="settings_reader_title">Lecteur</string>
-    <string name="settings_reader_subtitle">Taille de police, sens de lecture</string>
     <string name="settings_tts_title">Lire à voix haute</string>
-    <string name="settings_tts_subtitle">Moteur, voix, vitesse de parole</string>
     <string name="settings_library_updates_title">Mises à jour de la bibliothèque</string>
-    <string name="settings_library_updates_subtitle">Actualisation planifiée de votre bibliothèque</string>
     <string name="settings_backup_title">Sauvegarde et restauration</string>
-    <string name="settings_backup_subtitle">Export, import, sauvegardes planifiées</string>
-    <string name="settings_data_title">Gestion des données</string>
-    <string name="settings_data_subtitle">Espace utilisé, vider les caches et les données de navigation</string>
+    <string name="settings_data_title">Stockage</string>
     <string name="settings_privacy_title">Confidentialité</string>
-    <string name="settings_privacy_subtitle">Rapports de plantage et statistiques d’utilisation anonymes</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">Afficher le panneau d’infos NovelUpdates</string>
     <string name="settings_connections_title">Connexions</string>
-    <string name="settings_connections_subtitle">Comptes et services externes</string>
 
     <!-- Languages screen -->
     <string name="languages_title">Langues</string>
     <string name="languages_app_language_title">Langue de l’application</string>
-    <string name="languages_app_language_subtitle">Choisissez la langue de l’interface</string>
-    <string name="languages_source_language_title">Langue des sources</string>
-    <string name="languages_source_language_subtitle">Choisissez les langues affichées par défaut par les sources multilingues</string>
     <string name="language_picker_title">Langue de l’application</string>
     <string name="language_option_system">Langue du système</string>
     <string name="onboarding_welcome_title">Bienvenue dans Grimoire</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">Accéder à la bibliothèque</string>
     <string name="onboarding_languages_search_hint">Rechercher une langue…</string>
     <string name="onboarding_languages_all">Toutes les langues</string>
-    <string name="onboarding_appearance_title">À votre image</string>
+    <string name="onboarding_appearance_title">Apparence</string>
     <string name="onboarding_appearance_subtitle">Choisissez le mode clair ou sombre et votre palette préférée. Modifiable à tout moment dans Paramètres.</string>
     <string name="onboarding_appearance_preview_title">Chroniques de l’Archive Astrale</string>
-    <string name="onboarding_appearance_preview_meta">Chapitre 42 sur 64 · En cours</string>
+    <string name="onboarding_appearance_preview_meta">Chapitre 42 sur 64, En cours</string>
     <string name="onboarding_appearance_preview_badge">Reprendre</string>
     <string name="onboarding_notifications_title">Restez informé</string>
     <string name="onboarding_notifications_subtitle">Activez les notifications pour être averti des nouveaux chapitres et des téléchargements terminés.</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">Sauvegardes planifiées</string>
     <string name="onboarding_notifications_benefit_backups_body">Recevez une alerte si une sauvegarde automatique rencontre un problème.</string>
     <string name="onboarding_notifications_enabled_title">Notifications activées</string>
-    <string name="onboarding_notifications_enabled_body">Tout est prêt pour les alertes de chapitres et téléchargements.</string>
+    <string name="onboarding_notifications_enabled_body">Vous serez averti des nouveaux chapitres et des téléchargements terminés.</string>
     <string name="onboarding_notifications_allow">Autoriser les notifications</string>
     <string name="onboarding_notifications_denied_hint">Les notifications sont bloquées pour Grimoire. Vous pouvez les activer dans les paramètres système.</string>
     <string name="onboarding_notifications_open_settings">Ouvrir les paramètres</string>
     <string name="onboarding_privacy_title">Confidentialité et diagnostic</string>
     <string name="onboarding_privacy_subtitle">Aidez à améliorer Grimoire avec des diagnostics anonymes. Aucune donnée personnelle n’est collectée.</string>
     <string name="onboarding_privacy_footer">Les diagnostics excluent les titres des romans, les liens et l’historique de lecture. Si vous activez la synchronisation du compte, les données de la bibliothèque et votre progression de lecture sont envoyées au service de synchronisation.</string>
-    <string name="onboarding_ready_title">Tout est prêt !</string>
-    <string name="onboarding_ready_subtitle">Ouvrez directement votre bibliothèque ou choisissez une action rapide pour ajouter vos premiers livres.</string>
+    <string name="onboarding_ready_title">Configuration terminée</string>
+    <string name="onboarding_ready_subtitle">Ouvrez votre bibliothèque ou ajoutez vos premiers livres.</string>
     <string name="onboarding_quickstart_section">Démarrage rapide</string>
     <string name="onboarding_quickstart_extensions_title">Parcourir les extensions</string>
-    <string name="onboarding_quickstart_extensions_subtitle">Installez des sources pour découvrir et suivre des romans web.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">Installez des extensions pour trouver et suivre des romans web.</string>
     <string name="onboarding_quickstart_import_subtitle">Ouvrez des fichiers EPUB ou TXT locaux depuis votre appareil.</string>
     <string name="onboarding_tour_card_title">Faire une visite guidée ?</string>
-    <string name="onboarding_tour_card_subtitle">Un aperçu de 20 secondes de Bibliothèque, Parcourir, Extensions et Plus. Rejouable dans Plus › Visites guidées.</string>
+    <string name="onboarding_tour_card_subtitle">Dure environ 20 secondes. Vous pourrez la revoir depuis Plus.</string>
     <string name="onboarding_tour_start">Démarrer la visite</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d sélectionnée</item>
@@ -289,8 +277,6 @@
     <string name="action_open_in_browser">Ouvrir dans le navigateur</string>
     <string name="action_copy_url">Copier le lien</string>
     <string name="action_stop_loading">Arrêter le chargement</string>
-    <string name="action_decrease">Diminuer</string>
-    <string name="action_increase">Augmenter</string>
     <string name="action_clear_search">Effacer la recherche</string>
     <string name="action_download">Télécharger</string>
     <string name="action_open_extensions">Ouvrir les extensions</string>
@@ -551,28 +537,18 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">Langues de %1$s</string>
     <string name="source_settings_empty">Cette source n’a aucun paramètre.</string>
-    <string name="source_settings_content">Contenu</string>
-    <string name="source_settings_content_languages">Langues du contenu</string>
-    <string name="source_settings_using_global">Réglage global</string>
-    <string name="source_settings_override">Personnalisé</string>
-    <string name="source_settings_no_filter">aucun filtre</string>
     <plurals name="source_settings_language_count">
         <item quantity="one">%1$d langue</item>
         <item quantity="many">%1$d langues</item>
         <item quantity="other">%1$d langues</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">Miroir</string>
     <string name="source_settings_account">Compte</string>
-    <string name="source_settings_sign_in_status">État de connexion</string>
     <string name="source_settings_signed_in">Connecté</string>
     <string name="source_settings_not_signed_in">Non connecté</string>
     <string name="source_settings_checking">Vérification…</string>
-    <string name="source_settings_log_in_again">Se reconnecter</string>
-    <string name="source_settings_log_out">Se déconnecter</string>
     <string name="source_settings_configuration">Configuration</string>
     <string name="source_settings_test_configuration">Tester la configuration</string>
-    <string name="source_settings_saved">Enregistré</string>
     <string name="source_login_title">Se connecter à %1$s</string>
     <string name="source_login_unsupported">Cette source ne prend pas en charge la connexion.</string>
     <string name="webview_url_copied">Lien copié</string>
@@ -637,7 +613,7 @@
     <string name="error_imported_book_not_found">Livre importé introuvable</string>
     <string name="error_save_to_library_first">Ajoutez d’abord ce roman à votre bibliothèque</string>
     <string name="source_validate_nothing">Cette source n’a rien à valider.</string>
-    <string name="source_validate_failed">Échec de la validation.</string>
+    <string name="source_validate_failed">Ces réglages n’ont pas fonctionné. Vérifiez-les et réessayez.</string>
     <plurals name="novel_export_success"><item quantity="one">%1$d chapitre exporté</item><item quantity="many">%1$d chapitres exportés</item><item quantity="other">%1$d chapitres exportés</item></plurals>
     <string name="reader_position_save_error">La position de lecture n’a pas été enregistrée</string>
     <string name="reader_position_empty">Ce chapitre n’a aucun contenu visible</string>

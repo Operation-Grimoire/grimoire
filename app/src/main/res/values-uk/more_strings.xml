@@ -9,9 +9,7 @@
     <string name="action_show_more">Показати більше</string>
     <string name="action_collapse">Згорнути</string>
     <string name="action_clear_log">Очистити журнал</string>
-    <string name="action_set">Задати</string>
-    <string name="action_choose">Вибрати</string>
-    <string name="action_restore">Відновити</string>
+    <string name="action_set">Установити час</string>
     <string name="action_disconnect">Від’єднати</string>
     <string name="action_dismiss">Закрити</string>
     <string name="action_try_again">Спробувати ще раз</string>
@@ -33,8 +31,6 @@
     <!-- More -->
     <string name="more_title">Більше</string>
     <string name="more_incognito">Інкогніто</string>
-    <string name="more_incognito_enabled">Історія цього сеансу не записується</string>
-    <string name="more_incognito_disabled">Призупинити історію читання й перегляду</string>
     <string name="incognito_banner">Історію призупинено</string>
     <string name="more_updates">Оновлення</string>
     <plurals name="more_subscribed_updates_summary">
@@ -49,9 +45,7 @@
         <item quantity="many">%1$d нових розділів у вашій бібліотеці</item>
         <item quantity="other">%1$d нового розділу у вашій бібліотеці</item>
     </plurals>
-    <string name="more_no_new_chapters">Немає нових розділів</string>
     <string name="more_history">Історія</string>
-    <string name="more_history_summary">Нещодавно прочитані розділи й переглянуті новели</string>
     <string name="more_downloads">Завантаження</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="one">Виконується: %1$d</item>
@@ -59,51 +53,43 @@
         <item quantity="many">Виконується: %1$d</item>
         <item quantity="other">Виконується: %1$d</item>
     </plurals>
-    <string name="more_downloads_summary">Завантажені розділи й черга</string>
     <string name="more_tasks">Завдання</string>
-    <string name="more_tasks_summary">Поточні завантаження й синхронізації та їхня історія</string>
-    <string name="more_update_warnings">Попередження оновлень</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d новела потребує уваги</item>
         <item quantity="few">%1$d новели потребують уваги</item>
         <item quantity="many">%1$d новел потребують уваги</item>
         <item quantity="other">%1$d новели потребують уваги</item>
     </plurals>
-    <string name="more_no_refresh_problems">Проблем з оновленням немає</string>
     <string name="more_statistics">Статистика</string>
-    <string name="more_statistics_summary">Ваша читацька активність</string>
-    <string name="more_settings_summary">Вигляд, бібліотека, читалка, резервні копії</string>
     <string name="more_tours">Тури</string>
-    <string name="more_tours_summary">Повторити ознайомчі тури застосунком</string>
     <string name="more_about">Про застосунок</string>
-    <string name="more_about_summary">Версія, канал оновлень, ліцензії</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">Почати</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">Вітальний тур</string>
-    <string name="tour_welcome_description">Головне: бібліотека, огляд, джерела й налаштування.</string>
+    <string name="tour_welcome_description">Бібліотека, огляд, розширення й налаштування.</string>
     <string name="tour_step_welcome_title">Вітаємо в Grimoire</string>
-    <string name="tour_step_welcome_body">Короткий огляд головного — займе близько 20 секунд.</string>
+    <string name="tour_step_welcome_body">Цей тур триває близько 20 секунд.</string>
     <string name="tour_step_library_title">Ваша бібліотека</string>
     <string name="tour_step_library_body">Тут зберігаються додані новели, упорядковані за категоріями.</string>
     <string name="tour_step_browse_title">Огляд</string>
     <string name="tour_step_browse_body">Торкніться «Огляд», щоб шукати новели у ваших джерелах.</string>
-    <string name="tour_step_extensions_title">Джерела й розширення</string>
-    <string name="tour_step_extensions_body">Джерела встановлюються звідси. Відкрийте, щоб побачити, що доступно.</string>
+    <string name="tour_step_extensions_title">Розширення</string>
+    <string name="tour_step_extensions_body">Встановлюйте тут розширення, щоб додавати джерела новел.</string>
     <string name="tour_open_extensions">Відкрити розширення</string>
     <string name="tour_step_repositories_title">Репозиторії</string>
-    <string name="tour_step_repositories_body">Джерела надходять із репозиторіїв. Офіційний уже додано — торкніться тут, щоб керувати ними або додати власний.</string>
-    <string name="tour_step_more_title">Усе інше</string>
+    <string name="tour_step_repositories_body">Розширення надходять із репозиторіїв. Офіційний уже додано. Торкніться тут, щоб додати свій.</string>
+    <string name="tour_step_more_title">Більше</string>
     <string name="tour_step_more_body">Завантаження, статистика, резервні копії й налаштування — у розділі «Більше».</string>
-    <string name="tour_step_done_title">Усе готово</string>
-    <string name="tour_step_done_body">Будь-який тур можна повторити в «Більше» → «Тури».</string>
+    <string name="tour_step_done_title">Тур завершено</string>
+    <string name="tour_step_done_body">Будь-який тур можна повторити на вкладці «Більше».</string>
     <string name="tour_library_title">Тур бібліотекою</string>
     <string name="tour_library_description">Пошук, фільтри, категорії й групові дії.</string>
     <string name="tour_step_library_find_title">Пошук і фільтри</string>
     <string name="tour_step_library_find_body">Шукайте в бібліотеці або сортуйте й фільтруйте її за статусом, джерелом, рейтингом тощо.</string>
     <string name="tour_step_library_refresh_title">Перевірка нових розділів</string>
-    <string name="tour_step_library_refresh_body">Оновіть усю бібліотеку або лише категорію, яку зараз переглядаєте.</string>
+    <string name="tour_step_library_refresh_body">Оновіть усю бібліотеку або лише відкриту категорію.</string>
     <string name="tour_step_library_menu_title">Категорії й імпорт</string>
     <string name="tour_step_library_menu_body">Створюйте категорії тут, а потім гортайте між ними. Також можна імпортувати файли EPUB/TXT.</string>
     <string name="tour_step_library_select_title">Вибір кількох</string>
@@ -119,7 +105,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">Знаходьте новели через рейтинги, нові релізи й пошук NovelUpdates. Цей розділ можна приховати в налаштуваннях огляду.</string>
     <string name="tour_step_browse_extensions_title">Керування розширеннями</string>
-    <string name="tour_step_browse_extensions_body">Встановлюйте, оновлюйте й видаляйте джерела. Коли є оновлення, тут з’являється значок.</string>
+    <string name="tour_step_browse_extensions_body">Встановлюйте, оновлюйте й видаляйте розширення. Коли є оновлення, тут з’являється значок.</string>
     <string name="tour_novel_title">Тур сторінкою новели</string>
     <string name="tour_novel_description">Бібліотека, сповіщення про нові розділи, завантаження й інструменти розділів.</string>
     <string name="tour_novel_hint">Почнеться, коли ви наступного разу відкриєте новелу</string>
@@ -132,13 +118,13 @@
     <string name="tour_step_novel_chapters_title">Інструменти розділів</string>
     <string name="tour_step_novel_chapters_body">Шукайте й сортуйте список розділів. Торкніться лічильника розділів, щоб перейти до потрібного, або утримуйте розділи, щоб вибрати кілька.</string>
     <string name="tour_step_novel_read_title">Почати читання</string>
-    <string name="tour_step_novel_read_body">Почніть із першого розділу або продовжте з місця, де зупинилися.</string>
+    <string name="tour_step_novel_read_body">Почніть із першого розділу або продовжте з місця зупинки.</string>
     <string name="tour_reader_title">Тур читалкою</string>
     <string name="tour_reader_description">Керування читалкою, вигляд і читання вголос.</string>
     <string name="tour_reader_hint">Почнеться, коли ви наступного разу відкриєте розділ</string>
     <string name="tour_step_reader_tap_title">Показ елементів керування</string>
     <string name="tour_step_reader_tap_body">Торкніться сторінки, щоб показати чи сховати елементи керування. Спробуйте зараз.</string>
-    <string name="tour_step_reader_settings_title">Налаштуйте під себе</string>
+    <string name="tour_step_reader_settings_title">Налаштування читалки</string>
     <string name="tour_step_reader_settings_body">Змінюйте шрифт, розмір тексту, інтервали, кольори тощо.</string>
     <string name="tour_step_reader_read_aloud_title">Читати вголос</string>
     <string name="tour_step_reader_read_aloud_body">Слухайте розділ замість читання.</string>
@@ -147,14 +133,13 @@
     <string name="tour_step_reader_mark_read_title">Позначити прочитаним</string>
     <string name="tour_step_reader_mark_read_body">Позначте цей розділ прочитаним або непрочитаним.</string>
     <string name="tour_step_reader_webview_title">Відкрити вебсайт</string>
-    <string name="tour_step_reader_webview_body">Відкрийте розділ на сайті джерела, зручно для входу, капчі чи розділу, що не завантажився.</string>
+    <string name="tour_step_reader_webview_body">Відкрийте розділ на сайті джерела, якщо він не завантажився або потрібен вхід.</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">Діагностика</string>
-    <string name="privacy_diagnostics_note">Діагностика анонімна й ніколи не містить особистих даних, назв новел чи посилань. Усе вимкнено, доки ви самі не ввімкнете.</string>
+    <string name="privacy_diagnostics_note">Діагностика анонімна й ніколи не містить особистих даних, назв новел чи посилань.</string>
     <string name="privacy_crash_reports">Надсилати звіти про збої</string>
-    <string name="privacy_crash_reports_summary">Анонімні трасування стека під час збою застосунку</string>
-    <string name="privacy_usage_analytics">Надсилати анонімну аналітику використання</string>
+    <string name="privacy_crash_reports_summary">Подробиці того, що сталося під час збою</string>
+    <string name="privacy_usage_analytics">Надсилати статистику використання</string>
     <string name="privacy_usage_analytics_summary">Які функції використовуються — щоб знати, що розвивати далі</string>
 
     <!-- Chapter download notifications -->
@@ -174,7 +159,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">Завантаження оновлення</string>
     <string name="app_update_notification_downloading_version">Завантаження оновлення %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s МБ</string>
+    <string name="app_update_notification_progress">%1$d%%, %2$s / %3$s МБ</string>
     <string name="app_update_notification_size">%1$s МБ</string>
     <string name="app_update_notification_starting">Запуск…</string>
     <string name="app_update_notification_ready">Оновлення готове до встановлення</string>
@@ -188,10 +173,11 @@
     <string name="downloads_title">Завантаження</string>
     <string name="downloads_settings">Налаштування завантажень</string>
     <string name="downloads_no_filter_matches">Немає завантажень, що відповідають вибраним фільтрам.</string>
+    <string name="downloads_clear_filters">Очистити фільтри</string>
     <string name="downloads_parallel">Паралельні завантаження</string>
     <string name="downloads_parallel_summary">Кількість розділів, що завантажуються одночасно</string>
     <string name="downloads_move_to_top">Перемістити на початок</string>
-    <string name="downloads_cancel_failed">Скасувати невдалі</string>
+    <string name="downloads_cancel_failed">Прибрати невдалі завантаження</string>
     <string name="downloads_redownload">Завантажити знову</string>
     <string name="downloads_delete_download">Видалити завантаження</string>
     <string name="downloads_delete_options">Параметри завантаження</string>
@@ -227,30 +213,30 @@
 
     <!-- Statistics -->
     <string name="statistics_title">Статистика</string>
-    <string name="statistics_reading">Читання</string>
     <string name="statistics_chapters_read">Прочитано розділів</string>
     <string name="statistics_words_read">Прочитано слів</string>
     <string name="statistics_novels_completed">Завершено новел</string>
     <string name="statistics_novels_started">Розпочато новел</string>
-    <string name="statistics_average_words">Сер. слів / розділ</string>
     <string name="statistics_last_read">Останнє читання</string>
     <string name="statistics_library">Бібліотека</string>
-    <string name="statistics_library_novels">Новел у бібліотеці</string>
-    <string name="statistics_library_chapters">Розділів у бібліотеці</string>
-    <string name="statistics_library_unread">Непрочитаних у бібліотеці</string>
-    <string name="statistics_downloaded">Завантажено</string>
+    <string name="statistics_library_novels">Новели</string>
+    <string name="statistics_library_chapters">Розділи</string>
+    <string name="statistics_library_unread">Непрочитані</string>
+    <string name="statistics_downloaded">Завантажені розділи</string>
     <string name="statistics_empty_hint">Прочитайте кілька розділів, щоб почати збирати статистику.</string>
-    <string name="statistics_counting_hint">Кожен розділ рахується лише раз — позначення непрочитаним нічого не віднімає.</string>
 
     <!-- Tasks -->
     <string name="tasks_title">Завдання</string>
-    <string name="tasks_empty">Завдань поки немає.\nЗавантаження й синхронізації бібліотеки з’являються тут під час виконання,\nа їхні результати зберігаються нижче.</string>
+    <string name="tasks_empty">Завдань ще немає.\nТут з’являються завантаження й оновлення бібліотеки.</string>
     <string name="tasks_running">Виконуються</string>
     <string name="tasks_history">Історія</string>
     <string name="tasks_clear_title">Очистити журнал завдань?</string>
-    <string name="tasks_clear_message">Видаляє історію завершених синхронізацій бібліотеки й завантажень. Поточні завдання не зачіпаються.</string>
+    <string name="tasks_clear_message">Прибирає з цього списку завершені завантаження й оновлення бібліотеки. На поточні завдання це не впливає.</string>
     <string name="tasks_cancel_named">Скасувати %1$s</string>
     <string name="tasks_finished_with_errors">Завершено з помилками</string>
+    <string name="tasks_error_unknown">Щось пішло не так. Спробуйте пізніше.</string>
+    <string name="tasks_error_timed_out">Час очікування з’єднання минув</string>
+    <string name="tasks_error_offline">Немає з’єднання з інтернетом</string>
     <string name="tasks_updating_library">Оновлення бібліотеки</string>
     <string name="tasks_starting">Запуск…</string>
     <plurals name="tasks_novels_progress">
@@ -259,7 +245,6 @@
         <item quantity="many">Новели: %1$d / %2$d</item>
         <item quantity="other">Новели: %1$d / %2$d</item>
     </plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">Завантаження розділів</string>
     <plurals name="tasks_chapters_remaining">
         <item quantity="one">Залишився %1$d розділ</item>
@@ -268,7 +253,7 @@
         <item quantity="other">Залишилося %1$d розділу</item>
     </plurals>
     <string name="tasks_downloads">Завантаження</string>
-    <string name="tasks_library_sync">Синхронізація бібліотеки</string>
+    <string name="tasks_library_sync">Оновлення бібліотеки</string>
     <plurals name="tasks_downloaded_summary">
         <item quantity="one">Завантажено %1$d розділ</item>
         <item quantity="few">Завантажено %1$d розділи</item>
@@ -280,12 +265,6 @@
         <item quantity="few">Невдалих: %1$d</item>
         <item quantity="many">Невдалих: %1$d</item>
         <item quantity="other">Невдалих: %1$d</item>
-    </plurals>
-    <plurals name="tasks_checked_novels">
-        <item quantity="one">Перевірено %1$d новелу</item>
-        <item quantity="few">Перевірено %1$d новели</item>
-        <item quantity="many">Перевірено %1$d новел</item>
-        <item quantity="other">Перевірено %1$d новели</item>
     </plurals>
     <plurals name="tasks_new_chapters">
         <item quantity="one">%1$d новий розділ</item>
@@ -305,7 +284,6 @@
         <item quantity="many">%1$d помилок</item>
         <item quantity="other">%1$d помилки</item>
     </plurals>
-    <string name="tasks_sync_failed">Не вдалося синхронізувати бібліотеку · %1$s</string>
     <string name="library_update_downloading_new">Завантаження нових розділів</string>
     <string name="library_update_unexpected_error">Щось пішло не так</string>
     <plurals name="library_update_new_locked_chapters">
@@ -365,7 +343,7 @@
     <!-- Crash report -->
     <string name="crash_title">Збій застосунку</string>
     <string name="crash_empty">Звіт про збій недоступний.</string>
-    <string name="crash_description">Минулого разу застосунок неочікувано закрився. Звіт допоможе виправити проблему — подробиці збою нижче вже заповнено. Ви також можете скопіювати їх, щоб поділитися деінде.</string>
+    <string name="crash_description">Grimoire несподівано закрився. Надішліть звіт, щоб допомогти це виправити.</string>
     <string name="crash_no_browser">Немає браузера, щоб відкрити GitHub.</string>
     <string name="crash_report_github">Повідомити на GitHub</string>
     <string name="crash_details_copied">Подробиці збою скопійовано.</string>

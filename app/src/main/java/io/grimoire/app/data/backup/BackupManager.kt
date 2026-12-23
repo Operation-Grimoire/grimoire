@@ -40,6 +40,7 @@ import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.IOException
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -49,18 +50,16 @@ import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
-import io.grimoire.app.R
-import io.grimoire.app.util.AppLocale
 import javax.inject.Singleton
 
 sealed class BackupResult {
     data class Success(val fileName: String, val fileUri: String, val novelCount: Int) : BackupResult()
-    data class Failure(val message: String, val retryable: Boolean = true) : BackupResult()
+    data class Failure(val error: BackupError, val retryable: Boolean = true) : BackupResult()
 }
 
 sealed class RestoreResult {
     data class Success(val novelCount: Int, val chapterCount: Int) : RestoreResult()
-    data class Failure(val message: String) : RestoreResult()
+    data class Failure(val error: BackupError) : RestoreResult()
 }
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -77,9 +76,6 @@ class BackupManager @Inject constructor(
     private val sourceIdMigrator: SourceIdMigrator,
 ) {
 
-    // Resolved per use: these singletons outlive an in-app language change.
-    private val localizedContext get() = AppLocale.wrap(context)
-
     private val json = Json {
         prettyPrint = false
         ignoreUnknownKeys = true
@@ -94,23 +90,20 @@ class BackupManager @Inject constructor(
                 createBackup(folderUri, automatic)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                BackupResult.Failure(
-                    e.message ?: localizedContext.getString(R.string.backup_failed),
-                    retryable = e !is SecurityException && e !is IllegalArgumentException,
-                )
+                backupFailure(e)
             }
         }
     }
 
     private suspend fun createBackup(folderUri: Uri, automatic: Boolean): BackupResult {
         val folder = DocumentFile.fromTreeUri(context, folderUri)
-            ?: return BackupResult.Failure(localizedContext.getString(R.string.backup_folder_inaccessible), retryable = false)
+            ?: return BackupResult.Failure(BackupError.FOLDER_UNAVAILABLE, retryable = false)
         if (!folder.exists() || !folder.canWrite()) {
-            return BackupResult.Failure(localizedContext.getString(R.string.backup_folder_not_writable), retryable = false)
+            return BackupResult.Failure(BackupError.FOLDER_UNAVAILABLE, retryable = false)
         }
         val fileName = generateFileName(automatic)
         val target = folder.createFile(BACKUP_MIME_TYPE, fileName)
-            ?: return BackupResult.Failure(localizedContext.getString(R.string.backup_create_file_failed))
+            ?: return BackupResult.Failure(BackupError.WRITE_FAILED)
 
         var written = false
         return runCatching {
@@ -143,25 +136,37 @@ class BackupManager @Inject constructor(
                         appVersionName = appVersionName,
                     )
                 }
-            } ?: error(localizedContext.getString(R.string.backup_open_output_failed))
+            } ?: throw IOException("No output stream for the backup file")
             written = true
             if (automatic) {
                 try {
                     pruneAutomaticBackups(folderUri, folder, target)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    Log.w("BackupManager", "Automatic backup retention failed", e)
+                    Log.w(TAG, "Automatic backup retention failed", e)
                 }
             }
             BackupResult.Success(target.name ?: fileName, target.uri.toString(), novels.size)
         }.getOrElse { e ->
             if (!written) runCatching { target.delete() }
             if (e is CancellationException) throw e
-            BackupResult.Failure(
-                e.message ?: localizedContext.getString(R.string.backup_failed),
-                retryable = e !is SecurityException && e !is IllegalArgumentException,
-            )
+            backupFailure(e)
         }
+    }
+
+    private fun backupFailure(cause: Throwable): BackupResult.Failure {
+        Log.w(TAG, "Backup failed", cause)
+        return BackupResult.Failure(
+            BackupError.ofBackup(cause),
+            retryable = cause !is SecurityException && cause !is IllegalArgumentException,
+        )
+    }
+
+    /** Whether [folderUri] still exists and this app may still write to it. */
+    suspend fun canWriteTo(folderUri: Uri): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            DocumentFile.fromTreeUri(context, folderUri)?.let { it.exists() && it.canWrite() } ?: false
+        }.getOrDefault(false)
     }
 
     private suspend fun pruneAutomaticBackups(folderUri: Uri, folder: DocumentFile, current: DocumentFile) {
@@ -182,31 +187,40 @@ class BackupManager @Inject constructor(
     }
 
     suspend fun restoreFrom(fileUri: Uri): RestoreResult = withContext(Dispatchers.IO) {
-        runCatching {
-            val backup = context.contentResolver.openInputStream(fileUri)?.use { raw ->
-                val buffered = BufferedInputStream(raw)
-                buffered.mark(2)
-                val b1 = buffered.read()
-                val b2 = buffered.read()
-                buffered.reset()
-                val isGzip = b1 == 0x1f && b2 == 0x8b
-                if (isGzip) {
-                    GZIPInputStream(buffered).use { json.decodeFromStream(BackupFile.serializer(), it) }
-                } else {
-                    json.decodeFromStream(BackupFile.serializer(), buffered)
-                }
-            } ?: return@withContext RestoreResult.Failure(localizedContext.getString(R.string.backup_read_file_failed))
+        val backup = try {
+            readBackup(fileUri)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Could not read the backup file", e)
+            null
+        } ?: return@withContext RestoreResult.Failure(BackupError.READ_FAILED)
 
-            if (backup.version > BackupFile.CURRENT_VERSION) {
-                return@withContext RestoreResult.Failure(
-                    localizedContext.getString(R.string.backup_newer_version, backup.version)
-                )
-            }
+        if (backup.version > BackupFile.CURRENT_VERSION) {
+            return@withContext RestoreResult.Failure(BackupError.NEWER_VERSION)
+        }
+        try {
             applyBackup(backup)
-        }.getOrElse { e ->
-            RestoreResult.Failure(e.message ?: localizedContext.getString(R.string.restore_failed))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Restore failed", e)
+            RestoreResult.Failure(BackupError.RESTORE_FAILED)
         }
     }
+
+    private fun readBackup(fileUri: Uri): BackupFile? =
+        context.contentResolver.openInputStream(fileUri)?.use { raw ->
+            val buffered = BufferedInputStream(raw)
+            buffered.mark(2)
+            val b1 = buffered.read()
+            val b2 = buffered.read()
+            buffered.reset()
+            val isGzip = b1 == 0x1f && b2 == 0x8b
+            if (isGzip) {
+                GZIPInputStream(buffered).use { json.decodeFromStream(BackupFile.serializer(), it) }
+            } else {
+                json.decodeFromStream(BackupFile.serializer(), buffered)
+            }
+        }
 
     private suspend fun writeBackupStream(
         out: OutputStream,
@@ -442,6 +456,6 @@ class BackupManager @Inject constructor(
 
     companion object {
         const val BACKUP_MIME_TYPE = "application/gzip"
-
+        private const val TAG = "BackupManager"
     }
 }

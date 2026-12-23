@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">الإعدادات</string>
+    <string name="settings_group_reading">القراءة</string>
+    <string name="settings_group_data">البيانات والخصوصية</string>
+    <string name="settings_group_novels">الروايات</string>
+    <string name="settings_group_general">عام</string>
     <string name="settings_appearance_title">المظهر</string>
-    <string name="settings_appearance_subtitle">السمة، الألوان الديناميكية</string>
     <string name="settings_behavior_title">السلوك</string>
-    <string name="settings_behavior_subtitle">الاهتزاز اللمسي</string>
     <string name="settings_library_title">المكتبة</string>
-    <string name="settings_library_subtitle">وضع العرض، أعمدة الشبكة</string>
     <string name="settings_browse_title">التصفّح</string>
-    <string name="settings_browse_subtitle">وضع العرض، أعمدة الشبكة</string>
     <string name="settings_languages_title">اللغات</string>
-    <string name="settings_languages_subtitle">لغة التطبيق، لغة المصادر</string>
     <string name="settings_reader_title">القارئ</string>
-    <string name="settings_reader_subtitle">حجم الخط، اتجاه القراءة</string>
     <string name="settings_tts_title">القراءة بصوت عالٍ</string>
-    <string name="settings_tts_subtitle">المحرّك، الأصوات، سرعة الكلام</string>
     <string name="settings_library_updates_title">تحديثات المكتبة</string>
-    <string name="settings_library_updates_subtitle">تحديث مجدول لمكتبتك</string>
     <string name="settings_backup_title">النسخ الاحتياطي والاستعادة</string>
-    <string name="settings_backup_subtitle">تصدير، استيراد، نسخ احتياطي مجدول</string>
-    <string name="settings_data_title">إدارة البيانات</string>
-    <string name="settings_data_subtitle">استخدام التخزين، ومسح ذاكرة التخزين المؤقت وبيانات التصفّح</string>
+    <string name="settings_data_title">التخزين</string>
     <string name="settings_privacy_title">الخصوصية</string>
-    <string name="settings_privacy_subtitle">تقارير الأعطال وتحليلات الاستخدام المجهولة</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">إظهار لوحة معلومات NovelUpdates</string>
     <string name="settings_connections_title">الاتصالات</string>
-    <string name="settings_connections_subtitle">الحسابات والخدمات الخارجية</string>
 
     <!-- Languages screen -->
     <string name="languages_title">اللغات</string>
     <string name="languages_app_language_title">لغة التطبيق</string>
-    <string name="languages_app_language_subtitle">اختر لغة واجهة التطبيق</string>
-    <string name="languages_source_language_title">لغة المصادر</string>
-    <string name="languages_source_language_subtitle">اختر اللغات التي تعرضها المصادر متعددة اللغات افتراضيًا</string>
     <string name="language_picker_title">لغة التطبيق</string>
     <string name="language_option_system">الإعداد الافتراضي للنظام</string>
     <string name="onboarding_welcome_title">مرحبًا بك في Grimoire</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">الدخول إلى المكتبة</string>
     <string name="onboarding_languages_search_hint">ابحث عن لغة…</string>
     <string name="onboarding_languages_all">جميع اللغات</string>
-    <string name="onboarding_appearance_title">خصّص المظهر</string>
+    <string name="onboarding_appearance_title">المظهر</string>
     <string name="onboarding_appearance_subtitle">اختر الوضع الفاتح أو الداكن ولوحة الألوان المفضلة لديك. يمكنك تغيير ذلك لاحقًا من الإعدادات.</string>
     <string name="onboarding_appearance_preview_title">سجلات الأرشيف النجمي</string>
-    <string name="onboarding_appearance_preview_meta">الفصل 42 من 64 · قيد القراءة</string>
+    <string name="onboarding_appearance_preview_meta">الفصل 42 من 64، قيد القراءة</string>
     <string name="onboarding_appearance_preview_badge">متابعة</string>
     <string name="onboarding_notifications_title">ابقَ على اطلاع</string>
     <string name="onboarding_notifications_subtitle">فعّل الإشعارات لينبهك Grimoire عند صدور فصول جديدة أو اكتمال التنزيلات.</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">النسخ الاحتياطي المجدول</string>
     <string name="onboarding_notifications_benefit_backups_body">تلقَّ إشعارًا إذا واجه النسخ الاحتياطي التلقائي مشكلة.</string>
     <string name="onboarding_notifications_enabled_title">الإشعارات مفعّلة</string>
-    <string name="onboarding_notifications_enabled_body">كل شيء جاهز لتلقي تنبيهات الفصول والتنزيلات.</string>
+    <string name="onboarding_notifications_enabled_body">ستصلك إشعارات بالفصول الجديدة والتنزيلات المكتملة.</string>
     <string name="onboarding_notifications_allow">السماح بالإشعارات</string>
     <string name="onboarding_notifications_denied_hint">الإشعارات محظورة لتطبيق Grimoire. يمكنك تفعيلها في أي وقت من إعدادات النظام.</string>
     <string name="onboarding_notifications_open_settings">فتح إعدادات التطبيق</string>
     <string name="onboarding_privacy_title">الخصوصية والتشخيص</string>
     <string name="onboarding_privacy_subtitle">ساعد في تحسين Grimoire عبر بيانات تشخيص مجهولة المصدر. لا يتم جمع أي بيانات شخصية.</string>
     <string name="onboarding_privacy_footer">لا تتضمن بيانات التشخيص عناوين الروايات أو الروابط أو سجل القراءة. عند تفعيل مزامنة الحساب، تُرسَل تفاصيل المكتبة وتقدّم القراءة إلى خدمة المزامنة.</string>
-    <string name="onboarding_ready_title">أنت جاهز تمامًا!</string>
-    <string name="onboarding_ready_subtitle">انتقل مباشرة إلى مكتبتك، أو اختر طريقة سريعة لإضافة كتبك الأولى.</string>
+    <string name="onboarding_ready_title">اكتمل الإعداد</string>
+    <string name="onboarding_ready_subtitle">افتح مكتبتك أو أضف كتبك الأولى.</string>
     <string name="onboarding_quickstart_section">بداية سريعة</string>
     <string name="onboarding_quickstart_extensions_title">تصفح الإضافات</string>
-    <string name="onboarding_quickstart_extensions_subtitle">ثبّت مصادر القراءة لاكتشاف روايات الويب ومتابعتها.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">ثبّت الإضافات للعثور على روايات الويب ومتابعتها.</string>
     <string name="onboarding_quickstart_import_subtitle">افتح ملفات EPUB أو TXT المحلية مباشرة من جهازك.</string>
     <string name="onboarding_tour_card_title">هل تريد جولة تفاعلية سريعة؟</string>
-    <string name="onboarding_tour_card_subtitle">جولة تفاعلية قصيرة في المكتبة والتصفّح والإضافات والمزيد. يمكنك إعادتها لاحقًا من المزيد › الجولات.</string>
+    <string name="onboarding_tour_card_subtitle">تستغرق نحو 20 ثانية. يمكنك إعادتها لاحقًا من المزيد.</string>
     <string name="onboarding_tour_start">بدء الجولة التفاعلية</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="zero">تم تحديد %1$d</item>
@@ -313,8 +301,6 @@
     <string name="action_open_in_browser">فتح في المتصفح</string>
     <string name="action_copy_url">نسخ الرابط</string>
     <string name="action_stop_loading">إيقاف التحميل</string>
-    <string name="action_decrease">تقليل</string>
-    <string name="action_increase">زيادة</string>
     <string name="action_clear_search">مسح البحث</string>
     <string name="action_download">تنزيل</string>
     <string name="action_open_extensions">فتح الإضافات</string>
@@ -590,11 +576,6 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">لغات %1$s</string>
     <string name="source_settings_empty">لا توجد إعدادات لهذا المصدر.</string>
-    <string name="source_settings_content">المحتوى</string>
-    <string name="source_settings_content_languages">لغات المحتوى</string>
-    <string name="source_settings_using_global">يستخدم الإعداد العام</string>
-    <string name="source_settings_override">تجاوز</string>
-    <string name="source_settings_no_filter">دون تصفية</string>
     <plurals name="source_settings_language_count">
         <item quantity="zero">%1$d لغة</item>
         <item quantity="one">%1$d لغة</item>
@@ -603,18 +584,13 @@
         <item quantity="many">%1$d لغةً</item>
         <item quantity="other">%1$d لغة</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">النطاق البديل</string>
     <string name="source_settings_account">الحساب</string>
-    <string name="source_settings_sign_in_status">حالة تسجيل الدخول</string>
     <string name="source_settings_signed_in">تم تسجيل الدخول</string>
     <string name="source_settings_not_signed_in">لم يتم تسجيل الدخول</string>
     <string name="source_settings_checking">جارٍ التحقق…</string>
-    <string name="source_settings_log_in_again">تسجيل الدخول مجددًا</string>
-    <string name="source_settings_log_out">تسجيل الخروج</string>
     <string name="source_settings_configuration">الإعداد</string>
     <string name="source_settings_test_configuration">اختبار الإعداد</string>
-    <string name="source_settings_saved">تم الحفظ</string>
     <string name="source_login_title">تسجيل الدخول إلى %1$s</string>
     <string name="source_login_unsupported">هذا المصدر لا يدعم تسجيل الدخول.</string>
     <string name="webview_url_copied">تم نسخ الرابط</string>
@@ -679,7 +655,7 @@
     <string name="error_imported_book_not_found">لم يُعثر على الكتاب المستورد</string>
     <string name="error_save_to_library_first">احفظ هذه الرواية في مكتبتك أولًا</string>
     <string name="source_validate_nothing">لا يوجد في هذا المصدر ما يمكن التحقق منه.</string>
-    <string name="source_validate_failed">فشل التحقق.</string>
+    <string name="source_validate_failed">لم تنجح هذه الإعدادات. تحقق منها وحاول مجددًا.</string>
     <plurals name="novel_export_success">
         <item quantity="zero">تم تصدير %1$d فصل</item>
         <item quantity="one">تم تصدير %1$d فصل</item>

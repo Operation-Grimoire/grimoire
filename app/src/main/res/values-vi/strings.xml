@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">Cài đặt</string>
+    <string name="settings_group_reading">Đọc</string>
+    <string name="settings_group_data">Dữ liệu &amp; quyền riêng tư</string>
+    <string name="settings_group_novels">Truyện</string>
+    <string name="settings_group_general">Chung</string>
     <string name="settings_appearance_title">Giao diện</string>
-    <string name="settings_appearance_subtitle">Chủ đề, màu động</string>
     <string name="settings_behavior_title">Hành vi</string>
-    <string name="settings_behavior_subtitle">Phản hồi xúc giác</string>
     <string name="settings_library_title">Thư viện</string>
-    <string name="settings_library_subtitle">Chế độ hiển thị, số cột lưới</string>
     <string name="settings_browse_title">Duyệt</string>
-    <string name="settings_browse_subtitle">Chế độ hiển thị, số cột lưới</string>
     <string name="settings_languages_title">Ngôn ngữ</string>
-    <string name="settings_languages_subtitle">Ngôn ngữ ứng dụng, ngôn ngữ nguồn</string>
     <string name="settings_reader_title">Trình đọc</string>
-    <string name="settings_reader_subtitle">Cỡ chữ, hướng đọc</string>
     <string name="settings_tts_title">Đọc to</string>
-    <string name="settings_tts_subtitle">Công cụ, giọng đọc, tốc độ đọc</string>
     <string name="settings_library_updates_title">Cập nhật thư viện</string>
-    <string name="settings_library_updates_subtitle">Làm mới thư viện theo lịch</string>
     <string name="settings_backup_title">Sao lưu &amp; khôi phục</string>
-    <string name="settings_backup_subtitle">Xuất, nhập, sao lưu theo lịch</string>
-    <string name="settings_data_title">Quản lý dữ liệu</string>
-    <string name="settings_data_subtitle">Dung lượng sử dụng, xóa bộ nhớ đệm và dữ liệu duyệt</string>
+    <string name="settings_data_title">Bộ nhớ</string>
     <string name="settings_privacy_title">Quyền riêng tư</string>
-    <string name="settings_privacy_subtitle">Báo cáo sự cố và phân tích sử dụng ẩn danh</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">Hiện bảng thông tin NovelUpdates</string>
     <string name="settings_connections_title">Kết nối</string>
-    <string name="settings_connections_subtitle">Tài khoản và dịch vụ bên ngoài</string>
 
     <!-- Languages screen -->
     <string name="languages_title">Ngôn ngữ</string>
     <string name="languages_app_language_title">Ngôn ngữ ứng dụng</string>
-    <string name="languages_app_language_subtitle">Chọn ngôn ngữ cho giao diện ứng dụng</string>
-    <string name="languages_source_language_title">Ngôn ngữ nguồn</string>
-    <string name="languages_source_language_subtitle">Chọn các ngôn ngữ mà nguồn đa ngôn ngữ hiển thị theo mặc định</string>
     <string name="language_picker_title">Ngôn ngữ ứng dụng</string>
     <string name="language_option_system">Mặc định của hệ thống</string>
     <string name="onboarding_welcome_title">Chào mừng đến với Grimoire</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">Vào Thư viện</string>
     <string name="onboarding_languages_search_hint">Tìm ngôn ngữ…</string>
     <string name="onboarding_languages_all">Tất cả ngôn ngữ</string>
-    <string name="onboarding_appearance_title">Tùy chỉnh giao diện</string>
+    <string name="onboarding_appearance_title">Giao diện</string>
     <string name="onboarding_appearance_subtitle">Chọn chế độ sáng hoặc tối và bảng màu yêu thích. Bạn có thể đổi bất cứ lúc nào trong Cài đặt.</string>
     <string name="onboarding_appearance_preview_title">Biên niên sử Kho lưu trữ Tinh tú</string>
-    <string name="onboarding_appearance_preview_meta">Chương 42 / 64 · Đang đọc</string>
+    <string name="onboarding_appearance_preview_meta">Chương 42 / 64, Đang đọc</string>
     <string name="onboarding_appearance_preview_badge">Đọc tiếp</string>
     <string name="onboarding_notifications_title">Luôn cập nhật</string>
     <string name="onboarding_notifications_subtitle">Bật thông báo để Grimoire báo cho bạn khi có chương mới hoặc tải xuống hoàn tất.</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">Sao lưu định kỳ</string>
     <string name="onboarding_notifications_benefit_backups_body">Nhận thông báo nếu bản sao lưu tự động gặp sự cố.</string>
     <string name="onboarding_notifications_enabled_title">Đã bật thông báo</string>
-    <string name="onboarding_notifications_enabled_body">Bạn đã sẵn sàng nhận thông báo chương mới và tải xuống.</string>
+    <string name="onboarding_notifications_enabled_body">Bạn sẽ được báo khi có chương mới và khi tải xuống xong.</string>
     <string name="onboarding_notifications_allow">Cho phép thông báo</string>
     <string name="onboarding_notifications_denied_hint">Thông báo đang bị chặn cho Grimoire. Bạn có thể bật lại trong cài đặt hệ thống.</string>
     <string name="onboarding_notifications_open_settings">Mở cài đặt ứng dụng</string>
     <string name="onboarding_privacy_title">Quyền riêng tư &amp; chẩn đoán</string>
     <string name="onboarding_privacy_subtitle">Giúp cải thiện Grimoire bằng dữ liệu chẩn đoán ẩn danh. Không thu thập thông tin cá nhân.</string>
     <string name="onboarding_privacy_footer">Dữ liệu chẩn đoán không bao gồm tên tiểu thuyết, liên kết hay lịch sử đọc. Nếu bạn bật đồng bộ tài khoản, thông tin thư viện và tiến độ đọc sẽ được gửi đến dịch vụ đồng bộ.</string>
-    <string name="onboarding_ready_title">Mọi thứ đã sẵn sàng!</string>
-    <string name="onboarding_ready_subtitle">Vào thẳng thư viện của bạn hoặc chọn cách nhanh để thêm những cuốn sách đầu tiên.</string>
+    <string name="onboarding_ready_title">Thiết lập xong</string>
+    <string name="onboarding_ready_subtitle">Mở thư viện hoặc thêm những cuốn sách đầu tiên.</string>
     <string name="onboarding_quickstart_section">Bắt đầu nhanh</string>
     <string name="onboarding_quickstart_extensions_title">Duyệt tiện ích</string>
-    <string name="onboarding_quickstart_extensions_subtitle">Cài đặt nguồn đọc để khám phá và theo dõi tiểu thuyết web.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">Cài tiện ích để tìm và theo dõi truyện mạng.</string>
     <string name="onboarding_quickstart_import_subtitle">Mở trực tiếp tệp EPUB hoặc TXT lưu trên thiết bị.</string>
     <string name="onboarding_tour_card_title">Tham gia hướng dẫn tương tác nhanh?</string>
-    <string name="onboarding_tour_card_subtitle">Giới thiệu 20 giây về Thư viện, Duyệt, Tiện ích và Thêm. Có thể xem lại trong Thêm › Hướng dẫn.</string>
+    <string name="onboarding_tour_card_subtitle">Mất khoảng 20 giây. Bạn có thể xem lại sau trong Thêm.</string>
     <string name="onboarding_tour_start">Bắt đầu hướng dẫn</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">Đã chọn %1$d</item>
@@ -273,8 +261,6 @@
     <string name="action_open_in_browser">Mở trong trình duyệt</string>
     <string name="action_copy_url">Sao chép liên kết</string>
     <string name="action_stop_loading">Dừng tải</string>
-    <string name="action_decrease">Giảm</string>
-    <string name="action_increase">Tăng</string>
     <string name="action_clear_search">Xóa tìm kiếm</string>
     <string name="action_download">Tải xuống</string>
     <string name="action_open_extensions">Mở tiện ích</string>
@@ -525,27 +511,17 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">Ngôn ngữ của %1$s</string>
     <string name="source_settings_empty">Nguồn này không có cài đặt.</string>
-    <string name="source_settings_content">Nội dung</string>
-    <string name="source_settings_content_languages">Ngôn ngữ nội dung</string>
-    <string name="source_settings_using_global">Đang dùng cài đặt chung</string>
-    <string name="source_settings_override">Tùy chỉnh riêng</string>
-    <string name="source_settings_no_filter">không lọc</string>
     <plurals name="source_settings_language_count">
         <item quantity="other">%1$d ngôn ngữ</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">Tên miền thay thế</string>
     <string name="source_settings_account">Tài khoản</string>
-    <string name="source_settings_sign_in_status">Trạng thái đăng nhập</string>
     <string name="source_settings_signed_in">Đã đăng nhập</string>
     <string name="source_settings_not_signed_in">Chưa đăng nhập</string>
     <string name="source_settings_checking">Đang kiểm tra…</string>
-    <string name="source_settings_log_in_again">Đăng nhập lại</string>
-    <string name="source_settings_log_out">Đăng xuất</string>
     <string name="source_settings_configuration">Cấu hình</string>
     <string name="source_settings_test_configuration">Kiểm tra cấu hình</string>
-    <string name="source_settings_saved">Đã lưu</string>
-    <string name="source_login_title">Đăng nhập %1$s</string>
+    <string name="source_login_title">Đăng nhập vào %1$s</string>
     <string name="source_login_unsupported">Nguồn này không hỗ trợ đăng nhập.</string>
     <string name="webview_url_copied">Đã sao chép liên kết</string>
 
@@ -609,7 +585,7 @@
     <string name="error_imported_book_not_found">Không tìm thấy sách đã nhập</string>
     <string name="error_save_to_library_first">Hãy lưu truyện này vào thư viện trước</string>
     <string name="source_validate_nothing">Nguồn này không có gì để kiểm tra.</string>
-    <string name="source_validate_failed">Kiểm tra thất bại.</string>
+    <string name="source_validate_failed">Cài đặt này không hoạt động. Hãy kiểm tra rồi thử lại.</string>
     <plurals name="novel_export_success"><item quantity="other">Đã xuất %1$d chương</item></plurals>
     <string name="reader_position_save_error">Chưa lưu được vị trí đọc</string>
     <string name="reader_position_empty">Chương này không có nội dung hiển thị</string>

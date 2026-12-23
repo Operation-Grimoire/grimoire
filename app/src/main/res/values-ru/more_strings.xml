@@ -9,9 +9,7 @@
     <string name="action_show_more">Показать больше</string>
     <string name="action_collapse">Свернуть</string>
     <string name="action_clear_log">Очистить журнал</string>
-    <string name="action_set">Установить</string>
-    <string name="action_choose">Выбрать</string>
-    <string name="action_restore">Восстановить</string>
+    <string name="action_set">Задать время</string>
     <string name="action_disconnect">Отключить</string>
     <string name="action_dismiss">Скрыть</string>
     <string name="action_try_again">Повторить</string>
@@ -33,8 +31,6 @@
     <!-- More -->
     <string name="more_title">Ещё</string>
     <string name="more_incognito">Инкогнито</string>
-    <string name="more_incognito_enabled">История в этом сеансе не записывается</string>
-    <string name="more_incognito_disabled">Приостановить историю чтения и обзора</string>
     <string name="incognito_banner">История приостановлена</string>
     <string name="more_updates">Обновления</string>
     <plurals name="more_subscribed_updates_summary">
@@ -49,9 +45,7 @@
         <item quantity="many">%1$d новых глав в вашей библиотеке</item>
         <item quantity="other">%1$d новой главы в вашей библиотеке</item>
     </plurals>
-    <string name="more_no_new_chapters">Нет новых глав</string>
     <string name="more_history">История</string>
-    <string name="more_history_summary">Недавно прочитанные главы и просмотренные новеллы</string>
     <string name="more_downloads">Загрузки</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="one">В процессе: %1$d</item>
@@ -59,45 +53,37 @@
         <item quantity="many">В процессе: %1$d</item>
         <item quantity="other">В процессе: %1$d</item>
     </plurals>
-    <string name="more_downloads_summary">Скачанные главы и очередь</string>
     <string name="more_tasks">Задачи</string>
-    <string name="more_tasks_summary">Текущие загрузки и синхронизации, а также их история</string>
-    <string name="more_update_warnings">Предупреждения обновлений</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d новелла требует внимания</item>
         <item quantity="few">%1$d новеллы требуют внимания</item>
         <item quantity="many">%1$d новелл требуют внимания</item>
         <item quantity="other">%1$d новеллы требуют внимания</item>
     </plurals>
-    <string name="more_no_refresh_problems">Проблем с обновлением нет</string>
     <string name="more_statistics">Статистика</string>
-    <string name="more_statistics_summary">Ваша читательская активность</string>
-    <string name="more_settings_summary">Оформление, библиотека, читалка, резервные копии</string>
     <string name="more_tours">Обучение</string>
-    <string name="more_tours_summary">Повторить обучающие туры по приложению</string>
     <string name="more_about">О приложении</string>
-    <string name="more_about_summary">Версия, канал обновлений, лицензии</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">Начать</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">Знакомство</string>
-    <string name="tour_welcome_description">Самое главное: библиотека, обзор, источники и настройки.</string>
+    <string name="tour_welcome_description">Библиотека, обзор, расширения и настройки.</string>
     <string name="tour_step_welcome_title">Добро пожаловать в Grimoire</string>
-    <string name="tour_step_welcome_body">Короткий обзор самого главного — займёт около 20 секунд.</string>
+    <string name="tour_step_welcome_body">Этот тур займёт около 20 секунд.</string>
     <string name="tour_step_library_title">Ваша библиотека</string>
     <string name="tour_step_library_body">Здесь хранятся добавленные новеллы, разложенные по категориям.</string>
     <string name="tour_step_browse_title">Обзор</string>
     <string name="tour_step_browse_body">Нажмите «Обзор», чтобы искать новеллы в ваших источниках.</string>
-    <string name="tour_step_extensions_title">Источники и расширения</string>
-    <string name="tour_step_extensions_body">Источники устанавливаются отсюда. Откройте, чтобы посмотреть, что доступно.</string>
+    <string name="tour_step_extensions_title">Расширения</string>
+    <string name="tour_step_extensions_body">Устанавливайте здесь расширения, чтобы добавлять источники новелл.</string>
     <string name="tour_open_extensions">Открыть расширения</string>
     <string name="tour_step_repositories_title">Репозитории</string>
-    <string name="tour_step_repositories_body">Источники берутся из репозиториев. Официальный уже добавлен — нажмите здесь, чтобы управлять ими или добавить свой.</string>
-    <string name="tour_step_more_title">Всё остальное</string>
+    <string name="tour_step_repositories_body">Расширения берутся из репозиториев. Официальный уже добавлен. Нажмите здесь, чтобы добавить свой.</string>
+    <string name="tour_step_more_title">Ещё</string>
     <string name="tour_step_more_body">Загрузки, статистика, резервные копии и настройки находятся в разделе «Ещё».</string>
-    <string name="tour_step_done_title">Всё готово</string>
-    <string name="tour_step_done_body">Любой тур можно повторить в разделе Ещё → Обучение.</string>
+    <string name="tour_step_done_title">Тур завершён</string>
+    <string name="tour_step_done_body">Любой тур можно пройти снова на вкладке «Ещё».</string>
     <string name="tour_library_title">Тур по библиотеке</string>
     <string name="tour_library_description">Поиск, фильтры, категории и массовые действия.</string>
     <string name="tour_step_library_find_title">Поиск и фильтры</string>
@@ -119,7 +105,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">Находите новеллы через рейтинги, свежие релизы и поиск NovelUpdates. Этот раздел можно скрыть в настройках обзора.</string>
     <string name="tour_step_browse_extensions_title">Управление расширениями</string>
-    <string name="tour_step_browse_extensions_body">Устанавливайте, обновляйте и удаляйте источники. Когда есть обновления, здесь появляется значок.</string>
+    <string name="tour_step_browse_extensions_body">Устанавливайте, обновляйте и удаляйте расширения. Когда есть обновления, здесь появляется значок.</string>
     <string name="tour_novel_title">Тур по странице новеллы</string>
     <string name="tour_novel_description">Библиотека, уведомления о новых главах, загрузки и инструменты глав.</string>
     <string name="tour_novel_hint">Начнётся, когда вы откроете новеллу</string>
@@ -132,13 +118,13 @@
     <string name="tour_step_novel_chapters_title">Инструменты глав</string>
     <string name="tour_step_novel_chapters_body">Ищите и сортируйте список глав. Нажмите на число глав, чтобы перейти к нужной, или удерживайте главы, чтобы выбрать несколько.</string>
     <string name="tour_step_novel_read_title">Начать чтение</string>
-    <string name="tour_step_novel_read_body">Начните с первой главы или продолжите с того места, где остановились.</string>
+    <string name="tour_step_novel_read_body">Начните с первой главы или продолжите с места остановки.</string>
     <string name="tour_reader_title">Тур по читалке</string>
     <string name="tour_reader_description">Управление читалкой, оформление и чтение вслух.</string>
     <string name="tour_reader_hint">Начнётся, когда вы откроете главу</string>
     <string name="tour_step_reader_tap_title">Показать управление</string>
     <string name="tour_step_reader_tap_body">Нажмите на страницу, чтобы показать или скрыть панель управления. Попробуйте сейчас.</string>
-    <string name="tour_step_reader_settings_title">Настройте под себя</string>
+    <string name="tour_step_reader_settings_title">Настройки читалки</string>
     <string name="tour_step_reader_settings_body">Меняйте шрифт, размер текста, интервалы, цвета и многое другое.</string>
     <string name="tour_step_reader_read_aloud_title">Читать вслух</string>
     <string name="tour_step_reader_read_aloud_body">Слушайте главу, вместо того чтобы читать.</string>
@@ -147,14 +133,13 @@
     <string name="tour_step_reader_mark_read_title">Отметить как прочитанную</string>
     <string name="tour_step_reader_mark_read_body">Отметьте эту главу прочитанной или непрочитанной.</string>
     <string name="tour_step_reader_webview_title">Открыть сайт</string>
-    <string name="tour_step_reader_webview_body">Откройте главу на сайте источника, пригодится для входа, капчи или главы, которая не загрузилась.</string>
+    <string name="tour_step_reader_webview_body">Откройте главу на сайте источника, если она не загрузилась или нужен вход.</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">Диагностика</string>
-    <string name="privacy_diagnostics_note">Диагностика анонимна и никогда не включает личные данные, названия новелл или ссылки. Всё выключено, пока вы сами это не включите.</string>
+    <string name="privacy_diagnostics_note">Диагностика анонимна и никогда не включает личные данные, названия новелл или ссылки.</string>
     <string name="privacy_crash_reports">Отправлять отчёты о сбоях</string>
-    <string name="privacy_crash_reports_summary">Анонимные трассировки стека при сбоях приложения</string>
-    <string name="privacy_usage_analytics">Отправлять анонимную статистику</string>
+    <string name="privacy_crash_reports_summary">Подробности о том, что пошло не так при сбое</string>
+    <string name="privacy_usage_analytics">Отправлять статистику использования</string>
     <string name="privacy_usage_analytics_summary">Какие функции используются — чтобы понимать, что развивать</string>
 
     <!-- Chapter download notifications -->
@@ -174,7 +159,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">Загрузка обновления</string>
     <string name="app_update_notification_downloading_version">Загрузка обновления %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s МБ</string>
+    <string name="app_update_notification_progress">%1$d%%, %2$s / %3$s МБ</string>
     <string name="app_update_notification_size">%1$s МБ</string>
     <string name="app_update_notification_starting">Запуск…</string>
     <string name="app_update_notification_ready">Обновление готово к установке</string>
@@ -188,10 +173,11 @@
     <string name="downloads_title">Загрузки</string>
     <string name="downloads_settings">Настройки загрузок</string>
     <string name="downloads_no_filter_matches">Нет загрузок, подходящих под выбранные фильтры.</string>
+    <string name="downloads_clear_filters">Сбросить фильтры</string>
     <string name="downloads_parallel">Параллельные загрузки</string>
     <string name="downloads_parallel_summary">Сколько глав скачивать одновременно</string>
     <string name="downloads_move_to_top">Переместить в начало</string>
-    <string name="downloads_cancel_failed">Отменить неудачные</string>
+    <string name="downloads_cancel_failed">Убрать неудачные загрузки</string>
     <string name="downloads_redownload">Скачать снова</string>
     <string name="downloads_delete_download">Удалить загрузку</string>
     <string name="downloads_delete_options">Параметры загрузки</string>
@@ -207,45 +193,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">Статистика</string>
-    <string name="statistics_reading">Чтение</string>
     <string name="statistics_chapters_read">Прочитано глав</string>
     <string name="statistics_words_read">Прочитано слов</string>
     <string name="statistics_novels_completed">Дочитано новелл</string>
     <string name="statistics_novels_started">Начато новелл</string>
-    <string name="statistics_average_words">Слов в главе (в среднем)</string>
     <string name="statistics_last_read">Последнее чтение</string>
     <string name="statistics_library">Библиотека</string>
-    <string name="statistics_library_novels">Новелл в библиотеке</string>
-    <string name="statistics_library_chapters">Глав в библиотеке</string>
-    <string name="statistics_library_unread">Непрочитанных в библиотеке</string>
-    <string name="statistics_downloaded">Скачано</string>
+    <string name="statistics_library_novels">Новеллы</string>
+    <string name="statistics_library_chapters">Главы</string>
+    <string name="statistics_library_unread">Непрочитанные</string>
+    <string name="statistics_downloaded">Загруженные главы</string>
     <string name="statistics_empty_hint">Прочитайте несколько глав, чтобы начать собирать статистику.</string>
-    <string name="statistics_counting_hint">Каждая глава учитывается один раз — отметка «не прочитано» не уменьшает счёт.</string>
 
     <!-- Tasks -->
     <string name="tasks_title">Задачи</string>
-    <string name="tasks_empty">Задач пока нет.\nЗдесь отображаются загрузки и синхронизации библиотеки во время выполнения,\nа их результаты сохраняются ниже.</string>
+    <string name="tasks_empty">Задач пока нет.\nЗдесь появляются загрузки и обновления библиотеки.</string>
     <string name="tasks_running">Выполняются</string>
     <string name="tasks_history">История</string>
     <string name="tasks_clear_title">Очистить журнал задач?</string>
-    <string name="tasks_clear_message">История завершённых синхронизаций библиотеки и загрузок будет удалена. Выполняющиеся задачи не затрагиваются.</string>
+    <string name="tasks_clear_message">Удаляет из списка завершённые загрузки и обновления библиотеки. Текущие задачи не затрагиваются.</string>
     <string name="tasks_cancel_named">Отменить %1$s</string>
     <string name="tasks_finished_with_errors">Завершено с ошибками</string>
+    <string name="tasks_error_unknown">Что-то пошло не так. Повторите попытку позже.</string>
+    <string name="tasks_error_timed_out">Время ожидания соединения истекло</string>
+    <string name="tasks_error_offline">Нет подключения к интернету</string>
     <string name="tasks_updating_library">Обновление библиотеки</string>
     <string name="tasks_starting">Запуск…</string>
     <plurals name="tasks_novels_progress"><item quantity="one">Новеллы: %1$d / %2$d</item><item quantity="few">Новеллы: %1$d / %2$d</item><item quantity="many">Новеллы: %1$d / %2$d</item><item quantity="other">Новеллы: %1$d / %2$d</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">Загрузка глав</string>
     <plurals name="tasks_chapters_remaining"><item quantity="one">Осталась %1$d глава</item><item quantity="few">Осталось %1$d главы</item><item quantity="many">Осталось %1$d глав</item><item quantity="other">Осталось %1$d главы</item></plurals>
     <string name="tasks_downloads">Загрузки</string>
-    <string name="tasks_library_sync">Синхронизация библиотеки</string>
+    <string name="tasks_library_sync">Обновления библиотеки</string>
     <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d глава скачана</item><item quantity="few">%1$d главы скачаны</item><item quantity="many">%1$d глав скачано</item><item quantity="other">%1$d главы скачано</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="one">С ошибкой: %1$d</item><item quantity="few">С ошибкой: %1$d</item><item quantity="many">С ошибкой: %1$d</item><item quantity="other">С ошибкой: %1$d</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="one">Проверена %1$d новелла</item><item quantity="few">Проверено %1$d новеллы</item><item quantity="many">Проверено %1$d новелл</item><item quantity="other">Проверено %1$d новеллы</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="one">%1$d новая глава</item><item quantity="few">%1$d новые главы</item><item quantity="many">%1$d новых глав</item><item quantity="other">%1$d новой главы</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="one">%1$d предупреждение</item><item quantity="few">%1$d предупреждения</item><item quantity="many">%1$d предупреждений</item><item quantity="other">%1$d предупреждения</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d ошибка</item><item quantity="few">%1$d ошибки</item><item quantity="many">%1$d ошибок</item><item quantity="other">%1$d ошибки</item></plurals>
-    <string name="tasks_sync_failed">Не удалось синхронизировать библиотеку · %1$s</string>
     <string name="library_update_downloading_new">Загрузка новых глав</string>
     <string name="library_update_unexpected_error">Что-то пошло не так</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d новая закрытая глава</item><item quantity="few">%1$d новые закрытые главы</item><item quantity="many">%1$d новых закрытых глав</item><item quantity="other">%1$d новой закрытой главы</item></plurals>
@@ -295,7 +278,7 @@
     <!-- Crash report -->
     <string name="crash_title">Сбой приложения</string>
     <string name="crash_empty">Отчёт о сбое недоступен.</string>
-    <string name="crash_description">При прошлом запуске приложение неожиданно закрылось. Отправка отчёта поможет исправить ошибку — подробности сбоя ниже уже заполнены. Их также можно скопировать, чтобы поделиться в другом месте.</string>
+    <string name="crash_description">Grimoire неожиданно закрылся. Отправьте отчёт, чтобы помочь исправить ошибку.</string>
     <string name="crash_no_browser">Нет браузера, чтобы открыть GitHub.</string>
     <string name="crash_report_github">Сообщить на GitHub</string>
     <string name="crash_details_copied">Подробности сбоя скопированы.</string>

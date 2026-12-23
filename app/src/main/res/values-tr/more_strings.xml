@@ -9,9 +9,7 @@
     <string name="action_show_more">Daha fazla göster</string>
     <string name="action_collapse">Daralt</string>
     <string name="action_clear_log">Günlüğü temizle</string>
-    <string name="action_set">Ayarla</string>
-    <string name="action_choose">Seç</string>
-    <string name="action_restore">Geri yükle</string>
+    <string name="action_set">Saati ayarla</string>
     <string name="action_disconnect">Bağlantıyı kes</string>
     <string name="action_dismiss">Kapat</string>
     <string name="action_try_again">Tekrar dene</string>
@@ -33,8 +31,6 @@
     <!-- More -->
     <string name="more_title">Daha fazla</string>
     <string name="more_incognito">Gizli mod</string>
-    <string name="more_incognito_enabled">Bu oturumda geçmiş kaydedilmiyor</string>
-    <string name="more_incognito_disabled">Okuma ve göz atma geçmişini duraklat</string>
     <string name="incognito_banner">Geçmiş duraklatıldı</string>
     <string name="more_updates">Güncellemeler</string>
     <plurals name="more_subscribed_updates_summary">
@@ -45,57 +41,47 @@
         <item quantity="one">Kitaplığınızda %1$d yeni bölüm</item>
         <item quantity="other">Kitaplığınızda %1$d yeni bölüm</item>
     </plurals>
-    <string name="more_no_new_chapters">Yeni bölüm yok</string>
     <string name="more_history">Geçmiş</string>
-    <string name="more_history_summary">Son okunan bölümler ve göz atılan romanlar</string>
     <string name="more_downloads">İndirmeler</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="one">%1$d devam ediyor</item>
         <item quantity="other">%1$d devam ediyor</item>
     </plurals>
-    <string name="more_downloads_summary">İndirilen bölümler ve indirme sırası</string>
     <string name="more_tasks">Görevler</string>
-    <string name="more_tasks_summary">Süren indirmeler ve eşitlemeler ile geçmişleri</string>
-    <string name="more_update_warnings">Güncelleme uyarıları</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d roman ilgi bekliyor</item>
         <item quantity="other">%1$d roman ilgi bekliyor</item>
     </plurals>
-    <string name="more_no_refresh_problems">Yenileme sorunu yok</string>
     <string name="more_statistics">İstatistikler</string>
-    <string name="more_statistics_summary">Okuma etkinliğiniz</string>
-    <string name="more_settings_summary">Görünüm, kitaplık, okuyucu, yedekler</string>
     <string name="more_tours">Turlar</string>
-    <string name="more_tours_summary">Uygulama içi rehberli turları yeniden oynat</string>
     <string name="more_about">Hakkında</string>
-    <string name="more_about_summary">Sürüm, güncelleme kanalı, lisanslar</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">Başla</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">Hoş geldiniz turu</string>
-    <string name="tour_welcome_description">Temel bilgiler: kitaplık, göz atma, kaynaklar ve ayarlar.</string>
+    <string name="tour_welcome_description">Kitaplık, göz atma, uzantılar ve ayarlar.</string>
     <string name="tour_step_welcome_title">Grimoire’a hoş geldiniz</string>
-    <string name="tour_step_welcome_body">Temel özelliklerin kısa bir turu — yaklaşık 20 saniye sürer.</string>
+    <string name="tour_step_welcome_body">Bu tur yaklaşık 20 saniye sürer.</string>
     <string name="tour_step_library_title">Kitaplığınız</string>
     <string name="tour_step_library_body">Eklediğiniz romanlar burada, kategorilere ayrılmış olarak durur.</string>
     <string name="tour_step_browse_title">Göz at</string>
     <string name="tour_step_browse_body">Kaynaklarınızdaki romanları bulmak için Göz at’a dokunun.</string>
-    <string name="tour_step_extensions_title">Kaynaklar ve uzantılar</string>
-    <string name="tour_step_extensions_body">Kaynaklar buradan yüklenir. Neler olduğunu görmek için açın.</string>
+    <string name="tour_step_extensions_title">Uzantılar</string>
+    <string name="tour_step_extensions_body">Roman kaynakları eklemek için uzantıları buradan yükleyin.</string>
     <string name="tour_open_extensions">Uzantıları aç</string>
     <string name="tour_step_repositories_title">Depolar</string>
-    <string name="tour_step_repositories_body">Kaynaklar depolardan gelir. Resmî depo zaten ekli — depoları yönetmek veya kendi deponuzu eklemek için buraya dokunun.</string>
-    <string name="tour_step_more_title">Diğer her şey</string>
+    <string name="tour_step_repositories_body">Uzantılar depolardan gelir. Resmî depo zaten ekli. Kendi deponuzu eklemek için buraya dokunun.</string>
+    <string name="tour_step_more_title">Daha fazla</string>
     <string name="tour_step_more_body">İndirmeler, istatistikler, yedekler ve ayarlar Daha fazla altında.</string>
-    <string name="tour_step_done_title">Her şey hazır</string>
-    <string name="tour_step_done_body">Herhangi bir turu Daha fazla → Turlar bölümünden yeniden oynatabilirsiniz.</string>
+    <string name="tour_step_done_title">Tur tamamlandı</string>
+    <string name="tour_step_done_body">Tüm turları Daha fazla sekmesinden yeniden izleyebilirsiniz.</string>
     <string name="tour_library_title">Kitaplık turu</string>
     <string name="tour_library_description">Arama, filtreleme, kategoriler ve toplu işlemler.</string>
     <string name="tour_step_library_find_title">Bul ve filtrele</string>
     <string name="tour_step_library_find_body">Kitaplığınızda arayın ya da durum, kaynak, puan ve daha fazlasına göre sıralayıp filtreleyin.</string>
     <string name="tour_step_library_refresh_title">Yeni bölümleri denetle</string>
-    <string name="tour_step_library_refresh_body">Tüm kitaplığı ya da yalnızca baktığınız kategoriyi yenileyin.</string>
+    <string name="tour_step_library_refresh_body">Tüm kitaplığı veya yalnızca baktığınız kategoriyi güncelleyin.</string>
     <string name="tour_step_library_menu_title">Kategoriler ve içe aktarma</string>
     <string name="tour_step_library_menu_body">Kategorileri burada oluşturun, sonra aralarında kaydırarak geçin. EPUB/TXT dosyalarını da içe aktarabilirsiniz.</string>
     <string name="tour_step_library_select_title">Birden çok seç</string>
@@ -111,7 +97,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">NovelUpdates sıralamaları, son çıkanlar ve arama ile yeni romanlar keşfedin. Bu bölümü Göz at ayarlarından gizleyebilirsiniz.</string>
     <string name="tour_step_browse_extensions_title">Uzantıları yönet</string>
-    <string name="tour_step_browse_extensions_body">Kaynakları yükleyin, güncelleyin ve kaldırın. Güncellemeler hazır olduğunda burada bir rozet görünür.</string>
+    <string name="tour_step_browse_extensions_body">Uzantıları yükleyin, güncelleyin ve kaldırın. Güncelleme olduğunda burada bir rozet görünür.</string>
     <string name="tour_novel_title">Roman sayfası turu</string>
     <string name="tour_novel_description">Kitaplığınız, yeni bölüm uyarıları, indirmeler ve bölüm araçları.</string>
     <string name="tour_novel_hint">Bir sonraki roman açışınızda başlar</string>
@@ -130,7 +116,7 @@
     <string name="tour_reader_hint">Bir sonraki bölüm açışınızda başlar</string>
     <string name="tour_step_reader_tap_title">Kontrolleri göster</string>
     <string name="tour_step_reader_tap_body">Okuyucu kontrollerini göstermek veya gizlemek için sayfaya dokunun. Şimdi deneyin.</string>
-    <string name="tour_step_reader_settings_title">Size özel yapın</string>
+    <string name="tour_step_reader_settings_title">Okuyucu ayarları</string>
     <string name="tour_step_reader_settings_body">Yazı tipini, metin boyutunu, aralıkları, renkleri ve daha fazlasını değiştirin.</string>
     <string name="tour_step_reader_read_aloud_title">Sesli oku</string>
     <string name="tour_step_reader_read_aloud_body">Bölümü okumak yerine dinleyin.</string>
@@ -139,14 +125,13 @@
     <string name="tour_step_reader_mark_read_title">Okundu olarak işaretle</string>
     <string name="tour_step_reader_mark_read_body">Bu bölümü okundu veya okunmadı olarak işaretleyin.</string>
     <string name="tour_step_reader_webview_title">Web sitesini aç</string>
-    <string name="tour_step_reader_webview_body">Bölümü kaynağın web sitesinde açın, giriş, captcha veya yüklenmeyen bir bölüm için kullanışlıdır.</string>
+    <string name="tour_step_reader_webview_body">Bölüm yüklenmediyse veya oturum açmanız gerekiyorsa kaynağın web sitesinde açın.</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">Tanılama</string>
-    <string name="privacy_diagnostics_note">Tanılama verileri anonimdir; kişisel veri, roman başlığı veya bağlantı içermez. Siz açmadıkça hepsi kapalıdır.</string>
+    <string name="privacy_diagnostics_note">Tanılama verileri anonimdir; kişisel veri, roman başlığı veya bağlantı içermez.</string>
     <string name="privacy_crash_reports">Çökme raporları gönder</string>
-    <string name="privacy_crash_reports_summary">Uygulama çöktüğünde anonim yığın izleri</string>
-    <string name="privacy_usage_analytics">Anonim kullanım analizi gönder</string>
+    <string name="privacy_crash_reports_summary">Uygulama çöktüğünde neyin ters gittiğine dair ayrıntılar</string>
+    <string name="privacy_usage_analytics">Kullanım istatistiklerini gönder</string>
     <string name="privacy_usage_analytics_summary">Neyin geliştirileceğine yön vermek için hangi özelliklerin kullanıldığı</string>
 
     <!-- Chapter download notifications -->
@@ -164,7 +149,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">Güncelleme indiriliyor</string>
     <string name="app_update_notification_downloading_version">%1$s güncellemesi indiriliyor</string>
-    <string name="app_update_notification_progress">%%%1$d  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%%%1$d, %2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">Başlatılıyor…</string>
     <string name="app_update_notification_ready">Güncelleme yüklenmeye hazır</string>
@@ -178,10 +163,11 @@
     <string name="downloads_title">İndirmeler</string>
     <string name="downloads_settings">İndirme ayarları</string>
     <string name="downloads_no_filter_matches">Seçili filtrelerle eşleşen indirme yok.</string>
+    <string name="downloads_clear_filters">Filtreleri temizle</string>
     <string name="downloads_parallel">Paralel indirmeler</string>
     <string name="downloads_parallel_summary">Aynı anda indirilecek bölüm sayısı</string>
     <string name="downloads_move_to_top">En üste taşı</string>
-    <string name="downloads_cancel_failed">Başarısızları iptal et</string>
+    <string name="downloads_cancel_failed">Başarısız indirmeleri temizle</string>
     <string name="downloads_redownload">Yeniden indir</string>
     <string name="downloads_delete_download">İndirmeyi sil</string>
     <string name="downloads_delete_options">İndirme seçenekleri</string>
@@ -197,45 +183,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">İstatistikler</string>
-    <string name="statistics_reading">Okuma</string>
     <string name="statistics_chapters_read">Okunan bölümler</string>
     <string name="statistics_words_read">Okunan kelimeler</string>
     <string name="statistics_novels_completed">Bitirilen romanlar</string>
     <string name="statistics_novels_started">Başlanan romanlar</string>
-    <string name="statistics_average_words">Ort. kelime / bölüm</string>
     <string name="statistics_last_read">Son okuma</string>
     <string name="statistics_library">Kitaplık</string>
-    <string name="statistics_library_novels">Kitaplıktaki romanlar</string>
-    <string name="statistics_library_chapters">Kitaplıktaki bölümler</string>
-    <string name="statistics_library_unread">Kitaplıkta okunmamış</string>
-    <string name="statistics_downloaded">İndirilen</string>
+    <string name="statistics_library_novels">Romanlar</string>
+    <string name="statistics_library_chapters">Bölümler</string>
+    <string name="statistics_library_unread">Okunmamış</string>
+    <string name="statistics_downloaded">İndirilen bölümler</string>
     <string name="statistics_empty_hint">İstatistikleri izlemeye başlamak için birkaç bölüm okuyun.</string>
-    <string name="statistics_counting_hint">İstatistikler her bölümü bir kez sayar — okunmadı işaretlemek sayıdan düşmez.</string>
 
     <!-- Tasks -->
     <string name="tasks_title">Görevler</string>
-    <string name="tasks_empty">Henüz görev yok.\nİndirmeler ve kitaplık eşitlemeleri çalışırken burada görünür,\nsonuçları da aşağıda saklanır.</string>
+    <string name="tasks_empty">Henüz görev yok.\nİndirmeler ve kitaplık güncellemeleri burada görünür.</string>
     <string name="tasks_running">Çalışıyor</string>
     <string name="tasks_history">Geçmiş</string>
     <string name="tasks_clear_title">Görev günlüğü temizlensin mi?</string>
-    <string name="tasks_clear_message">Tamamlanan kitaplık eşitlemelerinin ve indirmelerin geçmişini kaldırır. Çalışan görevler etkilenmez.</string>
+    <string name="tasks_clear_message">Tamamlanan indirmeleri ve kitaplık güncellemelerini bu listeden kaldırır. Süren görevler etkilenmez.</string>
     <string name="tasks_cancel_named">İptal et: %1$s</string>
     <string name="tasks_finished_with_errors">Hatalarla tamamlandı</string>
+    <string name="tasks_error_unknown">Bir sorun oluştu. Daha sonra tekrar deneyin.</string>
+    <string name="tasks_error_timed_out">Bağlantı zaman aşımına uğradı</string>
+    <string name="tasks_error_offline">İnternet bağlantısı yok</string>
     <string name="tasks_updating_library">Kitaplık güncelleniyor</string>
     <string name="tasks_starting">Başlatılıyor…</string>
     <plurals name="tasks_novels_progress"><item quantity="one">%1$d / %2$d roman</item><item quantity="other">%1$d / %2$d roman</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">Bölümler indiriliyor</string>
     <plurals name="tasks_chapters_remaining"><item quantity="one">%1$d bölüm kaldı</item><item quantity="other">%1$d bölüm kaldı</item></plurals>
     <string name="tasks_downloads">İndirmeler</string>
-    <string name="tasks_library_sync">Kitaplık eşitlemesi</string>
+    <string name="tasks_library_sync">Kitaplık güncellemeleri</string>
     <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d bölüm indirildi</item><item quantity="other">%1$d bölüm indirildi</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="one">%1$d başarısız</item><item quantity="other">%1$d başarısız</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="one">%1$d roman denetlendi</item><item quantity="other">%1$d roman denetlendi</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="one">%1$d yeni bölüm</item><item quantity="other">%1$d yeni bölüm</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="one">%1$d uyarı</item><item quantity="other">%1$d uyarı</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d hata</item><item quantity="other">%1$d hata</item></plurals>
-    <string name="tasks_sync_failed">Kitaplık eşitlemesi başarısız · %1$s</string>
     <string name="library_update_downloading_new">Yeni bölümler indiriliyor</string>
     <string name="library_update_unexpected_error">Bir sorun oluştu</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d yeni kilitli bölüm</item><item quantity="other">%1$d yeni kilitli bölüm</item></plurals>
@@ -285,7 +268,7 @@
     <!-- Crash report -->
     <string name="crash_title">Uygulama çöktü</string>
     <string name="crash_empty">Çökme raporu yok.</string>
-    <string name="crash_description">Uygulama son çalıştığında beklenmedik şekilde kapandı. Rapor göndermek sorunun düzeltilmesine yardımcı olur — aşağıdaki çökme ayrıntıları sizin için dolduruldu. Başka bir yerde paylaşmak için bunları kopyalayabilirsiniz.</string>
+    <string name="crash_description">Grimoire beklenmedik şekilde kapandı. Düzeltmeye yardımcı olmak için rapor gönderin.</string>
     <string name="crash_no_browser">GitHub’ı açacak bir tarayıcı yok.</string>
     <string name="crash_report_github">GitHub’da bildir</string>
     <string name="crash_details_copied">Çökme ayrıntıları kopyalandı.</string>

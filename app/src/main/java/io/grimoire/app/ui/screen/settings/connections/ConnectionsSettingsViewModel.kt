@@ -11,36 +11,23 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/**
- * One row's worth of state on the Connections subpage. [statusLabel] is the
- * human-readable summary shown in the row's subtitle, and [isConnected] lets
- * the UI accent the row when an account is linked.
- */
-data class ConnectionStatus(
-    val status: ConnectionStatusType,
-    val login: String? = null,
-    val isConnected: Boolean,
-)
-
-enum class ConnectionStatusType { DISCONNECTED, SIGNING_IN, CONNECTED, ERROR }
-
+/** The GitHub row of the settings menu. */
 @HiltViewModel
 class ConnectionsSettingsViewModel @Inject constructor(
     githubAuthRepository: GitHubAuthRepository,
 ) : ViewModel() {
 
-    val github: StateFlow<ConnectionStatus> = githubAuthRepository.state
-        .map(::toStatus)
+    /** False in a build that can't sign in to GitHub, which then hides the row. */
+    val githubAvailable: Boolean = githubAuthRepository.isClientConfigured()
+
+    /** The connected GitHub user, or null when nobody is connected. */
+    val githubLogin: StateFlow<String?> = githubAuthRepository.state
+        .map(::loginOf)
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            toStatus(githubAuthRepository.state.value),
+            loginOf(githubAuthRepository.state.value),
         )
 
-    private fun toStatus(state: GitHubAuthState): ConnectionStatus = when (state) {
-        GitHubAuthState.Disconnected -> ConnectionStatus(ConnectionStatusType.DISCONNECTED, isConnected = false)
-        is GitHubAuthState.AwaitingUser -> ConnectionStatus(ConnectionStatusType.SIGNING_IN, isConnected = false)
-        is GitHubAuthState.Connected -> ConnectionStatus(ConnectionStatusType.CONNECTED, state.login, true)
-        is GitHubAuthState.Failed -> ConnectionStatus(ConnectionStatusType.ERROR, isConnected = false)
-    }
+    private fun loginOf(state: GitHubAuthState): String? = (state as? GitHubAuthState.Connected)?.login
 }

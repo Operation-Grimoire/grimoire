@@ -13,39 +13,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">การตั้งค่า</string>
+    <string name="settings_group_reading">การอ่าน</string>
+    <string name="settings_group_data">ข้อมูลและความเป็นส่วนตัว</string>
+    <string name="settings_group_novels">นิยาย</string>
+    <string name="settings_group_general">ทั่วไป</string>
     <string name="settings_appearance_title">รูปลักษณ์</string>
-    <string name="settings_appearance_subtitle">ธีม, สีไดนามิก</string>
     <string name="settings_behavior_title">การทำงาน</string>
-    <string name="settings_behavior_subtitle">การสั่นตอบสนอง</string>
     <string name="settings_library_title">คลัง</string>
-    <string name="settings_library_subtitle">โหมดแสดงผล, จำนวนคอลัมน์</string>
     <string name="settings_browse_title">เรียกดู</string>
-    <string name="settings_browse_subtitle">โหมดแสดงผล, จำนวนคอลัมน์</string>
     <string name="settings_languages_title">ภาษา</string>
-    <string name="settings_languages_subtitle">ภาษาแอป, ภาษาของแหล่งที่มา</string>
     <string name="settings_reader_title">ตัวอ่าน</string>
-    <string name="settings_reader_subtitle">ขนาดตัวอักษร, ทิศทางการอ่าน</string>
     <string name="settings_tts_title">อ่านออกเสียง</string>
-    <string name="settings_tts_subtitle">เอนจิน, เสียง, ความเร็วในการพูด</string>
     <string name="settings_library_updates_title">การอัปเดตคลัง</string>
-    <string name="settings_library_updates_subtitle">รีเฟรชคลังของคุณตามกำหนดเวลา</string>
     <string name="settings_backup_title">สำรองและกู้คืน</string>
-    <string name="settings_backup_subtitle">ส่งออก, นำเข้า, สำรองตามกำหนดเวลา</string>
-    <string name="settings_data_title">จัดการข้อมูล</string>
-    <string name="settings_data_subtitle">พื้นที่จัดเก็บ, ล้างแคชและข้อมูลการเรียกดู</string>
+    <string name="settings_data_title">พื้นที่จัดเก็บ</string>
     <string name="settings_privacy_title">ความเป็นส่วนตัว</string>
-    <string name="settings_privacy_subtitle">รายงานข้อขัดข้องและสถิติการใช้งานแบบไม่ระบุตัวตน</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">แสดงแผงข้อมูล NovelUpdates</string>
     <string name="settings_connections_title">การเชื่อมต่อ</string>
-    <string name="settings_connections_subtitle">บัญชีและบริการภายนอก</string>
 
     <!-- Languages screen -->
     <string name="languages_title">ภาษา</string>
     <string name="languages_app_language_title">ภาษาแอป</string>
-    <string name="languages_app_language_subtitle">เลือกภาษาที่ใช้ในหน้าจอแอป</string>
-    <string name="languages_source_language_title">ภาษาของแหล่งที่มา</string>
-    <string name="languages_source_language_subtitle">เลือกภาษาที่แหล่งที่มาแบบหลายภาษาจะแสดงเป็นค่าเริ่มต้น</string>
     <string name="language_picker_title">ภาษาแอป</string>
     <string name="language_option_system">ค่าเริ่มต้นของระบบ</string>
     <string name="onboarding_welcome_title">ยินดีต้อนรับสู่ Grimoire</string>
@@ -63,10 +51,10 @@
     <string name="onboarding_enter_library">เข้าสู่คลังหนังสือ</string>
     <string name="onboarding_languages_search_hint">ค้นหาภาษา…</string>
     <string name="onboarding_languages_all">ทุกภาษา</string>
-    <string name="onboarding_appearance_title">ปรับแต่งสไตล์ของคุณ</string>
+    <string name="onboarding_appearance_title">รูปลักษณ์</string>
     <string name="onboarding_appearance_subtitle">เลือกโหมดสว่างหรือมืดและชุดสีที่ชอบ เปลี่ยนได้ทุกเมื่อในการตั้งค่า</string>
     <string name="onboarding_appearance_preview_title">พงศาวดารแห่งหอจดหมายเหตุดวงดาว</string>
-    <string name="onboarding_appearance_preview_meta">ตอนที่ 42 จาก 64 · กำลังอ่าน</string>
+    <string name="onboarding_appearance_preview_meta">ตอนที่ 42 จาก 64, กำลังอ่าน</string>
     <string name="onboarding_appearance_preview_badge">อ่านต่อ</string>
     <string name="onboarding_notifications_title">ไม่พลาดทุกการอัปเดต</string>
     <string name="onboarding_notifications_subtitle">เปิดการแจ้งเตือนเพื่อให้ Grimoire แจ้งเมื่อมีตอนใหม่หรือดาวน์โหลดเสร็จสิ้น</string>
@@ -77,21 +65,21 @@
     <string name="onboarding_notifications_benefit_backups_title">การสำรองข้อมูลอัตโนมัติ</string>
     <string name="onboarding_notifications_benefit_backups_body">รับการแจ้งเตือนหากการสำรองข้อมูลตามกำหนดมีปัญหา</string>
     <string name="onboarding_notifications_enabled_title">เปิดการแจ้งเตือนแล้ว</string>
-    <string name="onboarding_notifications_enabled_body">พร้อมรับการแจ้งเตือนตอนใหม่และการดาวน์โหลดแล้ว</string>
+    <string name="onboarding_notifications_enabled_body">คุณจะได้รับแจ้งเมื่อมีบทใหม่และดาวน์โหลดเสร็จ</string>
     <string name="onboarding_notifications_allow">อนุญาตการแจ้งเตือน</string>
     <string name="onboarding_notifications_denied_hint">การแจ้งเตือนถูกปิดไว้สำหรับ Grimoire คุณสามารถเปิดได้ทุกเมื่อในการตั้งค่าระบบ</string>
     <string name="onboarding_notifications_open_settings">เปิดการตั้งค่าแอป</string>
     <string name="onboarding_privacy_title">ความเป็นส่วนตัวและการวินิจฉัย</string>
     <string name="onboarding_privacy_subtitle">ช่วยปรับปรุง Grimoire ด้วยข้อมูลวินิจฉัยแบบไม่ระบุตัวตน ไม่มีการเก็บข้อมูลส่วนตัว</string>
     <string name="onboarding_privacy_footer">ข้อมูลการวินิจฉัยไม่รวมชื่อนิยาย ลิงก์ หรือประวัติการอ่าน หากเปิดการซิงค์บัญชี ระบบจะส่งข้อมูลคลังและความคืบหน้าในการอ่านไปยังบริการซิงค์</string>
-    <string name="onboarding_ready_title">พร้อมใช้งานแล้ว!</string>
-    <string name="onboarding_ready_subtitle">เข้าสู่คลังหนังสือของคุณทันที หรือเลือกวิธีเพิ่มหนังสือเล่มแรกอย่างรวดเร็ว</string>
+    <string name="onboarding_ready_title">ตั้งค่าเสร็จแล้ว</string>
+    <string name="onboarding_ready_subtitle">เปิดคลังของคุณ หรือเพิ่มหนังสือเล่มแรก</string>
     <string name="onboarding_quickstart_section">เริ่มต้นอย่างรวดเร็ว</string>
     <string name="onboarding_quickstart_extensions_title">เรียกดูส่วนเสริม</string>
-    <string name="onboarding_quickstart_extensions_subtitle">ติดตั้งแหล่งอ่านเพื่อค้นหาและติดตามนิยายเว็บ</string>
+    <string name="onboarding_quickstart_extensions_subtitle">ติดตั้งส่วนขยายเพื่อค้นหาและติดตามนิยายบนเว็บ</string>
     <string name="onboarding_quickstart_import_subtitle">เปิดไฟล์ EPUB หรือ TXT ในเครื่องโดยตรง</string>
     <string name="onboarding_tour_card_title">ต้องการทัวร์แนะนำแบบโต้ตอบสั้น ๆ หรือไม่?</string>
-    <string name="onboarding_tour_card_subtitle">แนะนำคลัง เรียกดู ส่วนเสริม และเพิ่มเติมภายใน 20 วินาที ดูซ้ำได้ทุกเมื่อที่ เพิ่มเติม › ทัวร์แนะนำ</string>
+    <string name="onboarding_tour_card_subtitle">ใช้เวลาประมาณ 20 วินาที ดูอีกครั้งภายหลังได้จากเพิ่มเติม</string>
     <string name="onboarding_tour_start">เริ่มทัวร์แนะนำ</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">เลือก %1$d ภาษา</item>
@@ -272,8 +260,6 @@
     <string name="action_open_in_browser">เปิดในเบราว์เซอร์</string>
     <string name="action_copy_url">คัดลอกลิงก์</string>
     <string name="action_stop_loading">หยุดโหลด</string>
-    <string name="action_decrease">ลด</string>
-    <string name="action_increase">เพิ่ม</string>
     <string name="action_clear_search">ล้างการค้นหา</string>
     <string name="action_download">ดาวน์โหลด</string>
     <string name="action_open_extensions">เปิดส่วนขยาย</string>
@@ -524,26 +510,16 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">ภาษาของ %1$s</string>
     <string name="source_settings_empty">แหล่งที่มานี้ไม่มีการตั้งค่า</string>
-    <string name="source_settings_content">เนื้อหา</string>
-    <string name="source_settings_content_languages">ภาษาของเนื้อหา</string>
-    <string name="source_settings_using_global">ใช้ค่าส่วนกลาง</string>
-    <string name="source_settings_override">กำหนดเอง</string>
-    <string name="source_settings_no_filter">ไม่กรอง</string>
     <plurals name="source_settings_language_count">
         <item quantity="other">%1$d ภาษา</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">มิเรอร์</string>
     <string name="source_settings_account">บัญชี</string>
-    <string name="source_settings_sign_in_status">สถานะการลงชื่อเข้าใช้</string>
     <string name="source_settings_signed_in">ลงชื่อเข้าใช้แล้ว</string>
     <string name="source_settings_not_signed_in">ยังไม่ได้ลงชื่อเข้าใช้</string>
     <string name="source_settings_checking">กำลังตรวจสอบ…</string>
-    <string name="source_settings_log_in_again">ลงชื่อเข้าใช้อีกครั้ง</string>
-    <string name="source_settings_log_out">ออกจากระบบ</string>
     <string name="source_settings_configuration">การกำหนดค่า</string>
     <string name="source_settings_test_configuration">ทดสอบการกำหนดค่า</string>
-    <string name="source_settings_saved">บันทึกแล้ว</string>
     <string name="source_login_title">ลงชื่อเข้าใช้ %1$s</string>
     <string name="source_login_unsupported">แหล่งที่มานี้ไม่รองรับการลงชื่อเข้าใช้</string>
     <string name="webview_url_copied">คัดลอกลิงก์แล้ว</string>
@@ -608,7 +584,7 @@
     <string name="error_imported_book_not_found">ไม่พบหนังสือที่นำเข้า</string>
     <string name="error_save_to_library_first">บันทึกนิยายเรื่องนี้ลงคลังก่อน</string>
     <string name="source_validate_nothing">แหล่งที่มานี้ไม่มีอะไรให้ตรวจสอบ</string>
-    <string name="source_validate_failed">การตรวจสอบล้มเหลว</string>
+    <string name="source_validate_failed">การตั้งค่านี้ใช้ไม่ได้ ตรวจสอบแล้วลองอีกครั้ง</string>
     <plurals name="novel_export_success"><item quantity="other">ส่งออกแล้ว %1$d ตอน</item></plurals>
     <string name="reader_position_save_error">ไม่ได้บันทึกตำแหน่งการอ่าน</string>
     <string name="reader_position_empty">ตอนนี้ไม่มีเนื้อหาที่มองเห็นได้</string>

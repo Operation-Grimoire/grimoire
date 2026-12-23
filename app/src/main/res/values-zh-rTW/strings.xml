@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">設定</string>
+    <string name="settings_group_reading">閱讀</string>
+    <string name="settings_group_data">資料與隱私權</string>
+    <string name="settings_group_novels">小說</string>
+    <string name="settings_group_general">一般</string>
     <string name="settings_appearance_title">外觀</string>
-    <string name="settings_appearance_subtitle">主題、動態色彩</string>
     <string name="settings_behavior_title">操作</string>
-    <string name="settings_behavior_subtitle">觸覺回饋</string>
     <string name="settings_library_title">書櫃</string>
-    <string name="settings_library_subtitle">顯示模式、格狀欄數</string>
     <string name="settings_browse_title">瀏覽</string>
-    <string name="settings_browse_subtitle">顯示模式、格狀欄數</string>
     <string name="settings_languages_title">語言</string>
-    <string name="settings_languages_subtitle">應用程式語言、來源語言</string>
     <string name="settings_reader_title">閱讀器</string>
-    <string name="settings_reader_subtitle">字型大小、閱讀方向</string>
     <string name="settings_tts_title">朗讀</string>
-    <string name="settings_tts_subtitle">引擎、語音、語速</string>
     <string name="settings_library_updates_title">書櫃更新</string>
-    <string name="settings_library_updates_subtitle">定期重新整理你的書櫃</string>
     <string name="settings_backup_title">備份與還原</string>
-    <string name="settings_backup_subtitle">匯出、匯入、排程備份</string>
-    <string name="settings_data_title">資料管理</string>
-    <string name="settings_data_subtitle">儲存空間用量、清除快取與瀏覽資料</string>
+    <string name="settings_data_title">儲存空間</string>
     <string name="settings_privacy_title">隱私權</string>
-    <string name="settings_privacy_subtitle">當機報告與匿名使用情形分析</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">顯示 NovelUpdates 資訊面板</string>
     <string name="settings_connections_title">連結服務</string>
-    <string name="settings_connections_subtitle">外部帳號與服務</string>
 
     <!-- Languages screen -->
     <string name="languages_title">語言</string>
     <string name="languages_app_language_title">應用程式語言</string>
-    <string name="languages_app_language_subtitle">選擇應用程式介面的語言</string>
-    <string name="languages_source_language_title">來源語言</string>
-    <string name="languages_source_language_subtitle">選擇多語言來源預設顯示哪些語言</string>
     <string name="language_picker_title">應用程式語言</string>
     <string name="language_option_system">系統預設</string>
     <string name="onboarding_welcome_title">歡迎使用 Grimoire</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">進入書櫃</string>
     <string name="onboarding_languages_search_hint">搜尋語言…</string>
     <string name="onboarding_languages_all">所有語言</string>
-    <string name="onboarding_appearance_title">自訂外觀</string>
+    <string name="onboarding_appearance_title">外觀</string>
     <string name="onboarding_appearance_subtitle">選擇淺色或深色模式與喜歡的配色主題，之後隨時都能在「設定」中變更。</string>
     <string name="onboarding_appearance_preview_title">星界檔案館編年史</string>
-    <string name="onboarding_appearance_preview_meta">第 42 / 64 章 · 閱讀中</string>
+    <string name="onboarding_appearance_preview_meta">第 42 / 64 章，閱讀中</string>
     <string name="onboarding_appearance_preview_badge">繼續</string>
     <string name="onboarding_notifications_title">掌握最新動態</string>
     <string name="onboarding_notifications_subtitle">開啟通知後，當關注的小說有新章節或下載完成時，Grimoire 會提醒你。</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">排程備份</string>
     <string name="onboarding_notifications_benefit_backups_body">自動備份發生問題時通知你。</string>
     <string name="onboarding_notifications_enabled_title">已開啟通知</string>
-    <string name="onboarding_notifications_enabled_body">你已準備好接收章節與下載更新通知。</string>
+    <string name="onboarding_notifications_enabled_body">有新章節或下載完成時會通知你。</string>
     <string name="onboarding_notifications_allow">允許通知</string>
     <string name="onboarding_notifications_denied_hint">Grimoire 的通知已被封鎖，你可以隨時在系統設定中重新開啟。</string>
     <string name="onboarding_notifications_open_settings">開啟應用程式設定</string>
     <string name="onboarding_privacy_title">隱私權與診斷</string>
     <string name="onboarding_privacy_subtitle">透過匿名診斷資料協助改善 Grimoire，絕不收集任何個人資料。</string>
     <string name="onboarding_privacy_footer">診斷資料不包含小說標題、連結或閱讀記錄。啟用帳號同步後，書櫃資料和閱讀進度會傳送至同步服務。</string>
-    <string name="onboarding_ready_title">準備就緒！</string>
-    <string name="onboarding_ready_subtitle">立即進入你的書櫃，或選擇快速方式加入第一批書籍。</string>
+    <string name="onboarding_ready_title">設定完成</string>
+    <string name="onboarding_ready_subtitle">開啟書櫃，或加入你的第一批書。</string>
     <string name="onboarding_quickstart_section">快速開始</string>
     <string name="onboarding_quickstart_extensions_title">瀏覽擴充套件</string>
-    <string name="onboarding_quickstart_extensions_subtitle">安裝閱讀來源以探索並追蹤網路小說。</string>
+    <string name="onboarding_quickstart_extensions_subtitle">安裝擴充功能來尋找和追蹤網路小說。</string>
     <string name="onboarding_quickstart_import_subtitle">直接從裝置開啟本機 EPUB 或 TXT 檔案。</string>
     <string name="onboarding_tour_card_title">要進行快速互動導覽嗎？</string>
-    <string name="onboarding_tour_card_subtitle">花 20 秒認識書櫃、瀏覽、擴充套件與更多功能。之後也能在「更多 › 導覽」隨時重播。</string>
+    <string name="onboarding_tour_card_subtitle">約需 20 秒。之後可在「更多」中重看。</string>
     <string name="onboarding_tour_start">開始互動導覽</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">已選取 %1$d 項</item>
@@ -273,8 +261,6 @@
     <string name="action_open_in_browser">在瀏覽器中開啟</string>
     <string name="action_copy_url">複製連結</string>
     <string name="action_stop_loading">停止載入</string>
-    <string name="action_decrease">減少</string>
-    <string name="action_increase">增加</string>
     <string name="action_clear_search">清除搜尋</string>
     <string name="action_download">下載</string>
     <string name="action_open_extensions">開啟擴充功能</string>
@@ -525,26 +511,16 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">%1$s 語言</string>
     <string name="source_settings_empty">此來源沒有可調整的設定。</string>
-    <string name="source_settings_content">內容</string>
-    <string name="source_settings_content_languages">內容語言</string>
-    <string name="source_settings_using_global">使用全域設定</string>
-    <string name="source_settings_override">覆寫</string>
-    <string name="source_settings_no_filter">不篩選</string>
     <plurals name="source_settings_language_count">
         <item quantity="other">%1$d 種語言</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">鏡像站</string>
     <string name="source_settings_account">帳號</string>
-    <string name="source_settings_sign_in_status">登入狀態</string>
     <string name="source_settings_signed_in">已登入</string>
     <string name="source_settings_not_signed_in">未登入</string>
     <string name="source_settings_checking">檢查中…</string>
-    <string name="source_settings_log_in_again">重新登入</string>
-    <string name="source_settings_log_out">登出</string>
     <string name="source_settings_configuration">組態</string>
     <string name="source_settings_test_configuration">測試組態</string>
-    <string name="source_settings_saved">已儲存</string>
     <string name="source_login_title">登入 %1$s</string>
     <string name="source_login_unsupported">此來源不支援登入。</string>
     <string name="webview_url_copied">已複製連結</string>
@@ -609,7 +585,7 @@
     <string name="error_imported_book_not_found">找不到匯入的書籍</string>
     <string name="error_save_to_library_first">請先將這本小說加入書櫃</string>
     <string name="source_validate_nothing">此來源沒有需要驗證的項目。</string>
-    <string name="source_validate_failed">驗證失敗。</string>
+    <string name="source_validate_failed">這些設定無法使用。請檢查後再試。</string>
     <plurals name="novel_export_success"><item quantity="other">已匯出 %1$d 章</item></plurals>
     <string name="reader_position_save_error">未能儲存閱讀位置</string>
     <string name="reader_position_empty">本章沒有可見內容</string>

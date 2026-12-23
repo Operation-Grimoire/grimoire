@@ -1,9 +1,10 @@
 package io.grimoire.app.ui.screen.settings.library
 
+import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
 import io.grimoire.ui.icon.*
 import androidx.compose.animation.AnimatedVisibility
 import io.grimoire.ui.component.PlainTooltipIconButton
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +15,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -45,6 +45,7 @@ fun LibrarySettingsScreen(
     val showLockedBadge by viewModel.libraryShowLockedBadge.collectAsState()
     val showRatingBadge by viewModel.libraryShowRatingBadge.collectAsState()
     val showEpubBadge by viewModel.libraryShowEpubBadge.collectAsState()
+    val hapticsEnabled by viewModel.hapticsEnabled.collectAsState()
 
     Scaffold(
         modifier = modifier,
@@ -110,112 +111,72 @@ fun LibrarySettingsScreen(
 
             item { SettingsSectionHeader(stringResource(R.string.settings_section_organization)) }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_show_all)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_show_all_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = showAllTab,
-                            onCheckedChange = { viewModel.setLibraryShowAllTab(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setLibraryShowAllTab(!showAllTab) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_show_all),
+                    checked = showAllTab,
+                    onCheckedChange = { viewModel.setLibraryShowAllTab(it) },
                 )
             }
-
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_hidden)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_hidden_summary)) },
-                    trailingContent = {
-                        Icon(
-                            AppIcons.KeyboardArrowRight,
-                            contentDescription = null,
-                        )
-                    },
-                    modifier = Modifier.clickable { onNavigateToHiddenCategories() },
+                SettingsNavRow(
+                    title = stringResource(R.string.library_settings_hidden),
+                    onClick = onNavigateToHiddenCategories,
                 )
             }
 
             item { SettingsSectionHeader(stringResource(R.string.library_settings_section_counts)) }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_locked_totals)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_locked_totals_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = includeLockedInTotals,
-                            onCheckedChange = { viewModel.setLibraryIncludeLockedInTotals(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setLibraryIncludeLockedInTotals(!includeLockedInTotals) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_locked_totals),
+                    checked = includeLockedInTotals,
+                    onCheckedChange = { viewModel.setLibraryIncludeLockedInTotals(it) },
                 )
             }
 
             item { SettingsSectionHeader(stringResource(R.string.library_settings_section_badges)) }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_read_badge)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_read_badge_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = showReadBadge,
-                            onCheckedChange = { viewModel.setLibraryShowReadBadge(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setLibraryShowReadBadge(!showReadBadge) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_read_badge),
+                    checked = showReadBadge,
+                    onCheckedChange = { viewModel.setLibraryShowReadBadge(it) },
                 )
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_downloaded_badge)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_downloaded_badge_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = showDownloadedBadge,
-                            onCheckedChange = { viewModel.setLibraryShowDownloadedBadge(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setLibraryShowDownloadedBadge(!showDownloadedBadge) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_downloaded_badge),
+                    checked = showDownloadedBadge,
+                    onCheckedChange = { viewModel.setLibraryShowDownloadedBadge(it) },
                 )
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_locked_badge)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_locked_badge_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = showLockedBadge,
-                            onCheckedChange = { viewModel.setLibraryShowLockedBadge(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setLibraryShowLockedBadge(!showLockedBadge) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_locked_badge),
+                    checked = showLockedBadge,
+                    onCheckedChange = { viewModel.setLibraryShowLockedBadge(it) },
                 )
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_rating_badge)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_rating_badge_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = showRatingBadge,
-                            onCheckedChange = { viewModel.setLibraryShowRatingBadge(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setLibraryShowRatingBadge(!showRatingBadge) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_rating_badge),
+                    checked = showRatingBadge,
+                    onCheckedChange = { viewModel.setLibraryShowRatingBadge(it) },
                 )
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_settings_epub_badge)) },
-                    supportingContent = { Text(stringResource(R.string.library_settings_epub_badge_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = showEpubBadge,
-                            onCheckedChange = { viewModel.setLibraryShowEpubBadge(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setLibraryShowEpubBadge(!showEpubBadge) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_epub_badge),
+                    checked = showEpubBadge,
+                    onCheckedChange = { viewModel.setLibraryShowEpubBadge(it) },
+                )
+            }
+
+            item { SettingsSectionHeader(stringResource(R.string.settings_behavior_title)) }
+            item {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.behavior_haptics),
+                    subtitle = stringResource(R.string.behavior_haptics_summary),
+                    checked = hapticsEnabled,
+                    onCheckedChange = { viewModel.setHapticsEnabled(it) },
                 )
             }
         }

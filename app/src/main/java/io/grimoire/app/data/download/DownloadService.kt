@@ -82,7 +82,7 @@ class DownloadService : Service() {
         if (downloaded == 0 && failed == 0) return
         val summary = buildString {
             append("$downloaded chapter${if (downloaded == 1) "" else "s"} downloaded")
-            if (failed > 0) append(" · $failed failed")
+            if (failed > 0) append(", $failed failed")
         }
         taskLogDao.record(
             TaskLogEntity(

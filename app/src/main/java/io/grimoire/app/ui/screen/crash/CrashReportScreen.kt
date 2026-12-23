@@ -1,5 +1,9 @@
 package io.grimoire.app.ui.screen.crash
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.ButtonDefaults
 import io.grimoire.ui.icon.*
 import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
@@ -137,7 +141,8 @@ fun CrashReportScreen(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(AppIcons.BugReport, contentDescription = null)
+                    Icon(AppIcons.BugReport, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(R.string.crash_report_github))
                 }
                 OutlinedButton(
@@ -145,8 +150,11 @@ fun CrashReportScreen(
                         clipboard.setText(AnnotatedString(report))
                         scope.launch { snackbarHostState.showSnackbar(copiedMessage) }
                     },
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Icon(AppIcons.ContentCopy, contentDescription = stringResource(R.string.crash_copy_details))
+                    Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.crash_copy_details))
                 }
             }
 
@@ -160,7 +168,7 @@ fun CrashReportScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp),
             ) {
-                Text(stringResource(R.string.action_dismiss))
+                Text(stringResource(R.string.action_close))
             }
         }
     }
