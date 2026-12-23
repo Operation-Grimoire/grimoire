@@ -658,4 +658,5 @@
     <string name="novel_migrate_failed_message">ไม่มีการเปลี่ยนแปลงใดๆ ลองอีกครั้ง</string>
     <string name="novel_read_progress">อ่านแล้ว %1$d จาก %2$d</string>
     <string name="novel_quick_open">เปิดนิยาย</string>
+    <string name="file_picker_missing">อุปกรณ์นี้ไม่มีแอปสำหรับเลือกไฟล์</string>
 </resources>

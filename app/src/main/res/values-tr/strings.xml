@@ -670,4 +670,5 @@
     <string name="novel_migrate_failed_message">Hiçbir şey değişmedi. Tekrar deneyin.</string>
     <string name="novel_read_progress">%2$d bölümden %1$d okundu</string>
     <string name="novel_quick_open">Romanı aç</string>
+    <string name="file_picker_missing">Bu cihazda dosya seçmek için bir uygulama yok.</string>
 </resources>

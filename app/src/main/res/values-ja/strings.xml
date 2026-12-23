@@ -659,4 +659,5 @@
     <string name="novel_migrate_failed_message">何も変更されていません。もう一度お試しください。</string>
     <string name="novel_read_progress">%2$d章中%1$d章を読了</string>
     <string name="novel_quick_open">小説を開く</string>
+    <string name="file_picker_missing">この端末にはファイルを選択できるアプリがありません。</string>
 </resources>

@@ -731,4 +731,5 @@
     <string name="novel_migrate_failed_message">لم يتغيّر شيء. حاول مجددًا.</string>
     <string name="novel_read_progress">قُرئ %1$d من %2$d</string>
     <string name="novel_quick_open">فتح الرواية</string>
+    <string name="file_picker_missing">لا يوجد على هذا الجهاز تطبيق لاختيار الملفات.</string>
 </resources>

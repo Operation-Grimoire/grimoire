@@ -659,4 +659,5 @@
     <string name="novel_migrate_failed_message">Chưa có gì thay đổi. Hãy thử lại.</string>
     <string name="novel_read_progress">Đã đọc %1$d trên %2$d</string>
     <string name="novel_quick_open">Mở truyện</string>
+    <string name="file_picker_missing">Thiết bị này không có ứng dụng để chọn tệp.</string>
 </resources>

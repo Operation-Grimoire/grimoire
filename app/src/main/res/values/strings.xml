@@ -671,4 +671,5 @@
     <string name="novel_migrate_failed_message">Nothing was changed. Try again.</string>
     <string name="novel_read_progress">%1$d of %2$d read</string>
     <string name="novel_quick_open">Open novel</string>
+    <string name="file_picker_missing">This device has no app for choosing files.</string>
 </resources>

@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.extension.packageNameFor
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,8 +8,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import android.net.Uri
 import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.book.BookImporter
-import io.grimoire.app.data.book.LOCAL_PKG
-import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.StagedBook
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.libraryupdate.LibraryUpdateScheduler
@@ -378,10 +377,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun pkgForNovel(novel: NovelEntity): String =
-        if (novel.sourceId == LOCAL_SOURCE_ID) LOCAL_PKG
-        else extensionManager.extensions.value
-            .firstOrNull { it.id == novel.sourceId }
-            ?.info?.packageName ?: ""
+        extensionManager.extensions.value.packageNameFor(novel.sourceId)
 
     fun moveNovels(ids: Set<Long>, categoryId: Long?) = viewModelScope.launch {
         ids.forEach { novelDao.updateCategory(it, categoryId) }

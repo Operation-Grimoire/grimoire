@@ -315,7 +315,12 @@ fun AppNavigation(
             // More has the switch that turns incognito off.
             IncognitoBanner(
                 onClick = {
-                    navController.navigate(TopLevelDestination.More.route) { launchSingleTop = true }
+                    // Same options as a tab tap; otherwise More is saved as part of the tab being left.
+                    navController.navigate(TopLevelDestination.More.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 },
             )
         }

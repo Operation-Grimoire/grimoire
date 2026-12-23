@@ -1,8 +1,7 @@
 package io.grimoire.app.ui.screen.downloads
 
 import io.grimoire.app.extension.ExtensionManager
-import io.grimoire.app.data.book.LOCAL_SOURCE_ID
-import io.grimoire.app.data.book.LOCAL_PKG
+import io.grimoire.app.extension.packageNameFor
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -94,15 +93,9 @@ class DownloadsViewModel @Inject constructor(
         statusFilters.value = emptySet()
     }
 
-    /** Reader route for a chapter, or null when its extension is not installed. */
-    internal fun readerRoute(novel: NovelEntity, chapter: ChapterEntity): String? {
-        val pkg = if (novel.sourceId == LOCAL_SOURCE_ID) {
-            LOCAL_PKG
-        } else {
-            extensionManager.extensions.value
-                .firstOrNull { it.id == novel.sourceId }
-                ?.info?.packageName ?: return null
-        }
+    /** Reader route for a chapter. A saved chapter opens even when its extension is not installed. */
+    internal fun readerRoute(novel: NovelEntity, chapter: ChapterEntity): String {
+        val pkg = extensionManager.extensions.value.packageNameFor(novel.sourceId)
         return "reader?pkg=${Uri.encode(pkg)}" +
             "&novelUrl=${Uri.encode(novel.url)}" +
             "&chapterUrl=${Uri.encode(chapter.url)}&novelId=${novel.id}"

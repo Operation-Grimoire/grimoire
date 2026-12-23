@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.onboarding
 
+import android.widget.Toast
+import io.grimoire.app.ui.component.launchPicker
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -185,9 +187,11 @@ internal fun OnboardingWelcomeStep(
         RestoreBackupCard(
             restoreState = restoreState,
             onPickBackup = {
-                backupPicker.launch(
+                backupPicker.launchPicker(
                     arrayOf("application/gzip", "application/json", "application/octet-stream", "*/*"),
-                )
+                ) {
+                    Toast.makeText(context, R.string.file_picker_missing, Toast.LENGTH_SHORT).show()
+                }
             },
             onEnterLibrary = viewModel::enterAfterRestore,
             onDismissError = viewModel::dismissRestoreMessage,

@@ -560,6 +560,8 @@ class ReaderIntegrationTest {
         val sql = db.openHelper.writableDatabase
         io { sql.execSQL("CREATE TRIGGER integration_write_fault BEFORE UPDATE OF read ON chapters WHEN NEW.id=2 BEGIN SELECT RAISE(ABORT,'selected chapter write failure'); END") }
         val markUnread = context.getString(R.string.novel_mark_unread)
+        compose.onNode(hasText(context.getString(R.string.action_more)) and hasClickAction()).performClick()
+        waitText(markUnread)
         compose.onNode(hasText(markUnread) and hasClickAction()).performClick()
 
         val saveError = context.getString(R.string.reader_completion_save_error)

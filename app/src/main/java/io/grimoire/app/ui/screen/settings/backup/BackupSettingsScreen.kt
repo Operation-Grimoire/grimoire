@@ -38,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -51,6 +52,8 @@ import io.grimoire.app.ui.screen.settings.IntervalSelector
 import io.grimoire.app.ui.screen.settings.TimeOfDayPickerDialog
 import io.grimoire.app.ui.screen.settings.intervalSummary
 import io.grimoire.app.R
+import io.grimoire.app.ui.component.launchPicker
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,6 +76,14 @@ fun BackupSettingsScreen(
     val uiState by viewModel.ui.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val pickerMissingMessage = stringResource(R.string.file_picker_missing)
+    val showPickerMissing: () -> Unit = {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(pickerMissingMessage)
+        }
+    }
 
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var pickerMode by rememberSaveable { mutableStateOf(FolderPickerMode.SELECT_ONLY) }
@@ -100,7 +111,10 @@ fun BackupSettingsScreen(
     }
     val chooseFolder: (FolderPickerMode) -> Unit = { mode ->
         pickerMode = mode
-        folderPicker.launch(folder?.uri?.takeIf { it.isNotBlank() }?.toUri() ?: defaultInitialUri())
+        folderPicker.launchPicker(
+            folder?.uri?.takeIf { it.isNotBlank() }?.toUri() ?: defaultInitialUri(),
+            onMissing = showPickerMissing,
+        )
     }
 
     LifecycleResumeEffect(viewModel) {
@@ -202,7 +216,10 @@ fun BackupSettingsScreen(
                     ) { Text(stringResource(R.string.backup_now)) }
                     OutlinedButton(
                         onClick = {
-                            filePicker.launch(arrayOf("application/gzip", "application/json", "application/octet-stream", "*/*"))
+                            filePicker.launchPicker(
+                                arrayOf("application/gzip", "application/json", "application/octet-stream", "*/*"),
+                                onMissing = showPickerMissing,
+                            )
                         },
                         enabled = !uiState.running,
                         modifier = Modifier.weight(1f),

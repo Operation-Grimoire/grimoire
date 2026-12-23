@@ -354,7 +354,7 @@ fun DownloadsScreen(
                                     if (selectionMode) {
                                         toggleChapter(chapter.id)
                                     } else {
-                                        viewModel.readerRoute(novelDownloads.novel, chapter)?.let(onOpenReader)
+                                        onOpenReader(viewModel.readerRoute(novelDownloads.novel, chapter))
                                     }
                                 },
                                 onLongClick = { toggleChapter(chapter.id) },

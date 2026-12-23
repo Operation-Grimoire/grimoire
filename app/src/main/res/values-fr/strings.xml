@@ -685,4 +685,5 @@
     <string name="novel_migrate_failed_message">Rien n’a été modifié. Réessayez.</string>
     <string name="novel_read_progress">%1$d sur %2$d lus</string>
     <string name="novel_quick_open">Ouvrir le roman</string>
+    <string name="file_picker_missing">Aucune application de cet appareil ne permet de choisir des fichiers.</string>
 </resources>

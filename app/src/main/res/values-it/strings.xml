@@ -683,4 +683,5 @@
     <string name="novel_migrate_failed_message">Non è stato modificato nulla. Riprova.</string>
     <string name="novel_read_progress">%1$d di %2$d letti</string>
     <string name="novel_quick_open">Apri romanzo</string>
+    <string name="file_picker_missing">Questo dispositivo non ha app per scegliere i file.</string>
 </resources>

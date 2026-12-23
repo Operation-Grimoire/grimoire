@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -208,8 +207,9 @@ private fun RepoForm(
     onBack: () -> Unit,
     onConfirm: (name: String, url: String) -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var url by rememberSaveable { mutableStateOf(initialUrl) }
+    // Not saveable: the sheet closes on rotation, and the next repository opened would take the text.
+    var name by remember(initialName, initialUrl) { mutableStateOf(initialName) }
+    var url by remember(initialName, initialUrl) { mutableStateOf(initialUrl) }
     val urlError = url.isNotEmpty() && (!url.startsWith("http") || !url.endsWith(".json"))
     SheetPageHeader(title, onBack = onBack)
     Column(

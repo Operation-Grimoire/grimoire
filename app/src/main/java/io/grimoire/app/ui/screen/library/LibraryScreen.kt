@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.ui.component.launchPicker
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.ui.icon.*
@@ -270,7 +271,8 @@ fun LibraryScreen(
             snackbarHostState.showSnackbar(message)
         }
     }
-    val importBook = { bookPicker.launch(BOOK_MIME_TYPES) }
+    val pickerMissingMessage = stringResource(R.string.file_picker_missing)
+    val importBook = { bookPicker.launchPicker(BOOK_MIME_TYPES) { showMessage(pickerMissingMessage) } }
 
     Scaffold(
         modifier = modifier,

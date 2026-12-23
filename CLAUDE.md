@@ -158,6 +158,7 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Icons (Material Symbols registry) | `shared-ui/.../io/grimoire/ui/icon/<Name>.kt` (one per icon) |
 | Shared UI components (theme, palettes, appearance controls, reader widgets) | `shared-ui/src/commonMain` (`io.grimoire.ui.*`); strings in `composeResources/values*/strings.xml` |
 | Swipeable tabs (any screen/sheet) | `ui/component/SwipeTabRow.kt` |
+| System file, folder and photo pickers (always open through `launchPicker`; some devices have none) | `ui/component/FilePicker.kt` |
 | Guided tours | `ui/tour/TourSteps.kt` (the catalog) + `TourController.kt`; tag an anchor with `Modifier.tourTarget(TourKey.X)`. Tours for screens that need a novel (detail, reader) use `TourTrigger.FirstVisit` and never navigate. Rules in `TourRulesTest` |
 | Rich synopsis rendering (HTML + auto-linked URLs) | `ui/component/RichSynopsis.kt` (+ `RichSynopsisTest`), consumed by `ExpandableText.kt`; link toggle via `LocalSynopsisRenderLinks` / `UiPreferences.renderSynopsisLinks` |
 | Top-level navigation | `ui/AppNavigation.kt`, `ui/AppNavGraphs.kt`, `ui/AppRoutes.kt` |

@@ -659,4 +659,5 @@
     <string name="novel_migrate_failed_message">Tidak ada yang berubah. Coba lagi.</string>
     <string name="novel_read_progress">%1$d dari %2$d dibaca</string>
     <string name="novel_quick_open">Buka novel</string>
+    <string name="file_picker_missing">Perangkat ini tidak memiliki aplikasi untuk memilih file.</string>
 </resources>

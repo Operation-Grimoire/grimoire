@@ -659,4 +659,5 @@
     <string name="novel_migrate_failed_message">변경된 내용이 없어요. 다시 시도하세요.</string>
     <string name="novel_read_progress">%2$d개 중 %1$d개 읽음</string>
     <string name="novel_quick_open">소설 열기</string>
+    <string name="file_picker_missing">이 기기에는 파일을 선택할 수 있는 앱이 없어요.</string>
 </resources>

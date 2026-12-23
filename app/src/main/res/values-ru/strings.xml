@@ -698,4 +698,5 @@
     <string name="novel_migrate_failed_message">Ничего не изменилось. Повторите попытку.</string>
     <string name="novel_read_progress">Прочитано %1$d из %2$d</string>
     <string name="novel_quick_open">Открыть роман</string>
+    <string name="file_picker_missing">На этом устройстве нет приложения для выбора файлов.</string>
 </resources>

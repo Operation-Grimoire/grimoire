@@ -658,4 +658,5 @@
     <string name="novel_migrate_failed_message">未做任何更改，请重试。</string>
     <string name="novel_read_progress">已读 %1$d/%2$d</string>
     <string name="novel_quick_open">打开小说</string>
+    <string name="file_picker_missing">此设备上没有可用于选择文件的应用。</string>
 </resources>

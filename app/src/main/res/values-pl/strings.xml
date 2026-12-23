@@ -703,4 +703,5 @@
     <string name="novel_migrate_failed_message">Nic nie zostało zmienione. Spróbuj ponownie.</string>
     <string name="novel_read_progress">Przeczytano %1$d z %2$d</string>
     <string name="novel_quick_open">Otwórz powieść</string>
+    <string name="file_picker_missing">Na tym urządzeniu nie ma aplikacji do wybierania plików.</string>
 </resources>

@@ -13,7 +13,8 @@
     {"category": "fix", "text": "Pages stay still while images load, and images that fail can be tried again."},
     {"category": "fix", "text": "Jump to chapter goes to the right chapter, Migrate no longer shows blank or repeated novels, and lists that fail to load offer Retry."},
     {"category": "fix", "text": "Deleting all downloads or removing a repository asks you to confirm first."},
-    {"category": "fix", "text": "Content languages and source settings save as soon as you change them, and automatic backup asks for a folder before it turns on."}
+    {"category": "fix", "text": "Content languages and source settings save as soon as you change them, and automatic backup asks for a folder before it turns on."},
+    {"category": "fix", "text": "Backup, restore and import say so when the device has no app for choosing files, instead of closing the app."}
   ],
   "desktop": []
 }

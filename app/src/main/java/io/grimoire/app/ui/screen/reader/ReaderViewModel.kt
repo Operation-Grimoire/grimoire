@@ -590,24 +590,22 @@ class ReaderViewModel @Inject constructor(
         _exitBlocked.value = false
         val load = _content.value?.checkpoint
         checkpoints.retire()
-        val saved = try {
-            flushCompletions()
-            flushProgress()
-            progressWriter.flush()?.join()
-            checkpoints.flush()
-            if (!progressWriter.hasPending() && !completionUnsaved) {
-                visualWriter.setTarget(null)
-                synchronizeVisualWriter()
-            }
-            !progressWriter.hasPending() && !completionUnsaved && _completionNotice.value != CompletionSaveNotice.SAVE_FAILED
-        } catch (failure: Exception) {
-            positionSaveFailed(failure)
-            false
-        }
-        if (!saved) {
-            resumeAfterFailedExit(load)
-            _exitBlocked.value = true
-        }
+        val saved = saveBeforeExit(
+            save = {
+                flushCompletions()
+                flushProgress()
+                progressWriter.flush()?.join()
+                checkpoints.flush()
+                if (!progressWriter.hasPending() && !completionUnsaved) {
+                    visualWriter.setTarget(null)
+                    synchronizeVisualWriter()
+                }
+                !progressWriter.hasPending() && !completionUnsaved && _completionNotice.value != CompletionSaveNotice.SAVE_FAILED
+            },
+            onFailure = ::positionSaveFailed,
+            resume = { resumeAfterFailedExit(load) },
+        )
+        if (!saved) _exitBlocked.value = true
         return saved
     }
 

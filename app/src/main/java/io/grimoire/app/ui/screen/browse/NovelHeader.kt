@@ -1,5 +1,8 @@
 package io.grimoire.app.ui.screen.browse
 
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import io.grimoire.app.ui.component.launchPicker
 import io.grimoire.ui.icon.*
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,6 +59,7 @@ internal fun NovelHeader(
 ) {
     var showCoverUrlDialog by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri -> uri?.let(onSetCoverUri) }
@@ -89,9 +93,11 @@ internal fun NovelHeader(
     val hasCoverOverride = overrides.coverPath != null || overrides.coverUrl != null
     val coverActions = buildList {
         add(ImageAction(AppIcons.Image, stringResource(R.string.novel_cover_replace_image)) {
-            coverPicker.launch(
+            coverPicker.launchPicker(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-            )
+            ) {
+                Toast.makeText(context, R.string.file_picker_missing, Toast.LENGTH_SHORT).show()
+            }
         })
         add(ImageAction(AppIcons.Link, stringResource(R.string.novel_cover_replace_url)) { showCoverUrlDialog = true })
         if (hasCoverOverride) {

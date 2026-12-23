@@ -55,7 +55,6 @@ internal fun NovelUpdatesRow(
         is NuInfoState.Matched -> R.string.nu_wrong_series to onChooseSeries
         is NuInfoState.Ambiguous -> R.string.nu_choose_match to onChooseSeries
         is NuInfoState.NotFound -> R.string.nu_link_manually to onChooseSeries
-        is NuInfoState.Error -> R.string.action_retry to onLoad
         else -> null
     }
     val supporting = when (state) {
@@ -76,6 +75,15 @@ internal fun NovelUpdatesRow(
         trailingContent = when {
             state is NuInfoState.Loading -> {
                 { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+            }
+            // A link to a series that was renamed or removed fails on every retry, so it can be replaced.
+            state is NuInfoState.Error -> {
+                {
+                    Column(horizontalAlignment = Alignment.End) {
+                        TextButton(onClick = onLoad) { Text(stringResource(R.string.action_retry)) }
+                        TextButton(onClick = onChooseSeries) { Text(stringResource(R.string.nu_link_manually)) }
+                    }
+                }
             }
             action != null -> {
                 { TextButton(onClick = action.second) { Text(stringResource(action.first)) } }

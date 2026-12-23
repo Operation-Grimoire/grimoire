@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.app.ui.component.launchPicker
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -222,6 +223,7 @@ fun NovelDetailScreen(
             viewModel.consumeExportEvent()
         }
     }
+    val pickerMissingMessage = stringResource(R.string.file_picker_missing)
     val epubExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/epub+zip"),
     ) { uri -> if (uri != null) viewModel.exportEpub(uri) }
@@ -579,7 +581,9 @@ fun NovelDetailScreen(
                             if (novelId > 0L && chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }) {
                                 add(
                                     OverflowItem(stringResource(R.string.novel_export_epub), !isExporting) {
-                                        epubExportLauncher.launch(viewModel.suggestedExportFileName())
+                                        epubExportLauncher.launchPicker(viewModel.suggestedExportFileName()) {
+                                            coroutineScope.launch { snackbarHostState.showSnackbar(pickerMissingMessage) }
+                                        }
                                     },
                                 )
                             }

@@ -1,5 +1,8 @@
 package io.grimoire.app.ui.screen.onboarding
 
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import io.grimoire.app.ui.component.launchPicker
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +47,7 @@ internal fun OnboardingReadyStep(
     onImportBook: (Uri) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val bookPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -89,7 +93,11 @@ internal fun OnboardingReadyStep(
                 icon = AppIcons.LibraryAdd,
                 title = stringResource(R.string.library_import_epub),
                 subtitle = stringResource(R.string.onboarding_quickstart_import_subtitle),
-                onClick = { bookPicker.launch(BOOK_MIME_TYPES) },
+                onClick = {
+                    bookPicker.launchPicker(BOOK_MIME_TYPES) {
+                        Toast.makeText(context, R.string.file_picker_missing, Toast.LENGTH_SHORT).show()
+                    }
+                },
             )
         }
 
