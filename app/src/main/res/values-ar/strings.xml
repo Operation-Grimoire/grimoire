@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">لغة التطبيق، لغة المصادر</string>
     <string name="settings_reader_title">القارئ</string>
     <string name="settings_reader_subtitle">حجم الخط، اتجاه القراءة</string>
-    <string name="settings_tts_title">تحويل النص إلى كلام</string>
+    <string name="settings_tts_title">القراءة بصوت عالٍ</string>
     <string name="settings_tts_subtitle">المحرّك، الأصوات، سرعة الكلام</string>
     <string name="settings_library_updates_title">تحديثات المكتبة</string>
     <string name="settings_library_updates_subtitle">تحديث مجدول لمكتبتك</string>
@@ -312,7 +312,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">الإعدادات</string>
     <string name="action_more_actions">إجراءات إضافية</string>
-    <string name="action_open_in_webview">فتح في WebView</string>
+    <string name="action_open_in_webview">فتح الموقع</string>
     <string name="action_open_in_browser">فتح في المتصفح</string>
     <string name="action_copy_url">نسخ عنوان URL</string>
     <string name="action_stop_loading">إيقاف التحميل</string>
@@ -332,7 +332,7 @@
     <string name="image_share_failed">تعذّرت مشاركة الصورة</string>
     <string name="image_storage_permission">يلزم إذن التخزين للحفظ</string>
     <string name="image_share_chooser">مشاركة الصورة</string>
-    <string name="privacy_image_hint">انقر للكشف · اضغط مطولًا لإلقاء نظرة</string>
+    <string name="privacy_image_hint">انقر للكشف، اضغط مطولًا لإلقاء نظرة</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">ابحث في جميع المصادر…</string>
@@ -679,31 +679,19 @@
     <string name="webview_url_copied">تم نسخ عنوان URL</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">الفصل التالي ←</string>
+    <string name="reader_next_chapter">الفصل التالي</string>
     <string name="reader_hide_images">إخفاء كل الصور في هذا الفصل</string>
     <string name="reader_reveal_images">كشف كل الصور في هذا الفصل</string>
     <string name="reader_mark_unread">تعليم كغير مقروء</string>
     <string name="reader_mark_read">تعليم كمقروء</string>
     <string name="reader_pause">إيقاف مؤقت</string>
     <string name="reader_read_aloud">القراءة بصوت عالٍ</string>
-    <string name="reader_stop">إيقاف</string>
-    <string name="reader_preview_text">هذا نص تجريبي لمعاينة شكل الخط وحجمه وتباعد الأسطر. صِف خَلقَ خَودٍ كمثلِ الشمسِ إذ بزغت، يحظى الضجيعُ بها نجلاءَ معطارِ.</string>
+    <string name="reader_stop">إيقاف القراءة بصوت عالٍ</string>
     <string name="reader_font">الخط</string>
     <string name="reader_mark_at">التعليم عند</string>
-    <string name="reader_enable_tts">تفعيل تحويل النص إلى كلام</string>
-    <string name="reader_enable_tts_hint">إظهار عناصر التحكم في التشغيل داخل القارئ</string>
-    <string name="reader_speech_engine">محرّك الكلام</string>
-    <string name="reader_on_device">على الجهاز</string>
-    <string name="reader_speech_rate">سرعة الكلام</string>
-    <string name="reader_pitch">طبقة الصوت (على الجهاز فقط)</string>
-    <string name="reader_auto_advance">الانتقال تلقائيًا إلى الفصل التالي</string>
-    <string name="reader_manage_voices">إدارة الأصوات والمزيد من الإعدادات</string>
     <string name="reader_mark_percent">نسبة مئوية</string>
     <string name="reader_mark_near_end">قرب النهاية</string>
     <string name="reader_mark_at_end">عند النهاية</string>
-    <string name="reader_orientation_free">حر</string>
-    <string name="reader_orientation_vertical">عمودي</string>
-    <string name="reader_orientation_horizontal">أفقي</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">الإضافات</string>
@@ -753,7 +741,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">المصدر غير متاح</string>
-    <string name="error_chapter_not_found">لم يُعثر على الفصل في قاعدة البيانات</string>
+    <string name="error_chapter_not_found">لم يُعثر على الفصل</string>
     <string name="error_unknown">خطأ غير معروف</string>
     <string name="error_failed">فشل</string>
     <string name="error_no_readable_pages">لا يوفر هذا المصدر صفحات فصول قابلة للقراءة</string>
@@ -773,17 +761,8 @@
     </plurals>
     <string name="extension_api_required">يتطلب الامتداد API %1$s (واجهة برمجة التطبيقات: %2$s)</string>
     <string name="reader_position_save_error">لم يُحفظ موضع القراءة</string>
-    <string name="reader_use_position">استخدام هذا الموضع</string>
-    <string name="reader_position_legacy">يُستخدم موضع قراءة محفوظ سابقًا.</string>
-    <string name="reader_position_relocated">تغيّر الفصل. تمت استعادة الفقرة المطابقة.</string>
-    <string name="reader_position_changed">تغيّر الفصل. يُعرض الآن من البداية.</string>
-    <string name="reader_position_hidden">الموضع المحفوظ مخفي هنا. يُعرض القسم المرئي التالي.</string>
-    <string name="reader_position_coarse">تمت الاستعادة إلى بداية الفقرة المحفوظة.</string>
-    <string name="reader_position_invalid">موضع القراءة المحفوظ غير صالح. تم الاحتفاظ به.</string>
-    <string name="reader_position_unsupported">تنسيق موضع القراءة المحفوظ غير مدعوم. تم الاحتفاظ به.</string>
-    <string name="reader_position_identity">موضع القراءة المحفوظ يخص فصلًا آخر. تم الاحتفاظ به.</string>
-    <string name="reader_position_empty">لا يحتوي هذا الفصل على محتوى مرئي.</string>
-    <string name="reader_position_reload">أعد تحميل هذا الفصل لحفظ موضع القراءة.</string>
+    <string name="reader_position_empty">لا يحتوي هذا الفصل على محتوى مرئي</string>
+    <string name="reader_position_reload">أعد تحميل هذا الفصل لحفظ موضع القراءة</string>
     <string name="reader_completion_save_error">لم يتم حفظ حالة القراءة</string>
     <string name="reader_completion_partial_error">تم حفظ حالة القراءة، ولكن تعذر تحديث عدد الكلمات.</string>
     <string name="reader_completion_changed_error">تعذر تغيير حالة القراءة. حاول تنفيذ الإجراء مرة أخرى.</string>

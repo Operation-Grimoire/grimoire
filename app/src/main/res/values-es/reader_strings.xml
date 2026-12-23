@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">Agregar</string>
+    <string name="book_import_add_failed">No se pudo agregar este libro</string>
+    <string name="book_import_cant_open">No se pudo abrir este archivo</string>
+    <string name="book_import_invalid_epub">No es un archivo EPUB válido o está dañado</string>
+    <string name="book_import_no_text">Este libro no tiene texto legible</string>
+    <string name="book_import_reading">Leyendo el archivo…</string>
+    <string name="book_import_title">¿Agregar a la biblioteca?</string>
+    <string name="book_import_unsupported">Elige un archivo EPUB o TXT</string>
+    <string name="image_load_failed">No se pudo cargar la imagen</string>
+    <string name="privacy_image_hide">Ocultar imagen</string>
+    <string name="privacy_image_reveal">Mostrar imagen</string>
+    <string name="reader_error_load">No se pudo cargar este capítulo</string>
+    <string name="reader_error_offline">Sin conexión a internet</string>
+    <string name="reader_error_timeout">El sitio web no respondió</string>
+    <string name="reader_exit_unsaved">Tu último progreso de lectura no está guardado</string>
+    <string name="reader_leave_without_saving">Salir sin guardar</string>
+    <string name="reader_orientation_auto">Automática</string>
+    <string name="reader_orientation_landscape">Horizontal</string>
+    <string name="reader_orientation_portrait">Vertical</string>
+    <string name="reader_position_lost">No se encontró tu lugar en este capítulo</string>
+    <string name="reader_reload_chapter">Volver a cargar el capítulo</string>
+    <string name="reader_settings_animate_grimoire">Animar la palabra “grimoire”</string>
+    <string name="reader_settings_chapter_progress">Mostrar el progreso del capítulo</string>
+    <string name="reader_settings_novel_progress">Mostrar el progreso de la novela</string>
+    <string name="reader_starting">Iniciando</string>
+    <string name="tts_add_api_key">Agregar clave de API</string>
+    <string name="tts_default_voice">Voz predeterminada</string>
+    <string name="tts_error_audio_busy">Otra app está usando el sonido</string>
+    <string name="tts_error_failed">No se pudo leer este capítulo en voz alta</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs no aceptó la clave de API</string>
+    <string name="tts_error_plan">Tu plan de ElevenLabs no incluye esta voz</string>
+    <string name="tts_error_quota">Usaste todos tus caracteres de ElevenLabs</string>
+    <string name="tts_error_voice_unavailable">Esta voz ya no está disponible</string>
+    <string name="tts_install_voices_failed">No se pudo abrir la instalación de voces</string>
+    <string name="tts_open_settings">Abrir configuración</string>
+    <string name="tts_preview_failed">No se pudo reproducir esta voz</string>
+    <string name="tts_show_all_languages">Mostrar todos los idiomas</string>
+    <string name="tts_usage_summary_reset">%1$,d de %2$,d caracteres usados, se restablece el %3$s</string>
+    <string name="tts_voice_paid">Solo con plan de pago</string>
+</resources>

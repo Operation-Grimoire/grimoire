@@ -5,6 +5,7 @@ import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.reading.anchor.ReadingAnchor
 import io.grimoire.reading.anchor.ReaderCheckpointLoad
 import io.grimoire.reading.state.AutomaticReadPolicy
+import io.grimoire.ui.reader.MARK_AS_READ_PARAGRAPHS
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -39,7 +40,7 @@ internal fun readerAutomaticPolicy(
     paragraphsFromEnd: Int,
 ): AutomaticReadPolicy = when (strategy) {
     MarkAsReadStrategy.PERCENT -> AutomaticReadPolicy.Percent(threshold.coerceIn(50, 100))
-    MarkAsReadStrategy.PARAGRAPHS_FROM_END -> AutomaticReadPolicy.ItemsFromEnd(paragraphsFromEnd.coerceIn(0, 20))
+    MarkAsReadStrategy.PARAGRAPHS_FROM_END -> AutomaticReadPolicy.ItemsFromEnd(paragraphsFromEnd.coerceIn(MARK_AS_READ_PARAGRAPHS))
     MarkAsReadStrategy.AT_END -> AutomaticReadPolicy.AtEnd
 }
 

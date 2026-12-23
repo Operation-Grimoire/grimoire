@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">Ekle</string>
+    <string name="book_import_add_failed">Bu kitap eklenemedi</string>
+    <string name="book_import_cant_open">Bu dosya açılamadı</string>
+    <string name="book_import_invalid_epub">Bu geçerli bir EPUB dosyası değil veya dosya bozuk</string>
+    <string name="book_import_no_text">Bu kitapta okunabilir metin yok</string>
+    <string name="book_import_reading">Dosya okunuyor…</string>
+    <string name="book_import_title">Kitaplığa eklensin mi?</string>
+    <string name="book_import_unsupported">Bir EPUB veya TXT dosyası seçin</string>
+    <string name="image_load_failed">Görsel yüklenemedi</string>
+    <string name="privacy_image_hide">Görseli gizle</string>
+    <string name="privacy_image_reveal">Görseli göster</string>
+    <string name="reader_error_load">Bu bölüm yüklenemedi</string>
+    <string name="reader_error_offline">İnternet bağlantısı yok</string>
+    <string name="reader_error_timeout">Web sitesi yanıt vermedi</string>
+    <string name="reader_exit_unsaved">Son okuma ilerlemeniz kaydedilmedi</string>
+    <string name="reader_leave_without_saving">Kaydetmeden çık</string>
+    <string name="reader_orientation_auto">Otomatik</string>
+    <string name="reader_orientation_landscape">Yatay</string>
+    <string name="reader_orientation_portrait">Dikey</string>
+    <string name="reader_position_lost">Bu bölümde kaldığınız yer bulunamadı</string>
+    <string name="reader_reload_chapter">Bölümü yeniden yükle</string>
+    <string name="reader_settings_animate_grimoire">“grimoire” kelimesini canlandır</string>
+    <string name="reader_settings_chapter_progress">Bölüm ilerlemesini göster</string>
+    <string name="reader_settings_novel_progress">Roman ilerlemesini göster</string>
+    <string name="reader_starting">Başlatılıyor</string>
+    <string name="tts_add_api_key">API anahtarı ekle</string>
+    <string name="tts_default_voice">Varsayılan ses</string>
+    <string name="tts_error_audio_busy">Sesi başka bir uygulama kullanıyor</string>
+    <string name="tts_error_failed">Bu bölüm sesli okunamadı</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs API anahtarını kabul etmedi</string>
+    <string name="tts_error_plan">ElevenLabs planınız bu sesi içermiyor</string>
+    <string name="tts_error_quota">Tüm ElevenLabs karakterlerinizi kullandınız</string>
+    <string name="tts_error_voice_unavailable">Bu ses artık kullanılamıyor</string>
+    <string name="tts_install_voices_failed">Ses yükleme ekranı açılamadı</string>
+    <string name="tts_open_settings">Ayarları aç</string>
+    <string name="tts_preview_failed">Bu ses oynatılamadı</string>
+    <string name="tts_show_all_languages">Tüm dilleri göster</string>
+    <string name="tts_usage_summary_reset">%2$,d karakterden %1$,d tanesi kullanıldı, sıfırlanma: %3$s</string>
+    <string name="tts_voice_paid">Yalnızca ücretli planda</string>
+</resources>

@@ -48,16 +48,12 @@
     <!-- Reader settings -->
     <string name="settings_section_appearance">外觀</string>
     <string name="reader_settings_color_theme">色彩主題</string>
-    <string name="reader_settings_font_size">字型大小</string>
-    <string name="reader_settings_line_height">行高</string>
-    <string name="reader_settings_paragraph_spacing">段落間距</string>
     <string name="settings_section_reading">閱讀</string>
     <string name="reader_settings_auto_mark">自動標為已讀</string>
     <string name="reader_settings_within_last">在最後</string>
     <plurals name="reader_settings_paragraph_count"><item quantity="other">%1$d 段內</item></plurals>
     <string name="reader_settings_rotation">螢幕旋轉</string>
-    <string name="reader_settings_hide_status_bar">隱藏通知列</string>
-    <string name="reader_settings_hide_status_bar_summary">閱讀時隱藏螢幕頂端的狀態列</string>
+    <string name="reader_settings_hide_status_bar">隱藏狀態列</string>
     <string name="settings_section_privacy">隱私權</string>
     <string name="reader_settings_hide_images">隱藏圖片</string>
     <string name="reader_settings_hide_images_summary">隱藏內文圖片，輕觸即可顯示，按住即可預覽</string>
@@ -192,39 +188,23 @@
     <string name="library_update_last">上次更新</string>
 
     <!-- Text-to-speech -->
-    <string name="tts_enable">啟用文字轉語音</string>
-    <string name="tts_enable_summary">在閱讀器中顯示朗讀控制項</string>
+    <string name="tts_enable">朗讀</string>
     <string name="tts_speech_engine">語音引擎</string>
     <string name="tts_on_device">裝置內建</string>
     <string name="tts_elevenlabs">ElevenLabs</string>
-    <string name="tts_device_summary">使用裝置內建的語音朗讀，可離線使用。</string>
-    <string name="tts_elevenlabs_summary">從 ElevenLabs 串流自然的雲端語音。需要網路連線，並會依字元數向你的帳號計費。</string>
-    <string name="tts_elevenlabs_account">ElevenLabs 帳號</string>
     <string name="tts_api_key">API 金鑰</string>
-    <string name="tts_playback">播放</string>
     <string name="tts_speech_rate">語速</string>
-    <string name="tts_pitch">音調（僅限裝置內建）</string>
+    <string name="tts_pitch">音調</string>
     <string name="tts_auto_advance">自動前往下一章</string>
-    <string name="tts_auto_advance_summary">一章讀完後繼續朗讀下一章</string>
     <string name="tts_voices">語音</string>
-    <string name="tts_voices_summary">選擇每種語言要使用的語音。小說會依其內容語言配對。</string>
-    <string name="tts_custom_voice">已選取自訂語音</string>
-    <string name="tts_system_default">系統預設</string>
-    <string name="tts_credit_usage">額度用量</string>
-    <string name="tts_refresh_usage">重新整理用量</string>
-    <string name="tts_usage_api_key_hint">在上方輸入 API 金鑰即可查看剩餘字元數。</string>
+    <string name="tts_custom_voice">自訂語音</string>
     <string name="tts_loading">載入中…</string>
-    <string name="tts_usage_summary">已使用 %1$,d / %2$,d 個字元</string>
-    <string name="tts_quota_reset">配額將於 %1$s 重設</string>
+    <string name="tts_usage_summary">已使用 %1$,d 個字元（共 %2$,d 個）</string>
     <string name="tts_voice_title">語音</string>
-    <string name="tts_voice_needs_key">請在文字轉語音設定中新增 ElevenLabs API 金鑰，才能選擇雲端語音。</string>
-    <string name="tts_elevenlabs_plan_note">ElevenLabs 免費方案有使用限制（每月約 10,000 個字元），且許多語音（甚至部分預設語音）需要付費方案。如果某個語音無法播放，請改用其他語音，或使用「裝置內建」引擎無限制離線朗讀。</string>
-    <string name="tts_system_default_summary">讓引擎為此語言挑選語音</string>
+    <string name="tts_voice_needs_key">請先新增 ElevenLabs API 金鑰</string>
     <string name="tts_install_voices">安裝更多語音…</string>
-    <string name="tts_install_voices_summary">為裝置引擎下載額外的語音資料</string>
     <string name="tts_stop_preview">停止預覽</string>
     <string name="tts_preview_voice">預覽語音</string>
-    <string name="tts_load_usage_failed">無法載入用量</string>
     <string name="tts_load_voices_failed">無法載入語音</string>
 
     <!-- GitHub connection -->
@@ -283,16 +263,8 @@
     <string name="language_global">全域</string>
     <string name="language_added_here">在此新增</string>
     <string name="language_hidden_here">在此隱藏</string>
-    <string name="tts_voice_quality_very_high">極高品質</string>
-    <string name="tts_voice_quality_high">高品質</string>
-    <string name="tts_voice_quality_normal">一般品質</string>
-    <string name="tts_voice_quality_low">低品質</string>
-    <string name="tts_voice_online">線上</string>
+    <string name="tts_voice_online">需要網路</string>
     <string name="tts_voice_not_installed">未安裝</string>
-    <string name="tts_voice_category_default">預設語音</string>
-    <string name="tts_voice_category_personal">你的複製語音</string>
-    <string name="tts_voice_category_workspace">工作區語音</string>
-    <string name="tts_voice_category_community">語音庫 · 僅限付費方案</string>
     <string name="github_error_access_denied">授權遭拒</string>
     <string name="github_error_expired">代碼在授權完成前已過期</string>
     <string name="github_error_cancelled">已取消</string>

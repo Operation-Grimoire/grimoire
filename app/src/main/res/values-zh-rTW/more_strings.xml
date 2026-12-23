@@ -129,12 +129,12 @@
     <string name="tour_step_reader_settings_title">打造專屬風格</string>
     <string name="tour_step_reader_settings_body">變更字型、文字大小、間距、色彩等。</string>
     <string name="tour_step_reader_read_aloud_title">朗讀</string>
-    <string name="tour_step_reader_read_aloud_body">使用文字轉語音收聽本章。</string>
+    <string name="tour_step_reader_read_aloud_body">收聽本章，不必閱讀。</string>
     <string name="tour_step_reader_chapters_title">下一章</string>
     <string name="tour_step_reader_chapters_body">在這裡前往下一章，或使用另一端的按鈕返回。</string>
     <string name="tour_step_reader_mark_read_title">標為已讀</string>
     <string name="tour_step_reader_mark_read_body">將本章標為已讀或未讀。</string>
-    <string name="tour_step_reader_webview_title">原始網頁</string>
+    <string name="tour_step_reader_webview_title">開啟網站</string>
     <string name="tour_step_reader_webview_body">在來源網站上開啟本章，方便登入、通過驗證碼或處理未載入的章節。</string>
 
     <!-- Privacy settings -->
@@ -290,11 +290,7 @@
     <string name="action_previous">上一個</string>
     <string name="action_play">播放</string>
     <string name="action_stop">停止</string>
-    <string name="tts_notification_title">文字轉語音</string>
-    <string name="tts_error_request_failed">ElevenLabs 請求失敗</string>
-    <string name="tts_error_play_audio">無法播放音訊</string>
-    <string name="tts_error_play_preview">無法播放預覽音訊</string>
-    <string name="tts_error_start_playback">無法開始播放</string>
+    <string name="tts_notification_title">朗讀</string>
     <string name="notification_channel_downloads">章節下載</string>
     <string name="notification_channel_downloads_desc">在背景下載章節</string>
     <string name="notification_channel_backups">備份</string>
@@ -303,28 +299,11 @@
     <string name="notification_channel_app_updates_desc">在背景下載應用程式更新</string>
     <string name="notification_channel_library_updates">書櫃更新</string>
     <string name="notification_channel_library_updates_desc">背景書櫃重新整理的進度與結果</string>
-    <string name="notification_channel_tts">文字轉語音</string>
+    <string name="notification_channel_tts">朗讀</string>
     <string name="notification_channel_tts_desc">朗讀播放控制項</string>
-    <string name="tts_error_no_chapters">這本小說沒有可朗讀的章節</string>
-    <string name="tts_error_missing_api_key">請在「設定 → 文字轉語音」中新增 ElevenLabs API 金鑰</string>
+    <string name="tts_error_missing_api_key">請先新增 ElevenLabs API 金鑰</string>
     <string name="tts_error_device_unavailable">無法使用裝置的語音引擎</string>
-    <string name="tts_error_chapter_not_found">找不到章節</string>
     <string name="tts_error_no_readable_text">此章節沒有可朗讀的文字</string>
-    <string name="tts_error_audio_focus">無法取得音訊焦點</string>
-    <string name="tts_error_device_engine">裝置語音引擎發生錯誤</string>
-    <string name="tts_error_device_engine_code">裝置語音引擎發生錯誤（%1$d）</string>
     <string name="extension_download_failed_http">下載失敗：HTTP %1$d</string>
-    <string name="tts_error_preview_engine">裝置內建語音引擎發生錯誤</string>
-    <string name="tts_error_preview_engine_code">裝置內建語音引擎發生錯誤（%1$d）</string>
-    <string name="tts_error_audio_playback_code">音訊播放錯誤（%1$d）</string>
-    <string name="tts_error_no_default_voice">沒有可用的 ElevenLabs 預設語音，請在文字轉語音設定中選擇一個</string>
-    <string name="tts_error_no_default_voice_preview">沒有可用的 ElevenLabs 預設語音，請選擇一個來預覽</string>
-    <string name="tts_error_source_unavailable">無法使用來源，請下載章節以離線收聽</string>
-    <string name="tts_error_source_no_text">此來源無法讀取章節文字，請下載後離線收聽</string>
-    <string name="tts_error_api_key_first">請先新增 ElevenLabs API 金鑰。</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs：%1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs：API 金鑰無效，或免費方案的 API 存取權已停用</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs：你的方案不允許此操作，請查看文字轉語音設定</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs：已超過速率限制或字元配額</string>
-    <string name="tts_error_elevenlabs_code">ElevenLabs 請求失敗（%1$d）</string>
+    <string name="tts_error_source_unavailable">無法使用來源。請下載章節以離線收聽</string>
 </resources>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">Tambah</string>
+    <string name="book_import_add_failed">Tidak dapat menambahkan buku ini</string>
+    <string name="book_import_cant_open">Tidak dapat membuka file ini</string>
+    <string name="book_import_invalid_epub">Ini bukan file EPUB yang valid, atau filenya rusak</string>
+    <string name="book_import_no_text">Buku ini tidak memiliki teks yang bisa dibaca</string>
+    <string name="book_import_reading">Membaca file…</string>
+    <string name="book_import_title">Tambahkan ke pustaka?</string>
+    <string name="book_import_unsupported">Pilih file EPUB atau TXT</string>
+    <string name="image_load_failed">Tidak dapat memuat gambar</string>
+    <string name="privacy_image_hide">Sembunyikan gambar</string>
+    <string name="privacy_image_reveal">Tampilkan gambar</string>
+    <string name="reader_error_load">Tidak dapat memuat bab ini</string>
+    <string name="reader_error_offline">Tidak ada koneksi internet</string>
+    <string name="reader_error_timeout">Situs web tidak merespons</string>
+    <string name="reader_exit_unsaved">Progres baca terakhir Anda belum tersimpan</string>
+    <string name="reader_leave_without_saving">Keluar tanpa menyimpan</string>
+    <string name="reader_orientation_auto">Otomatis</string>
+    <string name="reader_orientation_landscape">Lanskap</string>
+    <string name="reader_orientation_portrait">Potret</string>
+    <string name="reader_position_lost">Posisi Anda di bab ini tidak ditemukan</string>
+    <string name="reader_reload_chapter">Muat ulang bab</string>
+    <string name="reader_settings_animate_grimoire">Animasikan kata “grimoire”</string>
+    <string name="reader_settings_chapter_progress">Tampilkan progres bab</string>
+    <string name="reader_settings_novel_progress">Tampilkan progres novel</string>
+    <string name="reader_starting">Memulai</string>
+    <string name="tts_add_api_key">Tambahkan kunci API</string>
+    <string name="tts_default_voice">Suara default</string>
+    <string name="tts_error_audio_busy">Aplikasi lain sedang menggunakan suara</string>
+    <string name="tts_error_failed">Tidak dapat membacakan bab ini</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs tidak menerima kunci API</string>
+    <string name="tts_error_plan">Paket ElevenLabs Anda tidak mencakup suara ini</string>
+    <string name="tts_error_quota">Semua karakter ElevenLabs Anda sudah terpakai</string>
+    <string name="tts_error_voice_unavailable">Suara ini tidak lagi tersedia</string>
+    <string name="tts_install_voices_failed">Tidak dapat membuka pemasangan suara</string>
+    <string name="tts_open_settings">Buka setelan</string>
+    <string name="tts_preview_failed">Tidak dapat memutar suara ini</string>
+    <string name="tts_show_all_languages">Tampilkan semua bahasa</string>
+    <string name="tts_usage_summary_reset">%1$,d dari %2$,d karakter terpakai, direset %3$s</string>
+    <string name="tts_voice_paid">Hanya paket berbayar</string>
+</resources>

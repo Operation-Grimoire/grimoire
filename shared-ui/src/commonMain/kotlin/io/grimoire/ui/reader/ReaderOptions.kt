@@ -30,18 +30,22 @@ enum class MarkAsReadStrategy { PERCENT, PARAGRAPHS_FROM_END, AT_END }
  */
 enum class ReaderTextAlign { AUTO, LEFT, RIGHT, CENTER, JUSTIFY }
 
+/** Fewest and most paragraphs from the end that [MarkAsReadStrategy.PARAGRAPHS_FROM_END] accepts. */
+val MARK_AS_READ_PARAGRAPHS: IntRange = 1..20
+
 /** No saved choice follows the app's light/dark state. */
 fun resolveReaderColorTheme(saved: ReaderColorTheme?, systemDark: Boolean): ReaderColorTheme =
     saved ?: if (systemDark) ReaderColorTheme.DARK else ReaderColorTheme.LIGHT
 
-data class ReaderColors(val background: Color, val foreground: Color)
+/** The page's own palette, chosen apart from the app theme: everything drawn on the page uses it. */
+data class ReaderColors(val background: Color, val foreground: Color, val error: Color)
 
 val ReaderColorTheme.readerColors: ReaderColors
     get() = when (this) {
-        ReaderColorTheme.LIGHT -> ReaderColors(Color.White, Color(0xFF1A1A1A))
-        ReaderColorTheme.SEPIA -> ReaderColors(Color(0xFFFBF0D9), Color(0xFF4A3728))
-        ReaderColorTheme.DARK -> ReaderColors(Color(0xFF1E1E2E), Color(0xFFCDD6F4))
-        ReaderColorTheme.BLACK -> ReaderColors(Color.Black, Color(0xFFCCCCCC))
+        ReaderColorTheme.LIGHT -> ReaderColors(Color.White, Color(0xFF1A1A1A), error = Color(0xFFB3261E))
+        ReaderColorTheme.SEPIA -> ReaderColors(Color(0xFFFBF0D9), Color(0xFF4A3728), error = Color(0xFF9C1C14))
+        ReaderColorTheme.DARK -> ReaderColors(Color(0xFF1E1E2E), Color(0xFFCDD6F4), error = Color(0xFFF2B8B5))
+        ReaderColorTheme.BLACK -> ReaderColors(Color.Black, Color(0xFFCCCCCC), error = Color(0xFFF2B8B5))
     }
 
 val ReaderFont.fontFamily: FontFamily

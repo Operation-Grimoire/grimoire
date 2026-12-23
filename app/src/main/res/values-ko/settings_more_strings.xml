@@ -48,16 +48,12 @@
     <!-- Reader settings -->
     <string name="settings_section_appearance">화면</string>
     <string name="reader_settings_color_theme">색상 테마</string>
-    <string name="reader_settings_font_size">글꼴 크기</string>
-    <string name="reader_settings_line_height">줄 간격</string>
-    <string name="reader_settings_paragraph_spacing">문단 간격</string>
     <string name="settings_section_reading">읽기</string>
     <string name="reader_settings_auto_mark">자동으로 읽음 표시</string>
     <string name="reader_settings_within_last">마지막 범위</string>
     <plurals name="reader_settings_paragraph_count"><item quantity="other">문단 %1$d개</item></plurals>
     <string name="reader_settings_rotation">화면 회전</string>
-    <string name="reader_settings_hide_status_bar">알림 표시줄 숨기기</string>
-    <string name="reader_settings_hide_status_bar_summary">읽는 동안 화면 상단의 상태 표시줄 숨기기</string>
+    <string name="reader_settings_hide_status_bar">상태 표시줄 숨기기</string>
     <string name="settings_section_privacy">개인정보 보호</string>
     <string name="reader_settings_hide_images">이미지 숨기기</string>
     <string name="reader_settings_hide_images_summary">탭해서 보거나 길게 눌러 살짝 볼 때까지 본문 이미지 숨기기</string>
@@ -192,39 +188,23 @@
     <string name="library_update_last">마지막 업데이트</string>
 
     <!-- Text-to-speech -->
-    <string name="tts_enable">텍스트 음성 변환 사용</string>
-    <string name="tts_enable_summary">뷰어에 읽어주기 컨트롤 표시</string>
+    <string name="tts_enable">읽어주기</string>
     <string name="tts_speech_engine">음성 엔진</string>
     <string name="tts_on_device">기기 내장</string>
     <string name="tts_elevenlabs">ElevenLabs</string>
-    <string name="tts_device_summary">기기에 내장된 음성으로 읽어줘요. 오프라인에서도 작동해요.</string>
-    <string name="tts_elevenlabs_summary">ElevenLabs의 자연스러운 클라우드 음성을 스트리밍해요. 네트워크 연결이 필요하며 계정에서 글자 수에 따라 요금이 청구돼요.</string>
-    <string name="tts_elevenlabs_account">ElevenLabs 계정</string>
     <string name="tts_api_key">API 키</string>
-    <string name="tts_playback">재생</string>
     <string name="tts_speech_rate">말하기 속도</string>
-    <string name="tts_pitch">음높이 (기기 내장 엔진 전용)</string>
+    <string name="tts_pitch">음높이</string>
     <string name="tts_auto_advance">다음 챕터로 자동 넘기기</string>
-    <string name="tts_auto_advance_summary">챕터가 끝나면 다음 챕터를 이어서 읽어요</string>
     <string name="tts_voices">음성</string>
-    <string name="tts_voices_summary">언어별로 읽어줄 음성을 선택하세요. 소설은 콘텐츠 언어에 따라 매칭돼요.</string>
-    <string name="tts_custom_voice">사용자 지정 음성 선택됨</string>
-    <string name="tts_system_default">시스템 기본값</string>
-    <string name="tts_credit_usage">크레딧 사용량</string>
-    <string name="tts_refresh_usage">사용량 새로고침</string>
-    <string name="tts_usage_api_key_hint">남은 글자 수를 보려면 위에 API 키를 입력하세요.</string>
+    <string name="tts_custom_voice">사용자 지정 음성</string>
     <string name="tts_loading">불러오는 중…</string>
-    <string name="tts_usage_summary">%1$,d / %2$,d자 사용</string>
-    <string name="tts_quota_reset">할당량 초기화: %1$s</string>
+    <string name="tts_usage_summary">%2$,d자 중 %1$,d자 사용</string>
     <string name="tts_voice_title">음성</string>
-    <string name="tts_voice_needs_key">클라우드 음성을 선택하려면 텍스트 음성 변환 설정에서 ElevenLabs API 키를 추가하세요.</string>
-    <string name="tts_elevenlabs_plan_note">ElevenLabs 무료 요금제는 제한이 있으며(월 약 10,000자), 많은 음성이(일부 기본 음성 포함) 유료 요금제를 필요로 해요. 음성이 재생되지 않으면 다른 음성을 사용하거나, 무제한 오프라인 읽기가 가능한 기기 내장 엔진을 사용하세요.</string>
-    <string name="tts_system_default_summary">엔진이 이 언어에 맞는 음성을 고르게 하기</string>
+    <string name="tts_voice_needs_key">먼저 ElevenLabs API 키를 추가하세요</string>
     <string name="tts_install_voices">음성 더 설치하기…</string>
-    <string name="tts_install_voices_summary">기기 엔진용 추가 음성 데이터 다운로드</string>
     <string name="tts_stop_preview">미리 듣기 중지</string>
     <string name="tts_preview_voice">음성 미리 듣기</string>
-    <string name="tts_load_usage_failed">사용량을 불러올 수 없어요</string>
     <string name="tts_load_voices_failed">음성을 불러올 수 없어요</string>
 
     <!-- GitHub connection -->
@@ -283,16 +263,8 @@
     <string name="language_global">전역</string>
     <string name="language_added_here">여기서 추가됨</string>
     <string name="language_hidden_here">여기서 숨김</string>
-    <string name="tts_voice_quality_very_high">매우 높은 품질</string>
-    <string name="tts_voice_quality_high">높은 품질</string>
-    <string name="tts_voice_quality_normal">보통 품질</string>
-    <string name="tts_voice_quality_low">낮은 품질</string>
-    <string name="tts_voice_online">온라인</string>
+    <string name="tts_voice_online">인터넷 필요</string>
     <string name="tts_voice_not_installed">설치 안 됨</string>
-    <string name="tts_voice_category_default">기본 음성</string>
-    <string name="tts_voice_category_personal">내 복제 음성</string>
-    <string name="tts_voice_category_workspace">워크스페이스 음성</string>
-    <string name="tts_voice_category_community">Voice Library · 유료 요금제 전용</string>
     <string name="github_error_access_denied">인증이 거부됐어요</string>
     <string name="github_error_expired">인증이 완료되기 전에 코드가 만료됐어요</string>
     <string name="github_error_cancelled">취소됨</string>

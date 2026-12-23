@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">添加</string>
+    <string name="book_import_add_failed">无法添加这本书</string>
+    <string name="book_import_cant_open">无法打开此文件</string>
+    <string name="book_import_invalid_epub">这不是有效的 EPUB 文件，或文件已损坏</string>
+    <string name="book_import_no_text">这本书没有可阅读的文本</string>
+    <string name="book_import_reading">正在读取文件…</string>
+    <string name="book_import_title">添加到书库？</string>
+    <string name="book_import_unsupported">请选择 EPUB 或 TXT 文件</string>
+    <string name="image_load_failed">无法加载图片</string>
+    <string name="privacy_image_hide">隐藏图片</string>
+    <string name="privacy_image_reveal">显示图片</string>
+    <string name="reader_error_load">无法加载本章</string>
+    <string name="reader_error_offline">没有网络连接</string>
+    <string name="reader_error_timeout">网站没有响应</string>
+    <string name="reader_exit_unsaved">最新的阅读进度尚未保存</string>
+    <string name="reader_leave_without_saving">不保存并离开</string>
+    <string name="reader_orientation_auto">自动</string>
+    <string name="reader_orientation_landscape">横屏</string>
+    <string name="reader_orientation_portrait">竖屏</string>
+    <string name="reader_position_lost">找不到你在本章的阅读位置</string>
+    <string name="reader_reload_chapter">重新加载本章</string>
+    <string name="reader_settings_animate_grimoire">为“grimoire”一词添加动画</string>
+    <string name="reader_settings_chapter_progress">显示本章进度</string>
+    <string name="reader_settings_novel_progress">显示小说进度</string>
+    <string name="reader_starting">正在开始</string>
+    <string name="tts_add_api_key">添加 API 密钥</string>
+    <string name="tts_default_voice">默认语音</string>
+    <string name="tts_error_audio_busy">其他应用正在使用声音</string>
+    <string name="tts_error_failed">无法朗读本章</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs 不接受该 API 密钥</string>
+    <string name="tts_error_plan">你的 ElevenLabs 套餐不包含此语音</string>
+    <string name="tts_error_quota">你的 ElevenLabs 字符数已用完</string>
+    <string name="tts_error_voice_unavailable">此语音已不可用</string>
+    <string name="tts_install_voices_failed">无法打开语音安装页面</string>
+    <string name="tts_open_settings">打开设置</string>
+    <string name="tts_preview_failed">无法播放此语音</string>
+    <string name="tts_show_all_languages">显示所有语言</string>
+    <string name="tts_usage_summary_reset">已使用 %1$,d 个字符（共 %2$,d 个），%3$s 重置</string>
+    <string name="tts_voice_paid">仅限付费套餐</string>
+</resources>

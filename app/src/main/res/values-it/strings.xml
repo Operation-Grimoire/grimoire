@@ -24,7 +24,7 @@
     <string name="settings_languages_subtitle">Lingua dell’app, lingua delle fonti</string>
     <string name="settings_reader_title">Lettore</string>
     <string name="settings_reader_subtitle">Dimensione del testo, direzione di lettura</string>
-    <string name="settings_tts_title">Sintesi vocale</string>
+    <string name="settings_tts_title">Leggi ad alta voce</string>
     <string name="settings_tts_subtitle">Motore, voci, velocità di lettura</string>
     <string name="settings_library_updates_title">Aggiornamenti della libreria</string>
     <string name="settings_library_updates_subtitle">Aggiornamento programmato della tua libreria</string>
@@ -286,7 +286,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Impostazioni</string>
     <string name="action_more_actions">Altre azioni</string>
-    <string name="action_open_in_webview">Apri in WebView</string>
+    <string name="action_open_in_webview">Apri sito web</string>
     <string name="action_open_in_browser">Apri nel browser</string>
     <string name="action_copy_url">Copia URL</string>
     <string name="action_stop_loading">Interrompi caricamento</string>
@@ -306,7 +306,7 @@
     <string name="image_share_failed">Impossibile condividere l’immagine</string>
     <string name="image_storage_permission">Serve l’autorizzazione di archiviazione per salvare</string>
     <string name="image_share_chooser">Condividi immagine</string>
-    <string name="privacy_image_hint">Tocca per mostrare · tieni premuto per sbirciare</string>
+    <string name="privacy_image_hint">Tocca per mostrare, tieni premuto per sbirciare</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Cerca in tutte le fonti…</string>
@@ -629,31 +629,19 @@
     <string name="webview_url_copied">URL copiato</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Capitolo successivo →</string>
+    <string name="reader_next_chapter">Capitolo successivo</string>
     <string name="reader_hide_images">Nascondi tutte le immagini del capitolo</string>
     <string name="reader_reveal_images">Mostra tutte le immagini del capitolo</string>
     <string name="reader_mark_unread">Segna come non letto</string>
     <string name="reader_mark_read">Segna come letto</string>
     <string name="reader_pause">Pausa</string>
     <string name="reader_read_aloud">Leggi ad alta voce</string>
-    <string name="reader_stop">Interrompi</string>
-    <string name="reader_preview_text">Quel vituperabile xenofobo zelante assaggia il whisky ed esclama: alleluja! Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">Interrompi la lettura ad alta voce</string>
     <string name="reader_font">Carattere</string>
     <string name="reader_mark_at">Segna al</string>
-    <string name="reader_enable_tts">Attiva la sintesi vocale</string>
-    <string name="reader_enable_tts_hint">Mostra i controlli di riproduzione nel lettore</string>
-    <string name="reader_speech_engine">Motore vocale</string>
-    <string name="reader_on_device">Sul dispositivo</string>
-    <string name="reader_speech_rate">Velocità di lettura</string>
-    <string name="reader_pitch">Tono (solo sul dispositivo)</string>
-    <string name="reader_auto_advance">Passa automaticamente al capitolo successivo</string>
-    <string name="reader_manage_voices">Gestisci voci e altre impostazioni</string>
     <string name="reader_mark_percent">Percentuale</string>
     <string name="reader_mark_near_end">Quasi alla fine</string>
     <string name="reader_mark_at_end">Alla fine</string>
-    <string name="reader_orientation_free">Libera</string>
-    <string name="reader_orientation_vertical">Verticale</string>
-    <string name="reader_orientation_horizontal">Orizzontale</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Estensioni</string>
@@ -703,7 +691,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Fonte non disponibile</string>
-    <string name="error_chapter_not_found">Capitolo non trovato nel database</string>
+    <string name="error_chapter_not_found">Capitolo non trovato</string>
     <string name="error_unknown">Errore sconosciuto</string>
     <string name="error_failed">Non riuscito</string>
     <string name="error_no_readable_pages">Questa fonte non fornisce pagine di capitoli leggibili</string>
@@ -716,17 +704,8 @@
     <plurals name="novel_export_success"><item quantity="one">%1$d capitolo esportato</item><item quantity="many">%1$d capitoli esportati</item><item quantity="other">%1$d capitoli esportati</item></plurals>
     <string name="extension_api_required">L’estensione richiede l’API %1$s (API dell’app: %2$s)</string>
     <string name="reader_position_save_error">La posizione di lettura non è stata salvata</string>
-    <string name="reader_use_position">Usa questa posizione</string>
-    <string name="reader_position_legacy">Viene usata una posizione di lettura salvata in precedenza.</string>
-    <string name="reader_position_relocated">Il capitolo è cambiato. Ripristinato il paragrafo corrispondente.</string>
-    <string name="reader_position_changed">Il capitolo è cambiato. Viene mostrato l’inizio.</string>
-    <string name="reader_position_hidden">La posizione salvata è nascosta qui. Viene mostrata la sezione visibile successiva.</string>
-    <string name="reader_position_coarse">Ripristinato l’inizio del paragrafo salvato.</string>
-    <string name="reader_position_invalid">La posizione di lettura salvata non è valida. È stata conservata.</string>
-    <string name="reader_position_unsupported">Il formato della posizione salvata non è supportato. È stata conservata.</string>
-    <string name="reader_position_identity">La posizione salvata appartiene a un altro capitolo. È stata conservata.</string>
-    <string name="reader_position_empty">Questo capitolo non ha contenuti visibili.</string>
-    <string name="reader_position_reload">Ricarica questo capitolo per salvare la posizione di lettura.</string>
+    <string name="reader_position_empty">Questo capitolo non ha contenuti visibili</string>
+    <string name="reader_position_reload">Ricarica questo capitolo per salvare la posizione di lettura</string>
     <string name="reader_completion_save_error">Lo stato di lettura non è stato salvato</string>
     <string name="reader_completion_partial_error">Lo stato di lettura è stato salvato, ma non è stato possibile aggiornare il conteggio delle parole.</string>
     <string name="reader_completion_changed_error">Impossibile modificare lo stato di lettura. Riprova l’azione.</string>

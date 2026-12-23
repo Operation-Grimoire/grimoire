@@ -279,7 +279,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Einstellungen</string>
     <string name="action_more_actions">Weitere Aktionen</string>
-    <string name="action_open_in_webview">In WebView öffnen</string>
+    <string name="action_open_in_webview">Website öffnen</string>
     <string name="action_open_in_browser">Im Browser öffnen</string>
     <string name="action_copy_url">URL kopieren</string>
     <string name="action_stop_loading">Laden stoppen</string>
@@ -299,7 +299,7 @@
     <string name="image_share_failed">Bild konnte nicht geteilt werden</string>
     <string name="image_storage_permission">Zum Speichern wird die Speicherberechtigung benötigt</string>
     <string name="image_share_chooser">Bild teilen</string>
-    <string name="privacy_image_hint">Tippen zum Aufdecken · halten zum Spicken</string>
+    <string name="privacy_image_hint">Tippen zum Aufdecken, halten zum Spicken</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Alle Quellen durchsuchen…</string>
@@ -614,31 +614,19 @@
     <string name="webview_url_copied">URL kopiert</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Nächstes Kapitel →</string>
+    <string name="reader_next_chapter">Nächstes Kapitel</string>
     <string name="reader_hide_images">Alle Bilder in diesem Kapitel ausblenden</string>
     <string name="reader_reveal_images">Alle Bilder in diesem Kapitel anzeigen</string>
     <string name="reader_mark_unread">Als ungelesen markieren</string>
     <string name="reader_mark_read">Als gelesen markieren</string>
     <string name="reader_pause">Pause</string>
     <string name="reader_read_aloud">Vorlesen</string>
-    <string name="reader_stop">Stopp</string>
-    <string name="reader_preview_text">Franz jagt im komplett verwahrlosten Taxi quer durch Bayern. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">Vorlesen beenden</string>
     <string name="reader_font">Schriftart</string>
     <string name="reader_mark_at">Markieren bei</string>
-    <string name="reader_enable_tts">Vorlesen aktivieren</string>
-    <string name="reader_enable_tts_hint">Wiedergabesteuerung in der Leseansicht anzeigen</string>
-    <string name="reader_speech_engine">Sprach-Engine</string>
-    <string name="reader_on_device">Auf dem Gerät</string>
-    <string name="reader_speech_rate">Sprechtempo</string>
-    <string name="reader_pitch">Tonhöhe (nur auf dem Gerät)</string>
-    <string name="reader_auto_advance">Automatisch zum nächsten Kapitel</string>
-    <string name="reader_manage_voices">Stimmen &amp; weitere Einstellungen</string>
     <string name="reader_mark_percent">Prozent</string>
     <string name="reader_mark_near_end">Kurz vor Ende</string>
     <string name="reader_mark_at_end">Am Ende</string>
-    <string name="reader_orientation_free">Frei</string>
-    <string name="reader_orientation_vertical">Hochformat</string>
-    <string name="reader_orientation_horizontal">Querformat</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Erweiterungen</string>
@@ -688,7 +676,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Quelle nicht verfügbar</string>
-    <string name="error_chapter_not_found">Kapitel nicht in der Datenbank gefunden</string>
+    <string name="error_chapter_not_found">Kapitel nicht gefunden</string>
     <string name="error_unknown">Unbekannter Fehler</string>
     <string name="error_failed">Fehlgeschlagen</string>
     <string name="error_no_readable_pages">Diese Quelle stellt keine lesbaren Kapitelseiten bereit</string>
@@ -701,17 +689,8 @@
     <plurals name="novel_export_success"><item quantity="one">%1$d Kapitel exportiert</item><item quantity="other">%1$d Kapitel exportiert</item></plurals>
     <string name="extension_api_required">Erweiterung erfordert API %1$s (App-API: %2$s)</string>
     <string name="reader_position_save_error">Leseposition wurde nicht gespeichert</string>
-    <string name="reader_use_position">Diese Position verwenden</string>
-    <string name="reader_position_legacy">Eine ältere gespeicherte Leseposition wird verwendet.</string>
-    <string name="reader_position_relocated">Kapitel geändert. Passenden Absatz wiederhergestellt.</string>
-    <string name="reader_position_changed">Kapitel geändert. Der Anfang wird angezeigt.</string>
-    <string name="reader_position_hidden">Die gespeicherte Position ist hier ausgeblendet. Der nächste sichtbare Abschnitt wird angezeigt.</string>
-    <string name="reader_position_coarse">Anfang des gespeicherten Absatzes wiederhergestellt.</string>
-    <string name="reader_position_invalid">Die gespeicherte Leseposition ist ungültig. Sie wurde beibehalten.</string>
-    <string name="reader_position_unsupported">Das Format der gespeicherten Leseposition wird nicht unterstützt. Sie wurde beibehalten.</string>
-    <string name="reader_position_identity">Die gespeicherte Leseposition gehört zu einem anderen Kapitel. Sie wurde beibehalten.</string>
-    <string name="reader_position_empty">Dieses Kapitel hat keinen sichtbaren Inhalt.</string>
-    <string name="reader_position_reload">Lade dieses Kapitel neu, um deine Leseposition zu speichern.</string>
+    <string name="reader_position_empty">Dieses Kapitel hat keinen sichtbaren Inhalt</string>
+    <string name="reader_position_reload">Lade dieses Kapitel neu, um deine Leseposition zu speichern</string>
     <string name="reader_completion_save_error">Lesestatus wurde nicht gespeichert</string>
     <string name="reader_completion_partial_error">Lesestatus gespeichert, aber die Wortanzahl konnte nicht aktualisiert werden.</string>
     <string name="reader_completion_changed_error">Lesestatus konnte nicht geändert werden. Versuche die Aktion erneut.</string>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">Dodaj</string>
+    <string name="book_import_add_failed">Nie udało się dodać tej książki</string>
+    <string name="book_import_cant_open">Nie udało się otworzyć tego pliku</string>
+    <string name="book_import_invalid_epub">To nie jest prawidłowy plik EPUB lub jest uszkodzony</string>
+    <string name="book_import_no_text">Ta książka nie zawiera tekstu do czytania</string>
+    <string name="book_import_reading">Odczytywanie pliku…</string>
+    <string name="book_import_title">Dodać do biblioteki?</string>
+    <string name="book_import_unsupported">Wybierz plik EPUB lub TXT</string>
+    <string name="image_load_failed">Nie udało się wczytać obrazu</string>
+    <string name="privacy_image_hide">Ukryj obraz</string>
+    <string name="privacy_image_reveal">Pokaż obraz</string>
+    <string name="reader_error_load">Nie udało się wczytać tego rozdziału</string>
+    <string name="reader_error_offline">Brak połączenia z internetem</string>
+    <string name="reader_error_timeout">Strona internetowa nie odpowiedziała</string>
+    <string name="reader_exit_unsaved">Twój ostatni postęp czytania nie jest zapisany</string>
+    <string name="reader_leave_without_saving">Wyjdź bez zapisywania</string>
+    <string name="reader_orientation_auto">Auto</string>
+    <string name="reader_orientation_landscape">Poziomo</string>
+    <string name="reader_orientation_portrait">Pionowo</string>
+    <string name="reader_position_lost">Nie znaleziono Twojego miejsca w tym rozdziale</string>
+    <string name="reader_reload_chapter">Wczytaj rozdział ponownie</string>
+    <string name="reader_settings_animate_grimoire">Animuj słowo „grimoire”</string>
+    <string name="reader_settings_chapter_progress">Pokaż postęp w rozdziale</string>
+    <string name="reader_settings_novel_progress">Pokaż postęp w powieści</string>
+    <string name="reader_starting">Uruchamianie</string>
+    <string name="tts_add_api_key">Dodaj klucz API</string>
+    <string name="tts_default_voice">Głos domyślny</string>
+    <string name="tts_error_audio_busy">Inna aplikacja używa dźwięku</string>
+    <string name="tts_error_failed">Nie udało się odczytać tego rozdziału na głos</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs nie przyjęło klucza API</string>
+    <string name="tts_error_plan">Twój plan ElevenLabs nie obejmuje tego głosu</string>
+    <string name="tts_error_quota">Wykorzystano wszystkie znaki ElevenLabs</string>
+    <string name="tts_error_voice_unavailable">Ten głos nie jest już dostępny</string>
+    <string name="tts_install_voices_failed">Nie udało się otworzyć instalacji głosów</string>
+    <string name="tts_open_settings">Otwórz ustawienia</string>
+    <string name="tts_preview_failed">Nie udało się odtworzyć tego głosu</string>
+    <string name="tts_show_all_languages">Pokaż wszystkie języki</string>
+    <string name="tts_usage_summary_reset">Wykorzystano %1$,d z %2$,d znaków, odnowienie %3$s</string>
+    <string name="tts_voice_paid">Tylko w płatnym planie</string>
+</resources>

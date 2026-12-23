@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">ऐप की भाषा, स्रोत की भाषा</string>
     <string name="settings_reader_title">रीडर</string>
     <string name="settings_reader_subtitle">फ़ॉन्ट साइज़, पढ़ने की दिशा</string>
-    <string name="settings_tts_title">टेक्स्ट-टू-स्पीच</string>
+    <string name="settings_tts_title">पढ़कर सुनाएँ</string>
     <string name="settings_tts_subtitle">इंजन, आवाज़ें, बोलने की गति</string>
     <string name="settings_library_updates_title">लाइब्रेरी अपडेट</string>
     <string name="settings_library_updates_subtitle">आपकी लाइब्रेरी का शेड्यूल किया गया रीफ़्रेश</string>
@@ -280,7 +280,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">सेटिंग्स</string>
     <string name="action_more_actions">और विकल्प</string>
-    <string name="action_open_in_webview">WebView में खोलें</string>
+    <string name="action_open_in_webview">वेबसाइट खोलें</string>
     <string name="action_open_in_browser">ब्राउज़र में खोलें</string>
     <string name="action_copy_url">URL कॉपी करें</string>
     <string name="action_stop_loading">लोड करना रोकें</string>
@@ -300,7 +300,7 @@
     <string name="image_share_failed">इमेज शेयर नहीं हो सकी</string>
     <string name="image_storage_permission">सेव करने के लिए स्टोरेज अनुमति चाहिए</string>
     <string name="image_share_chooser">इमेज शेयर करें</string>
-    <string name="privacy_image_hint">दिखाने के लिए टैप करें · झलक के लिए दबाकर रखें</string>
+    <string name="privacy_image_hint">दिखाने के लिए टैप करें, झलक के लिए दबाकर रखें</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">सभी स्रोतों में खोजें…</string>
@@ -615,31 +615,19 @@
     <string name="webview_url_copied">URL कॉपी हो गया</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">अगला अध्याय →</string>
+    <string name="reader_next_chapter">अगला अध्याय</string>
     <string name="reader_hide_images">इस अध्याय की सभी इमेज छिपाएँ</string>
     <string name="reader_reveal_images">इस अध्याय की सभी इमेज दिखाएँ</string>
     <string name="reader_mark_unread">अनपढ़ा मार्क करें</string>
     <string name="reader_mark_read">पढ़ा हुआ मार्क करें</string>
     <string name="reader_pause">रोकें</string>
     <string name="reader_read_aloud">पढ़कर सुनाएँ</string>
-    <string name="reader_stop">बंद करें</string>
-    <string name="reader_preview_text">तेज़ भूरी लोमड़ी आलसी कुत्ते के ऊपर से कूद गई। Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">पढ़कर सुनाना बंद करें</string>
     <string name="reader_font">फ़ॉन्ट</string>
     <string name="reader_mark_at">कब मार्क करें</string>
-    <string name="reader_enable_tts">टेक्स्ट-टू-स्पीच चालू करें</string>
-    <string name="reader_enable_tts_hint">रीडर में प्लेबैक कंट्रोल दिखाएँ</string>
-    <string name="reader_speech_engine">स्पीच इंजन</string>
-    <string name="reader_on_device">डिवाइस पर</string>
-    <string name="reader_speech_rate">बोलने की गति</string>
-    <string name="reader_pitch">पिच (केवल डिवाइस पर)</string>
-    <string name="reader_auto_advance">अगले अध्याय पर अपने-आप जाएँ</string>
-    <string name="reader_manage_voices">आवाज़ें और अन्य सेटिंग्स प्रबंधित करें</string>
     <string name="reader_mark_percent">प्रतिशत</string>
     <string name="reader_mark_near_end">अंत के पास</string>
     <string name="reader_mark_at_end">अंत में</string>
-    <string name="reader_orientation_free">ऑटो</string>
-    <string name="reader_orientation_vertical">वर्टिकल</string>
-    <string name="reader_orientation_horizontal">हॉरिज़ॉन्टल</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">एक्सटेंशन</string>
@@ -689,7 +677,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">स्रोत उपलब्ध नहीं है</string>
-    <string name="error_chapter_not_found">डेटाबेस में अध्याय नहीं मिला</string>
+    <string name="error_chapter_not_found">अध्याय नहीं मिला</string>
     <string name="error_unknown">अज्ञात त्रुटि</string>
     <string name="error_failed">विफल</string>
     <string name="error_no_readable_pages">यह स्रोत पढ़ने लायक अध्याय पेज नहीं देता</string>
@@ -702,17 +690,8 @@
     <plurals name="novel_export_success"><item quantity="one">%1$d अध्याय एक्सपोर्ट किया गया</item><item quantity="other">%1$d अध्याय एक्सपोर्ट किए गए</item></plurals>
     <string name="extension_api_required">एक्सटेंशन के लिए API %1$s चाहिए (ऐप API: %2$s)</string>
     <string name="reader_position_save_error">पढ़ने की स्थिति सहेजी नहीं गई</string>
-    <string name="reader_use_position">इस स्थिति का उपयोग करें</string>
-    <string name="reader_position_legacy">पहले सहेजी गई पढ़ने की स्थिति का उपयोग हो रहा है।</string>
-    <string name="reader_position_relocated">अध्याय बदल गया है। मेल खाता अनुच्छेद बहाल किया गया।</string>
-    <string name="reader_position_changed">अध्याय बदल गया है। शुरुआत दिखाई जा रही है।</string>
-    <string name="reader_position_hidden">सहेजी गई स्थिति यहाँ छिपी है। अगला दिखाई देने वाला भाग दिखाया जा रहा है।</string>
-    <string name="reader_position_coarse">सहेजे गए अनुच्छेद की शुरुआत बहाल की गई।</string>
-    <string name="reader_position_invalid">सहेजी गई पढ़ने की स्थिति अमान्य है। उसे सुरक्षित रखा गया है।</string>
-    <string name="reader_position_unsupported">सहेजी गई पढ़ने की स्थिति का प्रारूप समर्थित नहीं है। उसे सुरक्षित रखा गया है।</string>
-    <string name="reader_position_identity">सहेजी गई पढ़ने की स्थिति किसी अन्य अध्याय की है। उसे सुरक्षित रखा गया है।</string>
-    <string name="reader_position_empty">इस अध्याय में दिखाई देने वाली सामग्री नहीं है।</string>
-    <string name="reader_position_reload">पढ़ने की स्थिति सहेजने के लिए यह अध्याय फिर लोड करें।</string>
+    <string name="reader_position_empty">इस अध्याय में दिखाई देने वाली सामग्री नहीं है</string>
+    <string name="reader_position_reload">पढ़ने की स्थिति सहेजने के लिए यह अध्याय फिर लोड करें</string>
     <string name="reader_completion_save_error">पढ़ा हुआ या अपठित चिह्न सहेजा नहीं गया</string>
     <string name="reader_completion_partial_error">पढ़ा हुआ या अपठित चिह्न सहेज लिया गया, लेकिन शब्दों की संख्या अपडेट नहीं हो सकी।</string>
     <string name="reader_completion_changed_error">पढ़ा हुआ या अपठित चिह्न बदला नहीं जा सका। फिर से प्रयास करें।</string>

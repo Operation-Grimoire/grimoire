@@ -141,13 +141,13 @@
     <string name="tour_step_reader_settings_title">Налаштуйте під себе</string>
     <string name="tour_step_reader_settings_body">Змінюйте шрифт, розмір тексту, інтервали, кольори тощо.</string>
     <string name="tour_step_reader_read_aloud_title">Читати вголос</string>
-    <string name="tour_step_reader_read_aloud_body">Слухайте розділ за допомогою озвучування тексту.</string>
+    <string name="tour_step_reader_read_aloud_body">Слухайте розділ замість читання.</string>
     <string name="tour_step_reader_chapters_title">Наступний розділ</string>
     <string name="tour_step_reader_chapters_body">Тут можна перейти до наступного розділу, а кнопкою з іншого боку — повернутися назад.</string>
     <string name="tour_step_reader_mark_read_title">Позначити прочитаним</string>
     <string name="tour_step_reader_mark_read_body">Позначте цей розділ прочитаним або непрочитаним.</string>
-    <string name="tour_step_reader_webview_title">Оригінальна сторінка</string>
-    <string name="tour_step_reader_webview_body">Відкрийте розділ на сайті джерела — зручно для входу, капчі чи розділу, що не завантажився.</string>
+    <string name="tour_step_reader_webview_title">Відкрити вебсайт</string>
+    <string name="tour_step_reader_webview_body">Відкрийте розділ на сайті джерела, зручно для входу, капчі чи розділу, що не завантажився.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Діагностика</string>
@@ -375,11 +375,7 @@
     <string name="action_previous">Попередній</string>
     <string name="action_play">Відтворити</string>
     <string name="action_stop">Зупинити</string>
-    <string name="tts_notification_title">Озвучування тексту</string>
-    <string name="tts_error_request_failed">Помилка запиту до ElevenLabs</string>
-    <string name="tts_error_play_audio">Не вдалося відтворити аудіо</string>
-    <string name="tts_error_play_preview">Не вдалося відтворити зразок</string>
-    <string name="tts_error_start_playback">Не вдалося почати відтворення</string>
+    <string name="tts_notification_title">Читати вголос</string>
     <string name="notification_channel_downloads">Завантаження розділів</string>
     <string name="notification_channel_downloads_desc">Фонове завантаження розділів</string>
     <string name="notification_channel_backups">Резервні копії</string>
@@ -388,28 +384,11 @@
     <string name="notification_channel_app_updates_desc">Фонове завантаження оновлень застосунку</string>
     <string name="notification_channel_library_updates">Оновлення бібліотеки</string>
     <string name="notification_channel_library_updates_desc">Перебіг і результати фонового оновлення бібліотеки</string>
-    <string name="notification_channel_tts">Озвучування тексту</string>
+    <string name="notification_channel_tts">Читати вголос</string>
     <string name="notification_channel_tts_desc">Керування читанням уголос</string>
-    <string name="tts_error_no_chapters">У цій новелі немає розділів для читання</string>
-    <string name="tts_error_missing_api_key">Додайте ключ API ElevenLabs у Налаштування → Озвучування тексту</string>
+    <string name="tts_error_missing_api_key">Спершу додайте ключ API ElevenLabs</string>
     <string name="tts_error_device_unavailable">Рушій мовлення пристрою недоступний</string>
-    <string name="tts_error_chapter_not_found">Розділ не знайдено</string>
     <string name="tts_error_no_readable_text">У цьому розділі немає тексту для читання</string>
-    <string name="tts_error_audio_focus">Не вдалося отримати аудіофокус</string>
-    <string name="tts_error_device_engine">Помилка рушія мовлення пристрою</string>
-    <string name="tts_error_device_engine_code">Помилка рушія мовлення пристрою (%1$d)</string>
     <string name="extension_download_failed_http">Не вдалося завантажити: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Помилка рушія мовлення на пристрої</string>
-    <string name="tts_error_preview_engine_code">Помилка рушія мовлення на пристрої (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Помилка відтворення аудіо (%1$d)</string>
-    <string name="tts_error_no_default_voice">Типовий голос ElevenLabs недоступний — виберіть голос у налаштуваннях озвучування тексту</string>
-    <string name="tts_error_no_default_voice_preview">Типовий голос ElevenLabs недоступний — виберіть голос для прослуховування</string>
-    <string name="tts_error_source_unavailable">Джерело недоступне — завантажте розділ, щоб слухати офлайн</string>
-    <string name="tts_error_source_no_text">Це джерело не може прочитати текст розділу — завантажте його, щоб слухати офлайн</string>
-    <string name="tts_error_api_key_first">Спершу додайте ключ API ElevenLabs.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: недійсний ключ API або доступ до API на безкоштовному тарифі вимкнено</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: ваш тариф цього не дозволяє — див. налаштування озвучування тексту</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: перевищено ліміт запитів або квоту символів</string>
-    <string name="tts_error_elevenlabs_code">Помилка запиту до ElevenLabs (%1$d)</string>
+    <string name="tts_error_source_unavailable">Джерело недоступне. Завантажте розділ, щоб слухати офлайн</string>
 </resources>

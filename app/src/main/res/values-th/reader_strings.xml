@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">เพิ่ม</string>
+    <string name="book_import_add_failed">เพิ่มหนังสือเล่มนี้ไม่ได้</string>
+    <string name="book_import_cant_open">เปิดไฟล์นี้ไม่ได้</string>
+    <string name="book_import_invalid_epub">ไม่ใช่ไฟล์ EPUB ที่ถูกต้อง หรือไฟล์เสียหาย</string>
+    <string name="book_import_no_text">หนังสือเล่มนี้ไม่มีข้อความที่อ่านได้</string>
+    <string name="book_import_reading">กำลังอ่านไฟล์…</string>
+    <string name="book_import_title">เพิ่มลงในคลังหรือไม่</string>
+    <string name="book_import_unsupported">เลือกไฟล์ EPUB หรือ TXT</string>
+    <string name="image_load_failed">โหลดรูปภาพไม่ได้</string>
+    <string name="privacy_image_hide">ซ่อนรูปภาพ</string>
+    <string name="privacy_image_reveal">แสดงรูปภาพ</string>
+    <string name="reader_error_load">โหลดตอนนี้ไม่ได้</string>
+    <string name="reader_error_offline">ไม่มีการเชื่อมต่ออินเทอร์เน็ต</string>
+    <string name="reader_error_timeout">เว็บไซต์ไม่ตอบสนอง</string>
+    <string name="reader_exit_unsaved">ยังไม่ได้บันทึกความคืบหน้าการอ่านล่าสุด</string>
+    <string name="reader_leave_without_saving">ออกโดยไม่บันทึก</string>
+    <string name="reader_orientation_auto">อัตโนมัติ</string>
+    <string name="reader_orientation_landscape">แนวนอน</string>
+    <string name="reader_orientation_portrait">แนวตั้ง</string>
+    <string name="reader_position_lost">ไม่พบตำแหน่งที่คุณอ่านค้างไว้ในตอนนี้</string>
+    <string name="reader_reload_chapter">โหลดตอนใหม่</string>
+    <string name="reader_settings_animate_grimoire">ทำให้คำว่า “grimoire” เคลื่อนไหว</string>
+    <string name="reader_settings_chapter_progress">แสดงความคืบหน้าของตอน</string>
+    <string name="reader_settings_novel_progress">แสดงความคืบหน้าของนิยาย</string>
+    <string name="reader_starting">กำลังเริ่ม</string>
+    <string name="tts_add_api_key">เพิ่ม API key</string>
+    <string name="tts_default_voice">เสียงเริ่มต้น</string>
+    <string name="tts_error_audio_busy">แอปอื่นกำลังใช้เสียงอยู่</string>
+    <string name="tts_error_failed">อ่านออกเสียงตอนนี้ไม่ได้</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs ไม่ยอมรับ API key นี้</string>
+    <string name="tts_error_plan">แพ็กเกจ ElevenLabs ของคุณไม่มีเสียงนี้</string>
+    <string name="tts_error_quota">คุณใช้ตัวอักษร ElevenLabs หมดแล้ว</string>
+    <string name="tts_error_voice_unavailable">เสียงนี้ใช้งานไม่ได้แล้ว</string>
+    <string name="tts_install_voices_failed">เปิดหน้าติดตั้งเสียงไม่ได้</string>
+    <string name="tts_open_settings">เปิดการตั้งค่า</string>
+    <string name="tts_preview_failed">เล่นเสียงนี้ไม่ได้</string>
+    <string name="tts_show_all_languages">แสดงภาษาทั้งหมด</string>
+    <string name="tts_usage_summary_reset">ใช้ไปแล้ว %1$,d จาก %2$,d ตัวอักษร รีเซ็ต %3$s</string>
+    <string name="tts_voice_paid">เฉพาะแพ็กเกจแบบชำระเงิน</string>
+</resources>

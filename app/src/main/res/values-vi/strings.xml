@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">Ngôn ngữ ứng dụng, ngôn ngữ nguồn</string>
     <string name="settings_reader_title">Trình đọc</string>
     <string name="settings_reader_subtitle">Cỡ chữ, hướng đọc</string>
-    <string name="settings_tts_title">Chuyển văn bản thành giọng nói</string>
+    <string name="settings_tts_title">Đọc to</string>
     <string name="settings_tts_subtitle">Công cụ, giọng đọc, tốc độ đọc</string>
     <string name="settings_library_updates_title">Cập nhật thư viện</string>
     <string name="settings_library_updates_subtitle">Làm mới thư viện theo lịch</string>
@@ -272,7 +272,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Cài đặt</string>
     <string name="action_more_actions">Thao tác khác</string>
-    <string name="action_open_in_webview">Mở trong WebView</string>
+    <string name="action_open_in_webview">Mở trang web</string>
     <string name="action_open_in_browser">Mở trong trình duyệt</string>
     <string name="action_copy_url">Sao chép URL</string>
     <string name="action_stop_loading">Dừng tải</string>
@@ -292,7 +292,7 @@
     <string name="image_share_failed">Không thể chia sẻ ảnh</string>
     <string name="image_storage_permission">Cần quyền truy cập bộ nhớ để lưu</string>
     <string name="image_share_chooser">Chia sẻ ảnh</string>
-    <string name="privacy_image_hint">Chạm để hiện · giữ để xem nhanh</string>
+    <string name="privacy_image_hint">Chạm để hiện, giữ để xem nhanh</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Tìm trên tất cả nguồn…</string>
@@ -599,31 +599,19 @@
     <string name="webview_url_copied">Đã sao chép URL</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Chương tiếp theo →</string>
+    <string name="reader_next_chapter">Chương tiếp theo</string>
     <string name="reader_hide_images">Ẩn tất cả ảnh trong chương này</string>
     <string name="reader_reveal_images">Hiện tất cả ảnh trong chương này</string>
     <string name="reader_mark_unread">Đánh dấu chưa đọc</string>
     <string name="reader_mark_read">Đánh dấu đã đọc</string>
     <string name="reader_pause">Tạm dừng</string>
     <string name="reader_read_aloud">Đọc to</string>
-    <string name="reader_stop">Dừng</string>
-    <string name="reader_preview_text">Con cáo nâu nhanh nhẹn nhảy qua chú chó lười biếng. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">Dừng đọc to</string>
     <string name="reader_font">Phông chữ</string>
     <string name="reader_mark_at">Đánh dấu khi</string>
-    <string name="reader_enable_tts">Bật chuyển văn bản thành giọng nói</string>
-    <string name="reader_enable_tts_hint">Hiện nút điều khiển phát trong trình đọc</string>
-    <string name="reader_speech_engine">Công cụ giọng nói</string>
-    <string name="reader_on_device">Trên thiết bị</string>
-    <string name="reader_speech_rate">Tốc độ đọc</string>
-    <string name="reader_pitch">Cao độ (chỉ trên thiết bị)</string>
-    <string name="reader_auto_advance">Tự động chuyển sang chương tiếp theo</string>
-    <string name="reader_manage_voices">Quản lý giọng đọc &amp; cài đặt khác</string>
     <string name="reader_mark_percent">Phần trăm</string>
     <string name="reader_mark_near_end">Gần cuối</string>
     <string name="reader_mark_at_end">Ở cuối</string>
-    <string name="reader_orientation_free">Tự do</string>
-    <string name="reader_orientation_vertical">Dọc</string>
-    <string name="reader_orientation_horizontal">Ngang</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Tiện ích mở rộng</string>
@@ -673,7 +661,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Nguồn không khả dụng</string>
-    <string name="error_chapter_not_found">Không tìm thấy chương trong cơ sở dữ liệu</string>
+    <string name="error_chapter_not_found">Không tìm thấy chương</string>
     <string name="error_unknown">Lỗi không xác định</string>
     <string name="error_failed">Thất bại</string>
     <string name="error_no_readable_pages">Nguồn này không cung cấp trang chương có thể đọc</string>
@@ -686,17 +674,8 @@
     <plurals name="novel_export_success"><item quantity="other">Đã xuất %1$d chương</item></plurals>
     <string name="extension_api_required">Tiện ích mở rộng yêu cầu API %1$s (API ứng dụng: %2$s)</string>
     <string name="reader_position_save_error">Chưa lưu được vị trí đọc</string>
-    <string name="reader_use_position">Dùng vị trí này</string>
-    <string name="reader_position_legacy">Đang dùng vị trí đọc đã lưu trước đó.</string>
-    <string name="reader_position_relocated">Chương đã thay đổi. Đã khôi phục đoạn văn tương ứng.</string>
-    <string name="reader_position_changed">Chương đã thay đổi. Đang hiển thị phần đầu.</string>
-    <string name="reader_position_hidden">Vị trí đã lưu bị ẩn ở đây. Đang hiển thị phần tiếp theo có thể thấy.</string>
-    <string name="reader_position_coarse">Đã khôi phục đầu đoạn văn đã lưu.</string>
-    <string name="reader_position_invalid">Vị trí đọc đã lưu không hợp lệ. Bản ghi được giữ lại.</string>
-    <string name="reader_position_unsupported">Định dạng vị trí đọc đã lưu không được hỗ trợ. Bản ghi được giữ lại.</string>
-    <string name="reader_position_identity">Vị trí đã lưu thuộc chương khác. Bản ghi được giữ lại.</string>
-    <string name="reader_position_empty">Chương này không có nội dung hiển thị.</string>
-    <string name="reader_position_reload">Tải lại chương này để lưu vị trí đọc của bạn.</string>
+    <string name="reader_position_empty">Chương này không có nội dung hiển thị</string>
+    <string name="reader_position_reload">Tải lại chương này để lưu vị trí đọc của bạn</string>
     <string name="reader_completion_save_error">Chưa lưu trạng thái đọc</string>
     <string name="reader_completion_partial_error">Đã lưu trạng thái đọc nhưng không thể cập nhật số từ.</string>
     <string name="reader_completion_changed_error">Không thể thay đổi trạng thái đọc. Hãy thử lại thao tác.</string>

@@ -47,16 +47,12 @@
     <!-- 阅读器设置 -->
     <string name="settings_section_appearance">外观</string>
     <string name="reader_settings_color_theme">配色主题</string>
-    <string name="reader_settings_font_size">字号</string>
-    <string name="reader_settings_line_height">行高</string>
-    <string name="reader_settings_paragraph_spacing">段落间距</string>
     <string name="settings_section_reading">阅读</string>
     <string name="reader_settings_auto_mark">自动标为已读</string>
     <string name="reader_settings_within_last">距末尾</string>
     <plurals name="reader_settings_paragraph_count"><item quantity="other">%1$d 个段落</item></plurals>
     <string name="reader_settings_rotation">屏幕方向</string>
-    <string name="reader_settings_hide_status_bar">隐藏通知栏</string>
-    <string name="reader_settings_hide_status_bar_summary">阅读时隐藏屏幕顶部的状态栏</string>
+    <string name="reader_settings_hide_status_bar">隐藏状态栏</string>
     <string name="settings_section_privacy">隐私</string>
     <string name="reader_settings_hide_images">隐藏图片</string>
     <string name="reader_settings_hide_images_summary">默认隐藏正文图片，点按可显示，长按可临时查看</string>
@@ -191,39 +187,23 @@
     <string name="library_update_last">上次更新</string>
 
     <!-- 语音朗读 -->
-    <string name="tts_enable">启用语音朗读</string>
-    <string name="tts_enable_summary">在阅读器中显示朗读控件</string>
+    <string name="tts_enable">朗读</string>
     <string name="tts_speech_engine">语音引擎</string>
     <string name="tts_on_device">设备端</string>
     <string name="tts_elevenlabs">ElevenLabs</string>
-    <string name="tts_device_summary">使用设备内置语音朗读，可离线使用。</string>
-    <string name="tts_elevenlabs_summary">使用 ElevenLabs 的自然云端语音，需要网络连接，并按账户朗读字符数计费。</string>
-    <string name="tts_elevenlabs_account">ElevenLabs 账户</string>
     <string name="tts_api_key">API 密钥</string>
-    <string name="tts_playback">播放</string>
     <string name="tts_speech_rate">语速</string>
-    <string name="tts_pitch">音高（仅设备端）</string>
+    <string name="tts_pitch">音高</string>
     <string name="tts_auto_advance">自动进入下一章</string>
-    <string name="tts_auto_advance_summary">当前章节结束后继续朗读下一章</string>
     <string name="tts_voices">语音</string>
-    <string name="tts_voices_summary">为每种语言选择朗读语音。小说会按内容语言匹配。</string>
-    <string name="tts_custom_voice">已选择自定义语音</string>
-    <string name="tts_system_default">系统默认</string>
-    <string name="tts_credit_usage">额度用量</string>
-    <string name="tts_refresh_usage">刷新用量</string>
-    <string name="tts_usage_api_key_hint">在上方输入 API 密钥以查看剩余字符数。</string>
+    <string name="tts_custom_voice">自定义语音</string>
     <string name="tts_loading">正在加载…</string>
-    <string name="tts_usage_summary">已使用 %1$,d / %2$,d 个字符</string>
-    <string name="tts_quota_reset">额度于 %1$s 重置</string>
+    <string name="tts_usage_summary">已使用 %1$,d 个字符（共 %2$,d 个）</string>
     <string name="tts_voice_title">语音</string>
-    <string name="tts_voice_needs_key">请先在语音朗读设置中添加 ElevenLabs API 密钥，再选择云端语音。</string>
-    <string name="tts_elevenlabs_plan_note">ElevenLabs 免费方案额度有限（约每月 10,000 个字符），许多语音（甚至部分默认语音）需要付费方案。如果某个语音无法播放，请尝试其他语音，或改用可无限离线朗读的设备端引擎。</string>
-    <string name="tts_system_default_summary">由引擎为此语言选择语音</string>
+    <string name="tts_voice_needs_key">请先添加 ElevenLabs API 密钥</string>
     <string name="tts_install_voices">安装更多语音…</string>
-    <string name="tts_install_voices_summary">下载设备端引擎的更多语音数据</string>
     <string name="tts_stop_preview">停止试听</string>
     <string name="tts_preview_voice">试听语音</string>
-    <string name="tts_load_usage_failed">无法加载用量</string>
     <string name="tts_load_voices_failed">无法加载语音</string>
 
     <!-- GitHub 连接 -->
@@ -282,16 +262,8 @@
     <string name="language_global">全局</string>
     <string name="language_added_here">在此处添加</string>
     <string name="language_hidden_here">在此处隐藏</string>
-    <string name="tts_voice_quality_very_high">极高音质</string>
-    <string name="tts_voice_quality_high">高音质</string>
-    <string name="tts_voice_quality_normal">普通音质</string>
-    <string name="tts_voice_quality_low">低音质</string>
-    <string name="tts_voice_online">需联网</string>
+    <string name="tts_voice_online">需要联网</string>
     <string name="tts_voice_not_installed">未安装</string>
-    <string name="tts_voice_category_default">默认语音</string>
-    <string name="tts_voice_category_personal">你的克隆语音</string>
-    <string name="tts_voice_category_workspace">工作区语音</string>
-    <string name="tts_voice_category_community">语音库 · 仅限付费方案</string>
     <string name="github_error_access_denied">授权被拒绝</string>
     <string name="github_error_expired">授权完成前验证码已过期</string>
     <string name="github_error_cancelled">已取消</string>

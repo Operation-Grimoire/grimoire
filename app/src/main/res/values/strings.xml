@@ -25,7 +25,7 @@
     <string name="settings_languages_subtitle">App language, source language</string>
     <string name="settings_reader_title">Reader</string>
     <string name="settings_reader_subtitle">Font size, reading direction</string>
-    <string name="settings_tts_title">Text-to-speech</string>
+    <string name="settings_tts_title">Read aloud</string>
     <string name="settings_tts_subtitle">Engine, voices, speech rate</string>
     <string name="settings_library_updates_title">Library updates</string>
     <string name="settings_library_updates_subtitle">Scheduled refresh of your library</string>
@@ -279,7 +279,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Settings</string>
     <string name="action_more_actions">More actions</string>
-    <string name="action_open_in_webview">Open in WebView</string>
+    <string name="action_open_in_webview">Open website</string>
     <string name="action_open_in_browser">Open in browser</string>
     <string name="action_copy_url">Copy URL</string>
     <string name="action_stop_loading">Stop loading</string>
@@ -299,7 +299,7 @@
     <string name="image_share_failed">Couldn\'t share image</string>
     <string name="image_storage_permission">Storage permission needed to save</string>
     <string name="image_share_chooser">Share image</string>
-    <string name="privacy_image_hint">Tap to reveal · hold to peek</string>
+    <string name="privacy_image_hint">Tap to reveal, hold to peek</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Search all sources…</string>
@@ -614,31 +614,19 @@
     <string name="webview_url_copied">Copied URL</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Next chapter →</string>
+    <string name="reader_next_chapter">Next chapter</string>
     <string name="reader_hide_images">Hide all images in this chapter</string>
     <string name="reader_reveal_images">Reveal all images in this chapter</string>
     <string name="reader_mark_unread">Mark as unread</string>
     <string name="reader_mark_read">Mark as read</string>
     <string name="reader_pause">Pause</string>
     <string name="reader_read_aloud">Read aloud</string>
-    <string name="reader_stop">Stop</string>
-    <string name="reader_preview_text">The quick brown fox jumps over the lazy dog. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">Stop reading aloud</string>
     <string name="reader_font">Font</string>
     <string name="reader_mark_at">Mark at</string>
-    <string name="reader_enable_tts">Enable text-to-speech</string>
-    <string name="reader_enable_tts_hint">Show playback controls in the reader</string>
-    <string name="reader_speech_engine">Speech engine</string>
-    <string name="reader_on_device">On-device</string>
-    <string name="reader_speech_rate">Speech rate</string>
-    <string name="reader_pitch">Pitch (on-device only)</string>
-    <string name="reader_auto_advance">Auto-advance to next chapter</string>
-    <string name="reader_manage_voices">Manage voices &amp; more settings</string>
     <string name="reader_mark_percent">Percent</string>
     <string name="reader_mark_near_end">Near end</string>
     <string name="reader_mark_at_end">At end</string>
-    <string name="reader_orientation_free">Free</string>
-    <string name="reader_orientation_vertical">Vertical</string>
-    <string name="reader_orientation_horizontal">Horizontal</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Extensions</string>
@@ -688,7 +676,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Source not available</string>
-    <string name="error_chapter_not_found">Chapter not found in database</string>
+    <string name="error_chapter_not_found">Chapter not found</string>
     <string name="error_unknown">Unknown error</string>
     <string name="error_failed">Failed</string>
     <string name="error_no_readable_pages">This source does not provide readable chapter pages</string>
@@ -701,17 +689,8 @@
     <plurals name="novel_export_success"><item quantity="one">Exported %1$d chapter</item><item quantity="other">Exported %1$d chapters</item></plurals>
     <string name="extension_api_required">Extension requires API %1$s (app API: %2$s)</string>
     <string name="reader_position_save_error">Reading position was not saved</string>
-    <string name="reader_use_position">Use this position</string>
-    <string name="reader_position_legacy">Using an older saved reading position.</string>
-    <string name="reader_position_relocated">Chapter changed. Restored the matching paragraph.</string>
-    <string name="reader_position_changed">Chapter changed. Showing the beginning.</string>
-    <string name="reader_position_hidden">Saved position is hidden here. Showing the next visible section.</string>
-    <string name="reader_position_coarse">Restored to the start of the saved paragraph.</string>
-    <string name="reader_position_invalid">Saved reading position is invalid. It has been retained.</string>
-    <string name="reader_position_unsupported">Saved reading position uses an unsupported format. It has been retained.</string>
-    <string name="reader_position_identity">Saved reading position belongs to another chapter. It has been retained.</string>
-    <string name="reader_position_empty">This chapter has no visible content.</string>
-    <string name="reader_position_reload">Reload this chapter to save your reading position.</string>
+    <string name="reader_position_empty">This chapter has no visible content</string>
+    <string name="reader_position_reload">Reload this chapter to save your reading position</string>
     <string name="reader_completion_save_error">Read status was not saved</string>
     <string name="reader_completion_partial_error">Read status was saved, but word counts could not be updated.</string>
     <string name="reader_completion_changed_error">Read status could not be changed. Try the action again.</string>

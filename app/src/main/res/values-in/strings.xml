@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">Bahasa aplikasi, bahasa sumber</string>
     <string name="settings_reader_title">Pembaca</string>
     <string name="settings_reader_subtitle">Ukuran font, arah baca</string>
-    <string name="settings_tts_title">Teks ke ucapan</string>
+    <string name="settings_tts_title">Bacakan</string>
     <string name="settings_tts_subtitle">Mesin, suara, kecepatan bicara</string>
     <string name="settings_library_updates_title">Pembaruan pustaka</string>
     <string name="settings_library_updates_subtitle">Penyegaran pustaka terjadwal</string>
@@ -272,7 +272,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Setelan</string>
     <string name="action_more_actions">Tindakan lainnya</string>
-    <string name="action_open_in_webview">Buka di WebView</string>
+    <string name="action_open_in_webview">Buka situs web</string>
     <string name="action_open_in_browser">Buka di browser</string>
     <string name="action_copy_url">Salin URL</string>
     <string name="action_stop_loading">Hentikan pemuatan</string>
@@ -292,7 +292,7 @@
     <string name="image_share_failed">Tidak dapat membagikan gambar</string>
     <string name="image_storage_permission">Izin penyimpanan diperlukan untuk menyimpan</string>
     <string name="image_share_chooser">Bagikan gambar</string>
-    <string name="privacy_image_hint">Ketuk untuk menampilkan · tahan untuk mengintip</string>
+    <string name="privacy_image_hint">Ketuk untuk menampilkan, tahan untuk mengintip</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Cari di semua sumber…</string>
@@ -599,31 +599,19 @@
     <string name="webview_url_copied">URL disalin</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Bab berikutnya →</string>
+    <string name="reader_next_chapter">Bab berikutnya</string>
     <string name="reader_hide_images">Sembunyikan semua gambar di bab ini</string>
     <string name="reader_reveal_images">Tampilkan semua gambar di bab ini</string>
     <string name="reader_mark_unread">Tandai belum dibaca</string>
     <string name="reader_mark_read">Tandai sudah dibaca</string>
     <string name="reader_pause">Jeda</string>
     <string name="reader_read_aloud">Bacakan</string>
-    <string name="reader_stop">Berhenti</string>
-    <string name="reader_preview_text">Pada suatu pagi yang cerah, seekor rubah cokelat melompati anjing yang sedang malas. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">Berhenti membacakan</string>
     <string name="reader_font">Font</string>
     <string name="reader_mark_at">Tandai pada</string>
-    <string name="reader_enable_tts">Aktifkan teks ke ucapan</string>
-    <string name="reader_enable_tts_hint">Tampilkan kontrol pemutaran di pembaca</string>
-    <string name="reader_speech_engine">Mesin ucapan</string>
-    <string name="reader_on_device">Di perangkat</string>
-    <string name="reader_speech_rate">Kecepatan bicara</string>
-    <string name="reader_pitch">Nada (hanya di perangkat)</string>
-    <string name="reader_auto_advance">Lanjut otomatis ke bab berikutnya</string>
-    <string name="reader_manage_voices">Kelola suara &amp; setelan lainnya</string>
     <string name="reader_mark_percent">Persen</string>
     <string name="reader_mark_near_end">Hampir akhir</string>
     <string name="reader_mark_at_end">Di akhir</string>
-    <string name="reader_orientation_free">Bebas</string>
-    <string name="reader_orientation_vertical">Vertikal</string>
-    <string name="reader_orientation_horizontal">Horizontal</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Ekstensi</string>
@@ -673,7 +661,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Sumber tidak tersedia</string>
-    <string name="error_chapter_not_found">Bab tidak ditemukan di database</string>
+    <string name="error_chapter_not_found">Bab tidak ditemukan</string>
     <string name="error_unknown">Error tidak diketahui</string>
     <string name="error_failed">Gagal</string>
     <string name="error_no_readable_pages">Sumber ini tidak menyediakan halaman bab yang bisa dibaca</string>
@@ -686,17 +674,8 @@
     <plurals name="novel_export_success"><item quantity="other">%1$d bab diekspor</item></plurals>
     <string name="extension_api_required">Ekstensi memerlukan API %1$s (API aplikasi: %2$s)</string>
     <string name="reader_position_save_error">Posisi baca tidak tersimpan</string>
-    <string name="reader_use_position">Gunakan posisi ini</string>
-    <string name="reader_position_legacy">Menggunakan posisi baca yang tersimpan sebelumnya.</string>
-    <string name="reader_position_relocated">Bab berubah. Paragraf yang cocok dipulihkan.</string>
-    <string name="reader_position_changed">Bab berubah. Menampilkan bagian awal.</string>
-    <string name="reader_position_hidden">Posisi tersimpan tersembunyi di sini. Menampilkan bagian berikutnya yang terlihat.</string>
-    <string name="reader_position_coarse">Dipulihkan ke awal paragraf tersimpan.</string>
-    <string name="reader_position_invalid">Posisi baca tersimpan tidak valid. Posisi tersebut tetap disimpan.</string>
-    <string name="reader_position_unsupported">Format posisi baca tersimpan tidak didukung. Posisi tersebut tetap disimpan.</string>
-    <string name="reader_position_identity">Posisi baca tersimpan milik bab lain. Posisi tersebut tetap disimpan.</string>
-    <string name="reader_position_empty">Bab ini tidak memiliki konten yang terlihat.</string>
-    <string name="reader_position_reload">Muat ulang bab ini untuk menyimpan posisi baca Anda.</string>
+    <string name="reader_position_empty">Bab ini tidak memiliki konten yang terlihat</string>
+    <string name="reader_position_reload">Muat ulang bab ini untuk menyimpan posisi baca Anda</string>
     <string name="reader_completion_save_error">Status baca tidak tersimpan</string>
     <string name="reader_completion_partial_error">Status baca tersimpan, tetapi jumlah kata tidak dapat diperbarui.</string>
     <string name="reader_completion_changed_error">Status baca tidak dapat diubah. Coba tindakan ini lagi.</string>

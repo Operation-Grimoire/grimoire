@@ -1,9 +1,11 @@
 package io.grimoire.app.data.txt
 
 import io.grimoire.app.data.book.BookChapter
+import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.BookPage
 import io.grimoire.app.data.book.BookParser
 import io.grimoire.app.data.book.ParsedBook
+import io.grimoire.app.data.book.UnreadableBookException
 import io.grimoire.app.data.book.bookTitleFromFileName
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -63,7 +65,7 @@ object TxtParser : BookParser {
             }
         }
         finishChapter()
-        require(chapters.isNotEmpty()) { "TXT file contains no readable text" }
+        if (chapters.isEmpty()) throw UnreadableBookException(BookImportFailure.NO_TEXT, "TXT without text")
 
         return ParsedBook(
             title = title,

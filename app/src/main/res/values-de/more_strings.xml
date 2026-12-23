@@ -132,13 +132,13 @@
     <string name="tour_step_reader_settings_title">Ganz nach deinem Geschmack</string>
     <string name="tour_step_reader_settings_body">Ändere Schriftart, Textgröße, Abstände, Farben und mehr.</string>
     <string name="tour_step_reader_read_aloud_title">Vorlesen</string>
-    <string name="tour_step_reader_read_aloud_body">Lass dir das Kapitel per Sprachausgabe vorlesen.</string>
+    <string name="tour_step_reader_read_aloud_body">Hör dir das Kapitel an, statt es zu lesen.</string>
     <string name="tour_step_reader_chapters_title">Nächstes Kapitel</string>
     <string name="tour_step_reader_chapters_body">Hier geht es zum nächsten Kapitel, mit der Schaltfläche am anderen Ende zurück.</string>
     <string name="tour_step_reader_mark_read_title">Als gelesen markieren</string>
     <string name="tour_step_reader_mark_read_body">Markiere dieses Kapitel als gelesen oder ungelesen.</string>
-    <string name="tour_step_reader_webview_title">Originalseite</string>
-    <string name="tour_step_reader_webview_body">Öffne das Kapitel auf der Website der Quelle – praktisch für Logins, Captchas oder ein Kapitel, das nicht geladen hat.</string>
+    <string name="tour_step_reader_webview_title">Website öffnen</string>
+    <string name="tour_step_reader_webview_body">Öffne das Kapitel auf der Website der Quelle, praktisch für Logins, Captchas oder ein Kapitel, das nicht geladen hat.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Diagnose</string>
@@ -295,10 +295,6 @@
     <string name="action_play">Abspielen</string>
     <string name="action_stop">Stopp</string>
     <string name="tts_notification_title">Vorlesen</string>
-    <string name="tts_error_request_failed">ElevenLabs-Anfrage fehlgeschlagen</string>
-    <string name="tts_error_play_audio">Audio konnte nicht abgespielt werden</string>
-    <string name="tts_error_play_preview">Hörprobe konnte nicht abgespielt werden</string>
-    <string name="tts_error_start_playback">Wiedergabe konnte nicht gestartet werden</string>
     <string name="notification_channel_downloads">Kapitel-Downloads</string>
     <string name="notification_channel_downloads_desc">Kapitel-Downloads im Hintergrund</string>
     <string name="notification_channel_backups">Backups</string>
@@ -309,26 +305,9 @@
     <string name="notification_channel_library_updates_desc">Fortschritt und Ergebnisse der Bibliotheksaktualisierung im Hintergrund</string>
     <string name="notification_channel_tts">Vorlesen</string>
     <string name="notification_channel_tts_desc">Steuerung der Vorlese-Wiedergabe</string>
-    <string name="tts_error_no_chapters">Dieser Roman hat keine Kapitel zum Vorlesen</string>
-    <string name="tts_error_missing_api_key">Füge unter Einstellungen → Vorlesen einen ElevenLabs-API-Schlüssel hinzu</string>
+    <string name="tts_error_missing_api_key">Füge zuerst einen ElevenLabs-API-Schlüssel hinzu</string>
     <string name="tts_error_device_unavailable">Die Sprach-Engine des Geräts ist nicht verfügbar</string>
-    <string name="tts_error_chapter_not_found">Kapitel nicht gefunden</string>
     <string name="tts_error_no_readable_text">Dieses Kapitel hat keinen lesbaren Text</string>
-    <string name="tts_error_audio_focus">Audiofokus konnte nicht abgerufen werden</string>
-    <string name="tts_error_device_engine">Fehler der Sprach-Engine des Geräts</string>
-    <string name="tts_error_device_engine_code">Fehler der Sprach-Engine des Geräts (%1$d)</string>
     <string name="extension_download_failed_http">Download fehlgeschlagen: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Fehler der Sprach-Engine auf dem Gerät</string>
-    <string name="tts_error_preview_engine_code">Fehler der Sprach-Engine auf dem Gerät (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Fehler bei der Audiowiedergabe (%1$d)</string>
-    <string name="tts_error_no_default_voice">Keine ElevenLabs-Standardstimme verfügbar – wähle eine in den Vorlese-Einstellungen</string>
-    <string name="tts_error_no_default_voice_preview">Keine ElevenLabs-Standardstimme verfügbar – wähle eine für die Hörprobe</string>
-    <string name="tts_error_source_unavailable">Quelle nicht verfügbar – lade das Kapitel herunter, um offline zuzuhören</string>
-    <string name="tts_error_source_no_text">Diese Quelle kann keinen Kapiteltext liefern – lade es herunter, um offline zuzuhören</string>
-    <string name="tts_error_api_key_first">Füge zuerst einen ElevenLabs-API-Schlüssel hinzu.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: ungültiger API-Schlüssel oder API-Zugriff im kostenlosen Tarif deaktiviert</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: Dein Tarif erlaubt das nicht – siehe Vorlese-Einstellungen</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: Anfragelimit oder Zeichenkontingent überschritten</string>
-    <string name="tts_error_elevenlabs_code">ElevenLabs-Anfrage fehlgeschlagen (%1$d)</string>
+    <string name="tts_error_source_unavailable">Quelle nicht verfügbar. Lade das Kapitel herunter, um offline zuzuhören</string>
 </resources>

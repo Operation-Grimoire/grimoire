@@ -271,7 +271,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">การตั้งค่า</string>
     <string name="action_more_actions">การทำงานเพิ่มเติม</string>
-    <string name="action_open_in_webview">เปิดใน WebView</string>
+    <string name="action_open_in_webview">เปิดเว็บไซต์</string>
     <string name="action_open_in_browser">เปิดในเบราว์เซอร์</string>
     <string name="action_copy_url">คัดลอก URL</string>
     <string name="action_stop_loading">หยุดโหลด</string>
@@ -291,7 +291,7 @@
     <string name="image_share_failed">แชร์รูปภาพไม่สำเร็จ</string>
     <string name="image_storage_permission">ต้องได้รับสิทธิ์เข้าถึงพื้นที่จัดเก็บเพื่อบันทึก</string>
     <string name="image_share_chooser">แชร์รูปภาพ</string>
-    <string name="privacy_image_hint">แตะเพื่อแสดง · กดค้างเพื่อแอบดู</string>
+    <string name="privacy_image_hint">แตะเพื่อแสดง, กดค้างเพื่อแอบดู</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">ค้นหาในทุกแหล่งที่มา…</string>
@@ -598,31 +598,19 @@
     <string name="webview_url_copied">คัดลอก URL แล้ว</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">ตอนถัดไป →</string>
+    <string name="reader_next_chapter">ตอนถัดไป</string>
     <string name="reader_hide_images">ซ่อนรูปภาพทั้งหมดในตอนนี้</string>
     <string name="reader_reveal_images">แสดงรูปภาพทั้งหมดในตอนนี้</string>
     <string name="reader_mark_unread">ทำเครื่องหมายว่ายังไม่อ่าน</string>
     <string name="reader_mark_read">ทำเครื่องหมายว่าอ่านแล้ว</string>
     <string name="reader_pause">หยุดชั่วคราว</string>
     <string name="reader_read_aloud">อ่านออกเสียง</string>
-    <string name="reader_stop">หยุด</string>
-    <string name="reader_preview_text">เป็นมนุษย์สุดประเสริฐเลิศคุณค่า กว่าบรรดาฝูงสัตว์เดรัจฉาน จงฝ่าฟันพัฒนาวิชาการ อย่าล้างผลาญฤๅเข่นฆ่าบีฑาใคร</string>
+    <string name="reader_stop">หยุดอ่านออกเสียง</string>
     <string name="reader_font">ฟอนต์</string>
     <string name="reader_mark_at">ทำเครื่องหมายเมื่อ</string>
-    <string name="reader_enable_tts">เปิดใช้การอ่านออกเสียง</string>
-    <string name="reader_enable_tts_hint">แสดงปุ่มควบคุมการเล่นในตัวอ่าน</string>
-    <string name="reader_speech_engine">เอนจินเสียงพูด</string>
-    <string name="reader_on_device">ในอุปกรณ์</string>
-    <string name="reader_speech_rate">ความเร็วในการพูด</string>
-    <string name="reader_pitch">ระดับเสียง (เฉพาะในอุปกรณ์)</string>
-    <string name="reader_auto_advance">ไปยังตอนถัดไปอัตโนมัติ</string>
-    <string name="reader_manage_voices">จัดการเสียงและการตั้งค่าเพิ่มเติม</string>
     <string name="reader_mark_percent">เปอร์เซ็นต์</string>
     <string name="reader_mark_near_end">ใกล้จบ</string>
     <string name="reader_mark_at_end">เมื่อจบ</string>
-    <string name="reader_orientation_free">อิสระ</string>
-    <string name="reader_orientation_vertical">แนวตั้ง</string>
-    <string name="reader_orientation_horizontal">แนวนอน</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">ส่วนขยาย</string>
@@ -672,7 +660,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">ไม่พบแหล่งที่มา</string>
-    <string name="error_chapter_not_found">ไม่พบตอนในฐานข้อมูล</string>
+    <string name="error_chapter_not_found">ไม่พบตอน</string>
     <string name="error_unknown">ข้อผิดพลาดที่ไม่รู้จัก</string>
     <string name="error_failed">ล้มเหลว</string>
     <string name="error_no_readable_pages">แหล่งที่มานี้ไม่มีหน้าตอนที่อ่านได้</string>
@@ -685,15 +673,6 @@
     <plurals name="novel_export_success"><item quantity="other">ส่งออกแล้ว %1$d ตอน</item></plurals>
     <string name="extension_api_required">ส่วนขยายต้องใช้ API %1$s (API ของแอป: %2$s)</string>
     <string name="reader_position_save_error">ไม่ได้บันทึกตำแหน่งการอ่าน</string>
-    <string name="reader_use_position">ใช้ตำแหน่งนี้</string>
-    <string name="reader_position_legacy">กำลังใช้ตำแหน่งการอ่านที่บันทึกไว้ก่อนหน้า</string>
-    <string name="reader_position_relocated">ตอนมีการเปลี่ยนแปลง คืนค่าไปยังย่อหน้าที่ตรงกันแล้ว</string>
-    <string name="reader_position_changed">ตอนมีการเปลี่ยนแปลง กำลังแสดงส่วนต้น</string>
-    <string name="reader_position_hidden">ตำแหน่งที่บันทึกไว้ถูกซ่อนอยู่ที่นี่ กำลังแสดงส่วนถัดไปที่มองเห็นได้</string>
-    <string name="reader_position_coarse">คืนค่าไปยังจุดเริ่มต้นของย่อหน้าที่บันทึกไว้แล้ว</string>
-    <string name="reader_position_invalid">ตำแหน่งการอ่านที่บันทึกไว้ไม่ถูกต้อง ข้อมูลเดิมยังถูกเก็บไว้</string>
-    <string name="reader_position_unsupported">ไม่รองรับรูปแบบตำแหน่งการอ่านที่บันทึกไว้ ข้อมูลเดิมยังถูกเก็บไว้</string>
-    <string name="reader_position_identity">ตำแหน่งการอ่านที่บันทึกไว้เป็นของตอนอื่น ข้อมูลเดิมยังถูกเก็บไว้</string>
     <string name="reader_position_empty">ตอนนี้ไม่มีเนื้อหาที่มองเห็นได้</string>
     <string name="reader_position_reload">โหลดตอนนี้ใหม่เพื่อบันทึกตำแหน่งการอ่าน</string>
     <string name="reader_completion_save_error">ไม่ได้บันทึกสถานะการอ่าน</string>

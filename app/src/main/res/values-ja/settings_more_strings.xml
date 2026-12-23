@@ -48,16 +48,12 @@
     <!-- Reader settings -->
     <string name="settings_section_appearance">外観</string>
     <string name="reader_settings_color_theme">カラーテーマ</string>
-    <string name="reader_settings_font_size">文字サイズ</string>
-    <string name="reader_settings_line_height">行間</string>
-    <string name="reader_settings_paragraph_spacing">段落の間隔</string>
     <string name="settings_section_reading">読書</string>
     <string name="reader_settings_auto_mark">自動で既読にする</string>
     <string name="reader_settings_within_last">最後から</string>
     <plurals name="reader_settings_paragraph_count"><item quantity="other">%1$d段落</item></plurals>
     <string name="reader_settings_rotation">画面の向き</string>
-    <string name="reader_settings_hide_status_bar">通知バーを非表示</string>
-    <string name="reader_settings_hide_status_bar_summary">読書中は画面上部のステータスバーを非表示にします</string>
+    <string name="reader_settings_hide_status_bar">ステータスバーを非表示</string>
     <string name="settings_section_privacy">プライバシー</string>
     <string name="reader_settings_hide_images">画像を隠す</string>
     <string name="reader_settings_hide_images_summary">本文中の画像を、タップで表示するか長押しでのぞき見するまで隠します</string>
@@ -192,39 +188,23 @@
     <string name="library_update_last">前回の更新</string>
 
     <!-- Text-to-speech -->
-    <string name="tts_enable">読み上げを有効にする</string>
-    <string name="tts_enable_summary">リーダーに読み上げのコントロールを表示します</string>
+    <string name="tts_enable">読み上げ</string>
     <string name="tts_speech_engine">音声エンジン</string>
     <string name="tts_on_device">端末内</string>
     <string name="tts_elevenlabs">ElevenLabs</string>
-    <string name="tts_device_summary">端末に内蔵された音声で読み上げます。オフラインでも使えます。</string>
-    <string name="tts_elevenlabs_summary">ElevenLabs の自然なクラウド音声をストリーミングします。ネットワーク接続が必要で、アカウントで文字数に応じて課金されます。</string>
-    <string name="tts_elevenlabs_account">ElevenLabs アカウント</string>
     <string name="tts_api_key">API キー</string>
-    <string name="tts_playback">再生</string>
     <string name="tts_speech_rate">読み上げ速度</string>
-    <string name="tts_pitch">ピッチ（端末内のみ）</string>
+    <string name="tts_pitch">ピッチ</string>
     <string name="tts_auto_advance">次の章へ自動で進む</string>
-    <string name="tts_auto_advance_summary">章を読み終えたら、続けて次の章を読み上げます</string>
     <string name="tts_voices">音声</string>
-    <string name="tts_voices_summary">言語ごとに読み上げる音声を選択します。小説はコンテンツの言語で照合されます。</string>
-    <string name="tts_custom_voice">カスタム音声を選択中</string>
-    <string name="tts_system_default">システムのデフォルト</string>
-    <string name="tts_credit_usage">クレジットの使用量</string>
-    <string name="tts_refresh_usage">使用量を更新</string>
-    <string name="tts_usage_api_key_hint">上で API キーを入力すると、残りの文字数を確認できます。</string>
+    <string name="tts_custom_voice">カスタム音声</string>
     <string name="tts_loading">読み込み中…</string>
-    <string name="tts_usage_summary">%1$,d / %2$,d 文字使用済み</string>
-    <string name="tts_quota_reset">上限のリセット: %1$s</string>
+    <string name="tts_usage_summary">%2$,d 文字中 %1$,d 文字を使用</string>
     <string name="tts_voice_title">音声</string>
-    <string name="tts_voice_needs_key">クラウド音声を選ぶには、読み上げ設定で ElevenLabs の API キーを追加してください。</string>
-    <string name="tts_elevenlabs_plan_note">ElevenLabs の無料プランには制限があり（月約10,000文字）、多くの音声（一部のデフォルト音声も含む）は有料プランが必要です。音声が再生されない場合は別の音声を試すか、端末内エンジンを使えばオフラインで無制限に読み上げられます。</string>
-    <string name="tts_system_default_summary">この言語の音声をエンジンに任せます</string>
+    <string name="tts_voice_needs_key">先に ElevenLabs の API キーを追加してください</string>
     <string name="tts_install_voices">音声を追加でインストール…</string>
-    <string name="tts_install_voices_summary">端末のエンジン用の追加音声データをダウンロードします</string>
     <string name="tts_stop_preview">プレビューを停止</string>
     <string name="tts_preview_voice">音声をプレビュー</string>
-    <string name="tts_load_usage_failed">使用量を読み込めませんでした</string>
     <string name="tts_load_voices_failed">音声を読み込めませんでした</string>
 
     <!-- GitHub connection -->
@@ -283,16 +263,8 @@
     <string name="language_global">全体</string>
     <string name="language_added_here">ここで追加</string>
     <string name="language_hidden_here">ここで非表示</string>
-    <string name="tts_voice_quality_very_high">最高品質</string>
-    <string name="tts_voice_quality_high">高品質</string>
-    <string name="tts_voice_quality_normal">標準品質</string>
-    <string name="tts_voice_quality_low">低品質</string>
-    <string name="tts_voice_online">オンライン</string>
+    <string name="tts_voice_online">インターネット接続が必要</string>
     <string name="tts_voice_not_installed">未インストール</string>
-    <string name="tts_voice_category_default">デフォルト音声</string>
-    <string name="tts_voice_category_personal">あなたのクローン音声</string>
-    <string name="tts_voice_category_workspace">ワークスペースの音声</string>
-    <string name="tts_voice_category_community">Voice Library · 有料プランのみ</string>
     <string name="github_error_access_denied">認証が拒否されました</string>
     <string name="github_error_expired">認証が完了する前にコードの有効期限が切れました</string>
     <string name="github_error_cancelled">キャンセルしました</string>

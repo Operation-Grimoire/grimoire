@@ -25,6 +25,6 @@ internal fun detectBookFormat(mimeType: String?, fileName: String?): BookFormat 
     return when {
         mime == "application/epub+zip" || mime == "application/zip" -> BookFormat.EPUB
         mime?.startsWith("text/") == true -> BookFormat.TXT
-        else -> throw IllegalArgumentException("Unsupported book format. Choose an EPUB or TXT file.")
+        else -> throw UnreadableBookException(BookImportFailure.UNSUPPORTED_FILE, "Neither an EPUB nor a TXT: $extension, $mime")
     }
 }

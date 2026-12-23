@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">應用程式語言、來源語言</string>
     <string name="settings_reader_title">閱讀器</string>
     <string name="settings_reader_subtitle">字型大小、閱讀方向</string>
-    <string name="settings_tts_title">文字轉語音</string>
+    <string name="settings_tts_title">朗讀</string>
     <string name="settings_tts_subtitle">引擎、語音、語速</string>
     <string name="settings_library_updates_title">書櫃更新</string>
     <string name="settings_library_updates_subtitle">定期重新整理你的書櫃</string>
@@ -272,7 +272,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">設定</string>
     <string name="action_more_actions">更多動作</string>
-    <string name="action_open_in_webview">在 WebView 中開啟</string>
+    <string name="action_open_in_webview">開啟網站</string>
     <string name="action_open_in_browser">在瀏覽器中開啟</string>
     <string name="action_copy_url">複製網址</string>
     <string name="action_stop_loading">停止載入</string>
@@ -292,7 +292,7 @@
     <string name="image_share_failed">無法分享圖片</string>
     <string name="image_storage_permission">需要儲存空間權限才能儲存</string>
     <string name="image_share_chooser">分享圖片</string>
-    <string name="privacy_image_hint">輕觸以顯示 · 按住以預覽</string>
+    <string name="privacy_image_hint">輕觸以顯示，按住以預覽</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">搜尋所有來源…</string>
@@ -599,31 +599,19 @@
     <string name="webview_url_copied">已複製網址</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">下一章 →</string>
+    <string name="reader_next_chapter">下一章</string>
     <string name="reader_hide_images">隱藏本章所有圖片</string>
     <string name="reader_reveal_images">顯示本章所有圖片</string>
     <string name="reader_mark_unread">標為未讀</string>
     <string name="reader_mark_read">標為已讀</string>
     <string name="reader_pause">暫停</string>
     <string name="reader_read_aloud">朗讀</string>
-    <string name="reader_stop">停止</string>
-    <string name="reader_preview_text">天地玄黃，宇宙洪荒。日月盈昃，辰宿列張。寒來暑往，秋收冬藏。</string>
+    <string name="reader_stop">停止朗讀</string>
     <string name="reader_font">字型</string>
     <string name="reader_mark_at">標記時機</string>
-    <string name="reader_enable_tts">啟用文字轉語音</string>
-    <string name="reader_enable_tts_hint">在閱讀器中顯示播放控制項</string>
-    <string name="reader_speech_engine">語音引擎</string>
-    <string name="reader_on_device">裝置內建</string>
-    <string name="reader_speech_rate">語速</string>
-    <string name="reader_pitch">音調（僅限裝置內建）</string>
-    <string name="reader_auto_advance">自動前往下一章</string>
-    <string name="reader_manage_voices">管理語音與更多設定</string>
     <string name="reader_mark_percent">百分比</string>
     <string name="reader_mark_near_end">接近結尾</string>
     <string name="reader_mark_at_end">讀到結尾</string>
-    <string name="reader_orientation_free">自由</string>
-    <string name="reader_orientation_vertical">直向</string>
-    <string name="reader_orientation_horizontal">橫向</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">擴充功能</string>
@@ -673,7 +661,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">無法使用來源</string>
-    <string name="error_chapter_not_found">在資料庫中找不到章節</string>
+    <string name="error_chapter_not_found">找不到章節</string>
     <string name="error_unknown">未知錯誤</string>
     <string name="error_failed">失敗</string>
     <string name="error_no_readable_pages">此來源未提供可閱讀的章節頁面</string>
@@ -686,17 +674,8 @@
     <plurals name="novel_export_success"><item quantity="other">已匯出 %1$d 章</item></plurals>
     <string name="extension_api_required">擴充功能需要 API %1$s（應用程式 API：%2$s）</string>
     <string name="reader_position_save_error">未能儲存閱讀位置</string>
-    <string name="reader_use_position">使用此位置</string>
-    <string name="reader_position_legacy">正在使用先前儲存的閱讀位置。</string>
-    <string name="reader_position_relocated">章節已變更。已還原至相符的段落。</string>
-    <string name="reader_position_changed">章節已變更。正在顯示開頭。</string>
-    <string name="reader_position_hidden">儲存的位置在此處不可見。正在顯示下一個可見部分。</string>
-    <string name="reader_position_coarse">已還原至所儲存段落的開頭。</string>
-    <string name="reader_position_invalid">儲存的閱讀位置無效，原紀錄已保留。</string>
-    <string name="reader_position_unsupported">儲存的閱讀位置格式不受支援，原紀錄已保留。</string>
-    <string name="reader_position_identity">儲存的閱讀位置屬於另一章節，原紀錄已保留。</string>
-    <string name="reader_position_empty">本章沒有可見內容。</string>
-    <string name="reader_position_reload">請重新載入本章以儲存閱讀位置。</string>
+    <string name="reader_position_empty">本章沒有可見內容</string>
+    <string name="reader_position_reload">請重新載入本章以儲存閱讀位置</string>
     <string name="reader_completion_save_error">閱讀狀態未儲存</string>
     <string name="reader_completion_partial_error">閱讀狀態已儲存，但無法更新字數。</string>
     <string name="reader_completion_changed_error">無法變更閱讀狀態。請重試。</string>

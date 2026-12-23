@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">إضافة</string>
+    <string name="book_import_add_failed">تعذّرت إضافة هذا الكتاب</string>
+    <string name="book_import_cant_open">تعذّر فتح هذا الملف</string>
+    <string name="book_import_invalid_epub">هذا ليس ملف EPUB صالحًا أو أنه تالف</string>
+    <string name="book_import_no_text">لا يحتوي هذا الكتاب على نص قابل للقراءة</string>
+    <string name="book_import_reading">جارٍ قراءة الملف…</string>
+    <string name="book_import_title">هل تريد الإضافة إلى المكتبة؟</string>
+    <string name="book_import_unsupported">اختر ملف EPUB أو TXT</string>
+    <string name="image_load_failed">تعذّر تحميل الصورة</string>
+    <string name="privacy_image_hide">إخفاء الصورة</string>
+    <string name="privacy_image_reveal">إظهار الصورة</string>
+    <string name="reader_error_load">تعذّر تحميل هذا الفصل</string>
+    <string name="reader_error_offline">لا يوجد اتصال بالإنترنت</string>
+    <string name="reader_error_timeout">لم يستجب الموقع</string>
+    <string name="reader_exit_unsaved">لم يُحفظ آخر تقدّم لك في القراءة</string>
+    <string name="reader_leave_without_saving">الخروج دون حفظ</string>
+    <string name="reader_orientation_auto">تلقائي</string>
+    <string name="reader_orientation_landscape">أفقي</string>
+    <string name="reader_orientation_portrait">عمودي</string>
+    <string name="reader_position_lost">تعذّر العثور على موضعك في هذا الفصل</string>
+    <string name="reader_reload_chapter">إعادة تحميل الفصل</string>
+    <string name="reader_settings_animate_grimoire">تحريك كلمة «grimoire»</string>
+    <string name="reader_settings_chapter_progress">إظهار التقدّم في الفصل</string>
+    <string name="reader_settings_novel_progress">إظهار التقدّم في الرواية</string>
+    <string name="reader_starting">جارٍ البدء</string>
+    <string name="tts_add_api_key">إضافة مفتاح API</string>
+    <string name="tts_default_voice">صوت افتراضي</string>
+    <string name="tts_error_audio_busy">يستخدم تطبيق آخر الصوت</string>
+    <string name="tts_error_failed">تعذّرت قراءة هذا الفصل بصوت عالٍ</string>
+    <string name="tts_error_invalid_api_key">لم تقبل ElevenLabs مفتاح API</string>
+    <string name="tts_error_plan">لا تشمل خطتك في ElevenLabs هذا الصوت</string>
+    <string name="tts_error_quota">استهلكت كل أحرف ElevenLabs المتاحة لك</string>
+    <string name="tts_error_voice_unavailable">لم يعد هذا الصوت متاحًا</string>
+    <string name="tts_install_voices_failed">تعذّر فتح تثبيت الأصوات</string>
+    <string name="tts_open_settings">فتح الإعدادات</string>
+    <string name="tts_preview_failed">تعذّر تشغيل هذا الصوت</string>
+    <string name="tts_show_all_languages">إظهار كل اللغات</string>
+    <string name="tts_usage_summary_reset">تم استخدام %1$,d من %2$,d حرف، ويتجدد في %3$s</string>
+    <string name="tts_voice_paid">للخطط المدفوعة فقط</string>
+</resources>

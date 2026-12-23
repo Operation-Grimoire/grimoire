@@ -24,7 +24,7 @@
     <string name="settings_languages_subtitle">Uygulama dili, kaynak dili</string>
     <string name="settings_reader_title">Okuyucu</string>
     <string name="settings_reader_subtitle">Yazı boyutu, okuma yönü</string>
-    <string name="settings_tts_title">Metin okuma</string>
+    <string name="settings_tts_title">Sesli oku</string>
     <string name="settings_tts_subtitle">Motor, sesler, konuşma hızı</string>
     <string name="settings_library_updates_title">Kitaplık güncellemeleri</string>
     <string name="settings_library_updates_subtitle">Kitaplığınızın planlı yenilenmesi</string>
@@ -278,7 +278,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Ayarlar</string>
     <string name="action_more_actions">Diğer işlemler</string>
-    <string name="action_open_in_webview">WebView’de aç</string>
+    <string name="action_open_in_webview">Web sitesini aç</string>
     <string name="action_open_in_browser">Tarayıcıda aç</string>
     <string name="action_copy_url">URL’yi kopyala</string>
     <string name="action_stop_loading">Yüklemeyi durdur</string>
@@ -298,7 +298,7 @@
     <string name="image_share_failed">Görsel paylaşılamadı</string>
     <string name="image_storage_permission">Kaydetmek için depolama izni gerekli</string>
     <string name="image_share_chooser">Görseli paylaş</string>
-    <string name="privacy_image_hint">Göstermek için dokunun · göz atmak için basılı tutun</string>
+    <string name="privacy_image_hint">Göstermek için dokunun, göz atmak için basılı tutun</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Tüm kaynaklarda ara…</string>
@@ -613,31 +613,19 @@
     <string name="webview_url_copied">URL kopyalandı</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Sonraki bölüm →</string>
+    <string name="reader_next_chapter">Sonraki bölüm</string>
     <string name="reader_hide_images">Bu bölümdeki tüm görselleri gizle</string>
     <string name="reader_reveal_images">Bu bölümdeki tüm görselleri göster</string>
     <string name="reader_mark_unread">Okunmadı olarak işaretle</string>
     <string name="reader_mark_read">Okundu olarak işaretle</string>
     <string name="reader_pause">Duraklat</string>
     <string name="reader_read_aloud">Sesli oku</string>
-    <string name="reader_stop">Durdur</string>
-    <string name="reader_preview_text">Pijamalı hasta yağız şoföre çabucak güvendi. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">Sesli okumayı durdur</string>
     <string name="reader_font">Yazı tipi</string>
     <string name="reader_mark_at">İşaretleme noktası</string>
-    <string name="reader_enable_tts">Metin okumayı etkinleştir</string>
-    <string name="reader_enable_tts_hint">Okuyucuda oynatma denetimlerini göster</string>
-    <string name="reader_speech_engine">Konuşma motoru</string>
-    <string name="reader_on_device">Cihazda</string>
-    <string name="reader_speech_rate">Konuşma hızı</string>
-    <string name="reader_pitch">Ses perdesi (yalnızca cihazda)</string>
-    <string name="reader_auto_advance">Sonraki bölüme otomatik geç</string>
-    <string name="reader_manage_voices">Sesleri ve diğer ayarları yönet</string>
     <string name="reader_mark_percent">Yüzde</string>
     <string name="reader_mark_near_end">Sona yakın</string>
     <string name="reader_mark_at_end">Sonunda</string>
-    <string name="reader_orientation_free">Serbest</string>
-    <string name="reader_orientation_vertical">Dikey</string>
-    <string name="reader_orientation_horizontal">Yatay</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Uzantılar</string>
@@ -687,7 +675,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Kaynak kullanılamıyor</string>
-    <string name="error_chapter_not_found">Bölüm veritabanında bulunamadı</string>
+    <string name="error_chapter_not_found">Bölüm bulunamadı</string>
     <string name="error_unknown">Bilinmeyen hata</string>
     <string name="error_failed">Başarısız</string>
     <string name="error_no_readable_pages">Bu kaynak okunabilir bölüm sayfaları sağlamıyor</string>
@@ -700,17 +688,8 @@
     <plurals name="novel_export_success"><item quantity="one">%1$d bölüm dışa aktarıldı</item><item quantity="other">%1$d bölüm dışa aktarıldı</item></plurals>
     <string name="extension_api_required">Uzantı API %1$s gerektiriyor (uygulama API’si: %2$s)</string>
     <string name="reader_position_save_error">Okuma konumu kaydedilmedi</string>
-    <string name="reader_use_position">Bu konumu kullan</string>
-    <string name="reader_position_legacy">Önceden kaydedilmiş okuma konumu kullanılıyor.</string>
-    <string name="reader_position_relocated">Bölüm değişti. Eşleşen paragraf geri yüklendi.</string>
-    <string name="reader_position_changed">Bölüm değişti. Başlangıç gösteriliyor.</string>
-    <string name="reader_position_hidden">Kayıtlı konum burada gizli. Sonraki görünür bölüm gösteriliyor.</string>
-    <string name="reader_position_coarse">Kaydedilen paragrafın başlangıcı geri yüklendi.</string>
-    <string name="reader_position_invalid">Kayıtlı okuma konumu geçersiz. Kayıt korundu.</string>
-    <string name="reader_position_unsupported">Kayıtlı okuma konumunun biçimi desteklenmiyor. Kayıt korundu.</string>
-    <string name="reader_position_identity">Kayıtlı okuma konumu başka bir bölüme ait. Kayıt korundu.</string>
-    <string name="reader_position_empty">Bu bölümde görünür içerik yok.</string>
-    <string name="reader_position_reload">Okuma konumunuzu kaydetmek için bu bölümü yeniden yükleyin.</string>
+    <string name="reader_position_empty">Bu bölümde görünür içerik yok</string>
+    <string name="reader_position_reload">Okuma konumunuzu kaydetmek için bu bölümü yeniden yükleyin</string>
     <string name="reader_completion_save_error">Okuma durumu kaydedilemedi</string>
     <string name="reader_completion_partial_error">Okuma durumu kaydedildi ancak kelime sayıları güncellenemedi.</string>
     <string name="reader_completion_changed_error">Okuma durumu değiştirilemedi. İşlemi tekrar deneyin.</string>

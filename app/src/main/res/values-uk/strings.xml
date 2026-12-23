@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">Мова застосунку, мова джерел</string>
     <string name="settings_reader_title">Читалка</string>
     <string name="settings_reader_subtitle">Розмір шрифту, напрямок читання</string>
-    <string name="settings_tts_title">Озвучування тексту</string>
+    <string name="settings_tts_title">Читати вголос</string>
     <string name="settings_tts_subtitle">Рушій, голоси, швидкість мовлення</string>
     <string name="settings_library_updates_title">Оновлення бібліотеки</string>
     <string name="settings_library_updates_subtitle">Оновлення бібліотеки за розкладом</string>
@@ -296,7 +296,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Налаштування</string>
     <string name="action_more_actions">Інші дії</string>
-    <string name="action_open_in_webview">Відкрити у WebView</string>
+    <string name="action_open_in_webview">Відкрити вебсайт</string>
     <string name="action_open_in_browser">Відкрити в браузері</string>
     <string name="action_copy_url">Копіювати URL</string>
     <string name="action_stop_loading">Зупинити завантаження</string>
@@ -316,7 +316,7 @@
     <string name="image_share_failed">Не вдалося поділитися зображенням</string>
     <string name="image_storage_permission">Для збереження потрібен дозвіл на доступ до пам’яті</string>
     <string name="image_share_chooser">Поділитися зображенням</string>
-    <string name="privacy_image_hint">Торкніться, щоб показати · утримуйте, щоб підглянути</string>
+    <string name="privacy_image_hint">Торкніться, щоб показати, утримуйте, щоб підглянути</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Пошук у всіх джерелах…</string>
@@ -647,31 +647,19 @@
     <string name="webview_url_copied">URL скопійовано</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Наступний розділ →</string>
+    <string name="reader_next_chapter">Наступний розділ</string>
     <string name="reader_hide_images">Приховати всі зображення в цьому розділі</string>
     <string name="reader_reveal_images">Показати всі зображення в цьому розділі</string>
     <string name="reader_mark_unread">Позначити непрочитаним</string>
     <string name="reader_mark_read">Позначити прочитаним</string>
     <string name="reader_pause">Пауза</string>
     <string name="reader_read_aloud">Читати вголос</string>
-    <string name="reader_stop">Стоп</string>
-    <string name="reader_preview_text">Чуєш їх, доцю, га? Кумедна ж ти, прощайся без ґольфів! Жебракують філософи при ґанку церкви в Гадячі, ще й шатро їхнє п’яне знаємо.</string>
+    <string name="reader_stop">Зупинити читання вголос</string>
     <string name="reader_font">Шрифт</string>
     <string name="reader_mark_at">Позначати на</string>
-    <string name="reader_enable_tts">Увімкнути озвучування тексту</string>
-    <string name="reader_enable_tts_hint">Показувати елементи керування відтворенням у читалці</string>
-    <string name="reader_speech_engine">Рушій мовлення</string>
-    <string name="reader_on_device">На пристрої</string>
-    <string name="reader_speech_rate">Швидкість мовлення</string>
-    <string name="reader_pitch">Тон (лише на пристрої)</string>
-    <string name="reader_auto_advance">Автоперехід до наступного розділу</string>
-    <string name="reader_manage_voices">Голоси й інші налаштування</string>
     <string name="reader_mark_percent">Відсоток</string>
     <string name="reader_mark_near_end">Біля кінця</string>
     <string name="reader_mark_at_end">У кінці</string>
-    <string name="reader_orientation_free">Вільне</string>
-    <string name="reader_orientation_vertical">Вертикальне</string>
-    <string name="reader_orientation_horizontal">Горизонтальне</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Розширення</string>
@@ -721,7 +709,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Джерело недоступне</string>
-    <string name="error_chapter_not_found">Розділ не знайдено в базі даних</string>
+    <string name="error_chapter_not_found">Розділ не знайдено</string>
     <string name="error_unknown">Невідома помилка</string>
     <string name="error_failed">Помилка</string>
     <string name="error_no_readable_pages">Це джерело не надає сторінок розділів для читання</string>
@@ -739,17 +727,8 @@
     </plurals>
     <string name="extension_api_required">Розширення потребує API %1$s (API застосунку: %2$s)</string>
     <string name="reader_position_save_error">Позицію читання не збережено</string>
-    <string name="reader_use_position">Використати цю позицію</string>
-    <string name="reader_position_legacy">Використовується раніше збережена позиція читання.</string>
-    <string name="reader_position_relocated">Розділ змінився. Відновлено відповідний абзац.</string>
-    <string name="reader_position_changed">Розділ змінився. Показано початок.</string>
-    <string name="reader_position_hidden">Збережена позиція тут прихована. Показано наступний видимий розділ.</string>
-    <string name="reader_position_coarse">Відновлено початок збереженого абзацу.</string>
-    <string name="reader_position_invalid">Збережена позиція читання недійсна. Запис збережено.</string>
-    <string name="reader_position_unsupported">Формат збереженої позиції читання не підтримується. Запис збережено.</string>
-    <string name="reader_position_identity">Збережена позиція стосується іншого розділу. Запис збережено.</string>
-    <string name="reader_position_empty">Цей розділ не має видимого вмісту.</string>
-    <string name="reader_position_reload">Перезавантажте цей розділ, щоб зберегти позицію читання.</string>
+    <string name="reader_position_empty">Цей розділ не має видимого вмісту</string>
+    <string name="reader_position_reload">Перезавантажте цей розділ, щоб зберегти позицію читання</string>
     <string name="reader_completion_save_error">Статус читання не збережено</string>
     <string name="reader_completion_partial_error">Статус читання збережено, але не вдалося оновити кількість слів.</string>
     <string name="reader_completion_changed_error">Не вдалося змінити статус читання. Повторіть дію.</string>

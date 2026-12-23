@@ -133,13 +133,13 @@
     <string name="tour_step_reader_settings_title">Size özel yapın</string>
     <string name="tour_step_reader_settings_body">Yazı tipini, metin boyutunu, aralıkları, renkleri ve daha fazlasını değiştirin.</string>
     <string name="tour_step_reader_read_aloud_title">Sesli oku</string>
-    <string name="tour_step_reader_read_aloud_body">Bölümü metin okuma ile dinleyin.</string>
+    <string name="tour_step_reader_read_aloud_body">Bölümü okumak yerine dinleyin.</string>
     <string name="tour_step_reader_chapters_title">Sonraki bölüm</string>
     <string name="tour_step_reader_chapters_body">Sonraki bölüme buradan geçin; geri dönmek için diğer uçtaki düğmeyi kullanın.</string>
     <string name="tour_step_reader_mark_read_title">Okundu olarak işaretle</string>
     <string name="tour_step_reader_mark_read_body">Bu bölümü okundu veya okunmadı olarak işaretleyin.</string>
-    <string name="tour_step_reader_webview_title">Orijinal sayfa</string>
-    <string name="tour_step_reader_webview_body">Bölümü kaynağın web sitesinde açın — giriş, captcha veya yüklenmeyen bir bölüm için kullanışlıdır.</string>
+    <string name="tour_step_reader_webview_title">Web sitesini aç</string>
+    <string name="tour_step_reader_webview_body">Bölümü kaynağın web sitesinde açın, giriş, captcha veya yüklenmeyen bir bölüm için kullanışlıdır.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Tanılama</string>
@@ -295,11 +295,7 @@
     <string name="action_previous">Önceki</string>
     <string name="action_play">Oynat</string>
     <string name="action_stop">Durdur</string>
-    <string name="tts_notification_title">Metin okuma</string>
-    <string name="tts_error_request_failed">ElevenLabs isteği başarısız</string>
-    <string name="tts_error_play_audio">Ses oynatılamadı</string>
-    <string name="tts_error_play_preview">Önizleme sesi oynatılamadı</string>
-    <string name="tts_error_start_playback">Oynatma başlatılamadı</string>
+    <string name="tts_notification_title">Sesli oku</string>
     <string name="notification_channel_downloads">Bölüm indirmeleri</string>
     <string name="notification_channel_downloads_desc">Arka planda bölüm indirmeleri</string>
     <string name="notification_channel_backups">Yedekler</string>
@@ -308,28 +304,11 @@
     <string name="notification_channel_app_updates_desc">Arka planda uygulama güncellemesi indirmeleri</string>
     <string name="notification_channel_library_updates">Kitaplık güncellemeleri</string>
     <string name="notification_channel_library_updates_desc">Arka plandaki kitaplık yenilemesinin ilerlemesi ve sonuçları</string>
-    <string name="notification_channel_tts">Metin okuma</string>
+    <string name="notification_channel_tts">Sesli oku</string>
     <string name="notification_channel_tts_desc">Sesli okuma oynatma denetimleri</string>
-    <string name="tts_error_no_chapters">Bu romanda okunacak bölüm yok</string>
-    <string name="tts_error_missing_api_key">Ayarlar → Metin okuma bölümünden bir ElevenLabs API anahtarı ekleyin</string>
+    <string name="tts_error_missing_api_key">Önce bir ElevenLabs API anahtarı ekleyin</string>
     <string name="tts_error_device_unavailable">Cihazın konuşma motoru kullanılamıyor</string>
-    <string name="tts_error_chapter_not_found">Bölüm bulunamadı</string>
     <string name="tts_error_no_readable_text">Bu bölümde okunabilir metin yok</string>
-    <string name="tts_error_audio_focus">Ses odağı alınamadı</string>
-    <string name="tts_error_device_engine">Cihaz konuşma motoru hatası</string>
-    <string name="tts_error_device_engine_code">Cihaz konuşma motoru hatası (%1$d)</string>
     <string name="extension_download_failed_http">İndirme başarısız: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Cihazdaki konuşma motoru hatası</string>
-    <string name="tts_error_preview_engine_code">Cihazdaki konuşma motoru hatası (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Ses oynatma hatası (%1$d)</string>
-    <string name="tts_error_no_default_voice">Varsayılan ElevenLabs sesi yok — Metin okuma ayarlarından bir ses seçin</string>
-    <string name="tts_error_no_default_voice_preview">Varsayılan ElevenLabs sesi yok — önizlemek için bir ses seçin</string>
-    <string name="tts_error_source_unavailable">Kaynak kullanılamıyor — çevrimdışı dinlemek için bölümü indirin</string>
-    <string name="tts_error_source_no_text">Bu kaynak bölüm metnini okuyamıyor — çevrimdışı dinlemek için indirin</string>
-    <string name="tts_error_api_key_first">Önce bir ElevenLabs API anahtarı ekleyin.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: geçersiz API anahtarı veya ücretsiz katmanda API erişimi devre dışı</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: planınız buna izin vermiyor — Metin okuma ayarlarına bakın</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: istek sınırı veya karakter kotası aşıldı</string>
-    <string name="tts_error_elevenlabs_code">ElevenLabs isteği başarısız (%1$d)</string>
+    <string name="tts_error_source_unavailable">Kaynak kullanılamıyor. Çevrimdışı dinlemek için bölümü indirin</string>
 </resources>

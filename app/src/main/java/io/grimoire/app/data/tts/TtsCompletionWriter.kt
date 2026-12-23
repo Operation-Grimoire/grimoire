@@ -1,6 +1,8 @@
 package io.grimoire.app.data.tts
 
+import android.util.Log
 import io.grimoire.app.data.reading.CompletionSaveNotice
+import io.grimoire.app.data.reading.QuietRetry
 import io.grimoire.reading.state.AcceptedReadingCommand
 import io.grimoire.reading.state.AudioCompletionContext
 import io.grimoire.reading.state.AudioCompletionEvidence
@@ -34,11 +36,14 @@ internal class TtsCompletionWriter(
     private val lifecycle = Mutex()
     private val retiring = linkedSetOf<ReadingStateSession>()
     private val failed = mutableSetOf<AcceptedReadingCommand>()
+    /** Saved already; only the word counts that follow from them are missing. */
+    private val awaitingWordCount = mutableSetOf<AcceptedReadingCommand>()
     private var generation = 0L
     private var writer: ReadingStateSession? = null
     private var submitted: Job? = null
     private val _notice = MutableStateFlow<CompletionSaveNotice?>(null)
     val notice = _notice.asStateFlow()
+    private val wordCounts = QuietRetry(scope) { flush() }
 
     suspend fun bind(input: TtsChapterInput) {
         val document = input.document ?: return
@@ -111,24 +116,31 @@ internal class TtsCompletionWriter(
         val notices = attempts.mapNotNull { attempt ->
             val retry = failed.remove(attempt.accepted)
             val notice = when (val outcome = attempt.outcome) {
-                is ReadingCommandOutcome.Failed -> CompletionSaveNotice.SAVE_FAILED
+                is ReadingCommandOutcome.Failed ->
+                    CompletionSaveNotice.SAVE_FAILED.takeIf { attempt.accepted !in awaitingWordCount }
                 ReadingCommandOutcome.Missing -> CompletionSaveNotice.CHANGED
                 is ReadingCommandOutcome.Saved -> {
+                    if (outcome.save.wordCount is ReadingWordCountOutcome.Failed) awaitingWordCount += attempt.accepted
+                    else awaitingWordCount -= attempt.accepted
                     val reason = (outcome.save.confirmation as? ReadingStateConfirmation.NotApplied)?.reason
                     val audio = attempt.accepted.input as ReadingCompletionInput.Audio
                     val retired = writer?.id != audio.evidence.playbackId
                     when {
-                        outcome.save.wordCount is ReadingWordCountOutcome.Failed -> CompletionSaveNotice.WORD_COUNT_FAILED
+                        // The chapter is marked read. A statistic that is behind is caught up quietly.
+                        outcome.save.wordCount is ReadingWordCountOutcome.Failed -> null
                         reason == ReadingStateRejection.INVALID || reason == ReadingStateRejection.CONFLICT ||
                             ((retry || retired) && reason == ReadingStateRejection.STALE) -> CompletionSaveNotice.CHANGED
                         else -> null
                     }
                 }
             }
-            if (notice == CompletionSaveNotice.SAVE_FAILED || notice == CompletionSaveNotice.WORD_COUNT_FAILED)
-                failed.add(attempt.accepted)
+            if (notice == CompletionSaveNotice.SAVE_FAILED) failed.add(attempt.accepted)
             commands.acknowledgeDelivery(attempt.accepted)
             notice
+        }
+        if (awaitingWordCount.isEmpty()) wordCounts.reset() else {
+            Log.w("TtsCompletion", "Word counts were not updated")
+            wordCounts.schedule()
         }
         _notice.value = if (retirementFailed) CompletionSaveNotice.SAVE_FAILED else notices.minByOrNull { it.ordinal }
     }

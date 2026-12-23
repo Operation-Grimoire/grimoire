@@ -47,16 +47,12 @@
     <!-- Reader settings -->
     <string name="settings_section_appearance">Appearance</string>
     <string name="reader_settings_color_theme">Color theme</string>
-    <string name="reader_settings_font_size">Font size</string>
-    <string name="reader_settings_line_height">Line height</string>
-    <string name="reader_settings_paragraph_spacing">Paragraph spacing</string>
     <string name="settings_section_reading">Reading</string>
     <string name="reader_settings_auto_mark">Auto-mark as read</string>
     <string name="reader_settings_within_last">Within last</string>
     <plurals name="reader_settings_paragraph_count"><item quantity="one">%1$d paragraph</item><item quantity="other">%1$d paragraphs</item></plurals>
     <string name="reader_settings_rotation">Screen rotation</string>
-    <string name="reader_settings_hide_status_bar">Hide notification bar</string>
-    <string name="reader_settings_hide_status_bar_summary">Hide the status bar at the top of the screen while reading</string>
+    <string name="reader_settings_hide_status_bar">Hide status bar</string>
     <string name="settings_section_privacy">Privacy</string>
     <string name="reader_settings_hide_images">Hide images</string>
     <string name="reader_settings_hide_images_summary">Hide inline images until you tap to reveal or hold to peek</string>
@@ -191,39 +187,23 @@
     <string name="library_update_last">Last update</string>
 
     <!-- Text-to-speech -->
-    <string name="tts_enable">Enable text-to-speech</string>
-    <string name="tts_enable_summary">Show read-aloud controls in the reader</string>
+    <string name="tts_enable">Read aloud</string>
     <string name="tts_speech_engine">Speech engine</string>
     <string name="tts_on_device">On-device</string>
     <string name="tts_elevenlabs">ElevenLabs</string>
-    <string name="tts_device_summary">Reads aloud with the device’s built-in voices. Works offline.</string>
-    <string name="tts_elevenlabs_summary">Streams natural cloud voices from ElevenLabs. Needs a network connection and is billed per character on your account.</string>
-    <string name="tts_elevenlabs_account">ElevenLabs account</string>
     <string name="tts_api_key">API key</string>
-    <string name="tts_playback">Playback</string>
-    <string name="tts_speech_rate">Speech rate</string>
-    <string name="tts_pitch">Pitch (on-device only)</string>
+    <string name="tts_speech_rate">Speed</string>
+    <string name="tts_pitch">Pitch</string>
     <string name="tts_auto_advance">Auto-advance to next chapter</string>
-    <string name="tts_auto_advance_summary">Keep reading into the next chapter when one finishes</string>
     <string name="tts_voices">Voices</string>
-    <string name="tts_voices_summary">Pick which voice reads each language. Novels are matched by their content language.</string>
-    <string name="tts_custom_voice">Custom voice selected</string>
-    <string name="tts_system_default">System default</string>
-    <string name="tts_credit_usage">Credit usage</string>
-    <string name="tts_refresh_usage">Refresh usage</string>
-    <string name="tts_usage_api_key_hint">Enter an API key above to see your remaining characters.</string>
+    <string name="tts_custom_voice">Custom voice</string>
     <string name="tts_loading">Loading…</string>
-    <string name="tts_usage_summary">%1$,d / %2$,d characters used</string>
-    <string name="tts_quota_reset">Quota resets %1$s</string>
+    <string name="tts_usage_summary">%1$,d of %2$,d characters used</string>
     <string name="tts_voice_title">Voice</string>
-    <string name="tts_voice_needs_key">Add an ElevenLabs API key in Text-to-speech settings to choose a cloud voice.</string>
-    <string name="tts_elevenlabs_plan_note">The ElevenLabs free plan is limited (~10,000 characters/month) and many voices — even some Default ones — require a paid plan. If a voice won’t play, try another, or use the On-device engine for unlimited offline reading.</string>
-    <string name="tts_system_default_summary">Let the engine pick a voice for this language</string>
+    <string name="tts_voice_needs_key">Add an ElevenLabs API key first</string>
     <string name="tts_install_voices">Install more voices…</string>
-    <string name="tts_install_voices_summary">Download additional voice data for the device engine</string>
     <string name="tts_stop_preview">Stop preview</string>
     <string name="tts_preview_voice">Preview voice</string>
-    <string name="tts_load_usage_failed">Could not load usage</string>
     <string name="tts_load_voices_failed">Could not load voices</string>
 
     <!-- GitHub connection -->
@@ -282,16 +262,8 @@
     <string name="language_global">Global</string>
     <string name="language_added_here">Added here</string>
     <string name="language_hidden_here">Hidden here</string>
-    <string name="tts_voice_quality_very_high">Very high quality</string>
-    <string name="tts_voice_quality_high">High quality</string>
-    <string name="tts_voice_quality_normal">Normal quality</string>
-    <string name="tts_voice_quality_low">Low quality</string>
-    <string name="tts_voice_online">online</string>
-    <string name="tts_voice_not_installed">not installed</string>
-    <string name="tts_voice_category_default">Default voice</string>
-    <string name="tts_voice_category_personal">Your cloned voice</string>
-    <string name="tts_voice_category_workspace">Workspace voice</string>
-    <string name="tts_voice_category_community">Voice Library · paid plans only</string>
+    <string name="tts_voice_online">Needs internet</string>
+    <string name="tts_voice_not_installed">Not installed</string>
     <string name="github_error_access_denied">Authorization was denied</string>
     <string name="github_error_expired">Code expired before authorization completed</string>
     <string name="github_error_cancelled">Cancelled</string>

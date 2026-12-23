@@ -2,9 +2,11 @@ package io.grimoire.app.data.epub
 
 import io.grimoire.app.data.book.BookChapter
 import io.grimoire.app.data.book.BookCover
+import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.BookPage
 import io.grimoire.app.data.book.BookParser
 import io.grimoire.app.data.book.ParsedBook
+import io.grimoire.app.data.book.UnreadableBookException
 import io.grimoire.app.data.book.bookTitleFromFileName
 import io.grimoire.reading.sync.SyncIds
 import org.jsoup.Jsoup
@@ -25,17 +27,17 @@ object EpubParser : BookParser {
 
     override fun parse(file: File, originalName: String?): ParsedBook = ZipFile(file).use { zip ->
         val containerXml = zip.readText("META-INF/container.xml")
-            ?: error("Not a valid EPUB: missing META-INF/container.xml")
+            ?: invalid("no META-INF/container.xml")
         val rootfile = Jsoup.parse(containerXml, "", Parser.xmlParser())
             .selectFirst("rootfile")
             ?.attr("full-path")
             ?.takeIf { it.isNotBlank() }
-            ?: error("Not a valid EPUB: no rootfile in container.xml")
+            ?: invalid("no rootfile in container.xml")
         val opfPath = percentDecode(rootfile)
 
         val opfDir = opfPath.substringBeforeLast('/', "")
         val opf = Jsoup.parse(
-            zip.readText(opfPath) ?: error("Not a valid EPUB: missing OPF at $opfPath"),
+            zip.readText(opfPath) ?: invalid("no OPF at $opfPath"),
             "",
             Parser.xmlParser(),
         )
@@ -167,7 +169,7 @@ object EpubParser : BookParser {
             val place = canonicalHref(rootfile, item.href)?.substringBefore('#')
             chapters += BookChapter(name, pages, place?.let { tocTargets[it] ?: it })
         }
-        require(chapters.isNotEmpty()) { "EPUB contains no readable chapters" }
+        if (chapters.isEmpty()) throw UnreadableBookException(BookImportFailure.NO_TEXT, "EPUB without readable chapters")
 
         // Cover: EPUB3 properties="cover-image", else EPUB2 <meta name="cover">,
         // else any image whose id mentions "cover".
@@ -194,6 +196,8 @@ object EpubParser : BookParser {
             chapters = chapters,
         )
     }
+
+    private fun invalid(detail: String): Nothing = throw UnreadableBookException(BookImportFailure.INVALID_EPUB, detail)
 
     /** Null for an address that names nothing in the archive. */
     private fun canonicalHref(from: String, href: String): String? = try {

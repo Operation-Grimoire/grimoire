@@ -1,9 +1,5 @@
 package io.grimoire.app.data.tts
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.R
-import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -20,12 +16,7 @@ import javax.inject.Singleton
 
 /** Thin client for the ElevenLabs Text-to-Speech REST API. */
 @Singleton
-class ElevenLabsApi @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
-
-    // Resolved per use: these singletons outlive an in-app language change.
-    private val localizedContext get() = AppLocale.wrap(context)
+class ElevenLabsApi @Inject constructor() {
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -43,14 +34,14 @@ class ElevenLabsApi @Inject constructor(
      * Voice Library voices, which the API rejects for free accounts.
      */
     suspend fun listVoices(apiKey: String): List<TtsVoice> = withContext(Dispatchers.IO) {
-        require(apiKey.isNotBlank()) { localizedContext.getString(R.string.tts_error_api_key_first) }
+        requireKey(apiKey)
         val request = Request.Builder()
             .url("$BASE_URL/v2/voices?page_size=100")
             .header("xi-api-key", apiKey)
             .build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException(errorMessage(response.code, body))
+            if (!response.isSuccessful) throw failure(response.code, body)
             json.decodeFromString(VoicesResponse.serializer(), body).voices
                 // Default/personal voices work on every plan — list them before the
                 // paid-only Voice Library ("community") voices.
@@ -59,7 +50,7 @@ class ElevenLabsApi @Inject constructor(
                     TtsVoice(
                         id = v.voiceId,
                         displayName = v.name,
-                        category = voiceCategory(v.voiceType),
+                        needsPaidPlan = v.voiceType == "community",
                         engine = TtsEngineType.ELEVENLABS,
                         needsNetwork = true,
                     )
@@ -78,7 +69,7 @@ class ElevenLabsApi @Inject constructor(
         text: String,
         speed: Float,
     ): ByteArray = withContext(Dispatchers.IO) {
-        require(apiKey.isNotBlank()) { localizedContext.getString(R.string.tts_error_api_key_first) }
+        requireKey(apiKey)
         val settings = VoiceSettings(speed = speed.coerceIn(0.7f, 1.2f))
         val payload = SynthesisRequest(text = text, modelId = modelId, voiceSettings = settings)
         val request = Request.Builder()
@@ -89,7 +80,7 @@ class ElevenLabsApi @Inject constructor(
             .build()
         client.newCall(request).awaitTtsResult { response ->
             if (!response.isSuccessful) {
-                throw IOException(errorMessage(response.code, response.body?.string().orEmpty()))
+                throw failure(response.code, response.body?.string().orEmpty())
             }
             response.body?.bytes() ?: throw IOException("ElevenLabs returned an empty response")
         }
@@ -97,54 +88,44 @@ class ElevenLabsApi @Inject constructor(
 
     /** Returns the account's character-quota usage for the current billing period. */
     suspend fun getUsage(apiKey: String): ElevenLabsUsage = withContext(Dispatchers.IO) {
-        require(apiKey.isNotBlank()) { localizedContext.getString(R.string.tts_error_api_key_first) }
+        requireKey(apiKey)
         val request = Request.Builder()
             .url("$BASE_URL/v1/user/subscription")
             .header("xi-api-key", apiKey)
             .build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException(errorMessage(response.code, body))
+            if (!response.isSuccessful) throw failure(response.code, body)
             val dto = json.decodeFromString(SubscriptionResponse.serializer(), body)
             ElevenLabsUsage(
                 characterCount = dto.characterCount,
                 characterLimit = dto.characterLimit,
                 nextResetUnixMs = dto.nextResetUnix?.takeIf { it > 0 }?.let { it * 1000 },
-                tier = dto.tier,
             )
         }
     }
 
     /** Returns a default (every-plan) voice id for the account, or null if none exists. */
     suspend fun defaultVoiceId(apiKey: String): String? = withContext(Dispatchers.IO) {
-        require(apiKey.isNotBlank()) { localizedContext.getString(R.string.tts_error_api_key_first) }
+        requireKey(apiKey)
         val request = Request.Builder()
             .url("$BASE_URL/v2/voices?voice_type=default&page_size=1")
             .header("xi-api-key", apiKey)
             .build()
         client.newCall(request).awaitTtsResult { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException(errorMessage(response.code, body))
+            if (!response.isSuccessful) throw failure(response.code, body)
             json.decodeFromString(VoicesResponse.serializer(), body).voices.firstOrNull()?.voiceId
         }
     }
 
-    private fun errorMessage(code: Int, body: String): String {
-        val detail = runCatching {
-            json.decodeFromString(ErrorResponse.serializer(), body).detail?.message
-        }.getOrNull()
-        // ElevenLabs' own message is the most accurate — it covers quota limits,
-        // free-tier "unusual activity" blocks and voice restrictions — so surface
-        // it directly rather than guessing from the HTTP status code.
-        if (!detail.isNullOrBlank()) {
-            return localizedContext.getString(R.string.tts_error_elevenlabs_detail, detail)
-        }
-        return when (code) {
-            401 -> localizedContext.getString(R.string.tts_error_elevenlabs_401)
-            402, 403 -> localizedContext.getString(R.string.tts_error_elevenlabs_plan)
-            429 -> localizedContext.getString(R.string.tts_error_elevenlabs_429)
-            else -> localizedContext.getString(R.string.tts_error_elevenlabs_code, code)
-        }
+    private fun requireKey(apiKey: String) {
+        if (apiKey.isBlank()) throw TtsException(TtsFailure.MISSING_KEY)
+    }
+
+    private fun failure(code: Int, body: String): TtsException {
+        val detail = runCatching { json.decodeFromString(ErrorResponse.serializer(), body).detail }.getOrNull()
+        return TtsException(elevenLabsFailure(code, detail?.status), "ElevenLabs HTTP $code ${detail?.status}: ${detail?.message}")
     }
 
     companion object {
@@ -161,14 +142,6 @@ private fun voiceTypeRank(voiceType: String?): Int = when (voiceType) {
     "workspace" -> 2
     "community" -> 3
     else -> 4
-}
-
-private fun voiceCategory(voiceType: String?): ElevenLabsVoiceCategory? = when (voiceType) {
-    "default" -> ElevenLabsVoiceCategory.DEFAULT
-    "personal" -> ElevenLabsVoiceCategory.PERSONAL
-    "workspace" -> ElevenLabsVoiceCategory.WORKSPACE
-    "community" -> ElevenLabsVoiceCategory.COMMUNITY
-    else -> null
 }
 
 @Serializable
@@ -201,7 +174,6 @@ private data class SubscriptionResponse(
     @SerialName("character_count") val characterCount: Int = 0,
     @SerialName("character_limit") val characterLimit: Int = 0,
     @SerialName("next_character_count_reset_unix") val nextResetUnix: Long? = null,
-    val tier: String? = null,
 )
 
 @Serializable
