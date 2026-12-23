@@ -1,5 +1,6 @@
 package io.grimoire.app.extension.repo
 
+import android.util.Log
 import io.grimoire.app.data.local.dao.RepoDao
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.preferences.AppPreferences
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val TAG = "ExtensionRepository"
 
 @Singleton
 class ExtensionRepository @Inject constructor(
@@ -42,8 +45,16 @@ class ExtensionRepository @Inject constructor(
     private val _isFetching = MutableStateFlow(false)
     val isFetching: StateFlow<Boolean> = _isFetching.asStateFlow()
 
-    private val _fetchError = MutableStateFlow<String?>(null)
-    val fetchError: StateFlow<String?> = _fetchError.asStateFlow()
+    /** False until the first local scan has published [items], so an empty list is not mistaken for "none". */
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
+    /**
+     * Enabled repos whose index failed to load on the last refresh, excluding
+     * [authRequiredRepos], which have their own prompt.
+     */
+    private val _failedRepos = MutableStateFlow<List<RepoEntity>>(emptyList())
+    val failedRepos: StateFlow<List<RepoEntity>> = _failedRepos.asStateFlow()
 
     /**
      * Set when at least one enabled repo's index returned 401/404 from a
@@ -109,35 +120,34 @@ class ExtensionRepository @Inject constructor(
 
     suspend fun refresh() {
         _isFetching.value = true
-        _fetchError.value = null
         try {
             extensionManager.refresh()
             val installed = extensionManager.installedExtensions.value
                 .associateBy { it.info.packageName }
             val enabledRepos = repoDao.getEnabled()
 
-            // Fast path: emit cached index immediately so UI isn't blank.
+            // Fast path: emit installed extensions and any cached index immediately,
+            // so what is on the device never waits for the network.
             val cached = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
             for (repo in enabledRepos) {
                 fetcher.loadCached(repo.indexUrl)?.forEach { cached[it.pkg] = it to repo }
             }
-            if (cached.isNotEmpty()) {
-                lastRemoteByPkg = cached
-                _items.value = merge(installed, cached.mapValues { it.value.first })
-            }
+            if (cached.isNotEmpty()) lastRemoteByPkg = cached
+            _items.value = merge(installed, cached.mapValues { it.value.first })
+            _loaded.value = true
 
             // Slow path: fetch fresh index, then re-emit.
             val fresh = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
-            val errors = mutableListOf<String>()
+            val failed = mutableListOf<RepoEntity>()
             val authRequired = mutableListOf<RepoEntity>()
             var rateLimited = false
             for (repo in enabledRepos) {
                 fetcher.fetch(repo.indexUrl)
                     .onSuccess { list -> list.forEach { fresh[it.pkg] = it to repo } }
                     .onFailure { e ->
-                        if (e is IndexAuthRequiredException) authRequired.add(repo)
+                        Log.w(TAG, "Loading extension repository failed", e)
+                        if (e is IndexAuthRequiredException) authRequired.add(repo) else failed.add(repo)
                         if (e is GitHubRateLimitException) rateLimited = true
-                        errors.add("${repo.name}: ${e.message}")
                         // A transient fetch failure shouldn't blank a repo that
                         // loaded fine moments ago — keep its cached entries so
                         // the list doesn't collapse to installed-only. A
@@ -149,12 +159,13 @@ class ExtensionRepository @Inject constructor(
                     }
             }
 
-            _fetchError.value = errors.takeIf { it.isNotEmpty() }?.joinToString("\n")
+            _failedRepos.value = failed
             _authRequiredRepos.value = authRequired
             _rateLimited.value = rateLimited
             lastRemoteByPkg = fresh
             _items.value = merge(installed, fresh.mapValues { it.value.first })
         } finally {
+            _loaded.value = true
             _isFetching.value = false
         }
     }

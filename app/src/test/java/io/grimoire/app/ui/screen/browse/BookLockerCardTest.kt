@@ -28,27 +28,30 @@ class BookLockerCardTest {
         storageUsage = storageUsage,
     )
 
-    @Test fun visibilityCoversAllFourBranches() {
-        // Branch 1: cloud-only or any active/failed transfer is always visible, even signed out or without lockerEnabled.
+    @Test fun theCardShowsOnlyForACloudOnlyBookATransferOrAProblem() {
+        // Signed out or in, with or without a locker, a cloud-only book can only be read after a download.
         assertTrue(bookLockerCardVisible(view(local = false, inCloud = true, syncing = false, lockerEnabled = null)))
-        assertTrue(bookLockerCardVisible(view(local = false, inCloud = false, syncing = false, lockerEnabled = null, transfer = BookTransfer.Failed(BookFileProblem.FAILED, upload = false))))
-        assertTrue(bookLockerCardVisible(view(local = true, inCloud = false, syncing = false, lockerEnabled = false, transfer = BookTransfer.Uploading)))
+        assertTrue(bookLockerCardVisible(view(local = false, inCloud = true)))
+        assertTrue(bookLockerCardVisible(view(transfer = BookTransfer.Uploading, lockerEnabled = false)))
+        assertTrue(bookLockerCardVisible(view(inCloud = true, transfer = BookTransfer.Failed(BookFileProblem.FAILED, upload = false))))
 
-        // Branch 2: signed out with neither cloudOnly nor a transfer hides the card.
-        assertFalse(bookLockerCardVisible(view(local = true, inCloud = true, syncing = false, lockerEnabled = true)))
-        assertFalse(bookLockerCardVisible(view(local = true, keptLocal = true, syncing = false, lockerEnabled = true)))
-        assertFalse(bookLockerCardVisible(view(local = true, inCloud = false, syncing = false, lockerEnabled = true)))
+        // A book that is safe where it is needs no card.
+        assertFalse(bookLockerCardVisible(view(inCloud = true)))
+        assertFalse(bookLockerCardVisible(view(keptLocal = true)))
+        assertFalse(bookLockerCardVisible(view()))
+        assertFalse(bookLockerCardVisible(view(syncing = false)))
+    }
 
-        // Branch 3: inCloud or keptLocal while signed in requires the local file (independent of lockerEnabled).
-        assertTrue(bookLockerCardVisible(view(local = true, inCloud = true, syncing = true, lockerEnabled = null)))
-        assertTrue(bookLockerCardVisible(view(local = true, keptLocal = true, syncing = true, lockerEnabled = false)))
-        assertFalse(bookLockerCardVisible(view(local = false, inCloud = false, keptLocal = true, syncing = true, lockerEnabled = true)))
+    @Test fun theMenuOffersUploadOrRemoveWhenTheCardIsGone() {
+        assertTrue(canUploadToBookLocker(view(keptLocal = true)))
+        assertFalse(canUploadToBookLocker(view(keptLocal = true, syncing = false)))
+        assertFalse(canUploadToBookLocker(view(keptLocal = true, transfer = BookTransfer.Uploading)))
+        assertFalse(canUploadToBookLocker(view(inCloud = true)))
 
-        // Branch 4: waiting for upload is visible only when the file is local and the locker is confirmed enabled.
-        assertFalse(bookLockerCardVisible(view(local = true, inCloud = false, syncing = true, lockerEnabled = null)))
-        assertFalse(bookLockerCardVisible(view(local = true, inCloud = false, syncing = true, lockerEnabled = false)))
-        assertTrue(bookLockerCardVisible(view(local = true, inCloud = false, syncing = true, lockerEnabled = true)))
-        assertFalse(bookLockerCardVisible(view(local = false, inCloud = false, syncing = true, lockerEnabled = true)))
+        assertTrue(canRemoveFromBookLocker(view(inCloud = true)))
+        assertFalse(canRemoveFromBookLocker(view(inCloud = true, syncing = false)))
+        assertFalse(canRemoveFromBookLocker(view(local = false, inCloud = true)))
+        assertFalse(canRemoveFromBookLocker(view(keptLocal = true)))
     }
 
     @Test fun aFailedUploadSaysTheFileIsNotThereAndOffersItAgain() {

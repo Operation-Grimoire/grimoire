@@ -22,10 +22,10 @@
     <string name="status_queued">W kolejce</string>
     <string name="status_downloaded">Pobrano</string>
     <string name="chapter_cancel_download">Anuluj pobieranie</string>
-    <string name="chapter_downloaded_refresh_queued">Pobrano · odświeżanie w kolejce</string>
-    <string name="chapter_cancel_refresh">Anuluj odświeżanie</string>
-    <string name="chapter_downloaded_refreshing">Pobrano · odświeżanie</string>
-    <string name="chapter_downloaded_refresh_failed">Pobrano · odświeżanie nieudane</string>
+    <string name="chapter_downloaded_refresh_queued">Czeka na ponowne pobranie</string>
+    <string name="chapter_cancel_refresh">Anuluj pobieranie</string>
+    <string name="chapter_downloaded_refreshing">Ponowne pobieranie</string>
+    <string name="chapter_downloaded_refresh_failed">Nie udało się pobrać ponownie</string>
 
     <!-- More -->
     <string name="more_title">Więcej</string>

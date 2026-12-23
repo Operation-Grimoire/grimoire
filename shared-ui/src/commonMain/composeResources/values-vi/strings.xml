@@ -15,11 +15,11 @@
     <string name="color_theme_midnight">Nửa đêm</string>
     <string name="action_clear_selection">Bỏ chọn</string>
     <string name="action_select_all">Chọn tất cả</string>
-    <string name="filter_all">Tất cả</string>
+    <string name="filter_all">Bất kỳ</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">Đã chọn %1$d</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d bao gồm · %2$d loại trừ</string>
+    <string name="filter_included_excluded">%1$d bao gồm, %2$d loại trừ</string>
     <string name="action_decrease">Giảm</string>
     <string name="action_increase">Tăng</string>
     <plurals name="selection_count">
@@ -95,8 +95,11 @@
     <string name="novel_action_add_to_library">Thêm vào thư viện</string>
     <string name="novel_action_in_library">Trong thư viện</string>
     <string name="novel_action_rate">Đánh giá</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Trang web</string>
     <string name="novel_metadata_edited">Đã sửa — chạm để thay đổi</string>
-    <string name="novel_source_uninstalled">Đã gỡ nguồn</string>
-    <string name="novel_source_uninstalled_named">%1$s (đã gỡ)</string>
+    <string name="novel_source_uninstalled">Chưa cài nguồn</string>
+    <string name="novel_source_uninstalled_named">%1$s (chưa cài)</string>
+    <string name="novel_rating_out_of_five">%1$s trên 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s trên 5 tại %2$s</string>
+    <string name="novel_action_rated">Đã chấm %1$d/10</string>
 </resources>

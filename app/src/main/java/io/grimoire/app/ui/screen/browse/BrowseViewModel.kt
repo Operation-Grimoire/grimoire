@@ -7,9 +7,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.Novel
-import io.grimoire.api.source.feature.SearchSource
-import io.grimoire.api.source.sourceIdFor
-import io.grimoire.app.R
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.preferences.BrowsePreferences
 import io.grimoire.app.data.preferences.stateIn
@@ -21,9 +18,6 @@ import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +50,9 @@ data class BrowseSourcesUi(
     val pinned: List<ExtensionItem> = emptyList(),
     val byLanguage: Map<String, List<ExtensionItem>> = emptyMap(),
     val languages: List<String> = emptyList(),
-)
+) {
+    val isEmpty: Boolean get() = pinned.isEmpty() && byLanguage.isEmpty()
+}
 
 data class BrowseInstalledSources(
     val usable: List<ExtensionItem> = emptyList(),
@@ -88,9 +84,11 @@ class BrowseViewModel @Inject constructor(
         .map { keys -> keys.mapTo(HashSet(keys.size)) { it.sourceId to it.url } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    val installed: StateFlow<BrowseInstalledSources> = repository.items
-        .map(::projectInstalledBrowseSources)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowseInstalledSources())
+    /** Null until the first scan of installed extensions ends. */
+    val installed: StateFlow<BrowseInstalledSources?> =
+        combine(repository.items, repository.loaded) { items, loaded ->
+            if (loaded) projectInstalledBrowseSources(items) else null
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Installed extensions with an update available — badges the manage-extensions button. */
     val extensionUpdateCount: StateFlow<Int> = repository.updateCount
@@ -122,6 +120,11 @@ class BrowseViewModel @Inject constructor(
 
     fun setNameFilter(query: String) { _nameFilter.value = query }
     fun setLanguageFilter(lang: String?) { _languageFilter.value = lang }
+
+    fun clearFilters() {
+        _nameFilter.value = ""
+        _languageFilter.value = null
+    }
 
     /** Uninstalls [packages] via [ExtensionManager.uninstall]; private copies remove immediately, shared copies queue sequentially. */
     fun uninstall(packages: Set<String>) {
@@ -170,14 +173,14 @@ class BrowseViewModel @Inject constructor(
     }
 
     @OptIn(FlowPreview::class)
-    val sourcesUi: StateFlow<BrowseSourcesUi> = combine(
+    val sourcesUi: StateFlow<BrowseSourcesUi?> = combine(
         installed,
         pinnedPackages,
         _nameFilter.debounce(120L),
         _languageFilter,
         duplicatePinned,
     ) { installed, pinned, query, langFilter, duplicate ->
-        val sources = installed.usable
+        val sources = installed?.usable ?: return@combine null
         val q = query.trim()
         val languages = sources.map { it.lang.uppercase() }.distinct().sorted()
         val nameMatched =
@@ -198,7 +201,7 @@ class BrowseViewModel @Inject constructor(
             .toSortedMap()
         BrowseSourcesUi(pinned = pinnedList, byLanguage = byLanguage, languages = languages)
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowseSourcesUi())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -206,17 +209,9 @@ class BrowseViewModel @Inject constructor(
     private val _searchResults = MutableStateFlow<List<GlobalSearchResult>>(emptyList())
     val searchResults: StateFlow<List<GlobalSearchResult>> = _searchResults.asStateFlow()
 
-    /**
-     * Results ordered for display: sources with hits first (most relevant on
-     * top), loading next, empty and failed last. Recomputed off the main
-     * thread as per-source responses fold in.
-     */
-    val sortedSearchResults: StateFlow<List<GlobalSearchResult>> =
-        combine(_searchResults, _searchQuery) { results, query ->
-            sortGlobalSearchResults(results, query)
-        }
-            .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** The query behind [searchResults]; null before the first search. */
+    private val _submittedQuery = MutableStateFlow<String?>(null)
+    val submittedQuery: StateFlow<String?> = _submittedQuery.asStateFlow()
 
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
@@ -242,6 +237,7 @@ class BrowseViewModel @Inject constructor(
         if (q.isBlank()) {
             cancelSearches()
             _searchResults.value = emptyList()
+            _submittedQuery.value = null
             _isSearching.value = false
             _searchedAllSources.value = false
         }
@@ -257,28 +253,12 @@ class BrowseViewModel @Inject constructor(
         cancelSearches()
         val scopePinned = pinnedOnly && pinnedPackages.value.isNotEmpty()
         _searchedAllSources.value = !scopePinned
-        searchJob = viewModelScope.launch {
-            val sources = searchableSources().let { all ->
-                if (scopePinned) all.filter { it.second in pinnedPackages.value } else all
-            }
-            if (sources.isEmpty()) {
-                _searchResults.value = emptyList()
-                _isSearching.value = false
-                return@launch
-            }
-
-            _isSearching.value = true
-            _searchResults.value = sources.map { (name, pkg, src) ->
-                GlobalSearchResult(
-                    sourceName = name,
-                    packageName = pkg,
-                    sourceId = sourceIdFor(pkg),
-                    isLoading = true,
-                )
-            }
-            runQueries(q, sources)
-            _isSearching.value = false
+        val targets = searchTargets(extensionManager.extensions.value).let { all ->
+            if (scopePinned) all.filter { it.packageName in pinnedPackages.value } else all
         }
+        _submittedQuery.value = q
+        _searchResults.value = targets.map { it.pending() }
+        searchJob = viewModelScope.launch { runQueries(q, targets) }
     }
 
     /**
@@ -288,22 +268,16 @@ class BrowseViewModel @Inject constructor(
      */
     fun extendSearchToAllSources() {
         if (_searchedAllSources.value) return
-        val q = _searchQuery.value.trim()
-        if (q.isBlank() || _searchResults.value.isEmpty()) return
+        val q = _submittedQuery.value ?: return
         _searchedAllSources.value = true
 
         val queriedPkgs = _searchResults.value.mapTo(HashSet()) { it.packageName }
-        val toQuery = searchableSources().filter { it.second !in queriedPkgs }
-        if (toQuery.isEmpty()) return
+        val targets = searchTargets(extensionManager.extensions.value).filter { it.packageName !in queriedPkgs }
+        if (targets.isEmpty()) return
 
-        extendJob = viewModelScope.launch {
-            _isSearching.value = true
-            _searchResults.value = _searchResults.value + toQuery.map { (name, pkg, src) ->
-                GlobalSearchResult(sourceName = name, packageName = pkg, sourceId = sourceIdFor(pkg), isLoading = true)
-            }
-            runQueries(q, toQuery)
-            _isSearching.value = false
-        }
+        _searchResults.update { it + targets.map { target -> target.pending() } }
+        _isSearching.value = true
+        extendJob = viewModelScope.launch { runQueries(q, targets) }
     }
 
     private fun cancelSearches() {
@@ -312,55 +286,25 @@ class BrowseViewModel @Inject constructor(
     }
 
     /**
-     * Every installed catalogue source. Global search always queries them all;
-     * the screen's tabs (Pinned / With results / All) narrow the view instead
-     * of the query. Each entry is (display name, package, source).
+     * Searches [targets] and lists each answer below the ones already shown.
+     * Only once nothing is pending are the sources ranked by relevance.
      */
-    private fun searchableSources(): List<Triple<String, String, SearchSource>> =
-        extensionManager.extensions.value.mapNotNull { loaded ->
-            val src = loaded.source as? SearchSource ?: return@mapNotNull null
-            val name = loaded.info.label.substringAfter(": ", loaded.info.label)
-            Triple(name, loaded.info.packageName, src)
+    private suspend fun runQueries(query: String, targets: List<SearchTarget>) {
+        _isSearching.value = true
+        searchSources(query, targets, localizedContext::loadErrorMessage) { finished ->
+            _searchResults.update { withFinishedSource(it, finished) }
         }
-
-    /** Search each source in parallel, folding each result into its entry by package. */
-    private suspend fun runQueries(
-        query: String,
-        sources: List<Triple<String, String, SearchSource>>,
-    ) = coroutineScope {
-        sources.map { (_, pkg, src) ->
-            async {
-                val result = runCatching { src.searchNovels(query, 1, emptyList()) }
-                _searchResults.update { current ->
-                    current.map { entry ->
-                        if (entry.packageName != pkg) return@map entry
-                        result.fold(
-                            // A source with rotted selectors can answer with
-                            // blank entries — invisible cards that still count
-                            // as "results". Keep only renderable novels, and
-                            // dedupe by url (the lazy-row key).
-                            onSuccess = { novels ->
-                                val cleaned = novels
-                                    .filter { it.url.isNotBlank() && it.title.isNotBlank() }
-                                    .distinctBy { it.url }
-                                entry.copy(novels = cleaned, isLoading = false)
-                            },
-                            onFailure = { e -> entry.copy(
-                                    isLoading = false,
-                                    error = e.message
-                                        ?: localizedContext.getString(R.string.error_failed),
-                                ) },
-                        )
-                    }
-                }
-            }
-        }.awaitAll()
+        // The pinned and the wider search can overlap; the last one to end finishes up.
+        if (_searchResults.value.any { it.isLoading }) return
+        _searchResults.update { sortGlobalSearchResults(it, query) }
+        _isSearching.value = false
     }
 
     fun clearSearch() {
         cancelSearches()
         _searchQuery.value = ""
         _searchResults.value = emptyList()
+        _submittedQuery.value = null
         _isSearching.value = false
         _searchedAllSources.value = false
     }

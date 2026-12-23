@@ -15,14 +15,14 @@
     <string name="color_theme_midnight">Полночь</string>
     <string name="action_clear_selection">Снять выделение</string>
     <string name="action_select_all">Выбрать все</string>
-    <string name="filter_all">Все</string>
+    <string name="filter_all">Любой</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">Выбрано: %1$d</item>
         <item quantity="few">Выбрано: %1$d</item>
         <item quantity="many">Выбрано: %1$d</item>
         <item quantity="other">Выбрано: %1$d</item>
     </plurals>
-    <string name="filter_included_excluded">Включено: %1$d · исключено: %2$d</string>
+    <string name="filter_included_excluded">Включено: %1$d, исключено: %2$d</string>
     <string name="action_decrease">Уменьшить</string>
     <string name="action_increase">Увеличить</string>
     <plurals name="selection_count">
@@ -104,8 +104,11 @@
     <string name="novel_action_add_to_library">В библиотеку</string>
     <string name="novel_action_in_library">В библиотеке</string>
     <string name="novel_action_rate">Оценить</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Сайт</string>
     <string name="novel_metadata_edited">Изменено — нажмите, чтобы править</string>
-    <string name="novel_source_uninstalled">Источник удалён</string>
-    <string name="novel_source_uninstalled_named">%1$s (удалён)</string>
+    <string name="novel_source_uninstalled">Источник не установлен</string>
+    <string name="novel_source_uninstalled_named">%1$s (не установлен)</string>
+    <string name="novel_rating_out_of_five">%1$s из 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s из 5 на %2$s</string>
+    <string name="novel_action_rated">Оценка %1$d/10</string>
 </resources>

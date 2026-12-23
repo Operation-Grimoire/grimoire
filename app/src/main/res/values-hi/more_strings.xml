@@ -22,10 +22,10 @@
     <string name="status_queued">कतार में</string>
     <string name="status_downloaded">डाउनलोड हो गया</string>
     <string name="chapter_cancel_download">डाउनलोड रद्द करें</string>
-    <string name="chapter_downloaded_refresh_queued">डाउनलोड हो गया · रीफ़्रेश कतार में</string>
-    <string name="chapter_cancel_refresh">रीफ़्रेश रद्द करें</string>
-    <string name="chapter_downloaded_refreshing">डाउनलोड हो गया · रीफ़्रेश हो रहा है</string>
-    <string name="chapter_downloaded_refresh_failed">डाउनलोड हो गया · रीफ़्रेश विफल</string>
+    <string name="chapter_downloaded_refresh_queued">फिर से डाउनलोड होने का इंतज़ार</string>
+    <string name="chapter_cancel_refresh">डाउनलोड रद्द करें</string>
+    <string name="chapter_downloaded_refreshing">फिर से डाउनलोड हो रहा है</string>
+    <string name="chapter_downloaded_refresh_failed">फिर से डाउनलोड नहीं हो सका</string>
 
     <!-- More -->
     <string name="more_title">और</string>

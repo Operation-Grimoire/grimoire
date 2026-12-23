@@ -3,6 +3,8 @@ package io.grimoire.app.ui.screen.browse
 import io.grimoire.api.model.lang.Language
 import io.grimoire.api.model.novel.Novel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class GlobalSearchProjectionTest {
@@ -72,5 +74,39 @@ class GlobalSearchProjectionTest {
             ),
         )
         assertEquals(listOf("hits"), filtered.map { it.sourceName })
+    }
+
+    @Test
+    fun `an answer goes below earlier answers and above sources still loading`() {
+        val results = listOf(
+            result("first", novels = listOf(novel("A"))),
+            result("slow", loading = true),
+            result("second", loading = true),
+        )
+        val updated = withFinishedSource(results, result("second", novels = listOf(novel("B"))))
+        assertEquals(listOf("first", "second", "slow"), updated.map { it.sourceName })
+        assertFalse(updated[1].isLoading)
+    }
+
+    @Test
+    fun `an answer to an older search is ignored`() {
+        val results = listOf(result("current", loading = true))
+        assertEquals(results, withFinishedSource(results, result("gone")))
+    }
+
+    @Test
+    fun `blank and repeated novels are dropped`() {
+        val kept = renderableNovels(
+            listOf(novel("A"), novel("A"), novel("B").copy(title = " "), novel("C").copy(url = "")),
+        )
+        assertEquals(listOf("A"), kept.map { it.title })
+    }
+
+    @Test
+    fun `no results is said only about the search that was sent`() {
+        assertTrue(searchFoundNothing("sword ", submittedQuery = "sword", isSearching = false))
+        assertFalse(searchFoundNothing("sword", submittedQuery = null, isSearching = false))
+        assertFalse(searchFoundNothing("swords", submittedQuery = "sword", isSearching = false))
+        assertFalse(searchFoundNothing("sword", submittedQuery = "sword", isSearching = true))
     }
 }

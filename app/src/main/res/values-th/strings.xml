@@ -215,7 +215,7 @@
     <string name="library_auto_download_enabled">เปิดดาวน์โหลดอัตโนมัติแล้ว</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">ทั้งหมด</string>
+    <string name="filter_all">อะไรก็ได้</string>
     <string name="source_pinned">ปักหมุดแล้ว</string>
 
     <!-- Browse -->
@@ -227,7 +227,7 @@
     <string name="browse_pin">ปักหมุด</string>
     <string name="browse_unpin">เลิกปักหมุด</string>
     <string name="browse_uninstall">ถอนการติดตั้ง</string>
-    <string name="browse_no_extensions">ยังไม่ได้ติดตั้งส่วนขยาย\nแตะไอคอนส่วนขยายเพื่อเพิ่ม</string>
+    <string name="browse_no_extensions">ยังไม่ได้ติดตั้งส่วนขยาย</string>
     <string name="browse_pinned">ปักหมุดแล้ว</string>
     <string name="browse_filter_sources">กรองแหล่งที่มา</string>
     <string name="browse_filter_sources_placeholder">กรองแหล่งที่มา…</string>
@@ -242,8 +242,6 @@
     <string name="browse_novelupdates_rankings">อันดับ</string>
     <string name="browse_novelupdates_latest">ล่าสุด</string>
     <string name="browse_novelupdates_saved">ที่บันทึกไว้</string>
-    <string name="browse_filter">กรอง</string>
-    <string name="browse_search">ค้นหา</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">ใช้</string>
@@ -253,7 +251,6 @@
     <string name="action_done">เสร็จสิ้น</string>
     <string name="action_edit">แก้ไข</string>
     <string name="action_forward">ไปข้างหน้า</string>
-    <string name="action_go">ไป</string>
     <string name="action_install">ติดตั้ง</string>
     <string name="action_later">ไว้ทีหลัง</string>
     <string name="action_ok">ตกลง</string>
@@ -274,9 +271,9 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">การตั้งค่า</string>
     <string name="action_more_actions">การทำงานเพิ่มเติม</string>
-    <string name="action_open_in_webview">เปิดใน WebView</string>
+    <string name="action_open_in_webview">เปิดเว็บไซต์</string>
     <string name="action_open_in_browser">เปิดในเบราว์เซอร์</string>
-    <string name="action_copy_url">คัดลอก URL</string>
+    <string name="action_copy_url">คัดลอกลิงก์</string>
     <string name="action_stop_loading">หยุดโหลด</string>
     <string name="action_decrease">ลด</string>
     <string name="action_increase">เพิ่ม</string>
@@ -286,7 +283,6 @@
     <string name="content_description_in_library">อยู่ในคลัง</string>
     <string name="content_description_locked">ถูกล็อก</string>
     <string name="content_description_rating">คะแนน</string>
-    <string name="content_description_language">ภาษา</string>
     <string name="content_description_selected">เลือกแล้ว</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
@@ -304,7 +300,6 @@
     <string name="global_search_tab_all">ทั้งหมด</string>
     <string name="global_search_tab_pinned">ปักหมุดแล้ว</string>
     <string name="global_search_tab_results">มีผลลัพธ์</string>
-    <string name="global_search_scope_tip">กำลังค้นหาในทุกแหล่งที่มา เคล็ดลับ: กดค้างที่แหล่งที่มาในหน้าเรียกดูแล้วแตะปักหมุด เพื่อค้นหาเฉพาะแหล่งโปรดของคุณ</string>
     <string name="global_search_see_all">ดูทั้งหมด</string>
     <string name="global_search_no_results">ไม่มีผลลัพธ์</string>
     <string name="source_browse_search_placeholder">ค้นหาใน %1$s…</string>
@@ -312,32 +307,23 @@
     <string name="source_browse_latest">ล่าสุด</string>
     <string name="source_browse_filters">ตัวกรอง</string>
     <string name="source_browse_source_settings">การตั้งค่าแหล่งที่มา</string>
-    <string name="source_browse_cloudflare_title">การตรวจสอบของ Cloudflare</string>
-    <string name="source_browse_cloudflare_description">%1$s ได้รับการป้องกันด้วยการตรวจสอบของ Cloudflare ที่ไม่สามารถผ่านได้โดยอัตโนมัติ เปิดใน WebView แล้วทำการตรวจสอบที่นั่น — เมื่อกลับมา ระบบจะลองใหม่ให้อัตโนมัติ</string>
+    <string name="source_browse_cloudflare_title">ต้องตรวจสอบ</string>
+    <string name="source_browse_cloudflare_description">%1$s ต้องการยืนยันว่าคุณเป็นมนุษย์</string>
     <string name="source_browse_type_to_search">พิมพ์เพื่อค้นหาใน %1$s</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">โหลดตัวกรองใหม่</string>
-    <string name="source_filters_need_load">ต้องโหลดตัวเลือกตัวกรองจากแหล่งที่มาก่อน</string>
-    <string name="source_filters_load">โหลดตัวกรอง</string>
     <string name="source_filters_loading">กำลังโหลดตัวกรอง…</string>
-    <string name="source_filters_load_failed">โหลดตัวกรองไม่สำเร็จ: %1$s</string>
     <string name="source_filter_include">รวม</string>
     <string name="source_filter_exclude">ไม่รวม</string>
     <string name="source_filter_any">อะไรก็ได้</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">เลือกแล้ว %1$d รายการ</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="other">กรองตัวเลือก %1$d รายการ…</item>
-    </plurals>
     <string name="source_filter_no_matches">ไม่มีรายการที่ตรงกัน</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">เพิ่มลงคลัง</string>
-    <string name="novel_action_remove_from_library">นำออกจากคลัง</string>
-    <string name="novel_action_change_category">เปลี่ยนหมวดหมู่</string>
-    <string name="novel_loading">กำลังโหลด…</string>
     <string name="novel_expand">ขยาย</string>
     <string name="novel_collapse">ยุบ</string>
     <string name="novel_edit_field_title">ชื่อเรื่อง</string>
@@ -345,23 +331,16 @@
     <string name="novel_edit_field_status">สถานะ</string>
     <string name="novel_edit_field_genres">แนว</string>
     <string name="novel_edit_field_description">คำอธิบาย</string>
-    <string name="novel_edit_title">แก้ไข%1$s</string>
     <string name="novel_edit_reset_to_source">รีเซ็ตเป็นค่าจากแหล่งที่มา</string>
     <string name="novel_edit_no_genres">ไม่มีแนว</string>
     <string name="novel_edit_drag_to_reorder">ลากเพื่อจัดลำดับ</string>
     <string name="novel_edit_remove_genre">นำ %1$s ออก</string>
     <string name="novel_edit_add_genre">เพิ่มแนว</string>
-    <string name="novel_rating_info_title">เกี่ยวกับคะแนนนี้</string>
-    <string name="novel_rating_info_description">คะแนนนี้มาจาก %1$s และสะท้อนความเห็นของผู้อ่านที่นั่น — ไม่ใช่กิจกรรมของคุณใน Grimoire</string>
-    <string name="novel_rating_source_fallback">แหล่งที่มา</string>
-    <string name="novel_rating_got_it">เข้าใจแล้ว</string>
     <string name="novel_your_rating">คะแนนของคุณ</string>
-    <string name="novel_rating_hint">คะแนนของคุณเอง แยกจากคะแนนของแหล่งที่มา</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">ไม่ได้ติดตั้งแหล่งที่มา</string>
-    <string name="novel_source_missing_message">ไม่ได้ติดตั้ง %1$s ในอุปกรณ์นี้ ข้อมูลที่บันทึกไว้และตอนที่ดาวน์โหลดแล้วยังใช้ได้ แต่คุณจะดึงตอนใหม่หรือเปิดแหล่งที่มาไม่ได้จนกว่าจะติดตั้งส่วนขยายนั้นอีกครั้ง</string>
-    <string name="novel_source_missing_generic">แหล่งที่มาของนิยายเรื่องนี้</string>
-    <string name="novel_source_missing_named">“%1$s”</string>
+    <string name="novel_source_missing_message">ติดตั้ง %1$s เพื่อรับตอนใหม่ รายการที่ดาวน์โหลดไว้ยังอ่านได้</string>
+    <string name="novel_source_missing_generic">ติดตั้งแหล่งที่มาของนิยายเรื่องนี้เพื่อรับตอนใหม่ รายการที่ดาวน์โหลดไว้ยังอ่านได้</string>
     <string name="novel_cover_url_title">URL รูปปก</string>
     <string name="novel_cover_replace_image">แทนที่ด้วยรูปภาพ</string>
     <string name="novel_cover_replace_url">แทนที่ด้วย URL</string>
@@ -379,23 +358,15 @@
     <plurals name="novel_refresh_new_chapters">
         <item quantity="other">ตอนใหม่ %1$d ตอน</item>
     </plurals>
-    <string name="novel_refresh_unlocked">ปลดล็อกแล้ว</string>
     <string name="novel_chapter_number">ตอนที่ %1$s</string>
     <string name="novel_untitled_chapter">ตอนไม่มีชื่อ</string>
     <string name="novel_new_chapters_title">ตอนใหม่</string>
-    <string name="novel_new_chapters_description">เลือกสิ่งที่จะเกิดขึ้นเมื่อการซิงค์พบตอนใหม่ของนิยายเรื่องนี้</string>
     <string name="novel_notify_new">แจ้งเตือนเมื่อมีตอนใหม่</string>
-    <string name="novel_notify_new_description">เมื่อการซิงค์พบตอนที่อ่านได้ทันที</string>
     <string name="novel_notify_locked">แจ้งเตือนเมื่อมีตอนใหม่ที่ถูกล็อก</string>
-    <string name="novel_notify_locked_description">เมื่อการซิงค์พบตอนที่ต้องจ่ายเงินเพื่ออ่าน</string>
     <string name="novel_auto_download_new">ดาวน์โหลดตอนใหม่อัตโนมัติ</string>
-    <string name="novel_auto_download_new_description">เพิ่มตอนที่อ่านได้เข้าคิวดาวน์โหลดทันทีที่การซิงค์พบ</string>
     <string name="novel_next_chapter">ตอนถัดไป</string>
-    <string name="novel_locked_title">ตอนถูกล็อก</string>
-    <string name="novel_locked_signed_in">“%1$s” เป็นตอนพรีเมียมที่บัญชี %2$s ของคุณยังไม่ได้ปลดล็อก ปลดล็อกบน %2$s แล้วรีเฟรชเพื่ออ่านที่นี่</string>
-    <string name="novel_locked_signed_out">“%1$s” ถูกล็อก ต้องใช้บัญชี %2$s ที่ซื้อตอนเหล่านี้แล้วจึงจะอ่านได้ เข้าสู่ระบบเพื่ออ่านตอนที่บัญชีของคุณปลดล็อกแล้ว</string>
-    <string name="novel_log_in">เข้าสู่ระบบ</string>
-    <string name="novel_open_source">เปิด %1$s</string>
+    <string name="novel_locked_title">ตอนนี้ถูกล็อกบน %1$s</string>
+    <string name="novel_log_in">ลงชื่อเข้าใช้</string>
     <string name="novel_migrate_confirm_title">ย้ายมาที่นิยายเรื่องนี้ไหม?</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="other">%1$d ตอนจะถูกทำเครื่องหมายว่าอ่านแล้วที่นี่</item>
@@ -420,14 +391,13 @@
     <string name="novel_mark_read">ทำเครื่องหมายว่าอ่านแล้ว</string>
     <string name="novel_mark_unread">ทำเครื่องหมายว่ายังไม่อ่าน</string>
     <string name="novel_download">ดาวน์โหลด</string>
-    <string name="novel_redownload">ดาวน์โหลดใหม่</string>
+    <string name="novel_redownload">ดาวน์โหลดอีกครั้ง</string>
     <string name="novel_select_above">เลือกรายการด้านบน</string>
     <string name="novel_select_below">เลือกรายการด้านล่าง</string>
     <string name="novel_download_epub">ดาวน์โหลด EPUB</string>
-    <string name="novel_redownload_epub">ดาวน์โหลด EPUB ใหม่</string>
+    <string name="novel_redownload_epub">ดาวน์โหลด EPUB อีกครั้ง</string>
     <string name="novel_loading_page">กำลังโหลดหน้า %1$d…</string>
     <string name="novel_loading_page_of">กำลังโหลดหน้า %1$d จาก %2$d…</string>
-    <string name="novel_loading_chapters">กำลังโหลดตอน…</string>
     <string name="novel_chapters_title">ตอน</string>
     <string name="novel_chapter_filtered_count">%1$d จาก %2$d</string>
     <plurals name="novel_chapter_total">
@@ -440,27 +410,24 @@
     <string name="novel_sort_number_desc">หมายเลข (มากไปน้อย)</string>
     <string name="novel_sort_date_oldest">วันที่ (เก่าสุด)</string>
     <string name="novel_sort_date_newest">วันที่ (ใหม่สุด)</string>
-    <string name="novel_search_chapters_placeholder">ค้นหาตอน…</string>
-    <string name="novel_locked_login_banner">บางตอนถูกล็อก เข้าสู่ระบบ %1$s เพื่ออ่านตอนที่บัญชีของคุณปลดล็อกแล้ว</string>
+    <string name="novel_locked_login_banner">ลงชื่อเข้าใช้ %1$s เพื่ออ่านตอนที่คุณปลดล็อกแล้ว</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">โหลดจาก NovelUpdates</string>
     <string name="nu_multiple_matches">พบหลายรายการที่ตรงกันใน NovelUpdates</string>
-    <string name="nu_choose_match">เลือกรายการที่ถูกต้อง</string>
+    <string name="nu_choose_match">เลือกเรื่อง</string>
     <string name="nu_no_match">ไม่พบรายการที่ตรงกันใน NovelUpdates</string>
     <string name="nu_link_manually">เชื่อมโยงด้วยตนเอง</string>
-    <string name="nu_unavailable">ใช้งาน NovelUpdates ไม่ได้</string>
+    <string name="nu_unavailable">โหลด NovelUpdates ไม่ได้</string>
     <string name="nu_link_title">เชื่อมโยง NovelUpdates</string>
     <string name="nu_search_label">ค้นหาใน NovelUpdates</string>
     <string name="nu_search_empty">ไม่มีผลลัพธ์ — ลองใช้ชื่อที่สั้นลงหรือชื่ออื่น</string>
-    <string name="nu_status">สถานะ</string>
     <string name="nu_also_known_as">ชื่ออื่น</string>
     <string name="nu_recommended">แนะนำ</string>
-    <string name="nu_wrong_series">ไม่ใช่เรื่องนี้ใช่ไหม?</string>
+    <string name="nu_wrong_series">เปลี่ยนเรื่อง</string>
     <string name="nu_saved_title">บันทึกไว้ใน NovelUpdates</string>
-    <string name="nu_nothing_saved">ยังไม่มีรายการที่บันทึกไว้</string>
-    <string name="nu_nothing_saved_description">แตะไอคอนบันทึกบนเรื่องใน NovelUpdates เพื่อเก็บไว้ที่นี่ เรื่องที่บันทึกไว้เป็นรายการของ NovelUpdates — เพิ่มลงในแหล่งที่มาเพื่ออ่าน</string>
+    <string name="nu_nothing_saved_description">เรื่องที่คุณบันทึกบน NovelUpdates จะแสดงที่นี่</string>
     <string name="nu_remove_saved_title">นำออกจากรายการที่บันทึกไว้ไหม?</string>
     <string name="nu_rankings">อันดับ</string>
     <string name="nu_ranking_popular_month">ยอดนิยม (เดือนนี้)</string>
@@ -470,8 +437,8 @@
     <string name="nu_ranking_activity_all">ความเคลื่อนไหว (ตลอดกาล)</string>
     <string name="nu_latest">ล่าสุด</string>
     <string name="nu_genres">แนว</string>
-    <string name="nu_match_all">ตรงทุกข้อ</string>
-    <string name="nu_match_any">ตรงข้อใดก็ได้</string>
+    <string name="nu_match_all">ทั้งหมดที่เลือก</string>
+    <string name="nu_match_any">อย่างใดอย่างหนึ่งที่เลือก</string>
     <string name="nu_language">ภาษา</string>
     <string name="nu_order_by">เรียงตาม</string>
     <string name="nu_sort_readers">ผู้อ่าน</string>
@@ -484,51 +451,35 @@
     <string name="nu_sort_title">ชื่อเรื่อง (A–Z)</string>
     <string name="nu_ascending">น้อยไปมาก</string>
     <string name="nu_descending">มากไปน้อย</string>
-    <string name="nu_exclude_genres">ไม่รวมแนว</string>
     <string name="nu_novel_type">ประเภทนิยาย</string>
     <string name="nu_type_light_novel">ไลต์โนเวล</string>
     <string name="nu_type_published_novel">นิยายตีพิมพ์</string>
     <string name="nu_type_web_novel">เว็บโนเวล</string>
     <string name="nu_story_status">สถานะของเรื่อง</string>
     <string name="nu_tags">แท็ก</string>
-    <string name="nu_exclude_tags">ไม่รวมแท็ก</string>
-    <string name="nu_exclude_tags_count">ไม่รวมแท็ก (%1$d)</string>
-    <string name="nu_include_tags">รวมแท็ก</string>
-    <string name="nu_include_tags_count">รวมแท็ก (%1$d)</string>
     <string name="nu_loading_tags">กำลังโหลดแท็ก…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="other">กรองแท็ก %1$d รายการ…</item>
-    </plurals>
     <string name="nu_save">บันทึก</string>
     <string name="nu_remove_from_saved">นำออกจากรายการที่บันทึกไว้</string>
     <string name="nu_artists">ภาพ: %1$s</string>
-    <string name="nu_listing_hint">รายการ NovelUpdates — เพิ่มลงในแหล่งที่มาเพื่ออ่าน</string>
-    <string name="nu_description">คำอธิบาย</string>
     <string name="nu_find_sources">ค้นหาในแหล่งที่มาของฉัน</string>
     <string name="nu_read_with">อ่านด้วย</string>
-    <string name="nu_tap_to_install">แตะเพื่อติดตั้งแหล่งที่มานี้</string>
-    <string name="nu_installed_open">ติดตั้งแล้ว · เปิดเพื่ออ่าน</string>
     <string name="nu_details">รายละเอียด</string>
-    <string name="nu_year">ปี</string>
     <string name="nu_release_frequency">ความถี่ในการปล่อยตอน</string>
     <string name="nu_licensed">มีลิขสิทธิ์</string>
     <string name="nu_completely_translated">แปลครบแล้ว</string>
     <string name="nu_original_publisher">สำนักพิมพ์ต้นฉบับ</string>
     <string name="nu_english_publisher">สำนักพิมพ์ภาษาอังกฤษ</string>
-    <string name="nu_reading_lists">รายการอ่าน</string>
     <string name="nu_yes">ใช่</string>
     <string name="nu_no">ไม่</string>
     <string name="nu_latest_releases">ตอนที่ปล่อยล่าสุด</string>
     <string name="nu_show_less">แสดงน้อยลง</string>
     <string name="nu_show_all">แสดงทั้งหมด %1$d รายการ</string>
-    <string name="nu_view_all">ดูทั้งหมดใน NovelUpdates</string>
     <string name="nu_reviews">รีวิว</string>
     <string name="nu_reviews_count">รีวิว (%1$d)</string>
     <string name="nu_review_progress">ความคืบหน้า %1$s</string>
     <plurals name="nu_review_likes">
         <item quantity="other">%1$d ถูกใจ</item>
     </plurals>
-    <string name="nu_more_reviews">รีวิวเพิ่มเติมใน NovelUpdates</string>
     <string name="nu_language_chinese">จีน</string>
     <string name="nu_language_filipino">ฟิลิปปินส์</string>
     <string name="nu_language_indonesian">อินโดนีเซีย</string>
@@ -588,18 +539,18 @@
     <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">มิเรอร์</string>
     <string name="source_settings_account">บัญชี</string>
-    <string name="source_settings_sign_in_status">สถานะการเข้าสู่ระบบ</string>
-    <string name="source_settings_signed_in">เข้าสู่ระบบแล้ว</string>
-    <string name="source_settings_not_signed_in">ยังไม่ได้เข้าสู่ระบบ</string>
+    <string name="source_settings_sign_in_status">สถานะการลงชื่อเข้าใช้</string>
+    <string name="source_settings_signed_in">ลงชื่อเข้าใช้แล้ว</string>
+    <string name="source_settings_not_signed_in">ยังไม่ได้ลงชื่อเข้าใช้</string>
     <string name="source_settings_checking">กำลังตรวจสอบ…</string>
-    <string name="source_settings_log_in_again">เข้าสู่ระบบอีกครั้ง</string>
+    <string name="source_settings_log_in_again">ลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="source_settings_log_out">ออกจากระบบ</string>
     <string name="source_settings_configuration">การกำหนดค่า</string>
     <string name="source_settings_test_configuration">ทดสอบการกำหนดค่า</string>
     <string name="source_settings_saved">บันทึกแล้ว</string>
-    <string name="source_login_title">เข้าสู่ระบบ %1$s</string>
-    <string name="source_login_unsupported">แหล่งที่มานี้ไม่รองรับการเข้าสู่ระบบ</string>
-    <string name="webview_url_copied">คัดลอก URL แล้ว</string>
+    <string name="source_login_title">ลงชื่อเข้าใช้ %1$s</string>
+    <string name="source_login_unsupported">แหล่งที่มานี้ไม่รองรับการลงชื่อเข้าใช้</string>
+    <string name="webview_url_copied">คัดลอกลิงก์แล้ว</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">ตอนถัดไป →</string>
@@ -643,42 +594,30 @@
     <string name="extensions_language">ภาษา</string>
     <string name="extensions_adult_content">เนื้อหาสำหรับผู้ใหญ่</string>
     <string name="extensions_add_repository">เพิ่มรีโพสิทอรี</string>
-    <string name="extensions_no_repositories">ไม่มีรีโพสิทอรี\nแตะ + เพื่อเพิ่ม</string>
+    <string name="extensions_no_repositories">ไม่มีรีโพสิทอรี</string>
     <string name="extensions_options">ตัวเลือก</string>
     <string name="extensions_rate_limit_title">ถึงขีดจำกัดคำขอของ GitHub แล้ว</string>
-    <string name="extensions_rate_limit_anonymous">คุณใช้คำขอแบบไม่ระบุตัวตนของ GitHub ครบขีดจำกัดแล้ว (60 ครั้งต่อชั่วโมง) เชื่อมต่อบัญชี GitHub เพื่อเพิ่มเป็น 5,000 ครั้งต่อชั่วโมง หรือลองใหม่ภายหลัง</string>
-    <string name="extensions_rate_limit_connected">คุณใช้คำขอของ GitHub ครบขีดจำกัดแล้ว โปรดรอสักครู่แล้วลองอีกครั้ง</string>
+    <string name="extensions_rate_limit_anonymous">เชื่อมต่อบัญชีของคุณเพื่อดำเนินการต่อ หรือลองอีกครั้งในหนึ่งชั่วโมง</string>
+    <string name="extensions_rate_limit_connected">ลองอีกครั้งในหนึ่งชั่วโมง</string>
     <string name="extensions_connect_github">เชื่อมต่อ GitHub</string>
-    <string name="extensions_remove_title">นำส่วนขยายออกไหม?</string>
-    <string name="extensions_remove_description">นำ %1$s ออกไหม?</string>
+    <string name="extensions_remove_title">ถอนการติดตั้ง %1$s ไหม?</string>
     <string name="extensions_all">ทั้งหมด</string>
     <string name="extensions_hide_adult">ซ่อน 18+</string>
     <string name="extensions_only_adult">เฉพาะ 18+</string>
-    <string name="extensions_update_available">มีอัปเดต: v%1$s</string>
+    <string name="extensions_update_available">%1$s เป็น %2$s</string>
     <string name="extensions_update">อัปเดต</string>
-    <string name="extensions_empty_all">ไม่พบส่วนขยาย\nเพิ่มรีโพสิทอรีเพื่อค้นหาส่วนขยาย</string>
-    <string name="extensions_empty_installed">ไม่มีส่วนขยายที่ติดตั้งไว้\nเพิ่มรีโพสิทอรีเพื่อค้นหาส่วนขยาย</string>
-    <string name="extensions_empty_available">ไม่มีส่วนขยายที่พร้อมติดตั้ง\nเพิ่มรีโพสิทอรีเพื่อค้นหาส่วนขยาย</string>
+    <string name="extensions_empty_all">ไม่พบส่วนขยาย</string>
     <string name="extensions_empty_updates">ทุกอย่างเป็นเวอร์ชันล่าสุดแล้ว</string>
     <string name="extensions_edit_repository">แก้ไขรีโพสิทอรี</string>
-    <string name="extensions_add_repository_title">เพิ่มรีโพสิทอรี</string>
     <string name="extensions_repository_name">ชื่อ</string>
     <string name="extensions_repository_index_url">URL ของดัชนี</string>
     <string name="extensions_repository_url_error">ต้องเป็น URL แบบ http(s) ที่ลงท้ายด้วย .json</string>
-    <string name="extensions_sign_in_required_one">ต้องเข้าสู่ระบบสำหรับ %1$s</string>
-    <string name="extensions_sign_in_required_many">ต้องเข้าสู่ระบบสำหรับ %1$s</string>
-    <string name="extensions_private_repositories">รีโพสิทอรีเหล่านี้ดูเหมือนจะเป็นรีโพสิทอรีส่วนตัวบน GitHub เชื่อมต่อบัญชี GitHub เพื่อโหลด</string>
-    <string name="extensions_no_access_one">ไม่มีสิทธิ์เข้าถึง %1$s</string>
-    <string name="extensions_no_access_many">ไม่มีสิทธิ์เข้าถึง %1$s</string>
-    <string name="extensions_org_access">เข้าสู่ระบบเป็น @%1$s แล้ว แต่แอป OAuth นี้ยังไม่ได้รับสิทธิ์เข้าถึงองค์กรที่เป็นเจ้าของ อนุมัติได้ที่ github.com/settings/applications แล้วดึงลงเพื่อรีเฟรช</string>
-    <string name="extensions_manage_github">จัดการการเชื่อมต่อ GitHub</string>
-    <string name="extensions_more_languages">%1$s + อีก %2$d ภาษา</string>
+    <string name="extensions_private_repositories">เชื่อมต่อบัญชี GitHub ของคุณเพื่อโหลด</string>
+    <string name="extensions_org_access">บัญชี GitHub ของคุณยังเปิดรีโพสิทอรีนี้ไม่ได้ อนุมัติ Grimoire บน GitHub แล้วรีเฟรช</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">ไม่พบแหล่งที่มา</string>
     <string name="error_chapter_not_found">ไม่พบตอนในฐานข้อมูล</string>
-    <string name="error_unknown">ข้อผิดพลาดที่ไม่รู้จัก</string>
-    <string name="error_failed">ล้มเหลว</string>
     <string name="error_no_readable_pages">แหล่งที่มานี้ไม่มีหน้าตอนที่อ่านได้</string>
     <string name="error_download_failed">ดาวน์โหลดไม่สำเร็จ</string>
     <string name="error_export_failed">ส่งออกไม่สำเร็จ</string>
@@ -687,7 +626,6 @@
     <string name="source_validate_nothing">แหล่งที่มานี้ไม่มีอะไรให้ตรวจสอบ</string>
     <string name="source_validate_failed">การตรวจสอบล้มเหลว</string>
     <plurals name="novel_export_success"><item quantity="other">ส่งออกแล้ว %1$d ตอน</item></plurals>
-    <string name="extension_api_required">ส่วนขยายต้องใช้ API %1$s (API ของแอป: %2$s)</string>
     <string name="reader_position_save_error">ไม่ได้บันทึกตำแหน่งการอ่าน</string>
     <string name="reader_use_position">ใช้ตำแหน่งนี้</string>
     <string name="reader_position_legacy">กำลังใช้ตำแหน่งการอ่านที่บันทึกไว้ก่อนหน้า</string>
@@ -710,48 +648,26 @@
     <string name="browse_settings_private_extensions">ติดตั้งส่วนขยายภายใน Grimoire (แนะนำ)</string>
     <string name="browse_settings_private_extensions_summary">ติดตั้งและอัปเดตส่วนขยายโดยไม่ต้องผ่านหน้าต่างตัวติดตั้งของ Android ส่วนขยายที่ติดตั้งเป็นแอปอยู่แล้วจะยังคงถูกค้นพบ</string>
     <string name="data_extensions">ส่วนขยาย</string>
-    <string name="extension_install_state_queued">อยู่ในคิว…</string>
-    <string name="extension_install_state_verifying">กำลังตรวจสอบ…</string>
-    <string name="extension_install_state_installing">กำลังติดตั้ง…</string>
-    <string name="extension_load_failure_conflict">สำเนาส่วนตัวมีผู้ลงนามต่างจากแอปที่ติดตั้งไว้</string>
-    <string name="extension_load_failure_invalid_file">ไม่สามารถโหลดไฟล์ส่วนขยายส่วนตัวได้อย่างปลอดภัย</string>
-    <string name="extension_load_failure_untrusted">การตรวจสอบลายเซ็นของส่วนขยายส่วนตัวล้มเหลว</string>
-    <string name="extensions_install_with_system_fallback">ติดตั้งด้วยตัวติดตั้ง Android แทน</string>
-    <string name="extensions_old_version_still_installed_hint">เวอร์ชันเก่ายังติดตั้งเป็นแอป Android อยู่ · ลบ</string>
-    <string name="extensions_shadowed_app_hint">ติดตั้งเป็นแอปไว้ด้วย · ลบ</string>
-    <string name="novel_source_install_inline">ติดตั้ง %1$s</string>
+    <string name="extensions_install_with_system_fallback">ติดตั้งเป็นแอป Android</string>
     <string name="extension_install_error_already_installed">ติดตั้งเวอร์ชันนี้ไว้แล้ว</string>
-    <string name="extension_install_error_api_incompatible">ต้องใช้ Grimoire เวอร์ชันใหม่กว่า</string>
     <string name="extension_install_error_commit_failed">ไม่สามารถบันทึกไฟล์ส่วนขยายได้</string>
-    <string name="extension_install_error_corrupt">แพ็กเกจส่วนขยายเสียหายหรือไม่สามารถอ่านได้</string>
-    <string name="extension_install_error_downgrade">ไม่สามารถลดเวอร์ชันได้โดยไม่ลบส่วนขยายออกก่อน</string>
-    <string name="extension_install_error_index_mismatch">แพ็กเกจส่วนขยายไม่ตรงกับดัชนีของที่เก็บ</string>
-    <string name="extension_install_error_missing_sha256">รายการในที่เก็บไม่มีค่าตรวจสอบ SHA-256</string>
-    <string name="extension_install_error_native_libs">ไม่สามารถติดตั้งส่วนขยายที่มีไลบรารีเนทีฟแบบส่วนตัวได้</string>
-    <string name="extension_install_error_not_extension">แพ็กเกจที่ดาวน์โหลดไม่ใช่ส่วนขยาย Grimoire ที่ถูกต้อง</string>
-    <string name="extension_install_error_signer_mismatch">ลายเซ็นของส่วนขยายไม่ตรงกับผู้ลงนามที่คาดไว้</string>
-    <string name="extension_install_error_tofu_declined">ยกเลิกการติดตั้ง — ไม่เชื่อถือผู้ลงนาม</string>
-    <string name="extension_install_error_too_large">ไฟล์ส่วนขยายมีขนาดเกินขีดจำกัดที่อนุญาต</string>
-    <string name="extension_install_error_unsigned">แพ็กเกจส่วนขยายไม่ได้ลงนาม</string>
-    <string name="extensions_remove_android_app">ลบแอป</string>
-    <string name="extensions_remove_both_description">ลบ %1$s หรือไม่? การดำเนินการนี้จะลบทั้งสำเนาของ Grimoire และแอป Android</string>
-    <string name="extensions_remove_conflict_description">%1$s มีทั้งแอป Android และสำเนา Grimoire ที่ลงนามด้วยคีย์ต่างกัน เลือกว่าจะลบสำเนาใด</string>
-    <string name="extensions_remove_old_copies">ลบสำเนาเก่า</string>
-    <string name="extensions_remove_private_copy">ลบสำเนาส่วนตัว</string>
-    <string name="extensions_tofu_fingerprint">ผู้ลงนาม: %1$s</string>
-    <string name="extensions_tofu_message">ติดตั้ง %1$s จาก %2$s หรือไม่? การอัปเดตในอนาคตที่ลงนามด้วยคีย์เดียวกันจะติดตั้งโดยอัตโนมัติ</string>
+    <string name="extension_install_error_downgrade">ติดตั้งเวอร์ชันที่ใหม่กว่าไว้แล้ว ถอนการติดตั้งก่อน</string>
+    <string name="extension_install_error_too_large">ส่วนขยายนี้ใหญ่เกินกว่าจะติดตั้งได้</string>
+    <string name="extensions_remove_android_app">แอป Android</string>
+    <string name="extensions_remove_both_description">การดำเนินการนี้จะนำสำเนาใน Grimoire และแอป Android ออก</string>
+    <string name="extensions_remove_conflict_description">คุณมีส่วนขยายนี้สองสำเนา เลือกสำเนาที่จะถอนการติดตั้ง</string>
+    <string name="extensions_remove_old_copies">ถอนการติดตั้งแอป Android</string>
+    <string name="extensions_remove_private_copy">สำเนาใน Grimoire (แนะนำ)</string>
+    <string name="extensions_tofu_fingerprint">ลายนิ้วมือ: %1$s</string>
+    <string name="extensions_tofu_message">%1$s มาจาก %2$s ซึ่ง Grimoire ไม่ได้ดูแล ติดตั้งเฉพาะเมื่อคุณเชื่อถือรีโพสิทอรีนั้น</string>
     <string name="extensions_tofu_package">แพ็กเกจ: %1$s</string>
-    <string name="extensions_tofu_title">เชื่อถือส่วนขยายแบบกำหนดเองหรือไม่?</string>
+    <string name="extensions_tofu_title">เชื่อถือส่วนขยายนี้ไหม?</string>
     <string name="extensions_tofu_trust_install">เชื่อถือและติดตั้ง</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="other">ยังมีส่วนขยาย %1$d รายการติดตั้งเป็นแอป Android อยู่ ต้องการลบสำเนาเก่าหรือไม่?</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">ส่วนขยายนี้จะถูกลบออกจาก Grimoire ทันที</string>
     <string name="browse_uninstall_private_description_multiple">ส่วนขยายเหล่านี้จะถูกลบออกจาก Grimoire ทันที</string>
-    <string name="browse_uninstall_mixed_description">สำเนาของ Grimoire จะถูกลบทันที และ Android จะขอให้คุณยืนยันการลบสำเนาที่ติดตั้งเป็นแอป</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s มีทั้งแอป Android และสำเนา Grimoire ที่ใช้งานไม่ได้ เลือกว่าจะลบสำเนาใด</string>
+    <string name="browse_uninstall_mixed_description">สำเนาใน Grimoire จะถูกนำออกทันที Android จะขอให้ยืนยันแอป Android แต่ละรายการ</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">หนังสือเล่มนี้อยู่ใน Book Locker ของคุณ ดาวน์โหลดเพื่ออ่านบนอุปกรณ์นี้</string>
+    <string name="book_locker_cloud_only">หนังสือเล่มนี้อยู่ใน Book Locker ของคุณ</string>
     <string name="book_locker_download">ดาวน์โหลด</string>
     <string name="book_locker_downloading">กำลังดาวน์โหลดจาก Book Locker…</string>
     <string name="book_locker_uploading">กำลังอัปโหลดไปยัง Book Locker…</string>
@@ -760,11 +676,10 @@
     <string name="book_locker_not_uploaded">ไม่อยู่ใน Book Locker</string>
     <string name="book_locker_kept_local">เก็บไว้บนอุปกรณ์นี้เท่านั้น</string>
     <string name="book_locker_upload">อัปโหลดไปยัง Book Locker</string>
-    <string name="book_locker_remove">นำออกจากคลาวด์</string>
+    <string name="book_locker_remove">นำออกจาก Book Locker</string>
     <string name="book_locker_remove_title">นำออกจาก Book Locker หรือไม่</string>
     <string name="book_locker_remove_text">สำเนาใน Book Locker จะถูกลบ อุปกรณ์นี้และอุปกรณ์อื่นของคุณยังเก็บสำเนาไว้ และหนังสือยังอยู่ในคลังของคุณ</string>
     <string name="book_locker_retry">ลองอีกครั้ง</string>
-    <string name="book_locker_sign_in">ลงชื่อเข้าใช้เพื่อดาวน์โหลดหนังสือเล่มนี้จาก Book Locker</string>
     <string name="book_locker_error_too_large">ใหญ่เกินไปสำหรับ Book Locker (100 MB ต่อไฟล์)</string>
     <string name="book_locker_error_full">Book Locker ของคุณเต็มแล้ว</string>
     <string name="book_locker_error_full_usage">Book Locker ของคุณเต็มแล้ว (ใช้ไป %1$s จาก %2$s)</string>
@@ -773,4 +688,42 @@
     <string name="book_locker_error_not_found">หนังสือเล่มนี้ไม่อยู่ใน Book Locker แล้ว</string>
     <string name="book_locker_error_damaged">ไฟล์ไม่ตรงกับหนังสือเล่มนี้</string>
     <string name="book_locker_error_failed">ติดต่อ Book Locker ไม่ได้</string>
+    <string name="load_error_offline">คุณออฟไลน์อยู่ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="load_error_timeout">ใช้เวลานานเกินไป ลองอีกครั้ง</string>
+    <string name="load_error_connection">เชื่อมต่อไม่ได้ ลองอีกครั้ง</string>
+    <string name="load_error_generic">โหลดไม่ได้ ลองอีกครั้ง</string>
+    <string name="extension_problem_damaged">ส่วนขยายนี้เสียหาย ลองอีกครั้ง</string>
+    <string name="extension_problem_listing">รายการของรีโพสิทอรีนี้มีปัญหา ติดต่อผู้ดูแล</string>
+    <string name="extension_problem_android_only">ส่วนขยายนี้ติดตั้งได้เฉพาะเป็นแอป Android เท่านั้น</string>
+    <string name="extension_problem_update_app">อัปเดต Grimoire เพื่อใช้ส่วนขยายนี้</string>
+    <string name="extension_problem_tampered">ส่วนขยายนี้อาจถูกดัดแปลง ถอนการติดตั้งแล้วติดตั้งใหม่</string>
+    <string name="extension_problem_not_loaded">ส่วนขยายนี้เริ่มทำงานไม่ได้ ถอนการติดตั้งแล้วติดตั้งใหม่</string>
+    <string name="global_search_searching">กำลังค้นหาในแหล่งที่มาของคุณ…</string>
+    <string name="browse_find_extensions">เรียกดูส่วนขยาย</string>
+    <string name="browse_extensions_need_attention">ส่วนขยายของคุณต้องได้รับการดูแล</string>
+    <string name="browse_no_sources_match">ไม่มีแหล่งที่มาที่ตรงกัน</string>
+    <string name="action_clear_filters">ล้างตัวกรอง</string>
+    <string name="browse_search_novels">ค้นหาในทุกแหล่งที่มา</string>
+    <string name="extensions_repo_load_failed">โหลด %1$s ไม่ได้</string>
+    <string name="extensions_none_match">ไม่มีส่วนขยายที่ตรงกัน</string>
+    <string name="extensions_old_app_copies">ส่วนขยายบางรายการติดตั้งเป็นแอป Android ด้วย คุณใช้แค่สำเนาใน Grimoire ก็พอ</string>
+    <string name="extensions_repo_remove_title">นำ %1$s ออกไหม?</string>
+    <string name="extensions_repo_remove_description">ส่วนขยายที่ติดตั้งจากที่นี่จะยังอยู่ แต่จะไม่ได้รับการอัปเดตอีก</string>
+    <string name="extensions_sign_in_required">ต้องลงชื่อเข้าใช้เพื่อใช้ %1$s</string>
+    <string name="extensions_no_access">ไม่มีสิทธิ์เข้าถึง %1$s</string>
+    <string name="extensions_open_github">เปิด GitHub</string>
+    <string name="extensions_tofu_details">รายละเอียด</string>
+    <string name="nu_open_in_source">เปิดใน %1$s</string>
+    <string name="action_show">แสดง</string>
+    <string name="action_more">เพิ่มเติม</string>
+    <string name="novel_rating_remove">ลบคะแนน</string>
+    <string name="novel_jump_action">ไป</string>
+    <string name="novel_jump_not_found">ไม่มีตอนที่ %1$s</string>
+    <string name="novel_edit_details">แก้ไขรายละเอียด</string>
+    <string name="novel_download_delete_all_title">ลบรายการดาวน์โหลดทั้งหมดไหม?</string>
+    <string name="novel_download_delete_all_message">คุณดาวน์โหลดตอนเหล่านี้ได้อีกตราบที่แหล่งที่มายังมีอยู่</string>
+    <string name="novel_source_missing_error">ไม่ได้ติดตั้งแหล่งที่มาของนิยายเรื่องนี้</string>
+    <string name="novel_migrate_failed_message">ไม่มีการเปลี่ยนแปลงใดๆ ลองอีกครั้ง</string>
+    <string name="novel_read_progress">อ่านแล้ว %1$d จาก %2$d</string>
+    <string name="novel_quick_open">เปิดนิยาย</string>
 </resources>

@@ -1,70 +1,52 @@
 package io.grimoire.ui.novel
 
-import io.grimoire.ui.icon.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import org.jetbrains.compose.resources.stringResource
 import io.grimoire.api.model.lang.Language
 import io.grimoire.api.model.novel.Novel
+import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.ui.component.localizedDisplayName
-import io.grimoire.ui.component.icon
-import java.util.Locale
-
+import io.grimoire.ui.icon.*
 import io.grimoire.ui.resources.*
+import org.jetbrains.compose.resources.stringResource
+import java.util.Locale
 
 /** Header fields a platform can let the user edit. */
 enum class HeaderField { TITLE, AUTHOR, STATUS }
 
 /**
- * Novel details header: cover, title, author and status, rating, source and language chips.
- * The cover is a platform slot; [onEditField] enables long-press editing where supported.
+ * Novel details header: cover, title, author, then status, rating, source and language as
+ * plain lines. The cover is a platform slot; [onEditField] enables long-press editing where
+ * supported. An imported book passes its [formatLabel] ("EPUB") instead of a source.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NovelHeaderContent(
     novel: Novel,
     cover: @Composable (Modifier) -> Unit,
     sourceName: String = "",
-    isLocal: Boolean = false,
+    formatLabel: String? = null,
     sourceMissing: Boolean = false,
     missingSourceName: String? = null,
     onSourceMissingClick: () -> Unit = {},
-    onRatingClick: () -> Unit = {},
     overridden: (HeaderField) -> Boolean = { false },
     onEditField: ((HeaderField) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -80,119 +62,108 @@ fun NovelHeaderContent(
                 .clip(RoundedCornerShape(8.dp)),
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    novel.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .longPressToEdit(HeaderField.TITLE, onEditField),
-                )
-                OverrideIndicator(overridden(HeaderField.TITLE)) { onEditField?.invoke(HeaderField.TITLE) }
+            EditableLine(HeaderField.TITLE, overridden, onEditField) { lineModifier ->
+                Text(novel.title, style = MaterialTheme.typography.titleLarge, modifier = lineModifier)
             }
-            if (!novel.author.isNullOrBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            novel.author?.takeIf { it.isNotBlank() }?.let { author ->
+                EditableLine(HeaderField.AUTHOR, overridden, onEditField) { lineModifier ->
                     Text(
-                        novel.author!!,
+                        author,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .longPressToEdit(HeaderField.AUTHOR, onEditField),
+                        modifier = lineModifier,
                     )
-                    OverrideIndicator(overridden(HeaderField.AUTHOR)) { onEditField?.invoke(HeaderField.AUTHOR) }
                 }
             }
-            FlowRow(
-                modifier = Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MetaChip(
-                        text = novel.status.localizedDisplayName(),
-                        icon = novel.status.icon,
-                        modifier = Modifier.longPressToEdit(HeaderField.STATUS, onEditField),
-                    )
-                    OverrideIndicator(overridden(HeaderField.STATUS)) { onEditField?.invoke(HeaderField.STATUS) }
+            if (novel.status != NovelStatus.UNKNOWN) {
+                EditableLine(HeaderField.STATUS, overridden, onEditField) { lineModifier ->
+                    HeaderFact(novel.status.localizedDisplayName(), lineModifier)
                 }
-                novel.rating?.let { rating ->
-                    MetaChip(
-                        text = buildString {
-                            append(String.format(Locale.getDefault(), "%.1f", rating.coerceIn(0f, 5f)))
-                            novel.ratingCount?.takeIf { it > 0 }?.let { append(" (").append(it).append(')') }
-                        },
-                        icon = AppIcons.Star,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        onClick = onRatingClick,
-                    )
-                }
-                if (sourceMissing) {
-                    // Extension gone: name the source when the repo index still knows it,
-                    // so it's clear which one to reinstall.
-                    MetaChip(
-                        text = missingSourceName
-                            ?.let { stringResource(Res.string.novel_source_uninstalled_named, it) }
-                            ?: stringResource(Res.string.novel_source_uninstalled),
-                        icon = AppIcons.WarningAmber,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        onClick = onSourceMissingClick,
-                    )
-                } else if (isLocal) {
-                    MetaChip(text = "EPUB", icon = AppIcons.Book)
-                } else if (sourceName.isNotBlank()) {
-                    MetaChip(text = sourceName, icon = AppIcons.ExtensionFilled)
-                    val lang = novel.language
-                        .takeIf { it != Language.UNKNOWN && it != Language.MULTI }?.displayName.orEmpty()
-                    if (lang.isNotEmpty()) MetaChip(text = lang)
+            }
+            val rating = novel.rating
+            if (rating != null) HeaderFact(novelRatingText(rating, sourceName))
+            when {
+                // Extension gone: name the source when the repo index still knows it,
+                // so it's clear which one to reinstall.
+                sourceMissing -> MissingSourceChip(missingSourceName, onSourceMissingClick)
+                formatLabel != null -> HeaderFact(formatLabel)
+                sourceName.isNotBlank() -> {
+                    // The rating line already says which source this is.
+                    if (rating == null) HeaderFact(sourceName)
+                    val language = novel.language
+                    if (language != Language.UNKNOWN && language != Language.MULTI) HeaderFact(language.displayName)
                 }
             }
         }
     }
 }
 
-/**
- * Compact tonal chip for a single piece of novel metadata (status / rating / source /
- * language). Optional [icon] and [onClick]; clickable chips clip their ripple to the
- * chip shape. Kept header-local so the shared list/quick-view labels stay unchanged.
- */
+/** "4.3 out of 5 on [sourceName]", so a rating always says whose it is and what it is out of. */
 @Composable
-fun MetaChip(
-    text: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    onClick: (() -> Unit)? = null,
-) {
-    Surface(
+fun novelRatingText(rating: Float, sourceName: String = ""): String {
+    val value = String.format(Locale.getDefault(), "%.1f", rating.coerceIn(0f, 5f))
+    return if (sourceName.isBlank()) {
+        stringResource(Res.string.novel_rating_out_of_five, value)
+    } else {
+        stringResource(Res.string.novel_rating_out_of_five_on, value, sourceName)
+    }
+}
+
+@Composable
+private fun HeaderFact(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
+    )
+}
+
+@Composable
+private fun EditableLine(
+    field: HeaderField,
+    overridden: (HeaderField) -> Boolean,
+    onEditField: ((HeaderField) -> Unit)?,
+    content: @Composable (Modifier) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        content(Modifier.weight(1f, fill = false).longPressToEdit(field, onEditField))
+        OverrideIndicator(overridden(field)) { onEditField?.invoke(field) }
+    }
+}
+
+@Composable
+private fun MissingSourceChip(sourceName: String?, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Row(
-            modifier = (if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-            Text(text, style = MaterialTheme.typography.bodySmall)
+            Icon(
+                AppIcons.WarningAmber,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                sourceName?.let { stringResource(Res.string.novel_source_uninstalled_named, it) }
+                    ?: stringResource(Res.string.novel_source_uninstalled),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
 
-/** Long-press a metadata field to edit it; a plain tap does nothing. No effect without [onEdit]. */
-@OptIn(ExperimentalFoundationApi::class)
-fun Modifier.longPressToEdit(field: HeaderField, onEdit: ((HeaderField) -> Unit)?): Modifier =
-    if (onEdit == null) this else composed { combinedClickable(onClick = {}, onLongClick = { onEdit(field) }) }
+/** Long-press a metadata field to edit it. A tap shows no reaction, since it does nothing. */
+private fun Modifier.longPressToEdit(field: HeaderField, onEdit: ((HeaderField) -> Unit)?): Modifier =
+    if (onEdit == null) this
+    else pointerInput(field, onEdit) { detectTapGestures(onLongPress = { onEdit(field) }) }
 
 /**
  * Small pencil shown next to a metadata field that the user has overridden (#152).
@@ -210,4 +181,3 @@ fun OverrideIndicator(overridden: Boolean, onClick: () -> Unit) {
         )
     }
 }
-

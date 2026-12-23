@@ -7,11 +7,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,11 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,38 +25,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import io.grimoire.api.model.lang.Language
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.ui.component.ImageAction
 import io.grimoire.app.ui.component.rememberShimmerAlpha
 import io.grimoire.app.ui.component.ShimmerBox
 import io.grimoire.app.ui.component.ZoomableCoverImage
-import io.grimoire.ui.component.localizedDisplayName
-import io.grimoire.ui.component.icon
-import java.util.Locale
 import io.grimoire.app.R
 import io.grimoire.ui.novel.HeaderField
 import io.grimoire.ui.novel.NovelHeaderContent
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NovelHeader(
     novel: Novel,
     overrides: NovelOverrides,
     coverModel: Any?,
     sourceName: String = "",
-    isLocal: Boolean = false,
+    formatLabel: String? = null,
     sourceMissing: Boolean = false,
     missingSourceName: String? = null,
     onSourceMissingClick: () -> Unit = {},
@@ -73,26 +54,7 @@ internal fun NovelHeader(
     onResetCover: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var showRatingInfo by remember { mutableStateOf(false) }
     var showCoverUrlDialog by remember { mutableStateOf(false) }
-
-    if (showRatingInfo) {
-        AlertDialog(
-            onDismissRequest = { showRatingInfo = false },
-            title = { Text(stringResource(R.string.novel_rating_info_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.novel_rating_info_description,
-                        sourceName.ifBlank { stringResource(R.string.novel_rating_source_fallback) },
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showRatingInfo = false }) { Text(stringResource(R.string.novel_rating_got_it)) }
-            },
-        )
-    }
 
     val coverPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
@@ -140,20 +102,19 @@ internal fun NovelHeader(
     NovelHeaderContent(
         novel = novel,
         cover = { coverModifier ->
-                ZoomableCoverImage(
-                    model = coverModel,
-                    contentDescription = novel.title,
-                    saveBaseName = novel.title,
-                    extraActions = coverActions,
-                    modifier = coverModifier,
-                )
+            ZoomableCoverImage(
+                model = coverModel,
+                contentDescription = novel.title,
+                saveBaseName = novel.title,
+                extraActions = coverActions,
+                modifier = coverModifier,
+            )
         },
         sourceName = sourceName,
-        isLocal = isLocal,
+        formatLabel = formatLabel,
         sourceMissing = sourceMissing,
         missingSourceName = missingSourceName,
         onSourceMissingClick = onSourceMissingClick,
-        onRatingClick = { showRatingInfo = true },
         overridden = { field ->
             when (field) {
                 HeaderField.TITLE -> overrides.title != null
@@ -172,22 +133,41 @@ internal fun NovelHeader(
     )
 }
 
+/** The whole page while a novel opens: header, action row, genres, synopsis and chapters. */
 @Composable
-internal fun NovelHeaderSkeleton(modifier: Modifier = Modifier) {
+internal fun NovelDetailSkeleton(modifier: Modifier = Modifier) {
     val alpha = rememberShimmerAlpha()
-    Row(
-        modifier = modifier.fillMaxWidth().padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        ShimmerBox(modifier = Modifier.width(140.dp).aspectRatio(2f / 3f), shape = RoundedCornerShape(8.dp), alpha = alpha)
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ShimmerBox(modifier = Modifier.width(140.dp).aspectRatio(2f / 3f), shape = RoundedCornerShape(8.dp), alpha = alpha)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShimmerBox(modifier = Modifier.fillMaxWidth().height(20.dp), alpha = alpha)
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f).height(14.dp), alpha = alpha)
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.35f).height(12.dp), alpha = alpha)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            repeat(2) { ShimmerBox(modifier = Modifier.width(80.dp).height(40.dp), alpha = alpha) }
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            repeat(3) { ShimmerBox(modifier = Modifier.width(72.dp).height(28.dp), alpha = alpha) }
+        }
         Column(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ShimmerBox(modifier = Modifier.fillMaxWidth().height(20.dp), alpha = alpha)
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f).height(14.dp), alpha = alpha)
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.35f).height(12.dp), alpha = alpha)
+            repeat(3) { ShimmerBox(modifier = Modifier.fillMaxWidth(if (it == 2) 0.7f else 1f).height(14.dp), alpha = alpha) }
         }
+        repeat(8) { ChapterSkeletonItem(alpha = alpha) }
     }
 }
 

@@ -228,7 +228,7 @@
     <string name="library_auto_download_enabled">Download automático ativado</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">Todas</string>
+    <string name="filter_all">Qualquer</string>
     <string name="source_pinned">Fixadas</string>
 
     <!-- Browse -->
@@ -242,7 +242,7 @@
     <string name="browse_pin">Fixar</string>
     <string name="browse_unpin">Desafixar</string>
     <string name="browse_uninstall">Desinstalar</string>
-    <string name="browse_no_extensions">Nenhuma extensão instalada\nToque no ícone de extensões para adicionar uma</string>
+    <string name="browse_no_extensions">Nenhuma extensão instalada</string>
     <string name="browse_pinned">Fixadas</string>
     <string name="browse_filter_sources">Filtrar fontes</string>
     <string name="browse_filter_sources_placeholder">Filtrar fontes…</string>
@@ -259,8 +259,6 @@
     <string name="browse_novelupdates_rankings">Ranking</string>
     <string name="browse_novelupdates_latest">Recentes</string>
     <string name="browse_novelupdates_saved">Salvas</string>
-    <string name="browse_filter">Filtrar</string>
-    <string name="browse_search">Pesquisar</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">Aplicar</string>
@@ -270,7 +268,6 @@
     <string name="action_done">Concluído</string>
     <string name="action_edit">Editar</string>
     <string name="action_forward">Avançar</string>
-    <string name="action_go">Ir</string>
     <string name="action_install">Instalar</string>
     <string name="action_later">Mais tarde</string>
     <string name="action_ok">OK</string>
@@ -291,9 +288,9 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Configurações</string>
     <string name="action_more_actions">Mais ações</string>
-    <string name="action_open_in_webview">Abrir no WebView</string>
+    <string name="action_open_in_webview">Abrir site</string>
     <string name="action_open_in_browser">Abrir no navegador</string>
-    <string name="action_copy_url">Copiar URL</string>
+    <string name="action_copy_url">Copiar link</string>
     <string name="action_stop_loading">Parar carregamento</string>
     <string name="action_decrease">Diminuir</string>
     <string name="action_increase">Aumentar</string>
@@ -303,7 +300,6 @@
     <string name="content_description_in_library">Na biblioteca</string>
     <string name="content_description_locked">Bloqueado</string>
     <string name="content_description_rating">Avaliação</string>
-    <string name="content_description_language">Idioma</string>
     <string name="content_description_selected">Selecionado</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
@@ -321,7 +317,6 @@
     <string name="global_search_tab_all">Todas</string>
     <string name="global_search_tab_pinned">Fixadas</string>
     <string name="global_search_tab_results">Com resultados</string>
-    <string name="global_search_scope_tip">Pesquisando em todas as fontes. Dica: toque e segure uma fonte em Explorar e toque em Fixar para pesquisar só nas suas favoritas.</string>
     <string name="global_search_see_all">Ver tudo</string>
     <string name="global_search_no_results">Sem resultados</string>
     <string name="source_browse_search_placeholder">Pesquisar em %1$s…</string>
@@ -329,60 +324,42 @@
     <string name="source_browse_latest">Recentes</string>
     <string name="source_browse_filters">Filtros</string>
     <string name="source_browse_source_settings">Configurações da fonte</string>
-    <string name="source_browse_cloudflare_title">Desafio do Cloudflare</string>
-    <string name="source_browse_cloudflare_description">%1$s está protegido por um desafio do Cloudflare que não pôde ser resolvido automaticamente. Abra no WebView e resolva o desafio por lá — ao voltar, uma nova tentativa é feita automaticamente.</string>
+    <string name="source_browse_cloudflare_title">Verificação necessária</string>
+    <string name="source_browse_cloudflare_description">%1$s quer confirmar que você é uma pessoa.</string>
     <string name="source_browse_type_to_search">Digite para pesquisar em %1$s</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">Recarregar filtros</string>
-    <string name="source_filters_need_load">As opções de filtro precisam ser carregadas da fonte.</string>
-    <string name="source_filters_load">Carregar filtros</string>
     <string name="source_filters_loading">Carregando filtros…</string>
-    <string name="source_filters_load_failed">Falha ao carregar os filtros: %1$s</string>
-    <string name="source_filter_include">incluir</string>
-    <string name="source_filter_exclude">excluir</string>
-    <string name="source_filter_any">qualquer</string>
+    <string name="source_filter_include">Incluir</string>
+    <string name="source_filter_exclude">Excluir</string>
+    <string name="source_filter_any">Qualquer</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">%1$d selecionado</item>
         <item quantity="many">%1$d selecionados</item>
         <item quantity="other">%1$d selecionados</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="one">Filtrar %1$d opção…</item>
-        <item quantity="many">Filtrar %1$d opções…</item>
-        <item quantity="other">Filtrar %1$d opções…</item>
-    </plurals>
     <string name="source_filter_no_matches">Nenhum resultado</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">Adicionar à biblioteca</string>
-    <string name="novel_action_remove_from_library">Remover da biblioteca</string>
-    <string name="novel_action_change_category">Alterar categoria</string>
-    <string name="novel_loading">Carregando…</string>
     <string name="novel_expand">Expandir</string>
     <string name="novel_collapse">Recolher</string>
-    <string name="novel_edit_field_title">título</string>
-    <string name="novel_edit_field_author">autor</string>
-    <string name="novel_edit_field_status">situação</string>
-    <string name="novel_edit_field_genres">gêneros</string>
-    <string name="novel_edit_field_description">descrição</string>
-    <string name="novel_edit_title">Editar %1$s</string>
+    <string name="novel_edit_field_title">Título</string>
+    <string name="novel_edit_field_author">Autor</string>
+    <string name="novel_edit_field_status">Situação</string>
+    <string name="novel_edit_field_genres">Gêneros</string>
+    <string name="novel_edit_field_description">Descrição</string>
     <string name="novel_edit_reset_to_source">Restaurar da fonte</string>
     <string name="novel_edit_no_genres">Nenhum gênero</string>
     <string name="novel_edit_drag_to_reorder">Arraste para reordenar</string>
     <string name="novel_edit_remove_genre">Remover %1$s</string>
     <string name="novel_edit_add_genre">Adicionar gênero</string>
-    <string name="novel_rating_info_title">Sobre esta avaliação</string>
-    <string name="novel_rating_info_description">Esta avaliação vem de %1$s e reflete os leitores de lá — não a sua atividade no Grimoire.</string>
-    <string name="novel_rating_source_fallback">a fonte</string>
-    <string name="novel_rating_got_it">Entendi</string>
     <string name="novel_your_rating">Sua avaliação</string>
-    <string name="novel_rating_hint">Sua própria nota, separada da avaliação da fonte.</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">Fonte não instalada</string>
-    <string name="novel_source_missing_message">%1$s não está instalada neste dispositivo. Seus dados salvos e os capítulos baixados continuam disponíveis, mas você não pode buscar novos capítulos nem abrir a fonte até reinstalar a extensão dela.</string>
-    <string name="novel_source_missing_generic">A fonte desta novel</string>
-    <string name="novel_source_missing_named">“%1$s”</string>
+    <string name="novel_source_missing_message">Instale %1$s para receber novos capítulos. Seus downloads continuam funcionando.</string>
+    <string name="novel_source_missing_generic">Instale a fonte deste romance para receber novos capítulos. Seus downloads continuam funcionando.</string>
     <string name="novel_cover_url_title">URL da imagem da capa</string>
     <string name="novel_cover_replace_image">Substituir por imagem</string>
     <string name="novel_cover_replace_url">Substituir por URL</string>
@@ -402,23 +379,15 @@
         <item quantity="many">%1$d novos capítulos</item>
         <item quantity="other">%1$d novos capítulos</item>
     </plurals>
-    <string name="novel_refresh_unlocked">Desbloqueado</string>
     <string name="novel_chapter_number">Capítulo %1$s</string>
     <string name="novel_untitled_chapter">Capítulo sem título</string>
     <string name="novel_new_chapters_title">Novos capítulos</string>
-    <string name="novel_new_chapters_description">Escolha o que acontece quando a sincronização encontra novos capítulos desta novel.</string>
     <string name="novel_notify_new">Notificar novos capítulos</string>
-    <string name="novel_notify_new_description">Quando a sincronização encontra capítulos que você já pode ler.</string>
     <string name="novel_notify_locked">Notificar novos capítulos bloqueados</string>
-    <string name="novel_notify_locked_description">Quando a sincronização encontra capítulos restritos a um plano pago.</string>
     <string name="novel_auto_download_new">Baixar novos capítulos automaticamente</string>
-    <string name="novel_auto_download_new_description">Coloca na fila de download os capítulos disponíveis assim que a sincronização os encontra.</string>
     <string name="novel_next_chapter">Próximo capítulo</string>
-    <string name="novel_locked_title">Capítulo bloqueado</string>
-    <string name="novel_locked_signed_in">“%1$s” é um capítulo premium que sua conta do %2$s ainda não desbloqueou. Desbloqueie no %2$s e depois atualize para ler aqui.</string>
-    <string name="novel_locked_signed_out">“%1$s” está bloqueado. Para ler, é preciso uma conta do %2$s que tenha comprado estes capítulos. Entre para ler os capítulos que sua conta desbloqueou.</string>
+    <string name="novel_locked_title">Este capítulo está bloqueado em %1$s</string>
     <string name="novel_log_in">Entrar</string>
-    <string name="novel_open_source">Abrir %1$s</string>
     <string name="novel_migrate_confirm_title">Migrar para esta novel?</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="one">%1$d capítulo será marcado como lido aqui.</item>
@@ -445,14 +414,13 @@
     <string name="novel_mark_read">Marcar como lido</string>
     <string name="novel_mark_unread">Marcar como não lido</string>
     <string name="novel_download">Baixar</string>
-    <string name="novel_redownload">Baixar novamente</string>
+    <string name="novel_redownload">Baixar de novo</string>
     <string name="novel_select_above">Selecionar acima</string>
     <string name="novel_select_below">Selecionar abaixo</string>
     <string name="novel_download_epub">Baixar EPUB</string>
-    <string name="novel_redownload_epub">Baixar EPUB novamente</string>
+    <string name="novel_redownload_epub">Baixar EPUB de novo</string>
     <string name="novel_loading_page">Carregando página %1$d…</string>
     <string name="novel_loading_page_of">Carregando página %1$d de %2$d…</string>
-    <string name="novel_loading_chapters">Carregando capítulos…</string>
     <string name="novel_chapters_title">Capítulos</string>
     <string name="novel_chapter_filtered_count">%1$d de %2$d</string>
     <plurals name="novel_chapter_total">
@@ -467,27 +435,24 @@
     <string name="novel_sort_number_desc">Número (decrescente)</string>
     <string name="novel_sort_date_oldest">Data (mais antigos)</string>
     <string name="novel_sort_date_newest">Data (mais recentes)</string>
-    <string name="novel_search_chapters_placeholder">Pesquisar capítulos…</string>
-    <string name="novel_locked_login_banner">Alguns capítulos estão bloqueados. Entre no %1$s para ler os capítulos que sua conta desbloqueou.</string>
+    <string name="novel_locked_login_banner">Entre em %1$s para ler os capítulos que você desbloqueou.</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">Carregar do NovelUpdates</string>
     <string name="nu_multiple_matches">Várias correspondências no NovelUpdates.</string>
-    <string name="nu_choose_match">Escolha a correta</string>
+    <string name="nu_choose_match">Escolher série</string>
     <string name="nu_no_match">Nenhuma correspondência encontrada no NovelUpdates.</string>
     <string name="nu_link_manually">Vincular manualmente</string>
-    <string name="nu_unavailable">NovelUpdates indisponível.</string>
+    <string name="nu_unavailable">Não foi possível carregar o NovelUpdates</string>
     <string name="nu_link_title">Vincular ao NovelUpdates</string>
     <string name="nu_search_label">Pesquisar no NovelUpdates</string>
     <string name="nu_search_empty">Sem resultados — tente um título mais curto ou diferente.</string>
-    <string name="nu_status">Situação</string>
     <string name="nu_also_known_as">Também conhecida como</string>
     <string name="nu_recommended">Recomendadas</string>
-    <string name="nu_wrong_series">Não é a série certa?</string>
+    <string name="nu_wrong_series">Trocar série</string>
     <string name="nu_saved_title">Salvas no NovelUpdates</string>
-    <string name="nu_nothing_saved">Nada salvo ainda</string>
-    <string name="nu_nothing_saved_description">Toque no ícone de salvar em uma série do NovelUpdates para guardá-la aqui. As séries salvas são fichas do NovelUpdates — encontre uma em uma fonte para ler.</string>
+    <string name="nu_nothing_saved_description">As séries que você salvar no NovelUpdates aparecem aqui.</string>
     <string name="nu_remove_saved_title">Remover das salvas?</string>
     <string name="nu_rankings">Ranking</string>
     <string name="nu_ranking_popular_month">Populares (mês)</string>
@@ -497,8 +462,8 @@
     <string name="nu_ranking_activity_all">Atividade (geral)</string>
     <string name="nu_latest">Recentes</string>
     <string name="nu_genres">Gêneros</string>
-    <string name="nu_match_all">Corresponder a TODOS</string>
-    <string name="nu_match_any">Corresponder a QUALQUER</string>
+    <string name="nu_match_all">Todos os selecionados</string>
+    <string name="nu_match_any">Qualquer um dos selecionados</string>
     <string name="nu_language">Idioma</string>
     <string name="nu_order_by">Ordenar por</string>
     <string name="nu_sort_readers">Leitores</string>
@@ -511,46 +476,29 @@
     <string name="nu_sort_title">Título (A–Z)</string>
     <string name="nu_ascending">Crescente</string>
     <string name="nu_descending">Decrescente</string>
-    <string name="nu_exclude_genres">Excluir gêneros</string>
     <string name="nu_novel_type">Tipo de novel</string>
     <string name="nu_type_light_novel">Light Novel</string>
     <string name="nu_type_published_novel">Novel publicada</string>
     <string name="nu_type_web_novel">Web Novel</string>
     <string name="nu_story_status">Situação da história</string>
     <string name="nu_tags">Tags</string>
-    <string name="nu_exclude_tags">Excluir tags</string>
-    <string name="nu_exclude_tags_count">Excluir tags (%1$d)</string>
-    <string name="nu_include_tags">Incluir tags</string>
-    <string name="nu_include_tags_count">Incluir tags (%1$d)</string>
     <string name="nu_loading_tags">Carregando tags…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="one">Filtrar %1$d tag…</item>
-        <item quantity="many">Filtrar %1$d tags…</item>
-        <item quantity="other">Filtrar %1$d tags…</item>
-    </plurals>
     <string name="nu_save">Salvar</string>
     <string name="nu_remove_from_saved">Remover das salvas</string>
     <string name="nu_artists">Arte: %1$s</string>
-    <string name="nu_listing_hint">Ficha do NovelUpdates — encontre em uma fonte para ler</string>
-    <string name="nu_description">Descrição</string>
     <string name="nu_find_sources">Encontrar nas minhas fontes</string>
     <string name="nu_read_with">Ler com</string>
-    <string name="nu_tap_to_install">Toque para instalar esta fonte</string>
-    <string name="nu_installed_open">Instalada · abra para ler</string>
     <string name="nu_details">Detalhes</string>
-    <string name="nu_year">Ano</string>
     <string name="nu_release_frequency">Frequência de lançamento</string>
     <string name="nu_licensed">Licenciada</string>
     <string name="nu_completely_translated">Totalmente traduzida</string>
     <string name="nu_original_publisher">Editora original</string>
     <string name="nu_english_publisher">Editora em inglês</string>
-    <string name="nu_reading_lists">Listas de leitura</string>
     <string name="nu_yes">Sim</string>
     <string name="nu_no">Não</string>
     <string name="nu_latest_releases">Últimos lançamentos</string>
     <string name="nu_show_less">Mostrar menos</string>
     <string name="nu_show_all">Mostrar todos os %1$d</string>
-    <string name="nu_view_all">Ver tudo no NovelUpdates</string>
     <string name="nu_reviews">Resenhas</string>
     <string name="nu_reviews_count">Resenhas (%1$d)</string>
     <string name="nu_review_progress">Progresso: %1$s</string>
@@ -559,7 +507,6 @@
         <item quantity="many">%1$d curtidas</item>
         <item quantity="other">%1$d curtidas</item>
     </plurals>
-    <string name="nu_more_reviews">Mais resenhas no NovelUpdates</string>
     <string name="nu_language_chinese">Chinês</string>
     <string name="nu_language_filipino">Filipino</string>
     <string name="nu_language_indonesian">Indonésio</string>
@@ -632,7 +579,7 @@
     <string name="source_settings_saved">Salvo</string>
     <string name="source_login_title">Entrar em %1$s</string>
     <string name="source_login_unsupported">Esta fonte não permite login.</string>
-    <string name="webview_url_copied">URL copiada</string>
+    <string name="webview_url_copied">Link copiado</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">Próximo capítulo →</string>
@@ -676,42 +623,30 @@
     <string name="extensions_language">Idioma</string>
     <string name="extensions_adult_content">Conteúdo adulto</string>
     <string name="extensions_add_repository">Adicionar repositório</string>
-    <string name="extensions_no_repositories">Nenhum repositório\nToque em + para adicionar um</string>
+    <string name="extensions_no_repositories">Nenhum repositório</string>
     <string name="extensions_options">Opções</string>
     <string name="extensions_rate_limit_title">Limite de requisições do GitHub atingido</string>
-    <string name="extensions_rate_limit_anonymous">Você atingiu o limite de requisições anônimas do GitHub (60 por hora). Conecte uma conta do GitHub para aumentá-lo para 5.000 por hora ou tente novamente mais tarde.</string>
-    <string name="extensions_rate_limit_connected">Você atingiu o limite de requisições do GitHub. Aguarde um pouco e tente novamente.</string>
+    <string name="extensions_rate_limit_anonymous">Conecte sua conta para continuar ou tente de novo em uma hora.</string>
+    <string name="extensions_rate_limit_connected">Tente de novo em uma hora.</string>
     <string name="extensions_connect_github">Conectar GitHub</string>
-    <string name="extensions_remove_title">Remover extensão?</string>
-    <string name="extensions_remove_description">Remover %1$s?</string>
+    <string name="extensions_remove_title">Desinstalar %1$s?</string>
     <string name="extensions_all">Todas</string>
     <string name="extensions_hide_adult">Ocultar +18</string>
     <string name="extensions_only_adult">Somente +18</string>
-    <string name="extensions_update_available">Atualização disponível: v%1$s</string>
+    <string name="extensions_update_available">%1$s para %2$s</string>
     <string name="extensions_update">Atualizar</string>
-    <string name="extensions_empty_all">Nenhuma extensão encontrada\nAdicione um repositório para descobrir extensões</string>
-    <string name="extensions_empty_installed">Nenhuma extensão instalada\nAdicione um repositório para descobrir extensões</string>
-    <string name="extensions_empty_available">Nenhuma extensão disponível\nAdicione um repositório para descobrir extensões</string>
+    <string name="extensions_empty_all">Nenhuma extensão encontrada</string>
     <string name="extensions_empty_updates">Tudo atualizado</string>
     <string name="extensions_edit_repository">Editar repositório</string>
-    <string name="extensions_add_repository_title">Adicionar repositório</string>
     <string name="extensions_repository_name">Nome</string>
     <string name="extensions_repository_index_url">URL do índice</string>
     <string name="extensions_repository_url_error">Deve ser uma URL http(s) terminada em .json</string>
-    <string name="extensions_sign_in_required_one">Login necessário para %1$s</string>
-    <string name="extensions_sign_in_required_many">Login necessário para %1$s</string>
-    <string name="extensions_private_repositories">Parecem ser repositórios privados do GitHub. Conecte uma conta do GitHub para carregá-los.</string>
-    <string name="extensions_no_access_one">Sem acesso a %1$s</string>
-    <string name="extensions_no_access_many">Sem acesso a %1$s</string>
-    <string name="extensions_org_access">Conectado como @%1$s, mas este app OAuth ainda não recebeu acesso à organização proprietária. Aprove em github.com/settings/applications e depois puxe para atualizar.</string>
-    <string name="extensions_manage_github">Gerenciar conexão com o GitHub</string>
-    <string name="extensions_more_languages">%1$s + mais %2$d</string>
+    <string name="extensions_private_repositories">Conecte sua conta do GitHub para carregá-lo.</string>
+    <string name="extensions_org_access">Sua conta do GitHub ainda não pode abrir este repositório. Aprove o Grimoire no GitHub e atualize.</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Fonte indisponível</string>
     <string name="error_chapter_not_found">Capítulo não encontrado no banco de dados</string>
-    <string name="error_unknown">Erro desconhecido</string>
-    <string name="error_failed">Falhou</string>
     <string name="error_no_readable_pages">Esta fonte não fornece páginas de capítulo legíveis</string>
     <string name="error_download_failed">Falha no download</string>
     <string name="error_export_failed">Falha na exportação</string>
@@ -720,7 +655,6 @@
     <string name="source_validate_nothing">Esta fonte não tem nada para validar.</string>
     <string name="source_validate_failed">Falha na validação.</string>
     <plurals name="novel_export_success"><item quantity="one">%1$d capítulo exportado</item><item quantity="many">%1$d capítulos exportados</item><item quantity="other">%1$d capítulos exportados</item></plurals>
-    <string name="extension_api_required">A extensão requer a API %1$s (API do app: %2$s)</string>
     <string name="reader_position_save_error">A posição de leitura não foi salva</string>
     <string name="reader_use_position">Usar esta posição</string>
     <string name="reader_position_legacy">Usando uma posição de leitura salva anteriormente.</string>
@@ -743,49 +677,26 @@
     <string name="browse_settings_private_extensions">Instalar extensões dentro do Grimoire (recomendado)</string>
     <string name="browse_settings_private_extensions_summary">Instale e atualize extensões sem avisos do instalador do Android. Extensões já instaladas como aplicativos continuam sendo detectadas.</string>
     <string name="data_extensions">Extensões</string>
-    <string name="extension_install_state_queued">Na fila…</string>
-    <string name="extension_install_state_verifying">Verificando…</string>
-    <string name="extension_install_state_installing">Instalando…</string>
-    <string name="extension_load_failure_conflict">A cópia privada tem um assinante diferente do aplicativo instalado</string>
-    <string name="extension_load_failure_invalid_file">Não foi possível carregar o arquivo privado da extensão com segurança</string>
-    <string name="extension_load_failure_untrusted">A verificação de assinatura da extensão privada falhou</string>
-    <string name="extensions_install_with_system_fallback">Instalar com o instalador do Android</string>
-    <string name="extensions_old_version_still_installed_hint">Versão antiga ainda instalada como aplicativo Android · Remover</string>
-    <string name="extensions_shadowed_app_hint">Também instalada como aplicativo · Remover</string>
-    <string name="novel_source_install_inline">Instalar %1$s</string>
+    <string name="extensions_install_with_system_fallback">Instalar como app Android</string>
     <string name="extension_install_error_already_installed">Esta versão já está instalada</string>
-    <string name="extension_install_error_api_incompatible">Requer uma versão mais recente do Grimoire</string>
     <string name="extension_install_error_commit_failed">Não foi possível salvar o arquivo da extensão</string>
-    <string name="extension_install_error_corrupt">O pacote da extensão está corrompido ou ilegível</string>
-    <string name="extension_install_error_downgrade">Não é possível voltar para uma versão anterior sem remover a extensão primeiro</string>
-    <string name="extension_install_error_index_mismatch">O pacote da extensão não corresponde ao índice do repositório</string>
-    <string name="extension_install_error_missing_sha256">A entrada do repositório não tem uma soma de verificação SHA-256</string>
-    <string name="extension_install_error_native_libs">Extensões com bibliotecas nativas não podem ser instaladas de forma privada</string>
-    <string name="extension_install_error_not_extension">O pacote baixado não é uma extensão válida do Grimoire</string>
-    <string name="extension_install_error_signer_mismatch">A assinatura da extensão não corresponde ao assinante esperado</string>
-    <string name="extension_install_error_tofu_declined">Instalação cancelada — assinante não confiável</string>
-    <string name="extension_install_error_too_large">O arquivo da extensão excede o tamanho máximo permitido</string>
-    <string name="extension_install_error_unsigned">O pacote da extensão não está assinado</string>
-    <string name="extensions_remove_android_app">Remover aplicativo</string>
-    <string name="extensions_remove_both_description">Remover %1$s? Isso remove a cópia do Grimoire e o aplicativo Android.</string>
-    <string name="extensions_remove_conflict_description">%1$s tem um aplicativo Android e uma cópia do Grimoire assinada por uma chave diferente. Escolha qual cópia remover.</string>
-    <string name="extensions_remove_old_copies">Remover cópias antigas</string>
-    <string name="extensions_remove_private_copy">Remover cópia privada</string>
-    <string name="extensions_tofu_fingerprint">Assinante: %1$s</string>
-    <string name="extensions_tofu_message">Instalar %1$s de %2$s? Atualizações futuras assinadas pela mesma chave serão instaladas automaticamente.</string>
+    <string name="extension_install_error_downgrade">Uma versão mais nova já está instalada. Desinstale-a primeiro.</string>
+    <string name="extension_install_error_too_large">Esta extensão é grande demais para instalar.</string>
+    <string name="extensions_remove_android_app">App Android</string>
+    <string name="extensions_remove_both_description">Isso remove a cópia no Grimoire e o app Android.</string>
+    <string name="extensions_remove_conflict_description">Você tem duas cópias desta extensão. Escolha qual desinstalar.</string>
+    <string name="extensions_remove_old_copies">Desinstalar apps Android</string>
+    <string name="extensions_remove_private_copy">Cópia no Grimoire (recomendado)</string>
+    <string name="extensions_tofu_fingerprint">Impressão digital: %1$s</string>
+    <string name="extensions_tofu_message">%1$s vem de %2$s, que não é mantido pelo Grimoire. Instale apenas se confiar nesse repositório.</string>
     <string name="extensions_tofu_package">Pacote: %1$s</string>
-    <string name="extensions_tofu_title">Confiar na extensão personalizada?</string>
+    <string name="extensions_tofu_title">Confiar nesta extensão?</string>
     <string name="extensions_tofu_trust_install">Confiar e instalar</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="one">%1$d extensão ainda está instalada como aplicativo Android. Remover a cópia antiga?</item>
-        <item quantity="other">%1$d extensões ainda estão instaladas como aplicativos Android. Remover as cópias antigas?</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">Esta extensão será removida imediatamente do Grimoire.</string>
     <string name="browse_uninstall_private_description_multiple">Estas extensões serão removidas imediatamente do Grimoire.</string>
-    <string name="browse_uninstall_mixed_description">As cópias do Grimoire serão removidas imediatamente. O Android pedirá confirmação para remover quaisquer cópias instaladas como aplicativos.</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s tem um aplicativo Android e uma cópia inutilizável do Grimoire. Escolha qual cópia remover.</string>
+    <string name="browse_uninstall_mixed_description">As cópias no Grimoire são removidas na hora. O Android pede confirmação para cada app Android.</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">Este livro está no seu Book Locker. Baixe-o para ler neste dispositivo.</string>
+    <string name="book_locker_cloud_only">Este livro está no seu Book Locker.</string>
     <string name="book_locker_download">Baixar</string>
     <string name="book_locker_downloading">Baixando do seu Book Locker…</string>
     <string name="book_locker_uploading">Enviando para o seu Book Locker…</string>
@@ -794,11 +705,10 @@
     <string name="book_locker_not_uploaded">Não está no seu Book Locker</string>
     <string name="book_locker_kept_local">Somente neste dispositivo</string>
     <string name="book_locker_upload">Enviar para o Book Locker</string>
-    <string name="book_locker_remove">Remover da nuvem</string>
+    <string name="book_locker_remove">Remover do Book Locker</string>
     <string name="book_locker_remove_title">Remover do Book Locker?</string>
     <string name="book_locker_remove_text">A cópia no seu Book Locker é excluída. Este dispositivo e seus outros dispositivos mantêm as cópias deles, e o livro continua na sua biblioteca.</string>
     <string name="book_locker_retry">Tentar novamente</string>
-    <string name="book_locker_sign_in">Entre na sua conta para baixar este livro do seu Book Locker.</string>
     <string name="book_locker_error_too_large">Grande demais para o Book Locker (100 MB por arquivo)</string>
     <string name="book_locker_error_full">Seu Book Locker está cheio</string>
     <string name="book_locker_error_full_usage">Seu Book Locker está cheio (%1$s de %2$s usados)</string>
@@ -807,4 +717,42 @@
     <string name="book_locker_error_not_found">Este livro não está mais no seu Book Locker</string>
     <string name="book_locker_error_damaged">O arquivo não corresponde a este livro</string>
     <string name="book_locker_error_failed">Não foi possível acessar o Book Locker</string>
+    <string name="load_error_offline">Você está offline. Verifique sua conexão e tente de novo.</string>
+    <string name="load_error_timeout">Isso demorou demais. Tente de novo.</string>
+    <string name="load_error_connection">Não foi possível conectar. Tente de novo.</string>
+    <string name="load_error_generic">Não foi possível carregar. Tente de novo.</string>
+    <string name="extension_problem_damaged">Esta extensão está danificada. Tente de novo.</string>
+    <string name="extension_problem_listing">A lista deste repositório tem erros. Fale com quem o mantém.</string>
+    <string name="extension_problem_android_only">Esta extensão só pode ser instalada como app Android.</string>
+    <string name="extension_problem_update_app">Atualize o Grimoire para usar esta extensão.</string>
+    <string name="extension_problem_tampered">Esta extensão pode ter sido adulterada. Desinstale e instale de novo.</string>
+    <string name="extension_problem_not_loaded">Esta extensão não conseguiu iniciar. Desinstale e instale de novo.</string>
+    <string name="global_search_searching">Buscando nas suas fontes…</string>
+    <string name="browse_find_extensions">Explorar extensões</string>
+    <string name="browse_extensions_need_attention">Suas extensões precisam de atenção</string>
+    <string name="browse_no_sources_match">Nenhuma fonte corresponde</string>
+    <string name="action_clear_filters">Limpar filtros</string>
+    <string name="browse_search_novels">Buscar em todas as fontes</string>
+    <string name="extensions_repo_load_failed">Não foi possível carregar %1$s</string>
+    <string name="extensions_none_match">Nenhuma extensão corresponde</string>
+    <string name="extensions_old_app_copies">Algumas extensões também estão instaladas como apps Android. Você só precisa da cópia no Grimoire.</string>
+    <string name="extensions_repo_remove_title">Remover %1$s?</string>
+    <string name="extensions_repo_remove_description">As extensões instaladas a partir dele continuam instaladas, mas param de receber atualizações.</string>
+    <string name="extensions_sign_in_required">É preciso entrar para acessar %1$s</string>
+    <string name="extensions_no_access">Sem acesso a %1$s</string>
+    <string name="extensions_open_github">Abrir GitHub</string>
+    <string name="extensions_tofu_details">Detalhes</string>
+    <string name="nu_open_in_source">Abrir em %1$s</string>
+    <string name="action_show">Mostrar</string>
+    <string name="action_more">Mais</string>
+    <string name="novel_rating_remove">Remover avaliação</string>
+    <string name="novel_jump_action">Ir</string>
+    <string name="novel_jump_not_found">Não há capítulo %1$s</string>
+    <string name="novel_edit_details">Editar detalhes</string>
+    <string name="novel_download_delete_all_title">Excluir todos os downloads?</string>
+    <string name="novel_download_delete_all_message">Você pode baixar os capítulos de novo enquanto a fonte os tiver.</string>
+    <string name="novel_source_missing_error">A fonte deste romance não está instalada.</string>
+    <string name="novel_migrate_failed_message">Nada foi alterado. Tente de novo.</string>
+    <string name="novel_read_progress">%1$d de %2$d lidos</string>
+    <string name="novel_quick_open">Abrir romance</string>
 </resources>

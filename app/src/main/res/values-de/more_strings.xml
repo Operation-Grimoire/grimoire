@@ -21,10 +21,10 @@
     <string name="status_queued">Eingereiht</string>
     <string name="status_downloaded">Heruntergeladen</string>
     <string name="chapter_cancel_download">Download abbrechen</string>
-    <string name="chapter_downloaded_refresh_queued">Heruntergeladen · Aktualisierung eingereiht</string>
-    <string name="chapter_cancel_refresh">Aktualisierung abbrechen</string>
-    <string name="chapter_downloaded_refreshing">Heruntergeladen · wird aktualisiert</string>
-    <string name="chapter_downloaded_refresh_failed">Heruntergeladen · Aktualisierung fehlgeschlagen</string>
+    <string name="chapter_downloaded_refresh_queued">Wartet auf erneuten Download</string>
+    <string name="chapter_cancel_refresh">Download abbrechen</string>
+    <string name="chapter_downloaded_refreshing">Wird erneut heruntergeladen</string>
+    <string name="chapter_downloaded_refresh_failed">Erneuter Download fehlgeschlagen</string>
 
     <!-- More -->
     <string name="more_title">Mehr</string>

@@ -23,14 +23,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import io.grimoire.app.R
 
+/** Asks where to go. [onJump] returns false when there is no such chapter, which keeps the dialog open. */
 @Composable
 internal fun JumpDialog(
     nextUnreadLabel: String?,
     onJumpToNextUnread: () -> Unit,
     onDismiss: () -> Unit,
-    onJump: (Int) -> Unit,
+    onJump: (Int) -> Boolean,
 ) {
     var input by remember { mutableStateOf("") }
+    var notFound by remember { mutableStateOf(false) }
+    val jump = { input.toIntOrNull()?.let { notFound = !onJump(it) } ?: Unit }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.novel_jump_title)) },
@@ -53,22 +56,29 @@ internal fun JumpDialog(
                 }
                 OutlinedTextField(
                     value = input,
-                    onValueChange = { input = it.filter { c -> c.isDigit() } },
+                    onValueChange = {
+                        input = it.filter { c -> c.isDigit() }
+                        notFound = false
+                    },
                     label = { Text(stringResource(R.string.novel_jump_chapter_number)) },
                     singleLine = true,
+                    isError = notFound,
+                    supportingText = if (notFound) {
+                        { Text(stringResource(R.string.novel_jump_not_found, input)) }
+                    } else null,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Go,
                     ),
-                    keyboardActions = KeyboardActions(onGo = { input.toIntOrNull()?.let(onJump) }),
+                    keyboardActions = KeyboardActions(onGo = { jump() }),
                 )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { input.toIntOrNull()?.let(onJump) },
+                onClick = jump,
                 enabled = input.isNotBlank(),
-            ) { Text(stringResource(R.string.action_go)) }
+            ) { Text(stringResource(R.string.novel_jump_action)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

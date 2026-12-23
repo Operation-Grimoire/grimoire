@@ -15,13 +15,13 @@
     <string name="color_theme_midnight">Meia-noite</string>
     <string name="action_clear_selection">Limpar seleção</string>
     <string name="action_select_all">Selecionar tudo</string>
-    <string name="filter_all">Todas</string>
+    <string name="filter_all">Qualquer</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">%1$d selecionado</item>
         <item quantity="many">%1$d selecionados</item>
         <item quantity="other">%1$d selecionados</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d incluídos · %2$d excluídos</string>
+    <string name="filter_included_excluded">%1$d incluídos, %2$d excluídos</string>
     <string name="action_decrease">Diminuir</string>
     <string name="action_increase">Aumentar</string>
     <plurals name="selection_count">
@@ -101,8 +101,11 @@
     <string name="novel_action_add_to_library">Adicionar à biblioteca</string>
     <string name="novel_action_in_library">Na biblioteca</string>
     <string name="novel_action_rate">Avaliar</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Site</string>
     <string name="novel_metadata_edited">Editado — toque para alterar</string>
-    <string name="novel_source_uninstalled">Fonte desinstalada</string>
-    <string name="novel_source_uninstalled_named">%1$s (desinstalada)</string>
+    <string name="novel_source_uninstalled">Fonte não instalada</string>
+    <string name="novel_source_uninstalled_named">%1$s (não instalada)</string>
+    <string name="novel_rating_out_of_five">%1$s de 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s de 5 em %2$s</string>
+    <string name="novel_action_rated">Nota %1$d/10</string>
 </resources>

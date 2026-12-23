@@ -15,11 +15,11 @@
     <string name="color_theme_midnight">Tengah Malam</string>
     <string name="action_clear_selection">Hapus pilihan</string>
     <string name="action_select_all">Pilih semua</string>
-    <string name="filter_all">Semua</string>
+    <string name="filter_all">Apa saja</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">%1$d dipilih</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d disertakan · %2$d dikecualikan</string>
+    <string name="filter_included_excluded">%1$d disertakan, %2$d dikecualikan</string>
     <string name="action_decrease">Kurangi</string>
     <string name="action_increase">Tambah</string>
     <plurals name="selection_count">
@@ -95,8 +95,11 @@
     <string name="novel_action_add_to_library">Tambahkan ke pustaka</string>
     <string name="novel_action_in_library">Di pustaka</string>
     <string name="novel_action_rate">Beri rating</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Situs web</string>
     <string name="novel_metadata_edited">Diedit — ketuk untuk mengubah</string>
-    <string name="novel_source_uninstalled">Sumber dicopot</string>
-    <string name="novel_source_uninstalled_named">%1$s (dicopot)</string>
+    <string name="novel_source_uninstalled">Sumber tidak terpasang</string>
+    <string name="novel_source_uninstalled_named">%1$s (tidak terpasang)</string>
+    <string name="novel_rating_out_of_five">%1$s dari 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s dari 5 di %2$s</string>
+    <string name="novel_action_rated">Dinilai %1$d/10</string>
 </resources>

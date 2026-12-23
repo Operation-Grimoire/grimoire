@@ -22,10 +22,10 @@
     <string name="status_queued">У черзі</string>
     <string name="status_downloaded">Завантажено</string>
     <string name="chapter_cancel_download">Скасувати завантаження</string>
-    <string name="chapter_downloaded_refresh_queued">Завантажено · оновлення в черзі</string>
-    <string name="chapter_cancel_refresh">Скасувати оновлення</string>
-    <string name="chapter_downloaded_refreshing">Завантажено · оновлюється</string>
-    <string name="chapter_downloaded_refresh_failed">Завантажено · не вдалося оновити</string>
+    <string name="chapter_downloaded_refresh_queued">Очікує повторного завантаження</string>
+    <string name="chapter_cancel_refresh">Скасувати завантаження</string>
+    <string name="chapter_downloaded_refreshing">Завантажується знову</string>
+    <string name="chapter_downloaded_refresh_failed">Не вдалося завантажити знову</string>
 
     <!-- More -->
     <string name="more_title">Більше</string>

@@ -1,9 +1,12 @@
 package io.grimoire.app.extension
 
+import io.grimoire.app.R
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.preferences.ExtensionInstallerMode
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
+import io.grimoire.app.extension.repo.GitHubRateLimitException
+import io.grimoire.app.extension.repo.HashMismatchException
 import io.grimoire.app.extension.repo.RemoteExtension
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +106,6 @@ class ExtensionInstallCoordinatorTest {
                 onPrivateInstalled = { remerges.incrementAndGet() },
                 onSystemInstallFinished = {},
                 errorMapper = { (it.message ?: "err") to false },
-                tofuDeclinedMessage = { "declined" },
                 maxConcurrentDownloads = 2,
             )
 
@@ -141,7 +143,6 @@ class ExtensionInstallCoordinatorTest {
                 onPrivateInstalled = {},
                 onSystemInstallFinished = { refreshes.incrementAndGet() },
                 errorMapper = { (it.message ?: "err") to false },
-                tofuDeclinedMessage = { "declined" },
                 maxConcurrentDownloads = 2,
             )
 
@@ -192,7 +193,6 @@ class ExtensionInstallCoordinatorTest {
                 onPrivateInstalled = {},
                 onSystemInstallFinished = {},
                 errorMapper = { (it.message ?: "err") to false },
-                tofuDeclinedMessage = { "declined" },
             )
 
             val entryNoSha = remote(1, sha256 = null)
@@ -238,7 +238,6 @@ class ExtensionInstallCoordinatorTest {
                 onPrivateInstalled = {},
                 onSystemInstallFinished = {},
                 errorMapper = { (it.message ?: "err") to false },
-                tofuDeclinedMessage = { "Signer not trusted" },
             )
 
             val ext1 = remote(1)
@@ -258,13 +257,36 @@ class ExtensionInstallCoordinatorTest {
             withTimeout(5_000) { coordinator.pendingTofu.first { it?.entry?.pkg == ext2.pkg } }
             coordinator.declineTofu()
 
-            val err = withTimeout(5_000) {
-                coordinator.installStates.first { it[ext2.pkg] is InstallState.Error }[ext2.pkg] as InstallState.Error
-            }
-            assertEquals("Signer not trusted", err.message)
-            assertTrue(err.canFallbackToSystem)
+            // Declining is a choice, not a failure: the row goes back to Install.
+            assertNull(coordinator.pendingTofu.value)
+            assertNull(coordinator.installStates.value[ext2.pkg])
         } finally {
             scope.cancel()
         }
+    }
+
+    @Test
+    fun `install errors say what to do and offer the Android installer only when it can help`() {
+        fun message(reason: ExtensionInstallFailureReason) =
+            ExtensionInstallCoordinator.installErrorMessageRes(ExtensionInstallException(reason, "internal detail"))
+
+        assertEquals(R.string.extension_problem_damaged to false, message(ExtensionInstallFailureReason.CORRUPT_APK))
+        assertEquals(R.string.extension_problem_tampered to true, message(ExtensionInstallFailureReason.SIGNER_MISMATCH))
+        assertEquals(
+            R.string.extension_problem_android_only to true,
+            message(ExtensionInstallFailureReason.NATIVE_LIBS_NOT_ALLOWED),
+        )
+        assertEquals(
+            R.string.extension_problem_update_app to false,
+            message(ExtensionInstallFailureReason.API_INCOMPATIBLE),
+        )
+        assertEquals(
+            R.string.extension_problem_damaged to false,
+            ExtensionInstallCoordinator.installErrorMessageRes(HashMismatchException("expected", "actual")),
+        )
+        assertEquals(
+            R.string.extensions_rate_limit_title to false,
+            ExtensionInstallCoordinator.installErrorMessageRes(GitHubRateLimitException("60 per hour")),
+        )
     }
 }

@@ -22,10 +22,10 @@
     <string name="status_queued">已排入佇列</string>
     <string name="status_downloaded">已下載</string>
     <string name="chapter_cancel_download">取消下載</string>
-    <string name="chapter_downloaded_refresh_queued">已下載 · 已排入重新整理</string>
-    <string name="chapter_cancel_refresh">取消重新整理</string>
-    <string name="chapter_downloaded_refreshing">已下載 · 重新整理中</string>
-    <string name="chapter_downloaded_refresh_failed">已下載 · 重新整理失敗</string>
+    <string name="chapter_downloaded_refresh_queued">等待重新下載</string>
+    <string name="chapter_cancel_refresh">取消下載</string>
+    <string name="chapter_downloaded_refreshing">正在重新下載</string>
+    <string name="chapter_downloaded_refresh_failed">無法重新下載</string>
 
     <!-- More -->
     <string name="more_title">更多</string>

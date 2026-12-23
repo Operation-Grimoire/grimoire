@@ -2,14 +2,14 @@ package io.grimoire.app.ui.component
 
 import io.grimoire.ui.component.*
 import io.grimoire.ui.icon.*
+import io.grimoire.ui.novel.NovelActionRow
+import io.grimoire.ui.novel.novelRatingText
 import androidx.compose.foundation.background
-import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -95,7 +94,8 @@ fun NovelQuickViewSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // One surface at a time: the sheet comes back once the category is picked.
+    if (!showCategorySheet) ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -109,15 +109,16 @@ fun NovelQuickViewSheet(
                     contentAlignment = Alignment.Center,
                 ) { CircularProgressIndicator() }
             } else {
-                NovelQuickHero(
-                    title = novel.title.ifBlank { stringResource(R.string.novel_loading) },
-                    author = novel.author,
-                    sourceName = vm.sourceName,
-                    thumbnailUrl = novel.thumbnailUrl,
-                    status = novel.status,
-                    rating = novel.rating,
-                    ratingCount = novel.ratingCount,
-                )
+                if (novel.title.isNotBlank()) {
+                    NovelQuickHero(
+                        title = novel.title,
+                        author = novel.author,
+                        sourceName = vm.sourceName,
+                        thumbnailUrl = novel.thumbnailUrl,
+                        status = novel.status,
+                        rating = novel.rating,
+                    )
+                }
 
                 if (error != null) {
                     Text(
@@ -128,13 +129,26 @@ fun NovelQuickViewSheet(
                     )
                 }
 
-                ActionRow(
-                    isFavorite = isFavorite,
-                    canToggleLibrary = !isLoading,
-                    onToggleFavorite = vm::toggleFavorite,
-                    onPickCategory = { showCategorySheet = true },
-                    onOpen = { dismissAndRun(onOpenDetails) },
-                )
+                if (!isLoading && error == null) {
+                    NovelActionRow(
+                        inLibrary = isFavorite,
+                        onToggleLibrary = vm::toggleFavorite,
+                        showWebView = false,
+                        onOpenWebView = {},
+                        categoryName = categories.firstOrNull { cat ->
+                            if (cat.isDefault) categoryId == null else cat.id == categoryId
+                        }?.name.takeIf { isFavorite },
+                        onEditCategory = { showCategorySheet = true },
+                        userRating = null,
+                        onRate = {},
+                        showCategory = categories.isNotEmpty(),
+                        showRating = false,
+                    )
+                }
+                Button(
+                    onClick = { dismissAndRun(onOpenDetails) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                ) { Text(stringResource(R.string.novel_quick_open)) }
 
                 if (novel.genres.isNotEmpty()) {
                     GenreChips(
@@ -174,7 +188,7 @@ fun NovelQuickViewSheet(
         }
     }
 
-    if (showCategorySheet && categories.isNotEmpty()) {
+    if (showCategorySheet && !showUnlockDialog) {
         MoveToCategorySheet(
             categories = categories,
             count = 1,
@@ -207,7 +221,6 @@ private fun NovelQuickHero(
     thumbnailUrl: String?,
     status: NovelStatus,
     rating: Float?,
-    ratingCount: Int?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -233,60 +246,23 @@ private fun NovelQuickHero(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (sourceName.isNotBlank()) {
-                Text(
-                    sourceName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                StatusLabel(status = status)
-                rating?.let {
-                    RatingLabel(rating = it, count = ratingCount, onClick = {})
-                }
+            if (status != NovelStatus.UNKNOWN) QuickFact(status.localizedDisplayName())
+            if (rating != null) {
+                QuickFact(novelRatingText(rating, sourceName))
+            } else if (sourceName.isNotBlank()) {
+                QuickFact(sourceName)
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ActionRow(
-    isFavorite: Boolean,
-    canToggleLibrary: Boolean,
-    onToggleFavorite: () -> Unit,
-    onPickCategory: () -> Unit,
-    onOpen: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FilledTonalIconToggleButton(
-            checked = isFavorite,
-            onCheckedChange = { if (canToggleLibrary) onToggleFavorite() },
-            enabled = canToggleLibrary,
-        ) {
-            Icon(
-                if (isFavorite) AppIcons.Bookmark else AppIcons.BookmarkBorder,
-                contentDescription = stringResource(
-                    if (isFavorite) R.string.novel_action_remove_from_library
-                    else R.string.novel_action_add_to_library,
-                ),
-            )
-        }
-        PlainTooltipIconButton(onClick = onPickCategory, enabled = canToggleLibrary, tooltip = stringResource(R.string.novel_action_change_category)) {
-            Icon(AppIcons.Label, contentDescription = stringResource(R.string.novel_action_change_category))
-        }
-        Spacer(Modifier.weight(1f))
-        Button(onClick = onOpen) { Text(stringResource(R.string.action_open)) }
-    }
+private fun QuickFact(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -314,7 +290,7 @@ private fun ChapterSection(
         ) {
             Text(
                 text = when {
-                    loading && chapterCount == 0 -> stringResource(R.string.novel_loading_chapters)
+                    loading && chapterCount == 0 -> stringResource(R.string.novel_chapters_title)
                     else -> pluralStringResource(R.plurals.novel_chapter_total, chapterCount, chapterCount)
                 },
                 style = MaterialTheme.typography.titleSmall,

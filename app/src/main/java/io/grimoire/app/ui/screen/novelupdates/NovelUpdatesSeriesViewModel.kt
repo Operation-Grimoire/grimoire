@@ -1,9 +1,12 @@
 package io.grimoire.app.ui.screen.novelupdates
 
+import android.content.Context
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.local.dao.NuBookmarkDao
 import io.grimoire.app.data.local.entity.NuBookmarkEntity
 import io.grimoire.app.data.novelupdates.NovelUpdatesEndpoints
@@ -15,6 +18,9 @@ import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
+import io.grimoire.app.ui.screen.browse.loadErrorMessage
+import io.grimoire.app.util.AppLocale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +31,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
+private const val TAG = "NuSeriesViewModel"
+
 sealed interface NuSeriesState {
     data object Loading : NuSeriesState
     data class Loaded(val series: NuSeries) : NuSeriesState
@@ -33,6 +41,7 @@ sealed interface NuSeriesState {
 
 @HiltViewModel
 class NovelUpdatesSeriesViewModel @Inject constructor(
+    @ApplicationContext context: Context,
     savedStateHandle: SavedStateHandle,
     private val repository: NovelUpdatesInfoRepository,
     private val extensionRepository: ExtensionRepository,
@@ -40,6 +49,8 @@ class NovelUpdatesSeriesViewModel @Inject constructor(
     private val coordinator: ExtensionInstallCoordinator,
     private val bookmarkDao: NuBookmarkDao,
 ) : ViewModel() {
+
+    private val localizedContext = AppLocale.wrap(context)
 
     private val slug: String = checkNotNull(savedStateHandle["slug"])
 
@@ -108,10 +119,10 @@ class NovelUpdatesSeriesViewModel @Inject constructor(
                     _state.value = NuSeriesState.Loaded(it)
                     refreshSourceLinks(it)
                 }
-                .onFailure {
-                    _state.value = NuSeriesState.Error(
-                        "${it::class.simpleName}: ${it.message ?: "(no message)"}",
-                    )
+                .onFailure { e ->
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "Loading series failed", e)
+                    _state.value = NuSeriesState.Error(localizedContext.loadErrorMessage(e))
                 }
         }
     }

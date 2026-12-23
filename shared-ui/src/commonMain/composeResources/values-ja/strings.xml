@@ -15,11 +15,11 @@
     <string name="color_theme_midnight">ミッドナイト</string>
     <string name="action_clear_selection">選択を解除</string>
     <string name="action_select_all">すべて選択</string>
-    <string name="filter_all">すべて</string>
+    <string name="filter_all">指定なし</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">%1$d件選択中</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d件を含む · %2$d件を除外</string>
+    <string name="filter_included_excluded">%1$d件を含む、%2$d件を除外</string>
     <string name="action_decrease">減らす</string>
     <string name="action_increase">増やす</string>
     <plurals name="selection_count">
@@ -95,8 +95,11 @@
     <string name="novel_action_add_to_library">ライブラリに追加</string>
     <string name="novel_action_in_library">ライブラリに追加済み</string>
     <string name="novel_action_rate">評価</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">ウェブサイト</string>
     <string name="novel_metadata_edited">編集済み — タップで変更</string>
-    <string name="novel_source_uninstalled">ソースはアンインストール済み</string>
-    <string name="novel_source_uninstalled_named">%1$s（アンインストール済み）</string>
+    <string name="novel_source_uninstalled">ソースがインストールされていません</string>
+    <string name="novel_source_uninstalled_named">%1$s（未インストール）</string>
+    <string name="novel_rating_out_of_five">5点中%1$s点</string>
+    <string name="novel_rating_out_of_five_on">%2$s で5点中%1$s点</string>
+    <string name="novel_action_rated">評価 %1$d/10</string>
 </resources>

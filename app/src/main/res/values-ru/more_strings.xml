@@ -22,10 +22,10 @@
     <string name="status_queued">В очереди</string>
     <string name="status_downloaded">Скачано</string>
     <string name="chapter_cancel_download">Отменить загрузку</string>
-    <string name="chapter_downloaded_refresh_queued">Скачано · обновление в очереди</string>
-    <string name="chapter_cancel_refresh">Отменить обновление</string>
-    <string name="chapter_downloaded_refreshing">Скачано · обновляется</string>
-    <string name="chapter_downloaded_refresh_failed">Скачано · не удалось обновить</string>
+    <string name="chapter_downloaded_refresh_queued">Ожидает повторной загрузки</string>
+    <string name="chapter_cancel_refresh">Отменить загрузку</string>
+    <string name="chapter_downloaded_refreshing">Скачивается снова</string>
+    <string name="chapter_downloaded_refresh_failed">Не удалось скачать снова</string>
 
     <!-- More -->
     <string name="more_title">Ещё</string>
@@ -189,7 +189,7 @@
     <string name="downloads_parallel_summary">Сколько глав скачивать одновременно</string>
     <string name="downloads_move_to_top">Переместить в начало</string>
     <string name="downloads_cancel_failed">Отменить неудачные</string>
-    <string name="downloads_redownload">Скачать заново</string>
+    <string name="downloads_redownload">Скачать снова</string>
     <string name="downloads_delete_download">Удалить загрузку</string>
     <string name="downloads_delete_options">Параметры загрузки</string>
     <string name="downloads_empty">Нет загрузок</string>

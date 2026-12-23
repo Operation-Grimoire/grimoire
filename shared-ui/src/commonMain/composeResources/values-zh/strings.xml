@@ -15,11 +15,11 @@
     <string name="color_theme_midnight">午夜</string>
     <string name="action_clear_selection">清除选择</string>
     <string name="action_select_all">全选</string>
-    <string name="filter_all">全部</string>
+    <string name="filter_all">不限</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">已选择 %1$d 项</item>
     </plurals>
-    <string name="filter_included_excluded">包含 %1$d 项 · 排除 %2$d 项</string>
+    <string name="filter_included_excluded">包含 %1$d 项，排除 %2$d 项</string>
     <string name="action_decrease">减小</string>
     <string name="action_increase">增大</string>
     <plurals name="selection_count">
@@ -95,8 +95,11 @@
     <string name="novel_action_add_to_library">加入书库</string>
     <string name="novel_action_in_library">已在书库</string>
     <string name="novel_action_rate">评分</string>
-    <string name="novel_action_webview">内置网页</string>
+    <string name="novel_action_webview">网站</string>
     <string name="novel_metadata_edited">已编辑，点按可修改</string>
-    <string name="novel_source_uninstalled">书源已卸载</string>
-    <string name="novel_source_uninstalled_named">%1$s（已卸载）</string>
+    <string name="novel_source_uninstalled">书源未安装</string>
+    <string name="novel_source_uninstalled_named">%1$s（未安装）</string>
+    <string name="novel_rating_out_of_five">%1$s 分（满分 5 分）</string>
+    <string name="novel_rating_out_of_five_on">%2$s 评分 %1$s（满分 5 分）</string>
+    <string name="novel_action_rated">已评 %1$d/10</string>
 </resources>

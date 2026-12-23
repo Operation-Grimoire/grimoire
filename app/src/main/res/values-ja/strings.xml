@@ -216,7 +216,7 @@
     <string name="library_auto_download_enabled">自動ダウンロードオン</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">すべて</string>
+    <string name="filter_all">指定なし</string>
     <string name="source_pinned">ピン留め</string>
 
     <!-- Browse -->
@@ -228,7 +228,7 @@
     <string name="browse_pin">ピン留め</string>
     <string name="browse_unpin">ピン留めを解除</string>
     <string name="browse_uninstall">アンインストール</string>
-    <string name="browse_no_extensions">拡張機能がインストールされていません\n拡張機能アイコンをタップして追加してください</string>
+    <string name="browse_no_extensions">拡張機能がインストールされていません</string>
     <string name="browse_pinned">ピン留め</string>
     <string name="browse_filter_sources">ソースを絞り込む</string>
     <string name="browse_filter_sources_placeholder">ソースを絞り込む…</string>
@@ -243,8 +243,6 @@
     <string name="browse_novelupdates_rankings">ランキング</string>
     <string name="browse_novelupdates_latest">最新</string>
     <string name="browse_novelupdates_saved">保存済み</string>
-    <string name="browse_filter">フィルタ</string>
-    <string name="browse_search">検索</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">適用</string>
@@ -254,7 +252,6 @@
     <string name="action_done">完了</string>
     <string name="action_edit">編集</string>
     <string name="action_forward">進む</string>
-    <string name="action_go">移動</string>
     <string name="action_install">インストール</string>
     <string name="action_later">後で</string>
     <string name="action_ok">OK</string>
@@ -275,9 +272,9 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">設定</string>
     <string name="action_more_actions">その他の操作</string>
-    <string name="action_open_in_webview">WebView で開く</string>
+    <string name="action_open_in_webview">ウェブサイトを開く</string>
     <string name="action_open_in_browser">ブラウザで開く</string>
-    <string name="action_copy_url">URL をコピー</string>
+    <string name="action_copy_url">リンクをコピー</string>
     <string name="action_stop_loading">読み込みを停止</string>
     <string name="action_decrease">減らす</string>
     <string name="action_increase">増やす</string>
@@ -287,7 +284,6 @@
     <string name="content_description_in_library">ライブラリに追加済み</string>
     <string name="content_description_locked">ロック中</string>
     <string name="content_description_rating">評価</string>
-    <string name="content_description_language">言語</string>
     <string name="content_description_selected">選択済み</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
@@ -305,7 +301,6 @@
     <string name="global_search_tab_all">すべて</string>
     <string name="global_search_tab_pinned">ピン留め</string>
     <string name="global_search_tab_results">結果あり</string>
-    <string name="global_search_scope_tip">すべてのソースを検索しています。ヒント: ブラウズでソースを長押しして「ピン留め」をタップすると、お気に入りのソースだけを検索できます。</string>
     <string name="global_search_see_all">すべて表示</string>
     <string name="global_search_no_results">結果なし</string>
     <string name="source_browse_search_placeholder">%1$s を検索…</string>
@@ -313,32 +308,23 @@
     <string name="source_browse_latest">最新</string>
     <string name="source_browse_filters">フィルタ</string>
     <string name="source_browse_source_settings">ソースの設定</string>
-    <string name="source_browse_cloudflare_title">Cloudflare の認証</string>
-    <string name="source_browse_cloudflare_description">%1$s は Cloudflare の認証で保護されており、自動では突破できませんでした。WebView で開いて認証を完了してください。戻ると自動で再試行します。</string>
+    <string name="source_browse_cloudflare_title">確認が必要です</string>
+    <string name="source_browse_cloudflare_description">%1$s があなたが人間であることを確認しようとしています。</string>
     <string name="source_browse_type_to_search">入力して %1$s を検索</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">フィルタを再読み込み</string>
-    <string name="source_filters_need_load">フィルタの選択肢をソースから読み込む必要があります。</string>
-    <string name="source_filters_load">フィルタを読み込む</string>
     <string name="source_filters_loading">フィルタを読み込み中…</string>
-    <string name="source_filters_load_failed">フィルタを読み込めませんでした: %1$s</string>
     <string name="source_filter_include">含む</string>
     <string name="source_filter_exclude">除外</string>
     <string name="source_filter_any">指定なし</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">%1$d件選択中</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="other">%1$d件の選択肢を絞り込む…</item>
-    </plurals>
     <string name="source_filter_no_matches">一致なし</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">ライブラリに追加</string>
-    <string name="novel_action_remove_from_library">ライブラリから削除</string>
-    <string name="novel_action_change_category">カテゴリを変更</string>
-    <string name="novel_loading">読み込み中…</string>
     <string name="novel_expand">展開</string>
     <string name="novel_collapse">折りたたむ</string>
     <string name="novel_edit_field_title">タイトル</string>
@@ -346,23 +332,16 @@
     <string name="novel_edit_field_status">ステータス</string>
     <string name="novel_edit_field_genres">ジャンル</string>
     <string name="novel_edit_field_description">あらすじ</string>
-    <string name="novel_edit_title">%1$sを編集</string>
     <string name="novel_edit_reset_to_source">ソースの情報に戻す</string>
     <string name="novel_edit_no_genres">ジャンルなし</string>
     <string name="novel_edit_drag_to_reorder">ドラッグで並べ替え</string>
     <string name="novel_edit_remove_genre">%1$s を削除</string>
     <string name="novel_edit_add_genre">ジャンルを追加</string>
-    <string name="novel_rating_info_title">この評価について</string>
-    <string name="novel_rating_info_description">この評価は %1$s によるもので、そこでの読者の評価を反映しています。Grimoire でのあなたの利用状況とは関係ありません。</string>
-    <string name="novel_rating_source_fallback">ソース</string>
-    <string name="novel_rating_got_it">了解</string>
     <string name="novel_your_rating">自分の評価</string>
-    <string name="novel_rating_hint">ソースの評価とは別の、あなた自身のスコアです。</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">ソースがインストールされていません</string>
-    <string name="novel_source_missing_message">%1$s はこの端末にインストールされていません。保存済みの情報とダウンロード済みの章は引き続き利用できますが、拡張機能を再インストールするまで新しい章の取得やソースを開くことはできません。</string>
-    <string name="novel_source_missing_generic">この小説のソース</string>
-    <string name="novel_source_missing_named">「%1$s」</string>
+    <string name="novel_source_missing_message">新しい章を受け取るには %1$s をインストールしてください。ダウンロード済みの章は引き続き読めます。</string>
+    <string name="novel_source_missing_generic">新しい章を受け取るにはこの小説のソースをインストールしてください。ダウンロード済みの章は引き続き読めます。</string>
     <string name="novel_cover_url_title">表紙画像の URL</string>
     <string name="novel_cover_replace_image">画像で置き換え</string>
     <string name="novel_cover_replace_url">URL で置き換え</string>
@@ -380,23 +359,15 @@
     <plurals name="novel_refresh_new_chapters">
         <item quantity="other">新しい章 %1$d件</item>
     </plurals>
-    <string name="novel_refresh_unlocked">ロック解除済み</string>
     <string name="novel_chapter_number">第%1$s章</string>
     <string name="novel_untitled_chapter">無題の章</string>
     <string name="novel_new_chapters_title">新しい章</string>
-    <string name="novel_new_chapters_description">同期でこの小説の新しい章が見つかったときの動作を選択します。</string>
     <string name="novel_notify_new">新しい章を通知</string>
-    <string name="novel_notify_new_description">すぐに読める章が同期で見つかったとき。</string>
     <string name="novel_notify_locked">ロックされた新しい章を通知</string>
-    <string name="novel_notify_locked_description">有料プランが必要な章が同期で見つかったとき。</string>
     <string name="novel_auto_download_new">新しい章を自動ダウンロード</string>
-    <string name="novel_auto_download_new_description">同期で見つかった読める章をダウンロードキューに追加します。</string>
     <string name="novel_next_chapter">次の章</string>
-    <string name="novel_locked_title">ロックされた章</string>
-    <string name="novel_locked_signed_in">「%1$s」は、%2$s アカウントでまだ解除されていないプレミアム章です。%2$s で解除してから更新すると、ここで読めます。</string>
-    <string name="novel_locked_signed_out">「%1$s」はロックされています。読むには、この章を購入済みの %2$s アカウントが必要です。ログインすると、アカウントで解除済みの章を読めます。</string>
+    <string name="novel_locked_title">この章は %1$s でロックされています</string>
     <string name="novel_log_in">ログイン</string>
-    <string name="novel_open_source">%1$s を開く</string>
     <string name="novel_migrate_confirm_title">この小説に移行しますか？</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="other">%1$d章がこちらで既読になります。</item>
@@ -421,14 +392,13 @@
     <string name="novel_mark_read">既読にする</string>
     <string name="novel_mark_unread">未読にする</string>
     <string name="novel_download">ダウンロード</string>
-    <string name="novel_redownload">再ダウンロード</string>
+    <string name="novel_redownload">もう一度ダウンロード</string>
     <string name="novel_select_above">これより上を選択</string>
     <string name="novel_select_below">これより下を選択</string>
     <string name="novel_download_epub">EPUB をダウンロード</string>
-    <string name="novel_redownload_epub">EPUB を再ダウンロード</string>
+    <string name="novel_redownload_epub">EPUB をもう一度ダウンロード</string>
     <string name="novel_loading_page">%1$dページ目を読み込み中…</string>
     <string name="novel_loading_page_of">%1$d / %2$d ページを読み込み中…</string>
-    <string name="novel_loading_chapters">章を読み込み中…</string>
     <string name="novel_chapters_title">章</string>
     <string name="novel_chapter_filtered_count">%1$d / %2$d</string>
     <plurals name="novel_chapter_total">
@@ -441,27 +411,24 @@
     <string name="novel_sort_number_desc">番号（降順）</string>
     <string name="novel_sort_date_oldest">日付（古い順）</string>
     <string name="novel_sort_date_newest">日付（新しい順）</string>
-    <string name="novel_search_chapters_placeholder">章を検索…</string>
-    <string name="novel_locked_login_banner">一部の章はロックされています。%1$s にログインすると、アカウントで解除済みの章を読めます。</string>
+    <string name="novel_locked_login_banner">解放済みの章を読むには %1$s にログインしてください。</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">NovelUpdates から読み込む</string>
     <string name="nu_multiple_matches">NovelUpdates で複数の候補が見つかりました。</string>
-    <string name="nu_choose_match">正しいものを選択</string>
+    <string name="nu_choose_match">作品を選択</string>
     <string name="nu_no_match">NovelUpdates で一致する作品が見つかりません。</string>
     <string name="nu_link_manually">手動でリンク</string>
-    <string name="nu_unavailable">NovelUpdates を利用できません。</string>
+    <string name="nu_unavailable">NovelUpdates を読み込めませんでした</string>
     <string name="nu_link_title">NovelUpdates とリンク</string>
     <string name="nu_search_label">NovelUpdates を検索</string>
     <string name="nu_search_empty">結果がありません — 短いタイトルや別のタイトルで試してください。</string>
-    <string name="nu_status">ステータス</string>
     <string name="nu_also_known_as">別名</string>
     <string name="nu_recommended">おすすめ</string>
-    <string name="nu_wrong_series">作品が違いますか？</string>
+    <string name="nu_wrong_series">作品を変更</string>
     <string name="nu_saved_title">NovelUpdates で保存済み</string>
-    <string name="nu_nothing_saved">まだ何も保存されていません</string>
-    <string name="nu_nothing_saved_description">NovelUpdates の作品で保存アイコンをタップすると、ここに保存されます。保存した作品は NovelUpdates の掲載情報です。読むにはソースから追加してください。</string>
+    <string name="nu_nothing_saved_description">NovelUpdates で保存した作品がここに表示されます。</string>
     <string name="nu_remove_saved_title">保存済みから削除しますか？</string>
     <string name="nu_rankings">ランキング</string>
     <string name="nu_ranking_popular_month">人気（月間）</string>
@@ -471,8 +438,8 @@
     <string name="nu_ranking_activity_all">アクティビティ（全期間）</string>
     <string name="nu_latest">最新</string>
     <string name="nu_genres">ジャンル</string>
-    <string name="nu_match_all">すべてに一致</string>
-    <string name="nu_match_any">いずれかに一致</string>
+    <string name="nu_match_all">選択したすべて</string>
+    <string name="nu_match_any">選択したいずれか</string>
     <string name="nu_language">言語</string>
     <string name="nu_order_by">並べ替え</string>
     <string name="nu_sort_readers">読者数</string>
@@ -485,51 +452,35 @@
     <string name="nu_sort_title">タイトル（A–Z）</string>
     <string name="nu_ascending">昇順</string>
     <string name="nu_descending">降順</string>
-    <string name="nu_exclude_genres">除外するジャンル</string>
     <string name="nu_novel_type">小説の種類</string>
     <string name="nu_type_light_novel">ライトノベル</string>
     <string name="nu_type_published_novel">書籍化小説</string>
     <string name="nu_type_web_novel">Web小説</string>
     <string name="nu_story_status">連載状況</string>
     <string name="nu_tags">タグ</string>
-    <string name="nu_exclude_tags">除外するタグ</string>
-    <string name="nu_exclude_tags_count">除外するタグ（%1$d）</string>
-    <string name="nu_include_tags">含めるタグ</string>
-    <string name="nu_include_tags_count">含めるタグ（%1$d）</string>
     <string name="nu_loading_tags">タグを読み込み中…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="other">%1$d件のタグを絞り込む…</item>
-    </plurals>
     <string name="nu_save">保存</string>
     <string name="nu_remove_from_saved">保存済みから削除</string>
     <string name="nu_artists">イラスト: %1$s</string>
-    <string name="nu_listing_hint">NovelUpdates の掲載情報 — 読むにはソースから追加</string>
-    <string name="nu_description">あらすじ</string>
     <string name="nu_find_sources">自分のソースで探す</string>
     <string name="nu_read_with">読めるソース</string>
-    <string name="nu_tap_to_install">タップしてこのソースをインストール</string>
-    <string name="nu_installed_open">インストール済み · 開いて読む</string>
     <string name="nu_details">詳細</string>
-    <string name="nu_year">年</string>
     <string name="nu_release_frequency">更新頻度</string>
     <string name="nu_licensed">ライセンス取得済み</string>
     <string name="nu_completely_translated">翻訳完了</string>
     <string name="nu_original_publisher">原作の出版社</string>
     <string name="nu_english_publisher">英語版の出版社</string>
-    <string name="nu_reading_lists">読書リスト</string>
     <string name="nu_yes">はい</string>
     <string name="nu_no">いいえ</string>
     <string name="nu_latest_releases">最新の更新</string>
     <string name="nu_show_less">折りたたむ</string>
     <string name="nu_show_all">%1$d件すべて表示</string>
-    <string name="nu_view_all">NovelUpdates ですべて表示</string>
     <string name="nu_reviews">レビュー</string>
     <string name="nu_reviews_count">レビュー（%1$d）</string>
     <string name="nu_review_progress">進捗 %1$s</string>
     <plurals name="nu_review_likes">
         <item quantity="other">いいね %1$d件</item>
     </plurals>
-    <string name="nu_more_reviews">NovelUpdates でさらにレビューを見る</string>
     <string name="nu_language_chinese">中国語</string>
     <string name="nu_language_filipino">フィリピン語</string>
     <string name="nu_language_indonesian">インドネシア語</string>
@@ -600,7 +551,7 @@
     <string name="source_settings_saved">保存しました</string>
     <string name="source_login_title">%1$s にログイン</string>
     <string name="source_login_unsupported">このソースはログインに対応していません。</string>
-    <string name="webview_url_copied">URL をコピーしました</string>
+    <string name="webview_url_copied">リンクをコピーしました</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">次の章 →</string>
@@ -644,42 +595,30 @@
     <string name="extensions_language">言語</string>
     <string name="extensions_adult_content">成人向けコンテンツ</string>
     <string name="extensions_add_repository">リポジトリを追加</string>
-    <string name="extensions_no_repositories">リポジトリがありません\n+ をタップして追加してください</string>
+    <string name="extensions_no_repositories">リポジトリがありません</string>
     <string name="extensions_options">オプション</string>
     <string name="extensions_rate_limit_title">GitHub のレート制限に達しました</string>
-    <string name="extensions_rate_limit_anonymous">GitHub の匿名リクエスト上限（1時間あたり60回）に達しました。GitHub アカウントを連携すると1時間あたり5,000回に引き上げられます。または、しばらくしてからもう一度お試しください。</string>
-    <string name="extensions_rate_limit_connected">GitHub のリクエスト上限に達しました。しばらく待ってからもう一度お試しください。</string>
+    <string name="extensions_rate_limit_anonymous">続けるにはアカウントを接続するか、1時間後にもう一度お試しください。</string>
+    <string name="extensions_rate_limit_connected">1時間後にもう一度お試しください。</string>
     <string name="extensions_connect_github">GitHub を連携</string>
-    <string name="extensions_remove_title">拡張機能を削除しますか？</string>
-    <string name="extensions_remove_description">%1$s を削除しますか？</string>
+    <string name="extensions_remove_title">%1$s をアンインストールしますか？</string>
     <string name="extensions_all">すべて</string>
     <string name="extensions_hide_adult">18+ を非表示</string>
     <string name="extensions_only_adult">18+ のみ</string>
-    <string name="extensions_update_available">アップデートあり: v%1$s</string>
+    <string name="extensions_update_available">%1$s → %2$s</string>
     <string name="extensions_update">アップデート</string>
-    <string name="extensions_empty_all">拡張機能が見つかりません\nリポジトリを追加して拡張機能を探しましょう</string>
-    <string name="extensions_empty_installed">インストール済みの拡張機能はありません\nリポジトリを追加して拡張機能を探しましょう</string>
-    <string name="extensions_empty_available">利用可能な拡張機能はありません\nリポジトリを追加して拡張機能を探しましょう</string>
+    <string name="extensions_empty_all">拡張機能が見つかりません</string>
     <string name="extensions_empty_updates">すべて最新です</string>
     <string name="extensions_edit_repository">リポジトリを編集</string>
-    <string name="extensions_add_repository_title">リポジトリを追加</string>
     <string name="extensions_repository_name">名前</string>
     <string name="extensions_repository_index_url">インデックス URL</string>
     <string name="extensions_repository_url_error">.json で終わる http(s) URL を入力してください</string>
-    <string name="extensions_sign_in_required_one">%1$s にはログインが必要です</string>
-    <string name="extensions_sign_in_required_many">%1$s にはログインが必要です</string>
-    <string name="extensions_private_repositories">これらは GitHub の非公開リポジトリのようです。読み込むには GitHub アカウントを連携してください。</string>
-    <string name="extensions_no_access_one">%1$s にアクセスできません</string>
-    <string name="extensions_no_access_many">%1$s にアクセスできません</string>
-    <string name="extensions_org_access">\@%1$s としてログインしていますが、この OAuth アプリには所有者の組織へのアクセスがまだ許可されていません。github.com/settings/applications で承認してから、引っ張って更新してください。</string>
-    <string name="extensions_manage_github">GitHub の連携を管理</string>
-    <string name="extensions_more_languages">%1$s ほか%2$d件</string>
+    <string name="extensions_private_repositories">読み込むには GitHub アカウントを接続してください。</string>
+    <string name="extensions_org_access">お使いの GitHub アカウントではまだこのリポジトリを開けません。GitHub で Grimoire を承認してから更新してください。</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">ソースを利用できません</string>
     <string name="error_chapter_not_found">データベースに章が見つかりません</string>
-    <string name="error_unknown">不明なエラー</string>
-    <string name="error_failed">失敗しました</string>
     <string name="error_no_readable_pages">このソースは読める章ページを提供していません</string>
     <string name="error_download_failed">ダウンロードに失敗しました</string>
     <string name="error_export_failed">エクスポートに失敗しました</string>
@@ -688,7 +627,6 @@
     <string name="source_validate_nothing">このソースには検証する項目がありません。</string>
     <string name="source_validate_failed">検証に失敗しました。</string>
     <plurals name="novel_export_success"><item quantity="other">%1$d章をエクスポートしました</item></plurals>
-    <string name="extension_api_required">拡張機能には API %1$s が必要です（アプリの API: %2$s）</string>
     <string name="reader_position_save_error">読書位置を保存できませんでした</string>
     <string name="reader_use_position">この位置を使用</string>
     <string name="reader_position_legacy">以前に保存した読書位置を使用しています。</string>
@@ -711,48 +649,26 @@
     <string name="browse_settings_private_extensions">Grimoire 内に拡張機能をインストール（推奨）</string>
     <string name="browse_settings_private_extensions_summary">Android インストーラーの確認画面なしで拡張機能をインストール・更新します。アプリとしてインストール済みの拡張機能も引き続き検出されます。</string>
     <string name="data_extensions">拡張機能</string>
-    <string name="extension_install_state_queued">待機中…</string>
-    <string name="extension_install_state_verifying">検証中…</string>
-    <string name="extension_install_state_installing">インストール中…</string>
-    <string name="extension_load_failure_conflict">プライベートコピーの署名者がインストール済みアプリと異なります</string>
-    <string name="extension_load_failure_invalid_file">プライベート拡張機能ファイルを安全に読み込めませんでした</string>
-    <string name="extension_load_failure_untrusted">プライベート拡張機能の署名検証に失敗しました</string>
-    <string name="extensions_install_with_system_fallback">代わりに Android インストーラーでインストール</string>
-    <string name="extensions_old_version_still_installed_hint">旧バージョンが Android アプリとして残っています · 削除</string>
-    <string name="extensions_shadowed_app_hint">アプリとしてもインストール済み · 削除</string>
-    <string name="novel_source_install_inline">%1$s をインストール</string>
+    <string name="extensions_install_with_system_fallback">Android アプリとしてインストール</string>
     <string name="extension_install_error_already_installed">このバージョンはすでにインストールされています</string>
-    <string name="extension_install_error_api_incompatible">新しいバージョンの Grimoire が必要です</string>
     <string name="extension_install_error_commit_failed">拡張機能ファイルを保存できませんでした</string>
-    <string name="extension_install_error_corrupt">拡張機能パッケージが破損しているか読み取れません</string>
-    <string name="extension_install_error_downgrade">拡張機能を削除せずに古いバージョンへダウングレードできません</string>
-    <string name="extension_install_error_index_mismatch">拡張機能パッケージがリポジトリのインデックスと一致しません</string>
-    <string name="extension_install_error_missing_sha256">リポジトリのエントリに SHA-256 チェックサムがありません</string>
-    <string name="extension_install_error_native_libs">ネイティブライブラリを含む拡張機能はプライベートインストールできません</string>
-    <string name="extension_install_error_not_extension">ダウンロードしたパッケージは有効な Grimoire 拡張機能ではありません</string>
-    <string name="extension_install_error_signer_mismatch">拡張機能の署名が予期される署名者と一致しません</string>
-    <string name="extension_install_error_tofu_declined">インストールがキャンセルされました — 署名者が信頼されていません</string>
-    <string name="extension_install_error_too_large">拡張機能ファイルが許可された最大サイズを超えています</string>
-    <string name="extension_install_error_unsigned">拡張機能パッケージに署名がありません</string>
-    <string name="extensions_remove_android_app">アプリを削除</string>
-    <string name="extensions_remove_both_description">%1$s を削除しますか？Grimoire のコピーと Android アプリの両方が削除されます。</string>
-    <string name="extensions_remove_conflict_description">%1$s には Android アプリと別の鍵で署名された Grimoire コピーの両方があります。削除するコピーを選択してください。</string>
-    <string name="extensions_remove_old_copies">古いコピーを削除</string>
-    <string name="extensions_remove_private_copy">プライベートコピーを削除</string>
-    <string name="extensions_tofu_fingerprint">署名者: %1$s</string>
-    <string name="extensions_tofu_message">%2$s から %1$s をインストールしますか？同じ鍵で署名された今後の更新は自動的にインストールされます。</string>
+    <string name="extension_install_error_downgrade">より新しいバージョンがインストールされています。先にアンインストールしてください。</string>
+    <string name="extension_install_error_too_large">この拡張機能は大きすぎてインストールできません。</string>
+    <string name="extensions_remove_android_app">Android アプリ</string>
+    <string name="extensions_remove_both_description">Grimoire 内のコピーと Android アプリを削除します。</string>
+    <string name="extensions_remove_conflict_description">この拡張機能のコピーが2つあります。アンインストールするものを選択してください。</string>
+    <string name="extensions_remove_old_copies">Android アプリをアンインストール</string>
+    <string name="extensions_remove_private_copy">Grimoire 内のコピー（推奨）</string>
+    <string name="extensions_tofu_fingerprint">フィンガープリント: %1$s</string>
+    <string name="extensions_tofu_message">%1$s の提供元 %2$s は Grimoire が運営するものではありません。このリポジトリを信頼できる場合のみインストールしてください。</string>
     <string name="extensions_tofu_package">パッケージ: %1$s</string>
-    <string name="extensions_tofu_title">カスタム拡張機能を信頼しますか？</string>
+    <string name="extensions_tofu_title">この拡張機能を信頼しますか？</string>
     <string name="extensions_tofu_trust_install">信頼してインストール</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="other">%1$d 件の拡張機能が Android アプリとして残っています。古いコピーを削除しますか？</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">この拡張機能は Grimoire から直ちに削除されます。</string>
     <string name="browse_uninstall_private_description_multiple">これらの拡張機能は Grimoire から直ちに削除されます。</string>
-    <string name="browse_uninstall_mixed_description">Grimoire 内のコピーは直ちに削除されます。アプリとしてインストールされたコピーの削除については Android が確認を求めます。</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s には Android アプリと使用できない Grimoire コピーの両方があります。削除するコピーを選択してください。</string>
+    <string name="browse_uninstall_mixed_description">Grimoire 内のコピーはすぐに削除されます。Android アプリは1つずつ確認が求められます。</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">この本は Book Locker にあります。このデバイスで読むにはダウンロードしてください。</string>
+    <string name="book_locker_cloud_only">この本は Book Locker にあります。</string>
     <string name="book_locker_download">ダウンロード</string>
     <string name="book_locker_downloading">Book Locker からダウンロード中…</string>
     <string name="book_locker_uploading">Book Locker にアップロード中…</string>
@@ -761,11 +677,10 @@
     <string name="book_locker_not_uploaded">Book Locker にありません</string>
     <string name="book_locker_kept_local">このデバイスのみに保存</string>
     <string name="book_locker_upload">Book Locker にアップロード</string>
-    <string name="book_locker_remove">クラウドから削除</string>
+    <string name="book_locker_remove">Book Locker から削除</string>
     <string name="book_locker_remove_title">Book Locker から削除しますか？</string>
     <string name="book_locker_remove_text">Book Locker 内のコピーが削除されます。このデバイスと他のデバイスのコピーは残り、本はライブラリに残ります。</string>
     <string name="book_locker_retry">再試行</string>
-    <string name="book_locker_sign_in">この本を Book Locker からダウンロードするにはサインインしてください。</string>
     <string name="book_locker_error_too_large">Book Locker には大きすぎます（1ファイル 100 MB まで）</string>
     <string name="book_locker_error_full">Book Locker がいっぱいです</string>
     <string name="book_locker_error_full_usage">Book Locker がいっぱいです（%2$s 中 %1$s 使用済み）</string>
@@ -774,4 +689,42 @@
     <string name="book_locker_error_not_found">この本はもう Book Locker にありません</string>
     <string name="book_locker_error_damaged">ファイルがこの本と一致しません</string>
     <string name="book_locker_error_failed">Book Locker に接続できませんでした</string>
+    <string name="load_error_offline">オフラインです。接続を確認して、もう一度お試しください。</string>
+    <string name="load_error_timeout">時間がかかりすぎました。もう一度お試しください。</string>
+    <string name="load_error_connection">接続できませんでした。もう一度お試しください。</string>
+    <string name="load_error_generic">読み込めませんでした。もう一度お試しください。</string>
+    <string name="extension_problem_damaged">この拡張機能は壊れています。もう一度お試しください。</string>
+    <string name="extension_problem_listing">このリポジトリの一覧に問題があります。管理者にお問い合わせください。</string>
+    <string name="extension_problem_android_only">この拡張機能は Android アプリとしてのみインストールできます。</string>
+    <string name="extension_problem_update_app">この拡張機能を使うには Grimoire を更新してください。</string>
+    <string name="extension_problem_tampered">この拡張機能は改ざんされている可能性があります。アンインストールしてから再インストールしてください。</string>
+    <string name="extension_problem_not_loaded">この拡張機能を起動できませんでした。アンインストールしてから再インストールしてください。</string>
+    <string name="global_search_searching">ソースを検索中…</string>
+    <string name="browse_find_extensions">拡張機能を探す</string>
+    <string name="browse_extensions_need_attention">確認が必要な拡張機能があります</string>
+    <string name="browse_no_sources_match">一致するソースがありません</string>
+    <string name="action_clear_filters">フィルターをクリア</string>
+    <string name="browse_search_novels">すべてのソースを検索</string>
+    <string name="extensions_repo_load_failed">%1$s を読み込めませんでした</string>
+    <string name="extensions_none_match">一致する拡張機能がありません</string>
+    <string name="extensions_old_app_copies">一部の拡張機能は Android アプリとしてもインストールされています。必要なのは Grimoire 内のコピーだけです。</string>
+    <string name="extensions_repo_remove_title">%1$s を削除しますか？</string>
+    <string name="extensions_repo_remove_description">ここからインストールした拡張機能は残りますが、更新されなくなります。</string>
+    <string name="extensions_sign_in_required">%1$s にはログインが必要です</string>
+    <string name="extensions_no_access">%1$s へのアクセス権がありません</string>
+    <string name="extensions_open_github">GitHub を開く</string>
+    <string name="extensions_tofu_details">詳細</string>
+    <string name="nu_open_in_source">%1$s で開く</string>
+    <string name="action_show">表示</string>
+    <string name="action_more">その他</string>
+    <string name="novel_rating_remove">評価を削除</string>
+    <string name="novel_jump_action">移動</string>
+    <string name="novel_jump_not_found">第%1$s章はありません</string>
+    <string name="novel_edit_details">詳細を編集</string>
+    <string name="novel_download_delete_all_title">すべてのダウンロードを削除しますか？</string>
+    <string name="novel_download_delete_all_message">ソースにある間は、章をもう一度ダウンロードできます。</string>
+    <string name="novel_source_missing_error">この小説のソースはインストールされていません。</string>
+    <string name="novel_migrate_failed_message">何も変更されていません。もう一度お試しください。</string>
+    <string name="novel_read_progress">%2$d章中%1$d章を読了</string>
+    <string name="novel_quick_open">小説を開く</string>
 </resources>

@@ -15,11 +15,11 @@
     <string name="color_theme_midnight">午夜</string>
     <string name="action_clear_selection">清除選取</string>
     <string name="action_select_all">全選</string>
-    <string name="filter_all">全部</string>
+    <string name="filter_all">不限</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">已選取 %1$d 項</item>
     </plurals>
-    <string name="filter_included_excluded">包含 %1$d 項 · 排除 %2$d 項</string>
+    <string name="filter_included_excluded">包含 %1$d 項，排除 %2$d 項</string>
     <string name="action_decrease">減少</string>
     <string name="action_increase">增加</string>
     <plurals name="selection_count">
@@ -95,8 +95,11 @@
     <string name="novel_action_add_to_library">加入書櫃</string>
     <string name="novel_action_in_library">已在書櫃中</string>
     <string name="novel_action_rate">評分</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">網站</string>
     <string name="novel_metadata_edited">已編輯，輕觸即可變更</string>
-    <string name="novel_source_uninstalled">來源已解除安裝</string>
-    <string name="novel_source_uninstalled_named">%1$s（已解除安裝）</string>
+    <string name="novel_source_uninstalled">未安裝來源</string>
+    <string name="novel_source_uninstalled_named">%1$s（未安裝）</string>
+    <string name="novel_rating_out_of_five">%1$s 分（滿分 5 分）</string>
+    <string name="novel_rating_out_of_five_on">%2$s 評分 %1$s（滿分 5 分）</string>
+    <string name="novel_action_rated">已評 %1$d/10</string>
 </resources>

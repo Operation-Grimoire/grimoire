@@ -216,7 +216,7 @@
     <string name="library_auto_download_enabled">已啟用自動下載</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">全部</string>
+    <string name="filter_all">不限</string>
     <string name="source_pinned">已釘選</string>
 
     <!-- Browse -->
@@ -228,7 +228,7 @@
     <string name="browse_pin">釘選</string>
     <string name="browse_unpin">取消釘選</string>
     <string name="browse_uninstall">解除安裝</string>
-    <string name="browse_no_extensions">尚未安裝擴充功能\n輕觸擴充功能圖示即可新增</string>
+    <string name="browse_no_extensions">尚未安裝擴充功能</string>
     <string name="browse_pinned">已釘選</string>
     <string name="browse_filter_sources">篩選來源</string>
     <string name="browse_filter_sources_placeholder">篩選來源…</string>
@@ -243,8 +243,6 @@
     <string name="browse_novelupdates_rankings">排行榜</string>
     <string name="browse_novelupdates_latest">最新</string>
     <string name="browse_novelupdates_saved">已收藏</string>
-    <string name="browse_filter">篩選</string>
-    <string name="browse_search">搜尋</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">套用</string>
@@ -254,7 +252,6 @@
     <string name="action_done">完成</string>
     <string name="action_edit">編輯</string>
     <string name="action_forward">前進</string>
-    <string name="action_go">前往</string>
     <string name="action_install">安裝</string>
     <string name="action_later">稍後</string>
     <string name="action_ok">確定</string>
@@ -275,9 +272,9 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">設定</string>
     <string name="action_more_actions">更多動作</string>
-    <string name="action_open_in_webview">在 WebView 中開啟</string>
+    <string name="action_open_in_webview">開啟網站</string>
     <string name="action_open_in_browser">在瀏覽器中開啟</string>
-    <string name="action_copy_url">複製網址</string>
+    <string name="action_copy_url">複製連結</string>
     <string name="action_stop_loading">停止載入</string>
     <string name="action_decrease">減少</string>
     <string name="action_increase">增加</string>
@@ -287,7 +284,6 @@
     <string name="content_description_in_library">已在書櫃中</string>
     <string name="content_description_locked">已鎖定</string>
     <string name="content_description_rating">評分</string>
-    <string name="content_description_language">語言</string>
     <string name="content_description_selected">已選取</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
@@ -305,7 +301,6 @@
     <string name="global_search_tab_all">全部</string>
     <string name="global_search_tab_pinned">已釘選</string>
     <string name="global_search_tab_results">有結果</string>
-    <string name="global_search_scope_tip">正在搜尋所有來源。提示：在「瀏覽」中長按來源並輕觸「釘選」，就能只搜尋你最愛的來源。</string>
     <string name="global_search_see_all">查看全部</string>
     <string name="global_search_no_results">沒有結果</string>
     <string name="source_browse_search_placeholder">搜尋 %1$s…</string>
@@ -313,32 +308,23 @@
     <string name="source_browse_latest">最新</string>
     <string name="source_browse_filters">篩選器</string>
     <string name="source_browse_source_settings">來源設定</string>
-    <string name="source_browse_cloudflare_title">Cloudflare 驗證</string>
-    <string name="source_browse_cloudflare_description">%1$s 受到 Cloudflare 驗證保護，且無法自動通過。請在 WebView 中開啟並完成驗證，返回後會自動重試。</string>
+    <string name="source_browse_cloudflare_title">需要驗證</string>
+    <string name="source_browse_cloudflare_description">%1$s 想確認你是真人。</string>
     <string name="source_browse_type_to_search">輸入文字以搜尋 %1$s</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">重新載入篩選器</string>
-    <string name="source_filters_need_load">需要從來源載入篩選選項。</string>
-    <string name="source_filters_load">載入篩選器</string>
     <string name="source_filters_loading">正在載入篩選器…</string>
-    <string name="source_filters_load_failed">無法載入篩選器：%1$s</string>
     <string name="source_filter_include">包含</string>
     <string name="source_filter_exclude">排除</string>
     <string name="source_filter_any">不限</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">已選取 %1$d 項</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="other">篩選 %1$d 個選項…</item>
-    </plurals>
     <string name="source_filter_no_matches">沒有符合的項目</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">加入書櫃</string>
-    <string name="novel_action_remove_from_library">從書櫃移除</string>
-    <string name="novel_action_change_category">變更分類</string>
-    <string name="novel_loading">載入中…</string>
     <string name="novel_expand">展開</string>
     <string name="novel_collapse">收合</string>
     <string name="novel_edit_field_title">標題</string>
@@ -346,23 +332,16 @@
     <string name="novel_edit_field_status">狀態</string>
     <string name="novel_edit_field_genres">類型</string>
     <string name="novel_edit_field_description">簡介</string>
-    <string name="novel_edit_title">編輯%1$s</string>
     <string name="novel_edit_reset_to_source">重設為來源資料</string>
     <string name="novel_edit_no_genres">沒有類型</string>
     <string name="novel_edit_drag_to_reorder">拖曳以重新排序</string>
     <string name="novel_edit_remove_genre">移除「%1$s」</string>
     <string name="novel_edit_add_genre">新增類型</string>
-    <string name="novel_rating_info_title">關於此評分</string>
-    <string name="novel_rating_info_description">此評分來自 %1$s，反映的是該處讀者的看法，與你在 Grimoire 中的活動無關。</string>
-    <string name="novel_rating_source_fallback">來源</string>
-    <string name="novel_rating_got_it">知道了</string>
     <string name="novel_your_rating">你的評分</string>
-    <string name="novel_rating_hint">你自己的評分，與來源評分分開計算。</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">未安裝來源</string>
-    <string name="novel_source_missing_message">此裝置未安裝 %1$s。你儲存的資料和已下載的章節仍可使用，但在重新安裝對應的擴充功能前，無法抓取新章節或開啟來源。</string>
-    <string name="novel_source_missing_generic">這本小說的來源</string>
-    <string name="novel_source_missing_named">「%1$s」</string>
+    <string name="novel_source_missing_message">安裝 %1$s 以取得新章節。已下載的內容仍可閱讀。</string>
+    <string name="novel_source_missing_generic">安裝這部小說的來源以取得新章節。已下載的內容仍可閱讀。</string>
     <string name="novel_cover_url_title">封面圖片網址</string>
     <string name="novel_cover_replace_image">以圖片取代</string>
     <string name="novel_cover_replace_url">以網址取代</string>
@@ -380,23 +359,15 @@
     <plurals name="novel_refresh_new_chapters">
         <item quantity="other">%1$d 個新章節</item>
     </plurals>
-    <string name="novel_refresh_unlocked">已解鎖</string>
     <string name="novel_chapter_number">第 %1$s 章</string>
     <string name="novel_untitled_chapter">無標題章節</string>
     <string name="novel_new_chapters_title">新章節</string>
-    <string name="novel_new_chapters_description">選擇同步找到這本小說的新章節時要做什麼。</string>
     <string name="novel_notify_new">有新章節時通知</string>
-    <string name="novel_notify_new_description">同步找到可立即閱讀的章節時。</string>
     <string name="novel_notify_locked">有新的鎖定章節時通知</string>
-    <string name="novel_notify_locked_description">同步找到需付費解鎖的章節時。</string>
     <string name="novel_auto_download_new">自動下載新章節</string>
-    <string name="novel_auto_download_new_description">同步找到可閱讀的章節時，將其加入下載佇列。</string>
     <string name="novel_next_chapter">下一章</string>
-    <string name="novel_locked_title">章節已鎖定</string>
-    <string name="novel_locked_signed_in">「%1$s」是你的 %2$s 帳號尚未解鎖的付費章節。請先在 %2$s 上解鎖，再重新整理即可在這裡閱讀。</string>
-    <string name="novel_locked_signed_out">「%1$s」已鎖定。需要已購買這些章節的 %2$s 帳號才能閱讀。登入即可閱讀你的帳號已解鎖的章節。</string>
+    <string name="novel_locked_title">這個章節在 %1$s 上已鎖定</string>
     <string name="novel_log_in">登入</string>
-    <string name="novel_open_source">開啟 %1$s</string>
     <string name="novel_migrate_confirm_title">要遷移到這本小說嗎？</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="other">這裡會有 %1$d 個章節標為已讀。</item>
@@ -428,7 +399,6 @@
     <string name="novel_redownload_epub">重新下載 EPUB</string>
     <string name="novel_loading_page">正在載入第 %1$d 頁…</string>
     <string name="novel_loading_page_of">正在載入第 %1$d 頁，共 %2$d 頁…</string>
-    <string name="novel_loading_chapters">正在載入章節…</string>
     <string name="novel_chapters_title">章節</string>
     <string name="novel_chapter_filtered_count">%1$d / %2$d</string>
     <plurals name="novel_chapter_total">
@@ -441,27 +411,24 @@
     <string name="novel_sort_number_desc">章節編號（遞減）</string>
     <string name="novel_sort_date_oldest">日期（最舊）</string>
     <string name="novel_sort_date_newest">日期（最新）</string>
-    <string name="novel_search_chapters_placeholder">搜尋章節…</string>
-    <string name="novel_locked_login_banner">部分章節已鎖定。登入 %1$s 即可閱讀你的帳號已解鎖的章節。</string>
+    <string name="novel_locked_login_banner">登入 %1$s 以閱讀你已解鎖的章節。</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">從 NovelUpdates 載入</string>
     <string name="nu_multiple_matches">NovelUpdates 上有多個符合項目。</string>
-    <string name="nu_choose_match">選擇正確的項目</string>
+    <string name="nu_choose_match">選擇系列</string>
     <string name="nu_no_match">在 NovelUpdates 上找不到符合項目。</string>
     <string name="nu_link_manually">手動連結</string>
-    <string name="nu_unavailable">NovelUpdates 無法使用。</string>
+    <string name="nu_unavailable">無法載入 NovelUpdates</string>
     <string name="nu_link_title">連結 NovelUpdates</string>
     <string name="nu_search_label">搜尋 NovelUpdates</string>
     <string name="nu_search_empty">沒有結果，請試試較短或不同的標題。</string>
-    <string name="nu_status">狀態</string>
     <string name="nu_also_known_as">其他名稱</string>
     <string name="nu_recommended">推薦</string>
-    <string name="nu_wrong_series">不是這部作品？</string>
+    <string name="nu_wrong_series">更換系列</string>
     <string name="nu_saved_title">在 NovelUpdates 上收藏的作品</string>
-    <string name="nu_nothing_saved">尚未收藏任何作品</string>
-    <string name="nu_nothing_saved_description">在 NovelUpdates 作品頁面輕觸收藏圖示，即可保存在這裡。收藏的作品只是 NovelUpdates 上的條目，請從來源加入後再閱讀。</string>
+    <string name="nu_nothing_saved_description">你在 NovelUpdates 上儲存的系列會顯示在這裡。</string>
     <string name="nu_remove_saved_title">要從收藏中移除嗎？</string>
     <string name="nu_rankings">排行榜</string>
     <string name="nu_ranking_popular_month">熱門（本月）</string>
@@ -471,8 +438,8 @@
     <string name="nu_ranking_activity_all">活躍度（總榜）</string>
     <string name="nu_latest">最新</string>
     <string name="nu_genres">類型</string>
-    <string name="nu_match_all">符合全部</string>
-    <string name="nu_match_any">符合任一</string>
+    <string name="nu_match_all">全部所選項目</string>
+    <string name="nu_match_any">任一所選項目</string>
     <string name="nu_language">語言</string>
     <string name="nu_order_by">排序依據</string>
     <string name="nu_sort_readers">讀者數</string>
@@ -485,51 +452,35 @@
     <string name="nu_sort_title">標題（A–Z）</string>
     <string name="nu_ascending">遞增</string>
     <string name="nu_descending">遞減</string>
-    <string name="nu_exclude_genres">排除類型</string>
     <string name="nu_novel_type">小說類型</string>
     <string name="nu_type_light_novel">輕小說</string>
     <string name="nu_type_published_novel">出版小說</string>
     <string name="nu_type_web_novel">網路小說</string>
     <string name="nu_story_status">連載狀態</string>
     <string name="nu_tags">標籤</string>
-    <string name="nu_exclude_tags">排除標籤</string>
-    <string name="nu_exclude_tags_count">排除標籤（%1$d）</string>
-    <string name="nu_include_tags">包含標籤</string>
-    <string name="nu_include_tags_count">包含標籤（%1$d）</string>
     <string name="nu_loading_tags">正在載入標籤…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="other">篩選 %1$d 個標籤…</item>
-    </plurals>
     <string name="nu_save">收藏</string>
     <string name="nu_remove_from_saved">從收藏中移除</string>
     <string name="nu_artists">繪師：%1$s</string>
-    <string name="nu_listing_hint">NovelUpdates 條目：從來源加入後即可閱讀</string>
-    <string name="nu_description">簡介</string>
     <string name="nu_find_sources">在我的來源中尋找</string>
     <string name="nu_read_with">閱讀來源</string>
-    <string name="nu_tap_to_install">輕觸以安裝此來源</string>
-    <string name="nu_installed_open">已安裝 · 開啟即可閱讀</string>
     <string name="nu_details">詳細資料</string>
-    <string name="nu_year">年份</string>
     <string name="nu_release_frequency">更新頻率</string>
     <string name="nu_licensed">已授權</string>
     <string name="nu_completely_translated">已全部翻譯</string>
     <string name="nu_original_publisher">原出版社</string>
     <string name="nu_english_publisher">英文版出版社</string>
-    <string name="nu_reading_lists">閱讀清單</string>
     <string name="nu_yes">是</string>
     <string name="nu_no">否</string>
     <string name="nu_latest_releases">最新發布</string>
     <string name="nu_show_less">顯示較少</string>
     <string name="nu_show_all">顯示全部 %1$d 項</string>
-    <string name="nu_view_all">在 NovelUpdates 上查看全部</string>
     <string name="nu_reviews">評論</string>
     <string name="nu_reviews_count">評論（%1$d）</string>
     <string name="nu_review_progress">進度 %1$s</string>
     <plurals name="nu_review_likes">
         <item quantity="other">%1$d 個讚</item>
     </plurals>
-    <string name="nu_more_reviews">在 NovelUpdates 上查看更多評論</string>
     <string name="nu_language_chinese">中文</string>
     <string name="nu_language_filipino">菲律賓語</string>
     <string name="nu_language_indonesian">印尼語</string>
@@ -600,7 +551,7 @@
     <string name="source_settings_saved">已儲存</string>
     <string name="source_login_title">登入 %1$s</string>
     <string name="source_login_unsupported">此來源不支援登入。</string>
-    <string name="webview_url_copied">已複製網址</string>
+    <string name="webview_url_copied">已複製連結</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">下一章 →</string>
@@ -644,42 +595,30 @@
     <string name="extensions_language">語言</string>
     <string name="extensions_adult_content">成人內容</string>
     <string name="extensions_add_repository">新增存放庫</string>
-    <string name="extensions_no_repositories">沒有存放庫\n輕觸 + 即可新增</string>
+    <string name="extensions_no_repositories">沒有存放庫</string>
     <string name="extensions_options">選項</string>
     <string name="extensions_rate_limit_title">已達 GitHub 速率限制</string>
-    <string name="extensions_rate_limit_anonymous">你已達到 GitHub 的匿名請求上限（每小時 60 次）。連結 GitHub 帳號即可提高至每小時 5,000 次，或稍後再試。</string>
-    <string name="extensions_rate_limit_connected">你已達到 GitHub 的請求上限。請稍候片刻再試一次。</string>
+    <string name="extensions_rate_limit_anonymous">連結帳號以繼續，或一小時後再試。</string>
+    <string name="extensions_rate_limit_connected">請一小時後再試。</string>
     <string name="extensions_connect_github">連結 GitHub</string>
-    <string name="extensions_remove_title">要移除擴充功能嗎？</string>
-    <string name="extensions_remove_description">要移除 %1$s 嗎？</string>
+    <string name="extensions_remove_title">要解除安裝 %1$s 嗎？</string>
     <string name="extensions_all">全部</string>
     <string name="extensions_hide_adult">隱藏 18+</string>
     <string name="extensions_only_adult">僅限 18+</string>
-    <string name="extensions_update_available">有可用更新：v%1$s</string>
+    <string name="extensions_update_available">%1$s → %2$s</string>
     <string name="extensions_update">更新</string>
-    <string name="extensions_empty_all">找不到擴充功能\n新增存放庫以探索擴充功能</string>
-    <string name="extensions_empty_installed">沒有已安裝的擴充功能\n新增存放庫以探索擴充功能</string>
-    <string name="extensions_empty_available">沒有可安裝的擴充功能\n新增存放庫以探索擴充功能</string>
+    <string name="extensions_empty_all">找不到擴充功能</string>
     <string name="extensions_empty_updates">全部都是最新版本</string>
     <string name="extensions_edit_repository">編輯存放庫</string>
-    <string name="extensions_add_repository_title">新增存放庫</string>
     <string name="extensions_repository_name">名稱</string>
     <string name="extensions_repository_index_url">索引網址</string>
     <string name="extensions_repository_url_error">必須是以 .json 結尾的 http(s) 網址</string>
-    <string name="extensions_sign_in_required_one">%1$s 需要登入</string>
-    <string name="extensions_sign_in_required_many">%1$s 需要登入</string>
-    <string name="extensions_private_repositories">這些看起來是私人 GitHub 存放庫。請連結 GitHub 帳號以載入。</string>
-    <string name="extensions_no_access_one">無法存取 %1$s</string>
-    <string name="extensions_no_access_many">無法存取 %1$s</string>
-    <string name="extensions_org_access">已以 @%1$s 登入，但此 OAuth 應用程式尚未取得擁有者組織的存取權。請前往 github.com/settings/applications 核准，然後下拉重新整理。</string>
-    <string name="extensions_manage_github">管理 GitHub 連結</string>
-    <string name="extensions_more_languages">%1$s 和另外 %2$d 種</string>
+    <string name="extensions_private_repositories">連結你的 GitHub 帳號以載入。</string>
+    <string name="extensions_org_access">你的 GitHub 帳號目前無法開啟這個存放庫。請在 GitHub 上核准 Grimoire，然後重新整理。</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">無法使用來源</string>
     <string name="error_chapter_not_found">在資料庫中找不到章節</string>
-    <string name="error_unknown">未知錯誤</string>
-    <string name="error_failed">失敗</string>
     <string name="error_no_readable_pages">此來源未提供可閱讀的章節頁面</string>
     <string name="error_download_failed">下載失敗</string>
     <string name="error_export_failed">匯出失敗</string>
@@ -688,7 +627,6 @@
     <string name="source_validate_nothing">此來源沒有需要驗證的項目。</string>
     <string name="source_validate_failed">驗證失敗。</string>
     <plurals name="novel_export_success"><item quantity="other">已匯出 %1$d 章</item></plurals>
-    <string name="extension_api_required">擴充功能需要 API %1$s（應用程式 API：%2$s）</string>
     <string name="reader_position_save_error">未能儲存閱讀位置</string>
     <string name="reader_use_position">使用此位置</string>
     <string name="reader_position_legacy">正在使用先前儲存的閱讀位置。</string>
@@ -711,48 +649,26 @@
     <string name="browse_settings_private_extensions">在 Grimoire 內部安裝擴充功能（建議）</string>
     <string name="browse_settings_private_extensions_summary">無需 Android 安裝程式提示即可安裝和更新擴充功能。已作為應用程式安裝的擴充功能仍會被偵測。</string>
     <string name="data_extensions">擴充功能</string>
-    <string name="extension_install_state_queued">排隊中…</string>
-    <string name="extension_install_state_verifying">正在驗證…</string>
-    <string name="extension_install_state_installing">正在安裝…</string>
-    <string name="extension_load_failure_conflict">內部副本的簽署者與已安裝的應用程式不同</string>
-    <string name="extension_load_failure_invalid_file">無法安全載入內部擴充功能檔案</string>
-    <string name="extension_load_failure_untrusted">內部擴充功能簽章驗證失敗</string>
-    <string name="extensions_install_with_system_fallback">改用 Android 安裝程式安裝</string>
-    <string name="extensions_old_version_still_installed_hint">舊版本仍作為 Android 應用程式安裝 · 移除</string>
-    <string name="extensions_shadowed_app_hint">也已作為應用程式安裝 · 移除</string>
-    <string name="novel_source_install_inline">安裝 %1$s</string>
+    <string name="extensions_install_with_system_fallback">以 Android 應用程式的形式安裝</string>
     <string name="extension_install_error_already_installed">此版本已安裝</string>
-    <string name="extension_install_error_api_incompatible">需要較新版本的 Grimoire</string>
     <string name="extension_install_error_commit_failed">無法儲存擴充功能檔案</string>
-    <string name="extension_install_error_corrupt">擴充功能套件已損毀或無法讀取</string>
-    <string name="extension_install_error_downgrade">未先移除擴充功能時無法降級到舊版本</string>
-    <string name="extension_install_error_index_mismatch">擴充功能套件與儲存庫索引不相符</string>
-    <string name="extension_install_error_missing_sha256">儲存庫項目缺少 SHA-256 總和檢查碼</string>
-    <string name="extension_install_error_native_libs">包含原生程式庫的擴充功能無法在內部安裝</string>
-    <string name="extension_install_error_not_extension">下載的套件不是有效的 Grimoire 擴充功能</string>
-    <string name="extension_install_error_signer_mismatch">擴充功能簽章與預期簽署者不相符</string>
-    <string name="extension_install_error_tofu_declined">已取消安裝 — 未信任簽署者</string>
-    <string name="extension_install_error_too_large">擴充功能檔案超過允許的最大大小</string>
-    <string name="extension_install_error_unsigned">擴充功能套件未簽署</string>
-    <string name="extensions_remove_android_app">移除應用程式</string>
-    <string name="extensions_remove_both_description">移除 %1$s？這將同時移除 Grimoire 的副本和 Android 應用程式。</string>
-    <string name="extensions_remove_conflict_description">%1$s 同時存在 Android 應用程式和由不同金鑰簽署的 Grimoire 副本。請選擇要移除的副本。</string>
-    <string name="extensions_remove_old_copies">移除舊副本</string>
-    <string name="extensions_remove_private_copy">移除內部副本</string>
-    <string name="extensions_tofu_fingerprint">簽署者：%1$s</string>
-    <string name="extensions_tofu_message">從 %2$s 安裝 %1$s？使用相同金鑰簽署的後續更新將自動安裝。</string>
+    <string name="extension_install_error_downgrade">已安裝較新的版本，請先將其解除安裝。</string>
+    <string name="extension_install_error_too_large">這個擴充功能太大，無法安裝。</string>
+    <string name="extensions_remove_android_app">Android 應用程式</string>
+    <string name="extensions_remove_both_description">這會移除 Grimoire 中的副本和 Android 應用程式。</string>
+    <string name="extensions_remove_conflict_description">你有這個擴充功能的兩個副本。請選擇要解除安裝哪一個。</string>
+    <string name="extensions_remove_old_copies">解除安裝 Android 應用程式</string>
+    <string name="extensions_remove_private_copy">Grimoire 中的副本（建議）</string>
+    <string name="extensions_tofu_fingerprint">指紋：%1$s</string>
+    <string name="extensions_tofu_message">%1$s 來自 %2$s，該存放庫並非由 Grimoire 營運。只有在你信任該存放庫時才安裝。</string>
     <string name="extensions_tofu_package">套件：%1$s</string>
-    <string name="extensions_tofu_title">信任自訂擴充功能？</string>
+    <string name="extensions_tofu_title">要信任這個擴充功能嗎？</string>
     <string name="extensions_tofu_trust_install">信任並安裝</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="other">仍有 %1$d 個擴充功能作為 Android 應用程式安裝。要移除舊副本嗎？</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">此擴充功能將立即從 Grimoire 中移除。</string>
     <string name="browse_uninstall_private_description_multiple">這些擴充功能將立即從 Grimoire 中移除。</string>
-    <string name="browse_uninstall_mixed_description">Grimoire 內部副本將立即移除。Android 將要求您確認移除已作為應用程式安裝的副本。</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s 同時存在 Android 應用程式和無法使用的 Grimoire 副本。請選擇要移除的副本。</string>
+    <string name="browse_uninstall_mixed_description">Grimoire 中的副本會立即移除。Android 會要求你逐一確認 Android 應用程式。</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">這本書在你的 Book Locker 中。下載後即可在此裝置上閱讀。</string>
+    <string name="book_locker_cloud_only">這本書在你的 Book Locker 中。</string>
     <string name="book_locker_download">下載</string>
     <string name="book_locker_downloading">正在從 Book Locker 下載…</string>
     <string name="book_locker_uploading">正在上傳到 Book Locker…</string>
@@ -761,11 +677,10 @@
     <string name="book_locker_not_uploaded">不在 Book Locker 中</string>
     <string name="book_locker_kept_local">僅保存在此裝置上</string>
     <string name="book_locker_upload">上傳到 Book Locker</string>
-    <string name="book_locker_remove">從雲端移除</string>
+    <string name="book_locker_remove">從 Book Locker 移除</string>
     <string name="book_locker_remove_title">從 Book Locker 移除？</string>
     <string name="book_locker_remove_text">Book Locker 中的副本將被刪除。此裝置和你的其他裝置會保留各自的副本，書籍仍保留在書櫃中。</string>
     <string name="book_locker_retry">重試</string>
-    <string name="book_locker_sign_in">登入後即可從 Book Locker 下載這本書。</string>
     <string name="book_locker_error_too_large">檔案太大，無法存入 Book Locker（每個檔案 100 MB）</string>
     <string name="book_locker_error_full">你的 Book Locker 已滿</string>
     <string name="book_locker_error_full_usage">你的 Book Locker 已滿（已使用 %1$s / %2$s）</string>
@@ -774,4 +689,42 @@
     <string name="book_locker_error_not_found">這本書已不在你的 Book Locker 中</string>
     <string name="book_locker_error_damaged">檔案與這本書不符</string>
     <string name="book_locker_error_failed">無法連線至 Book Locker</string>
+    <string name="load_error_offline">你目前離線。請檢查網路連線後再試一次。</string>
+    <string name="load_error_timeout">花費時間過長，請再試一次。</string>
+    <string name="load_error_connection">無法連線，請再試一次。</string>
+    <string name="load_error_generic">無法載入，請再試一次。</string>
+    <string name="extension_problem_damaged">這個擴充功能已損毀，請再試一次。</string>
+    <string name="extension_problem_listing">這個存放庫的清單有誤，請聯絡維護者。</string>
+    <string name="extension_problem_android_only">這個擴充功能只能以 Android 應用程式的形式安裝。</string>
+    <string name="extension_problem_update_app">請更新 Grimoire 以使用這個擴充功能。</string>
+    <string name="extension_problem_tampered">這個擴充功能可能遭到竄改。請解除安裝後重新安裝。</string>
+    <string name="extension_problem_not_loaded">這個擴充功能無法啟動。請解除安裝後重新安裝。</string>
+    <string name="global_search_searching">正在搜尋你的來源…</string>
+    <string name="browse_find_extensions">瀏覽擴充功能</string>
+    <string name="browse_extensions_need_attention">你的擴充功能需要處理</string>
+    <string name="browse_no_sources_match">沒有符合的來源</string>
+    <string name="action_clear_filters">清除篩選條件</string>
+    <string name="browse_search_novels">搜尋所有來源</string>
+    <string name="extensions_repo_load_failed">無法載入 %1$s</string>
+    <string name="extensions_none_match">沒有符合的擴充功能</string>
+    <string name="extensions_old_app_copies">部分擴充功能也以 Android 應用程式的形式安裝。你只需要 Grimoire 中的副本。</string>
+    <string name="extensions_repo_remove_title">要移除 %1$s 嗎？</string>
+    <string name="extensions_repo_remove_description">從中安裝的擴充功能會保留，但不再收到更新。</string>
+    <string name="extensions_sign_in_required">%1$s 需要登入</string>
+    <string name="extensions_no_access">無法存取 %1$s</string>
+    <string name="extensions_open_github">開啟 GitHub</string>
+    <string name="extensions_tofu_details">詳細資料</string>
+    <string name="nu_open_in_source">在 %1$s 中開啟</string>
+    <string name="action_show">顯示</string>
+    <string name="action_more">更多</string>
+    <string name="novel_rating_remove">移除評分</string>
+    <string name="novel_jump_action">跳轉</string>
+    <string name="novel_jump_not_found">沒有第 %1$s 章</string>
+    <string name="novel_edit_details">編輯詳細資料</string>
+    <string name="novel_download_delete_all_title">要刪除所有下載內容嗎？</string>
+    <string name="novel_download_delete_all_message">只要來源仍提供這些章節，就可以重新下載。</string>
+    <string name="novel_source_missing_error">尚未安裝這部小說的來源。</string>
+    <string name="novel_migrate_failed_message">未做任何變更，請再試一次。</string>
+    <string name="novel_read_progress">已讀 %1$d/%2$d</string>
+    <string name="novel_quick_open">開啟小說</string>
 </resources>

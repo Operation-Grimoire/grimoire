@@ -246,7 +246,7 @@
     <string name="library_auto_download_enabled">التنزيل التلقائي مفعّل</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">الكل</string>
+    <string name="filter_all">أي</string>
     <string name="source_pinned">المثبّتة</string>
 
     <!-- Browse -->
@@ -263,7 +263,7 @@
     <string name="browse_pin">تثبيت</string>
     <string name="browse_unpin">إلغاء التثبيت</string>
     <string name="browse_uninstall">إلغاء التثبيت</string>
-    <string name="browse_no_extensions">لا توجد إضافات مثبّتة\nانقر على أيقونة الإضافات لإضافة واحدة</string>
+    <string name="browse_no_extensions">لا توجد إضافات مثبّتة</string>
     <string name="browse_pinned">المثبّتة</string>
     <string name="browse_filter_sources">تصفية المصادر</string>
     <string name="browse_filter_sources_placeholder">تصفية المصادر…</string>
@@ -283,8 +283,6 @@
     <string name="browse_novelupdates_rankings">التصنيفات</string>
     <string name="browse_novelupdates_latest">الأحدث</string>
     <string name="browse_novelupdates_saved">المحفوظة</string>
-    <string name="browse_filter">تصفية</string>
-    <string name="browse_search">بحث</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">تطبيق</string>
@@ -294,7 +292,6 @@
     <string name="action_done">تم</string>
     <string name="action_edit">تعديل</string>
     <string name="action_forward">التالي</string>
-    <string name="action_go">انتقال</string>
     <string name="action_install">تثبيت</string>
     <string name="action_later">لاحقًا</string>
     <string name="action_ok">حسنًا</string>
@@ -315,9 +312,9 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">الإعدادات</string>
     <string name="action_more_actions">إجراءات إضافية</string>
-    <string name="action_open_in_webview">فتح في WebView</string>
+    <string name="action_open_in_webview">فتح الموقع</string>
     <string name="action_open_in_browser">فتح في المتصفح</string>
-    <string name="action_copy_url">نسخ عنوان URL</string>
+    <string name="action_copy_url">نسخ الرابط</string>
     <string name="action_stop_loading">إيقاف التحميل</string>
     <string name="action_decrease">تقليل</string>
     <string name="action_increase">زيادة</string>
@@ -327,7 +324,6 @@
     <string name="content_description_in_library">في المكتبة</string>
     <string name="content_description_locked">مقفل</string>
     <string name="content_description_rating">التقييم</string>
-    <string name="content_description_language">اللغة</string>
     <string name="content_description_selected">محدد</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
@@ -345,7 +341,6 @@
     <string name="global_search_tab_all">الكل</string>
     <string name="global_search_tab_pinned">المثبّتة</string>
     <string name="global_search_tab_results">ذات نتائج</string>
-    <string name="global_search_scope_tip">يجري البحث في جميع المصادر. تلميح: اضغط مطولًا على مصدر في «تصفّح» ثم انقر «تثبيت» للبحث في مصادرك المفضلة فقط.</string>
     <string name="global_search_see_all">عرض الكل</string>
     <string name="global_search_no_results">لا توجد نتائج</string>
     <string name="source_browse_search_placeholder">ابحث في %1$s…</string>
@@ -353,16 +348,13 @@
     <string name="source_browse_latest">الأحدث</string>
     <string name="source_browse_filters">عوامل التصفية</string>
     <string name="source_browse_source_settings">إعدادات المصدر</string>
-    <string name="source_browse_cloudflare_title">تحدّي Cloudflare</string>
-    <string name="source_browse_cloudflare_description">%1$s محمي بتحدّي Cloudflare تعذّر حله تلقائيًا. افتحه في WebView وحُلّ التحدّي هناك — وعند عودتك ستُعاد المحاولة تلقائيًا.</string>
+    <string name="source_browse_cloudflare_title">يلزم التحقق</string>
+    <string name="source_browse_cloudflare_description">يريد %1$s التأكد من أنك إنسان.</string>
     <string name="source_browse_type_to_search">اكتب للبحث في %1$s</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">إعادة تحميل عوامل التصفية</string>
-    <string name="source_filters_need_load">يجب تحميل خيارات التصفية من المصدر.</string>
-    <string name="source_filters_load">تحميل عوامل التصفية</string>
     <string name="source_filters_loading">جارٍ تحميل عوامل التصفية…</string>
-    <string name="source_filters_load_failed">فشل تحميل عوامل التصفية: %1$s</string>
     <string name="source_filter_include">تضمين</string>
     <string name="source_filter_exclude">استبعاد</string>
     <string name="source_filter_any">أي</string>
@@ -374,21 +366,10 @@
         <item quantity="many">المحدد: %1$d</item>
         <item quantity="other">المحدد: %1$d</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="zero">تصفية %1$d خيار…</item>
-        <item quantity="one">تصفية %1$d خيار…</item>
-        <item quantity="two">تصفية %1$d خيارين…</item>
-        <item quantity="few">تصفية %1$d خيارات…</item>
-        <item quantity="many">تصفية %1$d خيارًا…</item>
-        <item quantity="other">تصفية %1$d خيار…</item>
-    </plurals>
     <string name="source_filter_no_matches">لا توجد نتائج مطابقة</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">إضافة إلى المكتبة</string>
-    <string name="novel_action_remove_from_library">إزالة من المكتبة</string>
-    <string name="novel_action_change_category">تغيير الفئة</string>
-    <string name="novel_loading">جارٍ التحميل…</string>
     <string name="novel_expand">توسيع</string>
     <string name="novel_collapse">طي</string>
     <string name="novel_edit_field_title">العنوان</string>
@@ -396,23 +377,16 @@
     <string name="novel_edit_field_status">الحالة</string>
     <string name="novel_edit_field_genres">الأنواع الأدبية</string>
     <string name="novel_edit_field_description">الوصف</string>
-    <string name="novel_edit_title">تعديل %1$s</string>
     <string name="novel_edit_reset_to_source">إعادة التعيين من المصدر</string>
     <string name="novel_edit_no_genres">لا توجد أنواع أدبية</string>
     <string name="novel_edit_drag_to_reorder">اسحب لإعادة الترتيب</string>
     <string name="novel_edit_remove_genre">إزالة %1$s</string>
     <string name="novel_edit_add_genre">إضافة نوع أدبي</string>
-    <string name="novel_rating_info_title">حول هذا التقييم</string>
-    <string name="novel_rating_info_description">هذا التقييم مصدره %1$s ويعكس آراء القرّاء هناك — وليس نشاطك في Grimoire.</string>
-    <string name="novel_rating_source_fallback">المصدر</string>
-    <string name="novel_rating_got_it">فهمت</string>
     <string name="novel_your_rating">تقييمك</string>
-    <string name="novel_rating_hint">تقييمك الشخصي، منفصل عن تقييم المصدر.</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">المصدر غير مثبّت</string>
-    <string name="novel_source_missing_message">%1$s غير مثبّت على هذا الجهاز. لا تزال التفاصيل المحفوظة وأي فصول منزّلة متاحة، لكن لا يمكنك جلب فصول جديدة أو فتح المصدر حتى تعيد تثبيت إضافته.</string>
-    <string name="novel_source_missing_generic">مصدر هذه الرواية</string>
-    <string name="novel_source_missing_named">«%1$s»</string>
+    <string name="novel_source_missing_message">ثبّت %1$s للحصول على فصول جديدة. ما زالت تنزيلاتك تعمل.</string>
+    <string name="novel_source_missing_generic">ثبّت مصدر هذه الرواية للحصول على فصول جديدة. ما زالت تنزيلاتك تعمل.</string>
     <string name="novel_cover_url_title">عنوان URL لصورة الغلاف</string>
     <string name="novel_cover_replace_image">الاستبدال بصورة</string>
     <string name="novel_cover_replace_url">الاستبدال بعنوان URL</string>
@@ -435,23 +409,15 @@
         <item quantity="many">%1$d فصلًا جديدًا</item>
         <item quantity="other">%1$d فصل جديد</item>
     </plurals>
-    <string name="novel_refresh_unlocked">تم فتح القفل</string>
     <string name="novel_chapter_number">الفصل %1$s</string>
     <string name="novel_untitled_chapter">فصل بلا عنوان</string>
     <string name="novel_new_chapters_title">الفصول الجديدة</string>
-    <string name="novel_new_chapters_description">اختر ما يحدث عندما تعثر المزامنة على فصول جديدة لهذه الرواية.</string>
     <string name="novel_notify_new">الإشعار بالفصول الجديدة</string>
-    <string name="novel_notify_new_description">عندما تعثر المزامنة على فصول يمكنك قراءتها الآن.</string>
     <string name="novel_notify_locked">الإشعار بالفصول المقفلة الجديدة</string>
-    <string name="novel_notify_locked_description">عندما تعثر المزامنة على فصول متاحة باشتراك مدفوع فقط.</string>
     <string name="novel_auto_download_new">التنزيل التلقائي للفصول الجديدة</string>
-    <string name="novel_auto_download_new_description">إضافة الفصول القابلة للقراءة إلى قائمة التنزيل فور عثور المزامنة عليها.</string>
     <string name="novel_next_chapter">الفصل التالي</string>
-    <string name="novel_locked_title">الفصل مقفل</string>
-    <string name="novel_locked_signed_in">«%1$s» فصل مميّز لم يفتحه حسابك على %2$s بعد. افتحه على %2$s، ثم حدّث لقراءته هنا.</string>
-    <string name="novel_locked_signed_out">«%1$s» مقفل. تتطلب قراءته حسابًا على %2$s اشترى هذه الفصول. سجّل الدخول لقراءة الفصول التي فتحها حسابك.</string>
+    <string name="novel_locked_title">هذا الفصل مقفل على %1$s</string>
     <string name="novel_log_in">تسجيل الدخول</string>
-    <string name="novel_open_source">فتح %1$s</string>
     <string name="novel_migrate_confirm_title">هل تريد الترحيل إلى هذه الرواية؟</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="zero">سيُعلَّم %1$d فصل كمقروء هنا.</item>
@@ -481,14 +447,13 @@
     <string name="novel_mark_read">تعليم كمقروء</string>
     <string name="novel_mark_unread">تعليم كغير مقروء</string>
     <string name="novel_download">تنزيل</string>
-    <string name="novel_redownload">إعادة التنزيل</string>
+    <string name="novel_redownload">تنزيل مجددًا</string>
     <string name="novel_select_above">تحديد ما فوق</string>
     <string name="novel_select_below">تحديد ما تحت</string>
     <string name="novel_download_epub">تنزيل EPUB</string>
-    <string name="novel_redownload_epub">إعادة تنزيل EPUB</string>
+    <string name="novel_redownload_epub">تنزيل EPUB مجددًا</string>
     <string name="novel_loading_page">جارٍ تحميل الصفحة %1$d…</string>
     <string name="novel_loading_page_of">جارٍ تحميل الصفحة %1$d من %2$d…</string>
-    <string name="novel_loading_chapters">جارٍ تحميل الفصول…</string>
     <string name="novel_chapters_title">الفصول</string>
     <string name="novel_chapter_filtered_count">%1$d من %2$d</string>
     <plurals name="novel_chapter_total">
@@ -506,27 +471,24 @@
     <string name="novel_sort_number_desc">الرقم (تنازلي)</string>
     <string name="novel_sort_date_oldest">التاريخ (الأقدم)</string>
     <string name="novel_sort_date_newest">التاريخ (الأحدث)</string>
-    <string name="novel_search_chapters_placeholder">ابحث في الفصول…</string>
-    <string name="novel_locked_login_banner">بعض الفصول مقفلة. سجّل الدخول إلى %1$s لقراءة الفصول التي فتحها حسابك.</string>
+    <string name="novel_locked_login_banner">سجّل الدخول إلى %1$s لقراءة الفصول التي فتحتها.</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">تحميل من NovelUpdates</string>
     <string name="nu_multiple_matches">نتائج متعددة مطابقة في NovelUpdates.</string>
-    <string name="nu_choose_match">اختر النتيجة الصحيحة</string>
+    <string name="nu_choose_match">اختيار السلسلة</string>
     <string name="nu_no_match">لم يُعثر على نتيجة مطابقة في NovelUpdates.</string>
     <string name="nu_link_manually">الربط يدويًا</string>
-    <string name="nu_unavailable">NovelUpdates غير متاح.</string>
+    <string name="nu_unavailable">تعذّر تحميل NovelUpdates</string>
     <string name="nu_link_title">الربط بـ NovelUpdates</string>
     <string name="nu_search_label">البحث في NovelUpdates</string>
     <string name="nu_search_empty">لا توجد نتائج — جرّب عنوانًا أقصر أو مختلفًا.</string>
-    <string name="nu_status">الحالة</string>
     <string name="nu_also_known_as">يُعرف أيضًا باسم</string>
     <string name="nu_recommended">موصى بها</string>
-    <string name="nu_wrong_series">ليست السلسلة الصحيحة؟</string>
+    <string name="nu_wrong_series">تغيير السلسلة</string>
     <string name="nu_saved_title">المحفوظة على NovelUpdates</string>
-    <string name="nu_nothing_saved">لا شيء محفوظ بعد</string>
-    <string name="nu_nothing_saved_description">انقر على أيقونة الحفظ في أي سلسلة على NovelUpdates للاحتفاظ بها هنا. السلاسل المحفوظة هي قوائم من NovelUpdates — أضف إحداها إلى مصدر لقراءتها.</string>
+    <string name="nu_nothing_saved_description">تظهر هنا السلاسل التي تحفظها على NovelUpdates.</string>
     <string name="nu_remove_saved_title">هل تريد الإزالة من المحفوظة؟</string>
     <string name="nu_rankings">التصنيفات</string>
     <string name="nu_ranking_popular_month">الأكثر شيوعًا (الشهر)</string>
@@ -536,8 +498,8 @@
     <string name="nu_ranking_activity_all">النشاط (الكل)</string>
     <string name="nu_latest">الأحدث</string>
     <string name="nu_genres">الأنواع الأدبية</string>
-    <string name="nu_match_all">مطابقة الكل</string>
-    <string name="nu_match_any">مطابقة أيٍّ منها</string>
+    <string name="nu_match_all">كل المحدد</string>
+    <string name="nu_match_any">أي من المحدد</string>
     <string name="nu_language">اللغة</string>
     <string name="nu_order_by">الترتيب حسب</string>
     <string name="nu_sort_readers">القرّاء</string>
@@ -550,49 +512,29 @@
     <string name="nu_sort_title">العنوان (أ–ي)</string>
     <string name="nu_ascending">تصاعدي</string>
     <string name="nu_descending">تنازلي</string>
-    <string name="nu_exclude_genres">استبعاد الأنواع الأدبية</string>
     <string name="nu_novel_type">نوع الرواية</string>
     <string name="nu_type_light_novel">رواية خفيفة</string>
     <string name="nu_type_published_novel">رواية منشورة</string>
     <string name="nu_type_web_novel">رواية ويب</string>
     <string name="nu_story_status">حالة القصة</string>
     <string name="nu_tags">الوسوم</string>
-    <string name="nu_exclude_tags">استبعاد الوسوم</string>
-    <string name="nu_exclude_tags_count">استبعاد الوسوم (%1$d)</string>
-    <string name="nu_include_tags">تضمين الوسوم</string>
-    <string name="nu_include_tags_count">تضمين الوسوم (%1$d)</string>
     <string name="nu_loading_tags">جارٍ تحميل الوسوم…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="zero">تصفية %1$d وسم…</item>
-        <item quantity="one">تصفية %1$d وسم…</item>
-        <item quantity="two">تصفية %1$d وسمين…</item>
-        <item quantity="few">تصفية %1$d وسوم…</item>
-        <item quantity="many">تصفية %1$d وسمًا…</item>
-        <item quantity="other">تصفية %1$d وسم…</item>
-    </plurals>
     <string name="nu_save">حفظ</string>
     <string name="nu_remove_from_saved">إزالة من المحفوظة</string>
     <string name="nu_artists">الرسم: %1$s</string>
-    <string name="nu_listing_hint">قائمة من NovelUpdates — أضفها إلى مصدر لقراءتها</string>
-    <string name="nu_description">الوصف</string>
     <string name="nu_find_sources">البحث في مصادري</string>
     <string name="nu_read_with">القراءة عبر</string>
-    <string name="nu_tap_to_install">انقر لتثبيت هذا المصدر</string>
-    <string name="nu_installed_open">مثبّت · افتحه للقراءة</string>
     <string name="nu_details">التفاصيل</string>
-    <string name="nu_year">السنة</string>
     <string name="nu_release_frequency">وتيرة النشر</string>
     <string name="nu_licensed">مرخّصة</string>
     <string name="nu_completely_translated">مترجمة بالكامل</string>
     <string name="nu_original_publisher">الناشر الأصلي</string>
     <string name="nu_english_publisher">الناشر بالإنجليزية</string>
-    <string name="nu_reading_lists">قوائم القراءة</string>
     <string name="nu_yes">نعم</string>
     <string name="nu_no">لا</string>
     <string name="nu_latest_releases">أحدث الإصدارات</string>
     <string name="nu_show_less">عرض أقل</string>
     <string name="nu_show_all">عرض الكل (%1$d)</string>
-    <string name="nu_view_all">عرض الكل على NovelUpdates</string>
     <string name="nu_reviews">المراجعات</string>
     <string name="nu_reviews_count">المراجعات (%1$d)</string>
     <string name="nu_review_progress">التقدّم %1$s</string>
@@ -604,7 +546,6 @@
         <item quantity="many">%1$d إعجابًا</item>
         <item quantity="other">%1$d إعجاب</item>
     </plurals>
-    <string name="nu_more_reviews">مزيد من المراجعات على NovelUpdates</string>
     <string name="nu_language_chinese">الصينية</string>
     <string name="nu_language_filipino">الفلبينية</string>
     <string name="nu_language_indonesian">الإندونيسية</string>
@@ -680,7 +621,7 @@
     <string name="source_settings_saved">تم الحفظ</string>
     <string name="source_login_title">تسجيل الدخول إلى %1$s</string>
     <string name="source_login_unsupported">هذا المصدر لا يدعم تسجيل الدخول.</string>
-    <string name="webview_url_copied">تم نسخ عنوان URL</string>
+    <string name="webview_url_copied">تم نسخ الرابط</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">الفصل التالي ←</string>
@@ -724,42 +665,30 @@
     <string name="extensions_language">اللغة</string>
     <string name="extensions_adult_content">محتوى للبالغين</string>
     <string name="extensions_add_repository">إضافة مستودع</string>
-    <string name="extensions_no_repositories">لا توجد مستودعات\nانقر على + لإضافة واحد</string>
+    <string name="extensions_no_repositories">لا توجد مستودعات</string>
     <string name="extensions_options">الخيارات</string>
     <string name="extensions_rate_limit_title">تم بلوغ حد طلبات GitHub</string>
-    <string name="extensions_rate_limit_anonymous">لقد بلغت حد الطلبات المجهولة في GitHub (60 طلبًا في الساعة). اربط حساب GitHub لرفعه إلى 5000 طلب في الساعة، أو حاول مجددًا لاحقًا.</string>
-    <string name="extensions_rate_limit_connected">لقد بلغت حد طلبات GitHub. يُرجى الانتظار قليلًا ثم المحاولة مجددًا.</string>
+    <string name="extensions_rate_limit_anonymous">اربط حسابك للمتابعة، أو حاول مجددًا بعد ساعة.</string>
+    <string name="extensions_rate_limit_connected">حاول مجددًا بعد ساعة.</string>
     <string name="extensions_connect_github">ربط GitHub</string>
-    <string name="extensions_remove_title">هل تريد إزالة الإضافة؟</string>
-    <string name="extensions_remove_description">هل تريد إزالة %1$s؟</string>
+    <string name="extensions_remove_title">هل تريد إلغاء تثبيت %1$s؟</string>
     <string name="extensions_all">الكل</string>
     <string name="extensions_hide_adult">إخفاء +18</string>
     <string name="extensions_only_adult">+18 فقط</string>
-    <string name="extensions_update_available">يتوفر تحديث: v%1$s</string>
+    <string name="extensions_update_available">من %1$s إلى %2$s</string>
     <string name="extensions_update">تحديث</string>
-    <string name="extensions_empty_all">لم يُعثر على إضافات\nأضف مستودعًا لاكتشاف الإضافات</string>
-    <string name="extensions_empty_installed">لا توجد إضافات مثبّتة\nأضف مستودعًا لاكتشاف الإضافات</string>
-    <string name="extensions_empty_available">لا توجد إضافات متاحة\nأضف مستودعًا لاكتشاف الإضافات</string>
+    <string name="extensions_empty_all">لم يُعثر على إضافات</string>
     <string name="extensions_empty_updates">كل شيء محدَّث</string>
     <string name="extensions_edit_repository">تعديل المستودع</string>
-    <string name="extensions_add_repository_title">إضافة مستودع</string>
     <string name="extensions_repository_name">الاسم</string>
     <string name="extensions_repository_index_url">عنوان URL للفهرس</string>
     <string name="extensions_repository_url_error">يجب أن يكون عنوان URL من نوع http(s) وينتهي بـ .json</string>
-    <string name="extensions_sign_in_required_one">يلزم تسجيل الدخول لـ %1$s</string>
-    <string name="extensions_sign_in_required_many">يلزم تسجيل الدخول لـ %1$s</string>
-    <string name="extensions_private_repositories">يبدو أن هذه مستودعات GitHub خاصة. اربط حساب GitHub لتحميلها.</string>
-    <string name="extensions_no_access_one">لا يوجد وصول إلى %1$s</string>
-    <string name="extensions_no_access_many">لا يوجد وصول إلى %1$s</string>
-    <string name="extensions_org_access">سجّلت الدخول باسم @%1$s، لكن تطبيق OAuth هذا لم يُمنح بعد حق الوصول إلى المؤسسة المالكة. وافق عليه من github.com/settings/applications، ثم اسحب للتحديث.</string>
-    <string name="extensions_manage_github">إدارة اتصال GitHub</string>
-    <string name="extensions_more_languages">%1$s و%2$d أخرى</string>
+    <string name="extensions_private_repositories">اربط حسابك على GitHub لتحميله.</string>
+    <string name="extensions_org_access">لا يمكن لحسابك على GitHub فتح هذا المستودع بعد. وافق على Grimoire في GitHub ثم حدّث الصفحة.</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">المصدر غير متاح</string>
     <string name="error_chapter_not_found">لم يُعثر على الفصل في قاعدة البيانات</string>
-    <string name="error_unknown">خطأ غير معروف</string>
-    <string name="error_failed">فشل</string>
     <string name="error_no_readable_pages">لا يوفر هذا المصدر صفحات فصول قابلة للقراءة</string>
     <string name="error_download_failed">فشل التنزيل</string>
     <string name="error_export_failed">فشل التصدير</string>
@@ -775,7 +704,6 @@
         <item quantity="many">تم تصدير %1$d فصلًا</item>
         <item quantity="other">تم تصدير %1$d فصل</item>
     </plurals>
-    <string name="extension_api_required">يتطلب الامتداد API %1$s (واجهة برمجة التطبيقات: %2$s)</string>
     <string name="reader_position_save_error">لم يُحفظ موضع القراءة</string>
     <string name="reader_use_position">استخدام هذا الموضع</string>
     <string name="reader_position_legacy">يُستخدم موضع قراءة محفوظ سابقًا.</string>
@@ -798,49 +726,26 @@
     <string name="browse_settings_private_extensions">تثبيت الإضافات داخل Grimoire (موصى به)</string>
     <string name="browse_settings_private_extensions_summary">تثبيت الإضافات وتحديثها دون نوافذ مثبت Android. تظل الإضافات المثبتة كتطبيقات قابلة للاكتشاف.</string>
     <string name="data_extensions">الإضافات</string>
-    <string name="extension_install_state_queued">في الانتظار…</string>
-    <string name="extension_install_state_verifying">جارٍ التحقق…</string>
-    <string name="extension_install_state_installing">جارٍ التثبيت…</string>
-    <string name="extension_load_failure_conflict">النسخة الخاصة موقعة بمفتاح مختلف عن التطبيق المثبت</string>
-    <string name="extension_load_failure_invalid_file">تعذر تحميل ملف الإضافة الخاص بأمان</string>
-    <string name="extension_load_failure_untrusted">فشل التحقق من توقيع الإضافة الخاصة</string>
-    <string name="extensions_install_with_system_fallback">التثبيت باستخدام مثبت Android بدلاً من ذلك</string>
-    <string name="extensions_old_version_still_installed_hint">النسخة القديمة ما زالت مثبتة كتطبيق Android · إزالة</string>
-    <string name="extensions_shadowed_app_hint">مثبتة أيضاً كتطبيق · إزالة</string>
-    <string name="novel_source_install_inline">تثبيت %1$s</string>
+    <string name="extensions_install_with_system_fallback">التثبيت كتطبيق Android</string>
     <string name="extension_install_error_already_installed">هذا الإصدار مثبت بالفعل</string>
-    <string name="extension_install_error_api_incompatible">يتطلب إصداراً أحدث من Grimoire</string>
     <string name="extension_install_error_commit_failed">تعذر حفظ ملف الإضافة</string>
-    <string name="extension_install_error_corrupt">حزمة الإضافة تالفة أو غير قابلة للقراءة</string>
-    <string name="extension_install_error_downgrade">لا يمكن الرجوع إلى إصدار أقدم دون إزالة الإضافة أولاً</string>
-    <string name="extension_install_error_index_mismatch">حزمة الإضافة لا تطابق فهرس المستودع</string>
-    <string name="extension_install_error_missing_sha256">إدخال المستودع يفتقد إلى بصمة SHA-256</string>
-    <string name="extension_install_error_native_libs">لا يمكن تثبيت الإضافات التي تحتوي على مكتبات أصلية بشكل خاص</string>
-    <string name="extension_install_error_not_extension">الحزمة المنزلة ليست إضافة Grimoire صالحة</string>
-    <string name="extension_install_error_signer_mismatch">توقيع الإضافة لا يطابق المُوقّع المتوقع</string>
-    <string name="extension_install_error_tofu_declined">تم إلغاء التثبيت — المُوقّع غير موثوق به</string>
-    <string name="extension_install_error_too_large">يتجاوز ملف الإضافة الحد الأقصى المسموح به للحجم</string>
-    <string name="extension_install_error_unsigned">حزمة الإضافة غير موقّعة</string>
-    <string name="extensions_remove_android_app">إزالة التطبيق</string>
-    <string name="extensions_remove_both_description">إزالة %1$s؟ سيؤدي هذا إلى إزالة نسخة Grimoire وتطبيق Android.</string>
-    <string name="extensions_remove_conflict_description">يحتوي %1$s على تطبيق Android ونسخة Grimoire موقعة بمفتاح مختلف. اختر النسخة التي تريد إزالتها.</string>
-    <string name="extensions_remove_old_copies">إزالة النسخ القديمة</string>
-    <string name="extensions_remove_private_copy">إزالة النسخة الخاصة</string>
-    <string name="extensions_tofu_fingerprint">المُوقّع: %1$s</string>
-    <string name="extensions_tofu_message">تثبيت %1$s من %2$s؟ ستُثبّت التحديثات المستقبلية الموقعة بنفس المفتاح تلقائياً.</string>
+    <string name="extension_install_error_downgrade">يوجد إصدار أحدث مثبّت بالفعل. ألغِ تثبيته أولًا.</string>
+    <string name="extension_install_error_too_large">هذه الإضافة أكبر من أن تُثبَّت.</string>
+    <string name="extensions_remove_android_app">تطبيق Android</string>
+    <string name="extensions_remove_both_description">يزيل هذا النسخة الموجودة في Grimoire وتطبيق Android.</string>
+    <string name="extensions_remove_conflict_description">لديك نسختان من هذه الإضافة. اختر أيّهما تريد إلغاء تثبيتها.</string>
+    <string name="extensions_remove_old_copies">إلغاء تثبيت تطبيقات Android</string>
+    <string name="extensions_remove_private_copy">النسخة الموجودة في Grimoire (موصى بها)</string>
+    <string name="extensions_tofu_fingerprint">البصمة: %1$s</string>
+    <string name="extensions_tofu_message">%1$s من %2$s، وهو مستودع لا يديره Grimoire. ثبّتها فقط إذا كنت تثق بهذا المستودع.</string>
     <string name="extensions_tofu_package">الحزمة: %1$s</string>
-    <string name="extensions_tofu_title">الوثوق بالإضافة المخصصة؟</string>
+    <string name="extensions_tofu_title">هل تثق بهذه الإضافة؟</string>
     <string name="extensions_tofu_trust_install">الوثوق والتثبيت</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="one">ما زالت %1$d إضافة مثبتة كتطبيق Android. هل تريد إزالة النسخة القديمة؟</item>
-        <item quantity="other">ما زالت %1$d إضافات مثبتة كتطبيقات Android. هل تريد إزالة النسخ القديمة؟</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">ستتم إزالة هذه الإضافة فوراً من Grimoire.</string>
     <string name="browse_uninstall_private_description_multiple">ستتم إزالة هذه الإضافات فوراً من Grimoire.</string>
-    <string name="browse_uninstall_mixed_description">ستتم إزالة نسخ Grimoire فوراً. سيطلب Android تأكيد إزالة أي نسخ مثبتة كتطبيقات.</string>
-    <string name="extensions_remove_unloaded_private_description">يحتوي %1$s على تطبيق Android ونسخة Grimoire غير قابلة للاستخدام. اختر النسخة التي تريد إزالتها.</string>
+    <string name="browse_uninstall_mixed_description">تُزال النسخ الموجودة في Grimoire فورًا. ويطلب منك Android تأكيد إزالة كل تطبيق.</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">هذا الكتاب في Book Locker الخاص بك. نزّله لقراءته على هذا الجهاز.</string>
+    <string name="book_locker_cloud_only">هذا الكتاب موجود في Book Locker الخاص بك.</string>
     <string name="book_locker_download">تنزيل</string>
     <string name="book_locker_downloading">جارٍ التنزيل من Book Locker…</string>
     <string name="book_locker_uploading">جارٍ الرفع إلى Book Locker…</string>
@@ -849,11 +754,10 @@
     <string name="book_locker_not_uploaded">ليس في Book Locker</string>
     <string name="book_locker_kept_local">على هذا الجهاز فقط</string>
     <string name="book_locker_upload">رفع إلى Book Locker</string>
-    <string name="book_locker_remove">إزالة من السحابة</string>
+    <string name="book_locker_remove">إزالة من Book Locker</string>
     <string name="book_locker_remove_title">إزالة من Book Locker؟</string>
     <string name="book_locker_remove_text">ستُحذف النسخة الموجودة في Book Locker. يحتفظ هذا الجهاز وأجهزتك الأخرى بنسخها، ويبقى الكتاب في مكتبتك.</string>
     <string name="book_locker_retry">إعادة المحاولة</string>
-    <string name="book_locker_sign_in">سجّل الدخول لتنزيل هذا الكتاب من Book Locker.</string>
     <string name="book_locker_error_too_large">كبير جدًا على Book Locker (‏100 ميغابايت لكل ملف)</string>
     <string name="book_locker_error_full">Book Locker ممتلئ</string>
     <string name="book_locker_error_full_usage">Book Locker ممتلئ (تم استخدام %1$s من %2$s)</string>
@@ -862,4 +766,42 @@
     <string name="book_locker_error_not_found">لم يعد هذا الكتاب في Book Locker</string>
     <string name="book_locker_error_damaged">الملف لا يطابق هذا الكتاب</string>
     <string name="book_locker_error_failed">تعذّر الوصول إلى Book Locker</string>
+    <string name="load_error_offline">أنت غير متصل بالإنترنت. تحقّق من الاتصال وحاول مجددًا.</string>
+    <string name="load_error_timeout">استغرق هذا وقتًا طويلًا. حاول مجددًا.</string>
+    <string name="load_error_connection">تعذّر الاتصال. حاول مجددًا.</string>
+    <string name="load_error_generic">تعذّر التحميل. حاول مجددًا.</string>
+    <string name="extension_problem_damaged">هذه الإضافة تالفة. حاول مجددًا.</string>
+    <string name="extension_problem_listing">قائمة هذا المستودع معطوبة. تواصل مع المشرف عليه.</string>
+    <string name="extension_problem_android_only">لا يمكن تثبيت هذه الإضافة إلا كتطبيق Android.</string>
+    <string name="extension_problem_update_app">حدّث Grimoire لاستخدام هذه الإضافة.</string>
+    <string name="extension_problem_tampered">ربما تم العبث بهذه الإضافة. أزل تثبيتها ثم ثبّتها من جديد.</string>
+    <string name="extension_problem_not_loaded">تعذّر تشغيل هذه الإضافة. أزل تثبيتها ثم ثبّتها من جديد.</string>
+    <string name="global_search_searching">جارٍ البحث في مصادرك…</string>
+    <string name="browse_find_extensions">تصفّح الإضافات</string>
+    <string name="browse_extensions_need_attention">إضافاتك تحتاج إلى انتباهك</string>
+    <string name="browse_no_sources_match">لا توجد مصادر مطابقة</string>
+    <string name="action_clear_filters">مسح عوامل التصفية</string>
+    <string name="browse_search_novels">البحث في كل المصادر</string>
+    <string name="extensions_repo_load_failed">تعذّر تحميل %1$s</string>
+    <string name="extensions_none_match">لا توجد إضافات مطابقة</string>
+    <string name="extensions_old_app_copies">بعض الإضافات مثبّتة أيضًا كتطبيقات Android. تحتاج فقط إلى النسخة الموجودة في Grimoire.</string>
+    <string name="extensions_repo_remove_title">هل تريد إزالة %1$s؟</string>
+    <string name="extensions_repo_remove_description">تبقى الإضافات التي ثبّتّها منه مثبّتة، لكنها تتوقف عن تلقّي التحديثات.</string>
+    <string name="extensions_sign_in_required">يلزم تسجيل الدخول إلى %1$s</string>
+    <string name="extensions_no_access">لا يمكن الوصول إلى %1$s</string>
+    <string name="extensions_open_github">فتح GitHub</string>
+    <string name="extensions_tofu_details">التفاصيل</string>
+    <string name="nu_open_in_source">فتح في %1$s</string>
+    <string name="action_show">عرض</string>
+    <string name="action_more">المزيد</string>
+    <string name="novel_rating_remove">إزالة التقييم</string>
+    <string name="novel_jump_action">انتقال</string>
+    <string name="novel_jump_not_found">لا يوجد فصل %1$s</string>
+    <string name="novel_edit_details">تعديل التفاصيل</string>
+    <string name="novel_download_delete_all_title">هل تريد حذف كل التنزيلات؟</string>
+    <string name="novel_download_delete_all_message">يمكنك تنزيل الفصول مجددًا ما دامت متوفرة في المصدر.</string>
+    <string name="novel_source_missing_error">مصدر هذه الرواية غير مثبّت.</string>
+    <string name="novel_migrate_failed_message">لم يتغيّر شيء. حاول مجددًا.</string>
+    <string name="novel_read_progress">قُرئ %1$d من %2$d</string>
+    <string name="novel_quick_open">فتح الرواية</string>
 </resources>

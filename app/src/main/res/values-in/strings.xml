@@ -216,7 +216,7 @@
     <string name="library_auto_download_enabled">Unduh otomatis diaktifkan</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">Semua</string>
+    <string name="filter_all">Apa saja</string>
     <string name="source_pinned">Disematkan</string>
 
     <!-- Browse -->
@@ -228,7 +228,7 @@
     <string name="browse_pin">Sematkan</string>
     <string name="browse_unpin">Lepas sematan</string>
     <string name="browse_uninstall">Copot</string>
-    <string name="browse_no_extensions">Belum ada ekstensi terpasang\nKetuk ikon ekstensi untuk menambahkannya</string>
+    <string name="browse_no_extensions">Belum ada ekstensi terpasang</string>
     <string name="browse_pinned">Disematkan</string>
     <string name="browse_filter_sources">Filter sumber</string>
     <string name="browse_filter_sources_placeholder">Filter sumber…</string>
@@ -243,8 +243,6 @@
     <string name="browse_novelupdates_rankings">Peringkat</string>
     <string name="browse_novelupdates_latest">Terbaru</string>
     <string name="browse_novelupdates_saved">Tersimpan</string>
-    <string name="browse_filter">Filter</string>
-    <string name="browse_search">Cari</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">Terapkan</string>
@@ -254,7 +252,6 @@
     <string name="action_done">Selesai</string>
     <string name="action_edit">Edit</string>
     <string name="action_forward">Maju</string>
-    <string name="action_go">Buka</string>
     <string name="action_install">Pasang</string>
     <string name="action_later">Nanti</string>
     <string name="action_ok">OK</string>
@@ -275,9 +272,9 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Setelan</string>
     <string name="action_more_actions">Tindakan lainnya</string>
-    <string name="action_open_in_webview">Buka di WebView</string>
+    <string name="action_open_in_webview">Buka situs web</string>
     <string name="action_open_in_browser">Buka di browser</string>
-    <string name="action_copy_url">Salin URL</string>
+    <string name="action_copy_url">Salin tautan</string>
     <string name="action_stop_loading">Hentikan pemuatan</string>
     <string name="action_decrease">Kurangi</string>
     <string name="action_increase">Tambah</string>
@@ -287,7 +284,6 @@
     <string name="content_description_in_library">Di pustaka</string>
     <string name="content_description_locked">Terkunci</string>
     <string name="content_description_rating">Rating</string>
-    <string name="content_description_language">Bahasa</string>
     <string name="content_description_selected">Dipilih</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
@@ -305,7 +301,6 @@
     <string name="global_search_tab_all">Semua</string>
     <string name="global_search_tab_pinned">Disematkan</string>
     <string name="global_search_tab_results">Ada hasil</string>
-    <string name="global_search_scope_tip">Mencari di semua sumber. Tips: tekan lama sebuah sumber di Jelajahi lalu ketuk Sematkan untuk mencari hanya di sumber favorit Anda.</string>
     <string name="global_search_see_all">Lihat semua</string>
     <string name="global_search_no_results">Tidak ada hasil</string>
     <string name="source_browse_search_placeholder">Cari di %1$s…</string>
@@ -313,56 +308,40 @@
     <string name="source_browse_latest">Terbaru</string>
     <string name="source_browse_filters">Filter</string>
     <string name="source_browse_source_settings">Setelan sumber</string>
-    <string name="source_browse_cloudflare_title">Tantangan Cloudflare</string>
-    <string name="source_browse_cloudflare_description">%1$s dilindungi tantangan Cloudflare yang tidak dapat diselesaikan secara otomatis. Buka di WebView dan selesaikan tantangannya di sana — saat Anda kembali, akan dicoba lagi secara otomatis.</string>
+    <string name="source_browse_cloudflare_title">Perlu verifikasi</string>
+    <string name="source_browse_cloudflare_description">%1$s ingin memastikan Anda manusia.</string>
     <string name="source_browse_type_to_search">Ketik untuk mencari di %1$s</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">Muat ulang filter</string>
-    <string name="source_filters_need_load">Opsi filter perlu dimuat dari sumber.</string>
-    <string name="source_filters_load">Muat filter</string>
     <string name="source_filters_loading">Memuat filter…</string>
-    <string name="source_filters_load_failed">Gagal memuat filter: %1$s</string>
-    <string name="source_filter_include">sertakan</string>
-    <string name="source_filter_exclude">kecualikan</string>
-    <string name="source_filter_any">apa saja</string>
+    <string name="source_filter_include">Sertakan</string>
+    <string name="source_filter_exclude">Kecualikan</string>
+    <string name="source_filter_any">Apa saja</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">%1$d dipilih</item>
-    </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="other">Filter %1$d opsi…</item>
     </plurals>
     <string name="source_filter_no_matches">Tidak ada yang cocok</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">Tambahkan ke pustaka</string>
-    <string name="novel_action_remove_from_library">Hapus dari pustaka</string>
-    <string name="novel_action_change_category">Ubah kategori</string>
-    <string name="novel_loading">Memuat…</string>
     <string name="novel_expand">Luaskan</string>
     <string name="novel_collapse">Ciutkan</string>
-    <string name="novel_edit_field_title">judul</string>
-    <string name="novel_edit_field_author">penulis</string>
-    <string name="novel_edit_field_status">status</string>
-    <string name="novel_edit_field_genres">genre</string>
-    <string name="novel_edit_field_description">deskripsi</string>
-    <string name="novel_edit_title">Edit %1$s</string>
+    <string name="novel_edit_field_title">Judul</string>
+    <string name="novel_edit_field_author">Penulis</string>
+    <string name="novel_edit_field_status">Status</string>
+    <string name="novel_edit_field_genres">Genre</string>
+    <string name="novel_edit_field_description">Deskripsi</string>
     <string name="novel_edit_reset_to_source">Kembalikan ke sumber</string>
     <string name="novel_edit_no_genres">Tidak ada genre</string>
     <string name="novel_edit_drag_to_reorder">Seret untuk mengurutkan ulang</string>
     <string name="novel_edit_remove_genre">Hapus %1$s</string>
     <string name="novel_edit_add_genre">Tambah genre</string>
-    <string name="novel_rating_info_title">Tentang rating ini</string>
-    <string name="novel_rating_info_description">Rating ini dilaporkan oleh %1$s dan mencerminkan pembaca di sana — bukan aktivitas Anda di Grimoire.</string>
-    <string name="novel_rating_source_fallback">sumber</string>
-    <string name="novel_rating_got_it">Mengerti</string>
     <string name="novel_your_rating">Rating Anda</string>
-    <string name="novel_rating_hint">Skor Anda sendiri, terpisah dari rating sumber.</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">Sumber tidak terpasang</string>
-    <string name="novel_source_missing_message">%1$s tidak terpasang di perangkat ini. Detail yang tersimpan dan bab yang sudah diunduh masih tersedia, tetapi Anda tidak dapat mengambil bab baru atau membuka sumbernya sampai ekstensinya dipasang ulang.</string>
-    <string name="novel_source_missing_generic">Sumber novel ini</string>
-    <string name="novel_source_missing_named">“%1$s”</string>
+    <string name="novel_source_missing_message">Pasang %1$s untuk mendapat bab baru. Unduhan Anda tetap bisa dibaca.</string>
+    <string name="novel_source_missing_generic">Pasang sumber novel ini untuk mendapat bab baru. Unduhan Anda tetap bisa dibaca.</string>
     <string name="novel_cover_url_title">URL gambar sampul</string>
     <string name="novel_cover_replace_image">Ganti dengan gambar</string>
     <string name="novel_cover_replace_url">Ganti dengan URL</string>
@@ -380,23 +359,15 @@
     <plurals name="novel_refresh_new_chapters">
         <item quantity="other">%1$d bab baru</item>
     </plurals>
-    <string name="novel_refresh_unlocked">Terbuka</string>
     <string name="novel_chapter_number">Bab %1$s</string>
     <string name="novel_untitled_chapter">Bab tanpa judul</string>
     <string name="novel_new_chapters_title">Bab baru</string>
-    <string name="novel_new_chapters_description">Pilih apa yang terjadi saat sinkronisasi menemukan bab baru untuk novel ini.</string>
     <string name="novel_notify_new">Beri notifikasi bab baru</string>
-    <string name="novel_notify_new_description">Saat sinkronisasi menemukan bab yang bisa langsung dibaca.</string>
     <string name="novel_notify_locked">Beri notifikasi bab terkunci baru</string>
-    <string name="novel_notify_locked_description">Saat sinkronisasi menemukan bab yang dikunci di balik tingkat berbayar.</string>
     <string name="novel_auto_download_new">Unduh otomatis bab baru</string>
-    <string name="novel_auto_download_new_description">Masukkan bab yang bisa dibaca ke antrean unduhan saat sinkronisasi menemukannya.</string>
     <string name="novel_next_chapter">Bab berikutnya</string>
-    <string name="novel_locked_title">Bab terkunci</string>
-    <string name="novel_locked_signed_in">“%1$s” adalah bab premium yang belum dibuka oleh akun %2$s Anda. Buka di %2$s, lalu segarkan untuk membacanya di sini.</string>
-    <string name="novel_locked_signed_out">“%1$s” terkunci. Untuk membacanya, Anda memerlukan akun %2$s yang telah membeli bab ini. Masuk untuk membaca bab yang sudah dibuka oleh akun Anda.</string>
+    <string name="novel_locked_title">Bab ini terkunci di %1$s</string>
     <string name="novel_log_in">Masuk</string>
-    <string name="novel_open_source">Buka %1$s</string>
     <string name="novel_migrate_confirm_title">Migrasikan ke novel ini?</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="other">%1$d bab akan ditandai sudah dibaca di sini.</item>
@@ -428,7 +399,6 @@
     <string name="novel_redownload_epub">Unduh ulang EPUB</string>
     <string name="novel_loading_page">Memuat halaman %1$d…</string>
     <string name="novel_loading_page_of">Memuat halaman %1$d dari %2$d…</string>
-    <string name="novel_loading_chapters">Memuat bab…</string>
     <string name="novel_chapters_title">Bab</string>
     <string name="novel_chapter_filtered_count">%1$d dari %2$d</string>
     <plurals name="novel_chapter_total">
@@ -441,27 +411,24 @@
     <string name="novel_sort_number_desc">Nomor (turun)</string>
     <string name="novel_sort_date_oldest">Tanggal (terlama)</string>
     <string name="novel_sort_date_newest">Tanggal (terbaru)</string>
-    <string name="novel_search_chapters_placeholder">Cari bab…</string>
-    <string name="novel_locked_login_banner">Beberapa bab terkunci. Masuk ke %1$s untuk membaca bab yang sudah dibuka oleh akun Anda.</string>
+    <string name="novel_locked_login_banner">Masuk ke %1$s untuk membaca bab yang telah Anda buka.</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">Muat dari NovelUpdates</string>
     <string name="nu_multiple_matches">Ada beberapa kecocokan NovelUpdates.</string>
-    <string name="nu_choose_match">Pilih yang benar</string>
+    <string name="nu_choose_match">Pilih seri</string>
     <string name="nu_no_match">Tidak ada kecocokan NovelUpdates.</string>
     <string name="nu_link_manually">Tautkan manual</string>
-    <string name="nu_unavailable">NovelUpdates tidak tersedia.</string>
+    <string name="nu_unavailable">Tidak dapat memuat NovelUpdates</string>
     <string name="nu_link_title">Tautkan NovelUpdates</string>
     <string name="nu_search_label">Cari di NovelUpdates</string>
     <string name="nu_search_empty">Tidak ada hasil — coba judul yang lebih pendek atau berbeda.</string>
-    <string name="nu_status">Status</string>
     <string name="nu_also_known_as">Juga dikenal sebagai</string>
     <string name="nu_recommended">Rekomendasi</string>
-    <string name="nu_wrong_series">Bukan seri yang tepat?</string>
+    <string name="nu_wrong_series">Ganti seri</string>
     <string name="nu_saved_title">Tersimpan di NovelUpdates</string>
-    <string name="nu_nothing_saved">Belum ada yang disimpan</string>
-    <string name="nu_nothing_saved_description">Ketuk ikon simpan pada seri NovelUpdates untuk menyimpannya di sini. Seri tersimpan adalah daftar NovelUpdates — tambahkan ke sebuah sumber untuk membacanya.</string>
+    <string name="nu_nothing_saved_description">Seri yang Anda simpan di NovelUpdates muncul di sini.</string>
     <string name="nu_remove_saved_title">Hapus dari tersimpan?</string>
     <string name="nu_rankings">Peringkat</string>
     <string name="nu_ranking_popular_month">Populer (Bulan)</string>
@@ -471,8 +438,8 @@
     <string name="nu_ranking_activity_all">Aktivitas (Semua)</string>
     <string name="nu_latest">Terbaru</string>
     <string name="nu_genres">Genre</string>
-    <string name="nu_match_all">Cocokkan SEMUA</string>
-    <string name="nu_match_any">Cocokkan SALAH SATU</string>
+    <string name="nu_match_all">Semua yang dipilih</string>
+    <string name="nu_match_any">Salah satu yang dipilih</string>
     <string name="nu_language">Bahasa</string>
     <string name="nu_order_by">Urutkan menurut</string>
     <string name="nu_sort_readers">Pembaca</string>
@@ -485,51 +452,35 @@
     <string name="nu_sort_title">Judul (A–Z)</string>
     <string name="nu_ascending">Naik</string>
     <string name="nu_descending">Turun</string>
-    <string name="nu_exclude_genres">Kecualikan genre</string>
     <string name="nu_novel_type">Jenis novel</string>
     <string name="nu_type_light_novel">Light Novel</string>
     <string name="nu_type_published_novel">Novel Terbitan</string>
     <string name="nu_type_web_novel">Web Novel</string>
     <string name="nu_story_status">Status cerita</string>
     <string name="nu_tags">Tag</string>
-    <string name="nu_exclude_tags">Kecualikan tag</string>
-    <string name="nu_exclude_tags_count">Kecualikan tag (%1$d)</string>
-    <string name="nu_include_tags">Sertakan tag</string>
-    <string name="nu_include_tags_count">Sertakan tag (%1$d)</string>
     <string name="nu_loading_tags">Memuat tag…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="other">Filter %1$d tag…</item>
-    </plurals>
     <string name="nu_save">Simpan</string>
     <string name="nu_remove_from_saved">Hapus dari tersimpan</string>
     <string name="nu_artists">Ilustrasi: %1$s</string>
-    <string name="nu_listing_hint">Daftar NovelUpdates — tambahkan ke sumber untuk membaca</string>
-    <string name="nu_description">Deskripsi</string>
     <string name="nu_find_sources">Cari di sumber saya</string>
     <string name="nu_read_with">Baca dengan</string>
-    <string name="nu_tap_to_install">Ketuk untuk memasang sumber ini</string>
-    <string name="nu_installed_open">Terpasang · buka untuk membaca</string>
     <string name="nu_details">Detail</string>
-    <string name="nu_year">Tahun</string>
     <string name="nu_release_frequency">Frekuensi rilis</string>
     <string name="nu_licensed">Berlisensi</string>
     <string name="nu_completely_translated">Selesai diterjemahkan</string>
     <string name="nu_original_publisher">Penerbit asli</string>
     <string name="nu_english_publisher">Penerbit bahasa Inggris</string>
-    <string name="nu_reading_lists">Daftar bacaan</string>
     <string name="nu_yes">Ya</string>
     <string name="nu_no">Tidak</string>
     <string name="nu_latest_releases">Rilis terbaru</string>
     <string name="nu_show_less">Tampilkan lebih sedikit</string>
     <string name="nu_show_all">Tampilkan semua %1$d</string>
-    <string name="nu_view_all">Lihat semua di NovelUpdates</string>
     <string name="nu_reviews">Ulasan</string>
     <string name="nu_reviews_count">Ulasan (%1$d)</string>
     <string name="nu_review_progress">Progres %1$s</string>
     <plurals name="nu_review_likes">
         <item quantity="other">%1$d suka</item>
     </plurals>
-    <string name="nu_more_reviews">Ulasan lainnya di NovelUpdates</string>
     <string name="nu_language_chinese">Mandarin</string>
     <string name="nu_language_filipino">Filipina</string>
     <string name="nu_language_indonesian">Indonesia</string>
@@ -600,7 +551,7 @@
     <string name="source_settings_saved">Tersimpan</string>
     <string name="source_login_title">Masuk ke %1$s</string>
     <string name="source_login_unsupported">Sumber ini tidak mendukung masuk akun.</string>
-    <string name="webview_url_copied">URL disalin</string>
+    <string name="webview_url_copied">Tautan disalin</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">Bab berikutnya →</string>
@@ -644,42 +595,30 @@
     <string name="extensions_language">Bahasa</string>
     <string name="extensions_adult_content">Konten dewasa</string>
     <string name="extensions_add_repository">Tambah repositori</string>
-    <string name="extensions_no_repositories">Tidak ada repositori\nKetuk + untuk menambahkan</string>
+    <string name="extensions_no_repositories">Tidak ada repositori</string>
     <string name="extensions_options">Opsi</string>
     <string name="extensions_rate_limit_title">Batas permintaan GitHub tercapai</string>
-    <string name="extensions_rate_limit_anonymous">Anda telah mencapai batas permintaan anonim GitHub (60 per jam). Hubungkan akun GitHub untuk menaikkannya menjadi 5.000 per jam, atau coba lagi nanti.</string>
-    <string name="extensions_rate_limit_connected">Anda telah mencapai batas permintaan GitHub. Tunggu sebentar lalu coba lagi.</string>
+    <string name="extensions_rate_limit_anonymous">Hubungkan akun Anda untuk melanjutkan, atau coba lagi satu jam lagi.</string>
+    <string name="extensions_rate_limit_connected">Coba lagi satu jam lagi.</string>
     <string name="extensions_connect_github">Hubungkan GitHub</string>
-    <string name="extensions_remove_title">Hapus ekstensi?</string>
-    <string name="extensions_remove_description">Hapus %1$s?</string>
+    <string name="extensions_remove_title">Copot %1$s?</string>
     <string name="extensions_all">Semua</string>
     <string name="extensions_hide_adult">Sembunyikan 18+</string>
     <string name="extensions_only_adult">Hanya 18+</string>
-    <string name="extensions_update_available">Pembaruan tersedia: v%1$s</string>
+    <string name="extensions_update_available">%1$s ke %2$s</string>
     <string name="extensions_update">Perbarui</string>
-    <string name="extensions_empty_all">Tidak ada ekstensi ditemukan\nTambahkan repositori untuk menemukan ekstensi</string>
-    <string name="extensions_empty_installed">Tidak ada ekstensi terpasang\nTambahkan repositori untuk menemukan ekstensi</string>
-    <string name="extensions_empty_available">Tidak ada ekstensi tersedia\nTambahkan repositori untuk menemukan ekstensi</string>
+    <string name="extensions_empty_all">Tidak ada ekstensi ditemukan</string>
     <string name="extensions_empty_updates">Semua sudah terbaru</string>
     <string name="extensions_edit_repository">Edit Repositori</string>
-    <string name="extensions_add_repository_title">Tambah Repositori</string>
     <string name="extensions_repository_name">Nama</string>
     <string name="extensions_repository_index_url">URL indeks</string>
     <string name="extensions_repository_url_error">Harus berupa URL http(s) yang berakhiran .json</string>
-    <string name="extensions_sign_in_required_one">Perlu masuk untuk %1$s</string>
-    <string name="extensions_sign_in_required_many">Perlu masuk untuk %1$s</string>
-    <string name="extensions_private_repositories">Ini tampaknya repositori GitHub privat. Hubungkan akun GitHub untuk memuatnya.</string>
-    <string name="extensions_no_access_one">Tidak ada akses ke %1$s</string>
-    <string name="extensions_no_access_many">Tidak ada akses ke %1$s</string>
-    <string name="extensions_org_access">Masuk sebagai @%1$s, tetapi aplikasi OAuth ini belum diberi akses ke organisasi pemiliknya. Setujui di github.com/settings/applications, lalu tarik untuk menyegarkan.</string>
-    <string name="extensions_manage_github">Kelola koneksi GitHub</string>
-    <string name="extensions_more_languages">%1$s + %2$d lainnya</string>
+    <string name="extensions_private_repositories">Hubungkan akun GitHub Anda untuk memuatnya.</string>
+    <string name="extensions_org_access">Akun GitHub Anda belum dapat membuka repositori ini. Setujui Grimoire di GitHub, lalu segarkan.</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Sumber tidak tersedia</string>
     <string name="error_chapter_not_found">Bab tidak ditemukan di database</string>
-    <string name="error_unknown">Error tidak diketahui</string>
-    <string name="error_failed">Gagal</string>
     <string name="error_no_readable_pages">Sumber ini tidak menyediakan halaman bab yang bisa dibaca</string>
     <string name="error_download_failed">Unduhan gagal</string>
     <string name="error_export_failed">Ekspor gagal</string>
@@ -688,7 +627,6 @@
     <string name="source_validate_nothing">Tidak ada yang perlu divalidasi di sumber ini.</string>
     <string name="source_validate_failed">Validasi gagal.</string>
     <plurals name="novel_export_success"><item quantity="other">%1$d bab diekspor</item></plurals>
-    <string name="extension_api_required">Ekstensi memerlukan API %1$s (API aplikasi: %2$s)</string>
     <string name="reader_position_save_error">Posisi baca tidak tersimpan</string>
     <string name="reader_use_position">Gunakan posisi ini</string>
     <string name="reader_position_legacy">Menggunakan posisi baca yang tersimpan sebelumnya.</string>
@@ -711,48 +649,26 @@
     <string name="browse_settings_private_extensions">Pasang ekstensi di dalam Grimoire (disarankan)</string>
     <string name="browse_settings_private_extensions_summary">Pasang dan perbarui ekstensi tanpa dialog pemasang Android. Ekstensi yang sudah terpasang sebagai aplikasi tetap terdeteksi.</string>
     <string name="data_extensions">Ekstensi</string>
-    <string name="extension_install_state_queued">Dalam antrean…</string>
-    <string name="extension_install_state_verifying">Memverifikasi…</string>
-    <string name="extension_install_state_installing">Memasang…</string>
-    <string name="extension_load_failure_conflict">Salinan privat memiliki penanda tangan berbeda dari aplikasi terpasang</string>
-    <string name="extension_load_failure_invalid_file">Berkas ekstensi privat tidak dapat dimuat dengan aman</string>
-    <string name="extension_load_failure_untrusted">Verifikasi tanda tangan ekstensi privat gagal</string>
-    <string name="extensions_install_with_system_fallback">Pasang dengan pemasang Android saja</string>
-    <string name="extensions_old_version_still_installed_hint">Versi lama masih terpasang sebagai aplikasi Android · Hapus</string>
-    <string name="extensions_shadowed_app_hint">Juga terpasang sebagai aplikasi · Hapus</string>
-    <string name="novel_source_install_inline">Pasang %1$s</string>
+    <string name="extensions_install_with_system_fallback">Pasang sebagai aplikasi Android</string>
     <string name="extension_install_error_already_installed">Versi ini sudah terpasang</string>
-    <string name="extension_install_error_api_incompatible">Memerlukan versi Grimoire yang lebih baru</string>
     <string name="extension_install_error_commit_failed">Tidak dapat menyimpan berkas ekstensi</string>
-    <string name="extension_install_error_corrupt">Paket ekstensi rusak atau tidak dapat dibaca</string>
-    <string name="extension_install_error_downgrade">Tidak dapat menurunkan versi tanpa menghapus ekstensi terlebih dahulu</string>
-    <string name="extension_install_error_index_mismatch">Paket ekstensi tidak cocok dengan indeks repositori</string>
-    <string name="extension_install_error_missing_sha256">Entri repositori tidak memiliki checksum SHA-256</string>
-    <string name="extension_install_error_native_libs">Ekstensi dengan pustaka native tidak dapat dipasang secara privat</string>
-    <string name="extension_install_error_not_extension">Paket yang diunduh bukan ekstensi Grimoire yang valid</string>
-    <string name="extension_install_error_signer_mismatch">Tanda tangan ekstensi tidak cocok dengan penanda tangan yang diharapkan</string>
-    <string name="extension_install_error_tofu_declined">Pemasangan dibatalkan — penanda tangan tidak dipercaya</string>
-    <string name="extension_install_error_too_large">Berkas ekstensi melebihi ukuran maksimum yang diizinkan</string>
-    <string name="extension_install_error_unsigned">Paket ekstensi tidak ditandatangani</string>
-    <string name="extensions_remove_android_app">Hapus aplikasi</string>
-    <string name="extensions_remove_both_description">Hapus %1$s? Ini menghapus salinan Grimoire dan aplikasi Android.</string>
-    <string name="extensions_remove_conflict_description">%1$s memiliki aplikasi Android dan salinan Grimoire yang ditandatangani dengan kunci berbeda. Pilih salinan yang akan dihapus.</string>
-    <string name="extensions_remove_old_copies">Hapus salinan lama</string>
-    <string name="extensions_remove_private_copy">Hapus salinan privat</string>
-    <string name="extensions_tofu_fingerprint">Penanda tangan: %1$s</string>
-    <string name="extensions_tofu_message">Pasang %1$s dari %2$s? Pembaruan berikutnya yang ditandatangani dengan kunci yang sama akan dipasang otomatis.</string>
+    <string name="extension_install_error_downgrade">Versi yang lebih baru sudah terpasang. Copot dulu versi itu.</string>
+    <string name="extension_install_error_too_large">Ekstensi ini terlalu besar untuk dipasang.</string>
+    <string name="extensions_remove_android_app">Aplikasi Android</string>
+    <string name="extensions_remove_both_description">Ini menghapus salinan di Grimoire dan aplikasi Android.</string>
+    <string name="extensions_remove_conflict_description">Anda punya dua salinan ekstensi ini. Pilih yang akan dicopot.</string>
+    <string name="extensions_remove_old_copies">Copot aplikasi Android</string>
+    <string name="extensions_remove_private_copy">Salinan di Grimoire (disarankan)</string>
+    <string name="extensions_tofu_fingerprint">Sidik jari: %1$s</string>
+    <string name="extensions_tofu_message">%1$s berasal dari %2$s, yang tidak dikelola Grimoire. Pasang hanya jika Anda memercayai repositori itu.</string>
     <string name="extensions_tofu_package">Paket: %1$s</string>
-    <string name="extensions_tofu_title">Percayai ekstensi kustom?</string>
+    <string name="extensions_tofu_title">Percayai ekstensi ini?</string>
     <string name="extensions_tofu_trust_install">Percaya &amp; pasang</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="other">%1$d ekstensi masih terpasang sebagai aplikasi Android. Hapus salinan lama?</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">Ekstensi ini akan segera dihapus dari Grimoire.</string>
     <string name="browse_uninstall_private_description_multiple">Ekstensi ini akan segera dihapus dari Grimoire.</string>
-    <string name="browse_uninstall_mixed_description">Salinan Grimoire akan segera dihapus. Android akan meminta konfirmasi untuk menghapus salinan yang terpasang sebagai aplikasi.</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s memiliki aplikasi Android dan salinan Grimoire yang tidak dapat digunakan. Pilih salinan yang akan dihapus.</string>
+    <string name="browse_uninstall_mixed_description">Salinan di Grimoire langsung dihapus. Android meminta konfirmasi untuk setiap aplikasi.</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">Buku ini ada di Book Locker Anda. Unduh untuk membacanya di perangkat ini.</string>
+    <string name="book_locker_cloud_only">Buku ini ada di Book Locker Anda.</string>
     <string name="book_locker_download">Unduh</string>
     <string name="book_locker_downloading">Mengunduh dari Book Locker…</string>
     <string name="book_locker_uploading">Mengunggah ke Book Locker…</string>
@@ -761,11 +677,10 @@
     <string name="book_locker_not_uploaded">Tidak ada di Book Locker Anda</string>
     <string name="book_locker_kept_local">Hanya di perangkat ini</string>
     <string name="book_locker_upload">Unggah ke Book Locker</string>
-    <string name="book_locker_remove">Hapus dari cloud</string>
+    <string name="book_locker_remove">Hapus dari Book Locker</string>
     <string name="book_locker_remove_title">Hapus dari Book Locker?</string>
     <string name="book_locker_remove_text">Salinan di Book Locker Anda akan dihapus. Perangkat ini dan perangkat Anda yang lain tetap menyimpan salinannya, dan buku tetap ada di pustaka Anda.</string>
     <string name="book_locker_retry">Coba lagi</string>
-    <string name="book_locker_sign_in">Masuk untuk mengunduh buku ini dari Book Locker Anda.</string>
     <string name="book_locker_error_too_large">Terlalu besar untuk Book Locker (100 MB per file)</string>
     <string name="book_locker_error_full">Book Locker Anda penuh</string>
     <string name="book_locker_error_full_usage">Book Locker Anda penuh (%1$s dari %2$s digunakan)</string>
@@ -774,4 +689,42 @@
     <string name="book_locker_error_not_found">Buku ini sudah tidak ada di Book Locker Anda</string>
     <string name="book_locker_error_damaged">File tidak cocok dengan buku ini</string>
     <string name="book_locker_error_failed">Tidak dapat menghubungi Book Locker</string>
+    <string name="load_error_offline">Anda sedang offline. Periksa koneksi lalu coba lagi.</string>
+    <string name="load_error_timeout">Ini terlalu lama. Coba lagi.</string>
+    <string name="load_error_connection">Tidak dapat terhubung. Coba lagi.</string>
+    <string name="load_error_generic">Tidak dapat memuat. Coba lagi.</string>
+    <string name="extension_problem_damaged">Ekstensi ini rusak. Coba lagi.</string>
+    <string name="extension_problem_listing">Daftar repositori ini bermasalah. Hubungi pengelolanya.</string>
+    <string name="extension_problem_android_only">Ekstensi ini hanya dapat dipasang sebagai aplikasi Android.</string>
+    <string name="extension_problem_update_app">Perbarui Grimoire untuk memakai ekstensi ini.</string>
+    <string name="extension_problem_tampered">Ekstensi ini mungkin telah diubah. Copot lalu pasang lagi.</string>
+    <string name="extension_problem_not_loaded">Ekstensi ini tidak dapat dijalankan. Copot lalu pasang lagi.</string>
+    <string name="global_search_searching">Mencari di sumber Anda…</string>
+    <string name="browse_find_extensions">Jelajahi ekstensi</string>
+    <string name="browse_extensions_need_attention">Ekstensi Anda perlu diperiksa</string>
+    <string name="browse_no_sources_match">Tidak ada sumber yang cocok</string>
+    <string name="action_clear_filters">Hapus filter</string>
+    <string name="browse_search_novels">Cari di semua sumber</string>
+    <string name="extensions_repo_load_failed">Tidak dapat memuat %1$s</string>
+    <string name="extensions_none_match">Tidak ada ekstensi yang cocok</string>
+    <string name="extensions_old_app_copies">Beberapa ekstensi juga terpasang sebagai aplikasi Android. Anda hanya perlu salinan di Grimoire.</string>
+    <string name="extensions_repo_remove_title">Hapus %1$s?</string>
+    <string name="extensions_repo_remove_description">Ekstensi yang dipasang dari sini tetap terpasang, tetapi tidak lagi mendapat pembaruan.</string>
+    <string name="extensions_sign_in_required">Perlu masuk untuk %1$s</string>
+    <string name="extensions_no_access">Tidak ada akses ke %1$s</string>
+    <string name="extensions_open_github">Buka GitHub</string>
+    <string name="extensions_tofu_details">Detail</string>
+    <string name="nu_open_in_source">Buka di %1$s</string>
+    <string name="action_show">Tampilkan</string>
+    <string name="action_more">Lainnya</string>
+    <string name="novel_rating_remove">Hapus penilaian</string>
+    <string name="novel_jump_action">Lompat</string>
+    <string name="novel_jump_not_found">Tidak ada bab %1$s</string>
+    <string name="novel_edit_details">Edit detail</string>
+    <string name="novel_download_delete_all_title">Hapus semua unduhan?</string>
+    <string name="novel_download_delete_all_message">Anda dapat mengunduh ulang bab selama masih tersedia di sumber.</string>
+    <string name="novel_source_missing_error">Sumber novel ini tidak terpasang.</string>
+    <string name="novel_migrate_failed_message">Tidak ada yang berubah. Coba lagi.</string>
+    <string name="novel_read_progress">%1$d dari %2$d dibaca</string>
+    <string name="novel_quick_open">Buka novel</string>
 </resources>

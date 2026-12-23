@@ -15,14 +15,14 @@
     <string name="color_theme_midnight">Північ</string>
     <string name="action_clear_selection">Скасувати вибір</string>
     <string name="action_select_all">Вибрати все</string>
-    <string name="filter_all">Усі</string>
+    <string name="filter_all">Будь-який</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">Вибрано: %1$d</item>
         <item quantity="few">Вибрано: %1$d</item>
         <item quantity="many">Вибрано: %1$d</item>
         <item quantity="other">Вибрано: %1$d</item>
     </plurals>
-    <string name="filter_included_excluded">Включено: %1$d · виключено: %2$d</string>
+    <string name="filter_included_excluded">Включено: %1$d, виключено: %2$d</string>
     <string name="action_decrease">Зменшити</string>
     <string name="action_increase">Збільшити</string>
     <plurals name="selection_count">
@@ -104,8 +104,11 @@
     <string name="novel_action_add_to_library">Додати до бібліотеки</string>
     <string name="novel_action_in_library">У бібліотеці</string>
     <string name="novel_action_rate">Оцінити</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Вебсайт</string>
     <string name="novel_metadata_edited">Змінено — торкніться, щоб редагувати</string>
-    <string name="novel_source_uninstalled">Джерело видалено</string>
-    <string name="novel_source_uninstalled_named">%1$s (видалено)</string>
+    <string name="novel_source_uninstalled">Джерело не встановлено</string>
+    <string name="novel_source_uninstalled_named">%1$s (не встановлено)</string>
+    <string name="novel_rating_out_of_five">%1$s із 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s із 5 на %2$s</string>
+    <string name="novel_action_rated">Оцінка %1$d/10</string>
 </resources>

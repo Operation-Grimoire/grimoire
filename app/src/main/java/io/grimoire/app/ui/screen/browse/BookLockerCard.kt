@@ -20,12 +20,10 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -39,15 +37,22 @@ import io.grimoire.app.data.sync.BookTransfer
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.CloudDownload
 import io.grimoire.ui.icon.CloudUpload
+import io.grimoire.ui.icon.WarningAmber
 
-/** Whether Novel Detail has something to say about this imported book's file. */
-internal fun bookLockerCardVisible(view: BookFileView): Boolean = when {
-    view.cloudOnly || view.transfer != null -> true
-    !view.syncing -> false
-    view.inCloud || view.keptLocal -> view.local
-    // Waiting for its upload: only where the account's locker takes files.
-    else -> view.local && view.lockerEnabled == true
-}
+/**
+ * Whether Novel Detail has something to say about this imported book's file: it has to be
+ * downloaded, or it is moving or failed to. A book that is simply here, uploaded or not,
+ * needs no card; its actions are in the overflow menu.
+ */
+internal fun bookLockerCardVisible(view: BookFileView): Boolean = view.cloudOnly || view.transfer != null
+
+/** Whether the overflow menu offers to upload a book kept on this device only. */
+internal fun canUploadToBookLocker(view: BookFileView): Boolean =
+    view.syncing && view.local && view.keptLocal && !view.inCloud && view.transfer == null
+
+/** Whether the overflow menu offers to delete the Book Locker's copy. */
+internal fun canRemoveFromBookLocker(view: BookFileView): Boolean =
+    view.syncing && view.local && view.inCloud && view.transfer == null
 
 /** What the Book Locker card says first about a book's file. */
 internal enum class BookLockerLine { DOWNLOADING, UPLOADING, CLOUD_ONLY, NOT_UPLOADED, SAVED, KEPT_LOCAL, WAITING }
@@ -113,18 +118,17 @@ internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
 
 /**
  * An imported book's file and the Book Locker: a book that came from sync without its
- * file can be downloaded; one here shows whether it is uploaded, why not, and can leave
- * the cloud while every copy on a device stays.
+ * file can be downloaded; one here shows its upload, and why it failed.
  */
 @Composable
 internal fun BookLockerCard(
     view: BookFileView,
     onDownload: () -> Unit,
-    onRemoveFromCloud: () -> Unit,
+    onRemove: () -> Unit,
     onUploadAgain: () -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var confirmRemove by remember { mutableStateOf(false) }
     val browser = LocalUriHandler.current
     val context = LocalContext.current
     val openManageAccount: () -> Unit = {
@@ -149,7 +153,12 @@ internal fun BookLockerCard(
                         BookLockerLine.WAITING -> R.string.book_locker_waiting
                     },
                 ),
-                download = state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.CLOUD_ONLY,
+                icon = when {
+                    state.problem != null -> AppIcons.WarningAmber
+                    state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.CLOUD_ONLY -> AppIcons.CloudDownload
+                    else -> AppIcons.CloudUpload
+                },
+                iconTint = if (state.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
             if (state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.UPLOADING) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -171,7 +180,7 @@ internal fun BookLockerCard(
                         BookLockerAction.DOWNLOAD, BookLockerAction.RETRY_DOWNLOAD ->
                             TextButton(onClick = onDownload) { Text(stringResource(R.string.book_locker_retry)) }
                         BookLockerAction.REMOVE ->
-                            TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.book_locker_remove)) }
+                            TextButton(onClick = onRemove) { Text(stringResource(R.string.book_locker_remove)) }
                         BookLockerAction.SIGN_IN, null -> Unit
                     }
                 }
@@ -192,38 +201,41 @@ internal fun BookLockerCard(
                     BookLockerAction.UPLOAD ->
                         TextButton(onClick = onUploadAgain) { Text(stringResource(R.string.book_locker_upload)) }
                     BookLockerAction.REMOVE ->
-                        TextButton(onClick = { confirmRemove = true }) { Text(stringResource(R.string.book_locker_remove)) }
+                        TextButton(onClick = onRemove) { Text(stringResource(R.string.book_locker_remove)) }
                     BookLockerAction.SIGN_IN ->
-                        Text(stringResource(R.string.book_locker_sign_in), style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.novel_log_in))
+                        }
                     null -> Unit
                 }
             }
         }
     }
-    if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.book_locker_remove_title)) },
-            text = { Text(stringResource(R.string.book_locker_remove_text)) },
-            confirmButton = {
-                TextButton(onClick = { confirmRemove = false; onRemoveFromCloud() }) {
-                    Text(stringResource(R.string.book_locker_remove))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
+}
+
+/** Asks before the Book Locker's copy is deleted. */
+@Composable
+internal fun RemoveFromBookLockerDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.book_locker_remove_title)) },
+        text = { Text(stringResource(R.string.book_locker_remove_text)) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.action_remove)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
-private fun Line(text: String, download: Boolean) {
+private fun Line(text: String, icon: ImageVector, iconTint: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            if (download) AppIcons.CloudDownload else AppIcons.CloudUpload,
+            icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = iconTint,
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(12.dp))

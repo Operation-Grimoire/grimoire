@@ -115,7 +115,11 @@ fun NovelActionRow(
             NovelActionButton(
                 modifier = Modifier.weight(inLibraryWeight),
                 icon = AppIcons.Star,
-                label = if (userRating != null) "$userRating/10" else stringResource(Res.string.novel_action_rate),
+                label = if (userRating != null) {
+                    stringResource(Res.string.novel_action_rated, userRating)
+                } else {
+                    stringResource(Res.string.novel_action_rate)
+                },
                 active = userRating != null,
                 onClick = onRate,
                 contentAlpha = inLibraryWeight.coerceIn(0f, 1f),

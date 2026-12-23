@@ -222,7 +222,7 @@
     <string name="library_auto_download_enabled">ऑटो-डाउनलोड चालू है</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">सभी</string>
+    <string name="filter_all">कोई भी</string>
     <string name="source_pinned">पिन किए गए</string>
 
     <!-- Browse -->
@@ -235,7 +235,7 @@
     <string name="browse_pin">पिन करें</string>
     <string name="browse_unpin">अनपिन करें</string>
     <string name="browse_uninstall">अनइंस्टॉल करें</string>
-    <string name="browse_no_extensions">कोई एक्सटेंशन इंस्टॉल नहीं है\nजोड़ने के लिए एक्सटेंशन आइकन पर टैप करें</string>
+    <string name="browse_no_extensions">कोई एक्सटेंशन इंस्टॉल नहीं है</string>
     <string name="browse_pinned">पिन किए गए</string>
     <string name="browse_filter_sources">स्रोत फ़िल्टर करें</string>
     <string name="browse_filter_sources_placeholder">स्रोत फ़िल्टर करें…</string>
@@ -251,8 +251,6 @@
     <string name="browse_novelupdates_rankings">रैंकिंग</string>
     <string name="browse_novelupdates_latest">नवीनतम</string>
     <string name="browse_novelupdates_saved">सेव किए गए</string>
-    <string name="browse_filter">फ़िल्टर</string>
-    <string name="browse_search">खोजें</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">लागू करें</string>
@@ -262,7 +260,6 @@
     <string name="action_done">हो गया</string>
     <string name="action_edit">संपादित करें</string>
     <string name="action_forward">आगे</string>
-    <string name="action_go">जाएँ</string>
     <string name="action_install">इंस्टॉल करें</string>
     <string name="action_later">बाद में</string>
     <string name="action_ok">ठीक है</string>
@@ -283,9 +280,9 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">सेटिंग्स</string>
     <string name="action_more_actions">और विकल्प</string>
-    <string name="action_open_in_webview">WebView में खोलें</string>
+    <string name="action_open_in_webview">वेबसाइट खोलें</string>
     <string name="action_open_in_browser">ब्राउज़र में खोलें</string>
-    <string name="action_copy_url">URL कॉपी करें</string>
+    <string name="action_copy_url">लिंक कॉपी करें</string>
     <string name="action_stop_loading">लोड करना रोकें</string>
     <string name="action_decrease">घटाएँ</string>
     <string name="action_increase">बढ़ाएँ</string>
@@ -295,7 +292,6 @@
     <string name="content_description_in_library">लाइब्रेरी में</string>
     <string name="content_description_locked">लॉक है</string>
     <string name="content_description_rating">रेटिंग</string>
-    <string name="content_description_language">भाषा</string>
     <string name="content_description_selected">चुना गया</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
@@ -313,7 +309,6 @@
     <string name="global_search_tab_all">सभी</string>
     <string name="global_search_tab_pinned">पिन किए गए</string>
     <string name="global_search_tab_results">नतीजों वाले</string>
-    <string name="global_search_scope_tip">सभी स्रोतों में खोजा जा रहा है। सुझाव: केवल अपने पसंदीदा स्रोतों में खोजने के लिए ब्राउज़ में किसी स्रोत को देर तक दबाएँ और पिन करें पर टैप करें।</string>
     <string name="global_search_see_all">सभी देखें</string>
     <string name="global_search_no_results">कोई नतीजा नहीं</string>
     <string name="source_browse_search_placeholder">%1$s में खोजें…</string>
@@ -321,16 +316,13 @@
     <string name="source_browse_latest">नवीनतम</string>
     <string name="source_browse_filters">फ़िल्टर</string>
     <string name="source_browse_source_settings">स्रोत सेटिंग्स</string>
-    <string name="source_browse_cloudflare_title">Cloudflare चुनौती</string>
-    <string name="source_browse_cloudflare_description">%1$s एक Cloudflare चुनौती से सुरक्षित है जिसे अपने-आप हल नहीं किया जा सका। इसे WebView में खोलें और वहाँ चुनौती हल करें — वापस आने पर यह अपने-आप फिर से कोशिश करेगा।</string>
+    <string name="source_browse_cloudflare_title">जाँच ज़रूरी है</string>
+    <string name="source_browse_cloudflare_description">%1$s पुष्टि करना चाहता है कि आप इंसान हैं।</string>
     <string name="source_browse_type_to_search">%1$s में खोजने के लिए टाइप करें</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">फ़िल्टर फिर से लोड करें</string>
-    <string name="source_filters_need_load">फ़िल्टर विकल्प स्रोत से लोड करने होंगे।</string>
-    <string name="source_filters_load">फ़िल्टर लोड करें</string>
     <string name="source_filters_loading">फ़िल्टर लोड हो रहे हैं…</string>
-    <string name="source_filters_load_failed">फ़िल्टर लोड नहीं हो सके: %1$s</string>
     <string name="source_filter_include">शामिल</string>
     <string name="source_filter_exclude">बाहर</string>
     <string name="source_filter_any">कोई भी</string>
@@ -338,17 +330,10 @@
         <item quantity="one">%1$d चुना गया</item>
         <item quantity="other">%1$d चुने गए</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="one">%1$d विकल्प फ़िल्टर करें…</item>
-        <item quantity="other">%1$d विकल्प फ़िल्टर करें…</item>
-    </plurals>
     <string name="source_filter_no_matches">कोई मेल नहीं</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">लाइब्रेरी में जोड़ें</string>
-    <string name="novel_action_remove_from_library">लाइब्रेरी से हटाएँ</string>
-    <string name="novel_action_change_category">श्रेणी बदलें</string>
-    <string name="novel_loading">लोड हो रहा है…</string>
     <string name="novel_expand">फैलाएँ</string>
     <string name="novel_collapse">समेटें</string>
     <string name="novel_edit_field_title">शीर्षक</string>
@@ -356,23 +341,16 @@
     <string name="novel_edit_field_status">स्थिति</string>
     <string name="novel_edit_field_genres">शैलियाँ</string>
     <string name="novel_edit_field_description">विवरण</string>
-    <string name="novel_edit_title">%1$s संपादित करें</string>
     <string name="novel_edit_reset_to_source">स्रोत का डेटा वापस लाएँ</string>
     <string name="novel_edit_no_genres">कोई शैली नहीं</string>
     <string name="novel_edit_drag_to_reorder">क्रम बदलने के लिए खींचें</string>
     <string name="novel_edit_remove_genre">%1$s हटाएँ</string>
     <string name="novel_edit_add_genre">शैली जोड़ें</string>
-    <string name="novel_rating_info_title">इस रेटिंग के बारे में</string>
-    <string name="novel_rating_info_description">यह रेटिंग %1$s द्वारा दी गई है और वहाँ के पाठकों को दर्शाती है — Grimoire में आपकी गतिविधि को नहीं।</string>
-    <string name="novel_rating_source_fallback">स्रोत</string>
-    <string name="novel_rating_got_it">समझ गया</string>
     <string name="novel_your_rating">आपकी रेटिंग</string>
-    <string name="novel_rating_hint">आपका अपना स्कोर, स्रोत की रेटिंग से अलग।</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">स्रोत इंस्टॉल नहीं है</string>
-    <string name="novel_source_missing_message">%1$s इस डिवाइस पर इंस्टॉल नहीं है। आपकी सेव की गई जानकारी और डाउनलोड किए गए अध्याय अब भी उपलब्ध हैं, लेकिन जब तक आप इसका एक्सटेंशन फिर से इंस्टॉल नहीं करते, आप नए अध्याय नहीं ला सकते या स्रोत नहीं खोल सकते।</string>
-    <string name="novel_source_missing_generic">इस उपन्यास का स्रोत</string>
-    <string name="novel_source_missing_named">“%1$s”</string>
+    <string name="novel_source_missing_message">नए अध्याय पाने के लिए %1$s इंस्टॉल करें। आपके डाउनलोड अब भी काम करते हैं।</string>
+    <string name="novel_source_missing_generic">नए अध्याय पाने के लिए इस उपन्यास का स्रोत इंस्टॉल करें। आपके डाउनलोड अब भी काम करते हैं।</string>
     <string name="novel_cover_url_title">कवर इमेज URL</string>
     <string name="novel_cover_replace_image">इमेज से बदलें</string>
     <string name="novel_cover_replace_url">URL से बदलें</string>
@@ -391,23 +369,15 @@
         <item quantity="one">%1$d नया अध्याय</item>
         <item quantity="other">%1$d नए अध्याय</item>
     </plurals>
-    <string name="novel_refresh_unlocked">अनलॉक हुआ</string>
     <string name="novel_chapter_number">अध्याय %1$s</string>
     <string name="novel_untitled_chapter">बिना शीर्षक वाला अध्याय</string>
     <string name="novel_new_chapters_title">नए अध्याय</string>
-    <string name="novel_new_chapters_description">चुनें कि सिंक को इस उपन्यास के नए अध्याय मिलने पर क्या हो।</string>
     <string name="novel_notify_new">नए अध्यायों की सूचना दें</string>
-    <string name="novel_notify_new_description">जब सिंक को ऐसे अध्याय मिलें जिन्हें आप अभी पढ़ सकते हैं।</string>
     <string name="novel_notify_locked">नए लॉक अध्यायों की सूचना दें</string>
-    <string name="novel_notify_locked_description">जब सिंक को पेड टियर के पीछे बंद अध्याय मिलें।</string>
     <string name="novel_auto_download_new">नए अध्याय अपने-आप डाउनलोड करें</string>
-    <string name="novel_auto_download_new_description">सिंक को पढ़ने लायक अध्याय मिलते ही उन्हें डाउनलोड कतार में जोड़ें।</string>
     <string name="novel_next_chapter">अगला अध्याय</string>
-    <string name="novel_locked_title">अध्याय लॉक है</string>
-    <string name="novel_locked_signed_in">“%1$s” एक प्रीमियम अध्याय है जिसे आपके %2$s खाते ने अनलॉक नहीं किया है। इसे %2$s पर अनलॉक करें, फिर यहाँ पढ़ने के लिए रीफ़्रेश करें।</string>
-    <string name="novel_locked_signed_out">“%1$s” लॉक है। इसे पढ़ने के लिए ऐसा %2$s खाता चाहिए जिसने ये अध्याय खरीदे हों। आपके खाते के अनलॉक किए गए अध्याय पढ़ने के लिए लॉग इन करें।</string>
-    <string name="novel_log_in">लॉग इन करें</string>
-    <string name="novel_open_source">%1$s खोलें</string>
+    <string name="novel_locked_title">यह अध्याय %1$s पर लॉक है</string>
+    <string name="novel_log_in">साइन इन करें</string>
     <string name="novel_migrate_confirm_title">इस उपन्यास पर माइग्रेट करें?</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="one">यहाँ %1$d अध्याय पढ़ा हुआ मार्क किया जाएगा।</item>
@@ -440,7 +410,6 @@
     <string name="novel_redownload_epub">EPUB फिर से डाउनलोड करें</string>
     <string name="novel_loading_page">पेज %1$d लोड हो रहा है…</string>
     <string name="novel_loading_page_of">पेज %1$d / %2$d लोड हो रहा है…</string>
-    <string name="novel_loading_chapters">अध्याय लोड हो रहे हैं…</string>
     <string name="novel_chapters_title">अध्याय</string>
     <string name="novel_chapter_filtered_count">%2$d में से %1$d</string>
     <plurals name="novel_chapter_total">
@@ -454,27 +423,24 @@
     <string name="novel_sort_number_desc">संख्या (घटते क्रम में)</string>
     <string name="novel_sort_date_oldest">तारीख़ (सबसे पुराने)</string>
     <string name="novel_sort_date_newest">तारीख़ (सबसे नए)</string>
-    <string name="novel_search_chapters_placeholder">अध्याय खोजें…</string>
-    <string name="novel_locked_login_banner">कुछ अध्याय लॉक हैं। आपके खाते के अनलॉक किए गए अध्याय पढ़ने के लिए %1$s में लॉग इन करें।</string>
+    <string name="novel_locked_login_banner">अपने अनलॉक किए अध्याय पढ़ने के लिए %1$s में साइन इन करें।</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">NovelUpdates से लोड करें</string>
     <string name="nu_multiple_matches">NovelUpdates पर कई मेल मिले।</string>
-    <string name="nu_choose_match">सही वाला चुनें</string>
+    <string name="nu_choose_match">सीरीज़ चुनें</string>
     <string name="nu_no_match">NovelUpdates पर कोई मेल नहीं मिला।</string>
     <string name="nu_link_manually">ख़ुद लिंक करें</string>
-    <string name="nu_unavailable">NovelUpdates उपलब्ध नहीं है।</string>
+    <string name="nu_unavailable">NovelUpdates लोड नहीं हो सका</string>
     <string name="nu_link_title">NovelUpdates लिंक करें</string>
     <string name="nu_search_label">NovelUpdates में खोजें</string>
     <string name="nu_search_empty">कोई नतीजा नहीं — छोटा या अलग शीर्षक आज़माएँ।</string>
-    <string name="nu_status">स्थिति</string>
     <string name="nu_also_known_as">अन्य नाम</string>
     <string name="nu_recommended">सुझाए गए</string>
-    <string name="nu_wrong_series">सही सीरीज़ नहीं है?</string>
+    <string name="nu_wrong_series">सीरीज़ बदलें</string>
     <string name="nu_saved_title">NovelUpdates पर सेव किए गए</string>
-    <string name="nu_nothing_saved">अभी तक कुछ सेव नहीं किया गया</string>
-    <string name="nu_nothing_saved_description">किसी NovelUpdates सीरीज़ को यहाँ रखने के लिए उसके सेव आइकन पर टैप करें। सेव की गई सीरीज़ NovelUpdates लिस्टिंग हैं — पढ़ने के लिए उसे किसी स्रोत से जोड़ें।</string>
+    <string name="nu_nothing_saved_description">NovelUpdates पर सहेजी गई सीरीज़ यहाँ दिखती हैं।</string>
     <string name="nu_remove_saved_title">सेव किए गए से हटाएँ?</string>
     <string name="nu_rankings">रैंकिंग</string>
     <string name="nu_ranking_popular_month">लोकप्रिय (महीना)</string>
@@ -484,8 +450,8 @@
     <string name="nu_ranking_activity_all">गतिविधि (हमेशा)</string>
     <string name="nu_latest">नवीनतम</string>
     <string name="nu_genres">शैलियाँ</string>
-    <string name="nu_match_all">सभी से मेल</string>
-    <string name="nu_match_any">किसी से भी मेल</string>
+    <string name="nu_match_all">सभी चुने हुए</string>
+    <string name="nu_match_any">कोई भी चुना हुआ</string>
     <string name="nu_language">भाषा</string>
     <string name="nu_order_by">क्रम</string>
     <string name="nu_sort_readers">पाठक</string>
@@ -498,45 +464,29 @@
     <string name="nu_sort_title">शीर्षक (A–Z)</string>
     <string name="nu_ascending">बढ़ते क्रम में</string>
     <string name="nu_descending">घटते क्रम में</string>
-    <string name="nu_exclude_genres">शैलियाँ बाहर करें</string>
     <string name="nu_novel_type">उपन्यास का प्रकार</string>
     <string name="nu_type_light_novel">लाइट नॉवेल</string>
     <string name="nu_type_published_novel">प्रकाशित उपन्यास</string>
     <string name="nu_type_web_novel">वेब नॉवेल</string>
     <string name="nu_story_status">कहानी की स्थिति</string>
     <string name="nu_tags">टैग</string>
-    <string name="nu_exclude_tags">टैग बाहर करें</string>
-    <string name="nu_exclude_tags_count">टैग बाहर करें (%1$d)</string>
-    <string name="nu_include_tags">टैग शामिल करें</string>
-    <string name="nu_include_tags_count">टैग शामिल करें (%1$d)</string>
     <string name="nu_loading_tags">टैग लोड हो रहे हैं…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="one">%1$d टैग फ़िल्टर करें…</item>
-        <item quantity="other">%1$d टैग फ़िल्टर करें…</item>
-    </plurals>
     <string name="nu_save">सेव करें</string>
     <string name="nu_remove_from_saved">सेव किए गए से हटाएँ</string>
     <string name="nu_artists">चित्र: %1$s</string>
-    <string name="nu_listing_hint">NovelUpdates लिस्टिंग — पढ़ने के लिए किसी स्रोत से जोड़ें</string>
-    <string name="nu_description">विवरण</string>
     <string name="nu_find_sources">मेरे स्रोतों में खोजें</string>
     <string name="nu_read_with">इससे पढ़ें</string>
-    <string name="nu_tap_to_install">यह स्रोत इंस्टॉल करने के लिए टैप करें</string>
-    <string name="nu_installed_open">इंस्टॉल है · पढ़ने के लिए खोलें</string>
     <string name="nu_details">विवरण</string>
-    <string name="nu_year">वर्ष</string>
     <string name="nu_release_frequency">रिलीज़ आवृत्ति</string>
     <string name="nu_licensed">लाइसेंस प्राप्त</string>
     <string name="nu_completely_translated">पूरी तरह अनुवादित</string>
     <string name="nu_original_publisher">मूल प्रकाशक</string>
     <string name="nu_english_publisher">अंग्रेज़ी प्रकाशक</string>
-    <string name="nu_reading_lists">रीडिंग लिस्ट</string>
     <string name="nu_yes">हाँ</string>
     <string name="nu_no">नहीं</string>
     <string name="nu_latest_releases">नवीनतम रिलीज़</string>
     <string name="nu_show_less">कम दिखाएँ</string>
     <string name="nu_show_all">सभी %1$d दिखाएँ</string>
-    <string name="nu_view_all">NovelUpdates पर सभी देखें</string>
     <string name="nu_reviews">समीक्षाएँ</string>
     <string name="nu_reviews_count">समीक्षाएँ (%1$d)</string>
     <string name="nu_review_progress">प्रगति %1$s</string>
@@ -544,7 +494,6 @@
         <item quantity="one">%1$d लाइक</item>
         <item quantity="other">%1$d लाइक</item>
     </plurals>
-    <string name="nu_more_reviews">NovelUpdates पर और समीक्षाएँ</string>
     <string name="nu_language_chinese">चीनी</string>
     <string name="nu_language_filipino">फ़िलिपीनो</string>
     <string name="nu_language_indonesian">इंडोनेशियाई</string>
@@ -609,14 +558,14 @@
     <string name="source_settings_signed_in">साइन इन है</string>
     <string name="source_settings_not_signed_in">साइन इन नहीं है</string>
     <string name="source_settings_checking">जाँच हो रही है…</string>
-    <string name="source_settings_log_in_again">फिर से लॉग इन करें</string>
-    <string name="source_settings_log_out">लॉग आउट करें</string>
+    <string name="source_settings_log_in_again">फिर से साइन इन करें</string>
+    <string name="source_settings_log_out">साइन आउट करें</string>
     <string name="source_settings_configuration">कॉन्फ़िगरेशन</string>
     <string name="source_settings_test_configuration">कॉन्फ़िगरेशन जाँचें</string>
     <string name="source_settings_saved">सेव हो गया</string>
-    <string name="source_login_title">%1$s में लॉग इन करें</string>
+    <string name="source_login_title">%1$s में साइन इन करें</string>
     <string name="source_login_unsupported">यह स्रोत साइन इन की सुविधा नहीं देता।</string>
-    <string name="webview_url_copied">URL कॉपी हो गया</string>
+    <string name="webview_url_copied">लिंक कॉपी हो गया</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">अगला अध्याय →</string>
@@ -660,42 +609,30 @@
     <string name="extensions_language">भाषा</string>
     <string name="extensions_adult_content">वयस्क सामग्री</string>
     <string name="extensions_add_repository">रिपॉज़िटरी जोड़ें</string>
-    <string name="extensions_no_repositories">कोई रिपॉज़िटरी नहीं\nजोड़ने के लिए + पर टैप करें</string>
+    <string name="extensions_no_repositories">कोई रिपॉज़िटरी नहीं</string>
     <string name="extensions_options">विकल्प</string>
     <string name="extensions_rate_limit_title">GitHub रेट लिमिट पूरी हो गई</string>
-    <string name="extensions_rate_limit_anonymous">आप GitHub की गुमनाम अनुरोध सीमा (60 प्रति घंटा) तक पहुँच गए हैं। इसे 5,000 प्रति घंटा तक बढ़ाने के लिए GitHub खाता कनेक्ट करें, या बाद में फिर से कोशिश करें।</string>
-    <string name="extensions_rate_limit_connected">आप GitHub की अनुरोध सीमा तक पहुँच गए हैं। कृपया थोड़ी देर रुककर फिर से कोशिश करें।</string>
+    <string name="extensions_rate_limit_anonymous">जारी रखने के लिए अपना खाता कनेक्ट करें या एक घंटे बाद फिर से कोशिश करें।</string>
+    <string name="extensions_rate_limit_connected">एक घंटे बाद फिर से कोशिश करें।</string>
     <string name="extensions_connect_github">GitHub कनेक्ट करें</string>
-    <string name="extensions_remove_title">एक्सटेंशन हटाएँ?</string>
-    <string name="extensions_remove_description">%1$s हटाएँ?</string>
+    <string name="extensions_remove_title">%1$s अनइंस्टॉल करें?</string>
     <string name="extensions_all">सभी</string>
     <string name="extensions_hide_adult">18+ छिपाएँ</string>
     <string name="extensions_only_adult">केवल 18+</string>
-    <string name="extensions_update_available">अपडेट उपलब्ध: v%1$s</string>
+    <string name="extensions_update_available">%1$s से %2$s</string>
     <string name="extensions_update">अपडेट करें</string>
-    <string name="extensions_empty_all">कोई एक्सटेंशन नहीं मिला\nएक्सटेंशन खोजने के लिए रिपॉज़िटरी जोड़ें</string>
-    <string name="extensions_empty_installed">कोई इंस्टॉल किया गया एक्सटेंशन नहीं\nएक्सटेंशन खोजने के लिए रिपॉज़िटरी जोड़ें</string>
-    <string name="extensions_empty_available">कोई उपलब्ध एक्सटेंशन नहीं\nएक्सटेंशन खोजने के लिए रिपॉज़िटरी जोड़ें</string>
+    <string name="extensions_empty_all">कोई एक्सटेंशन नहीं मिला</string>
     <string name="extensions_empty_updates">सब कुछ अप टू डेट है</string>
     <string name="extensions_edit_repository">रिपॉज़िटरी संपादित करें</string>
-    <string name="extensions_add_repository_title">रिपॉज़िटरी जोड़ें</string>
     <string name="extensions_repository_name">नाम</string>
     <string name="extensions_repository_index_url">इंडेक्स URL</string>
     <string name="extensions_repository_url_error">.json पर ख़त्म होने वाला http(s) URL होना चाहिए</string>
-    <string name="extensions_sign_in_required_one">%1$s के लिए साइन इन ज़रूरी है</string>
-    <string name="extensions_sign_in_required_many">%1$s के लिए साइन इन ज़रूरी है</string>
-    <string name="extensions_private_repositories">ये प्राइवेट GitHub रिपॉज़िटरी लगती हैं। इन्हें लोड करने के लिए GitHub खाता कनेक्ट करें।</string>
-    <string name="extensions_no_access_one">%1$s तक पहुँच नहीं है</string>
-    <string name="extensions_no_access_many">%1$s तक पहुँच नहीं है</string>
-    <string name="extensions_org_access">आप @%1$s के रूप में साइन इन हैं, लेकिन इस OAuth ऐप को अभी तक मालिक संगठन तक पहुँच नहीं दी गई है। इसे github.com/settings/applications पर मंज़ूरी दें, फिर रीफ़्रेश करने के लिए नीचे खींचें।</string>
-    <string name="extensions_manage_github">GitHub कनेक्शन प्रबंधित करें</string>
-    <string name="extensions_more_languages">%1$s + %2$d और</string>
+    <string name="extensions_private_repositories">इसे लोड करने के लिए अपना GitHub खाता कनेक्ट करें।</string>
+    <string name="extensions_org_access">आपका GitHub खाता अभी यह रिपॉज़िटरी नहीं खोल सकता। GitHub पर Grimoire को मंज़ूरी दें, फिर रीफ़्रेश करें।</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">स्रोत उपलब्ध नहीं है</string>
     <string name="error_chapter_not_found">डेटाबेस में अध्याय नहीं मिला</string>
-    <string name="error_unknown">अज्ञात त्रुटि</string>
-    <string name="error_failed">विफल</string>
     <string name="error_no_readable_pages">यह स्रोत पढ़ने लायक अध्याय पेज नहीं देता</string>
     <string name="error_download_failed">डाउनलोड विफल</string>
     <string name="error_export_failed">एक्सपोर्ट विफल</string>
@@ -704,7 +641,6 @@
     <string name="source_validate_nothing">इस स्रोत में जाँचने के लिए कुछ नहीं है।</string>
     <string name="source_validate_failed">जाँच विफल रही।</string>
     <plurals name="novel_export_success"><item quantity="one">%1$d अध्याय एक्सपोर्ट किया गया</item><item quantity="other">%1$d अध्याय एक्सपोर्ट किए गए</item></plurals>
-    <string name="extension_api_required">एक्सटेंशन के लिए API %1$s चाहिए (ऐप API: %2$s)</string>
     <string name="reader_position_save_error">पढ़ने की स्थिति सहेजी नहीं गई</string>
     <string name="reader_use_position">इस स्थिति का उपयोग करें</string>
     <string name="reader_position_legacy">पहले सहेजी गई पढ़ने की स्थिति का उपयोग हो रहा है।</string>
@@ -727,49 +663,26 @@
     <string name="browse_settings_private_extensions">Grimoire के अंदर एक्सटेंशन इंस्टॉल करें (अनुशंसित)</string>
     <string name="browse_settings_private_extensions_summary">Android इंस्टॉलर प्रॉम्प्ट के बिना एक्सटेंशन इंस्टॉल और अपडेट करें। पहले से ऐप के रूप में इंस्टॉल किए गए एक्सटेंशन अभी भी खोजे जाएंगे।</string>
     <string name="data_extensions">एक्सटेंशन</string>
-    <string name="extension_install_state_queued">कतार में…</string>
-    <string name="extension_install_state_verifying">सत्यापित किया जा रहा है…</string>
-    <string name="extension_install_state_installing">इंस्टॉल किया जा रहा है…</string>
-    <string name="extension_load_failure_conflict">प्राइवेट कॉपी का हस्ताक्षरकर्ता इंस्टॉल किए गए ऐप से अलग है</string>
-    <string name="extension_load_failure_invalid_file">प्राइवेट एक्सटेंशन फ़ाइल सुरक्षित रूप से लोड नहीं हो सकी</string>
-    <string name="extension_load_failure_untrusted">प्राइवेट एक्सटेंशन हस्ताक्षर सत्यापन में विफल रहा</string>
-    <string name="extensions_install_with_system_fallback">इसके बजाय Android इंस्टॉलर से इंस्टॉल करें</string>
-    <string name="extensions_old_version_still_installed_hint">पुराना संस्करण अभी भी Android ऐप के रूप में इंस्टॉल है · हटाएँ</string>
-    <string name="extensions_shadowed_app_hint">ऐप के रूप में भी इंस्टॉल है · हटाएँ</string>
-    <string name="novel_source_install_inline">%1$s इंस्टॉल करें</string>
+    <string name="extensions_install_with_system_fallback">Android ऐप के रूप में इंस्टॉल करें</string>
     <string name="extension_install_error_already_installed">यह संस्करण पहले से इंस्टॉल है</string>
-    <string name="extension_install_error_api_incompatible">Grimoire के नए संस्करण की आवश्यकता है</string>
     <string name="extension_install_error_commit_failed">एक्सटेंशन फ़ाइल सहेजी नहीं जा सकी</string>
-    <string name="extension_install_error_corrupt">एक्सटेंशन पैकेज दूषित या अपठनीय है</string>
-    <string name="extension_install_error_downgrade">पहले एक्सटेंशन हटाए बिना पुराने संस्करण पर डाउनग्रेड नहीं किया जा सकता</string>
-    <string name="extension_install_error_index_mismatch">एक्सटेंशन पैकेज रिपॉजिटरी इंडेक्स से मेल नहीं खाता</string>
-    <string name="extension_install_error_missing_sha256">रिपॉजिटरी प्रविष्टि में SHA-256 चेकसम नहीं है</string>
-    <string name="extension_install_error_native_libs">नेटिव लाइब्रेरी वाले एक्सटेंशन प्राइवेट रूप से इंस्टॉल नहीं किए जा सकते</string>
-    <string name="extension_install_error_not_extension">डाउनलोड किया गया पैकेज मान्य Grimoire एक्सटेंशन नहीं है</string>
-    <string name="extension_install_error_signer_mismatch">एक्सटेंशन हस्ताक्षर अपेक्षित हस्ताक्षरकर्ता से मेल नहीं खाता</string>
-    <string name="extension_install_error_tofu_declined">इंस्टॉलेशन रद्द — हस्ताक्षरकर्ता विश्वसनीय नहीं है</string>
-    <string name="extension_install_error_too_large">एक्सटेंशन फ़ाइल अधिकतम अनुमत आकार से अधिक है</string>
-    <string name="extension_install_error_unsigned">एक्सटेंशन पैकेज हस्ताक्षरित नहीं है</string>
-    <string name="extensions_remove_android_app">ऐप हटाएँ</string>
-    <string name="extensions_remove_both_description">%1$s हटाएँ? यह Grimoire की कॉपी और Android ऐप दोनों को हटा देगा।</string>
-    <string name="extensions_remove_conflict_description">%1$s में Android ऐप और अलग कुंजी से हस्ताक्षरित Grimoire कॉपी दोनों हैं। चुनें कि कौन-सी कॉपी हटानी है।</string>
-    <string name="extensions_remove_old_copies">पुरानी कॉपी हटाएँ</string>
-    <string name="extensions_remove_private_copy">प्राइवेट कॉपी हटाएँ</string>
-    <string name="extensions_tofu_fingerprint">हस्ताक्षरकर्ता: %1$s</string>
-    <string name="extensions_tofu_message">%2$s से %1$s इंस्टॉल करें? उसी कुंजी से हस्ताक्षरित भविष्य के अपडेट अपने आप इंस्टॉल हो जाएंगे।</string>
+    <string name="extension_install_error_downgrade">नया वर्शन पहले से इंस्टॉल है। पहले उसे अनइंस्टॉल करें।</string>
+    <string name="extension_install_error_too_large">यह एक्सटेंशन इंस्टॉल करने के लिए बहुत बड़ा है।</string>
+    <string name="extensions_remove_android_app">Android ऐप</string>
+    <string name="extensions_remove_both_description">इससे Grimoire वाली कॉपी और Android ऐप दोनों हट जाएँगे।</string>
+    <string name="extensions_remove_conflict_description">आपके पास इस एक्सटेंशन की दो कॉपी हैं। चुनें कि किसे अनइंस्टॉल करना है।</string>
+    <string name="extensions_remove_old_copies">Android ऐप अनइंस्टॉल करें</string>
+    <string name="extensions_remove_private_copy">Grimoire वाली कॉपी (सुझाया गया)</string>
+    <string name="extensions_tofu_fingerprint">फ़िंगरप्रिंट: %1$s</string>
+    <string name="extensions_tofu_message">%1$s %2$s से है, जिसे Grimoire नहीं चलाता। इसे तभी इंस्टॉल करें जब आपको उस रिपॉज़िटरी पर भरोसा हो।</string>
     <string name="extensions_tofu_package">पैकेज: %1$s</string>
-    <string name="extensions_tofu_title">कस्टम एक्सटेंशन पर भरोसा करें?</string>
+    <string name="extensions_tofu_title">इस एक्सटेंशन पर भरोसा करें?</string>
     <string name="extensions_tofu_trust_install">भरोसा करें और इंस्टॉल करें</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="one">%1$d एक्सटेंशन अभी भी Android ऐप के रूप में इंस्टॉल है। पुरानी कॉपी हटाएँ?</item>
-        <item quantity="other">%1$d एक्सटेंशन अभी भी Android ऐप के रूप में इंस्टॉल हैं। पुरानी कॉपी हटाएँ?</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">यह एक्सटेंशन Grimoire से तुरंत हटा दिया जाएगा।</string>
     <string name="browse_uninstall_private_description_multiple">ये एक्सटेंशन Grimoire से तुरंत हटा दिए जाएंगे।</string>
-    <string name="browse_uninstall_mixed_description">Grimoire कॉपियाँ तुरंत हटा दी जाएंगी। Android किसी भी इंस्टॉल किए गए ऐप कॉपी को हटाने की पुष्टि करने के लिए कहेगा।</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s में Android ऐप और एक अनुपयोगी Grimoire कॉपी दोनों हैं। चुनें कि कौन-सी कॉपी हटानी है।</string>
+    <string name="browse_uninstall_mixed_description">Grimoire वाली कॉपी तुरंत हट जाती हैं। Android हर ऐप के लिए पुष्टि माँगता है।</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">यह किताब आपके Book Locker में है। इसे इस डिवाइस पर पढ़ने के लिए डाउनलोड करें।</string>
+    <string name="book_locker_cloud_only">यह किताब आपके Book Locker में है।</string>
     <string name="book_locker_download">डाउनलोड करें</string>
     <string name="book_locker_downloading">आपके Book Locker से डाउनलोड हो रही है…</string>
     <string name="book_locker_uploading">आपके Book Locker पर अपलोड हो रही है…</string>
@@ -778,11 +691,10 @@
     <string name="book_locker_not_uploaded">आपके Book Locker में नहीं है</string>
     <string name="book_locker_kept_local">केवल इस डिवाइस पर</string>
     <string name="book_locker_upload">Book Locker पर अपलोड करें</string>
-    <string name="book_locker_remove">क्लाउड से हटाएँ</string>
+    <string name="book_locker_remove">Book Locker से हटाएँ</string>
     <string name="book_locker_remove_title">Book Locker से हटाएँ?</string>
     <string name="book_locker_remove_text">आपके Book Locker की प्रति हटा दी जाएगी। यह डिवाइस और आपके अन्य डिवाइस अपनी प्रतियाँ रखेंगे, और किताब आपकी लाइब्रेरी में बनी रहेगी।</string>
     <string name="book_locker_retry">फिर से कोशिश करें</string>
-    <string name="book_locker_sign_in">इस किताब को अपने Book Locker से डाउनलोड करने के लिए साइन इन करें।</string>
     <string name="book_locker_error_too_large">Book Locker के लिए बहुत बड़ी (प्रति फ़ाइल 100 MB)</string>
     <string name="book_locker_error_full">आपका Book Locker भर गया है</string>
     <string name="book_locker_error_full_usage">आपका Book Locker भर गया है (%2$s में से %1$s उपयोग किया गया)</string>
@@ -791,4 +703,42 @@
     <string name="book_locker_error_not_found">यह किताब अब आपके Book Locker में नहीं है</string>
     <string name="book_locker_error_damaged">फ़ाइल इस किताब से मेल नहीं खाती</string>
     <string name="book_locker_error_failed">Book Locker तक नहीं पहुँच सके</string>
+    <string name="load_error_offline">आप ऑफ़लाइन हैं। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="load_error_timeout">इसमें बहुत समय लगा। फिर से कोशिश करें।</string>
+    <string name="load_error_connection">कनेक्ट नहीं हो सका। फिर से कोशिश करें।</string>
+    <string name="load_error_generic">लोड नहीं हो सका। फिर से कोशिश करें।</string>
+    <string name="extension_problem_damaged">यह एक्सटेंशन खराब है। फिर से कोशिश करें।</string>
+    <string name="extension_problem_listing">इस रिपॉज़िटरी की सूची में गड़बड़ी है। इसके मेंटेनर से संपर्क करें।</string>
+    <string name="extension_problem_android_only">यह एक्सटेंशन केवल Android ऐप के रूप में इंस्टॉल हो सकता है।</string>
+    <string name="extension_problem_update_app">इस एक्सटेंशन का उपयोग करने के लिए Grimoire अपडेट करें।</string>
+    <string name="extension_problem_tampered">हो सकता है इस एक्सटेंशन से छेड़छाड़ हुई हो। इसे अनइंस्टॉल करके फिर से इंस्टॉल करें।</string>
+    <string name="extension_problem_not_loaded">यह एक्सटेंशन शुरू नहीं हो सका। इसे अनइंस्टॉल करके फिर से इंस्टॉल करें।</string>
+    <string name="global_search_searching">आपके स्रोतों में खोजा जा रहा है…</string>
+    <string name="browse_find_extensions">एक्सटेंशन ब्राउज़ करें</string>
+    <string name="browse_extensions_need_attention">आपके एक्सटेंशन पर ध्यान देने की ज़रूरत है</string>
+    <string name="browse_no_sources_match">कोई मेल खाता स्रोत नहीं</string>
+    <string name="action_clear_filters">फ़िल्टर हटाएँ</string>
+    <string name="browse_search_novels">सभी स्रोतों में खोजें</string>
+    <string name="extensions_repo_load_failed">%1$s लोड नहीं हो सका</string>
+    <string name="extensions_none_match">कोई मेल खाता एक्सटेंशन नहीं</string>
+    <string name="extensions_old_app_copies">कुछ एक्सटेंशन Android ऐप के रूप में भी इंस्टॉल हैं। आपको केवल Grimoire वाली कॉपी चाहिए।</string>
+    <string name="extensions_repo_remove_title">%1$s हटाएँ?</string>
+    <string name="extensions_repo_remove_description">इससे इंस्टॉल किए गए एक्सटेंशन बने रहेंगे, लेकिन उन्हें अपडेट नहीं मिलेंगे।</string>
+    <string name="extensions_sign_in_required">%1$s के लिए साइन इन ज़रूरी है</string>
+    <string name="extensions_no_access">%1$s का एक्सेस नहीं है</string>
+    <string name="extensions_open_github">GitHub खोलें</string>
+    <string name="extensions_tofu_details">विवरण</string>
+    <string name="nu_open_in_source">%1$s में खोलें</string>
+    <string name="action_show">दिखाएँ</string>
+    <string name="action_more">और</string>
+    <string name="novel_rating_remove">रेटिंग हटाएँ</string>
+    <string name="novel_jump_action">जाएँ</string>
+    <string name="novel_jump_not_found">अध्याय %1$s नहीं है</string>
+    <string name="novel_edit_details">विवरण संपादित करें</string>
+    <string name="novel_download_delete_all_title">सभी डाउनलोड मिटाएँ?</string>
+    <string name="novel_download_delete_all_message">जब तक स्रोत पर अध्याय मौजूद हैं, आप उन्हें फिर से डाउनलोड कर सकते हैं।</string>
+    <string name="novel_source_missing_error">इस उपन्यास का स्रोत इंस्टॉल नहीं है।</string>
+    <string name="novel_migrate_failed_message">कुछ भी नहीं बदला। फिर से कोशिश करें।</string>
+    <string name="novel_read_progress">%2$d में से %1$d पढ़े</string>
+    <string name="novel_quick_open">उपन्यास खोलें</string>
 </resources>

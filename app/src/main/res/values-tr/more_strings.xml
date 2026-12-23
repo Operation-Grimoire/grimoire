@@ -22,10 +22,10 @@
     <string name="status_queued">Sırada</string>
     <string name="status_downloaded">İndirildi</string>
     <string name="chapter_cancel_download">İndirmeyi iptal et</string>
-    <string name="chapter_downloaded_refresh_queued">İndirildi · yenileme sırada</string>
-    <string name="chapter_cancel_refresh">Yenilemeyi iptal et</string>
-    <string name="chapter_downloaded_refreshing">İndirildi · yenileniyor</string>
-    <string name="chapter_downloaded_refresh_failed">İndirildi · yenileme başarısız</string>
+    <string name="chapter_downloaded_refresh_queued">Yeniden indirilmeyi bekliyor</string>
+    <string name="chapter_cancel_refresh">İndirmeyi iptal et</string>
+    <string name="chapter_downloaded_refreshing">Yeniden indiriliyor</string>
+    <string name="chapter_downloaded_refresh_failed">Yeniden indirilemedi</string>
 
     <!-- More -->
     <string name="more_title">Daha fazla</string>
