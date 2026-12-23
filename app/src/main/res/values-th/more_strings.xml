@@ -24,10 +24,10 @@
     <string name="chapter_cancel_download">ยกเลิกการดาวน์โหลด</string>
     <string name="chapter_remove_failed_download">นำการดาวน์โหลดที่ล้มเหลวออก</string>
     <string name="chapter_download_failed">ดาวน์โหลดไม่สำเร็จ</string>
-    <string name="chapter_downloaded_refresh_queued">ดาวน์โหลดแล้ว, รอรีเฟรช</string>
-    <string name="chapter_cancel_refresh">ยกเลิกการรีเฟรช</string>
-    <string name="chapter_downloaded_refreshing">ดาวน์โหลดแล้ว, กำลังรีเฟรช</string>
-    <string name="chapter_downloaded_refresh_failed">ดาวน์โหลดแล้ว, รีเฟรชไม่สำเร็จ</string>
+    <string name="chapter_downloaded_refresh_queued">รอดาวน์โหลดอีกครั้ง</string>
+    <string name="chapter_cancel_refresh">ยกเลิกการดาวน์โหลด</string>
+    <string name="chapter_downloaded_refreshing">กำลังดาวน์โหลดอีกครั้ง</string>
+    <string name="chapter_downloaded_refresh_failed">ดาวน์โหลดอีกครั้งไม่ได้</string>
 
     <!-- More -->
     <string name="more_title">เพิ่มเติม</string>
@@ -176,7 +176,7 @@
     <string name="downloads_parallel_summary">จำนวนตอนที่ดาวน์โหลดพร้อมกัน</string>
     <string name="downloads_move_to_top">ย้ายขึ้นบนสุด</string>
     <string name="downloads_cancel_failed">ยกเลิกรายการที่ล้มเหลว</string>
-    <string name="downloads_redownload">ดาวน์โหลดใหม่</string>
+    <string name="downloads_redownload">ดาวน์โหลดอีกครั้ง</string>
     <string name="downloads_delete_download">ลบการดาวน์โหลด</string>
     <string name="downloads_delete_options">ตัวเลือกการดาวน์โหลด</string>
     <string name="downloads_empty">ไม่มีการดาวน์โหลด</string>

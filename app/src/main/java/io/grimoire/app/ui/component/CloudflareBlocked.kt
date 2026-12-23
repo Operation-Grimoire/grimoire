@@ -10,7 +10,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -25,23 +24,21 @@ import io.grimoire.app.R
 import io.grimoire.ui.icon.*
 
 /**
- * Error state for a Cloudflare challenge the silent interceptor couldn't
- * solve: tells the user to solve it in the WebView and offers the CTA.
- * Pair with [AutoRetryOnReturn] so coming back from the WebView refreshes
- * without another tap.
+ * Shown when a source asks for a human check the app couldn't pass on its own
+ * (a Cloudflare challenge). Pair with [AutoRetryOnReturn]: coming back from the
+ * website loads the page again, so there is no separate Retry.
  */
 @Composable
 internal fun CloudflareBlockedCard(
     sourceName: String,
     onOpenWebView: () -> Unit,
-    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(
             AppIcons.Shield,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(48.dp),
         )
         Spacer(Modifier.height(12.dp))
@@ -62,8 +59,6 @@ internal fun CloudflareBlockedCard(
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.action_open_in_webview))
         }
-        Spacer(Modifier.height(4.dp))
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
     }
 }
 

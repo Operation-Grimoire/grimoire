@@ -1,94 +1,72 @@
 package io.grimoire.app.ui.screen.novelupdates
 
-import io.grimoire.ui.icon.*
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import coil.compose.AsyncImage
-import io.grimoire.app.data.novelupdates.NuSearchResult
+import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.ui.component.CatalogNovelCard
+import io.grimoire.app.ui.component.ListEmptyState
+import io.grimoire.app.ui.screen.browse.LoadMoreFooter
+import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.icon.*
 
 /** Infinite-scroll cover grid + loading/error/empty states shared by the
  *  Rankings/Latest browse screen and the Advanced Search screen. */
 @Composable
-fun NuResultsArea(
-    results: List<NuSearchResult>,
-    isLoading: Boolean,
-    isLoadingMore: Boolean,
-    hasMore: Boolean,
-    error: String?,
-    onRetry: () -> Unit,
-    onLoadMore: () -> Unit,
+internal fun NuResultsArea(
+    pager: NuListingPager,
     onSeriesClick: (slug: String) -> Unit,
     modifier: Modifier = Modifier,
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
+    val results by pager.results.collectAsState()
+    val isLoading by pager.isLoading.collectAsState()
+    val hasMore by pager.hasMore.collectAsState()
+    val error by pager.error.collectAsState()
+    val loadMoreError by pager.loadMoreError.collectAsState()
+
     val reachedBottom by remember {
         derivedStateOf {
             val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()
             last != null && last.index >= gridState.layoutInfo.totalItemsCount - 4
         }
     }
-    LaunchedEffect(gridState) {
-        snapshotFlow { reachedBottom }.collect { if (it) onLoadMore() }
+    // Keyed on the size too: a short page can leave the end still in view.
+    LaunchedEffect(reachedBottom, results.size) {
+        if (reachedBottom) pager.loadMore()
     }
 
-    Box(modifier.fillMaxSize()) {
+    val failure = error
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            error != null && results.isEmpty() -> Column(
-                Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-            }
-            results.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Text(
-                    stringResource(R.string.global_search_no_results),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            isLoading -> CircularProgressIndicator()
+            failure != null -> ListEmptyState(
+                failure,
+                actionLabel = stringResource(R.string.action_retry),
+                onAction = pager::retry,
+            )
+            results.isEmpty() -> ListEmptyState(stringResource(R.string.global_search_no_results))
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 state = gridState,
@@ -98,16 +76,20 @@ fun NuResultsArea(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(results, key = { it.url }) { item ->
-                    NuCoverCard(item) { onSeriesClick(item.slug) }
+                    CatalogNovelCard(
+                        title = item.title,
+                        coverUrl = item.coverUrl,
+                        rating = item.rating,
+                        onClick = { onSeriesClick(item.slug) },
+                    )
                 }
-                if (isLoadingMore || (hasMore && results.isNotEmpty())) {
+                if (hasMore) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        }
+                        LoadMoreFooter(
+                            error = loadMoreError,
+                            actionLabel = stringResource(R.string.action_retry),
+                            onAction = pager::retry,
+                        )
                     }
                 }
             }
@@ -115,40 +97,19 @@ fun NuResultsArea(
     }
 }
 
+/** "Open website" and "Filters", the top-bar actions of every NovelUpdates listing. */
 @Composable
-private fun NuCoverCard(item: NuSearchResult, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        AsyncImage(
-            model = item.coverUrl,
-            contentDescription = item.title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(6.dp)),
+internal fun NuListingActions(filtersActive: Boolean, onOpenWebsite: () -> Unit, onFilters: () -> Unit) {
+    val website = stringResource(R.string.action_open_in_webview)
+    PlainTooltipIconButton(onClick = onOpenWebsite, tooltip = website) {
+        Icon(AppIcons.Language, contentDescription = website)
+    }
+    val filters = stringResource(R.string.source_browse_filters)
+    PlainTooltipIconButton(onClick = onFilters, tooltip = filters) {
+        Icon(
+            AppIcons.FilterList,
+            contentDescription = filters,
+            tint = if (filtersActive) MaterialTheme.colorScheme.primary else LocalContentColor.current,
         )
-        Text(
-            item.title,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        item.rating?.let { r ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    AppIcons.Star,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(12.dp),
-                )
-                Text(
-                    " %.1f".format(r),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 }

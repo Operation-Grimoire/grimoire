@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">Batalkan unduhan</string>
     <string name="chapter_remove_failed_download">Hapus unduhan yang gagal</string>
     <string name="chapter_download_failed">Unduhan gagal</string>
-    <string name="chapter_downloaded_refresh_queued">Diunduh, penyegaran diantrekan</string>
-    <string name="chapter_cancel_refresh">Batalkan penyegaran</string>
-    <string name="chapter_downloaded_refreshing">Diunduh, menyegarkan</string>
-    <string name="chapter_downloaded_refresh_failed">Diunduh, penyegaran gagal</string>
+    <string name="chapter_downloaded_refresh_queued">Menunggu diunduh ulang</string>
+    <string name="chapter_cancel_refresh">Batalkan unduhan</string>
+    <string name="chapter_downloaded_refreshing">Mengunduh ulang</string>
+    <string name="chapter_downloaded_refresh_failed">Tidak dapat mengunduh ulang</string>
 
     <!-- More -->
     <string name="more_title">Lainnya</string>

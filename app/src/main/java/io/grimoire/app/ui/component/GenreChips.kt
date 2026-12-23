@@ -1,8 +1,7 @@
 package io.grimoire.app.ui.component
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,23 +16,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 
 /**
  * Horizontally scrolling row of genre chips, shared by the novel-detail and
  * NovelUpdates series screens so genres render consistently.
  *
- * Each chip is single-clickable via [onGenreClick] (reserved for a future
- * genre-search/filter feature). [onLongPress] fires on a long press of a chip —
- * used on the novel-detail screen to edit the genres override. Both live on the
- * per-chip [combinedClickable] so tap and long-press coexist.
+ * The chips have no tap action, so they don't react to one. [onLongPress] is a
+ * shortcut to edit the genres on the novel-detail screen.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GenreChips(
     genres: List<String>,
     modifier: Modifier = Modifier,
-    onGenreClick: ((String) -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ) {
     Row(
@@ -47,9 +43,14 @@ fun GenreChips(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .height(28.dp)
-                    .combinedClickable(
-                        onClick = { onGenreClick?.invoke(genre) },
-                        onLongClick = onLongPress,
+                    .then(
+                        if (onLongPress != null) {
+                            Modifier.pointerInput(onLongPress) {
+                                detectTapGestures(onLongPress = { onLongPress() })
+                            }
+                        } else {
+                            Modifier
+                        },
                     ),
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {

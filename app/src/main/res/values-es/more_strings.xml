@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">Cancelar descarga</string>
     <string name="chapter_remove_failed_download">Quitar descarga fallida</string>
     <string name="chapter_download_failed">Error en la descarga</string>
-    <string name="chapter_downloaded_refresh_queued">Descargado, actualización en cola</string>
-    <string name="chapter_cancel_refresh">Cancelar actualización</string>
-    <string name="chapter_downloaded_refreshing">Descargado, actualizando</string>
-    <string name="chapter_downloaded_refresh_failed">Descargado, error al actualizar</string>
+    <string name="chapter_downloaded_refresh_queued">Esperando para descargar de nuevo</string>
+    <string name="chapter_cancel_refresh">Cancelar descarga</string>
+    <string name="chapter_downloaded_refreshing">Descargando de nuevo</string>
+    <string name="chapter_downloaded_refresh_failed">No se pudo descargar de nuevo</string>
 
     <!-- More -->
     <string name="more_title">Más</string>
@@ -187,7 +187,7 @@
     <string name="downloads_parallel_summary">Número de capítulos que se descargan a la vez</string>
     <string name="downloads_move_to_top">Mover al principio</string>
     <string name="downloads_cancel_failed">Cancelar fallidas</string>
-    <string name="downloads_redownload">Volver a descargar</string>
+    <string name="downloads_redownload">Descargar de nuevo</string>
     <string name="downloads_delete_download">Eliminar descarga</string>
     <string name="downloads_delete_options">Opciones de descarga</string>
     <string name="downloads_empty">No hay descargas</string>

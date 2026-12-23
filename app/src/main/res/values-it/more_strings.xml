@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">Annulla download</string>
     <string name="chapter_remove_failed_download">Rimuovi download non riuscito</string>
     <string name="chapter_download_failed">Download non riuscito</string>
-    <string name="chapter_downloaded_refresh_queued">Scaricato, aggiornamento in coda</string>
-    <string name="chapter_cancel_refresh">Annulla aggiornamento</string>
-    <string name="chapter_downloaded_refreshing">Scaricato, aggiornamento in corso</string>
-    <string name="chapter_downloaded_refresh_failed">Scaricato, aggiornamento non riuscito</string>
+    <string name="chapter_downloaded_refresh_queued">In attesa di essere scaricato di nuovo</string>
+    <string name="chapter_cancel_refresh">Annulla download</string>
+    <string name="chapter_downloaded_refreshing">Nuovo download in corso</string>
+    <string name="chapter_downloaded_refresh_failed">Nuovo download non riuscito</string>
 
     <!-- More -->
     <string name="more_title">Altro</string>

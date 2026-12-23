@@ -76,8 +76,11 @@
     <string name="novel_action_add_to_library">В библиотеку</string>
     <string name="novel_action_in_library">В библиотеке</string>
     <string name="novel_action_rate">Оценить</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Сайт</string>
     <string name="novel_metadata_edited">Изменено — нажмите, чтобы править</string>
-    <string name="novel_source_uninstalled">Источник удалён</string>
-    <string name="novel_source_uninstalled_named">%1$s (удалён)</string>
+    <string name="novel_source_uninstalled">Источник не установлен</string>
+    <string name="novel_source_uninstalled_named">%1$s (не установлен)</string>
+    <string name="novel_rating_out_of_five">%1$s из 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s из 5 на %2$s</string>
+    <string name="novel_action_rated">Оценка %1$d/10</string>
 </resources>

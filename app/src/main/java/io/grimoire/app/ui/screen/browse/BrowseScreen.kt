@@ -28,11 +28,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -61,14 +57,15 @@ import androidx.compose.ui.Modifier
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.app.ui.tour.tourTarget
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.ui.component.SelectionTopBar
+import io.grimoire.app.ui.component.ListEmptyState
 import io.grimoire.app.ui.component.SourceListItem
+import io.grimoire.app.ui.component.SourceListSkeleton
 import io.grimoire.ui.component.TooltipBottomBar
 import io.grimoire.ui.component.TooltipIconButton
 import io.grimoire.app.util.languageLabel
@@ -131,9 +128,8 @@ fun BrowseScreen(
     val filterSheetState = rememberModalBottomSheetState()
     val filterActive = languageFilter != null || nameFilter.isNotBlank()
 
-    // Every visible source package (each source appears once per language group),
-    // for the select-all toggle.
-    val allVisible = ui.byLanguage.values.flatten().map { it.packageName }.toSet()
+    // Every visible source package, for the select-all toggle.
+    val allVisible = ui?.let { it.byLanguage.values.flatten() + it.pinned }.orEmpty().map { it.packageName }.toSet()
     val allSelectedPinned = selected.isNotEmpty() && selected.all { it in pinned }
 
     BackHandler(enabled = selectionMode) { clearSelection() }
@@ -215,40 +211,64 @@ fun BrowseScreen(
                 }
             }
 
-            if (installed.usable.isEmpty()) {
+            val sources = ui
+            val scanned = installed
+            if (scanned == null || sources == null) {
+                item(key = "__loading__") { SourceListSkeleton() }
+            } else if (scanned.usable.isEmpty()) {
                 item(key = "__empty__") {
-                    Column(
-                        Modifier.fillMaxWidth().padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            stringResource(
-                                if (installed.hasUnavailable) R.string.error_source_not_available
-                                else R.string.browse_no_extensions,
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (installed.hasUnavailable) {
-                            TextButton(onClick = onNavigateToManage) {
-                                Text(stringResource(R.string.browse_manage_extensions))
-                            }
-                        }
-                    }
+                    ListEmptyState(
+                        text = stringResource(
+                            if (scanned.hasUnavailable) R.string.browse_extensions_need_attention
+                            else R.string.browse_no_extensions,
+                        ),
+                        actionLabel = stringResource(
+                            if (scanned.hasUnavailable) R.string.browse_manage_extensions
+                            else R.string.browse_find_extensions,
+                        ),
+                        onAction = onNavigateToManage,
+                    )
+                }
+            } else if (sources.isEmpty) {
+                item(key = "__no_match__") {
+                    ListEmptyState(
+                        text = stringResource(R.string.browse_no_sources_match),
+                        actionLabel = stringResource(R.string.action_clear_filters),
+                        onAction = viewModel::clearFilters,
+                    )
                 }
             } else {
-                if (ui.pinned.isNotEmpty()) {
+                if (sources.pinned.isNotEmpty()) {
                     item(key = "__pinned_header__") {
                         SectionHeader(stringResource(R.string.browse_pinned))
                     }
-                    items(ui.pinned, key = { "pin_${it.packageName}" }) { item ->
+                    items(sources.pinned, key = { "pin_${it.packageName}" }) { item ->
                         SourceListItem(
                             name = item.name,
                             lang = item.lang,
                             packageName = item.packageName,
                             iconUrl = item.iconUrl,
                             installedVersionCode = item.installedVersionCode,
-                            pinned = true,
+                            adult = item.isAdult,
+                            selected = item.packageName in selected,
+                            onClick = { onSourceClick(item.packageName) },
+                            onLongClick = { toggleSelect(item.packageName) },
+                            // The header says "Pinned", so the row adds the language.
+                            supporting = { Text(languageLabel(item.lang)) },
+                        )
+                    }
+                }
+
+                sources.byLanguage.forEach { (lang, inLanguage) ->
+                    item(key = "__lang_$lang") { SectionHeader(languageLabel(lang)) }
+                    items(inLanguage, key = { it.packageName }) { item ->
+                        SourceListItem(
+                            name = item.name,
+                            lang = item.lang,
+                            packageName = item.packageName,
+                            iconUrl = item.iconUrl,
+                            installedVersionCode = item.installedVersionCode,
+                            pinned = item.packageName in pinned,
                             adult = item.isAdult,
                             selected = item.packageName in selected,
                             onClick = { onSourceClick(item.packageName) },
@@ -256,26 +276,8 @@ fun BrowseScreen(
                         )
                     }
                 }
-
-                ui.byLanguage.forEach { (lang, sources) ->
-                        item(key = "__lang_$lang") { SectionHeader(languageLabel(lang)) }
-                        items(sources, key = { it.packageName }) { item ->
-                            SourceListItem(
-                                name = item.name,
-                                lang = item.lang,
-                                packageName = item.packageName,
-                                iconUrl = item.iconUrl,
-                                installedVersionCode = item.installedVersionCode,
-                                pinned = item.packageName in pinned,
-                                adult = item.isAdult,
-                                selected = item.packageName in selected,
-                                onClick = { onSourceClick(item.packageName) },
-                                onLongClick = { toggleSelect(item.packageName) },
-                            )
-                        }
-                    }
-                }
             }
+        }
 
             if (!selectionMode) {
                 BrowseBottomToolbar(
@@ -310,16 +312,14 @@ fun BrowseScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                 )
-                if (ui.languages.size > 1) {
-                    io.grimoire.ui.component.sheet.SheetSectionLabel(
-                        stringResource(R.string.browse_language),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    LanguageDropdown(
-                        languages = ui.languages,
+                val languages = ui?.languages.orEmpty()
+                if (languages.size > 1) {
+                    ChoiceDropdown(
+                        options = listOf<String?>(null) + languages,
                         selected = languageFilter,
                         onSelect = viewModel::setLanguageFilter,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        label = { it?.let(::languageLabel) ?: stringResource(R.string.filter_all) },
+                        fieldLabel = stringResource(R.string.browse_language),
                     )
                 }
             }
@@ -328,7 +328,7 @@ fun BrowseScreen(
 
     if (showUninstallConfirm) {
         val count = selected.size
-        val selectedItems = installed.usable.filter { it.packageName in selected }
+        val selectedItems = installed?.usable.orEmpty().filter { it.packageName in selected }
         val anyShared = selectedItems.any { it.hasSharedCopy }
         val anyPrivate = selectedItems.any { it.hasPrivateCopy }
         val descriptionRes = when {
@@ -404,7 +404,7 @@ private fun NovelUpdatesCard(
                 Modifier.weight(1f),
             )
             NuEntry(
-                AppIcons.Inventory2,
+                AppIcons.Bookmark,
                 stringResource(R.string.browse_novelupdates_saved),
                 onBookmarks,
                 Modifier.weight(1f),
@@ -496,11 +496,15 @@ private fun BrowseBottomToolbar(
                 tooltip = {
                     PlainTooltip {
                         Text(
-                            pluralStringResource(
-                                R.plurals.browse_extension_updates_tooltip,
-                                updateCount,
-                                updateCount,
-                            ),
+                            if (updateCount > 0) {
+                                pluralStringResource(
+                                    R.plurals.browse_extension_updates_tooltip,
+                                    updateCount,
+                                    updateCount,
+                                )
+                            } else {
+                                stringResource(R.string.browse_manage_extensions)
+                            },
                         )
                     }
                 },
@@ -521,10 +525,15 @@ private fun BrowseBottomToolbar(
                     }
                 }
             }
-            IconButton(onClick = onFilter, modifier = Modifier.tourTarget(TourKey.BrowseFilter)) {
+            val filterLabel = stringResource(R.string.browse_filter_sources)
+            PlainTooltipIconButton(
+                onClick = onFilter,
+                tooltip = filterLabel,
+                modifier = Modifier.tourTarget(TourKey.BrowseFilter),
+            ) {
                 Icon(
                     AppIcons.FilterList,
-                    contentDescription = stringResource(R.string.browse_filter),
+                    contentDescription = filterLabel,
                     tint = if (filterActive) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -532,11 +541,13 @@ private fun BrowseBottomToolbar(
                     },
                 )
             }
-            IconButton(onClick = onSearch, modifier = Modifier.tourTarget(TourKey.BrowseSearch)) {
-                Icon(
-                    AppIcons.Search,
-                    contentDescription = stringResource(R.string.browse_search),
-                )
+            val searchLabel = stringResource(R.string.browse_search_novels)
+            PlainTooltipIconButton(
+                onClick = onSearch,
+                tooltip = searchLabel,
+                modifier = Modifier.tourTarget(TourKey.BrowseSearch),
+            ) {
+                Icon(AppIcons.Search, contentDescription = searchLabel)
             }
         }
     }
@@ -548,52 +559,3 @@ private fun BrowseBottomToolbar(
  * for the rest of the session (the badge keeps carrying the count).
  */
 private var updateTooltipAutoShown = false
-
-/**
- * Single-select language filter for the source list. Replaces the old chip
- * row: the full option set is in one anchored menu instead of scrolling off
- * the sheet edge. null = all languages.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LanguageDropdown(
-    languages: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        OutlinedTextField(
-            value = selected?.let(::languageLabel) ?: stringResource(R.string.filter_all),
-            onValueChange = {},
-            readOnly = true,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(androidx.compose.material3.MenuAnchorType.PrimaryNotEditable),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.filter_all)) },
-                onClick = {
-                    onSelect(null)
-                    expanded = false
-                },
-            )
-            languages.forEach { lang ->
-                DropdownMenuItem(
-                    text = { Text(languageLabel(lang)) },
-                    onClick = {
-                        onSelect(lang)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}

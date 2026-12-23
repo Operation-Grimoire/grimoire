@@ -210,7 +210,7 @@
     <string name="library_auto_download_enabled">已开启自动下载</string>
 
     <!-- 共享书源组件 -->
-    <string name="filter_all">全部</string>
+    <string name="filter_all">不限</string>
     <string name="source_pinned">已固定</string>
 
     <!-- 浏览 -->
@@ -222,7 +222,7 @@
     <string name="browse_pin">固定</string>
     <string name="browse_unpin">取消固定</string>
     <string name="browse_uninstall">卸载</string>
-    <string name="browse_no_extensions">未安装扩展\n点按扩展图标添加</string>
+    <string name="browse_no_extensions">未安装扩展</string>
     <string name="browse_pinned">已固定</string>
     <string name="browse_filter_sources">筛选书源</string>
     <string name="browse_filter_sources_placeholder">筛选书源…</string>
@@ -237,8 +237,6 @@
     <string name="browse_novelupdates_rankings">排行榜</string>
     <string name="browse_novelupdates_latest">最新</string>
     <string name="browse_novelupdates_saved">收藏</string>
-    <string name="browse_filter">筛选</string>
-    <string name="browse_search">搜索</string>
 
     <!-- 子界面通用操作与无障碍说明 -->
     <string name="action_apply">应用</string>
@@ -248,7 +246,6 @@
     <string name="action_done">完成</string>
     <string name="action_edit">编辑</string>
     <string name="action_forward">前进</string>
-    <string name="action_go">前往</string>
     <string name="action_install">安装</string>
     <string name="action_later">稍后</string>
     <string name="action_ok">确定</string>
@@ -273,7 +270,7 @@
     <string name="action_more_actions">更多操作</string>
     <string name="action_open_in_webview">打开网站</string>
     <string name="action_open_in_browser">在浏览器中打开</string>
-    <string name="action_copy_url">复制网址</string>
+    <string name="action_copy_url">复制链接</string>
     <string name="action_stop_loading">停止加载</string>
     <string name="action_decrease">减小</string>
     <string name="action_increase">增大</string>
@@ -283,7 +280,6 @@
     <string name="content_description_in_library">已在书库中</string>
     <string name="content_description_locked">已锁定</string>
     <string name="content_description_rating">评分</string>
-    <string name="content_description_language">语言</string>
 
     <!-- 全屏图片查看器与隐私模糊封面 -->
     <string name="image_saved">已保存到 Pictures/Grimoire</string>
@@ -300,7 +296,6 @@
     <string name="global_search_tab_all">全部</string>
     <string name="global_search_tab_pinned">置顶</string>
     <string name="global_search_tab_results">有结果</string>
-    <string name="global_search_scope_tip">正在搜索全部书源。提示：长按“浏览”页中的书源并点按“固定”，以后即可只搜索常用书源。</string>
     <string name="global_search_see_all">查看全部</string>
     <string name="global_search_no_results">无结果</string>
     <string name="source_browse_search_placeholder">搜索 %1$s…</string>
@@ -308,32 +303,23 @@
     <string name="source_browse_latest">最新</string>
     <string name="source_browse_filters">筛选</string>
     <string name="source_browse_source_settings">书源设置</string>
-    <string name="source_browse_cloudflare_title">Cloudflare 验证</string>
-    <string name="source_browse_cloudflare_description">%1$s 受到 Cloudflare 验证保护，应用无法自动完成验证。请在内置网页中打开并完成验证，返回后将自动重试。</string>
+    <string name="source_browse_cloudflare_title">需要验证</string>
+    <string name="source_browse_cloudflare_description">%1$s 需要确认你是真人。</string>
     <string name="source_browse_type_to_search">输入内容以搜索 %1$s</string>
 
     <!-- 书源筛选 -->
     <string name="source_filters_reload">重新加载筛选项</string>
-    <string name="source_filters_need_load">需要从书源加载筛选选项。</string>
-    <string name="source_filters_load">加载筛选项</string>
     <string name="source_filters_loading">正在加载筛选项…</string>
-    <string name="source_filters_load_failed">筛选项加载失败：%1$s</string>
     <string name="source_filter_include">包含</string>
     <string name="source_filter_exclude">排除</string>
     <string name="source_filter_any">不限</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">已选择 %1$d 项</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="other">筛选 %1$d 个选项…</item>
-    </plurals>
     <string name="source_filter_no_matches">无匹配项</string>
 
     <!-- 小说详情 -->
     <string name="novel_action_add_to_library">加入书库</string>
-    <string name="novel_action_remove_from_library">从书库移除</string>
-    <string name="novel_action_change_category">更改分类</string>
-    <string name="novel_loading">正在加载…</string>
     <string name="novel_expand">展开</string>
     <string name="novel_collapse">收起</string>
     <string name="novel_edit_field_title">标题</string>
@@ -341,23 +327,16 @@
     <string name="novel_edit_field_status">状态</string>
     <string name="novel_edit_field_genres">类型</string>
     <string name="novel_edit_field_description">简介</string>
-    <string name="novel_edit_title">编辑%1$s</string>
     <string name="novel_edit_reset_to_source">恢复书源数据</string>
     <string name="novel_edit_no_genres">暂无类型</string>
     <string name="novel_edit_drag_to_reorder">拖动以调整顺序</string>
     <string name="novel_edit_remove_genre">移除%1$s</string>
     <string name="novel_edit_add_genre">添加类型</string>
-    <string name="novel_rating_info_title">关于此评分</string>
-    <string name="novel_rating_info_description">此评分由%1$s提供，反映的是该处读者的评价，而非你在 Grimoire 中的活动。</string>
-    <string name="novel_rating_source_fallback">书源</string>
-    <string name="novel_rating_got_it">知道了</string>
     <string name="novel_your_rating">我的评分</string>
-    <string name="novel_rating_hint">你自己的评分，与书源评分互不影响。</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">书源未安装</string>
-    <string name="novel_source_missing_message">本机尚未安装%1$s。已保存的信息和已下载的章节仍可使用，但在重新安装对应扩展之前，无法获取新章节或打开书源。</string>
-    <string name="novel_source_missing_generic">这本小说的书源</string>
-    <string name="novel_source_missing_named">“%1$s”</string>
+    <string name="novel_source_missing_message">安装 %1$s 以获取新章节。已下载的内容仍可阅读。</string>
+    <string name="novel_source_missing_generic">安装此小说的书源以获取新章节。已下载的内容仍可阅读。</string>
     <string name="novel_cover_url_title">封面图片网址</string>
     <string name="novel_cover_replace_image">替换为本地图片</string>
     <string name="novel_cover_replace_url">替换为网址图片</string>
@@ -375,23 +354,15 @@
     <plurals name="novel_refresh_new_chapters">
         <item quantity="other">%1$d 个新章节</item>
     </plurals>
-    <string name="novel_refresh_unlocked">已解锁</string>
     <string name="novel_chapter_number">第 %1$s 章</string>
     <string name="novel_untitled_chapter">无标题章节</string>
     <string name="novel_new_chapters_title">新章节</string>
-    <string name="novel_new_chapters_description">选择同步发现此小说的新章节时执行的操作。</string>
     <string name="novel_notify_new">新章节通知</string>
-    <string name="novel_notify_new_description">同步发现当前可读的新章节时通知。</string>
     <string name="novel_notify_locked">锁定章节通知</string>
-    <string name="novel_notify_locked_description">同步发现需要付费权限的新章节时通知。</string>
     <string name="novel_auto_download_new">自动下载新章节</string>
-    <string name="novel_auto_download_new_description">同步发现可读章节时自动加入下载队列。</string>
     <string name="novel_next_chapter">下一章</string>
-    <string name="novel_locked_title">章节已锁定</string>
-    <string name="novel_locked_signed_in">你的 %2$s 账户尚未解锁付费章节“%1$s”。请先在 %2$s 上解锁，然后刷新即可在此阅读。</string>
-    <string name="novel_locked_signed_out">“%1$s”已锁定。阅读它需要已购买这些章节的 %2$s 账户。请登录以阅读账户已解锁的章节。</string>
+    <string name="novel_locked_title">此章节在 %1$s 上已锁定</string>
     <string name="novel_log_in">登录</string>
-    <string name="novel_open_source">打开 %1$s</string>
     <string name="novel_migrate_confirm_title">迁移到这本小说？</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="other">将在此处把 %1$d 个章节标为已读。</item>
@@ -423,7 +394,6 @@
     <string name="novel_redownload_epub">重新下载 EPUB</string>
     <string name="novel_loading_page">正在加载第 %1$d 页…</string>
     <string name="novel_loading_page_of">正在加载第 %1$d / %2$d 页…</string>
-    <string name="novel_loading_chapters">正在加载章节…</string>
     <string name="novel_chapters_title">章节</string>
     <string name="novel_chapter_filtered_count">%1$d / %2$d</string>
     <plurals name="novel_chapter_total">
@@ -436,27 +406,24 @@
     <string name="novel_sort_number_desc">章节编号（降序）</string>
     <string name="novel_sort_date_oldest">日期（最早优先）</string>
     <string name="novel_sort_date_newest">日期（最新优先）</string>
-    <string name="novel_search_chapters_placeholder">搜索章节…</string>
-    <string name="novel_locked_login_banner">部分章节已锁定。登录 %1$s 后即可阅读账户已解锁的章节。</string>
+    <string name="novel_locked_login_banner">登录 %1$s 以阅读你已解锁的章节。</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">从 NovelUpdates 加载</string>
     <string name="nu_multiple_matches">找到多个 NovelUpdates 匹配项。</string>
-    <string name="nu_choose_match">选择正确的条目</string>
+    <string name="nu_choose_match">选择系列</string>
     <string name="nu_no_match">未找到匹配的 NovelUpdates 条目。</string>
     <string name="nu_link_manually">手动关联</string>
-    <string name="nu_unavailable">NovelUpdates 暂不可用。</string>
+    <string name="nu_unavailable">无法加载 NovelUpdates</string>
     <string name="nu_link_title">关联 NovelUpdates</string>
     <string name="nu_search_label">搜索 NovelUpdates</string>
     <string name="nu_search_empty">无结果，请尝试更短或不同的标题。</string>
-    <string name="nu_status">状态</string>
     <string name="nu_also_known_as">其他名称</string>
     <string name="nu_recommended">相关推荐</string>
-    <string name="nu_wrong_series">不是这部作品？</string>
+    <string name="nu_wrong_series">更换系列</string>
     <string name="nu_saved_title">NovelUpdates 收藏</string>
-    <string name="nu_nothing_saved">尚无收藏</string>
-    <string name="nu_nothing_saved_description">点按 NovelUpdates 作品页的收藏图标即可保存在这里。收藏的是 NovelUpdates 条目，需要添加到书源后才能阅读。</string>
+    <string name="nu_nothing_saved_description">你在 NovelUpdates 上收藏的系列会显示在这里。</string>
     <string name="nu_remove_saved_title">从收藏中移除？</string>
     <string name="nu_rankings">排行榜</string>
     <string name="nu_ranking_popular_month">热门（月榜）</string>
@@ -466,8 +433,8 @@
     <string name="nu_ranking_activity_all">活跃度（总榜）</string>
     <string name="nu_latest">最新</string>
     <string name="nu_genres">类型</string>
-    <string name="nu_match_all">匹配全部</string>
-    <string name="nu_match_any">匹配任意</string>
+    <string name="nu_match_all">全部所选</string>
+    <string name="nu_match_any">任一所选</string>
     <string name="nu_language">语言</string>
     <string name="nu_order_by">排序依据</string>
     <string name="nu_sort_readers">读者数</string>
@@ -480,51 +447,35 @@
     <string name="nu_sort_title">标题（A–Z）</string>
     <string name="nu_ascending">升序</string>
     <string name="nu_descending">降序</string>
-    <string name="nu_exclude_genres">排除类型</string>
     <string name="nu_novel_type">小说类型</string>
     <string name="nu_type_light_novel">轻小说</string>
     <string name="nu_type_published_novel">出版小说</string>
     <string name="nu_type_web_novel">网络小说</string>
     <string name="nu_story_status">作品状态</string>
     <string name="nu_tags">标签</string>
-    <string name="nu_exclude_tags">排除标签</string>
-    <string name="nu_exclude_tags_count">排除标签（%1$d）</string>
-    <string name="nu_include_tags">包含标签</string>
-    <string name="nu_include_tags_count">包含标签（%1$d）</string>
     <string name="nu_loading_tags">正在加载标签…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="other">筛选 %1$d 个标签…</item>
-    </plurals>
     <string name="nu_save">收藏</string>
     <string name="nu_remove_from_saved">取消收藏</string>
     <string name="nu_artists">插画：%1$s</string>
-    <string name="nu_listing_hint">这是 NovelUpdates 条目，请添加到书源后阅读</string>
-    <string name="nu_description">简介</string>
     <string name="nu_find_sources">在我的书源中查找</string>
     <string name="nu_read_with">阅读书源</string>
-    <string name="nu_tap_to_install">点按安装此书源</string>
-    <string name="nu_installed_open">已安装，打开即可阅读</string>
     <string name="nu_details">详细信息</string>
-    <string name="nu_year">年份</string>
     <string name="nu_release_frequency">发布频率</string>
     <string name="nu_licensed">已授权</string>
     <string name="nu_completely_translated">已全部翻译</string>
     <string name="nu_original_publisher">原出版商</string>
     <string name="nu_english_publisher">英文出版商</string>
-    <string name="nu_reading_lists">书单</string>
     <string name="nu_yes">是</string>
     <string name="nu_no">否</string>
     <string name="nu_latest_releases">最新发布</string>
     <string name="nu_show_less">收起</string>
     <string name="nu_show_all">显示全部 %1$d 项</string>
-    <string name="nu_view_all">在 NovelUpdates 上查看全部</string>
     <string name="nu_reviews">评论</string>
     <string name="nu_reviews_count">评论（%1$d）</string>
     <string name="nu_review_progress">进度 %1$s</string>
     <plurals name="nu_review_likes">
         <item quantity="other">%1$d 个赞</item>
     </plurals>
-    <string name="nu_more_reviews">在 NovelUpdates 上查看更多评论</string>
     <string name="nu_language_chinese">中文</string>
     <string name="nu_language_filipino">菲律宾语</string>
     <string name="nu_language_indonesian">印度尼西亚语</string>
@@ -595,7 +546,7 @@
     <string name="source_settings_saved">已保存</string>
     <string name="source_login_title">登录 %1$s</string>
     <string name="source_login_unsupported">此书源不支持登录。</string>
-    <string name="webview_url_copied">网址已复制</string>
+    <string name="webview_url_copied">链接已复制</string>
 
     <!-- 阅读器 -->
     <string name="reader_next_chapter">下一章</string>
@@ -627,42 +578,30 @@
     <string name="extensions_language">语言</string>
     <string name="extensions_adult_content">成人内容</string>
     <string name="extensions_add_repository">添加仓库</string>
-    <string name="extensions_no_repositories">暂无仓库\n点按 + 添加</string>
+    <string name="extensions_no_repositories">暂无仓库</string>
     <string name="extensions_options">选项</string>
     <string name="extensions_rate_limit_title">已达到 GitHub 速率限制</string>
-    <string name="extensions_rate_limit_anonymous">已达到 GitHub 匿名请求限制（每小时 60 次）。连接 GitHub 账户可将额度提高到每小时 5,000 次，也可以稍后重试。</string>
-    <string name="extensions_rate_limit_connected">已达到 GitHub 请求限制，请稍等片刻后重试。</string>
+    <string name="extensions_rate_limit_anonymous">关联账号以继续，或一小时后重试。</string>
+    <string name="extensions_rate_limit_connected">请一小时后重试。</string>
     <string name="extensions_connect_github">连接 GitHub</string>
-    <string name="extensions_remove_title">移除扩展？</string>
-    <string name="extensions_remove_description">移除 %1$s？</string>
+    <string name="extensions_remove_title">卸载 %1$s？</string>
     <string name="extensions_all">全部</string>
     <string name="extensions_hide_adult">隐藏 18+</string>
     <string name="extensions_only_adult">仅显示 18+</string>
-    <string name="extensions_update_available">有可用更新：v%1$s</string>
+    <string name="extensions_update_available">%1$s → %2$s</string>
     <string name="extensions_update">更新</string>
-    <string name="extensions_empty_all">未找到扩展\n添加仓库以发现扩展</string>
-    <string name="extensions_empty_installed">没有已安装的扩展\n添加仓库以发现扩展</string>
-    <string name="extensions_empty_available">没有可安装的扩展\n添加仓库以发现扩展</string>
+    <string name="extensions_empty_all">未找到扩展</string>
     <string name="extensions_empty_updates">所有扩展均为最新版本</string>
     <string name="extensions_edit_repository">编辑仓库</string>
-    <string name="extensions_add_repository_title">添加仓库</string>
     <string name="extensions_repository_name">名称</string>
     <string name="extensions_repository_index_url">索引网址</string>
     <string name="extensions_repository_url_error">必须是以 .json 结尾的 http(s) 网址</string>
-    <string name="extensions_sign_in_required_one">%1$s 需要登录</string>
-    <string name="extensions_sign_in_required_many">%1$s 需要登录</string>
-    <string name="extensions_private_repositories">这些似乎是私有 GitHub 仓库，请连接 GitHub 账户以加载。</string>
-    <string name="extensions_no_access_one">无权访问 %1$s</string>
-    <string name="extensions_no_access_many">无权访问 %1$s</string>
-    <string name="extensions_org_access">当前已以 @%1$s 登录，但此 OAuth 应用尚未获得所属组织的访问权限。请前往 github.com/settings/applications 批准，然后下拉刷新。</string>
-    <string name="extensions_manage_github">管理 GitHub 连接</string>
-    <string name="extensions_more_languages">%1$s，另有 %2$d 种</string>
+    <string name="extensions_private_repositories">关联你的 GitHub 账号以加载。</string>
+    <string name="extensions_org_access">你的 GitHub 账号暂时无法打开此仓库。请在 GitHub 上批准 Grimoire，然后刷新。</string>
 
     <!-- ViewModel 抛出的错误提示 -->
     <string name="error_source_not_available">书源不可用</string>
     <string name="error_chapter_not_found">找不到该章节</string>
-    <string name="error_unknown">未知错误</string>
-    <string name="error_failed">失败</string>
     <string name="error_no_readable_pages">该书源不提供可阅读的章节内容</string>
     <string name="error_download_failed">下载失败</string>
     <string name="error_export_failed">导出失败</string>
@@ -671,7 +610,6 @@
     <string name="source_validate_nothing">该书源没有需要验证的内容。</string>
     <string name="source_validate_failed">验证失败。</string>
     <plurals name="novel_export_success"><item quantity="other">已导出 %1$d 个章节</item></plurals>
-    <string name="extension_api_required">扩展需要 API %1$s（应用 API：%2$s）</string>
     <string name="reader_position_save_error">未能保存阅读位置</string>
     <string name="reader_position_empty">本章没有可见内容</string>
     <string name="reader_position_reload">请重新加载本章以保存阅读位置</string>
@@ -685,48 +623,26 @@
     <string name="browse_settings_private_extensions">在 Grimoire 内部安装扩展（推荐）</string>
     <string name="browse_settings_private_extensions_summary">无需 Android 安装程序提示即可安装和更新扩展。已作为应用安装的扩展仍会被发现。</string>
     <string name="data_extensions">扩展</string>
-    <string name="extension_install_state_queued">排队中…</string>
-    <string name="extension_install_state_verifying">正在验证…</string>
-    <string name="extension_install_state_installing">正在安装…</string>
-    <string name="extension_load_failure_conflict">内部副本的签名者与已安装的应用不同</string>
-    <string name="extension_load_failure_invalid_file">无法安全加载内部扩展文件</string>
-    <string name="extension_load_failure_untrusted">内部扩展签名验证失败</string>
-    <string name="extensions_install_with_system_fallback">改用 Android 安装程序安装</string>
-    <string name="extensions_old_version_still_installed_hint">旧版本仍作为 Android 应用安装 · 移除</string>
-    <string name="extensions_shadowed_app_hint">也已作为应用安装 · 移除</string>
-    <string name="novel_source_install_inline">安装 %1$s</string>
+    <string name="extensions_install_with_system_fallback">作为 Android 应用安装</string>
     <string name="extension_install_error_already_installed">此版本已安装</string>
-    <string name="extension_install_error_api_incompatible">需要更新版本的 Grimoire</string>
     <string name="extension_install_error_commit_failed">无法保存扩展文件</string>
-    <string name="extension_install_error_corrupt">扩展安装包已损坏或无法读取</string>
-    <string name="extension_install_error_downgrade">未先移除扩展时无法降级到旧版本</string>
-    <string name="extension_install_error_index_mismatch">扩展安装包与仓库索引不匹配</string>
-    <string name="extension_install_error_missing_sha256">仓库条目缺少 SHA-256 校验和</string>
-    <string name="extension_install_error_native_libs">包含原生库的扩展无法在内部安装</string>
-    <string name="extension_install_error_not_extension">下载的安装包不是有效的 Grimoire 扩展</string>
-    <string name="extension_install_error_signer_mismatch">扩展签名与预期签名者不匹配</string>
-    <string name="extension_install_error_tofu_declined">已取消安装 — 未信任签名者</string>
-    <string name="extension_install_error_too_large">扩展文件超出允许的最大大小</string>
-    <string name="extension_install_error_unsigned">扩展安装包未签名</string>
-    <string name="extensions_remove_android_app">移除应用</string>
-    <string name="extensions_remove_both_description">移除 %1$s？这将同时移除 Grimoire 的副本和 Android 应用。</string>
-    <string name="extensions_remove_conflict_description">%1$s 同时存在 Android 应用和由不同密钥签名的 Grimoire 副本。请选择要移除的副本。</string>
-    <string name="extensions_remove_old_copies">移除旧副本</string>
-    <string name="extensions_remove_private_copy">移除内部副本</string>
-    <string name="extensions_tofu_fingerprint">签名者：%1$s</string>
-    <string name="extensions_tofu_message">从 %2$s 安装 %1$s？使用相同密钥签名的后续更新将自动安装。</string>
+    <string name="extension_install_error_downgrade">已安装更新的版本，请先将其卸载。</string>
+    <string name="extension_install_error_too_large">此扩展过大，无法安装。</string>
+    <string name="extensions_remove_android_app">Android 应用</string>
+    <string name="extensions_remove_both_description">这会移除 Grimoire 中的副本和 Android 应用。</string>
+    <string name="extensions_remove_conflict_description">你有此扩展的两个副本。请选择要卸载哪一个。</string>
+    <string name="extensions_remove_old_copies">卸载 Android 应用</string>
+    <string name="extensions_remove_private_copy">Grimoire 中的副本（推荐）</string>
+    <string name="extensions_tofu_fingerprint">指纹：%1$s</string>
+    <string name="extensions_tofu_message">%1$s 来自 %2$s，该仓库并非由 Grimoire 运营。仅在你信任该仓库时安装。</string>
     <string name="extensions_tofu_package">包名：%1$s</string>
-    <string name="extensions_tofu_title">信任自定义扩展？</string>
+    <string name="extensions_tofu_title">信任此扩展？</string>
     <string name="extensions_tofu_trust_install">信任并安装</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="other">仍有 %1$d 个扩展作为 Android 应用安装。要移除旧副本吗？</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">此扩展将立即从 Grimoire 中移除。</string>
     <string name="browse_uninstall_private_description_multiple">这些扩展将立即从 Grimoire 中移除。</string>
-    <string name="browse_uninstall_mixed_description">Grimoire 内部副本将立即移除。Android 将要求您确认移除已作为应用安装的副本。</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s 同时存在 Android 应用和无法使用的 Grimoire 副本。请选择要移除的副本。</string>
+    <string name="browse_uninstall_mixed_description">Grimoire 中的副本会立即移除。Android 会要求你逐个确认 Android 应用。</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">这本书在你的 Book Locker 中。下载后即可在此设备上阅读。</string>
+    <string name="book_locker_cloud_only">此书在你的 Book Locker 中。</string>
     <string name="book_locker_download">下载</string>
     <string name="book_locker_downloading">正在从 Book Locker 下载…</string>
     <string name="book_locker_uploading">正在上传到 Book Locker…</string>
@@ -735,11 +651,10 @@
     <string name="book_locker_not_uploaded">不在 Book Locker 中</string>
     <string name="book_locker_kept_local">仅保存在此设备上</string>
     <string name="book_locker_upload">上传到 Book Locker</string>
-    <string name="book_locker_remove">从云端移除</string>
+    <string name="book_locker_remove">从 Book Locker 移除</string>
     <string name="book_locker_remove_title">从 Book Locker 移除？</string>
     <string name="book_locker_remove_text">Book Locker 中的副本将被删除。此设备和你的其他设备会保留各自的副本，书籍仍保留在书架中。</string>
     <string name="book_locker_retry">重试</string>
-    <string name="book_locker_sign_in">登录后即可从 Book Locker 下载这本书。</string>
     <string name="book_locker_error_too_large">文件太大，无法存入 Book Locker（每个文件 100 MB）</string>
     <string name="book_locker_error_full">你的 Book Locker 已满</string>
     <string name="book_locker_error_full_usage">你的 Book Locker 已满（已使用 %1$s / %2$s）</string>
@@ -748,4 +663,42 @@
     <string name="book_locker_error_not_found">这本书已不在你的 Book Locker 中</string>
     <string name="book_locker_error_damaged">文件与这本书不匹配</string>
     <string name="book_locker_error_failed">无法连接 Book Locker</string>
+    <string name="load_error_offline">你已离线。请检查网络连接后重试。</string>
+    <string name="load_error_timeout">耗时过长，请重试。</string>
+    <string name="load_error_connection">无法连接，请重试。</string>
+    <string name="load_error_generic">无法加载，请重试。</string>
+    <string name="extension_problem_damaged">此扩展已损坏，请重试。</string>
+    <string name="extension_problem_listing">此仓库的列表有误，请联系其维护者。</string>
+    <string name="extension_problem_android_only">此扩展只能作为 Android 应用安装。</string>
+    <string name="extension_problem_update_app">请更新 Grimoire 以使用此扩展。</string>
+    <string name="extension_problem_tampered">此扩展可能已被篡改。请卸载后重新安装。</string>
+    <string name="extension_problem_not_loaded">此扩展无法启动。请卸载后重新安装。</string>
+    <string name="global_search_searching">正在搜索你的书源…</string>
+    <string name="browse_find_extensions">浏览扩展</string>
+    <string name="browse_extensions_need_attention">你的扩展需要处理</string>
+    <string name="browse_no_sources_match">没有匹配的书源</string>
+    <string name="action_clear_filters">清除筛选</string>
+    <string name="browse_search_novels">搜索所有书源</string>
+    <string name="extensions_repo_load_failed">无法加载 %1$s</string>
+    <string name="extensions_none_match">没有匹配的扩展</string>
+    <string name="extensions_old_app_copies">部分扩展还以 Android 应用的形式安装。你只需要 Grimoire 中的副本。</string>
+    <string name="extensions_repo_remove_title">移除 %1$s？</string>
+    <string name="extensions_repo_remove_description">从中安装的扩展会保留，但不再获得更新。</string>
+    <string name="extensions_sign_in_required">%1$s 需要登录</string>
+    <string name="extensions_no_access">无权访问 %1$s</string>
+    <string name="extensions_open_github">打开 GitHub</string>
+    <string name="extensions_tofu_details">详情</string>
+    <string name="nu_open_in_source">在 %1$s 中打开</string>
+    <string name="action_show">查看</string>
+    <string name="action_more">更多</string>
+    <string name="novel_rating_remove">移除评分</string>
+    <string name="novel_jump_action">跳转</string>
+    <string name="novel_jump_not_found">没有第 %1$s 章</string>
+    <string name="novel_edit_details">编辑详情</string>
+    <string name="novel_download_delete_all_title">删除所有下载？</string>
+    <string name="novel_download_delete_all_message">只要书源仍提供这些章节，就可以重新下载。</string>
+    <string name="novel_source_missing_error">未安装此小说的书源。</string>
+    <string name="novel_migrate_failed_message">未做任何更改，请重试。</string>
+    <string name="novel_read_progress">已读 %1$d/%2$d</string>
+    <string name="novel_quick_open">打开小说</string>
 </resources>

@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">Hủy tải xuống</string>
     <string name="chapter_remove_failed_download">Gỡ bản tải xuống bị lỗi</string>
     <string name="chapter_download_failed">Tải xuống thất bại</string>
-    <string name="chapter_downloaded_refresh_queued">Đã tải, đang chờ làm mới</string>
-    <string name="chapter_cancel_refresh">Hủy làm mới</string>
-    <string name="chapter_downloaded_refreshing">Đã tải, đang làm mới</string>
-    <string name="chapter_downloaded_refresh_failed">Đã tải, làm mới thất bại</string>
+    <string name="chapter_downloaded_refresh_queued">Đang chờ tải lại</string>
+    <string name="chapter_cancel_refresh">Hủy tải xuống</string>
+    <string name="chapter_downloaded_refreshing">Đang tải lại</string>
+    <string name="chapter_downloaded_refresh_failed">Không thể tải lại</string>
 
     <!-- More -->
     <string name="more_title">Thêm</string>

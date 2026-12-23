@@ -74,8 +74,11 @@
     <string name="novel_action_add_to_library">Agregar a la biblioteca</string>
     <string name="novel_action_in_library">En la biblioteca</string>
     <string name="novel_action_rate">Calificar</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Sitio web</string>
     <string name="novel_metadata_edited">Editado: toca para cambiar</string>
-    <string name="novel_source_uninstalled">Fuente desinstalada</string>
-    <string name="novel_source_uninstalled_named">%1$s (desinstalada)</string>
+    <string name="novel_source_uninstalled">Fuente no instalada</string>
+    <string name="novel_source_uninstalled_named">%1$s (no instalada)</string>
+    <string name="novel_rating_out_of_five">%1$s de 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s de 5 en %2$s</string>
+    <string name="novel_action_rated">Calificada con %1$d/10</string>
 </resources>

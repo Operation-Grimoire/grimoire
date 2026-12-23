@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">Anuluj pobieranie</string>
     <string name="chapter_remove_failed_download">Usuń nieudane pobieranie</string>
     <string name="chapter_download_failed">Pobieranie nie powiodło się</string>
-    <string name="chapter_downloaded_refresh_queued">Pobrano, odświeżanie w kolejce</string>
-    <string name="chapter_cancel_refresh">Anuluj odświeżanie</string>
-    <string name="chapter_downloaded_refreshing">Pobrano, odświeżanie</string>
-    <string name="chapter_downloaded_refresh_failed">Pobrano, odświeżanie nieudane</string>
+    <string name="chapter_downloaded_refresh_queued">Czeka na ponowne pobranie</string>
+    <string name="chapter_cancel_refresh">Anuluj pobieranie</string>
+    <string name="chapter_downloaded_refreshing">Ponowne pobieranie</string>
+    <string name="chapter_downloaded_refresh_failed">Nie udało się pobrać ponownie</string>
 
     <!-- More -->
     <string name="more_title">Więcej</string>

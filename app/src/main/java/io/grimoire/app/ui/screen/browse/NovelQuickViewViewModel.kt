@@ -1,6 +1,7 @@
 package io.grimoire.app.ui.screen.browse
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -28,6 +29,7 @@ import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +41,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+private const val TAG = "NovelQuickViewViewModel"
 
 /** Backing VM for the long-press preview sheet; warms the same DB cache the full detail screen uses. */
 @HiltViewModel(assistedFactory = NovelQuickViewViewModel.Factory::class)
@@ -145,7 +149,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
 
     private suspend fun loadNovel() {
         val src = source ?: run {
-            _error.value = localizedContext.getString(R.string.error_source_not_available)
+            _error.value = localizedContext.getString(R.string.novel_source_missing_error)
             _isLoading.value = false
             return
         }
@@ -208,7 +212,9 @@ class NovelQuickViewViewModel @AssistedInject constructor(
                 }
             }
             .onFailure { e ->
-                _error.value = "${e::class.simpleName}: ${e.message ?: "(no message)"}"
+                if (e is CancellationException) throw e
+                Log.w(TAG, "Loading novel failed", e)
+                _error.value = localizedContext.loadErrorMessage(e)
                 _isLoading.value = false
             }
     }

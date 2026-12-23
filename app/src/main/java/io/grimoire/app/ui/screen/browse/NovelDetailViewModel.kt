@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.browse
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -69,6 +70,7 @@ import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.util.AppLocale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -92,6 +94,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+
+private const val TAG = "NovelDetailViewModel"
 
 internal const val BROWSE_TTL_MS = 30 * 60 * 1000L
 
@@ -233,8 +237,8 @@ class NovelDetailViewModel @Inject constructor(
     fun declineTofu() = installCoordinator.declineTofu()
 
     /**
-     * Diff produced by the most recent user-triggered [refresh]; the screen shows a
-     * modal while non-null. Only chapters covered by the novel's notification
+     * Diff produced by the most recent user-triggered [refresh]; the screen shows it as
+     * a snackbar, then acknowledges it. Only chapters covered by the novel's notification
      * toggles are included — with both toggles off no summary is emitted.
      */
     private val _refreshSummary = MutableStateFlow<RefreshSummary?>(null)
@@ -343,6 +347,10 @@ class NovelDetailViewModel @Inject constructor(
     private val _novelError = MutableStateFlow<String?>(null)
     val novelError: StateFlow<String?> = _novelError.asStateFlow()
 
+    /** True when [novelError] is about the missing extension, so trying again can't help. */
+    private val _novelErrorNeedsSource = MutableStateFlow(false)
+    val novelErrorNeedsSource: StateFlow<Boolean> = _novelErrorNeedsSource.asStateFlow()
+
     private val _chaptersError = MutableStateFlow<String?>(null)
     val chaptersError: StateFlow<String?> = _chaptersError.asStateFlow()
 
@@ -443,8 +451,9 @@ class NovelDetailViewModel @Inject constructor(
     private val _nuState = MutableStateFlow<NuInfoState>(NuInfoState.Idle)
     val nuState: StateFlow<NuInfoState> = _nuState.asStateFlow()
 
-    private val _nuSearchResults = MutableStateFlow<List<NuSearchResult>>(emptyList())
-    val nuSearchResults: StateFlow<List<NuSearchResult>> = _nuSearchResults.asStateFlow()
+    /** Null until a search has finished, so the picker can tell "no results" from "not searched". */
+    private val _nuSearchResults = MutableStateFlow<List<NuSearchResult>?>(null)
+    val nuSearchResults: StateFlow<List<NuSearchResult>?> = _nuSearchResults.asStateFlow()
 
     private val _nuSearching = MutableStateFlow(false)
     val nuSearching: StateFlow<Boolean> = _nuSearching.asStateFlow()
@@ -452,6 +461,7 @@ class NovelDetailViewModel @Inject constructor(
     private var cachedNovelId: Long = -1L
     private var loadJob: Job? = null
     private var nuJob: Job? = null
+    private var nuSearchJob: Job? = null
     private var loginCheckJob: Job? = null
 
     init {
@@ -518,19 +528,8 @@ class NovelDetailViewModel @Inject constructor(
         nuJob?.cancel()
         nuJob = viewModelScope.launch {
             _nuState.value = NuInfoState.Loading
-            applyNuState(novelUpdatesRepository.infoFor(pkg, novelUrl, title))
+            _nuState.value = novelUpdatesRepository.infoFor(pkg, novelUrl, title)
         }
-    }
-
-    /**
-     * When the match is ambiguous, pre-seed the picker with the candidates so
-     * the dialog can open straight away without an extra search.
-     */
-    private fun applyNuState(state: NuInfoState) {
-        if (state is NuInfoState.Ambiguous) {
-            _nuSearchResults.value = state.candidates
-        }
-        _nuState.value = state
     }
 
     /** Triggered by the user tapping the "Load from NovelUpdates" button. */
@@ -545,14 +544,25 @@ class NovelDetailViewModel @Inject constructor(
         nuJob?.cancel()
         nuJob = viewModelScope.launch {
             _nuState.value = NuInfoState.Loading
-            applyNuState(novelUpdatesRepository.link(pkg, novelUrl, slug))
+            _nuState.value = novelUpdatesRepository.link(pkg, novelUrl, slug)
         }
+    }
+
+    /** Fills the series picker as it opens: with the matches already found, else by searching [query]. */
+    fun openNuPicker(query: String) {
+        val state = _nuState.value
+        nuSearchJob?.cancel()
+        _nuSearching.value = false
+        _nuSearchResults.value = (state as? NuInfoState.Ambiguous)?.candidates
+        if (state !is NuInfoState.Ambiguous) searchNovelUpdates(query)
     }
 
     fun searchNovelUpdates(query: String) {
         if (query.isBlank()) return
-        viewModelScope.launch {
+        nuSearchJob?.cancel()
+        nuSearchJob = viewModelScope.launch {
             _nuSearching.value = true
+            _nuSearchResults.value = null
             _nuSearchResults.value = novelUpdatesRepository.search(query)
             _nuSearching.value = false
         }
@@ -565,7 +575,7 @@ class NovelDetailViewModel @Inject constructor(
      */
     private suspend fun loadCachedNovel() {
         val existing = novelDao.getBySourceUrl(canonicalSourceId, novelUrl) ?: run {
-            _novelError.value = "Source not installed, and this novel isn't in your library"
+            failWithoutSource()
             _isLoadingNovel.value = false
             return
         }
@@ -583,6 +593,11 @@ class NovelDetailViewModel @Inject constructor(
         _categoryId.value = existing.categoryId
         _isLoadingNovel.value = false
         _isLoadingChapters.value = false
+    }
+
+    private fun failWithoutSource() {
+        _novelErrorNeedsSource.value = true
+        _novelError.value = localizedContext.getString(R.string.novel_source_missing_error)
     }
 
     private suspend fun loadLocalNovel() {
@@ -638,16 +653,8 @@ class NovelDetailViewModel @Inject constructor(
                     )
                     if (notifiable.isNotEmpty()) {
                         _refreshSummary.value = RefreshSummary(
-                            chapters = notifiable
-                                .sortedByDescending { it.chapterNumber }
-                                .map { ch ->
-                                    RefreshedChapter(
-                                        name = ch.name,
-                                        chapterNumber = ch.chapterNumber,
-                                        locked = ch.locked,
-                                        unlockedFromLocked = before[ch.id]?.locked == true,
-                                    )
-                                },
+                            count = notifiable.size,
+                            firstChapterId = notifiable.minBy { it.chapterNumber }.id,
                         )
                     }
                 }
@@ -794,7 +801,7 @@ class NovelDetailViewModel @Inject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val src = source ?: run {
-                _novelError.value = localizedContext.getString(R.string.error_source_not_available)
+                failWithoutSource()
                 return@launch
             }
             fetchFromNetwork(src)
@@ -817,7 +824,7 @@ class NovelDetailViewModel @Inject constructor(
 
     private suspend fun loadNovel(forceRefresh: Boolean) {
         val src = source ?: run {
-            _novelError.value = localizedContext.getString(R.string.error_source_not_available)
+            failWithoutSource()
             _isLoadingNovel.value = false
             return
         }
@@ -874,6 +881,7 @@ class NovelDetailViewModel @Inject constructor(
     private suspend fun fetchFromNetwork(src: Source) {
         _isLoadingNovel.value = true
         _novelError.value = null
+        _novelErrorNeedsSource.value = false
         _cloudflareBlocked.value = false
 
         val full = runCatching {
@@ -918,8 +926,10 @@ class NovelDetailViewModel @Inject constructor(
             _chapterSort.value = ChapterSort.entries.getOrElse(existing?.chapterSortOrder ?: 0) { ChapterSort.NUMBER_ASC }
             _categoryId.value = existing?.categoryId
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             if (e is CloudflareException) _cloudflareBlocked.value = true
-            _novelError.value = "${e::class.simpleName}: ${e.message ?: "(no message)"}"
+            Log.w(TAG, "Loading novel failed", e)
+            _novelError.value = localizedContext.loadErrorMessage(e)
         }.getOrNull()
 
         _isLoadingNovel.value = false
@@ -966,8 +976,10 @@ class NovelDetailViewModel @Inject constructor(
                 }
             }
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             if (e is CloudflareException) _cloudflareBlocked.value = true
-            _chaptersError.value = "${e::class.simpleName}: ${e.message ?: "(no message)"}"
+            Log.w(TAG, "Loading chapters failed", e)
+            _chaptersError.value = localizedContext.loadErrorMessage(e)
         }
 
         _isLoadingChapters.value = false
@@ -1028,7 +1040,7 @@ class NovelDetailViewModel @Inject constructor(
     /** Downloads and imports the whole-book EPUB for an [EpubSource]. */
     fun downloadBook() {
         val src = source as? EpubSource ?: run {
-            _bookDownload.value = BookDownloadState.Error(localizedContext.getString(R.string.error_source_not_available))
+            _bookDownload.value = BookDownloadState.Error(localizedContext.getString(R.string.novel_source_missing_error))
             return
         }
         if (_bookDownload.value is BookDownloadState.Downloading) return
@@ -1042,10 +1054,9 @@ class NovelDetailViewModel @Inject constructor(
                     _bookDownload.value = BookDownloadState.Done
                 }
                 .onFailure { e ->
-                    _bookDownload.value = BookDownloadState.Error(
-                        e.message ?: e::class.simpleName
-                            ?: localizedContext.getString(R.string.error_download_failed),
-                    )
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "Downloading the book failed", e)
+                    _bookDownload.value = BookDownloadState.Error(localizedContext.loadErrorMessage(e))
                 }
         }
     }
@@ -1088,10 +1099,8 @@ class NovelDetailViewModel @Inject constructor(
                     )
                 },
                 onFailure = { e ->
-                    _exportEvent.value = ExportEvent.Error(
-                        e.message ?: e::class.simpleName
-                            ?: localizedContext.getString(R.string.error_export_failed),
-                    )
+                    Log.w(TAG, "EPUB export failed", e)
+                    _exportEvent.value = ExportEvent.Error(localizedContext.getString(R.string.error_export_failed))
                 },
             )
             _isExporting.value = false
@@ -1194,10 +1203,10 @@ class NovelDetailViewModel @Inject constructor(
             runCatching { migrator.migrate(migrateFromId, cachedNovelId) }.fold(
                 onSuccess = { _migrationState.value = MigrationState.Success },
                 onFailure = { e ->
-                    _migrationState.value = MigrationState.Error(
-                        e.message ?: e::class.simpleName
-                            ?: localizedContext.getString(R.string.novel_migrate_failed),
-                    )
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "Migration failed", e)
+                    _migrationState.value =
+                        MigrationState.Error(localizedContext.getString(R.string.novel_migrate_failed_message))
                 },
             )
         }
@@ -1216,13 +1225,7 @@ class NovelDetailViewModel @Inject constructor(
      */
     fun shareData(): io.grimoire.app.util.NovelShareData {
         val list = chapters.value
-        val lockedCount = list.count { it.locked }
-        val total = if (includeLockedInTotals.value) {
-            list.size
-        } else {
-            (list.size - lockedCount).coerceAtLeast(0)
-        }
-        val read = list.count { it.read }
+        val (read, total) = readProgress(list, includeLockedInTotals.value)
         val percent = if (total > 0) (read * 100 / total).coerceIn(0, 100) else 0
         val n = novel.value
         return io.grimoire.app.util.NovelShareData(
@@ -1253,16 +1256,8 @@ sealed interface BookDownloadState {
     data class Error(val message: String) : BookDownloadState
 }
 
-/** Chapters discovered by a user-triggered refresh of a single novel. */
-data class RefreshSummary(val chapters: List<RefreshedChapter>)
-
-data class RefreshedChapter(
-    val name: String,
-    val chapterNumber: Float,
-    val locked: Boolean,
-    /** True when the chapter existed before but was locked, and is now unlocked. */
-    val unlockedFromLocked: Boolean,
-)
+/** New chapters found by a user-triggered refresh, and the one to read first. */
+data class RefreshSummary(val count: Int, val firstChapterId: Long)
 
 /** Sign-in state of the backing source. */
 enum class LoginState { UNKNOWN, NOT_SUPPORTED, SIGNED_OUT, SIGNED_IN }

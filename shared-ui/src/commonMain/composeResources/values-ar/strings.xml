@@ -80,8 +80,11 @@
     <string name="novel_action_add_to_library">إضافة إلى المكتبة</string>
     <string name="novel_action_in_library">في المكتبة</string>
     <string name="novel_action_rate">تقييم</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">الموقع</string>
     <string name="novel_metadata_edited">معدّل — انقر للتغيير</string>
-    <string name="novel_source_uninstalled">أُلغي تثبيت المصدر</string>
-    <string name="novel_source_uninstalled_named">%1$s (أُلغي تثبيته)</string>
+    <string name="novel_source_uninstalled">المصدر غير مثبّت</string>
+    <string name="novel_source_uninstalled_named">%1$s (غير مثبّت)</string>
+    <string name="novel_rating_out_of_five">%1$s من 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s من 5 على %2$s</string>
+    <string name="novel_action_rated">التقييم %1$d/10</string>
 </resources>

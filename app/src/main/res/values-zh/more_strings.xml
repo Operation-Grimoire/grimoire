@@ -24,10 +24,10 @@
     <string name="chapter_cancel_download">取消下载</string>
     <string name="chapter_remove_failed_download">移除失败的下载</string>
     <string name="chapter_download_failed">下载失败</string>
-    <string name="chapter_downloaded_refresh_queued">已下载，已加入刷新队列</string>
-    <string name="chapter_cancel_refresh">取消刷新</string>
-    <string name="chapter_downloaded_refreshing">已下载，正在刷新</string>
-    <string name="chapter_downloaded_refresh_failed">已下载，刷新失败</string>
+    <string name="chapter_downloaded_refresh_queued">等待重新下载</string>
+    <string name="chapter_cancel_refresh">取消下载</string>
+    <string name="chapter_downloaded_refreshing">正在重新下载</string>
+    <string name="chapter_downloaded_refresh_failed">无法重新下载</string>
 
     <!-- 更多 -->
     <string name="more_title">更多</string>

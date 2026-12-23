@@ -70,8 +70,11 @@
     <string name="novel_action_add_to_library">서재에 추가</string>
     <string name="novel_action_in_library">서재에 있음</string>
     <string name="novel_action_rate">평가</string>
-    <string name="novel_action_webview">웹뷰</string>
+    <string name="novel_action_webview">웹사이트</string>
     <string name="novel_metadata_edited">편집됨 · 탭하여 변경</string>
-    <string name="novel_source_uninstalled">소스 제거됨</string>
-    <string name="novel_source_uninstalled_named">%1$s (제거됨)</string>
+    <string name="novel_source_uninstalled">소스가 설치되지 않음</string>
+    <string name="novel_source_uninstalled_named">%1$s(설치되지 않음)</string>
+    <string name="novel_rating_out_of_five">5점 만점에 %1$s점</string>
+    <string name="novel_rating_out_of_five_on">%2$s에서 5점 만점에 %1$s점</string>
+    <string name="novel_action_rated">평점 %1$d/10</string>
 </resources>

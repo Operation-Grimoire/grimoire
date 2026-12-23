@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">إلغاء التنزيل</string>
     <string name="chapter_remove_failed_download">إزالة التنزيل الفاشل</string>
     <string name="chapter_download_failed">فشل التنزيل</string>
-    <string name="chapter_downloaded_refresh_queued">منزّل، التحديث في الانتظار</string>
-    <string name="chapter_cancel_refresh">إلغاء التحديث</string>
-    <string name="chapter_downloaded_refreshing">منزّل، جارٍ التحديث</string>
-    <string name="chapter_downloaded_refresh_failed">منزّل، فشل التحديث</string>
+    <string name="chapter_downloaded_refresh_queued">بانتظار التنزيل مجددًا</string>
+    <string name="chapter_cancel_refresh">إلغاء التنزيل</string>
+    <string name="chapter_downloaded_refreshing">جارٍ التنزيل مجددًا</string>
+    <string name="chapter_downloaded_refresh_failed">تعذّر التنزيل مجددًا</string>
 
     <!-- More -->
     <string name="more_title">المزيد</string>
@@ -202,7 +202,7 @@
     <string name="downloads_parallel_summary">عدد الفصول التي تُنزَّل في الوقت نفسه</string>
     <string name="downloads_move_to_top">نقل إلى الأعلى</string>
     <string name="downloads_cancel_failed">إلغاء الفاشلة</string>
-    <string name="downloads_redownload">إعادة التنزيل</string>
+    <string name="downloads_redownload">تنزيل مجددًا</string>
     <string name="downloads_delete_download">حذف التنزيل</string>
     <string name="downloads_delete_options">خيارات التنزيل</string>
     <string name="downloads_empty">لا توجد تنزيلات</string>

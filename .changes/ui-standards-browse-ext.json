@@ -1,0 +1,12 @@
+{
+  "android": [
+    {"category": "feature", "text": "Novel pages are simpler: chapters come sooner, chapter actions have labels, and NovelUpdates opens from one row."},
+    {"category": "feature", "text": "Extensions, repositories and filters are easier to use, with clear messages when a list is empty or cannot load."},
+    {"category": "feature", "text": "Search across sources keeps results in place while other sources are still loading."},
+    {"category": "fix", "text": "Jump to chapter goes to the right chapter, and says when that chapter is not in the list."},
+    {"category": "fix", "text": "When more novels fail to load, the list says so and offers Retry instead of loading forever."},
+    {"category": "fix", "text": "Deleting all downloads or removing a repository asks you to confirm first."},
+    {"category": "fix", "text": "Migrate search no longer shows blank or repeated novels."}
+  ],
+  "desktop": []
+}

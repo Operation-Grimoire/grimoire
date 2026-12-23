@@ -70,8 +70,11 @@
     <string name="novel_action_add_to_library">ライブラリに追加</string>
     <string name="novel_action_in_library">ライブラリに追加済み</string>
     <string name="novel_action_rate">評価</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">ウェブサイト</string>
     <string name="novel_metadata_edited">編集済み — タップで変更</string>
-    <string name="novel_source_uninstalled">ソースはアンインストール済み</string>
-    <string name="novel_source_uninstalled_named">%1$s（アンインストール済み）</string>
+    <string name="novel_source_uninstalled">ソースがインストールされていません</string>
+    <string name="novel_source_uninstalled_named">%1$s（未インストール）</string>
+    <string name="novel_rating_out_of_five">5点中%1$s点</string>
+    <string name="novel_rating_out_of_five_on">%2$s で5点中%1$s点</string>
+    <string name="novel_action_rated">評価 %1$d/10</string>
 </resources>

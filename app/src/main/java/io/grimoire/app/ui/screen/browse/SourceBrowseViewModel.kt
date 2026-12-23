@@ -140,11 +140,15 @@ class SourceBrowseViewModel @Inject constructor(
     /**
      * True when the most recent load hit a Cloudflare challenge that the
      * silent interceptor couldn't solve. Surfaced separately from [_error]
-     * because the UI shows a dedicated "open in WebView" CTA rather than the
+     * because the UI shows a dedicated "Open website" CTA rather than the
      * generic error message + retry.
      */
     private val _cloudflareBlocked = MutableStateFlow(false)
     val cloudflareBlocked: StateFlow<Boolean> = _cloudflareBlocked.asStateFlow()
+
+    /** Why the next page failed, when the pages before it are still listed. */
+    private val _loadMoreError = MutableStateFlow<String?>(null)
+    val loadMoreError: StateFlow<String?> = _loadMoreError.asStateFlow()
 
     /** True once at least one non-blank fetch has completed with results (even if empty). */
     private val _hasLoaded = MutableStateFlow(false)
@@ -240,11 +244,9 @@ class SourceBrowseViewModel @Inject constructor(
                     _filterLoadState.value = FilterLoadState.Loaded
                 }
                 .onFailure { e ->
+                    if (e is CancellationException) throw e
                     Log.e(TAG, "Failed to load filter options [pkg=$packageName]", e)
-                    _filterLoadState.value = FilterLoadState.Error(
-                        e.message ?: e::class.simpleName
-                            ?: localizedContext.getString(R.string.error_unknown)
-                    )
+                    _filterLoadState.value = FilterLoadState.Error(localizedContext.loadErrorMessage(e))
                 }
         }
     }
@@ -298,10 +300,23 @@ class SourceBrowseViewModel @Inject constructor(
         browsePreferences.gridColumns.set(count.coerceIn(2, 5))
     }
 
-    fun retry() = load(reset = true)
+    /** Hides the search: drops the query and goes back to what was browsed before it. */
+    fun closeSearch() {
+        val hadQuery = _query.value.isNotBlank()
+        _query.value = ""
+        when {
+            _mode.value != BrowseMode.SEARCH -> Unit
+            _activeFilters.value.isEmpty() -> setMode(defaultMode())
+            hadQuery -> load(reset = true)
+        }
+    }
 
+    /** Reloads from the first page, or only the page that failed when earlier ones are listed. */
+    fun retry() = load(reset = _novels.value.isEmpty() || _loadMoreError.value == null)
+
+    /** Loads the next page as the list scrolls. A failed page waits for [retry]. */
     fun loadMore() {
-        if (_isLoadingMore.value || !_hasMore.value || _isLoading.value) return
+        if (_isLoadingMore.value || !_hasMore.value || _isLoading.value || _loadMoreError.value != null) return
         load(reset = false)
     }
 
@@ -338,6 +353,7 @@ class SourceBrowseViewModel @Inject constructor(
             _isLoading.value = false
             _isLoadingMore.value = false
             _error.value = null
+            _loadMoreError.value = null
             _cloudflareBlocked.value = false
             return
         }
@@ -353,6 +369,7 @@ class SourceBrowseViewModel @Inject constructor(
                 page++
             }
             _error.value = null
+            _loadMoreError.value = null
             _cloudflareBlocked.value = false
 
             runCatching {
@@ -377,12 +394,19 @@ class SourceBrowseViewModel @Inject constructor(
                 if (e is CancellationException) throw e
                 if (generation != loadGeneration) return@onFailure
                 Log.e(TAG, "Load failed [mode=$requestMode page=$page pkg=$packageName]", e)
-                if (e is CloudflareException) {
-                    _cloudflareBlocked.value = true
+                val blocked = e is CloudflareException
+                _cloudflareBlocked.value = blocked
+                val message = if (blocked) {
+                    localizedContext.getString(R.string.source_browse_cloudflare_description, sourceName)
                 } else {
-                    _error.value = "${e::class.simpleName}: ${e.message ?: "(no message)"}"
+                    localizedContext.loadErrorMessage(e)
                 }
-                if (!reset) page--
+                if (reset) {
+                    if (!blocked) _error.value = message
+                } else {
+                    page--
+                    _loadMoreError.value = message
+                }
             }
 
             if (generation == loadGeneration) {

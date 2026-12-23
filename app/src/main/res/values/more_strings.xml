@@ -24,10 +24,10 @@
     <string name="chapter_cancel_download">Cancel download</string>
     <string name="chapter_remove_failed_download">Remove failed download</string>
     <string name="chapter_download_failed">Download failed</string>
-    <string name="chapter_downloaded_refresh_queued">Downloaded, refresh queued</string>
-    <string name="chapter_cancel_refresh">Cancel refresh</string>
-    <string name="chapter_downloaded_refreshing">Downloaded, refreshing</string>
-    <string name="chapter_downloaded_refresh_failed">Downloaded, refresh failed</string>
+    <string name="chapter_downloaded_refresh_queued">Waiting to download again</string>
+    <string name="chapter_cancel_refresh">Cancel download</string>
+    <string name="chapter_downloaded_refreshing">Downloading again</string>
+    <string name="chapter_downloaded_refresh_failed">Couldn’t download again</string>
 
     <!-- More -->
     <string name="more_title">More</string>
@@ -181,7 +181,7 @@
     <string name="downloads_parallel_summary">Number of chapters downloaded at once</string>
     <string name="downloads_move_to_top">Move to top</string>
     <string name="downloads_cancel_failed">Cancel failed</string>
-    <string name="downloads_redownload">Redownload</string>
+    <string name="downloads_redownload">Download again</string>
     <string name="downloads_delete_download">Delete download</string>
     <string name="downloads_delete_options">Download options</string>
     <string name="downloads_empty">No downloads</string>

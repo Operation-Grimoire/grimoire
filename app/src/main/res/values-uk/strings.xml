@@ -229,7 +229,7 @@
     <string name="library_auto_download_enabled">Автозавантаження ввімкнено</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">Усі</string>
+    <string name="filter_all">Будь-який</string>
     <string name="source_pinned">Закріплені</string>
 
     <!-- Browse -->
@@ -244,7 +244,7 @@
     <string name="browse_pin">Закріпити</string>
     <string name="browse_unpin">Відкріпити</string>
     <string name="browse_uninstall">Видалити</string>
-    <string name="browse_no_extensions">Немає встановлених розширень\nТоркніться значка розширень, щоб додати</string>
+    <string name="browse_no_extensions">Немає встановлених розширень</string>
     <string name="browse_pinned">Закріплені</string>
     <string name="browse_filter_sources">Фільтрувати джерела</string>
     <string name="browse_filter_sources_placeholder">Фільтрувати джерела…</string>
@@ -262,8 +262,6 @@
     <string name="browse_novelupdates_rankings">Рейтинги</string>
     <string name="browse_novelupdates_latest">Нове</string>
     <string name="browse_novelupdates_saved">Збережене</string>
-    <string name="browse_filter">Фільтр</string>
-    <string name="browse_search">Пошук</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">Застосувати</string>
@@ -273,7 +271,6 @@
     <string name="action_done">Готово</string>
     <string name="action_edit">Редагувати</string>
     <string name="action_forward">Уперед</string>
-    <string name="action_go">Перейти</string>
     <string name="action_install">Установити</string>
     <string name="action_later">Пізніше</string>
     <string name="action_ok">OK</string>
@@ -298,7 +295,7 @@
     <string name="action_more_actions">Інші дії</string>
     <string name="action_open_in_webview">Відкрити вебсайт</string>
     <string name="action_open_in_browser">Відкрити в браузері</string>
-    <string name="action_copy_url">Копіювати URL</string>
+    <string name="action_copy_url">Копіювати посилання</string>
     <string name="action_stop_loading">Зупинити завантаження</string>
     <string name="action_decrease">Зменшити</string>
     <string name="action_increase">Збільшити</string>
@@ -308,7 +305,6 @@
     <string name="content_description_in_library">У бібліотеці</string>
     <string name="content_description_locked">Заблоковано</string>
     <string name="content_description_rating">Рейтинг</string>
-    <string name="content_description_language">Мова</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">Збережено в Pictures/Grimoire</string>
@@ -325,7 +321,6 @@
     <string name="global_search_tab_all">Усі</string>
     <string name="global_search_tab_pinned">Закріплені</string>
     <string name="global_search_tab_results">З результатами</string>
-    <string name="global_search_scope_tip">Пошук у всіх джерелах. Порада: утримуйте джерело в Огляді й торкніться «Закріпити», щоб шукати лише в улюблених.</string>
     <string name="global_search_see_all">Усі</string>
     <string name="global_search_no_results">Немає результатів</string>
     <string name="source_browse_search_placeholder">Пошук у %1$s…</string>
@@ -333,16 +328,13 @@
     <string name="source_browse_latest">Нове</string>
     <string name="source_browse_filters">Фільтри</string>
     <string name="source_browse_source_settings">Налаштування джерела</string>
-    <string name="source_browse_cloudflare_title">Перевірка Cloudflare</string>
-    <string name="source_browse_cloudflare_description">%1$s захищено перевіркою Cloudflare, яку не вдалося пройти автоматично. Відкрийте його у WebView і пройдіть перевірку там — коли повернетеся, спроба повториться автоматично.</string>
+    <string name="source_browse_cloudflare_title">Потрібна перевірка</string>
+    <string name="source_browse_cloudflare_description">%1$s хоче переконатися, що ви людина.</string>
     <string name="source_browse_type_to_search">Введіть запит для пошуку в %1$s</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">Перезавантажити фільтри</string>
-    <string name="source_filters_need_load">Параметри фільтрів потрібно завантажити з джерела.</string>
-    <string name="source_filters_load">Завантажити фільтри</string>
     <string name="source_filters_loading">Завантаження фільтрів…</string>
-    <string name="source_filters_load_failed">Не вдалося завантажити фільтри: %1$s</string>
     <string name="source_filter_include">Включити</string>
     <string name="source_filter_exclude">Виключити</string>
     <string name="source_filter_any">Будь-який</string>
@@ -352,43 +344,27 @@
         <item quantity="many">Вибрано: %1$d</item>
         <item quantity="other">Вибрано: %1$d</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="one">Фільтрувати %1$d варіант…</item>
-        <item quantity="few">Фільтрувати %1$d варіанти…</item>
-        <item quantity="many">Фільтрувати %1$d варіантів…</item>
-        <item quantity="other">Фільтрувати %1$d варіанта…</item>
-    </plurals>
     <string name="source_filter_no_matches">Немає збігів</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">Додати до бібліотеки</string>
-    <string name="novel_action_remove_from_library">Вилучити з бібліотеки</string>
-    <string name="novel_action_change_category">Змінити категорію</string>
-    <string name="novel_loading">Завантаження…</string>
     <string name="novel_expand">Розгорнути</string>
     <string name="novel_collapse">Згорнути</string>
-    <string name="novel_edit_field_title">назву</string>
-    <string name="novel_edit_field_author">автора</string>
-    <string name="novel_edit_field_status">статус</string>
-    <string name="novel_edit_field_genres">жанри</string>
-    <string name="novel_edit_field_description">опис</string>
-    <string name="novel_edit_title">Редагувати %1$s</string>
+    <string name="novel_edit_field_title">Назву</string>
+    <string name="novel_edit_field_author">Автора</string>
+    <string name="novel_edit_field_status">Статус</string>
+    <string name="novel_edit_field_genres">Жанри</string>
+    <string name="novel_edit_field_description">Опис</string>
     <string name="novel_edit_reset_to_source">Скинути до даних джерела</string>
     <string name="novel_edit_no_genres">Немає жанрів</string>
     <string name="novel_edit_drag_to_reorder">Перетягніть, щоб змінити порядок</string>
     <string name="novel_edit_remove_genre">Вилучити %1$s</string>
     <string name="novel_edit_add_genre">Додати жанр</string>
-    <string name="novel_rating_info_title">Про цей рейтинг</string>
-    <string name="novel_rating_info_description">Цей рейтинг надає %1$s, і він відображає думку тамтешніх читачів — а не вашу активність у Grimoire.</string>
-    <string name="novel_rating_source_fallback">джерело</string>
-    <string name="novel_rating_got_it">Зрозуміло</string>
     <string name="novel_your_rating">Ваша оцінка</string>
-    <string name="novel_rating_hint">Ваша власна оцінка, окремо від рейтингу джерела.</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">Джерело не встановлено</string>
-    <string name="novel_source_missing_message">%1$s не встановлено на цьому пристрої. Збережені дані й завантажені розділи залишаються доступними, але ви не зможете отримувати нові розділи чи відкрити джерело, доки не встановите його розширення знову.</string>
-    <string name="novel_source_missing_generic">Джерело цієї новели</string>
-    <string name="novel_source_missing_named">«%1$s»</string>
+    <string name="novel_source_missing_message">Встановіть %1$s, щоб отримувати нові розділи. Ваші завантаження й далі працюють.</string>
+    <string name="novel_source_missing_generic">Встановіть джерело цього роману, щоб отримувати нові розділи. Ваші завантаження й далі працюють.</string>
     <string name="novel_cover_url_title">URL обкладинки</string>
     <string name="novel_cover_replace_image">Замінити зображенням</string>
     <string name="novel_cover_replace_url">Замінити за URL</string>
@@ -409,23 +385,15 @@
         <item quantity="many">%1$d нових розділів</item>
         <item quantity="other">%1$d нового розділу</item>
     </plurals>
-    <string name="novel_refresh_unlocked">Розблоковано</string>
     <string name="novel_chapter_number">Розділ %1$s</string>
     <string name="novel_untitled_chapter">Розділ без назви</string>
     <string name="novel_new_chapters_title">Нові розділи</string>
-    <string name="novel_new_chapters_description">Виберіть, що робити, коли синхронізація знаходить нові розділи цієї новели.</string>
     <string name="novel_notify_new">Сповіщати про нові розділи</string>
-    <string name="novel_notify_new_description">Коли синхронізація знаходить розділи, доступні для читання зараз.</string>
     <string name="novel_notify_locked">Сповіщати про нові заблоковані розділи</string>
-    <string name="novel_notify_locked_description">Коли синхронізація знаходить розділи, доступні лише за платною підпискою.</string>
     <string name="novel_auto_download_new">Автозавантаження нових розділів</string>
-    <string name="novel_auto_download_new_description">Додавати доступні розділи до черги завантаження, щойно синхронізація їх знайде.</string>
     <string name="novel_next_chapter">Наступний розділ</string>
-    <string name="novel_locked_title">Розділ заблоковано</string>
-    <string name="novel_locked_signed_in">«%1$s» — преміум-розділ, який ваш обліковий запис %2$s ще не розблокував. Розблокуйте його на %2$s, а потім оновіть, щоб читати тут.</string>
-    <string name="novel_locked_signed_out">«%1$s» заблоковано. Для читання потрібен обліковий запис %2$s, у якому ці розділи придбано. Увійдіть, щоб читати розділи, розблоковані у вашому обліковому записі.</string>
+    <string name="novel_locked_title">Цей розділ заблоковано на %1$s</string>
     <string name="novel_log_in">Увійти</string>
-    <string name="novel_open_source">Відкрити %1$s</string>
     <string name="novel_migrate_confirm_title">Перенести до цієї новели?</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="one">%1$d розділ буде тут позначено як прочитаний.</item>
@@ -460,7 +428,6 @@
     <string name="novel_redownload_epub">Завантажити EPUB знову</string>
     <string name="novel_loading_page">Завантаження сторінки %1$d…</string>
     <string name="novel_loading_page_of">Завантаження сторінки %1$d з %2$d…</string>
-    <string name="novel_loading_chapters">Завантаження розділів…</string>
     <string name="novel_chapters_title">Розділи</string>
     <string name="novel_chapter_filtered_count">%1$d з %2$d</string>
     <plurals name="novel_chapter_total">
@@ -476,27 +443,24 @@
     <string name="novel_sort_number_desc">Номер (за спаданням)</string>
     <string name="novel_sort_date_oldest">Дата (спершу старі)</string>
     <string name="novel_sort_date_newest">Дата (спершу нові)</string>
-    <string name="novel_search_chapters_placeholder">Пошук розділів…</string>
-    <string name="novel_locked_login_banner">Деякі розділи заблоковано. Увійдіть у %1$s, щоб читати розділи, розблоковані у вашому обліковому записі.</string>
+    <string name="novel_locked_login_banner">Увійдіть у %1$s, щоб читати розблоковані розділи.</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">Завантажити з NovelUpdates</string>
     <string name="nu_multiple_matches">Кілька збігів на NovelUpdates.</string>
-    <string name="nu_choose_match">Виберіть правильний</string>
+    <string name="nu_choose_match">Вибрати серію</string>
     <string name="nu_no_match">На NovelUpdates збігів не знайдено.</string>
     <string name="nu_link_manually">Зв’язати вручну</string>
-    <string name="nu_unavailable">NovelUpdates недоступний.</string>
+    <string name="nu_unavailable">Не вдалося завантажити NovelUpdates</string>
     <string name="nu_link_title">Зв’язати з NovelUpdates</string>
     <string name="nu_search_label">Пошук на NovelUpdates</string>
     <string name="nu_search_empty">Нічого не знайдено — спробуйте коротшу або іншу назву.</string>
-    <string name="nu_status">Статус</string>
     <string name="nu_also_known_as">Інші назви</string>
     <string name="nu_recommended">Рекомендовані</string>
-    <string name="nu_wrong_series">Не та серія?</string>
+    <string name="nu_wrong_series">Змінити серію</string>
     <string name="nu_saved_title">Збережене на NovelUpdates</string>
-    <string name="nu_nothing_saved">Поки нічого не збережено</string>
-    <string name="nu_nothing_saved_description">Торкніться значка збереження на серії NovelUpdates, щоб зберегти її тут. Збережені серії — це лише записи NovelUpdates; щоб читати, додайте серію з джерела.</string>
+    <string name="nu_nothing_saved_description">Тут з’являтимуться серії, збережені на NovelUpdates.</string>
     <string name="nu_remove_saved_title">Вилучити зі збереженого?</string>
     <string name="nu_rankings">Рейтинги</string>
     <string name="nu_ranking_popular_month">Популярне (місяць)</string>
@@ -506,8 +470,8 @@
     <string name="nu_ranking_activity_all">Активність (весь час)</string>
     <string name="nu_latest">Нове</string>
     <string name="nu_genres">Жанри</string>
-    <string name="nu_match_all">Збіг з УСІМА</string>
-    <string name="nu_match_any">Збіг з БУДЬ-ЯКИМ</string>
+    <string name="nu_match_all">Усі вибрані</string>
+    <string name="nu_match_any">Будь-який із вибраних</string>
     <string name="nu_language">Мова</string>
     <string name="nu_order_by">Сортувати за</string>
     <string name="nu_sort_readers">Читачі</string>
@@ -520,47 +484,29 @@
     <string name="nu_sort_title">Назва (А–Я)</string>
     <string name="nu_ascending">За зростанням</string>
     <string name="nu_descending">За спаданням</string>
-    <string name="nu_exclude_genres">Виключити жанри</string>
     <string name="nu_novel_type">Тип новели</string>
     <string name="nu_type_light_novel">Лайт-новела</string>
     <string name="nu_type_published_novel">Видана новела</string>
     <string name="nu_type_web_novel">Веб-новела</string>
     <string name="nu_story_status">Статус історії</string>
     <string name="nu_tags">Теги</string>
-    <string name="nu_exclude_tags">Виключити теги</string>
-    <string name="nu_exclude_tags_count">Виключити теги (%1$d)</string>
-    <string name="nu_include_tags">Включити теги</string>
-    <string name="nu_include_tags_count">Включити теги (%1$d)</string>
     <string name="nu_loading_tags">Завантаження тегів…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="one">Фільтрувати %1$d тег…</item>
-        <item quantity="few">Фільтрувати %1$d теги…</item>
-        <item quantity="many">Фільтрувати %1$d тегів…</item>
-        <item quantity="other">Фільтрувати %1$d тега…</item>
-    </plurals>
     <string name="nu_save">Зберегти</string>
     <string name="nu_remove_from_saved">Вилучити зі збереженого</string>
     <string name="nu_artists">Художник: %1$s</string>
-    <string name="nu_listing_hint">Запис NovelUpdates — додайте з джерела, щоб читати</string>
-    <string name="nu_description">Опис</string>
     <string name="nu_find_sources">Знайти в моїх джерелах</string>
     <string name="nu_read_with">Читати в</string>
-    <string name="nu_tap_to_install">Торкніться, щоб установити це джерело</string>
-    <string name="nu_installed_open">Встановлено · відкрийте, щоб читати</string>
     <string name="nu_details">Подробиці</string>
-    <string name="nu_year">Рік</string>
     <string name="nu_release_frequency">Частота виходу</string>
     <string name="nu_licensed">Ліцензовано</string>
     <string name="nu_completely_translated">Повністю перекладено</string>
     <string name="nu_original_publisher">Оригінальний видавець</string>
     <string name="nu_english_publisher">Англомовний видавець</string>
-    <string name="nu_reading_lists">Списки читання</string>
     <string name="nu_yes">Так</string>
     <string name="nu_no">Ні</string>
     <string name="nu_latest_releases">Останні випуски</string>
     <string name="nu_show_less">Показати менше</string>
     <string name="nu_show_all">Показати всі (%1$d)</string>
-    <string name="nu_view_all">Переглянути все на NovelUpdates</string>
     <string name="nu_reviews">Відгуки</string>
     <string name="nu_reviews_count">Відгуки (%1$d)</string>
     <string name="nu_review_progress">Прогрес: %1$s</string>
@@ -570,7 +516,6 @@
         <item quantity="many">%1$d вподобань</item>
         <item quantity="other">%1$d вподобання</item>
     </plurals>
-    <string name="nu_more_reviews">Більше відгуків на NovelUpdates</string>
     <string name="nu_language_chinese">Китайська</string>
     <string name="nu_language_filipino">Філіппінська</string>
     <string name="nu_language_indonesian">Індонезійська</string>
@@ -644,7 +589,7 @@
     <string name="source_settings_saved">Збережено</string>
     <string name="source_login_title">Вхід у %1$s</string>
     <string name="source_login_unsupported">Це джерело не підтримує вхід.</string>
-    <string name="webview_url_copied">URL скопійовано</string>
+    <string name="webview_url_copied">Посилання скопійовано</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">Наступний розділ</string>
@@ -676,42 +621,30 @@
     <string name="extensions_language">Мова</string>
     <string name="extensions_adult_content">Вміст для дорослих</string>
     <string name="extensions_add_repository">Додати репозиторій</string>
-    <string name="extensions_no_repositories">Немає репозиторіїв\nТоркніться +, щоб додати</string>
+    <string name="extensions_no_repositories">Немає репозиторіїв</string>
     <string name="extensions_options">Параметри</string>
     <string name="extensions_rate_limit_title">Досягнуто ліміту запитів GitHub</string>
-    <string name="extensions_rate_limit_anonymous">Ви вичерпали ліміт анонімних запитів GitHub (60 на годину). Під’єднайте обліковий запис GitHub, щоб збільшити його до 5000 на годину, або спробуйте пізніше.</string>
-    <string name="extensions_rate_limit_connected">Ви вичерпали ліміт запитів GitHub. Зачекайте трохи й спробуйте знову.</string>
+    <string name="extensions_rate_limit_anonymous">Під’єднайте обліковий запис, щоб продовжити, або спробуйте за годину.</string>
+    <string name="extensions_rate_limit_connected">Спробуйте ще раз за годину.</string>
     <string name="extensions_connect_github">Під’єднати GitHub</string>
-    <string name="extensions_remove_title">Вилучити розширення?</string>
-    <string name="extensions_remove_description">Вилучити %1$s?</string>
+    <string name="extensions_remove_title">Видалити %1$s?</string>
     <string name="extensions_all">Усі</string>
     <string name="extensions_hide_adult">Приховати 18+</string>
     <string name="extensions_only_adult">Лише 18+</string>
-    <string name="extensions_update_available">Доступне оновлення: v%1$s</string>
+    <string name="extensions_update_available">%1$s → %2$s</string>
     <string name="extensions_update">Оновити</string>
-    <string name="extensions_empty_all">Розширень не знайдено\nДодайте репозиторій, щоб знайти розширення</string>
-    <string name="extensions_empty_installed">Немає встановлених розширень\nДодайте репозиторій, щоб знайти розширення</string>
-    <string name="extensions_empty_available">Немає доступних розширень\nДодайте репозиторій, щоб знайти розширення</string>
+    <string name="extensions_empty_all">Розширень не знайдено</string>
     <string name="extensions_empty_updates">Усе оновлено</string>
     <string name="extensions_edit_repository">Редагувати репозиторій</string>
-    <string name="extensions_add_repository_title">Додати репозиторій</string>
     <string name="extensions_repository_name">Назва</string>
     <string name="extensions_repository_index_url">URL індексу</string>
     <string name="extensions_repository_url_error">Має бути URL http(s), що закінчується на .json</string>
-    <string name="extensions_sign_in_required_one">Потрібен вхід для %1$s</string>
-    <string name="extensions_sign_in_required_many">Потрібен вхід для %1$s</string>
-    <string name="extensions_private_repositories">Схоже, це приватні репозиторії GitHub. Під’єднайте обліковий запис GitHub, щоб завантажити їх.</string>
-    <string name="extensions_no_access_one">Немає доступу до %1$s</string>
-    <string name="extensions_no_access_many">Немає доступу до %1$s</string>
-    <string name="extensions_org_access">Ви ввійшли як @%1$s, але цей застосунок OAuth ще не отримав доступу до організації-власника. Схваліть його на github.com/settings/applications, а потім потягніть униз, щоб оновити.</string>
-    <string name="extensions_manage_github">Керувати підключенням GitHub</string>
-    <string name="extensions_more_languages">%1$s і ще %2$d</string>
+    <string name="extensions_private_repositories">Під’єднайте обліковий запис GitHub, щоб завантажити його.</string>
+    <string name="extensions_org_access">Ваш обліковий запис GitHub ще не може відкрити цей репозиторій. Схваліть Grimoire на GitHub, а потім оновіть.</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Джерело недоступне</string>
     <string name="error_chapter_not_found">Розділ не знайдено</string>
-    <string name="error_unknown">Невідома помилка</string>
-    <string name="error_failed">Помилка</string>
     <string name="error_no_readable_pages">Це джерело не надає сторінок розділів для читання</string>
     <string name="error_download_failed">Не вдалося завантажити</string>
     <string name="error_export_failed">Не вдалося експортувати</string>
@@ -725,7 +658,6 @@
         <item quantity="many">Експортовано %1$d розділів</item>
         <item quantity="other">Експортовано %1$d розділу</item>
     </plurals>
-    <string name="extension_api_required">Розширення потребує API %1$s (API застосунку: %2$s)</string>
     <string name="reader_position_save_error">Позицію читання не збережено</string>
     <string name="reader_position_empty">Цей розділ не має видимого вмісту</string>
     <string name="reader_position_reload">Перезавантажте цей розділ, щоб зберегти позицію читання</string>
@@ -739,51 +671,26 @@
     <string name="browse_settings_private_extensions">Встановлювати розширення всередині Grimoire (рекомендовано)</string>
     <string name="browse_settings_private_extensions_summary">Встановлюйте та оновлюйте розширення без діалогів інсталятора Android. Розширення, вже встановлені як застосунки, й надалі виявляються.</string>
     <string name="data_extensions">Розширення</string>
-    <string name="extension_install_state_queued">У черзі…</string>
-    <string name="extension_install_state_verifying">Перевірка…</string>
-    <string name="extension_install_state_installing">Встановлення…</string>
-    <string name="extension_load_failure_conflict">Приватна копія підписана іншим ключем, ніж встановлений застосунок</string>
-    <string name="extension_load_failure_invalid_file">Не вдалося безпечно завантажити файл приватного розширення</string>
-    <string name="extension_load_failure_untrusted">Приватне розширення не пройшло перевірку підпису</string>
-    <string name="extensions_install_with_system_fallback">Натомість встановити через інсталятор Android</string>
-    <string name="extensions_old_version_still_installed_hint">Стара версія досі встановлена як застосунок Android · Видалити</string>
-    <string name="extensions_shadowed_app_hint">Також встановлено як застосунок · Видалити</string>
-    <string name="novel_source_install_inline">Встановити %1$s</string>
+    <string name="extensions_install_with_system_fallback">Встановити як застосунок Android</string>
     <string name="extension_install_error_already_installed">Цю версію вже встановлено</string>
-    <string name="extension_install_error_api_incompatible">Потрібна новіша версія Grimoire</string>
     <string name="extension_install_error_commit_failed">Не вдалося зберегти файл розширення</string>
-    <string name="extension_install_error_corrupt">Пакет розширення пошкоджений або нечитабельний</string>
-    <string name="extension_install_error_downgrade">Неможливо повернутися до старішої версії без попереднього видалення розширення</string>
-    <string name="extension_install_error_index_mismatch">Пакет розширення не відповідає індексу репозиторію</string>
-    <string name="extension_install_error_missing_sha256">У записі репозиторію відсутня контрольна сума SHA-256</string>
-    <string name="extension_install_error_native_libs">Розширення з нативними бібліотеками не можна встановлювати приватно</string>
-    <string name="extension_install_error_not_extension">Завантажений пакет не є дійсним розширенням Grimoire</string>
-    <string name="extension_install_error_signer_mismatch">Підпис розширення не збігається з очікуваним підписантом</string>
-    <string name="extension_install_error_tofu_declined">Встановлення скасовано — підписант не є довіреним</string>
-    <string name="extension_install_error_too_large">Файл розширення перевищує максимально дозволений розмір</string>
-    <string name="extension_install_error_unsigned">Пакет розширення не підписано</string>
-    <string name="extensions_remove_android_app">Видалити застосунок</string>
-    <string name="extensions_remove_both_description">Видалити %1$s? Це видалить копію Grimoire та застосунок Android.</string>
-    <string name="extensions_remove_conflict_description">%1$s має і застосунок Android, і копію Grimoire, підписану іншим ключем. Виберіть, яку копію видалити.</string>
-    <string name="extensions_remove_old_copies">Видалити старі копії</string>
-    <string name="extensions_remove_private_copy">Видалити приватну копію</string>
-    <string name="extensions_tofu_fingerprint">Підписант: %1$s</string>
-    <string name="extensions_tofu_message">Встановити %1$s із %2$s? Майбутні оновлення, підписані тим самим ключем, встановлюватимуться автоматично.</string>
+    <string name="extension_install_error_downgrade">Уже встановлено новішу версію. Спершу видаліть її.</string>
+    <string name="extension_install_error_too_large">Це розширення завелике для встановлення.</string>
+    <string name="extensions_remove_android_app">Застосунок Android</string>
+    <string name="extensions_remove_both_description">Буде видалено копію в Grimoire та застосунок Android.</string>
+    <string name="extensions_remove_conflict_description">У вас дві копії цього розширення. Виберіть, яку видалити.</string>
+    <string name="extensions_remove_old_copies">Видалити застосунки Android</string>
+    <string name="extensions_remove_private_copy">Копія в Grimoire (рекомендовано)</string>
+    <string name="extensions_tofu_fingerprint">Відбиток: %1$s</string>
+    <string name="extensions_tofu_message">%1$s походить із %2$s, яким Grimoire не керує. Встановлюйте, лише якщо довіряєте цьому репозиторію.</string>
     <string name="extensions_tofu_package">Пакет: %1$s</string>
-    <string name="extensions_tofu_title">Довіряти сторонньому розширенню?</string>
+    <string name="extensions_tofu_title">Довіряти цьому розширенню?</string>
     <string name="extensions_tofu_trust_install">Довіряти й встановити</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="one">%1$d розширення досі встановлено як застосунок Android. Видалити стару копію?</item>
-        <item quantity="few">%1$d розширення досі встановлено як застосунки Android. Видалити старі копії?</item>
-        <item quantity="many">%1$d розширень досі встановлено як застосунки Android. Видалити старі копії?</item>
-        <item quantity="other">%1$d розширень досі встановлено як застосунки Android. Видалити старі копії?</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">Це розширення буде негайно видалено з Grimoire.</string>
     <string name="browse_uninstall_private_description_multiple">Ці розширення буде негайно видалено з Grimoire.</string>
-    <string name="browse_uninstall_mixed_description">Копії Grimoire буде видалено негайно. Android попросить підтвердити видалення копій, встановлених як застосунки.</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s має і застосунок Android, і несправну копію Grimoire. Виберіть, яку копію видалити.</string>
+    <string name="browse_uninstall_mixed_description">Копії в Grimoire видаляються одразу. Android попросить підтвердити видалення кожного застосунку.</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">Ця книга є у вашому Book Locker. Завантажте її, щоб читати на цьому пристрої.</string>
+    <string name="book_locker_cloud_only">Ця книга є у вашому Book Locker.</string>
     <string name="book_locker_download">Завантажити</string>
     <string name="book_locker_downloading">Завантаження з Book Locker…</string>
     <string name="book_locker_uploading">Надсилання до Book Locker…</string>
@@ -792,11 +699,10 @@
     <string name="book_locker_not_uploaded">Немає в Book Locker</string>
     <string name="book_locker_kept_local">Лише на цьому пристрої</string>
     <string name="book_locker_upload">Надіслати до Book Locker</string>
-    <string name="book_locker_remove">Видалити з хмари</string>
+    <string name="book_locker_remove">Видалити з Book Locker</string>
     <string name="book_locker_remove_title">Видалити з Book Locker?</string>
     <string name="book_locker_remove_text">Копію у вашому Book Locker буде видалено. Цей та інші ваші пристрої збережуть свої копії, а книга залишиться в бібліотеці.</string>
     <string name="book_locker_retry">Спробувати ще раз</string>
-    <string name="book_locker_sign_in">Увійдіть, щоб завантажити цю книгу з Book Locker.</string>
     <string name="book_locker_error_too_large">Завеликий файл для Book Locker (100 МБ на файл)</string>
     <string name="book_locker_error_full">Ваш Book Locker заповнений</string>
     <string name="book_locker_error_full_usage">Ваш Book Locker заповнений (використано %1$s із %2$s)</string>
@@ -805,4 +711,42 @@
     <string name="book_locker_error_not_found">Цієї книги більше немає в Book Locker</string>
     <string name="book_locker_error_damaged">Файл не відповідає цій книзі</string>
     <string name="book_locker_error_failed">Не вдалося з\'єднатися з Book Locker</string>
+    <string name="load_error_offline">Немає мережі. Перевірте з’єднання та спробуйте ще раз.</string>
+    <string name="load_error_timeout">Це тривало надто довго. Спробуйте ще раз.</string>
+    <string name="load_error_connection">Не вдалося під’єднатися. Спробуйте ще раз.</string>
+    <string name="load_error_generic">Не вдалося завантажити. Спробуйте ще раз.</string>
+    <string name="extension_problem_damaged">Це розширення пошкоджене. Спробуйте ще раз.</string>
+    <string name="extension_problem_listing">Список цього репозиторію містить помилки. Зверніться до його власника.</string>
+    <string name="extension_problem_android_only">Це розширення можна встановити лише як застосунок Android.</string>
+    <string name="extension_problem_update_app">Оновіть Grimoire, щоб користуватися цим розширенням.</string>
+    <string name="extension_problem_tampered">Можливо, це розширення було змінено. Видаліть його та встановіть знову.</string>
+    <string name="extension_problem_not_loaded">Не вдалося запустити це розширення. Видаліть його та встановіть знову.</string>
+    <string name="global_search_searching">Пошук у ваших джерелах…</string>
+    <string name="browse_find_extensions">Переглянути розширення</string>
+    <string name="browse_extensions_need_attention">Ваші розширення потребують уваги</string>
+    <string name="browse_no_sources_match">Немає відповідних джерел</string>
+    <string name="action_clear_filters">Очистити фільтри</string>
+    <string name="browse_search_novels">Шукати в усіх джерелах</string>
+    <string name="extensions_repo_load_failed">Не вдалося завантажити %1$s</string>
+    <string name="extensions_none_match">Немає відповідних розширень</string>
+    <string name="extensions_old_app_copies">Деякі розширення також встановлено як застосунки Android. Вам потрібна лише копія в Grimoire.</string>
+    <string name="extensions_repo_remove_title">Вилучити %1$s?</string>
+    <string name="extensions_repo_remove_description">Встановлені з нього розширення залишаться, але більше не оновлюватимуться.</string>
+    <string name="extensions_sign_in_required">Для %1$s потрібно увійти</string>
+    <string name="extensions_no_access">Немає доступу до %1$s</string>
+    <string name="extensions_open_github">Відкрити GitHub</string>
+    <string name="extensions_tofu_details">Подробиці</string>
+    <string name="nu_open_in_source">Відкрити в %1$s</string>
+    <string name="action_show">Показати</string>
+    <string name="action_more">Більше</string>
+    <string name="novel_rating_remove">Вилучити оцінку</string>
+    <string name="novel_jump_action">Перейти</string>
+    <string name="novel_jump_not_found">Немає розділу %1$s</string>
+    <string name="novel_edit_details">Редагувати відомості</string>
+    <string name="novel_download_delete_all_title">Видалити всі завантаження?</string>
+    <string name="novel_download_delete_all_message">Розділи можна завантажити знову, доки вони є в джерелі.</string>
+    <string name="novel_source_missing_error">Джерело цього роману не встановлено.</string>
+    <string name="novel_migrate_failed_message">Нічого не змінено. Спробуйте ще раз.</string>
+    <string name="novel_read_progress">Прочитано %1$d з %2$d</string>
+    <string name="novel_quick_open">Відкрити роман</string>
 </resources>

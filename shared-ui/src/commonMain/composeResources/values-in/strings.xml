@@ -70,8 +70,11 @@
     <string name="novel_action_add_to_library">Tambahkan ke pustaka</string>
     <string name="novel_action_in_library">Di pustaka</string>
     <string name="novel_action_rate">Beri rating</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Situs web</string>
     <string name="novel_metadata_edited">Diedit — ketuk untuk mengubah</string>
-    <string name="novel_source_uninstalled">Sumber dicopot</string>
-    <string name="novel_source_uninstalled_named">%1$s (dicopot)</string>
+    <string name="novel_source_uninstalled">Sumber tidak terpasang</string>
+    <string name="novel_source_uninstalled_named">%1$s (tidak terpasang)</string>
+    <string name="novel_rating_out_of_five">%1$s dari 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s dari 5 di %2$s</string>
+    <string name="novel_action_rated">Dinilai %1$d/10</string>
 </resources>

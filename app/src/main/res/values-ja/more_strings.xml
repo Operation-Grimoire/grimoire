@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">ダウンロードをキャンセル</string>
     <string name="chapter_remove_failed_download">失敗したダウンロードを削除</string>
     <string name="chapter_download_failed">ダウンロードに失敗しました</string>
-    <string name="chapter_downloaded_refresh_queued">ダウンロード済み、再取得待ち</string>
-    <string name="chapter_cancel_refresh">再取得をキャンセル</string>
-    <string name="chapter_downloaded_refreshing">ダウンロード済み、再取得中</string>
-    <string name="chapter_downloaded_refresh_failed">ダウンロード済み、再取得に失敗</string>
+    <string name="chapter_downloaded_refresh_queued">再ダウンロード待ち</string>
+    <string name="chapter_cancel_refresh">ダウンロードをキャンセル</string>
+    <string name="chapter_downloaded_refreshing">再ダウンロード中</string>
+    <string name="chapter_downloaded_refresh_failed">再ダウンロードできませんでした</string>
 
     <!-- More -->
     <string name="more_title">その他</string>
@@ -177,7 +177,7 @@
     <string name="downloads_parallel_summary">同時にダウンロードする章の数</string>
     <string name="downloads_move_to_top">先頭に移動</string>
     <string name="downloads_cancel_failed">失敗分をキャンセル</string>
-    <string name="downloads_redownload">再ダウンロード</string>
+    <string name="downloads_redownload">もう一度ダウンロード</string>
     <string name="downloads_delete_download">ダウンロードを削除</string>
     <string name="downloads_delete_options">ダウンロードのオプション</string>
     <string name="downloads_empty">ダウンロードはありません</string>

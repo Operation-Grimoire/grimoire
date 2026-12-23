@@ -215,7 +215,7 @@
     <string name="library_auto_download_enabled">Otomatik indirme etkin</string>
 
     <!-- Shared source components -->
-    <string name="filter_all">Tümü</string>
+    <string name="filter_all">Herhangi</string>
     <string name="source_pinned">Sabitlenmiş</string>
 
     <!-- Browse -->
@@ -228,7 +228,7 @@
     <string name="browse_pin">Sabitle</string>
     <string name="browse_unpin">Sabitlemeyi kaldır</string>
     <string name="browse_uninstall">Kaldır</string>
-    <string name="browse_no_extensions">Yüklü uzantı yok\nEklemek için uzantı simgesine dokunun</string>
+    <string name="browse_no_extensions">Yüklü uzantı yok</string>
     <string name="browse_pinned">Sabitlenmiş</string>
     <string name="browse_filter_sources">Kaynakları filtrele</string>
     <string name="browse_filter_sources_placeholder">Kaynakları filtrele…</string>
@@ -244,8 +244,6 @@
     <string name="browse_novelupdates_rankings">Sıralamalar</string>
     <string name="browse_novelupdates_latest">En yeniler</string>
     <string name="browse_novelupdates_saved">Kaydedilenler</string>
-    <string name="browse_filter">Filtre</string>
-    <string name="browse_search">Ara</string>
 
     <!-- Common actions and accessibility labels used by child screens -->
     <string name="action_apply">Uygula</string>
@@ -255,7 +253,6 @@
     <string name="action_done">Bitti</string>
     <string name="action_edit">Düzenle</string>
     <string name="action_forward">İleri</string>
-    <string name="action_go">Git</string>
     <string name="action_install">Yükle</string>
     <string name="action_later">Daha sonra</string>
     <string name="action_ok">Tamam</string>
@@ -280,7 +277,7 @@
     <string name="action_more_actions">Diğer işlemler</string>
     <string name="action_open_in_webview">Web sitesini aç</string>
     <string name="action_open_in_browser">Tarayıcıda aç</string>
-    <string name="action_copy_url">URL’yi kopyala</string>
+    <string name="action_copy_url">Bağlantıyı kopyala</string>
     <string name="action_stop_loading">Yüklemeyi durdur</string>
     <string name="action_decrease">Azalt</string>
     <string name="action_increase">Artır</string>
@@ -290,7 +287,6 @@
     <string name="content_description_in_library">Kitaplıkta</string>
     <string name="content_description_locked">Kilitli</string>
     <string name="content_description_rating">Puan</string>
-    <string name="content_description_language">Dil</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">Pictures/Grimoire klasörüne kaydedildi</string>
@@ -307,7 +303,6 @@
     <string name="global_search_tab_all">Tümü</string>
     <string name="global_search_tab_pinned">Sabitlenmiş</string>
     <string name="global_search_tab_results">Sonuç olanlar</string>
-    <string name="global_search_scope_tip">Tüm kaynaklarda aranıyor. İpucu: Yalnızca favorilerinizde aramak için Göz at ekranında bir kaynağa uzun basıp Sabitle’ye dokunun.</string>
     <string name="global_search_see_all">Tümünü gör</string>
     <string name="global_search_no_results">Sonuç yok</string>
     <string name="source_browse_search_placeholder">%1$s içinde ara…</string>
@@ -315,16 +310,13 @@
     <string name="source_browse_latest">En yeniler</string>
     <string name="source_browse_filters">Filtreler</string>
     <string name="source_browse_source_settings">Kaynak ayarları</string>
-    <string name="source_browse_cloudflare_title">Cloudflare doğrulaması</string>
-    <string name="source_browse_cloudflare_description">%1$s, otomatik olarak çözülemeyen bir Cloudflare doğrulamasıyla korunuyor. Kaynağı WebView’de açıp doğrulamayı orada tamamlayın; geri döndüğünüzde otomatik olarak yeniden denenir.</string>
+    <string name="source_browse_cloudflare_title">Doğrulama gerekiyor</string>
+    <string name="source_browse_cloudflare_description">%1$s insan olduğunuzu doğrulamak istiyor.</string>
     <string name="source_browse_type_to_search">%1$s içinde aramak için yazın</string>
 
     <!-- Source filters -->
     <string name="source_filters_reload">Filtreleri yeniden yükle</string>
-    <string name="source_filters_need_load">Filtre seçeneklerinin kaynaktan yüklenmesi gerekiyor.</string>
-    <string name="source_filters_load">Filtreleri yükle</string>
     <string name="source_filters_loading">Filtreler yükleniyor…</string>
-    <string name="source_filters_load_failed">Filtreler yüklenemedi: %1$s</string>
     <string name="source_filter_include">Dahil et</string>
     <string name="source_filter_exclude">Hariç tut</string>
     <string name="source_filter_any">Herhangi</string>
@@ -332,41 +324,27 @@
         <item quantity="one">%1$d seçildi</item>
         <item quantity="other">%1$d seçildi</item>
     </plurals>
-    <plurals name="source_filter_options_placeholder">
-        <item quantity="one">%1$d seçeneği filtrele…</item>
-        <item quantity="other">%1$d seçeneği filtrele…</item>
-    </plurals>
     <string name="source_filter_no_matches">Eşleşme yok</string>
 
     <!-- Novel details -->
     <string name="novel_action_add_to_library">Kitaplığa ekle</string>
-    <string name="novel_action_remove_from_library">Kitaplıktan kaldır</string>
-    <string name="novel_action_change_category">Kategoriyi değiştir</string>
-    <string name="novel_loading">Yükleniyor…</string>
     <string name="novel_expand">Genişlet</string>
     <string name="novel_collapse">Daralt</string>
-    <string name="novel_edit_field_title">başlık</string>
-    <string name="novel_edit_field_author">yazar</string>
-    <string name="novel_edit_field_status">durum</string>
-    <string name="novel_edit_field_genres">türler</string>
-    <string name="novel_edit_field_description">açıklama</string>
-    <string name="novel_edit_title">Düzenle: %1$s</string>
+    <string name="novel_edit_field_title">Başlık</string>
+    <string name="novel_edit_field_author">Yazar</string>
+    <string name="novel_edit_field_status">Durum</string>
+    <string name="novel_edit_field_genres">Türler</string>
+    <string name="novel_edit_field_description">Açıklama</string>
     <string name="novel_edit_reset_to_source">Kaynağa sıfırla</string>
     <string name="novel_edit_no_genres">Tür yok</string>
     <string name="novel_edit_drag_to_reorder">Sıralamak için sürükleyin</string>
     <string name="novel_edit_remove_genre">Kaldır: %1$s</string>
     <string name="novel_edit_add_genre">Tür ekle</string>
-    <string name="novel_rating_info_title">Bu puan hakkında</string>
-    <string name="novel_rating_info_description">Bu puan %1$s tarafından bildirilir ve oradaki okurları yansıtır — Grimoire’daki etkinliğinizi değil.</string>
-    <string name="novel_rating_source_fallback">kaynak</string>
-    <string name="novel_rating_got_it">Anladım</string>
     <string name="novel_your_rating">Puanınız</string>
-    <string name="novel_rating_hint">Kaynak puanından ayrı, kendi puanınız.</string>
     <string name="novel_rating_value">%1$d / 10</string>
     <string name="novel_source_missing_title">Kaynak yüklü değil</string>
-    <string name="novel_source_missing_message">%1$s bu cihazda yüklü değil. Kayıtlı bilgileriniz ve indirilen bölümler hâlâ kullanılabilir, ancak uzantısını yeniden yükleyene kadar yeni bölüm alamaz veya kaynağı açamazsınız.</string>
-    <string name="novel_source_missing_generic">Bu romanın kaynağı</string>
-    <string name="novel_source_missing_named">“%1$s”</string>
+    <string name="novel_source_missing_message">Yeni bölümler için %1$s kaynağını yükleyin. İndirdikleriniz çalışmaya devam eder.</string>
+    <string name="novel_source_missing_generic">Yeni bölümler için bu romanın kaynağını yükleyin. İndirdikleriniz çalışmaya devam eder.</string>
     <string name="novel_cover_url_title">Kapak görseli URL’si</string>
     <string name="novel_cover_replace_image">Görselle değiştir</string>
     <string name="novel_cover_replace_url">URL ile değiştir</string>
@@ -385,23 +363,15 @@
         <item quantity="one">%1$d yeni bölüm</item>
         <item quantity="other">%1$d yeni bölüm</item>
     </plurals>
-    <string name="novel_refresh_unlocked">Kilidi açıldı</string>
     <string name="novel_chapter_number">Bölüm %1$s</string>
     <string name="novel_untitled_chapter">Adsız bölüm</string>
     <string name="novel_new_chapters_title">Yeni bölümler</string>
-    <string name="novel_new_chapters_description">Eşitleme bu roman için yeni bölüm bulduğunda ne olacağını seçin.</string>
     <string name="novel_notify_new">Yeni bölümlerde bildir</string>
-    <string name="novel_notify_new_description">Eşitleme hemen okuyabileceğiniz bölümler bulduğunda.</string>
     <string name="novel_notify_locked">Yeni kilitli bölümlerde bildir</string>
-    <string name="novel_notify_locked_description">Eşitleme ücretli erişime kilitli bölümler bulduğunda.</string>
     <string name="novel_auto_download_new">Yeni bölümleri otomatik indir</string>
-    <string name="novel_auto_download_new_description">Eşitleme okunabilir bölümler buldukça onları indirme sırasına ekle.</string>
     <string name="novel_next_chapter">Sonraki bölüm</string>
-    <string name="novel_locked_title">Bölüm kilitli</string>
-    <string name="novel_locked_signed_in">“%1$s”, %2$s hesabınızın henüz kilidini açmadığı premium bir bölüm. Kilidi %2$s üzerinde açın, ardından burada okumak için yenileyin.</string>
-    <string name="novel_locked_signed_out">“%1$s” kilitli. Okumak için bu bölümleri satın almış bir %2$s hesabı gerekir. Hesabınızın kilidini açtığı bölümleri okumak için giriş yapın.</string>
-    <string name="novel_log_in">Giriş yap</string>
-    <string name="novel_open_source">%1$s kaynağını aç</string>
+    <string name="novel_locked_title">Bu bölüm %1$s üzerinde kilitli</string>
+    <string name="novel_log_in">Oturum aç</string>
     <string name="novel_migrate_confirm_title">Bu romana aktarılsın mı?</string>
     <plurals name="novel_migrate_matched_chapters">
         <item quantity="one">Burada %1$d bölüm okundu olarak işaretlenecek.</item>
@@ -434,7 +404,6 @@
     <string name="novel_redownload_epub">EPUB’u yeniden indir</string>
     <string name="novel_loading_page">Sayfa %1$d yükleniyor…</string>
     <string name="novel_loading_page_of">Sayfa %1$d / %2$d yükleniyor…</string>
-    <string name="novel_loading_chapters">Bölümler yükleniyor…</string>
     <string name="novel_chapters_title">Bölümler</string>
     <string name="novel_chapter_filtered_count">%1$d / %2$d</string>
     <plurals name="novel_chapter_total">
@@ -448,27 +417,24 @@
     <string name="novel_sort_number_desc">Numara (azalan)</string>
     <string name="novel_sort_date_oldest">Tarih (en eski)</string>
     <string name="novel_sort_date_newest">Tarih (en yeni)</string>
-    <string name="novel_search_chapters_placeholder">Bölümlerde ara…</string>
-    <string name="novel_locked_login_banner">Bazı bölümler kilitli. Hesabınızın kilidini açtığı bölümleri okumak için %1$s hesabınıza giriş yapın.</string>
+    <string name="novel_locked_login_banner">Kilidini açtığınız bölümleri okumak için %1$s hesabınızda oturum açın.</string>
 
     <!-- NovelUpdates -->
     <string name="nu_title">NovelUpdates</string>
     <string name="nu_load">NovelUpdates’ten yükle</string>
     <string name="nu_multiple_matches">Birden fazla NovelUpdates eşleşmesi var.</string>
-    <string name="nu_choose_match">Doğru olanı seçin</string>
+    <string name="nu_choose_match">Seriyi seç</string>
     <string name="nu_no_match">NovelUpdates eşleşmesi bulunamadı.</string>
     <string name="nu_link_manually">Elle bağla</string>
-    <string name="nu_unavailable">NovelUpdates kullanılamıyor.</string>
+    <string name="nu_unavailable">NovelUpdates yüklenemedi</string>
     <string name="nu_link_title">NovelUpdates bağla</string>
     <string name="nu_search_label">NovelUpdates’te ara</string>
     <string name="nu_search_empty">Sonuç yok — daha kısa veya farklı bir başlık deneyin.</string>
-    <string name="nu_status">Durum</string>
     <string name="nu_also_known_as">Diğer adları</string>
     <string name="nu_recommended">Önerilenler</string>
-    <string name="nu_wrong_series">Doğru seri değil mi?</string>
+    <string name="nu_wrong_series">Seriyi değiştir</string>
     <string name="nu_saved_title">NovelUpdates’te kaydedilenler</string>
-    <string name="nu_nothing_saved">Henüz kaydedilen yok</string>
-    <string name="nu_nothing_saved_description">Bir NovelUpdates serisini burada tutmak için kaydet simgesine dokunun. Kaydedilen seriler NovelUpdates kayıtlarıdır — okumak için bir kaynağa ekleyin.</string>
+    <string name="nu_nothing_saved_description">NovelUpdates’te kaydettiğiniz seriler burada görünür.</string>
     <string name="nu_remove_saved_title">Kaydedilenlerden kaldırılsın mı?</string>
     <string name="nu_rankings">Sıralamalar</string>
     <string name="nu_ranking_popular_month">Popüler (Ay)</string>
@@ -478,8 +444,8 @@
     <string name="nu_ranking_activity_all">Etkinlik (Tümü)</string>
     <string name="nu_latest">En yeniler</string>
     <string name="nu_genres">Türler</string>
-    <string name="nu_match_all">TÜMÜ eşleşsin</string>
-    <string name="nu_match_any">HERHANGİ biri eşleşsin</string>
+    <string name="nu_match_all">Seçilenlerin tümü</string>
+    <string name="nu_match_any">Seçilenlerden herhangi biri</string>
     <string name="nu_language">Dil</string>
     <string name="nu_order_by">Sıralama ölçütü</string>
     <string name="nu_sort_readers">Okurlar</string>
@@ -492,45 +458,29 @@
     <string name="nu_sort_title">Başlık (A–Z)</string>
     <string name="nu_ascending">Artan</string>
     <string name="nu_descending">Azalan</string>
-    <string name="nu_exclude_genres">Türleri hariç tut</string>
     <string name="nu_novel_type">Roman türü</string>
     <string name="nu_type_light_novel">Light Novel</string>
     <string name="nu_type_published_novel">Basılı Roman</string>
     <string name="nu_type_web_novel">Web Romanı</string>
     <string name="nu_story_status">Hikâye durumu</string>
     <string name="nu_tags">Etiketler</string>
-    <string name="nu_exclude_tags">Etiketleri hariç tut</string>
-    <string name="nu_exclude_tags_count">Etiketleri hariç tut (%1$d)</string>
-    <string name="nu_include_tags">Etiketleri dahil et</string>
-    <string name="nu_include_tags_count">Etiketleri dahil et (%1$d)</string>
     <string name="nu_loading_tags">Etiketler yükleniyor…</string>
-    <plurals name="nu_filter_tags_placeholder">
-        <item quantity="one">%1$d etiketi filtrele…</item>
-        <item quantity="other">%1$d etiketi filtrele…</item>
-    </plurals>
     <string name="nu_save">Kaydet</string>
     <string name="nu_remove_from_saved">Kaydedilenlerden kaldır</string>
     <string name="nu_artists">Çizim: %1$s</string>
-    <string name="nu_listing_hint">NovelUpdates kaydı — okumak için bir kaynağa ekleyin</string>
-    <string name="nu_description">Açıklama</string>
     <string name="nu_find_sources">Kaynaklarımda bul</string>
     <string name="nu_read_with">Şununla oku</string>
-    <string name="nu_tap_to_install">Bu kaynağı yüklemek için dokunun</string>
-    <string name="nu_installed_open">Yüklü · okumak için açın</string>
     <string name="nu_details">Ayrıntılar</string>
-    <string name="nu_year">Yıl</string>
     <string name="nu_release_frequency">Yayın sıklığı</string>
     <string name="nu_licensed">Lisanslı</string>
     <string name="nu_completely_translated">Tamamen çevrildi</string>
     <string name="nu_original_publisher">Orijinal yayıncı</string>
     <string name="nu_english_publisher">İngilizce yayıncı</string>
-    <string name="nu_reading_lists">Okuma listeleri</string>
     <string name="nu_yes">Evet</string>
     <string name="nu_no">Hayır</string>
     <string name="nu_latest_releases">Son yayınlar</string>
     <string name="nu_show_less">Daha az göster</string>
     <string name="nu_show_all">Tümünü göster (%1$d)</string>
-    <string name="nu_view_all">Tümünü NovelUpdates’te gör</string>
     <string name="nu_reviews">İncelemeler</string>
     <string name="nu_reviews_count">İncelemeler (%1$d)</string>
     <string name="nu_review_progress">İlerleme: %1$s</string>
@@ -538,7 +488,6 @@
         <item quantity="one">%1$d beğeni</item>
         <item quantity="other">%1$d beğeni</item>
     </plurals>
-    <string name="nu_more_reviews">NovelUpdates’te daha fazla inceleme</string>
     <string name="nu_language_chinese">Çince</string>
     <string name="nu_language_filipino">Filipince</string>
     <string name="nu_language_indonesian">Endonezce</string>
@@ -600,17 +549,17 @@
     <string name="source_settings_mirror">Yansı</string>
     <string name="source_settings_account">Hesap</string>
     <string name="source_settings_sign_in_status">Oturum durumu</string>
-    <string name="source_settings_signed_in">Giriş yapıldı</string>
-    <string name="source_settings_not_signed_in">Giriş yapılmadı</string>
+    <string name="source_settings_signed_in">Oturum açıldı</string>
+    <string name="source_settings_not_signed_in">Oturum açılmadı</string>
     <string name="source_settings_checking">Denetleniyor…</string>
-    <string name="source_settings_log_in_again">Yeniden giriş yap</string>
-    <string name="source_settings_log_out">Çıkış yap</string>
+    <string name="source_settings_log_in_again">Yeniden oturum aç</string>
+    <string name="source_settings_log_out">Oturumu kapat</string>
     <string name="source_settings_configuration">Yapılandırma</string>
     <string name="source_settings_test_configuration">Yapılandırmayı test et</string>
     <string name="source_settings_saved">Kaydedildi</string>
-    <string name="source_login_title">%1$s hesabına giriş yap</string>
-    <string name="source_login_unsupported">Bu kaynak giriş yapmayı desteklemiyor.</string>
-    <string name="webview_url_copied">URL kopyalandı</string>
+    <string name="source_login_title">%1$s hesabında oturum aç</string>
+    <string name="source_login_unsupported">Bu kaynak oturum açmayı desteklemiyor.</string>
+    <string name="webview_url_copied">Bağlantı kopyalandı</string>
 
     <!-- Reader -->
     <string name="reader_next_chapter">Sonraki bölüm</string>
@@ -642,42 +591,30 @@
     <string name="extensions_language">Dil</string>
     <string name="extensions_adult_content">Yetişkin içerik</string>
     <string name="extensions_add_repository">Depo ekle</string>
-    <string name="extensions_no_repositories">Depo yok\nEklemek için + simgesine dokunun</string>
+    <string name="extensions_no_repositories">Depo yok</string>
     <string name="extensions_options">Seçenekler</string>
     <string name="extensions_rate_limit_title">GitHub istek sınırına ulaşıldı</string>
-    <string name="extensions_rate_limit_anonymous">GitHub’ın anonim istek sınırına ulaştınız (saatte 60). Sınırı saatte 5.000’e çıkarmak için bir GitHub hesabı bağlayın veya daha sonra tekrar deneyin.</string>
-    <string name="extensions_rate_limit_connected">GitHub’ın istek sınırına ulaştınız. Lütfen biraz bekleyip tekrar deneyin.</string>
+    <string name="extensions_rate_limit_anonymous">Devam etmek için hesabınızı bağlayın veya bir saat sonra tekrar deneyin.</string>
+    <string name="extensions_rate_limit_connected">Bir saat sonra tekrar deneyin.</string>
     <string name="extensions_connect_github">GitHub’ı bağla</string>
-    <string name="extensions_remove_title">Uzantı kaldırılsın mı?</string>
-    <string name="extensions_remove_description">%1$s kaldırılsın mı?</string>
+    <string name="extensions_remove_title">%1$s kaldırılsın mı?</string>
     <string name="extensions_all">Tümü</string>
     <string name="extensions_hide_adult">18+ gizle</string>
     <string name="extensions_only_adult">Yalnızca 18+</string>
-    <string name="extensions_update_available">Güncelleme mevcut: v%1$s</string>
+    <string name="extensions_update_available">%1$s → %2$s</string>
     <string name="extensions_update">Güncelle</string>
-    <string name="extensions_empty_all">Uzantı bulunamadı\nUzantı keşfetmek için bir depo ekleyin</string>
-    <string name="extensions_empty_installed">Yüklü uzantı yok\nUzantı keşfetmek için bir depo ekleyin</string>
-    <string name="extensions_empty_available">Mevcut uzantı yok\nUzantı keşfetmek için bir depo ekleyin</string>
+    <string name="extensions_empty_all">Uzantı bulunamadı</string>
     <string name="extensions_empty_updates">Her şey güncel</string>
     <string name="extensions_edit_repository">Depoyu Düzenle</string>
-    <string name="extensions_add_repository_title">Depo Ekle</string>
     <string name="extensions_repository_name">Ad</string>
     <string name="extensions_repository_index_url">Dizin URL’si</string>
     <string name="extensions_repository_url_error">.json ile biten bir http(s) URL’si olmalı</string>
-    <string name="extensions_sign_in_required_one">%1$s için giriş gerekli</string>
-    <string name="extensions_sign_in_required_many">%1$s için giriş gerekli</string>
-    <string name="extensions_private_repositories">Bunlar özel GitHub depolarına benziyor. Yüklemek için bir GitHub hesabı bağlayın.</string>
-    <string name="extensions_no_access_one">%1$s için erişim yok</string>
-    <string name="extensions_no_access_many">%1$s için erişim yok</string>
-    <string name="extensions_org_access">\@%1$s olarak giriş yapıldı, ancak bu OAuth uygulamasına sahip kuruluşa henüz erişim izni verilmedi. github.com/settings/applications adresinden onaylayın, ardından yenilemek için aşağı çekin.</string>
-    <string name="extensions_manage_github">GitHub bağlantısını yönet</string>
-    <string name="extensions_more_languages">%1$s + %2$d daha</string>
+    <string name="extensions_private_repositories">Yüklemek için GitHub hesabınızı bağlayın.</string>
+    <string name="extensions_org_access">GitHub hesabınız bu depoyu henüz açamıyor. GitHub’da Grimoire’ı onaylayıp yenileyin.</string>
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Kaynak kullanılamıyor</string>
     <string name="error_chapter_not_found">Bölüm bulunamadı</string>
-    <string name="error_unknown">Bilinmeyen hata</string>
-    <string name="error_failed">Başarısız</string>
     <string name="error_no_readable_pages">Bu kaynak okunabilir bölüm sayfaları sağlamıyor</string>
     <string name="error_download_failed">İndirme başarısız</string>
     <string name="error_export_failed">Dışa aktarma başarısız</string>
@@ -686,7 +623,6 @@
     <string name="source_validate_nothing">Bu kaynakta doğrulanacak bir şey yok.</string>
     <string name="source_validate_failed">Doğrulama başarısız.</string>
     <plurals name="novel_export_success"><item quantity="one">%1$d bölüm dışa aktarıldı</item><item quantity="other">%1$d bölüm dışa aktarıldı</item></plurals>
-    <string name="extension_api_required">Uzantı API %1$s gerektiriyor (uygulama API’si: %2$s)</string>
     <string name="reader_position_save_error">Okuma konumu kaydedilmedi</string>
     <string name="reader_position_empty">Bu bölümde görünür içerik yok</string>
     <string name="reader_position_reload">Okuma konumunuzu kaydetmek için bu bölümü yeniden yükleyin</string>
@@ -700,49 +636,26 @@
     <string name="browse_settings_private_extensions">Eklentileri Grimoire içinde yükle (önerilen)</string>
     <string name="browse_settings_private_extensions_summary">Eklentileri Android yükleyici istemleri olmadan yükleyin ve güncelleyin. Uygulama olarak zaten yüklü eklentiler algılanmaya devam eder.</string>
     <string name="data_extensions">Eklentiler</string>
-    <string name="extension_install_state_queued">Sırada…</string>
-    <string name="extension_install_state_verifying">Doğrulanıyor…</string>
-    <string name="extension_install_state_installing">Yükleniyor…</string>
-    <string name="extension_load_failure_conflict">Özel kopyanın imzalayıcısı yüklü uygulamadan farklı</string>
-    <string name="extension_load_failure_invalid_file">Özel eklenti dosyası güvenli bir şekilde yüklenemedi</string>
-    <string name="extension_load_failure_untrusted">Özel eklenti imza doğrulaması başarısız oldu</string>
-    <string name="extensions_install_with_system_fallback">Bunun yerine Android yükleyiciyle yükle</string>
-    <string name="extensions_old_version_still_installed_hint">Eski sürüm hâlâ Android uygulaması olarak yüklü · Kaldır</string>
-    <string name="extensions_shadowed_app_hint">Uygulama olarak da yüklü · Kaldır</string>
-    <string name="novel_source_install_inline">%1$s yükle</string>
+    <string name="extensions_install_with_system_fallback">Android uygulaması olarak yükle</string>
     <string name="extension_install_error_already_installed">Bu sürüm zaten yüklü</string>
-    <string name="extension_install_error_api_incompatible">Daha yeni bir Grimoire sürümü gerekiyor</string>
     <string name="extension_install_error_commit_failed">Eklenti dosyası kaydedilemedi</string>
-    <string name="extension_install_error_corrupt">Eklenti paketi bozuk veya okunamıyor</string>
-    <string name="extension_install_error_downgrade">Eklenti önce kaldırılmadan daha eski bir sürüme düşürülemez</string>
-    <string name="extension_install_error_index_mismatch">Eklenti paketi depo diziniyle eşleşmiyor</string>
-    <string name="extension_install_error_missing_sha256">Depo kaydında SHA-256 sağlama toplamı eksik</string>
-    <string name="extension_install_error_native_libs">Yerel kitaplık içeren eklentiler özel olarak yüklenemez</string>
-    <string name="extension_install_error_not_extension">İndirilen paket geçerli bir Grimoire eklentisi değil</string>
-    <string name="extension_install_error_signer_mismatch">Eklenti imzası beklenen imzalayıcıyla eşleşmiyor</string>
-    <string name="extension_install_error_tofu_declined">Yükleme iptal edildi — imzalayıcıya güvenilmiyor</string>
-    <string name="extension_install_error_too_large">Eklenti dosyası izin verilen en büyük boyutu aşıyor</string>
-    <string name="extension_install_error_unsigned">Eklenti paketi imzasız</string>
-    <string name="extensions_remove_android_app">Uygulamayı kaldır</string>
-    <string name="extensions_remove_both_description">%1$s kaldırılsın mı? Bu işlem Grimoire kopyasını ve Android uygulamasını kaldırır.</string>
-    <string name="extensions_remove_conflict_description">%1$s için hem Android uygulaması hem de farklı anahtarla imzalanmış bir Grimoire kopyası var. Hangi kopyanın kaldırılacağını seçin.</string>
-    <string name="extensions_remove_old_copies">Eski kopyaları kaldır</string>
-    <string name="extensions_remove_private_copy">Özel kopyayı kaldır</string>
-    <string name="extensions_tofu_fingerprint">İmzalayıcı: %1$s</string>
-    <string name="extensions_tofu_message">%2$s kaynağından %1$s yüklensin mi? Aynı anahtarla imzalanan gelecek güncellemeler otomatik olarak yüklenir.</string>
+    <string name="extension_install_error_downgrade">Daha yeni bir sürüm zaten yüklü. Önce onu kaldırın.</string>
+    <string name="extension_install_error_too_large">Bu uzantı yüklenemeyecek kadar büyük.</string>
+    <string name="extensions_remove_android_app">Android uygulaması</string>
+    <string name="extensions_remove_both_description">Grimoire’daki kopya ve Android uygulaması kaldırılır.</string>
+    <string name="extensions_remove_conflict_description">Bu uzantının iki kopyası var. Hangisinin kaldırılacağını seçin.</string>
+    <string name="extensions_remove_old_copies">Android uygulamalarını kaldır</string>
+    <string name="extensions_remove_private_copy">Grimoire’daki kopya (önerilen)</string>
+    <string name="extensions_tofu_fingerprint">Parmak izi: %1$s</string>
+    <string name="extensions_tofu_message">%1$s, Grimoire’ın yönetmediği %2$s deposundan geliyor. Yalnızca bu depoya güveniyorsanız yükleyin.</string>
     <string name="extensions_tofu_package">Paket: %1$s</string>
-    <string name="extensions_tofu_title">Özel eklentiye güvenilsin mi?</string>
+    <string name="extensions_tofu_title">Bu uzantıya güvenilsin mi?</string>
     <string name="extensions_tofu_trust_install">Güven ve yükle</string>
-    <plurals name="extensions_old_app_copies_banner">
-        <item quantity="one">%1$d eklenti hâlâ Android uygulaması olarak yüklü. Eski kopya kaldırılsın mı?</item>
-        <item quantity="other">%1$d eklenti hâlâ Android uygulaması olarak yüklü. Eski kopyalar kaldırılsın mı?</item>
-    </plurals>
     <string name="browse_uninstall_private_description_single">Bu eklenti Grimoire’dan hemen kaldırılacak.</string>
     <string name="browse_uninstall_private_description_multiple">Bu eklentiler Grimoire’dan hemen kaldırılacak.</string>
-    <string name="browse_uninstall_mixed_description">Grimoire kopyaları hemen kaldırılacak. Android, uygulama olarak yüklü kopyaların kaldırılmasını onaylamanızı isteyecektir.</string>
-    <string name="extensions_remove_unloaded_private_description">%1$s için hem Android uygulaması hem de kullanılamayan bir Grimoire kopyası var. Hangi kopyanın kaldırılacağını seçin.</string>
+    <string name="browse_uninstall_mixed_description">Grimoire’daki kopyalar hemen kaldırılır. Android her uygulama için onay ister.</string>
     <!-- Book Locker: imported books' files in the cloud -->
-    <string name="book_locker_cloud_only">Bu kitap Book Locker\'ınızda. Bu cihazda okumak için indirin.</string>
+    <string name="book_locker_cloud_only">Bu kitap Book Locker’ınızda.</string>
     <string name="book_locker_download">İndir</string>
     <string name="book_locker_downloading">Book Locker\'dan indiriliyor…</string>
     <string name="book_locker_uploading">Book Locker\'a yükleniyor…</string>
@@ -751,11 +664,10 @@
     <string name="book_locker_not_uploaded">Book Locker\'ınızda değil</string>
     <string name="book_locker_kept_local">Yalnızca bu cihazda</string>
     <string name="book_locker_upload">Book Locker\'a yükle</string>
-    <string name="book_locker_remove">Buluttan kaldır</string>
+    <string name="book_locker_remove">Book Locker’dan kaldır</string>
     <string name="book_locker_remove_title">Book Locker\'dan kaldırılsın mı?</string>
     <string name="book_locker_remove_text">Book Locker\'ınızdaki kopya silinir. Bu cihaz ve diğer cihazlarınız kopyalarını korur, kitap kütüphanenizde kalır.</string>
     <string name="book_locker_retry">Tekrar dene</string>
-    <string name="book_locker_sign_in">Bu kitabı Book Locker\'ınızdan indirmek için oturum açın.</string>
     <string name="book_locker_error_too_large">Book Locker için çok büyük (dosya başına 100 MB)</string>
     <string name="book_locker_error_full">Book Locker\'ınız dolu</string>
     <string name="book_locker_error_full_usage">Book Locker\'ınız dolu (%2$s alanın %1$s kadarı kullanılıyor)</string>
@@ -764,4 +676,42 @@
     <string name="book_locker_error_not_found">Bu kitap artık Book Locker\'ınızda değil</string>
     <string name="book_locker_error_damaged">Dosya bu kitapla eşleşmedi</string>
     <string name="book_locker_error_failed">Book Locker\'a ulaşılamadı</string>
+    <string name="load_error_offline">Çevrimdışısınız. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="load_error_timeout">Bu çok uzun sürdü. Tekrar deneyin.</string>
+    <string name="load_error_connection">Bağlanılamadı. Tekrar deneyin.</string>
+    <string name="load_error_generic">Yüklenemedi. Tekrar deneyin.</string>
+    <string name="extension_problem_damaged">Bu uzantı hasarlı. Tekrar deneyin.</string>
+    <string name="extension_problem_listing">Bu deponun listesi bozuk. Depoyu yöneten kişiye ulaşın.</string>
+    <string name="extension_problem_android_only">Bu uzantı yalnızca Android uygulaması olarak yüklenebilir.</string>
+    <string name="extension_problem_update_app">Bu uzantıyı kullanmak için Grimoire’ı güncelleyin.</string>
+    <string name="extension_problem_tampered">Bu uzantı değiştirilmiş olabilir. Kaldırıp yeniden yükleyin.</string>
+    <string name="extension_problem_not_loaded">Bu uzantı başlatılamadı. Kaldırıp yeniden yükleyin.</string>
+    <string name="global_search_searching">Kaynaklarınız aranıyor…</string>
+    <string name="browse_find_extensions">Uzantılara göz at</string>
+    <string name="browse_extensions_need_attention">Uzantılarınız ilgilenmenizi bekliyor</string>
+    <string name="browse_no_sources_match">Eşleşen kaynak yok</string>
+    <string name="action_clear_filters">Filtreleri temizle</string>
+    <string name="browse_search_novels">Tüm kaynaklarda ara</string>
+    <string name="extensions_repo_load_failed">%1$s yüklenemedi</string>
+    <string name="extensions_none_match">Eşleşen uzantı yok</string>
+    <string name="extensions_old_app_copies">Bazı uzantılar Android uygulaması olarak da yüklü. Yalnızca Grimoire’daki kopyaya ihtiyacınız var.</string>
+    <string name="extensions_repo_remove_title">%1$s kaldırılsın mı?</string>
+    <string name="extensions_repo_remove_description">Buradan yüklediğiniz uzantılar yüklü kalır ama artık güncelleme almaz.</string>
+    <string name="extensions_sign_in_required">%1$s için oturum açmak gerekiyor</string>
+    <string name="extensions_no_access">%1$s için erişim yok</string>
+    <string name="extensions_open_github">GitHub’ı aç</string>
+    <string name="extensions_tofu_details">Ayrıntılar</string>
+    <string name="nu_open_in_source">%1$s içinde aç</string>
+    <string name="action_show">Göster</string>
+    <string name="action_more">Daha fazla</string>
+    <string name="novel_rating_remove">Puanı kaldır</string>
+    <string name="novel_jump_action">Git</string>
+    <string name="novel_jump_not_found">%1$s. bölüm yok</string>
+    <string name="novel_edit_details">Ayrıntıları düzenle</string>
+    <string name="novel_download_delete_all_title">Tüm indirmeler silinsin mi?</string>
+    <string name="novel_download_delete_all_message">Kaynakta bulundukları sürece bölümleri yeniden indirebilirsiniz.</string>
+    <string name="novel_source_missing_error">Bu romanın kaynağı yüklü değil.</string>
+    <string name="novel_migrate_failed_message">Hiçbir şey değişmedi. Tekrar deneyin.</string>
+    <string name="novel_read_progress">%2$d bölümden %1$d okundu</string>
+    <string name="novel_quick_open">Romanı aç</string>
 </resources>

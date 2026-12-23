@@ -70,8 +70,11 @@
     <string name="novel_action_add_to_library">Thêm vào thư viện</string>
     <string name="novel_action_in_library">Trong thư viện</string>
     <string name="novel_action_rate">Đánh giá</string>
-    <string name="novel_action_webview">WebView</string>
+    <string name="novel_action_webview">Trang web</string>
     <string name="novel_metadata_edited">Đã sửa — chạm để thay đổi</string>
-    <string name="novel_source_uninstalled">Đã gỡ nguồn</string>
-    <string name="novel_source_uninstalled_named">%1$s (đã gỡ)</string>
+    <string name="novel_source_uninstalled">Chưa cài nguồn</string>
+    <string name="novel_source_uninstalled_named">%1$s (chưa cài)</string>
+    <string name="novel_rating_out_of_five">%1$s trên 5</string>
+    <string name="novel_rating_out_of_five_on">%1$s trên 5 tại %2$s</string>
+    <string name="novel_action_rated">Đã chấm %1$d/10</string>
 </resources>

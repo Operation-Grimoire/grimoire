@@ -25,10 +25,10 @@
     <string name="chapter_cancel_download">다운로드 취소</string>
     <string name="chapter_remove_failed_download">실패한 다운로드 제거</string>
     <string name="chapter_download_failed">다운로드 실패</string>
-    <string name="chapter_downloaded_refresh_queued">다운로드됨, 새로고침 대기 중</string>
-    <string name="chapter_cancel_refresh">새로고침 취소</string>
-    <string name="chapter_downloaded_refreshing">다운로드됨, 새로고침 중</string>
-    <string name="chapter_downloaded_refresh_failed">다운로드됨, 새로고침 실패</string>
+    <string name="chapter_downloaded_refresh_queued">다시 다운로드 대기 중</string>
+    <string name="chapter_cancel_refresh">다운로드 취소</string>
+    <string name="chapter_downloaded_refreshing">다시 다운로드 중</string>
+    <string name="chapter_downloaded_refresh_failed">다시 다운로드하지 못했어요</string>
 
     <!-- More -->
     <string name="more_title">더보기</string>

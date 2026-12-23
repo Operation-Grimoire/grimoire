@@ -1,26 +1,26 @@
 package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.ui.icon.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,7 @@ import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.ui.component.localizedDisplayName
 import io.grimoire.app.R
 import io.grimoire.app.ui.component.dialog.FullScreenDialog
+import io.grimoire.ui.component.sheet.SheetTitle
 import sh.calvin.reorderable.ReorderableColumn
 
 /** A single novel-metadata field that can be overridden (#152). */
@@ -55,9 +57,27 @@ internal enum class EditableField(@param:StringRes val labelRes: Int) {
     DESCRIPTION(R.string.novel_edit_field_description),
 }
 
+/** Lists the fields that can be edited; picking one opens its [MetadataFieldEditSheet]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EditDetailsSheet(onPick: (EditableField) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            SheetTitle(stringResource(R.string.novel_edit_details))
+            EditableField.entries.forEach { field ->
+                ListItem(
+                    headlineContent = { Text(stringResource(field.labelRes)) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onPick(field) },
+                )
+            }
+        }
+    }
+}
+
 /**
- * Edits ONE metadata field at a time in a full-screen dialog (opened by long-pressing
- * the field, or tapping its override indicator). "Reset to source" clears the override
+ * Edits ONE metadata field at a time in a full-screen dialog (opened from Edit details, by
+ * long-pressing the field, or by tapping its override indicator). "Reset to source" clears the override
  * for this field; saving a value equal to the source also clears it. Other fields and the
  * cover override are passed through untouched. X/back cancels; only Save commits.
  */
@@ -83,7 +103,6 @@ internal fun MetadataFieldEditSheet(
             )
         }
         var status by remember { mutableStateOf(overrides.status ?: source.status) }
-        var statusMenu by remember { mutableStateOf(false) }
         val genreList = remember { mutableStateListOf<String>().apply { addAll(overrides.genres ?: source.genres) } }
 
         val isOverridden = when (field) {
@@ -112,7 +131,7 @@ internal fun MetadataFieldEditSheet(
 
         val fieldLabel = stringResource(field.labelRes)
         FullScreenDialog(
-            title = stringResource(R.string.novel_edit_title, fieldLabel),
+            title = stringResource(R.string.novel_edit_details),
             onDismiss = onDismiss,
             confirmLabel = stringResource(R.string.action_save),
             onConfirm = { onSave(overridesWithEdit()); onDismiss() },
@@ -127,20 +146,14 @@ internal fun MetadataFieldEditSheet(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
             when (field) {
-                EditableField.STATUS -> Box {
-                    OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(status.localizedDisplayName(), modifier = Modifier.weight(1f))
-                        Icon(AppIcons.ArrowDropDown, contentDescription = null)
-                    }
-                    DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
-                        NovelStatus.entries.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.localizedDisplayName()) },
-                                onClick = { status = option; statusMenu = false },
-                            )
-                        }
-                    }
-                }
+                EditableField.STATUS -> ChoiceDropdown(
+                    options = NovelStatus.entries,
+                    selected = status,
+                    onSelect = { status = it },
+                    label = { it.localizedDisplayName() },
+                    fieldLabel = fieldLabel,
+                    contentPadding = PaddingValues(0.dp),
+                )
                 EditableField.GENRES -> GenreListEditor(genreList)
                 else -> OutlinedTextField(
                     value = text,
@@ -152,10 +165,11 @@ internal fun MetadataFieldEditSheet(
                 )
             }
 
-            TextButton(
-                enabled = isOverridden,
-                onClick = { onSave(overridesWithReset()); onDismiss() },
-            ) { Text(stringResource(R.string.novel_edit_reset_to_source)) }
+            if (isOverridden) {
+                TextButton(onClick = { onSave(overridesWithReset()); onDismiss() }) {
+                    Text(stringResource(R.string.novel_edit_reset_to_source))
+                }
+            }
             }
         }
     }
