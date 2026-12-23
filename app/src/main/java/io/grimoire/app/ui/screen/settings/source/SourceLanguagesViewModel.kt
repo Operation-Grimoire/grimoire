@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.settings.source
 
+import io.grimoire.app.ui.screen.settings.common.SettingWriter
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,17 +52,18 @@ class SourceLanguagesViewModel @Inject constructor(
     private val _available = MutableStateFlow(ContentLanguages.SELECTABLE)
     val available: StateFlow<List<Language>> = _available.asStateFlow()
 
-    private val _override = MutableStateFlow(false)
-    val override: StateFlow<Boolean> = _override.asStateFlow()
+    private val writer = SettingWriter(viewModelScope)
+
+    private val _override = MutableStateFlow<Boolean?>(null)
+
+    /** Null until the saved choice has been read. Nothing can be changed before that. */
+    val override: StateFlow<Boolean?> = _override.asStateFlow()
 
     private val _enabled = MutableStateFlow<Set<Language>>(emptySet())
     val enabled: StateFlow<Set<Language>> = _enabled.asStateFlow()
 
     private val _globalSet = MutableStateFlow<Set<Language>>(emptySet())
     val globalSet: StateFlow<Set<Language>> = _globalSet.asStateFlow()
-
-    private val _saved = MutableStateFlow(false)
-    val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -76,44 +78,45 @@ class SourceLanguagesViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            _override.value = sourceSettings.contentLanguagesOverride(pkg).changes().first()
-            _enabled.value = sourceSettings.contentLanguages(pkg).changes().first()
-            _globalSet.value = appLanguages.enabled.changes().first()
+            val override = sourceSettings.contentLanguagesOverride(pkg).changes().first()
+            val languages = sourceSettings.contentLanguages(pkg).changes().first()
+            val global = appLanguages.enabled.changes().first()
+            _globalSet.value = global
             // When override is off, the picker shows the global set (read-only).
             // Seed _enabled with the global set so toggling the override on
             // doesn't drop the user into an empty selection.
-            if (!_override.value && _enabled.value.isEmpty()) {
-                _enabled.value = _globalSet.value
-            }
+            _enabled.value = if (!override && languages.isEmpty()) global else languages
+            // Last: it is what unlocks the screen.
+            _override.value = override
         }
     }
 
     fun setOverride(enabled: Boolean) {
+        if (_override.value == null) return
         _override.value = enabled
         if (enabled && _enabled.value.isEmpty()) {
             // User just flipped override on — start from the global set so the
-            // UI matches "Using global" the moment before, then they can edit.
+            // UI matches the global selection the moment before, then they can edit.
             _enabled.value = _globalSet.value
         }
-        _saved.value = false
+        save()
     }
 
     fun toggle(language: Language) {
-        if (!_override.value) return
+        if (_override.value != true) return
         _enabled.update { if (language in it) it - language else it + language }
-        _saved.value = false
+        save()
     }
 
-    fun save() {
-        val overrideOn = _override.value
+    private fun save() {
+        val overrideOn = _override.value == true
         val snapshot = _enabled.value
-        viewModelScope.launch {
+        writer.write {
             sourceSettings.contentLanguagesOverride(pkg).set(overrideOn)
             if (overrideOn) {
                 sourceSettings.contentLanguages(pkg).set(snapshot)
             }
             extensionManager.reapplyPreferences(pkg)
-            _saved.value = true
         }
     }
 }

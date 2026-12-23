@@ -1,67 +1,35 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.ui.component.launchPicker
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.ui.icon.*
 import android.net.Uri
 import io.grimoire.app.data.book.BOOK_MIME_TYPES
-import io.grimoire.ui.component.PlainTooltipIconButton
-import io.grimoire.app.ui.component.ScrollToTopButton
-import io.grimoire.app.ui.component.showScrollToTop
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,36 +44,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.ALL_TAB_CATEGORY_ID
-import io.grimoire.app.data.preferences.LibraryDisplayMode
 import io.grimoire.app.data.preferences.AdultFilter
 import io.grimoire.app.data.preferences.NovelTypeFilter
-import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.app.ui.component.MoveToCategorySheet
 import io.grimoire.app.ui.component.ReadingCompletionErrorDialog
-import io.grimoire.ui.component.TooltipBottomBar
-import io.grimoire.app.ui.component.SearchCancelToolbar
 import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.ui.component.SwipeTabRow
 import io.grimoire.ui.component.SwipeTabStyle
-import io.grimoire.ui.component.TooltipIconButton
 import io.grimoire.app.ui.component.rememberDelayedVisibility
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.grimoire.ui.component.SelectionAction
+import io.grimoire.ui.component.SelectionActionBar
 
 private val EmptyExternalBookUri: StateFlow<Uri?> = MutableStateFlow(null).asStateFlow()
 
@@ -114,10 +79,13 @@ private val EmptyExternalBookUri: StateFlow<Uri?> = MutableStateFlow(null).asSta
 fun LibraryScreen(
     onNovelClick: (pkg: String, url: String, sourceId: Long) -> Unit,
     onBrowse: () -> Unit,
+    onManageCategories: () -> Unit,
     modifier: Modifier = Modifier,
     onSelectionActiveChange: (Boolean) -> Unit = {},
     pendingBookUri: StateFlow<Uri?> = EmptyExternalBookUri,
     onBookUriHandled: () -> Unit = {},
+    /** Changes when the Library tab is tapped again; scrolls the open category to the top. */
+    scrollToTopSignal: Int = 0,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
@@ -141,12 +109,7 @@ fun LibraryScreen(
     val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
     val hasPin by viewModel.hasPin.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
-    val includeLockedInTotals by viewModel.includeLockedInTotals.collectAsStateWithLifecycle()
-    val showReadBadge by viewModel.showReadBadge.collectAsStateWithLifecycle()
-    val showDownloadedBadge by viewModel.showDownloadedBadge.collectAsStateWithLifecycle()
-    val showLockedBadge by viewModel.showLockedBadge.collectAsStateWithLifecycle()
-    val showRatingBadge by viewModel.showRatingBadge.collectAsStateWithLifecycle()
-    val showEpubBadge by viewModel.showEpubBadge.collectAsStateWithLifecycle()
+    val badges by viewModel.badges.collectAsStateWithLifecycle()
     val epubSourceIds by viewModel.epubSourceIds.collectAsStateWithLifecycle()
     val staging by viewModel.staging.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
@@ -158,18 +121,15 @@ fun LibraryScreen(
     val categoriesLoaded by viewModel.categoriesLoaded.collectAsStateWithLifecycle()
     val displayedTabs by viewModel.displayedTabs.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val favorites by viewModel.novels.collectAsStateWithLifecycle()
 
-    var showManage by remember { mutableStateOf(false) }
-    var libraryMenuExpanded by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
-    var refreshMenuExpanded by remember { mutableStateOf(false) }
     var showUnlock by remember { mutableStateOf(false) }
-    var searchActive by remember { mutableStateOf(false) }
-    val searchFocusRequester = remember { FocusRequester() }
+    // A search restored with the screen brings its field back, so it is never on unseen.
+    var searchActive by rememberSaveable { mutableStateOf(searchQuery.isNotBlank()) }
     val keyboard = LocalSoftwareKeyboardController.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState()
     val filterSheetState = rememberModalBottomSheetState()
 
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
@@ -195,6 +155,14 @@ fun LibraryScreen(
     }
     val clearSelection = { selectedIds = emptySet() }
 
+    val closeSearch = {
+        searchActive = false
+        viewModel.setSearchQuery("")
+        keyboard?.hide()
+        Unit
+    }
+
+    BackHandler(enabled = searchActive && !selectionMode) { closeSearch() }
     BackHandler(enabled = selectionMode) { clearSelection() }
 
     completionNotice?.let { notice ->
@@ -217,25 +185,25 @@ fun LibraryScreen(
         onBookUriHandled()
     }
 
-    LaunchedEffect(searchActive) {
-        if (searchActive) searchFocusRequester.requestFocus()
-    }
-
-    val importMessageText = when (val message = importMessage) {
-        is LibraryImportMessage.Added -> stringResource(
-            R.string.library_import_added,
-            message.title,
-        )
-        is LibraryImportMessage.Failed -> stringResource(
-            R.string.library_import_failed,
-            message.detail ?: stringResource(R.string.library_unknown_error),
-        )
-        null -> null
-    }
-    LaunchedEffect(importMessageText) {
-        importMessageText?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeImportMessage()
+    val resources = LocalResources.current
+    val currentOnNovelClick by rememberUpdatedState(onNovelClick)
+    LaunchedEffect(importMessage) {
+        when (val message = importMessage) {
+            is LibraryImportMessage.Imported -> {
+                val result = snackbarHostState.showSnackbar(
+                    if (message.alreadyInLibrary) resources.getString(R.string.library_import_already_added)
+                    else resources.getString(R.string.library_import_added, message.title),
+                    actionLabel = resources.getString(R.string.action_open),
+                    duration = SnackbarDuration.Short,
+                )
+                viewModel.consumeImportMessage()
+                if (result == SnackbarResult.ActionPerformed) currentOnNovelClick(LOCAL_PKG, message.url, LOCAL_SOURCE_ID)
+            }
+            is LibraryImportMessage.Failed -> {
+                snackbarHostState.showSnackbar(message.text)
+                viewModel.consumeImportMessage()
+            }
+            null -> Unit
         }
     }
 
@@ -291,6 +259,20 @@ fun LibraryScreen(
     }
 
     val displayedNovels: List<NovelEntity>? = displayedTabs.getOrNull(currentTab)?.novels
+    val displayedIds = remember(displayedNovels) { displayedNovels.orEmpty().map { it.id }.toSet() }
+    val allDisplayedSelected = displayedIds.isNotEmpty() && selectedIds.containsAll(displayedIds)
+    val currentCategoryId = tabCategoryIds.getOrNull(currentTab) ?: ALL_TAB_CATEGORY_ID
+    val currentCategory = tabs.getOrNull(currentTab)?.takeIf { currentCategoryId != ALL_TAB_CATEGORY_ID }
+    val updatingCategoryMessage = stringResource(R.string.library_updating_category, currentCategory.orEmpty())
+    val showMessage: (String) -> Unit = { message ->
+        scope.launch {
+            // The latest action is the one worth reading; don't queue behind older notices.
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+    val pickerMissingMessage = stringResource(R.string.file_picker_missing)
+    val importBook = { bookPicker.launchPicker(BOOK_MIME_TYPES) { showMessage(pickerMissingMessage) } }
 
     Scaffold(
         modifier = modifier,
@@ -305,219 +287,83 @@ fun LibraryScreen(
                 SelectionTopBar(
                     count = selectedIds.size,
                     onClear = clearSelection,
+                    // Toggles just the current tab's novels within the (possibly
+                    // cross-category) selection.
                     onSelectAll = {
-                        // Toggle just the current tab's novels within the
-                        // (possibly cross-category) selection.
-                        val ids = displayedNovels?.map { it.id }?.toSet().orEmpty()
-                        selectedIds = if (ids.isNotEmpty() && selectedIds.containsAll(ids)) {
-                            selectedIds - ids
-                        } else {
-                            selectedIds + ids
-                        }
+                        selectedIds = if (allDisplayedSelected) selectedIds - displayedIds else selectedIds + displayedIds
                     },
+                    allSelected = allDisplayedSelected,
                 )
             } else {
-            Box {
-                TopAppBar(
-                    title = {
-                        Text(
-                            stringResource(R.string.library_title),
-                            modifier = Modifier.combinedClickable(
-                                onClick = {},
-                                onLongClick = { if (hasPin && !isUnlocked) showUnlock = true },
-                            ),
-                        )
+                LibraryTopBar(
+                    isUnlocked = isUnlocked,
+                    currentCategory = currentCategory,
+                    searchActive = searchActive,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = viewModel::setSearchQuery,
+                    onCloseSearch = closeSearch,
+                    onTitleLongPress = { if (hasPin && !isUnlocked) showUnlock = true },
+                    onLock = viewModel::lock,
+                    onUpdateLibrary = {
+                        viewModel.updateLibrary()
+                        showMessage(libraryUpdateMessage)
                     },
-                    actions = {
-                        // Search + Filter live in the floating bottom toolbar; Search
-                        // opens the bar that slides in over this one (below).
-                        if (isUnlocked) {
-                            PlainTooltipIconButton(
-                                onClick = { viewModel.lock() },
-                                tooltip = stringResource(R.string.library_lock_hidden_categories),
-                            ) {
-                                Icon(
-                                    AppIcons.Lock,
-                                    contentDescription = stringResource(
-                                        R.string.library_lock_hidden_categories,
-                                    ),
-                                )
-                            }
-                        }
-                        Box {
-                            PlainTooltipIconButton(
-                                onClick = { refreshMenuExpanded = true },
-                                tooltip = stringResource(R.string.library_refresh),
-                                modifier = Modifier.tourTarget(TourKey.LibraryRefresh),
-                            ) {
-                                Icon(
-                                    AppIcons.Refresh,
-                                    contentDescription = stringResource(R.string.library_refresh),
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = refreshMenuExpanded,
-                                onDismissRequest = { refreshMenuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.library_update)) },
-                                    leadingIcon = { Icon(AppIcons.Refresh, contentDescription = null) },
-                                    onClick = {
-                                        refreshMenuExpanded = false
-                                        viewModel.updateLibrary()
-                                        scope.launch { snackbarHostState.showSnackbar(libraryUpdateMessage) }
-                                    },
-                                )
-                                val currentCategoryId =
-                                    tabCategoryIds.getOrNull(currentTab) ?: ALL_TAB_CATEGORY_ID
-                                if (currentCategoryId != ALL_TAB_CATEGORY_ID) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                stringResource(
-                                                    R.string.library_update_category,
-                                                    tabs.getOrElse(currentTab) { "" },
-                                                ),
-                                            )
-                                        },
-                                        leadingIcon = { Icon(AppIcons.Label, contentDescription = null) },
-                                        onClick = {
-                                            refreshMenuExpanded = false
-                                            viewModel.updateCategory(currentCategoryId)
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar(libraryUpdateMessage)
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        Box {
-                            PlainTooltipIconButton(
-                                onClick = { libraryMenuExpanded = true },
-                                tooltip = stringResource(R.string.library_more_actions),
-                                modifier = Modifier.tourTarget(TourKey.LibraryMenu),
-                            ) {
-                                Icon(
-                                    AppIcons.MoreVert,
-                                    contentDescription = stringResource(R.string.library_more_actions),
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = libraryMenuExpanded,
-                                onDismissRequest = { libraryMenuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (importing || staging) {
-                                                stringResource(R.string.library_importing_epub)
-                                            } else {
-                                                stringResource(R.string.library_import_epub)
-                                            },
-                                        )
-                                    },
-                                    enabled = !importing && !staging,
-                                    onClick = {
-                                        libraryMenuExpanded = false
-                                        bookPicker.launch(BOOK_MIME_TYPES)
-                                    },
-                                    leadingIcon = {
-                                        if (importing || staging) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(20.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                        } else {
-                                            Icon(AppIcons.LibraryAdd, null)
-                                        }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.library_manage_categories)) },
-                                    onClick = {
-                                        libraryMenuExpanded = false
-                                        showManage = true
-                                    },
-                                    leadingIcon = { Icon(AppIcons.Label, null) },
-                                )
-                            }
-                        }
+                    onUpdateCategory = {
+                        viewModel.updateCategory(currentCategoryId)
+                        showMessage(updatingCategoryMessage)
                     },
+                    onImportBook = importBook,
+                    onManageCategories = onManageCategories,
                 )
-                // A search toolbar slides in over the main one when Search is tapped.
-                AnimatedVisibility(
-                    visible = searchActive,
-                    enter = slideInVertically { -it } + fadeIn(),
-                    exit = slideOutVertically { -it } + fadeOut(),
-                ) {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
-                        title = {
-                            AppSearchField(
-                                value = searchQuery,
-                                onValueChange = { viewModel.setSearchQuery(it) },
-                                placeholder = stringResource(R.string.library_search_placeholder),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(searchFocusRequester),
-                            )
-                        },
-                    )
-                }
-            }
             }
         },
         bottomBar = {
             // Library keeps its no-fade slide so the bar feels glued to the app nav.
-            TooltipBottomBar(
+            SelectionActionBar(
                 visible = selectionMode,
                 enter = expandVertically(expandFrom = Alignment.Bottom),
                 exit = shrinkVertically(shrinkTowards = Alignment.Bottom),
-            ) {
-                TooltipIconButton(
-                    icon = AppIcons.Label,
-                    label = stringResource(R.string.library_move),
-                    onClick = { showBulkMove = true },
-                )
-                TooltipIconButton(
-                    icon = AppIcons.DoneAll,
-                    label = stringResource(R.string.library_mark_read),
-                    enabled = !completionSaving,
-                    onClick = {
-                        viewModel.setNovelsRead(selectedIds, true)
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    icon = AppIcons.RemoveDone,
-                    label = stringResource(R.string.library_mark_unread),
-                    enabled = !completionSaving,
-                    onClick = {
-                        viewModel.setNovelsRead(selectedIds, false)
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    icon = AppIcons.Download,
-                    label = stringResource(R.string.library_download),
-                    onClick = {
-                        viewModel.downloadNovels(selectedIds)
-                        scope.launch {
-                            snackbarHostState.showSnackbar(queuedDownloadsMessage)
-                        }
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    icon = AppIcons.Delete,
-                    label = stringResource(R.string.library_remove),
-                    onClick = { showBulkRemoveConfirm = true },
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
+                actions = listOf(
+                    SelectionAction(
+                        label = stringResource(R.string.library_mark_read),
+                        icon = AppIcons.DoneAll,
+                        enabled = !completionSaving,
+                        onClick = {
+                            viewModel.setNovelsRead(selectedIds, true)
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        label = stringResource(R.string.library_download),
+                        icon = AppIcons.Download,
+                        onClick = {
+                            viewModel.downloadNovels(selectedIds)
+                            showMessage(queuedDownloadsMessage)
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        label = stringResource(R.string.move_to_category_title),
+                        icon = AppIcons.Label,
+                        onClick = { showBulkMove = true },
+                    ),
+                ),
+                overflow = listOf(
+                    SelectionAction(
+                        label = stringResource(R.string.library_mark_unread),
+                        enabled = !completionSaving,
+                        onClick = {
+                            viewModel.setNovelsRead(selectedIds, false)
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        label = stringResource(R.string.library_remove_from_library),
+                        destructive = true,
+                        onClick = { showBulkRemoveConfirm = true },
+                    ),
+                ),
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
@@ -528,199 +374,66 @@ fun LibraryScreen(
                 onNovelClick(viewModel.pkgForNovel(novel), novel.url, novel.sourceId)
             }
 
-            // Hold the pager behind a loader until the saved-category restore resolves,
-            // so it's revealed already on the correct tab instead of painting tab 0 and
-            // then visibly scrolling to the remembered category.
+            // The pager waits until the saved-category restore resolves, so it is revealed
+            // already on the correct tab instead of painting tab 0 and then visibly
+            // scrolling to the remembered category. One loader covers that wait and the
+            // novels, and stays away while both are quick.
+            val showLoader = rememberDelayedVisibility(!restored || displayedNovels == null)
             if (restored) {
-            SwipeTabRow(
-                tabs = tabs,
-                modifier = Modifier.padding(padding),
-                pagerState = pagerState,
-                style = SwipeTabStyle.PrimaryScrollable,
-                // A lone "All" category shows no tab strip, just its page.
-                hideTabRowForSingleTab = true,
-            ) { page ->
-                val pageNovels = displayedTabs.getOrNull(page)?.novels
-                // Delay the loader so a fast Room read doesn't flash a spinner.
-                val showLoader = rememberDelayedVisibility(pageNovels == null)
-
-                when {
-                    pageNovels == null -> if (showLoader) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                    pageNovels.isEmpty() -> Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        // An active search *or* filter emptied the page — say
-                        // "no matches" instead of the empty-library onboarding.
-                        if (searchQuery.isNotBlank() || isFilterActive) {
-                            Text(
-                                stringResource(R.string.library_no_matches),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.padding(32.dp),
-                            ) {
-                                Icon(
-                                    AppIcons.LibraryAdd,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    stringResource(R.string.library_empty_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    stringResource(R.string.library_empty_description),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = onBrowse) {
-                                        Icon(
-                                            AppIcons.Search,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.library_browse_sources))
-                                    }
-                                    TextButton(
-                                        onClick = { bookPicker.launch(BOOK_MIME_TYPES) },
-                                        enabled = !importing && !staging,
-                                    ) {
-                                        Icon(
-                                            AppIcons.LibraryAdd,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.library_import_epub))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    else -> {
-                        if (displayMode == LibraryDisplayMode.GRID) {
-                            val gridState = rememberLazyGridState()
-                            val showToTop by gridState.showScrollToTop()
-                            Box(Modifier.fillMaxSize()) {
-                            LazyVerticalGrid(
-                                state = gridState,
-                                columns = GridCells.Fixed(gridColumns),
-                                contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 88.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                items(pageNovels, key = { it.id }) { novel ->
-                                    NovelCard(
-                                        novel = novel,
-                                        stats = chapterStats[novel.id],
-                                        includeLockedInTotals = includeLockedInTotals,
-                                        showReadBadge = showReadBadge,
-                                        showDownloadedBadge = showDownloadedBadge,
-                                        showLockedBadge = showLockedBadge,
-                                        showRatingBadge = showRatingBadge,
-                                        showEpubBadge = showEpubBadge,
-                                        isEpub = novel.isEpubType(epubSourceIds),
-                                        selected = novel.id in selectedIds,
-                                        onClick = {
-                                            if (selectionMode) toggleSelect(novel.id)
-                                            else onNovelClickWrapped(novel)
-                                        },
-                                        onLongClick = { toggleSelect(novel.id) },
-                                    )
-                                }
-                            }
-                            ScrollToTopButton(
-                                visible = showToTop,
-                                onClick = { scope.launch { gridState.animateScrollToItem(0) } },
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                            )
-                            }
-                        } else {
-                            val listState = rememberLazyListState()
-                            val showToTop by listState.showScrollToTop()
-                            Box(Modifier.fillMaxSize()) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 88.dp),
-                            ) {
-                                items(pageNovels, key = { it.id }) { novel ->
-                                    NovelRow(
-                                        novel = novel,
-                                        stats = chapterStats[novel.id],
-                                        includeLockedInTotals = includeLockedInTotals,
-                                        showReadBadge = showReadBadge,
-                                        showDownloadedBadge = showDownloadedBadge,
-                                        showLockedBadge = showLockedBadge,
-                                        showRatingBadge = showRatingBadge,
-                                        showEpubBadge = showEpubBadge,
-                                        isEpub = novel.isEpubType(epubSourceIds),
-                                        selected = novel.id in selectedIds,
-                                        onClick = {
-                                            if (selectionMode) toggleSelect(novel.id)
-                                            else onNovelClickWrapped(novel)
-                                        },
-                                        onLongClick = { toggleSelect(novel.id) },
-                                    )
-                                }
-                            }
-                            ScrollToTopButton(
-                                visible = showToTop,
-                                onClick = { scope.launch { listState.animateScrollToItem(0) } },
-                                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                            )
-                            }
-                        }
+                SwipeTabRow(
+                    tabs = tabs,
+                    modifier = Modifier.padding(padding),
+                    pagerState = pagerState,
+                    style = SwipeTabStyle.PrimaryScrollable,
+                    // A lone "All" category shows no tab strip, just its page.
+                    hideTabRowForSingleTab = true,
+                ) { page ->
+                    val tab = displayedTabs.getOrNull(page)
+                    val pageNovels = tab?.novels
+                    when {
+                        pageNovels == null -> Box(Modifier.fillMaxSize())
+                        pageNovels.isEmpty() -> LibraryEmptyState(
+                            kind = libraryEmptyKind(tab, libraryHasNovels = !favorites.isNullOrEmpty()),
+                            searching = searchQuery.isNotBlank(),
+                            filterActive = isFilterActive,
+                            onClearSearch = { viewModel.setSearchQuery("") },
+                            onClearFilters = { viewModel.clearFilters() },
+                            onBrowse = onBrowse,
+                            onImportBook = importBook,
+                        )
+                        else -> LibraryNovels(
+                            novels = pageNovels,
+                            chapterStats = chapterStats,
+                            badges = badges,
+                            epubSourceIds = epubSourceIds,
+                            displayMode = displayMode,
+                            gridColumns = gridColumns,
+                            selectedIds = selectedIds,
+                            onOpen = onNovelClickWrapped,
+                            onToggleSelection = toggleSelect,
+                            scrollToTopSignal = scrollToTopSignal,
+                        )
                     }
                 }
             }
-            } else {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    if (rememberDelayedVisibility(true)) CircularProgressIndicator()
-                }
+            if (showLoader) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
 
             // Floating pill mirroring Browse: Filter + Search anchored bottom-centre.
-            // While searching it swaps to a single X that cancels the search.
-            if (!selectionMode) {
-                val pillModifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
-                if (searchActive) {
-                    SearchCancelToolbar(
-                        onCancel = {
-                            searchActive = false
-                            viewModel.setSearchQuery("")
-                            keyboard?.hide()
-                        },
-                        contentDescription = stringResource(R.string.library_close_search),
-                        modifier = pillModifier,
-                    )
-                } else {
-                    LibraryBottomToolbar(
-                        onSearch = { searchActive = true },
-                        onFilter = { showFilterSheet = true },
-                        filterActive = isFilterActive,
-                        modifier = pillModifier.tourTarget(TourKey.LibraryToolbar),
-                    )
-                }
+            if (!selectionMode && !searchActive) {
+                LibraryBottomToolbar(
+                    onSearch = { searchActive = true },
+                    onFilter = { showFilterSheet = true },
+                    filterActive = isFilterActive,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp)
+                        .tourTarget(TourKey.LibraryToolbar),
+                )
             }
         }
-        }
+    }
 
     if (showFilterSheet) {
         ModalBottomSheet(
@@ -742,10 +455,11 @@ fun LibraryScreen(
                 filterAdult = filterAdult,
                 filterSourceIds = filterSourceIds,
                 librarySources = librarySources,
+                filterActive = isFilterActive,
+                onClearFilters = { viewModel.clearFilters() },
                 onSortFieldChange = viewModel::setSortField,
                 onToggleSortDirection = viewModel::toggleSortDirection,
                 onStatusStateChange = viewModel::setFilterStatusState,
-                onClearStatuses = viewModel::clearFilterStatuses,
                 onUnreadOnlyChange = viewModel::setFilterUnreadOnly,
                 onDownloadedOnlyChange = viewModel::setFilterDownloadedOnly,
                 onNotifyEnabledChange = viewModel::setFilterNotifyEnabled,
@@ -758,21 +472,6 @@ fun LibraryScreen(
         }
     }
 
-    if (showManage) {
-        ManageCategoriesSheet(
-            categories = categories,
-            isUnlocked = isUnlocked,
-            hasPin = hasPin,
-            onAdd = viewModel::addCategory,
-            onRename = { cat, name -> viewModel.renameCategory(cat, name) },
-            onDelete = viewModel::deleteCategory,
-            onToggleHidden = { cat, hidden -> viewModel.setCategoryHidden(cat, hidden) },
-            onMove = { from, to -> viewModel.moveCategory(categories, from, to) },
-            onUnlockRequest = { showUnlock = true },
-            onDismiss = { showManage = false },
-        )
-    }
-
     if (showUnlock) {
         HiddenCategoriesUnlockDialog(
             biometricEnabled = biometricEnabled,
@@ -782,12 +481,12 @@ fun LibraryScreen(
         )
     }
 
-    pendingImport?.let { staged ->
+    if (staging || pendingImport != null) {
         BookImportPreviewDialog(
-            staged = staged,
+            staged = pendingImport,
             importing = importing,
             onConfirm = viewModel::confirmImport,
-            onDismiss = viewModel::cancelImport,
+            onDismiss = { if (staging) viewModel.cancelStaging() else viewModel.cancelImport() },
         )
     }
 
@@ -802,7 +501,13 @@ fun LibraryScreen(
                 clearSelection()
             },
             onDismiss = { showBulkMove = false },
-            onUnlockClick = if (canUnlockHidden) { { showUnlock = true } } else null,
+            unlock = if (canUnlockHidden) {
+                HiddenCategoriesUnlock(
+                    biometricEnabled = biometricEnabled,
+                    onVerifyPin = viewModel::verifyAndUnlock,
+                    onUnlockedByBiometric = viewModel::unlockFromBiometric,
+                )
+            } else null,
         )
     }
 
@@ -827,7 +532,7 @@ fun LibraryScreen(
                     clearSelection()
                 }) {
                     Text(
-                        stringResource(R.string.library_remove),
+                        stringResource(R.string.library_remove_from_library),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -838,49 +543,5 @@ fun LibraryScreen(
                 }
             },
         )
-    }
-}
-
-/**
- * Floating toolbar pill anchored bottom-centre on Library, mirroring Browse: a
- * Filter button (opens the filter/sort sheet; tinted when a filter is active)
- * and a Search button (activates the top-bar search field).
- */
-@Composable
-private fun LibraryBottomToolbar(
-    onSearch: () -> Unit,
-    onFilter: () -> Unit,
-    filterActive: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 3.dp,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            IconButton(onClick = onFilter) {
-                Icon(
-                    AppIcons.FilterList,
-                    contentDescription = stringResource(R.string.library_filter_and_sort),
-                    tint = if (filterActive) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        LocalContentColor.current
-                    },
-                )
-            }
-            IconButton(onClick = onSearch) {
-                Icon(
-                    AppIcons.Search,
-                    contentDescription = stringResource(R.string.library_search),
-                )
-            }
-        }
     }
 }

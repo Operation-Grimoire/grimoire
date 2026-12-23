@@ -1,7 +1,10 @@
 package io.grimoire.app.ui.screen.settings.hidden
 
+import androidx.compose.ui.focus.onFocusChanged
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
+import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.ui.icon.*
-import androidx.compose.foundation.clickable
 import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,14 +19,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -32,9 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -43,8 +42,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlockDialog
+import io.grimoire.app.ui.screen.library.PIN_LENGTHS
+import io.grimoire.app.ui.screen.library.pinDigits
 import io.grimoire.app.ui.screen.library.canAuthenticateBiometric
-import kotlinx.coroutines.launch
 import io.grimoire.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +60,6 @@ fun HiddenCategoriesSettingsScreen(
     val categories by viewModel.categories.collectAsState()
     val includeHiddenInAll by viewModel.includeHiddenInAll.collectAsState()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var showSetPin by remember { mutableStateOf(false) }
     var showChangePin by remember { mutableStateOf(false) }
@@ -80,11 +79,13 @@ fun HiddenCategoriesSettingsScreen(
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding).padding(horizontal = 8.dp)) {
+        LazyColumn(Modifier.padding(padding)) {
             when {
-                !hasPin -> item {
+                hasPin == null -> Unit
+
+                hasPin == false -> item {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.hidden_setup_pin)) },
+                        headlineContent = { Text(stringResource(R.string.hidden_setup_benefit)) },
                         supportingContent = {
                             Text(stringResource(R.string.hidden_setup_pin_summary))
                         },
@@ -108,87 +109,41 @@ fun HiddenCategoriesSettingsScreen(
 
                 else -> {
                     item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.hidden_change_pin)) },
-                            modifier = Modifier.padding(top = 4.dp),
-                            trailingContent = {
-                                TextButton(onClick = { showChangePin = true }) { Text(stringResource(R.string.hidden_change)) }
-                            },
+                        SettingsNavRow(
+                            title = stringResource(R.string.hidden_change_pin),
+                            onClick = { showChangePin = true },
                         )
                     }
                     item {
                         val biometricAvailable = context.canAuthenticateBiometric()
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.hidden_biometric)) },
-                            supportingContent = {
-                                Text(
-                                    stringResource(
-                                        if (biometricAvailable) R.string.hidden_biometric_available
-                                        else R.string.hidden_biometric_unavailable,
-                                    )
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = biometricEnabled && biometricAvailable,
-                                    enabled = biometricAvailable,
-                                    onCheckedChange = { viewModel.setBiometricEnabled(it) },
-                                )
-                            },
-                            modifier = if (biometricAvailable) {
-                                Modifier.clickable {
-                                    viewModel.setBiometricEnabled(!biometricEnabled)
-                                }
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.hidden_biometric),
+                            subtitle = if (biometricAvailable) {
+                                null
                             } else {
-                                Modifier
+                                stringResource(R.string.hidden_biometric_unavailable)
                             },
+                            checked = biometricEnabled && biometricAvailable,
+                            enabled = biometricAvailable,
+                            onCheckedChange = { viewModel.setBiometricEnabled(it) },
                         )
                     }
                     item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.hidden_show_in_all)) },
-                            supportingContent = {
-                                Text(stringResource(R.string.hidden_show_in_all_summary))
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = includeHiddenInAll,
-                                    onCheckedChange = { viewModel.setIncludeHiddenInAll(it) },
-                                )
-                            },
-                            modifier = Modifier.clickable {
-                                viewModel.setIncludeHiddenInAll(!includeHiddenInAll)
-                            },
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.hidden_show_in_all),
+                            subtitle = stringResource(R.string.hidden_show_in_all_summary),
+                            checked = includeHiddenInAll,
+                            onCheckedChange = { viewModel.setIncludeHiddenInAll(it) },
                         )
                     }
-                    item {
-                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                        Text(
-                            stringResource(R.string.hidden_categories_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
+                    item { SettingsSectionHeader(stringResource(R.string.hidden_categories_section)) }
                     items(categories) { cat ->
-                        ListItem(
-                            headlineContent = { Text(cat.name) },
-                            supportingContent = {
-                                if (cat.isDefault) Text(stringResource(R.string.hidden_default_category))
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = cat.isHidden,
-                                    enabled = !cat.isDefault,
-                                    onCheckedChange = { viewModel.setCategoryHidden(cat, it) },
-                                )
-                            },
-                            modifier = if (cat.isDefault) {
-                                Modifier
-                            } else {
-                                Modifier.clickable {
-                                    viewModel.setCategoryHidden(cat, !cat.isHidden)
-                                }
-                            },
+                        SettingsSwitchRow(
+                            title = cat.name,
+                            subtitle = if (cat.isDefault) stringResource(R.string.hidden_default_category) else null,
+                            checked = cat.isHidden,
+                            enabled = !cat.isDefault,
+                            onCheckedChange = { viewModel.setCategoryHidden(cat, it) },
                         )
                     }
                     item {
@@ -211,8 +166,7 @@ fun HiddenCategoriesSettingsScreen(
 
     if (showSetPin) {
         PinEntryDialog(
-            title = stringResource(R.string.hidden_setup_pin),
-            requireConfirm = true,
+            title = stringResource(R.string.hidden_setup_pin_action),
             onConfirm = { pin ->
                 viewModel.setPin(pin)
                 showSetPin = false
@@ -224,7 +178,6 @@ fun HiddenCategoriesSettingsScreen(
     if (showChangePin) {
         PinEntryDialog(
             title = stringResource(R.string.hidden_change_pin),
-            requireConfirm = true,
             onConfirm = { pin ->
                 viewModel.setPin(pin)
                 showChangePin = false
@@ -251,7 +204,7 @@ fun HiddenCategoriesSettingsScreen(
                 TextButton(onClick = {
                     viewModel.clearPin()
                     showRemoveConfirm = false
-                }) { Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.hidden_remove_pin_action), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { showRemoveConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
@@ -263,14 +216,16 @@ fun HiddenCategoriesSettingsScreen(
 @Composable
 private fun PinEntryDialog(
     title: String,
-    requireConfirm: Boolean,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var pin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    val pinMismatchMessage = stringResource(R.string.hidden_pin_mismatch)
+    var confirmTouched by remember { mutableStateOf(false) }
+    var confirmFocused by remember { mutableStateOf(false) }
+    // Not while typing: the second entry is always shorter than the first at first.
+    val mismatch = confirmTouched && confirm.isNotEmpty() && confirm != pin &&
+        (!confirmFocused || confirm.length >= pin.length)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -279,40 +234,34 @@ private fun PinEntryDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = pin,
-                    onValueChange = { pin = it.filter { c -> c in '0'..'9' }.take(8); error = null },
+                    onValueChange = { pin = pinDigits(it) },
                     label = { Text(stringResource(R.string.hidden_pin_label)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 )
-                if (requireConfirm) {
-                    val errorMessage = error
-                    OutlinedTextField(
-                        value = confirm,
-                        onValueChange = { confirm = it.filter { c -> c in '0'..'9' }.take(8); error = null },
-                        label = { Text(stringResource(R.string.hidden_confirm_pin)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        isError = errorMessage != null,
-                        supportingText = if (errorMessage != null) {
-                            { Text(errorMessage) }
-                        } else null,
-                    )
-                }
+                OutlinedTextField(
+                    value = confirm,
+                    onValueChange = {
+                        confirm = pinDigits(it)
+                        confirmTouched = true
+                    },
+                    label = { Text(stringResource(R.string.hidden_confirm_pin)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    isError = mismatch,
+                    // Always present, so the dialog keeps its height when the message appears.
+                    supportingText = { Text(if (mismatch) stringResource(R.string.hidden_pin_mismatch) else "") },
+                    modifier = Modifier.onFocusChanged { confirmFocused = it.isFocused },
+                )
             }
         },
         confirmButton = {
             TextButton(
-                enabled = pin.length in 4..8 && (!requireConfirm || confirm.length == pin.length),
-                onClick = {
-                    if (requireConfirm && pin != confirm) {
-                        error = pinMismatchMessage
-                    } else {
-                        onConfirm(pin)
-                    }
-                },
-            ) { Text(stringResource(R.string.action_save)) }
+                enabled = pin.length in PIN_LENGTHS && confirm == pin,
+                onClick = { onConfirm(pin) },
+            ) { Text(title) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

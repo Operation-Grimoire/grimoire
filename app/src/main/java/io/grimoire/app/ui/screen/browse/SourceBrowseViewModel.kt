@@ -27,7 +27,6 @@ import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.util.AppLocale
 import android.util.Log
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -122,36 +121,26 @@ class SourceBrowseViewModel @Inject constructor(
     private val _filterLoadState = MutableStateFlow<FilterLoadState>(FilterLoadState.None)
     val filterLoadState: StateFlow<FilterLoadState> = _filterLoadState.asStateFlow()
 
-    private val _novels = MutableStateFlow<List<Novel>>(emptyList())
-    val novels: StateFlow<List<Novel>> = _novels.asStateFlow()
-
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _isLoadingMore = MutableStateFlow(false)
-    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
-
-    private val _hasMore = MutableStateFlow(true)
-    val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
-
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    /**
-     * True when the most recent load hit a Cloudflare challenge that the
-     * silent interceptor couldn't solve. Surfaced separately from [_error]
-     * because the UI shows a dedicated "open in WebView" CTA rather than the
-     * generic error message + retry.
-     */
-    private val _cloudflareBlocked = MutableStateFlow(false)
-    val cloudflareBlocked: StateFlow<Boolean> = _cloudflareBlocked.asStateFlow()
-
-    /** True once at least one non-blank fetch has completed with results (even if empty). */
-    private val _hasLoaded = MutableStateFlow(false)
-    val hasLoaded: StateFlow<Boolean> = _hasLoaded.asStateFlow()
-
-    private var loadJob: Job? = null
-    private var loadGeneration = 0L
+    private val pager = SourceBrowsePager(
+        scope = viewModelScope,
+        errorMessage = { failure, page ->
+            Log.e(TAG, "Load failed [mode=${_mode.value} page=$page pkg=$packageName]", failure)
+            if (failure is CloudflareException) {
+                localizedContext.getString(R.string.source_browse_cloudflare_description, sourceName)
+            } else {
+                localizedContext.loadErrorMessage(failure)
+            }
+        },
+        request = ::pageRequest,
+    )
+    val novels: StateFlow<List<Novel>> = pager.novels
+    val isLoading: StateFlow<Boolean> = pager.isLoading
+    val isLoadingMore: StateFlow<Boolean> = pager.isLoadingMore
+    val hasMore: StateFlow<Boolean> = pager.hasMore
+    val error: StateFlow<String?> = pager.error
+    val cloudflareBlocked: StateFlow<Boolean> = pager.cloudflareBlocked
+    val loadMoreError: StateFlow<String?> = pager.loadMoreError
+    val hasLoaded: StateFlow<Boolean> = pager.hasLoaded
 
     private val _mode = MutableStateFlow(BrowseMode.POPULAR)
     val mode: StateFlow<BrowseMode> = _mode.asStateFlow()
@@ -178,8 +167,6 @@ class SourceBrowseViewModel @Inject constructor(
     private val _activeFilters = MutableStateFlow<List<Filter<*>>>(emptyList())
     val activeFilters: StateFlow<List<Filter<*>>> = _activeFilters.asStateFlow()
 
-    private var page = 1
-
     init {
         val initialQuery: String? = savedStateHandle["q"]
         if (!initialQuery.isNullOrBlank()) {
@@ -205,7 +192,7 @@ class SourceBrowseViewModel @Inject constructor(
                         _mode.value = defaultMode()
                     }
                     initFilters()
-                    load(reset = true)
+                    pager.reload()
                 }
         }
     }
@@ -240,11 +227,9 @@ class SourceBrowseViewModel @Inject constructor(
                     _filterLoadState.value = FilterLoadState.Loaded
                 }
                 .onFailure { e ->
+                    if (e is CancellationException) throw e
                     Log.e(TAG, "Failed to load filter options [pkg=$packageName]", e)
-                    _filterLoadState.value = FilterLoadState.Error(
-                        e.message ?: e::class.simpleName
-                            ?: localizedContext.getString(R.string.error_unknown)
-                    )
+                    _filterLoadState.value = FilterLoadState.Error(localizedContext.loadErrorMessage(e))
                 }
         }
     }
@@ -264,7 +249,7 @@ class SourceBrowseViewModel @Inject constructor(
             _query.value = ""
             _activeFilters.value = emptyList()
         }
-        load(reset = true)
+        pager.reload()
     }
 
     fun setQuery(q: String) {
@@ -277,7 +262,7 @@ class SourceBrowseViewModel @Inject constructor(
         // and filter remain conceptually separate operations.
         _activeFilters.value = emptyList()
         _mode.value = BrowseMode.SEARCH
-        load(reset = true)
+        pager.reload()
     }
 
     /**
@@ -291,19 +276,27 @@ class SourceBrowseViewModel @Inject constructor(
         _activeFilters.value = applied
         _query.value = if (supportsSearchWithFilters) sheetQuery else ""
         _mode.value = BrowseMode.SEARCH
-        load(reset = true)
+        pager.reload()
     }
 
     fun setGridColumns(count: Int) = viewModelScope.launch {
         browsePreferences.gridColumns.set(count.coerceIn(2, 5))
     }
 
-    fun retry() = load(reset = true)
-
-    fun loadMore() {
-        if (_isLoadingMore.value || !_hasMore.value || _isLoading.value) return
-        load(reset = false)
+    /** Hides the search: drops the query and goes back to what was browsed before it. */
+    fun closeSearch() {
+        val hadQuery = _query.value.isNotBlank()
+        _query.value = ""
+        when {
+            _mode.value != BrowseMode.SEARCH -> Unit
+            _activeFilters.value.isEmpty() -> setMode(defaultMode())
+            hadQuery -> pager.reload()
+        }
     }
+
+    fun retry() = pager.retry()
+
+    fun loadMore() = pager.loadMore()
 
     private fun defaultMode(): BrowseMode = when {
         supportsPopular -> BrowseMode.POPULAR
@@ -315,80 +308,21 @@ class SourceBrowseViewModel @Inject constructor(
     val defaultsToSearch: Boolean
         get() = supportsSearch && !supportsPopular && !supportsLatest
 
-    private fun load(reset: Boolean) {
-        loadJob?.cancel()
-        val generation = ++loadGeneration
+    private fun pageRequest(): SourcePageRequest {
         if (loaded?.source == null) {
-            _isLoading.value = false
-            _isLoadingMore.value = false
-            _error.value = localizedContext.getString(R.string.error_source_not_available)
-            return
+            return SourcePageRequest.Unavailable(localizedContext.getString(R.string.error_source_not_available))
         }
-        val requestMode = _mode.value
-        val requestQuery = _query.value
-        val requestFilters = _activeFilters.value
-        // A blank, unfiltered search has nothing to browse: wait for the user to
-        // type instead of auto-firing an empty query (which some sources answer
-        // with a seeded browse). Clears any prior results and stops loading.
-        if (requestMode == BrowseMode.SEARCH && requestQuery.isBlank() && requestFilters.isEmpty()) {
-            page = 1
-            _novels.value = emptyList()
-            _hasMore.value = false
-            _hasLoaded.value = false
-            _isLoading.value = false
-            _isLoadingMore.value = false
-            _error.value = null
-            _cloudflareBlocked.value = false
-            return
-        }
-        loadJob = viewModelScope.launch {
-            if (reset) {
-                _isLoading.value = true
-                _hasLoaded.value = false
-                page = 1
-                _novels.value = emptyList()
-                _hasMore.value = true
-            } else {
-                _isLoadingMore.value = true
-                page++
-            }
-            _error.value = null
-            _cloudflareBlocked.value = false
-
-            runCatching {
-                val result = when (requestMode) {
-                    BrowseMode.POPULAR -> popularSource?.getPopularNovels(page).orEmpty()
-                    BrowseMode.LATEST -> latestSource?.getLatestUpdates(page).orEmpty()
-                    BrowseMode.SEARCH ->
-                        searchSource?.searchNovels(requestQuery, page, requestFilters).orEmpty()
-                }
-                if (generation != loadGeneration) return@runCatching
-                // Always de-duplicate by URL: a source can legitimately return
-                // the same item twice (on one page or across pages), and the
-                // keyed list would crash on duplicate keys. Stop paginating
-                // when a page adds nothing new (empty, or all duplicates).
-                val merged = (if (reset) result else _novels.value + result)
-                    .distinctBy { it.url }
-                val grew = merged.size > _novels.value.size
-                _novels.value = merged
-                _hasMore.value = if (reset) result.isNotEmpty() else grew
-                _hasLoaded.value = true
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
-                if (generation != loadGeneration) return@onFailure
-                Log.e(TAG, "Load failed [mode=$requestMode page=$page pkg=$packageName]", e)
-                if (e is CloudflareException) {
-                    _cloudflareBlocked.value = true
-                } else {
-                    _error.value = "${e::class.simpleName}: ${e.message ?: "(no message)"}"
-                }
-                if (!reset) page--
-            }
-
-            if (generation == loadGeneration) {
-                _isLoading.value = false
-                _isLoadingMore.value = false
-            }
+        val query = _query.value
+        val filters = _activeFilters.value
+        return when (_mode.value) {
+            BrowseMode.POPULAR -> SourcePageRequest.Fetch { popularSource?.getPopularNovels(it).orEmpty() }
+            BrowseMode.LATEST -> SourcePageRequest.Fetch { latestSource?.getLatestUpdates(it).orEmpty() }
+            // A blank, unfiltered search has nothing to browse: wait for the user to
+            // type instead of auto-firing an empty query (which some sources answer
+            // with a seeded browse).
+            BrowseMode.SEARCH ->
+                if (query.isBlank() && filters.isEmpty()) SourcePageRequest.Nothing
+                else SourcePageRequest.Fetch { searchSource?.searchNovels(query, it, filters).orEmpty() }
         }
     }
 }

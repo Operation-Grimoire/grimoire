@@ -22,8 +22,9 @@ class HiddenCategoriesSettingsViewModel @Inject constructor(
 
     val isUnlocked: StateFlow<Boolean> = authManager.isUnlocked
 
-    val hasPin: StateFlow<Boolean> = authManager.hasPin
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Null until it has been read, so the screen never offers to set up a PIN that exists. */
+    val hasPin: StateFlow<Boolean?> = authManager.hasPin
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val biometricEnabled: StateFlow<Boolean> = authManager.biometricEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -50,8 +51,6 @@ class HiddenCategoriesSettingsViewModel @Inject constructor(
     }
 
     fun unlockFromBiometric() = authManager.unlock()
-
-    fun lock() = authManager.lock()
 
     fun setBiometricEnabled(enabled: Boolean) = viewModelScope.launch {
         authManager.setBiometricEnabled(enabled)

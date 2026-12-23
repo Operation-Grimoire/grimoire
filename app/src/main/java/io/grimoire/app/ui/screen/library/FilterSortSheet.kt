@@ -1,11 +1,14 @@
 package io.grimoire.app.ui.screen.library
 
 import io.grimoire.ui.icon.*
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,25 +16,33 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import kotlin.math.roundToInt
@@ -39,18 +50,17 @@ import io.grimoire.app.data.preferences.AdultFilter
 import io.grimoire.app.data.preferences.NovelTypeFilter
 import io.grimoire.app.data.preferences.SortDirection
 import io.grimoire.app.data.preferences.SortField
+import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.SwipeTabRow
 import io.grimoire.ui.component.SwipeTabStyle
 import io.grimoire.app.ui.component.sheet.FilterTriState
 import io.grimoire.ui.component.sheet.MultiSelectSummaryRow
-import io.grimoire.app.ui.component.sheet.SearchableMultiSelectDialog
-import io.grimoire.app.ui.component.sheet.SearchableTriStateDialog
 import io.grimoire.ui.component.sheet.SheetDivider
 import io.grimoire.ui.component.sheet.SheetSectionLabel
 import io.grimoire.ui.component.sheet.SheetSwitchRow
+import io.grimoire.ui.component.sheet.SheetTitle
 import io.grimoire.ui.component.sheet.SingleChoiceSegmented
 import io.grimoire.app.ui.component.sheet.TriStateFilterRow
-import io.grimoire.ui.component.sheet.TriStateSummaryRow
 import io.grimoire.ui.component.sheet.sheetListItemColors
 
 internal val STATUS_OPTIONS = listOf(
@@ -62,10 +72,16 @@ internal val STATUS_OPTIONS = listOf(
 )
 
 internal val NOVEL_TYPE_OPTIONS = listOf(
-    NovelTypeFilter.ALL to R.string.library_all,
+    NovelTypeFilter.ALL to R.string.source_filter_any,
     NovelTypeFilter.EPUB to R.string.library_type_epub,
     NovelTypeFilter.TXT to R.string.library_type_txt,
     NovelTypeFilter.WEB to R.string.library_type_web,
+)
+
+internal val ADULT_OPTIONS = listOf(
+    AdultFilter.ANY to R.string.source_filter_any,
+    AdultFilter.ONLY_ADULT to R.string.library_filter_adult_only,
+    AdultFilter.HIDE_ADULT to R.string.library_filter_adult_hide,
 )
 
 internal val SORT_FIELD_OPTIONS = listOf(
@@ -76,6 +92,21 @@ internal val SORT_FIELD_OPTIONS = listOf(
     SortField.TOTAL to R.string.library_sort_total_chapters,
     SortField.USER_RATING to R.string.library_sort_your_rating,
 )
+
+/** What [direction] means for [field], in the words of that field. */
+@StringRes
+internal fun sortDirectionLabel(field: SortField, direction: SortDirection): Int {
+    val ascending = direction == SortDirection.ASC
+    return when (field) {
+        SortField.TITLE -> if (ascending) R.string.library_sort_a_to_z else R.string.library_sort_z_to_a
+        SortField.LAST_READ, SortField.LAST_UPDATED ->
+            if (ascending) R.string.library_sort_oldest else R.string.library_sort_newest
+        SortField.UNREAD, SortField.TOTAL ->
+            if (ascending) R.string.library_sort_fewest else R.string.library_sort_most
+        SortField.USER_RATING ->
+            if (ascending) R.string.library_sort_lowest else R.string.library_sort_highest
+    }
+}
 
 @Composable
 internal fun FilterSortContent(
@@ -93,10 +124,11 @@ internal fun FilterSortContent(
     filterAdult: AdultFilter,
     filterSourceIds: Set<Long>,
     librarySources: List<Pair<Long, String>>,
+    filterActive: Boolean,
+    onClearFilters: () -> Unit,
     onSortFieldChange: (SortField) -> Unit,
     onToggleSortDirection: () -> Unit,
-    onStatusStateChange: (Int, io.grimoire.app.ui.component.sheet.FilterTriState) -> Unit,
-    onClearStatuses: () -> Unit,
+    onStatusStateChange: (Int, FilterTriState) -> Unit,
     onUnreadOnlyChange: (Boolean) -> Unit,
     onDownloadedOnlyChange: (Boolean) -> Unit,
     onNotifyEnabledChange: (Boolean) -> Unit,
@@ -106,6 +138,18 @@ internal fun FilterSortContent(
     onFilterAdultChange: (AdultFilter) -> Unit,
     onToggleFilterSource: (Long?) -> Unit,
 ) {
+    // The source list replaces the sheet's content instead of opening over it.
+    var showSources by rememberSaveable { mutableStateOf(false) }
+    if (showSources) {
+        SourcePage(
+            sources = librarySources,
+            selectedIds = filterSourceIds,
+            onToggle = onToggleFilterSource,
+            onBack = { showSources = false },
+        )
+        return
+    }
+
     // Dragging the rating slider must not swipe the pager: the slider consumes
     // its thumb drag, but delta past the value bounds propagates up and scrolls
     // the tabs (#314). Freeze pager scrolling while a thumb is being dragged.
@@ -144,7 +188,6 @@ internal fun FilterSortContent(
                     filterSourceIds = filterSourceIds,
                     librarySources = librarySources,
                     onStatusStateChange = onStatusStateChange,
-                    onClearStatuses = onClearStatuses,
                     onUnreadOnlyChange = onUnreadOnlyChange,
                     onDownloadedOnlyChange = onDownloadedOnlyChange,
                     onNotifyEnabledChange = onNotifyEnabledChange,
@@ -152,7 +195,9 @@ internal fun FilterSortContent(
                     onUserRatingRangeChange = onUserRatingRangeChange,
                     onFilterTypeChange = onFilterTypeChange,
                     onFilterAdultChange = onFilterAdultChange,
-                    onToggleFilterSource = onToggleFilterSource,
+                    onOpenSources = { showSources = true },
+                    filterActive = filterActive,
+                    onClearFilters = onClearFilters,
                 )
                 1 -> SortTab(
                     sortField = sortField,
@@ -181,8 +226,7 @@ private fun FilterTab(
     filterAdult: AdultFilter,
     filterSourceIds: Set<Long>,
     librarySources: List<Pair<Long, String>>,
-    onStatusStateChange: (Int, io.grimoire.app.ui.component.sheet.FilterTriState) -> Unit,
-    onClearStatuses: () -> Unit,
+    onStatusStateChange: (Int, FilterTriState) -> Unit,
     onUnreadOnlyChange: (Boolean) -> Unit,
     onDownloadedOnlyChange: (Boolean) -> Unit,
     onNotifyEnabledChange: (Boolean) -> Unit,
@@ -190,57 +234,29 @@ private fun FilterTab(
     onUserRatingRangeChange: (Int, Int) -> Unit,
     onFilterTypeChange: (NovelTypeFilter) -> Unit,
     onFilterAdultChange: (AdultFilter) -> Unit,
-    onToggleFilterSource: (Long?) -> Unit,
+    onOpenSources: () -> Unit,
+    filterActive: Boolean,
+    onClearFilters: () -> Unit,
 ) {
     Column {
-        var showStatusPicker by remember { mutableStateOf(false) }
-        val statusLabels = STATUS_OPTIONS.associate { (ordinal, labelRes) ->
-            ordinal.toString() to stringResource(labelRes)
-        }
-        io.grimoire.ui.component.sheet.TriStateSummaryRow(
-            title = stringResource(R.string.library_filter_status),
-            includedCount = filterStatuses.size,
-            excludedCount = filterStatusesExclude.size,
-            onClick = { showStatusPicker = true },
-        )
-        if (showStatusPicker) {
-            io.grimoire.app.ui.component.sheet.SearchableTriStateDialog(
-                title = stringResource(R.string.library_filter_status),
-                options = STATUS_OPTIONS.map { it.first.toString() },
-                optionLabel = { statusLabels[it].orEmpty() },
-                stateOf = {
-                    when (it.toInt()) {
-                        in filterStatuses -> io.grimoire.app.ui.component.sheet.FilterTriState.INCLUDE
-                        in filterStatusesExclude -> io.grimoire.app.ui.component.sheet.FilterTriState.EXCLUDE
-                        else -> io.grimoire.app.ui.component.sheet.FilterTriState.ANY
-                    }
+        SheetSectionLabel(stringResource(R.string.library_filter_status))
+        STATUS_OPTIONS.forEach { (status, labelRes) ->
+            TriStateFilterRow(
+                name = stringResource(labelRes),
+                state = when (status) {
+                    in filterStatuses -> FilterTriState.INCLUDE
+                    in filterStatusesExclude -> FilterTriState.EXCLUDE
+                    else -> FilterTriState.ANY
                 },
-                onStateChange = { key, state -> onStatusStateChange(key.toInt(), state) },
-                onClear = onClearStatuses,
-                clearEnabled = filterStatuses.isNotEmpty() || filterStatusesExclude.isNotEmpty(),
-                onDismiss = { showStatusPicker = false },
+                onStateChange = { onStatusStateChange(status, it) },
             )
         }
         if (librarySources.size > 1) {
-            var showSourcePicker by remember { mutableStateOf(false) }
-            val sourceLabels = librarySources.associate { (id, label) -> id.toString() to label }
-            io.grimoire.ui.component.sheet.MultiSelectSummaryRow(
+            MultiSelectSummaryRow(
                 title = stringResource(R.string.library_filter_source),
                 selectedCount = filterSourceIds.size,
-                onClick = { showSourcePicker = true },
+                onClick = onOpenSources,
             )
-            if (showSourcePicker) {
-                io.grimoire.app.ui.component.sheet.SearchableMultiSelectDialog(
-                    title = stringResource(R.string.library_filter_source),
-                    options = librarySources.map { it.first.toString() },
-                    optionLabel = { sourceLabels[it].orEmpty() },
-                    isChecked = { it.toLong() in filterSourceIds },
-                    onToggle = { onToggleFilterSource(it.toLong()) },
-                    onClear = { onToggleFilterSource(null) },
-                    clearEnabled = filterSourceIds.isNotEmpty(),
-                    onDismiss = { showSourcePicker = false },
-                )
-            }
         }
         SheetSectionLabel(stringResource(R.string.library_filter_type))
         Spacer(Modifier.height(4.dp))
@@ -253,23 +269,13 @@ private fun FilterTab(
             },
             modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
         )
-        // 18+ tri-state: include-only or exclude novels from adult sources.
-        TriStateFilterRow(
-            name = stringResource(R.string.library_filter_adult),
-            state = when (filterAdult) {
-                AdultFilter.ONLY_ADULT -> FilterTriState.INCLUDE
-                AdultFilter.HIDE_ADULT -> FilterTriState.EXCLUDE
-                AdultFilter.ANY -> FilterTriState.ANY
-            },
-            onStateChange = { state ->
-                onFilterAdultChange(
-                    when (state) {
-                        FilterTriState.INCLUDE -> AdultFilter.ONLY_ADULT
-                        FilterTriState.EXCLUDE -> AdultFilter.HIDE_ADULT
-                        FilterTriState.ANY -> AdultFilter.ANY
-                    },
-                )
-            },
+        SheetSectionLabel(stringResource(R.string.library_filter_adult))
+        SingleChoiceSegmented(
+            options = ADULT_OPTIONS.map { it.first },
+            selected = filterAdult,
+            onSelect = onFilterAdultChange,
+            label = { option -> stringResource(ADULT_OPTIONS.first { it.first == option }.second) },
+            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
         )
         // Local drag state so the pref is written once per gesture (on release), not on
         // every frame. Re-seeded whenever the persisted values change.
@@ -286,12 +292,12 @@ private fun FilterTab(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                stringResource(R.string.library_filter_rating_range),
+                stringResource(R.string.library_sort_your_rating),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                if (ratingActive) "$lo – $hi" else stringResource(R.string.library_filter_rating_any),
+                if (ratingActive) (if (lo == hi) "$lo" else "$lo – $hi") else stringResource(R.string.library_filter_rating_any),
                 style = MaterialTheme.typography.labelMedium,
                 color = if (ratingActive) {
                     MaterialTheme.colorScheme.primary
@@ -346,28 +352,73 @@ private fun FilterTab(
         SheetDivider(Modifier.padding(vertical = 6.dp))
         SheetSwitchRow(
             title = stringResource(R.string.library_filter_unread_only),
-            hint = stringResource(R.string.library_filter_unread_only_description),
             checked = filterUnreadOnly,
             onCheckedChange = onUnreadOnlyChange,
         )
         SheetSwitchRow(
             title = stringResource(R.string.library_filter_has_downloads),
-            hint = stringResource(R.string.library_filter_has_downloads_description),
             checked = filterDownloadedOnly,
             onCheckedChange = onDownloadedOnlyChange,
         )
         SheetSwitchRow(
-            title = stringResource(R.string.library_filter_notifications_on),
-            hint = stringResource(R.string.library_filter_notifications_on_description),
+            title = stringResource(R.string.novel_notifications_on),
             checked = filterNotifyEnabled,
             onCheckedChange = onNotifyEnabledChange,
         )
         SheetSwitchRow(
             title = stringResource(R.string.library_filter_auto_download_on),
-            hint = stringResource(R.string.library_filter_auto_download_on_description),
             checked = filterAutoDownloadEnabled,
             onCheckedChange = onAutoDownloadEnabledChange,
         )
+        // Always here, so turning the first filter on moves nothing.
+        TextButton(
+            onClick = onClearFilters,
+            enabled = filterActive,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        ) { Text(stringResource(R.string.library_clear_filters)) }
+    }
+}
+
+/** Source picker, shown in the sheet in place of the filters. */
+@Composable
+private fun SourcePage(
+    sources: List<Pair<Long, String>>,
+    selectedIds: Set<Long>,
+    onToggle: (Long?) -> Unit,
+    onBack: () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    Column {
+        val backLabel = stringResource(R.string.action_back)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+        ) {
+            PlainTooltipIconButton(onClick = onBack, tooltip = backLabel) {
+                Icon(AppIcons.ArrowBack, contentDescription = backLabel)
+            }
+            SheetTitle(stringResource(R.string.library_filter_source), Modifier.weight(1f))
+            TextButton(onClick = { onToggle(null) }, enabled = selectedIds.isNotEmpty()) {
+                Text(stringResource(R.string.action_clear))
+            }
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), modifier = Modifier.navigationBarsPadding()) {
+            items(sources, key = { it.first }) { (id, label) ->
+                val checked = id in selectedIds
+                ListItem(
+                    colors = sheetListItemColors(),
+                    headlineContent = { Text(label) },
+                    leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(
+                        value = checked,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggle(id) },
+                    ),
+                )
+            }
+        }
     }
 }
 
@@ -394,11 +445,8 @@ private fun SortTab(
                             imageVector = if (sortDirection == SortDirection.ASC) {
                                 AppIcons.ArrowUpward
                             } else AppIcons.ArrowDownward,
-                            contentDescription = if (sortDirection == SortDirection.ASC) {
-                                stringResource(R.string.library_sort_ascending_description)
-                            } else {
-                                stringResource(R.string.library_sort_descending_description)
-                            },
+                            // The trailing text says the direction.
+                            contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     } else {
@@ -406,6 +454,9 @@ private fun SortTab(
                         Spacer(Modifier.size(24.dp))
                     }
                 },
+                trailingContent = if (selected) {
+                    { Text(stringResource(sortDirectionLabel(field, sortDirection))) }
+                } else null,
                 modifier = Modifier.clickable {
                     if (selected) onToggleSortDirection() else onSortFieldChange(field)
                 },

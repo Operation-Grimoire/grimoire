@@ -9,17 +9,16 @@ import android.media.AudioManager
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.R
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.preferences.TtsPreferences
-import io.grimoire.app.util.AppLocale
 import io.grimoire.app.util.ContentLanguages
 import io.grimoire.reading.state.ReadingStateFacade
 import io.grimoire.reading.storage.ReadingStateDao
@@ -37,6 +36,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val TAG = "TtsPlayback"
 
 /**
  * Single source of truth for read-aloud playback. Owns the active [TtsEngine], the
@@ -64,15 +65,12 @@ class TtsPlaybackManager @Inject constructor(
     readingStateFacade: ReadingStateFacade,
 ) {
 
-    /** Resources in the in-app UI language, for error text surfaced to the screen. */
-    // Resolved per use: these singletons outlive an in-app language change.
-    private val localizedContext get() = AppLocale.wrap(context)
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val completionWriter = TtsCompletionWriter(scope, readingStateDao, readingStateFacade)
     internal val completionNotice = completionWriter.notice
     private val playbackTask = TtsPlaybackTask(scope) { e ->
-        fail(e.message ?: localizedContext.getString(R.string.tts_error_start_playback))
+        Log.w(TAG, "Playback failed", e)
+        fail(e.toTtsFailure())
     }
 
     private val _state = MutableStateFlow(TtsPlaybackState.IDLE)
@@ -87,8 +85,8 @@ class TtsPlaybackManager @Inject constructor(
     private val _progress = MutableStateFlow(TtsProgress())
     val progress: StateFlow<TtsProgress> = _progress.asStateFlow()
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+    private val _failure = MutableStateFlow<TtsFailure?>(null)
+    val failure: StateFlow<TtsFailure?> = _failure.asStateFlow()
 
     private var mediaSession: MediaSessionCompat? = null
 
@@ -138,14 +136,18 @@ class TtsPlaybackManager @Inject constructor(
         this.pendingChapterUrl = chapterUrl
         this.preloadedChapter = input
         this.novelTitle = ""
-        _errorMessage.value = null
+        _failure.value = null
         _progress.value = TtsProgress()
         _state.value = TtsPlaybackState.LOADING
         updateNowPlaying()
     }
 
-    /** Begins playback. Called by [TtsPlaybackService] once it is in the foreground. */
-    fun startPlayback() {
+    /**
+     * Begins playback. Called by [TtsPlaybackService] once it is in the foreground.
+     * False when it was cancelled before the service got here.
+     */
+    fun startPlayback(): Boolean {
+        if (_state.value != TtsPlaybackState.LOADING) return false
         playbackTask.launch {
             engineInitialized = false
             _state.value = TtsPlaybackState.LOADING
@@ -155,7 +157,7 @@ class TtsPlaybackManager @Inject constructor(
             activeEngine = engine
 
             if (chapters.isEmpty()) chapters = chapterLoader.loadChapterList(novelId)
-            if (chapters.isEmpty()) return@launch fail(localizedContext.getString(R.string.tts_error_no_chapters))
+            if (chapters.isEmpty()) return@launch fail(TtsFailure.NO_TEXT)
             pendingChapterUrl?.let { url ->
                 val match = chapters.indexOfFirst { it.url == url }
                 if (match >= 0) chapterIndex = match
@@ -174,11 +176,7 @@ class TtsPlaybackManager @Inject constructor(
             currentCoroutineContext().ensureActive()
             if (!initialized) {
                 return@launch fail(
-                    if (engine.type == TtsEngineType.ELEVENLABS) {
-                        localizedContext.getString(R.string.tts_error_missing_api_key)
-                    } else {
-                        localizedContext.getString(R.string.tts_error_device_unavailable)
-                    },
+                    if (engine.type == TtsEngineType.ELEVENLABS) TtsFailure.MISSING_KEY else TtsFailure.DEVICE_UNAVAILABLE,
                 )
             }
             engineInitialized = true
@@ -186,13 +184,16 @@ class TtsPlaybackManager @Inject constructor(
             preloadedChapter = null
             startChapter(chapterIndex, input)
         }
+        return true
     }
 
     fun togglePlayPause() {
         when (_state.value) {
             TtsPlaybackState.PLAYING -> pause()
             TtsPlaybackState.PAUSED -> resume()
-            else -> Unit
+            // Nothing is heard yet, so there is nothing to pause: the tap takes the start back.
+            TtsPlaybackState.LOADING -> stop()
+            TtsPlaybackState.IDLE, TtsPlaybackState.ERROR -> Unit
         }
     }
 
@@ -295,7 +296,7 @@ class TtsPlaybackManager @Inject constructor(
         androidx.media.session.MediaButtonReceiver.handleIntent(mediaSession, intent)
     }
 
-    fun consumeError(): String? = _errorMessage.value.also { _errorMessage.value = null }
+    fun clearFailure() { _failure.value = null }
     internal fun dismissCompletionError() = completionWriter.dismiss()
     internal fun retryCompletionSave() { completionWriter.retry() }
 
@@ -313,7 +314,7 @@ class TtsPlaybackManager @Inject constructor(
         retireChapter()
         activeEngine?.stop()
         chapterIndex = index
-        val chapter = chapters.getOrNull(index) ?: return fail(localizedContext.getString(R.string.tts_error_chapter_not_found))
+        val chapter = chapters.getOrNull(index) ?: return fail(TtsFailure.FAILED)
         _state.value = TtsPlaybackState.LOADING
         updateNowPlaying()
 
@@ -329,7 +330,7 @@ class TtsPlaybackManager @Inject constructor(
             if (autoAdvance() && chapterIndex < chapters.size - 1) {
                 return startChapter(chapterIndex + 1, null, startIndex = 0)
             }
-            return fail(localizedContext.getString(R.string.tts_error_no_readable_text))
+            return fail(TtsFailure.NO_TEXT)
         }
 
         utteranceIndex = chapterStartUtterance(chapter.read, chapter.readProgress, utterances.size, startIndex)
@@ -337,7 +338,7 @@ class TtsPlaybackManager @Inject constructor(
         currentCoroutineContext().ensureActive()
         completionWriter.bind(input)
         currentCoroutineContext().ensureActive()
-        if (!requestAudioFocus()) return fail(localizedContext.getString(R.string.tts_error_audio_focus))
+        if (!requestAudioFocus()) return fail(TtsFailure.AUDIO_BUSY)
         registerNoisy()
         mediaSession?.isActive = true
         _state.value = TtsPlaybackState.PLAYING
@@ -348,7 +349,7 @@ class TtsPlaybackManager @Inject constructor(
         val engine = activeEngine ?: return
         val utterance = utterances.getOrNull(utteranceIndex)
         if (utterance == null) {
-            fail(localizedContext.getString(R.string.tts_error_no_readable_text))
+            fail(TtsFailure.NO_TEXT)
             return
         }
         _progress.value = TtsProgress(utteranceIndex, utterances.size, utterance.pageIndex)
@@ -388,10 +389,10 @@ class TtsPlaybackManager @Inject constructor(
             }
         }
 
-        override fun onError(utteranceId: String, message: String) {
+        override fun onError(utteranceId: String, failure: TtsFailure) {
             scope.launch {
                 if (!callbacks.isCurrent(utteranceId)) return@launch
-                fail(message)
+                fail(failure)
             }
         }
     }
@@ -470,14 +471,14 @@ class TtsPlaybackManager @Inject constructor(
 
     private suspend fun autoAdvance(): Boolean = ttsPreferences.autoAdvance.changes().first()
 
-    private fun fail(message: String) {
+    private fun fail(failure: TtsFailure) {
         playbackTask.cancel()
         engineInitialized = false
         retireChapter()
         preloadedChapter = null
         activeEngine?.stop()
         _state.value = TtsPlaybackState.ERROR
-        _errorMessage.value = message
+        _failure.value = failure
         abandonAudioFocus()
         unregisterNoisy()
         mediaSession?.isActive = false

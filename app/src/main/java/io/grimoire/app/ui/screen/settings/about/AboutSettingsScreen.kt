@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.settings.about
 
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.ui.icon.*
 import android.app.Activity
 import android.content.Context
@@ -17,13 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -77,13 +77,9 @@ fun AboutSettingsScreen(
         }.getOrDefault(0)
     }
     val gitSha = remember { BuildConfig.GIT_SHA.take(7).ifBlank { "–" } }
-    val buildSummary = stringResource(
-        R.string.about_version_summary,
-        version ?: "–",
-        versionCode,
-        gitSha,
-        BuildConfig.EXTENSIONS_API_VERSION,
-    )
+    // For bug reports, so it is not translated.
+    val versionDetails = "Grimoire ${version ?: "–"} (build $versionCode)\n" +
+        "Commit $gitSha\nExtensions API ${BuildConfig.EXTENSIONS_API_VERSION}"
     val buildCopiedMessage = stringResource(R.string.about_build_copied)
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
@@ -123,7 +119,6 @@ fun AboutSettingsScreen(
                     Text("Grimoire", style = MaterialTheme.typography.headlineSmall)
                 }
             }
-            item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.about_version)) },
@@ -135,36 +130,36 @@ fun AboutSettingsScreen(
                 val checking = checkState is CheckState.Checking
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.about_check_updates)) },
-                    supportingContent = {
-                        Text(
-                            when (val s = checkState) {
-                                is CheckState.Idle -> stringResource(R.string.about_check_updates_idle)
-                                is CheckState.Checking -> stringResource(R.string.about_checking)
-                                is CheckState.UpToDate -> stringResource(R.string.about_latest_version)
-                                is CheckState.Error -> s.message.ifBlank {
-                                    stringResource(R.string.update_unknown_error)
-                                }
-                            },
-                            color = if (checkState is CheckState.Error) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    supportingContent = when (checkState) {
+                        CheckState.Idle -> null
+                        CheckState.Checking -> R.string.about_checking
+                        CheckState.UpToDate -> R.string.about_latest_version
+                        CheckState.Error -> R.string.about_check_failed
+                    }?.let { status ->
+                        {
+                            Text(
+                                stringResource(status),
+                                color = if (checkState is CheckState.Error) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     },
                     trailingContent = {
                         when (checkState) {
-                            is CheckState.Checking -> CircularProgressIndicator(
+                            CheckState.Checking -> CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
                             )
-                            is CheckState.UpToDate -> Icon(
+                            CheckState.UpToDate -> Icon(
                                 AppIcons.CheckCircle,
                                 contentDescription = stringResource(R.string.about_up_to_date),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
-                            is CheckState.Error -> Icon(
+                            CheckState.Error -> Icon(
                                 AppIcons.Refresh,
                                 contentDescription = stringResource(R.string.action_retry),
                             )
-                            is CheckState.Idle -> Icon(
+                            CheckState.Idle -> Icon(
                                 AppIcons.Refresh,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -180,9 +175,6 @@ fun AboutSettingsScreen(
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.about_show_changelog)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.about_show_changelog_summary, version ?: "–"))
-                    },
                     trailingContent = {
                         Icon(
                             AppIcons.OpenInNew,
@@ -196,15 +188,7 @@ fun AboutSettingsScreen(
                 )
             }
 
-            item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
-            item {
-                Text(
-                    text = stringResource(R.string.about_updates_section),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
+            item { SettingsSectionHeader(stringResource(R.string.about_updates_section)) }
             items(UpdateChannel.entries.toList()) { entry ->
                 val selected = channel == entry
                 ListItem(
@@ -224,50 +208,21 @@ fun AboutSettingsScreen(
             }
 
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_update_popups)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.about_update_popups_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = autoPopupEnabled,
-                            onCheckedChange = { viewModel.setAutoPopupEnabled(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        viewModel.setAutoPopupEnabled(!autoPopupEnabled)
-                    },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.about_update_popups),
+                    checked = autoPopupEnabled,
+                    onCheckedChange = { viewModel.setAutoPopupEnabled(it) },
                 )
             }
 
-            item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
-            item {
-                Text(
-                    text = stringResource(R.string.about_build_section),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.about_build_details)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                R.string.about_build_details_summary,
-                                versionCode,
-                                gitSha,
-                                BuildConfig.EXTENSIONS_API_VERSION,
-                            ),
-                        )
-                    },
                     trailingContent = {
                         Icon(AppIcons.ContentCopy, contentDescription = null)
                     },
                     modifier = Modifier.clickable {
-                        clipboard.setText(AnnotatedString(buildSummary))
+                        clipboard.setText(AnnotatedString(versionDetails))
                         Toast.makeText(context, buildCopiedMessage, Toast.LENGTH_SHORT).show()
                     },
                 )

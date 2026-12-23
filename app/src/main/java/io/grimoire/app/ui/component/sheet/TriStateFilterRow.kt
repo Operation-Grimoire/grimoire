@@ -1,15 +1,20 @@
 package io.grimoire.app.ui.component.sheet
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 
@@ -25,9 +30,9 @@ enum class FilterTriState {
 }
 
 /**
- * Full-width filter row: name left, cycling state label right — Any (neutral)
- * → Include (primary) → Exclude (error). Tap anywhere to cycle. One list of
- * these replaces separate include/exclude sections.
+ * Full-width filter row: a three-state checkbox and name left, state label right. A tap
+ * anywhere cycles Any (empty) → Include (checked) → Exclude (dash). One list of these
+ * replaces separate include/exclude sections.
  */
 @Composable
 fun TriStateFilterRow(
@@ -36,13 +41,40 @@ fun TriStateFilterRow(
     onStateChange: (FilterTriState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val toggleState = when (state) {
+        FilterTriState.ANY -> ToggleableState.Off
+        FilterTriState.INCLUDE -> ToggleableState.On
+        FilterTriState.EXCLUDE -> ToggleableState.Indeterminate
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onStateChange(state.next()) }
+            .triStateToggleable(
+                state = toggleState,
+                role = Role.Checkbox,
+                onClick = { onStateChange(state.next()) },
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        TriStateCheckbox(
+            state = toggleState,
+            // The row takes the tap.
+            onClick = null,
+            colors = CheckboxDefaults.colors(
+                checkedColor = if (state == FilterTriState.EXCLUDE) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                checkmarkColor = if (state == FilterTriState.EXCLUDE) {
+                    MaterialTheme.colorScheme.onError
+                } else {
+                    MaterialTheme.colorScheme.onPrimary
+                },
+            ),
+        )
         Text(name, modifier = Modifier.weight(1f))
         Text(
             when (state) {

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
@@ -70,12 +71,11 @@ class AppUpdateService : Service() {
                     stopSelf()
                 }
                 .onFailure { e ->
-                    val message = when (e) {
-                        is AppUpdateHashMismatchException ->
-                            localizedContext.getString(R.string.error_verification_failed)
-                        else -> e.message
-                            ?: localizedContext.getString(R.string.app_update_download_failed)
-                    }
+                    Log.w("AppUpdateService", "Update download failed", e)
+                    val message = localizedContext.getString(
+                        if (e is AppUpdateHashMismatchException) R.string.error_verification_failed
+                        else R.string.update_download_failed,
+                    )
                     downloadStore.set(DownloadState.Error(message))
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     notify(ERROR_NOTIF_ID, errorNotification(message))

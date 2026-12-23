@@ -130,5 +130,7 @@ class ReaderProgressTest {
         assertEquals(io.grimoire.reading.state.AutomaticReadPolicy.Percent(95), readerAutomaticPolicy(MarkAsReadStrategy.PERCENT, 95, 3))
         assertEquals(io.grimoire.reading.state.AutomaticReadPolicy.ItemsFromEnd(3), readerAutomaticPolicy(MarkAsReadStrategy.PARAGRAPHS_FROM_END, 95, 3))
         assertEquals(io.grimoire.reading.state.AutomaticReadPolicy.AtEnd, readerAutomaticPolicy(MarkAsReadStrategy.AT_END, 95, 3))
+        // 0 could be saved by older versions and means only the last paragraph counts.
+        assertEquals(io.grimoire.reading.state.AutomaticReadPolicy.AtEnd, readerAutomaticPolicy(MarkAsReadStrategy.PARAGRAPHS_FROM_END, 95, 0))
     }
 }

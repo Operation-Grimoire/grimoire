@@ -1,9 +1,8 @@
 package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.ui.icon.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.AnimatedVisibility
@@ -25,13 +24,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -48,23 +47,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.app.ui.component.ScrollToTopButton
 import io.grimoire.app.ui.component.showScrollToTop
 import io.grimoire.app.ui.component.AutoRetryOnReturn
+import io.grimoire.app.ui.component.CatalogNovelCard
 import io.grimoire.app.ui.component.CloudflareBlockedCard
 import io.grimoire.app.ui.component.NovelQuickViewSheet
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import io.grimoire.api.model.filter.Filter
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.data.preferences.BrowseDisplayMode
 import io.grimoire.app.R
@@ -93,11 +93,15 @@ fun SourceBrowseScreen(
     val displayMode by viewModel.displayMode.collectAsState()
     val gridColumns by viewModel.gridColumns.collectAsState()
 
+    val loadMoreError by viewModel.loadMoreError.collectAsState()
+
     // Start in active-search mode when opened with a preset query (deep link),
-    // so the query bar is shown instead of the Popular tab.
-    var searchActive by remember {
+    // so the query bar is shown instead of the Popular tab. A query in the VM
+    // always keeps the field visible, so results never look unfiltered.
+    var searchOpen by rememberSaveable {
         mutableStateOf(viewModel.openedWithSearch || viewModel.defaultsToSearch)
     }
+    val searchActive = searchOpen || query.isNotBlank()
     var showFilters by remember { mutableStateOf(false) }
     var quickView by remember { mutableStateOf<Novel?>(null) }
     val focusRequester = remember { FocusRequester() }
@@ -116,8 +120,9 @@ fun SourceBrowseScreen(
             last != null && last.index >= gridState.layoutInfo.totalItemsCount - 4
         }
     }
-    LaunchedEffect(reachedBottom) {
-        snapshotFlow { reachedBottom }.collect { if (it) viewModel.loadMore() }
+    // Keyed on the size too: a short page can leave the end still in view.
+    LaunchedEffect(reachedBottom, novels.size) {
+        if (reachedBottom) viewModel.loadMore()
     }
     LaunchedEffect(searchActive) {
         // Focus (and raise the keyboard) only when opening an empty search to
@@ -130,11 +135,25 @@ fun SourceBrowseScreen(
     val filterLoadState by viewModel.filterLoadState.collectAsState()
     val activeFilters by viewModel.activeFilters.collectAsState()
 
-    // Closing the bar only hides it; the applied state (mode / filters) is untouched.
-    // Drop a pending, unsubmitted query so reopening doesn't show stale text.
     val closeSearch = {
-        searchActive = false
-        if (mode != BrowseMode.SEARCH) viewModel.setQuery("")
+        searchOpen = false
+        viewModel.closeSearch()
+    }
+    // A search-only source has nothing behind its search, so Back leaves it.
+    BackHandler(enabled = searchActive && !viewModel.defaultsToSearch) { closeSearch() }
+
+    val filterAction: @Composable () -> Unit = {
+        if (filterLoadState != FilterLoadState.None) {
+            val label = stringResource(R.string.source_browse_filters)
+            PlainTooltipIconButton(onClick = { showFilters = true }, tooltip = label) {
+                Icon(
+                    AppIcons.FilterList,
+                    contentDescription = label,
+                    tint = if (activeFilters.isNotEmpty()) MaterialTheme.colorScheme.primary
+                    else LocalContentColor.current,
+                )
+            }
+        }
     }
 
     Scaffold(
@@ -151,14 +170,17 @@ fun SourceBrowseScreen(
                         Text(viewModel.sourceName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     actions = {
-                        PlainTooltipIconButton(onClick = { onOpenWebView(viewModel.sourceBaseUrl) }, tooltip = stringResource(R.string.action_open_in_webview)) {
-                            Icon(AppIcons.Language, contentDescription = stringResource(R.string.action_open_in_webview))
-                        }
-                        if (viewModel.isConfigurable) {
-                            PlainTooltipIconButton(onClick = onOpenSourceSettings, tooltip = stringResource(R.string.source_browse_source_settings)) {
-                                Icon(AppIcons.Settings, contentDescription = stringResource(R.string.source_browse_source_settings))
+                        if (viewModel.supportsSearch) {
+                            val label = stringResource(R.string.action_search)
+                            PlainTooltipIconButton(onClick = { searchOpen = true }, tooltip = label) {
+                                Icon(AppIcons.Search, contentDescription = label)
                             }
                         }
+                        filterAction()
+                        SourceOverflowMenu(
+                            onOpenWebsite = { onOpenWebView(viewModel.sourceBaseUrl) },
+                            onOpenSettings = onOpenSourceSettings.takeIf { viewModel.isConfigurable },
+                        )
                     },
                 )
                 // A second search toolbar slides in over the main one when Search is tapped.
@@ -172,8 +194,14 @@ fun SourceBrowseScreen(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ),
                         navigationIcon = {
-                            PlainTooltipIconButton(onClick = closeSearch, tooltip = stringResource(R.string.novel_close_search)) {
-                                Icon(AppIcons.ArrowUpward, contentDescription = stringResource(R.string.novel_close_search))
+                            val label = stringResource(
+                                if (viewModel.defaultsToSearch) R.string.action_back else R.string.novel_close_search,
+                            )
+                            PlainTooltipIconButton(
+                                onClick = if (viewModel.defaultsToSearch) onNavigateBack else closeSearch,
+                                tooltip = label,
+                            ) {
+                                Icon(AppIcons.ArrowBack, contentDescription = label)
                             }
                         },
                         title = {
@@ -188,80 +216,37 @@ fun SourceBrowseScreen(
                                 showLeadingIcon = false,
                             )
                         },
+                        actions = { filterAction() },
                     )
                 }
             }
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // Only show a mode chip the source actually supports — a source
-                // that doesn't implement PopularSource / LatestSource / SearchSource
-                // shouldn't offer a tab that returns nothing.
-                if (viewModel.supportsPopular) {
-                    FilterChip(
-                        selected = mode == BrowseMode.POPULAR,
-                        onClick = { searchActive = false; viewModel.setMode(BrowseMode.POPULAR) },
-                        label = { Text(stringResource(R.string.source_browse_popular)) },
-                        leadingIcon = {
-                            Icon(
-                                AppIcons.Explosion,
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-                if (viewModel.supportsLatest) {
-                    FilterChip(
-                        selected = mode == BrowseMode.LATEST,
-                        onClick = { searchActive = false; viewModel.setMode(BrowseMode.LATEST) },
-                        label = { Text(stringResource(R.string.source_browse_latest)) },
-                        leadingIcon = {
-                            Icon(
-                                AppIcons.AvgTime,
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-                if (viewModel.supportsSearch) {
-                    FilterChip(
-                        selected = mode == BrowseMode.SEARCH && activeFilters.isEmpty(),
-                        onClick = { if (searchActive) closeSearch() else searchActive = true },
-                        label = { Text(stringResource(R.string.action_search)) },
-                        leadingIcon = {
-                            Icon(
-                                AppIcons.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-                if (filterLoadState != FilterLoadState.None) {
-                    FilterChip(
-                        selected = mode == BrowseMode.SEARCH && activeFilters.isNotEmpty(),
-                        onClick = { showFilters = true },
-                        label = { Text(stringResource(R.string.source_browse_filters), maxLines = 1, softWrap = false) },
-                        leadingIcon = {
-                            Icon(
-                                AppIcons.FilterList,
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                            )
-                        },
-                    )
+            // Only the modes the source actually offers.
+            if (viewModel.supportsPopular || viewModel.supportsLatest) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (viewModel.supportsPopular) {
+                        FilterChip(
+                            selected = mode == BrowseMode.POPULAR,
+                            onClick = { searchOpen = false; viewModel.setMode(BrowseMode.POPULAR) },
+                            label = { Text(stringResource(R.string.source_browse_popular)) },
+                        )
+                    }
+                    if (viewModel.supportsLatest) {
+                        FilterChip(
+                            selected = mode == BrowseMode.LATEST,
+                            onClick = { searchOpen = false; viewModel.setMode(BrowseMode.LATEST) },
+                            label = { Text(stringResource(R.string.source_browse_latest)) },
+                        )
+                    }
                 }
             }
-            HorizontalDivider()
 
             val contentState = resolveSourceBrowseContent(
                 isLoading = isLoading,
@@ -286,18 +271,17 @@ fun SourceBrowseScreen(
                     CloudflareBlockedCard(
                         sourceName = viewModel.sourceName,
                         onOpenWebView = { onOpenWebView(viewModel.sourceBaseUrl) },
-                        onRetry = { viewModel.retry() },
                     )
                 }
                 SourceBrowseContent.ERROR -> Box(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             error!!,
-                            color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = { viewModel.retry() }) { Text(stringResource(R.string.action_retry)) }
@@ -321,43 +305,45 @@ fun SourceBrowseScreen(
                 SourceBrowseContent.RESULTS -> Box(Modifier.fillMaxSize()) {
                     val showToTop by gridState.showScrollToTop()
                     LazyVerticalGrid(
-                    columns = if (displayMode == BrowseDisplayMode.GRID) GridCells.Fixed(gridColumns) else GridCells.Fixed(1),
-                    state = gridState,
-                    contentPadding = PaddingValues(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(novels, key = { it.url }) { novel ->
-                        if (displayMode == BrowseDisplayMode.GRID) {
-                            NovelCard(
-                                novel = novel,
-                                inLibrary = novel.url in libraryUrls,
-                                onClick = { onNovelClick(novel) },
-                                onLongClick = { quickView = novel },
-                            )
-                        } else {
-                            NovelListItem(
-                                novel = novel,
-                                inLibrary = novel.url in libraryUrls,
-                                onClick = { onNovelClick(novel) },
-                                onLongClick = { quickView = novel },
-                            )
+                        columns = if (displayMode == BrowseDisplayMode.GRID) GridCells.Fixed(gridColumns) else GridCells.Fixed(1),
+                        state = gridState,
+                        contentPadding = PaddingValues(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(novels, key = { it.url }) { novel ->
+                            if (displayMode == BrowseDisplayMode.GRID) {
+                                CatalogNovelCard(
+                                    title = novel.title,
+                                    coverUrl = novel.thumbnailUrl,
+                                    inLibrary = novel.url in libraryUrls,
+                                    onClick = { onNovelClick(novel) },
+                                    onLongClick = { quickView = novel },
+                                )
+                            } else {
+                                NovelListItem(
+                                    novel = novel,
+                                    inLibrary = novel.url in libraryUrls,
+                                    onClick = { onNovelClick(novel) },
+                                    onLongClick = { quickView = novel },
+                                )
+                            }
                         }
-                    }
-                    if (isLoadingMore || (hasMore && novels.isNotEmpty())) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        if (isLoadingMore || (hasMore && novels.isNotEmpty())) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                LoadMoreFooter(
+                                    error = loadMoreError,
+                                    actionLabel = stringResource(
+                                        if (cloudflareBlocked) R.string.action_open_in_webview else R.string.action_retry,
+                                    ),
+                                    onAction = {
+                                        if (cloudflareBlocked) onOpenWebView(viewModel.sourceBaseUrl) else viewModel.retry()
+                                    },
+                                )
                             }
                         }
                     }
-                }
                     ScrollToTopButton(
                         visible = showToTop,
                         onClick = { scope.launch { gridState.animateScrollToItem(0) } },
@@ -389,11 +375,34 @@ fun SourceBrowseScreen(
             onLoad = { viewModel.loadFilterOptions() },
             onApply = { applied, sheetQuery ->
                 viewModel.applyFilters(applied, sheetQuery)
-                searchActive = false
+                searchOpen = false
                 showFilters = false
             },
             onDismiss = { showFilters = false },
         )
+    }
+}
+
+@Composable
+private fun SourceOverflowMenu(onOpenWebsite: () -> Unit, onOpenSettings: (() -> Unit)?) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        val label = stringResource(R.string.action_more_actions)
+        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label) {
+            Icon(AppIcons.MoreVert, contentDescription = label)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_open_in_webview)) },
+                onClick = { expanded = false; onOpenWebsite() },
+            )
+            if (onOpenSettings != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.source_browse_source_settings)) },
+                    onClick = { expanded = false; onOpenSettings() },
+                )
+            }
+        }
     }
 }
 

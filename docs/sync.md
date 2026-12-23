@@ -537,7 +537,7 @@ recording provenance in `sync_mirrored_resumes` so removing a `Resume` reverts m
 projections without deleting genuine local history. Already-signed-in installs upgrading
 to two-way apply run a one-shot local reconcile of previously stored `sync_chapter_states`
 progress and `sync_resumes` without overwriting pending edits. "Continue" (Novel Detail
-FAB and Library tab re-tap) reads both `reading_history` and `sync_resumes` so picking up
+FAB) reads both `reading_history` and `sync_resumes` so picking up
 a novel last read on another device opens the synced resume chapter at its synced
 percentage. Chapter labels (`chapterTitle`, `chapterNumber`) remain one-way: local
 chapters keep the names and numbers their source gave them. No anchor is sent, so a resume

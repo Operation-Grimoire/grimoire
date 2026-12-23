@@ -1,0 +1,21 @@
+{
+  "android": [
+    {"category": "feature", "text": "Every screen is simpler: shorter wording, fewer badges and separators, and buttons that name what they do."},
+    {"category": "feature", "text": "Categories have their own page: rename them in place, and undo deleting one that has novels in it."},
+    {"category": "feature", "text": "Updates and History show one compact line per novel, and the More tab's dot and counts clear once you open Updates."},
+    {"category": "feature", "text": "Covers show the number of unread chapters by default. Turn other badges on in Library settings."},
+    {"category": "feature", "text": "Novel pages show chapters sooner, chapter actions have labels, and NovelUpdates opens from one row."},
+    {"category": "feature", "text": "The reader's sheet holds what you change while reading, and Read aloud has the same settings there and in Settings."},
+    {"category": "feature", "text": "Tapping the bottom tab you are already on scrolls it to the top. It no longer opens search, Settings or the novel you last read."},
+    {"category": "feature", "text": "Tap a downloaded chapter in Downloads to read it."},
+    {"category": "feature", "text": "Importing a book opens its dialog right away with a Cancel button, and says when the book is already in your library."},
+    {"category": "fix", "text": "Problems are explained in plain words with a way to fix them, instead of raw error text."},
+    {"category": "fix", "text": "If your place can't be saved, you can leave the reader or try again instead of being stuck in it."},
+    {"category": "fix", "text": "Pages stay still while images load, and images that fail can be tried again."},
+    {"category": "fix", "text": "Jump to chapter goes to the right chapter, Migrate no longer shows blank or repeated novels, and lists that fail to load offer Retry."},
+    {"category": "fix", "text": "Deleting all downloads or removing a repository asks you to confirm first."},
+    {"category": "fix", "text": "Content languages and source settings save as soon as you change them, and automatic backup asks for a folder before it turns on."},
+    {"category": "fix", "text": "Backup, restore and import say so when the device has no app for choosing files, instead of closing the app."}
+  ],
+  "desktop": []
+}

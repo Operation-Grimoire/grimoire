@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,8 @@ fun FastScroller(
         var trackHeightPx by remember { mutableStateOf(0f) }
 
         val thumbHeightDp = 48.dp
+        val thumbHeightPx = with(LocalDensity.current) { thumbHeightDp.toPx() }
+        val maxOffsetPx = (trackHeightPx - thumbHeightPx).coerceAtLeast(0f)
         val scrollableItems = (totalItems - visibleCount).coerceAtLeast(1)
         val scrollFraction = state.firstVisibleItemIndex.toFloat() / scrollableItems
         val currentFraction = if (isDragging) dragFraction else scrollFraction
@@ -67,11 +70,7 @@ fun FastScroller(
 
         // Label bubble
         if (label != null) {
-            val bubbleOffsetPx = remember(trackHeightPx, dragFraction, thumbHeightDp) {
-                val thumbPx = trackHeightPx * thumbHeightDp.value / trackHeightPx // rough
-                val maxPx = (trackHeightPx - 48f * 3f).coerceAtLeast(0f)
-                (dragFraction * maxPx).roundToInt()
-            }
+            val bubbleOffsetPx = (dragFraction * maxOffsetPx).roundToInt()
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -93,8 +92,6 @@ fun FastScroller(
         }
 
         // Track + thumb
-        val thumbHeightPx = 48f * 3f // dp → rough px (density ~3)
-        val maxOffsetPx = (trackHeightPx - thumbHeightPx).coerceAtLeast(0f)
         val thumbOffsetPx = currentFraction * maxOffsetPx
 
         Box(

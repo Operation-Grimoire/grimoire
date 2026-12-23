@@ -23,7 +23,7 @@ TESTS = (
     "manualReadFailureRetriesExactCommandAndUnreadSurvivesReopen",
     "partialWordCountRetryPreservesLaterExplicitUnread",
     "visualCompletionNeedsFreshScrollAfterLayoutAndExplicitUnread",
-    "detailMarkAllRetriesAtomicWriteThenRetriesOnlyWordCount",
+    "detailMarkAllRetriesAtomicWriteThenCatchesUpWordCountsQuietly",
     "detailSelectedChaptersUseGuardedCompletion",
     "librarySelectedNovelsUseGuardedCompletion",
     "updatesSelectedEntriesUseGuardedCompletion",

@@ -1,15 +1,14 @@
 package io.grimoire.app.ui.screen.settings
 
-import io.grimoire.ui.icon.*
-import androidx.compose.foundation.layout.Arrangement
-import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.component.sheet.StepperRow
+import androidx.compose.material3.ListItem
+import androidx.compose.foundation.clickable
+import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -19,7 +18,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -45,27 +43,14 @@ internal fun IntervalSelector(
     onUnitChange: (ScheduleUnit) -> Unit,
 ) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(stringResource(R.string.schedule_every), style = MaterialTheme.typography.bodyLarge)
-            PlainTooltipIconButton(
-                onClick = { onCountChange(count - 1) },
-                enabled = count > SCHEDULE_MIN_COUNT, tooltip = stringResource(R.string.action_decrease)) {
-                Icon(AppIcons.Remove, contentDescription = stringResource(R.string.action_decrease))
-            }
-            Text(
-                count.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            PlainTooltipIconButton(
-                onClick = { onCountChange(count + 1) },
-                enabled = count < SCHEDULE_MAX_COUNT, tooltip = stringResource(R.string.action_increase)) {
-                Icon(AppIcons.Add, contentDescription = stringResource(R.string.action_increase))
-            }
-        }
+        StepperRow(
+            label = stringResource(R.string.schedule_every),
+            value = count.toString(),
+            onDecrement = { onCountChange(count - 1) },
+            onIncrement = { onCountChange(count + 1) },
+            decrementEnabled = count > SCHEDULE_MIN_COUNT,
+            incrementEnabled = count < SCHEDULE_MAX_COUNT,
+        )
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ScheduleUnit.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
@@ -92,7 +77,7 @@ internal fun intervalSummary(count: Int, unit: ScheduleUnit): String = pluralStr
     count,
 )
 
-/** Segmented-button label, capitalised and pluralised to match [count]. */
+/** Segmented-button label: the unit in its plural form. */
 @Composable
 private fun ScheduleUnit.label(): String = stringResource(
     when (this) {
@@ -101,6 +86,31 @@ private fun ScheduleUnit.label(): String = stringResource(
         ScheduleUnit.WEEKS -> R.string.schedule_unit_week
     },
 )
+
+/** The time a schedule runs at. Tapping it opens [TimeOfDayPickerDialog]. */
+@Composable
+internal fun TimeOfDayRow(minutes: Int, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.schedule_time_of_day)) },
+        trailingContent = { Text(formatTimeOfDay(minutes), style = MaterialTheme.typography.bodyLarge) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** When a scheduled job last ran, with the reason only when it failed. */
+@Composable
+internal fun LastRunRow(title: String, at: Long, failure: String?) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = failure?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+        trailingContent = {
+            Text(
+                DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -33,7 +33,10 @@ enum class TaskId { LIBRARY_SYNC, DOWNLOADS }
 data class TaskUiState(
     val id: TaskId,
     val title: String,
-    val detail: String,
+    /** What the task works on now, or null when there is nothing to say. */
+    val detail: String?,
+    /** How far along it is, such as "3 / 20 novels". */
+    val count: String?,
     /** 0..1 for determinate progress, or null when indeterminate. */
     val progress: Float?,
 )
@@ -73,15 +76,15 @@ class TasksViewModel @Inject constructor(
         TaskUiState(
             id = TaskId.LIBRARY_SYNC,
             title = localizedContext.getString(R.string.tasks_updating_library),
-            detail = when {
-                total <= 0 -> localizedContext.getString(R.string.tasks_starting)
-                title.isNullOrBlank() -> localizedContext.resources.getQuantityString(
-                    R.plurals.tasks_novels_progress,
-                    total,
-                    done,
-                    total,
-                )
-                else -> localizedContext.getString(R.string.tasks_novel_progress_title, done, total, title)
+            detail = if (total <= 0) {
+                localizedContext.getString(R.string.tasks_starting)
+            } else {
+                title?.takeIf { it.isNotBlank() }
+            },
+            count = if (total <= 0) {
+                null
+            } else {
+                localizedContext.resources.getQuantityString(R.plurals.tasks_novels_progress, total, done, total)
             },
             progress = if (total > 0 && done >= 0) {
                 (done.toFloat() / total).coerceIn(0f, 1f)
@@ -106,19 +109,22 @@ class TasksViewModel @Inject constructor(
                     active,
                     active,
                 ),
+                count = null,
                 progress = null,
             )
         }
     }
 
-    val tasks: StateFlow<List<TaskUiState>> =
+    /** Null until the running tasks are known, so the screen doesn't flash "No tasks yet". */
+    val tasks: StateFlow<List<TaskUiState>?> =
         combine(librarySyncTask, downloadTask) { sync, download ->
             listOfNotNull(sync, download)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // Aggregate-only rows (counts, never titles), so the log is shown in full
     // regardless of the hidden-category lock state — nothing here needs redacting.
-    val history: StateFlow<List<TaskLogUiState>> =
+    // Null until it has been read.
+    val history: StateFlow<List<TaskLogUiState>?> =
         taskLogDao.getRecent(TaskLogDao.MAX_ENTRIES)
             .map { entries ->
                 entries.map { e ->
@@ -137,7 +143,7 @@ class TasksViewModel @Inject constructor(
                     )
                 }
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun cancel(id: TaskId) {
         when (id) {

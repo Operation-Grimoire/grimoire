@@ -1,17 +1,11 @@
 package io.grimoire.app.ui.screen.more.statistics
 
-import io.grimoire.ui.icon.*
-import androidx.compose.foundation.layout.Arrangement
-import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -19,12 +13,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
+import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.icon.*
 import java.text.DateFormat
 import java.util.Date
 
@@ -34,8 +30,10 @@ fun StatisticsScreen(
     onNavigateBack: () -> Unit,
     viewModel: StatisticsViewModel = hiltViewModel(),
 ) {
-    val reading by viewModel.readingStats.collectAsState()
-    val library by viewModel.libraryStats.collectAsState()
+    // While null, the labels hold their places and the values stay blank.
+    val statistics by viewModel.statistics.collectAsState()
+    val reading = statistics?.reading
+    val library = statistics?.library
 
     Scaffold(
         topBar = {
@@ -49,126 +47,51 @@ fun StatisticsScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { SectionHeader(stringResource(R.string.statistics_reading)) }
+        LazyColumn(Modifier.padding(padding)) {
             item {
-                StatPairRow(
-                    StatTile(stringResource(R.string.statistics_chapters_read), reading.chaptersRead.formatted()),
-                    StatTile(stringResource(R.string.statistics_words_read), reading.wordsRead.formatted()),
-                )
-            }
-            item {
-                StatPairRow(
-                    StatTile(stringResource(R.string.statistics_novels_completed), reading.novelsCompleted.formatted()),
-                    StatTile(stringResource(R.string.statistics_novels_started), reading.novelsStarted.formatted()),
-                )
-            }
-            item {
-                val avg = if (reading.chaptersRead > 0)
-                    (reading.wordsRead / reading.chaptersRead).formatted() else "–"
-                StatPairRow(
-                    StatTile(stringResource(R.string.statistics_average_words), avg),
-                    StatTile(stringResource(R.string.statistics_last_read), reading.lastReadAt.formatDate()),
-                )
-            }
-
-            item { SectionHeader(stringResource(R.string.statistics_library)) }
-            item {
-                StatPairRow(
-                    StatTile(stringResource(R.string.statistics_library_novels), library.favoriteNovels.formatted()),
-                    StatTile(stringResource(R.string.statistics_library_chapters), library.libraryChapters.formatted()),
-                )
-            }
-            item {
-                StatPairRow(
-                    StatTile(stringResource(R.string.statistics_library_unread), library.libraryUnreadChapters.formatted()),
-                    StatTile(stringResource(R.string.statistics_downloaded), library.downloadedChapters.formatted()),
-                )
-            }
-
-            if (reading.chaptersRead == 0) {
-                item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Text(
-                        text = stringResource(R.string.statistics_empty_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
+                        text = reading?.chaptersRead?.formatted() ?: " ",
+                        style = MaterialTheme.typography.displayMedium,
                     )
-                }
-            } else {
-                item {
                     Text(
-                        text = stringResource(R.string.statistics_counting_hint),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = stringResource(R.string.statistics_chapters_read),
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
                     )
+                    if (reading?.chaptersRead == 0) {
+                        Text(
+                            text = stringResource(R.string.statistics_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 }
             }
+            item { StatRow(R.string.statistics_words_read, reading?.wordsRead?.formatted()) }
+            item { StatRow(R.string.statistics_novels_started, reading?.novelsStarted?.formatted()) }
+            item { StatRow(R.string.statistics_novels_completed, reading?.novelsCompleted?.formatted()) }
+            reading?.lastReadAt?.takeIf { it > 0L }?.let { lastRead ->
+                item { StatRow(R.string.statistics_last_read, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(lastRead))) }
+            }
+
+            item { SettingsSectionHeader(stringResource(R.string.statistics_library)) }
+            item { StatRow(R.string.statistics_library_novels, library?.favoriteNovels?.formatted()) }
+            item { StatRow(R.string.statistics_library_chapters, library?.libraryChapters?.formatted()) }
+            item { StatRow(R.string.statistics_library_unread, library?.libraryUnreadChapters?.formatted()) }
+            item { StatRow(R.string.statistics_downloaded, library?.downloadedChapters?.formatted()) }
         }
     }
 }
 
-private data class StatTile(val label: String, val value: String)
-
 @Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+private fun StatRow(labelRes: Int, value: String?) {
+    ListItem(
+        headlineContent = { Text(stringResource(labelRes)) },
+        trailingContent = { Text(value.orEmpty(), style = MaterialTheme.typography.bodyLarge) },
     )
-}
-
-@Composable
-private fun StatPairRow(left: StatTile, right: StatTile) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        StatCard(left, Modifier.weight(1f))
-        StatCard(right, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatCard(tile: StatTile, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.Start,
-        ) {
-            Text(
-                text = tile.value,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = tile.label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }
 
 private fun Int.formatted(): String = "%,d".format(this)
 private fun Long.formatted(): String = "%,d".format(this)
-
-private fun Long?.formatDate(): String {
-    val ts = this ?: return "–"
-    if (ts <= 0L) return "–"
-    return DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ts))
-}

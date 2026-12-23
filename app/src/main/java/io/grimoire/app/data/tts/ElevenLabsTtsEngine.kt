@@ -3,9 +3,8 @@ package io.grimoire.app.data.tts
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.R
-import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,7 +12,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -21,6 +19,8 @@ import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+
+private const val TAG = "ElevenLabsTts"
 
 /**
  * [TtsEngine] backed by the ElevenLabs cloud API. Each utterance is synthesized to an
@@ -33,10 +33,6 @@ class ElevenLabsTtsEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: ElevenLabsApi,
 ) : TtsEngine {
-
-    /** Resources in the in-app UI language, for error text surfaced to the screen. */
-    // Resolved per use: these singletons outlive an in-app language change.
-    private val localizedContext get() = AppLocale.wrap(context)
 
     override val type = TtsEngineType.ELEVENLABS
     override val canResumeMidUtterance = true
@@ -86,10 +82,8 @@ class ElevenLabsTtsEngine @Inject constructor(
                 throw ce
             } catch (e: Exception) {
                 file?.delete()
-                listener?.onError(
-                    utteranceId,
-                    e.message ?: localizedContext.getString(R.string.tts_error_request_failed),
-                )
+                Log.w(TAG, "Speech was not synthesized", e)
+                listener?.onError(utteranceId, e.toTtsFailure())
             }
         }
     }
@@ -149,7 +143,7 @@ class ElevenLabsTtsEngine @Inject constructor(
         cfg.voiceId?.takeIf { it.isNotBlank() }?.let { return it }
         resolvedDefaultVoiceId?.let { return it }
         val id = api.defaultVoiceId(cfg.elevenLabsApiKey)
-            ?: throw IOException(localizedContext.getString(R.string.tts_error_no_default_voice))
+            ?: throw TtsException(TtsFailure.VOICE_UNAVAILABLE, "The account has no default voice")
         resolvedDefaultVoiceId = id
         return id
     }
@@ -178,10 +172,8 @@ class ElevenLabsTtsEngine @Inject constructor(
         mp.setOnErrorListener { failed, what, _ ->
             if (player !== failed) return@setOnErrorListener true
             file.delete()
-            listener?.onError(
-                utteranceId,
-                localizedContext.getString(R.string.tts_error_audio_playback_code, what),
-            )
+            Log.w(TAG, "Audio playback error $what")
+            listener?.onError(utteranceId, TtsFailure.FAILED)
             true
         }
         player = mp
@@ -190,10 +182,8 @@ class ElevenLabsTtsEngine @Inject constructor(
             mp.setDataSource(file.path)
             mp.prepareAsync()
         }.onFailure {
-            listener?.onError(
-                utteranceId,
-                it.message ?: localizedContext.getString(R.string.tts_error_play_audio),
-            )
+            Log.w(TAG, "Audio could not be played", it)
+            listener?.onError(utteranceId, TtsFailure.FAILED)
         }
     }
 

@@ -25,22 +25,25 @@ import androidx.compose.ui.unit.dp
 import io.grimoire.ui.icon.*
 
 /**
- * Trailing content for the summary rows: the current-selection text plus a
+ * Trailing content for the summary rows: the current-selection texts plus a
  * chevron, so the row reads as "tap to open a picker" rather than a heading.
  */
 @Composable
-private fun SummaryTrailing(text: String, active: Boolean, enabled: Boolean = true) {
+private fun SummaryTrailing(texts: List<String>, active: Boolean, enabled: Boolean = true) {
     val alpha = if (enabled) 1f else 0.38f
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = (if (active) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }).copy(alpha = alpha),
-        )
+        texts.forEach { text ->
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium,
+                color = (if (active) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }).copy(alpha = alpha),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
         Spacer(Modifier.width(4.dp))
         Icon(
             AppIcons.KeyboardArrowRight,
@@ -115,7 +118,7 @@ fun sheetListItemColors(enabled: Boolean = true): ListItemColors = ListItemDefau
 )
 
 /**
- * Entry row for a large multi-select: title left, "All" / "N selected"
+ * Entry row for a large multi-select: title left, "Any" / "N selected"
  * summary right (primary-tinted when active). Tap opens the associated
  * [SearchableMultiSelectDialog].
  */
@@ -130,15 +133,17 @@ fun MultiSelectSummaryRow(
         headlineContent = { Text(title) },
         trailingContent = {
             SummaryTrailing(
-                text = if (selectedCount == 0) {
-                    stringResource(Res.string.filter_all)
-                } else {
-                    pluralStringResource(
-                        Res.plurals.source_filter_selected_count,
-                        selectedCount,
-                        selectedCount,
-                    )
-                },
+                texts = listOf(
+                    if (selectedCount == 0) {
+                        stringResource(Res.string.filter_any)
+                    } else {
+                        pluralStringResource(
+                            Res.plurals.source_filter_selected_count,
+                            selectedCount,
+                            selectedCount,
+                        )
+                    },
+                ),
                 active = selectedCount > 0,
             )
         },
@@ -148,8 +153,8 @@ fun MultiSelectSummaryRow(
 }
 
 /**
- * Entry row for a large include/exclude selection: "All" while nothing is
- * set, else "N included · M excluded". Tap opens the associated
+ * Entry row for a large include/exclude selection: "Any" while nothing is
+ * set, else the counts above zero ("2 included", "1 excluded"). Tap opens the associated
  * [SearchableTriStateDialog].
  */
 @Composable
@@ -166,10 +171,10 @@ fun TriStateSummaryRow(
         headlineContent = { Text(title) },
         trailingContent = {
             SummaryTrailing(
-                text = if (!active) {
-                    stringResource(Res.string.filter_all)
-                } else {
-                    stringResource(Res.string.filter_included_excluded, includedCount, excludedCount)
+                texts = buildList {
+                    if (!active) add(stringResource(Res.string.filter_any))
+                    if (includedCount > 0) add(stringResource(Res.string.filter_included_count, includedCount))
+                    if (excludedCount > 0) add(stringResource(Res.string.filter_excluded_count, excludedCount))
                 },
                 active = active,
                 enabled = enabled,

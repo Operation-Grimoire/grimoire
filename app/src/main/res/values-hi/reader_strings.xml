@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">जोड़ें</string>
+    <string name="book_import_add_failed">यह किताब जोड़ी नहीं जा सकी</string>
+    <string name="book_import_cant_open">यह फ़ाइल नहीं खुल सकी</string>
+    <string name="book_import_invalid_epub">यह मान्य EPUB फ़ाइल नहीं है या खराब है</string>
+    <string name="book_import_no_text">इस किताब में पढ़ने लायक टेक्स्ट नहीं है</string>
+    <string name="book_import_reading">फ़ाइल पढ़ी जा रही है…</string>
+    <string name="book_import_title">लाइब्रेरी में जोड़ें?</string>
+    <string name="book_import_unsupported">EPUB या TXT फ़ाइल चुनें</string>
+    <string name="image_load_failed">इमेज लोड नहीं हो सकी</string>
+    <string name="privacy_image_hide">इमेज छिपाएँ</string>
+    <string name="privacy_image_reveal">इमेज दिखाएँ</string>
+    <string name="reader_error_load">यह अध्याय लोड नहीं हो सका</string>
+    <string name="reader_error_offline">इंटरनेट कनेक्शन नहीं है</string>
+    <string name="reader_error_timeout">वेबसाइट ने जवाब नहीं दिया</string>
+    <string name="reader_exit_unsaved">आपकी पढ़ने की ताज़ा प्रगति सहेजी नहीं गई है</string>
+    <string name="reader_leave_without_saving">सहेजे बिना बाहर निकलें</string>
+    <string name="reader_orientation_auto">ऑटो</string>
+    <string name="reader_orientation_landscape">लैंडस्केप</string>
+    <string name="reader_orientation_portrait">पोर्ट्रेट</string>
+    <string name="reader_position_lost">इस अध्याय में आपकी जगह नहीं मिली</string>
+    <string name="reader_reload_chapter">अध्याय फिर लोड करें</string>
+    <string name="reader_settings_animate_grimoire">“grimoire” शब्द को एनिमेट करें</string>
+    <string name="reader_settings_chapter_progress">अध्याय की प्रगति दिखाएँ</string>
+    <string name="reader_settings_novel_progress">उपन्यास की प्रगति दिखाएँ</string>
+    <string name="reader_starting">शुरू हो रहा है</string>
+    <string name="tts_add_api_key">API कुंजी जोड़ें</string>
+    <string name="tts_default_voice">डिफ़ॉल्ट आवाज़</string>
+    <string name="tts_error_audio_busy">कोई दूसरा ऐप आवाज़ का इस्तेमाल कर रहा है</string>
+    <string name="tts_error_failed">यह अध्याय पढ़कर नहीं सुनाया जा सका</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs ने API कुंजी स्वीकार नहीं की</string>
+    <string name="tts_error_plan">आपके ElevenLabs प्लान में यह आवाज़ शामिल नहीं है</string>
+    <string name="tts_error_quota">आपके सभी ElevenLabs कैरेक्टर इस्तेमाल हो चुके हैं</string>
+    <string name="tts_error_voice_unavailable">यह आवाज़ अब उपलब्ध नहीं है</string>
+    <string name="tts_install_voices_failed">आवाज़ें इंस्टॉल करने की स्क्रीन नहीं खुल सकी</string>
+    <string name="tts_open_settings">सेटिंग्स खोलें</string>
+    <string name="tts_preview_failed">यह आवाज़ नहीं चल सकी</string>
+    <string name="tts_show_all_languages">सभी भाषाएँ दिखाएँ</string>
+    <string name="tts_usage_summary_reset">%2$,d में से %1$,d कैरेक्टर इस्तेमाल हुए, रीसेट: %3$s</string>
+    <string name="tts_voice_paid">केवल सशुल्क प्लान में</string>
+</resources>

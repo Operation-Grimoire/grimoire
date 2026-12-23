@@ -1,5 +1,7 @@
 package io.grimoire.app.extension
 
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.api.source.AdultContent
 import io.grimoire.api.source.Source
 import io.grimoire.api.source.SourceInfo
@@ -54,3 +56,8 @@ data class LoadedExtension(
     val adultContent: AdultContent
         get() = metadata.getOrNull()?.second ?: AdultContent.NONE
 }
+
+/** Package that serves [sourceId], or "" when its extension is not installed. */
+internal fun List<LoadedExtension>.packageNameFor(sourceId: Long): String =
+    if (sourceId == LOCAL_SOURCE_ID) LOCAL_PKG
+    else firstOrNull { it.id == sourceId }?.info?.packageName.orEmpty()

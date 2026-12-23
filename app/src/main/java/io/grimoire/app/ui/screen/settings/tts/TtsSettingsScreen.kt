@@ -1,25 +1,22 @@
 package io.grimoire.app.ui.screen.settings.tts
 
-import io.grimoire.ui.icon.*
 import androidx.compose.foundation.clickable
-import io.grimoire.ui.component.PlainTooltipIconButton
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,17 +24,27 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import io.grimoire.app.data.tts.TtsEngineType
-import io.grimoire.ui.component.sheet.StepperRow
-import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.app.R
+import io.grimoire.app.data.tts.TtsEngineType
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
+import io.grimoire.app.util.ContentLanguages
+import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.icon.AppIcons
+import io.grimoire.ui.icon.ArrowBack
+import io.grimoire.ui.icon.KeyboardArrowRight
+import java.text.DateFormat
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,9 +61,10 @@ fun TtsSettingsScreen(
     val autoAdvance by viewModel.autoAdvance.collectAsState()
     val apiKey by viewModel.apiKey.collectAsState()
     val languages by viewModel.languages.collectAsState()
-    val deviceVoices by viewModel.deviceVoiceMap.collectAsState()
-    val cloudVoices by viewModel.cloudVoiceMap.collectAsState()
+    val chosenVoices by viewModel.chosenVoices.collectAsState()
+    val voiceNames by viewModel.voiceNames.collectAsState()
     val usageState by viewModel.usageState.collectAsState()
+    var allLanguages by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(engine) {
         if (engine == TtsEngineType.ELEVENLABS) viewModel.loadUsage()
@@ -76,205 +84,103 @@ fun TtsSettingsScreen(
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.tts_enable)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.tts_enable_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = enabled,
-                            onCheckedChange = { viewModel.setEnabled(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setEnabled(!enabled) },
-                )
-            }
-            item { SettingsSectionHeader(stringResource(R.string.tts_speech_engine)) }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+            item(key = "settings") {
+                ReadAloudSettings(
+                    enabled = enabled,
+                    engine = engine,
+                    speechRate = speechRate,
+                    pitch = pitch,
+                    autoAdvance = autoAdvance,
+                    onEnabled = viewModel::setEnabled,
+                    onEngine = viewModel::setEngine,
+                    onSpeechRate = viewModel::setSpeechRate,
+                    onPitch = viewModel::setPitch,
+                    onAutoAdvance = viewModel::setAutoAdvance,
                 ) {
-                    FilterChip(
-                        selected = engine == TtsEngineType.DEVICE,
-                        onClick = { viewModel.setEngine(TtsEngineType.DEVICE) },
-                        label = { Text(stringResource(R.string.tts_on_device)) },
-                    )
-                    FilterChip(
-                        selected = engine == TtsEngineType.ELEVENLABS,
-                        onClick = { viewModel.setEngine(TtsEngineType.ELEVENLABS) },
-                        label = { Text(stringResource(R.string.tts_elevenlabs)) },
-                    )
+                    if (engine == TtsEngineType.ELEVENLABS) {
+                        ApiKeyField(apiKey, viewModel::setApiKey, onEntered = viewModel::loadUsage)
+                        ElevenLabsUsageLine(usageState, onRetry = viewModel::loadUsage)
+                    }
                 }
             }
-            item {
-                Text(
-                    text = when (engine) {
-                        TtsEngineType.DEVICE -> stringResource(R.string.tts_device_summary)
-                        TtsEngineType.ELEVENLABS -> stringResource(R.string.tts_elevenlabs_summary)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
+            if (!enabled) return@LazyColumn
 
-            if (engine == TtsEngineType.ELEVENLABS) {
-                item { SettingsSectionHeader(stringResource(R.string.tts_elevenlabs_account)) }
-                item {
-                    var draft by remember { mutableStateOf(apiKey) }
-                    LaunchedEffect(apiKey) { if (apiKey != draft) draft = apiKey }
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = { draft = it; viewModel.setApiKey(it) },
-                        label = { Text(stringResource(R.string.tts_api_key)) },
-                        singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = ImeAction.Done,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-                item {
-                    ElevenLabsUsageCard(state = usageState, onRefresh = viewModel::loadUsage)
-                }
-            }
-
-            item { SettingsSectionHeader(stringResource(R.string.tts_playback)) }
-            item {
-                ListItem(
-                    headlineContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            StepperRow(
-                                label = stringResource(R.string.tts_speech_rate),
-                                value = "%.2f×".format(speechRate / 100f),
-                                onDecrement = { viewModel.setSpeechRate(speechRate - 5) },
-                                onIncrement = { viewModel.setSpeechRate(speechRate + 5) },
-                                decrementEnabled = speechRate > 25,
-                                incrementEnabled = speechRate < 300,
-                            )
-                            StepperRow(
-                                label = stringResource(R.string.tts_pitch),
-                                value = "%.2f×".format(pitch / 100f),
-                                onDecrement = { viewModel.setPitch(pitch - 5) },
-                                onIncrement = { viewModel.setPitch(pitch + 5) },
-                                decrementEnabled = pitch > 50,
-                                incrementEnabled = pitch < 200,
-                            )
-                        }
-                    },
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.tts_auto_advance)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.tts_auto_advance_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = autoAdvance,
-                            onCheckedChange = { viewModel.setAutoAdvance(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setAutoAdvance(!autoAdvance) },
-                )
-            }
-
-            item { SettingsSectionHeader(stringResource(R.string.tts_voices)) }
-            item {
-                Text(
-                    text = stringResource(R.string.tts_voices_summary),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            items(languages, key = { it }) { language ->
-                val voices = if (engine == TtsEngineType.ELEVENLABS) cloudVoices else deviceVoices
+            item(key = "voices") { SettingsSectionHeader(stringResource(R.string.tts_voices)) }
+            items(if (allLanguages) allVoiceLanguages(languages) else languages, key = { "language:$it" }) { language ->
+                val voice = chosenVoices[ContentLanguages.voiceKey(language)]
                 ListItem(
                     headlineContent = { Text(language) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (viewModel.hasCustomVoice(language, voices)) R.string.tts_custom_voice
-                                else R.string.tts_system_default,
-                            ),
-                        )
+                    // Only a choice that was made is worth a line.
+                    supportingContent = voice?.let { id ->
+                        { Text(voiceNames[id] ?: stringResource(R.string.tts_custom_voice)) }
                     },
-                    trailingContent = {
-                        Icon(AppIcons.ArrowForwardIos, contentDescription = null)
-                    },
+                    trailingContent = { Icon(AppIcons.KeyboardArrowRight, contentDescription = null) },
                     modifier = Modifier.clickable { onNavigateToVoice(language) },
                 )
+            }
+            if (!allLanguages) item(key = "all") {
+                TextButton(onClick = { allLanguages = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Text(stringResource(R.string.tts_show_all_languages))
+                }
             }
         }
     }
 }
 
+/** Saves as it is typed; [onEntered] follows when the reader is done with it. */
 @Composable
-private fun ElevenLabsUsageCard(state: UsageState, onRefresh: () -> Unit) {
-    Column(
+private fun ApiKeyField(apiKey: String, onChange: (String) -> Unit, onEntered: () -> Unit) {
+    val focus = LocalFocusManager.current
+    var draft by remember { mutableStateOf(apiKey) }
+    var focused by remember { mutableStateOf(false) }
+    // The saved key arrives a moment late, and must not replace what is being typed.
+    LaunchedEffect(apiKey, focused) { if (!focused && apiKey != draft.trim()) draft = apiKey }
+    OutlinedTextField(
+        value = draft,
+        onValueChange = { draft = it; onChange(it) },
+        label = { Text(stringResource(R.string.tts_api_key)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Password,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .onFocusChanged {
+                if (focused && !it.isFocused) onEntered()
+                focused = it.isFocused
+            },
+    )
+}
+
+/** One line under the key: what is used of the plan. Its room stays while it loads. */
+@Composable
+private fun ElevenLabsUsageLine(state: UsageState, onRetry: () -> Unit) {
+    if (state is UsageState.Hidden) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.tts_credit_usage),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-            PlainTooltipIconButton(onClick = onRefresh, tooltip = stringResource(R.string.tts_refresh_usage)) {
-                Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.tts_refresh_usage))
-            }
-        }
-        when (state) {
-            is UsageState.Idle -> Text(
-                text = stringResource(R.string.tts_usage_api_key_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            is UsageState.Loading -> Text(
-                text = stringResource(R.string.tts_loading),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            is UsageState.Error -> Text(
-                text = state.message.ifBlank { stringResource(R.string.tts_load_usage_failed) },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            is UsageState.Loaded -> {
-                val usage = state.usage
-                LinearProgressIndicator(
-                    progress = { usage.fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = stringResource(
-                        R.string.tts_usage_summary,
-                        usage.characterCount,
-                        usage.characterLimit,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                usage.nextResetUnixMs?.let { resetMs ->
-                    val date = java.text.DateFormat
-                        .getDateInstance(java.text.DateFormat.MEDIUM)
-                        .format(java.util.Date(resetMs))
-                    Text(
-                        text = stringResource(R.string.tts_quota_reset, date),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        val failed = state as? UsageState.Error
+        Text(
+            text = when (state) {
+                is UsageState.Hidden -> ""
+                is UsageState.Loading -> stringResource(R.string.tts_loading)
+                is UsageState.Error -> stringResource(state.failure.message)
+                is UsageState.Loaded -> {
+                    val usage = state.usage
+                    val reset = usage.nextResetUnixMs?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) }
+                    if (reset == null) stringResource(R.string.tts_usage_summary, usage.characterCount, usage.characterLimit)
+                    else stringResource(R.string.tts_usage_summary_reset, usage.characterCount, usage.characterLimit, reset)
                 }
-            }
-        }
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (failed != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (failed != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
     }
 }

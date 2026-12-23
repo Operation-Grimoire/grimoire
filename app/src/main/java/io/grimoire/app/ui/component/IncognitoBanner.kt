@@ -19,14 +19,15 @@ import androidx.compose.ui.res.stringResource
 import io.grimoire.app.R
 
 /**
- * App-wide strip shown above every screen while incognito is on, so it's obvious from
- * anywhere that reading/browsing history is being skipped. This is the content row only
- * (below the status bar). The host (AppNavigation) draws the matching status-bar background
+ * Strip shown above the browsing screens and History while incognito is on, because those are
+ * where a missing history entry would surprise. Tapping it opens More, where incognito is
+ * turned off. The reader stays free of it. This is the content row only (below the status bar). The host (AppNavigation) draws the matching status-bar background
  * and handles the inset so this strip can animate its height without the status bar jumping.
  */
 @Composable
-fun IncognitoBanner(modifier: Modifier = Modifier) {
+fun IncognitoBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
+        onClick = onClick,
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         modifier = modifier.fillMaxWidth(),

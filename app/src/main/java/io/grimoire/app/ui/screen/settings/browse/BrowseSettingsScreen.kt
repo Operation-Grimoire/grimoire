@@ -1,9 +1,10 @@
 package io.grimoire.app.ui.screen.settings.browse
 
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
 import io.grimoire.ui.icon.*
 import androidx.compose.animation.AnimatedVisibility
 import io.grimoire.ui.component.PlainTooltipIconButton
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +15,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -38,6 +38,7 @@ fun BrowseSettingsScreen(
     val displayMode by viewModel.browseDisplayMode.collectAsState()
     val gridColumns by viewModel.browseGridColumns.collectAsState()
     val showNovelUpdates by viewModel.browseShowNovelUpdates.collectAsState()
+    val showNovelUpdatesDetails by viewModel.novelUpdatesEnabled.collectAsState()
     val duplicatePinned by viewModel.browseDuplicatePinned.collectAsState()
     val extensionInstallerMode by viewModel.extensionInstallerMode.collectAsState()
     val installPrivately = extensionInstallerMode == ExtensionInstallerMode.PRIVATE
@@ -104,61 +105,39 @@ fun BrowseSettingsScreen(
             }
 
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.browse_settings_nu_shortcuts)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.browse_settings_nu_shortcuts_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = showNovelUpdates,
-                            onCheckedChange = viewModel::setBrowseShowNovelUpdates,
+                SettingsSwitchRow(
+                    title = stringResource(R.string.browse_settings_pinned_groups),
+                    checked = duplicatePinned,
+                    onCheckedChange = { viewModel.setBrowseDuplicatePinned(it) },
+                )
+            }
+            item {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.browse_settings_private_extensions),
+                    subtitle = stringResource(R.string.browse_settings_private_extensions_summary),
+                    checked = installPrivately,
+                    onCheckedChange = { enabled ->
+                        viewModel.setExtensionInstallerMode(
+                            if (enabled) ExtensionInstallerMode.PRIVATE else ExtensionInstallerMode.SYSTEM,
                         )
-                    },
-                    modifier = Modifier.clickable {
-                        viewModel.setBrowseShowNovelUpdates(!showNovelUpdates)
                     },
                 )
             }
 
+            item { SettingsSectionHeader(stringResource(R.string.settings_novelupdates_title)) }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.browse_settings_pinned_groups)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.browse_settings_pinned_groups_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = duplicatePinned,
-                            onCheckedChange = viewModel::setBrowseDuplicatePinned,
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        viewModel.setBrowseDuplicatePinned(!duplicatePinned)
-                    },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.browse_settings_nu_shortcuts),
+                    checked = showNovelUpdates,
+                    onCheckedChange = { viewModel.setBrowseShowNovelUpdates(it) },
                 )
             }
-
             item {
-                val togglePrivateInstall: (Boolean) -> Unit = { enabled ->
-                    viewModel.setExtensionInstallerMode(
-                        if (enabled) ExtensionInstallerMode.PRIVATE else ExtensionInstallerMode.SYSTEM,
-                    )
-                }
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.browse_settings_private_extensions)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.browse_settings_private_extensions_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = installPrivately,
-                            onCheckedChange = togglePrivateInstall,
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        togglePrivateInstall(!installPrivately)
-                    },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.nu_settings_show_section),
+                    subtitle = stringResource(R.string.nu_settings_show_section_summary),
+                    checked = showNovelUpdatesDetails,
+                    onCheckedChange = { viewModel.setNovelUpdatesEnabled(it) },
                 )
             }
         }

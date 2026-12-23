@@ -1,10 +1,7 @@
 package io.grimoire.app.data.tts
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.source.web.PageListSource
-import io.grimoire.app.R
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -16,7 +13,6 @@ import io.grimoire.reading.ChapterLoadFailure
 import io.grimoire.reading.ChapterLoadException
 import io.grimoire.reading.LoadedChapter
 import io.grimoire.app.extension.ExtensionManager
-import io.grimoire.app.util.AppLocale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,15 +25,11 @@ import javax.inject.Singleton
  */
 @Singleton
 class TtsChapterLoader @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val extensionManager: ExtensionManager,
     private val chapterDao: ChapterDao,
     private val novelDao: NovelDao,
     private val chapterLoader: ChapterLoader,
 ) {
-
-    // Resolved per use: these singletons outlive an in-app language change.
-    private val localizedContext get() = AppLocale.wrap(context)
 
     suspend fun loadChapterList(novelId: Long): List<ChapterEntity> =
         chapterDao.getChapterMetadataOnce(novelId)
@@ -61,11 +53,8 @@ class TtsChapterLoader @Inject constructor(
                 }
             }
         } catch (failure: ChapterLoadException) {
-            throw IllegalStateException(localizedContext.getString(when (failure.reason) {
-                ChapterLoadFailure.SOURCE_UNAVAILABLE -> R.string.tts_error_source_unavailable
-                ChapterLoadFailure.PAGES_UNSUPPORTED -> R.string.tts_error_source_no_text
-                ChapterLoadFailure.OFFLINE -> error("TTS does not restrict source access to offline mode")
-            }))
+            // Without its source, or from one that has no text, a chapter is only here once downloaded.
+            throw TtsException(TtsFailure.NOT_AVAILABLE, "No text to load: ${failure.reason}", failure)
         }
     }
 }

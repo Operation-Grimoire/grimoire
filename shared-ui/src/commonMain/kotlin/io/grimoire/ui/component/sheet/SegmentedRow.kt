@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
  * The app's replacement for rows of filter chips: a full-width segmented
  * button row. Use for an exclusive choice between up to ~5 options; larger or
  * multi-select sets belong in dropdowns, checkbox lists, or tri-state rows.
+ * The selected fill is the only cue by default: a check would shift the label.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,7 +29,7 @@ fun <T> SingleChoiceSegmented(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    showSelectedIcon: Boolean = options.size <= 4,
+    showSelectedIcon: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
 ) {
     SingleChoiceSegmentedButtonRow(

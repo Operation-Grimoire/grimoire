@@ -19,22 +19,13 @@ interface LibraryUpdateDao {
     """)
     fun getAll(excludeHidden: Boolean): Flow<List<LibraryUpdateEntity>>
 
-    @Query("""
-        SELECT COUNT(*) FROM library_updates lu
-        INNER JOIN novels n ON n.id = lu.novelId
-        LEFT JOIN categories c ON c.id = n.categoryId
-        WHERE :excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0
-    """)
-    fun count(excludeHidden: Boolean): Flow<Int>
+    /** Unread chapters found after [foundAfter]. */
+    @Query(NEW_CHAPTER_COUNT_QUERY)
+    fun count(excludeHidden: Boolean, foundAfter: Long = 0L): Flow<Int>
 
-    @Query("""
-        SELECT COUNT(*) FROM library_updates lu
-        INNER JOIN novels n ON n.id = lu.novelId
-        LEFT JOIN categories c ON c.id = n.categoryId
-        WHERE (:excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0)
-          AND (n.notifyOnNewChapters = 1 OR n.notifyOnNewLockedChapters = 1)
-    """)
-    fun countSubscribed(excludeHidden: Boolean): Flow<Int>
+    /** [count] for novels with notifications on. */
+    @Query(SUBSCRIBED_NEW_CHAPTER_COUNT_QUERY)
+    fun countSubscribed(excludeHidden: Boolean, foundAfter: Long = 0L): Flow<Int>
 
     @Insert
     suspend fun insertAll(entries: List<LibraryUpdateEntity>)

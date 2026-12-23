@@ -29,10 +29,11 @@ class UpdateIssuesViewModel @Inject constructor(
     authManager: HiddenCategoriesAuthManager,
 ) : ViewModel() {
 
-    val issues: StateFlow<List<UpdateIssueEntity>> = authManager.isUnlocked
+    /** Null until loaded, so the screen doesn't call the list empty too early. */
+    val issues: StateFlow<List<UpdateIssueEntity>?> = authManager.isUnlocked
         .map { !it }.distinctUntilChanged()
         .flatMapLatest { updateIssueDao.getAll(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn<List<UpdateIssueEntity>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Novel ids with a single-novel refresh in flight — rows show a spinner. */
     private val _retrying = MutableStateFlow<Set<Long>>(emptySet())
@@ -46,7 +47,7 @@ class UpdateIssuesViewModel @Inject constructor(
 
     /** Sequential sweep over everything listed, so one bad source can't starve the rest. */
     fun retryAll() {
-        val targets = issues.value.map { it.novelId } - _retrying.value
+        val targets = issues.value.orEmpty().map { it.novelId } - _retrying.value
         if (targets.isEmpty()) return
         viewModelScope.launch { targets.forEach { retryOne(it) } }
     }
@@ -56,7 +57,7 @@ class UpdateIssuesViewModel @Inject constructor(
      * back from the WebView, where they presumably solved the challenge.
      */
     fun retryCloudflareIssues() {
-        val targets = issues.value
+        val targets = issues.value.orEmpty()
             .filter { issueKindFor(it.message) == UpdateIssueKind.CLOUDFLARE }
             .map { it.novelId } - _retrying.value
         if (targets.isEmpty()) return
@@ -78,25 +79,27 @@ class UpdateIssuesViewModel @Inject constructor(
     }
 
     fun dismissAll() {
-        val all = issues.value
+        val all = issues.value.orEmpty()
         viewModelScope.launch { all.forEach { updateIssueDao.clearForNovel(it.novelId) } }
     }
 
     /** True while any listed issue is a Cloudflare block — arms the WebView-return auto-retry. */
     fun hasCloudflareIssues(): Boolean =
-        issues.value.any { issueKindFor(it.message) == UpdateIssueKind.CLOUDFLARE }
+        issues.value.orEmpty().any { issueKindFor(it.message) == UpdateIssueKind.CLOUDFLARE }
 
     /**
-     * Absolute web URL for the issue's novel, for the open-in-WebView action.
-     * The stored URL is source-relative for most extensions; prefix the
-     * source's declared baseUrl (same resolution the novel detail screen uses).
+     * Web address of the issue's novel, or null when there is none to open: the stored URL is
+     * relative for most extensions, so without the installed source there is no site to add.
      */
-    fun webUrlFor(issue: UpdateIssueEntity): String {
-        if (issue.novelUrl.startsWith("http")) return issue.novelUrl
+    fun webUrlFor(issue: UpdateIssueEntity): String? {
         val baseUrl = extensionManager.extensions.value
             .firstOrNull { it.info.packageName == issue.sourcePackage }
             ?.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl
-            ?: return issue.novelUrl
-        return "$baseUrl${issue.novelUrl}"
+        return issueWebUrl(issue.novelUrl, baseUrl)
     }
+}
+
+internal fun issueWebUrl(novelUrl: String, sourceBaseUrl: String?): String? {
+    fun String.isWeb() = startsWith("http://") || startsWith("https://")
+    return if (novelUrl.isWeb()) novelUrl else sourceBaseUrl?.plus(novelUrl)?.takeIf { it.isWeb() }
 }

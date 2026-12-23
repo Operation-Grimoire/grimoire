@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.settings.languages
 
+import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
 import io.grimoire.ui.icon.*
 import android.app.Activity
 import android.content.Context
@@ -69,26 +70,14 @@ fun LanguagesSettingsScreen(
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.languages_app_language_title)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.languages_app_language_subtitle))
-                    },
-                    trailingContent = { Text(languageLabel(currentTag)) },
+                    supportingContent = { Text(languageLabel(currentTag)) },
                     modifier = Modifier.clickable { pickerOpen = true },
                 )
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.languages_source_language_title)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.languages_source_language_subtitle))
-                    },
-                    trailingContent = {
-                        Icon(
-                            AppIcons.ArrowForwardIos,
-                            contentDescription = null,
-                        )
-                    },
-                    modifier = Modifier.clickable(onClick = onNavigateToSourceLanguages),
+                SettingsNavRow(
+                    title = stringResource(R.string.content_languages_title),
+                    onClick = onNavigateToSourceLanguages,
                 )
             }
         }

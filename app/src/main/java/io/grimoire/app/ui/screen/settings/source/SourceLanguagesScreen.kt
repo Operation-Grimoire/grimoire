@@ -20,25 +20,22 @@ fun SourceLanguagesScreen(
     val override by viewModel.override.collectAsState()
     val enabled by viewModel.enabled.collectAsState()
     val globalSet by viewModel.globalSet.collectAsState()
-    val saved by viewModel.saved.collectAsState()
     val available by viewModel.available.collectAsState()
 
     // When override is off, render the global selection on the rows so the
     // user sees exactly which languages are currently active for this source.
-    val rowSelection = if (override) enabled else globalSet
+    val rowSelection = if (override == true) enabled else globalSet
 
     val toggle = remember(viewModel) { { v: Boolean -> viewModel.setOverride(v) } }
 
     LanguagePickerScreen(
         title = stringResource(R.string.source_settings_languages_title, viewModel.sourceName),
         available = available,
-        enabled = rowSelection,
+        enabled = rowSelection.takeIf { override != null },
         onToggle = viewModel::toggle,
-        onSave = viewModel::save,
-        saved = saved,
         onNavigateBack = onNavigateBack,
         overrideToggle = OverrideToggle(
-            enabled = override,
+            enabled = override == true,
             onToggle = toggle,
         ),
         globalSet = globalSet,

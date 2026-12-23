@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">加入</string>
+    <string name="book_import_add_failed">無法加入這本書</string>
+    <string name="book_import_cant_open">無法開啟此檔案</string>
+    <string name="book_import_invalid_epub">這不是有效的 EPUB 檔案，或檔案已損毀</string>
+    <string name="book_import_no_text">這本書沒有可閱讀的文字</string>
+    <string name="book_import_reading">正在讀取檔案…</string>
+    <string name="book_import_title">加入書櫃？</string>
+    <string name="book_import_unsupported">請選擇 EPUB 或 TXT 檔案</string>
+    <string name="image_load_failed">無法載入圖片</string>
+    <string name="privacy_image_hide">隱藏圖片</string>
+    <string name="privacy_image_reveal">顯示圖片</string>
+    <string name="reader_error_load">無法載入本章</string>
+    <string name="reader_error_offline">沒有網路連線</string>
+    <string name="reader_error_timeout">網站沒有回應</string>
+    <string name="reader_exit_unsaved">最新的閱讀進度尚未儲存</string>
+    <string name="reader_leave_without_saving">不儲存並離開</string>
+    <string name="reader_orientation_auto">自動</string>
+    <string name="reader_orientation_landscape">橫向</string>
+    <string name="reader_orientation_portrait">直向</string>
+    <string name="reader_position_lost">找不到你在本章的閱讀位置</string>
+    <string name="reader_reload_chapter">重新載入本章</string>
+    <string name="reader_settings_animate_grimoire">為「grimoire」一詞加上動畫</string>
+    <string name="reader_settings_chapter_progress">顯示本章進度</string>
+    <string name="reader_settings_novel_progress">顯示小說進度</string>
+    <string name="reader_starting">正在開始</string>
+    <string name="tts_add_api_key">新增 API 金鑰</string>
+    <string name="tts_default_voice">預設語音</string>
+    <string name="tts_error_audio_busy">其他應用程式正在使用聲音</string>
+    <string name="tts_error_failed">無法朗讀本章</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs 不接受此 API 金鑰</string>
+    <string name="tts_error_plan">你的 ElevenLabs 方案不包含此語音</string>
+    <string name="tts_error_quota">你的 ElevenLabs 字元數已用完</string>
+    <string name="tts_error_voice_unavailable">此語音已無法使用</string>
+    <string name="tts_install_voices_failed">無法開啟語音安裝畫面</string>
+    <string name="tts_open_settings">開啟設定</string>
+    <string name="tts_preview_failed">無法播放此語音</string>
+    <string name="tts_show_all_languages">顯示所有語言</string>
+    <string name="tts_usage_summary_reset">已使用 %1$,d 個字元（共 %2$,d 個），%3$s 重設</string>
+    <string name="tts_voice_paid">僅限付費方案</string>
+</resources>

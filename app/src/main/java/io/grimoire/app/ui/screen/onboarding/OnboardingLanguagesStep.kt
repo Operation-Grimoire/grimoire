@@ -131,10 +131,7 @@ private fun LanguageRow(
     ListItem(
         colors = ListItemDefaults.colors(containerColor = containerColor),
         headlineContent = {
-            Text(
-                text = language.displayName,
-                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
-            )
+            Text(language.displayName)
         },
         supportingContent = language.nativeName
             .takeIf { it != language.displayName }

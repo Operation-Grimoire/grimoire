@@ -1,0 +1,45 @@
+package io.grimoire.app.data.preferences
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LibraryBadgeDefaultsTest {
+    private fun preferences(stored: Preferences) = LibraryPreferences(DataStorePreferenceStore(
+        object : DataStore<Preferences> {
+            override val data = flowOf(stored)
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                error("No writes expected")
+        },
+    ))
+
+    @Test
+    fun `a cover shows only its unread count until more is asked for`() = runBlocking {
+        val prefs = preferences(emptyPreferences())
+        assertTrue(prefs.showUnreadBadge.changes().first())
+        val others = listOf(
+            prefs.showReadBadge, prefs.showDownloadedBadge, prefs.showLockedBadge,
+            prefs.showRatingBadge, prefs.showEpubBadge,
+        )
+        assertEquals(List(5) { false }, others.map { it.changes().first() })
+    }
+
+    @Test
+    fun `badges the user chose stay`() = runBlocking {
+        val prefs = preferences(mutablePreferencesOf(
+            booleanPreferencesKey("library_show_unread_badge") to false,
+            booleanPreferencesKey("library_show_read_badge") to true,
+        ))
+        assertFalse(prefs.showUnreadBadge.changes().first())
+        assertTrue(prefs.showReadBadge.changes().first())
+    }
+}

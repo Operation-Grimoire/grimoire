@@ -14,7 +14,8 @@ import io.grimoire.app.data.preferences.SortField
 internal data class LibraryFilterInputs(
     val novels: List<NovelEntity>?,
     val categories: List<CategoryEntity>,
-    val chapterStats: Map<Long, NovelChapterStats>,
+    /** Null until the counts have loaded. */
+    val chapterStats: Map<Long, NovelChapterStats>?,
     val showAllTab: Boolean,
     val sortField: SortField,
     val sortDirection: SortDirection,
@@ -43,7 +44,20 @@ internal data class LibraryTab(
     val categoryId: Long,
     val label: String?,
     val novels: List<NovelEntity>?,
+    /** False when the tab holds nothing even without a search or filter. */
+    val hasNovels: Boolean = true,
 )
+
+/** Why a loaded tab shows no novels, which decides what its empty page says and offers. */
+internal enum class LibraryEmptyKind { EMPTY_LIBRARY, EMPTY_CATEGORY, NOTHING_TO_SHOW, NO_MATCHES }
+
+internal fun libraryEmptyKind(tab: LibraryTab, libraryHasNovels: Boolean): LibraryEmptyKind = when {
+    !libraryHasNovels -> LibraryEmptyKind.EMPTY_LIBRARY
+    tab.hasNovels -> LibraryEmptyKind.NO_MATCHES
+    // Every novel is in a hidden category.
+    tab.categoryId == ALL_TAB_CATEGORY_ID -> LibraryEmptyKind.NOTHING_TO_SHOW
+    else -> LibraryEmptyKind.EMPTY_CATEGORY
+}
 
 /**
  * Resolves which pager page the last-viewed category should be restored to, or
@@ -78,7 +92,8 @@ internal fun resolveRestoreTargetPage(
  * with novels already filtered, sorted, and search-matched.
  *
  * Returns `null` for tab.novels until the underlying novels list has emitted at least
- * once, so callers can distinguish "still loading" from "no matches".
+ * once, and until the chapter counts have when a filter or the sort needs them, so callers
+ * can distinguish "still loading" from "no matches".
  */
 internal fun buildLibraryTabs(inputs: LibraryFilterInputs): List<LibraryTab> {
     val tabSpecs = buildList {
@@ -97,14 +112,16 @@ internal fun buildLibraryTabs(inputs: LibraryFilterInputs): List<LibraryTab> {
                 tabIndex = index,
                 inputs = inputs,
             ),
+            hasNovels = novelsInTab(index, inputs)?.isNotEmpty() ?: true,
         )
     }
 }
 
-internal fun computeTabNovels(
-    tabIndex: Int,
-    inputs: LibraryFilterInputs,
-): List<NovelEntity>? = with(inputs) {
+private fun LibraryFilterInputs.needsChapterStats(): Boolean =
+    filterUnreadOnly || filterDownloadedOnly || sortField == SortField.UNREAD || sortField == SortField.TOTAL
+
+/** What the tab holds before the search and filters apply. */
+private fun novelsInTab(tabIndex: Int, inputs: LibraryFilterInputs): List<NovelEntity>? = with(inputs) {
     val loaded = novels ?: return null
     val allTabOffset = if (showAllTab) 1 else 0
     val isAllTab = showAllTab && tabIndex == 0
@@ -112,7 +129,7 @@ internal fun computeTabNovels(
     val baseFiltered = if (excludeHidden) {
         loaded.filter { it.categoryId !in hiddenCategoryIds }
     } else loaded
-    val tabFiltered = when {
+    when {
         isAllTab -> baseFiltered
         else -> {
             val catIndex = tabIndex - allTabOffset
@@ -124,6 +141,15 @@ internal fun computeTabNovels(
             }
         }
     }
+}
+
+internal fun computeTabNovels(
+    tabIndex: Int,
+    inputs: LibraryFilterInputs,
+): List<NovelEntity>? = with(inputs) {
+    val tabNovels = novelsInTab(tabIndex, inputs) ?: return null
+    if (chapterStats == null && needsChapterStats()) return null
+    val stats = chapterStats.orEmpty()
     // Build an ASC comparator for the field, then flip when the user wants DESC.
     // Centralizing the flip keeps the per-field branch from having to spell out
     // both directions and guarantees every field supports both ASC and DESC.
@@ -133,10 +159,10 @@ internal fun computeTabNovels(
         }
         SortField.LAST_UPDATED -> compareBy { it.lastUpdated }
         SortField.UNREAD -> compareBy {
-            chapterStats[it.id]?.let { s -> s.effectiveTotal(includeLockedInTotals) - s.readCount } ?: 0
+            stats[it.id]?.let { s -> s.effectiveTotal(includeLockedInTotals) - s.readCount } ?: 0
         }
         SortField.TOTAL -> compareBy {
-            chapterStats[it.id]?.effectiveTotal(includeLockedInTotals) ?: 0
+            stats[it.id]?.effectiveTotal(includeLockedInTotals) ?: 0
         }
         SortField.LAST_READ -> compareBy { it.lastReadAt }
         // Unrated (null) counts as 0, so it lands with the lowest scores — bottom of a
@@ -145,12 +171,12 @@ internal fun computeTabNovels(
     }
     val comparator = if (sortDirection == SortDirection.DESC) ascComparator.reversed() else ascComparator
     val trimmedQuery = searchQuery.trim()
-    return tabFiltered
+    return tabNovels
         .filter { novel ->
             (filterStatuses.isEmpty() || novel.effectiveStatus in filterStatuses) &&
             novel.effectiveStatus !in filterStatusesExclude &&
-            (!filterUnreadOnly || (chapterStats[novel.id]?.let { it.effectiveTotal(includeLockedInTotals) - it.readCount > 0 } == true)) &&
-            (!filterDownloadedOnly || (chapterStats[novel.id]?.downloadedCount ?: 0) > 0) &&
+            (!filterUnreadOnly || (stats[novel.id]?.let { it.effectiveTotal(includeLockedInTotals) - it.readCount > 0 } == true)) &&
+            (!filterDownloadedOnly || (stats[novel.id]?.downloadedCount ?: 0) > 0) &&
             (!filterNotifyEnabled || novel.notifyOnNewChapters || novel.notifyOnNewLockedChapters) &&
             (!filterAutoDownloadEnabled || novel.autoDownloadNewChapters) &&
             // Full 1..10 range = off; once narrowed, keep only rated novels inside it.

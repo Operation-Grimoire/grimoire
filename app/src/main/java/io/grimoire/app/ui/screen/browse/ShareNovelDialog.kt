@@ -16,15 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,16 +37,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.grimoire.app.R
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import io.grimoire.app.ui.component.dialog.FullScreenDialog
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.ContentCopy
 import io.grimoire.ui.icon.Share
 
 /**
  * Full-screen share surface: the rendered card takes the page, with the share
- * and copy-link actions as a fixed row at the bottom. Replaces the old popup
- * dialog whose side-by-side buttons clipped on narrow screens. The card is
+ * and copy-link actions as a fixed row at the bottom. The card is
  * rendered off the UI thread once when the dialog opens; [data] is a stable
  * snapshot so the render fires only once.
  */
@@ -70,18 +65,13 @@ internal fun ShareNovelDialog(
         rendering = false
     }
 
-    // Chromeless full-screen page: no top bar — the close action lives with
-    // the other buttons at the bottom, inside thumb reach.
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(modifier = Modifier.fillMaxSize()) {
+    FullScreenDialog(title = stringResource(R.string.action_share), onDismiss = onDismiss) { padding ->
         Column(
             modifier = Modifier
+                .padding(padding)
                 .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
         ) {
             // The preview owns all the space above the action row.
             Box(
@@ -151,15 +141,6 @@ internal fun ShareNovelDialog(
                     )
                 }
             }
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 4.dp, bottom = 12.dp),
-            ) {
-                Text(stringResource(R.string.action_close))
-            }
-        }
         }
     }
 }

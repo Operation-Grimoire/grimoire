@@ -22,7 +22,7 @@ class TtsController @Inject constructor(
     val nowPlaying: StateFlow<TtsNowPlaying?> = manager.nowPlaying
     val chapterContent: StateFlow<TtsChapterContent?> = manager.chapterContent
     val progress: StateFlow<TtsProgress> = manager.progress
-    val errorMessage: StateFlow<String?> = manager.errorMessage
+    val failure: StateFlow<TtsFailure?> = manager.failure
     internal val completionNotice = manager.completionNotice
 
     /** Starts reading a chapter aloud, reusing already-loaded chapter data. */
@@ -44,7 +44,7 @@ class TtsController @Inject constructor(
     fun stop() = manager.stop()
     fun next() = manager.skipNext()
     fun previous() = manager.skipPrevious()
-    fun consumeError(): String? = manager.consumeError()
+    fun clearFailure() = manager.clearFailure()
     internal fun dismissCompletionError() = manager.dismissCompletionError()
     internal fun retryCompletionSave() = manager.retryCompletionSave()
 }

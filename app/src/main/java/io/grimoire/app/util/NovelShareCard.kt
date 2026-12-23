@@ -145,7 +145,7 @@ object NovelShareCardRenderer {
                 color = onMuted
                 textSize = 38f
             }
-            val authorLayout = ellipsizedLayout("by ${data.author}", authorPaint, (W - margin * 2).toInt(), maxLines = 1)
+            val authorLayout = ellipsizedLayout(data.author, authorPaint, (W - margin * 2).toInt(), maxLines = 1)
             canvas.withTranslation(margin, y) { authorLayout.draw(this) }
         }
 
@@ -160,16 +160,14 @@ object NovelShareCardRenderer {
             data.readChapters,
             data.totalChapters,
         )
-        val stat = if (data.totalWords > 0) {
-            context.getString(
-                R.string.share_card_stats,
-                chapterStat,
-                context.getString(R.string.share_card_words_read, formatCount(data.wordsRead)),
-            )
+        val wordStat = if (data.totalWords > 0) {
+            context.getString(R.string.share_card_words_read, formatCount(data.wordsRead))
         } else {
-            chapterStat
+            ""
         }
-        val statLayout = ellipsizedLayout(stat, statPaint, (W - margin * 2).toInt(), maxLines = 1)
+        // The two stats stand at either end of the bar they belong to.
+        val wordWidth = if (wordStat.isEmpty()) 0f else statPaint.measureText(wordStat) + 32f
+        val statLayout = ellipsizedLayout(chapterStat, statPaint, (W - margin * 2 - wordWidth).toInt(), maxLines = 1)
         val statTop = H - 132f - statLayout.height
 
         // Progress bar above the stat line.
@@ -223,6 +221,9 @@ object NovelShareCardRenderer {
         }
 
         canvas.withTranslation(margin, statTop) { statLayout.draw(this) }
+        if (wordStat.isNotEmpty()) {
+            canvas.drawText(wordStat, W - margin - statPaint.measureText(wordStat), statTop + statLayout.getLineBaseline(0), statPaint)
+        }
 
         // Footer: app wordmark.
         val footPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {

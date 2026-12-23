@@ -6,16 +6,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.api.source.feature.SearchSource
-import io.grimoire.api.source.sourceIdFor
-import io.grimoire.app.R
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.ui.screen.browse.GlobalSearchResult
+import io.grimoire.app.ui.screen.browse.loadErrorMessage
+import io.grimoire.app.ui.screen.browse.searchSources
+import io.grimoire.app.ui.screen.browse.searchTargets
+import io.grimoire.app.ui.screen.browse.sortGlobalSearchResults
+import io.grimoire.app.ui.screen.browse.withFinishedSource
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +50,10 @@ class MigrateViewModel @Inject constructor(
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
 
+    /** The query behind [searchResults]; null before the first search. */
+    private val _submittedQuery = MutableStateFlow<String?>(null)
+    val submittedQuery: StateFlow<String?> = _submittedQuery.asStateFlow()
+
     private var searchJob: Job? = null
 
     init {
@@ -70,48 +74,15 @@ class MigrateViewModel @Inject constructor(
         val q = _searchQuery.value.trim()
         if (q.isBlank()) return
         searchJob?.cancel()
+        val targets = searchTargets(extensionManager.extensions.value)
+        _submittedQuery.value = q
+        _searchResults.value = targets.map { it.pending() }
+        _isSearching.value = true
         searchJob = viewModelScope.launch {
-            val sources = extensionManager.extensions.value.mapNotNull { loaded ->
-                val src = loaded.source as? SearchSource ?: return@mapNotNull null
-                val name = loaded.info.label.substringAfter(": ", loaded.info.label)
-                Triple(name, loaded.info.packageName, src)
+            searchSources(q, targets, localizedContext::loadErrorMessage) { finished ->
+                _searchResults.update { withFinishedSource(it, finished) }
             }
-
-            if (sources.isEmpty()) {
-                _searchResults.value = emptyList()
-                _isSearching.value = false
-                return@launch
-            }
-
-            _isSearching.value = true
-            _searchResults.value = sources.map { (name, pkg, src) ->
-                GlobalSearchResult(
-                    sourceName = name,
-                    packageName = pkg,
-                    sourceId = sourceIdFor(pkg),
-                    isLoading = true,
-                )
-            }
-
-            sources.map { (_, pkg, src) ->
-                async {
-                    val result = runCatching { src.searchNovels(q, 1, emptyList()) }
-                    _searchResults.update { current ->
-                        current.map { entry ->
-                            if (entry.packageName != pkg) return@map entry
-                            result.fold(
-                                onSuccess = { novels -> entry.copy(novels = novels, isLoading = false) },
-                                onFailure = { e -> entry.copy(
-                                    isLoading = false,
-                                    error = e.message
-                                        ?: localizedContext.getString(R.string.error_failed),
-                                ) },
-                            )
-                        }
-                    }
-                }
-            }.awaitAll()
-
+            _searchResults.update { sortGlobalSearchResults(it, q) }
             _isSearching.value = false
         }
     }

@@ -34,9 +34,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -57,6 +57,7 @@ import io.grimoire.app.ui.screen.more.MoreViewModel
 import io.grimoire.app.ui.tour.LocalTourRegistry
 import io.grimoire.app.ui.tour.TourActionId
 import io.grimoire.app.ui.tour.TourKey
+import io.grimoire.app.ui.screen.updates.UnseenUpdatesViewModel
 import io.grimoire.app.ui.tour.TourOverlay
 import io.grimoire.app.ui.tour.TourRegistry
 import io.grimoire.app.ui.tour.TourViewModel
@@ -65,7 +66,6 @@ import io.grimoire.app.ui.tour.tourTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 private val EmptyNavTarget: StateFlow<String?> = MutableStateFlow(null)
 private val EmptyBookUri: StateFlow<Uri?> = MutableStateFlow(null)
@@ -157,10 +157,11 @@ fun AppNavigation(
         (libraryInSelection && currentRoute == TopLevelDestination.Library.route) ||
             (browseInSelection && currentRoute == ROUTE_BROWSE_HOME)
 
-    val scope = rememberCoroutineScope()
+    // Counts taps on a tab that is already open; each one scrolls that tab to the top.
+    val reselects = remember { mutableStateMapOf<TopLevelDestination, Int>() }
     val moreVm: MoreViewModel = hiltViewModel()
     val activeDownloadCount by moreVm.activeDownloadCount.collectAsStateWithLifecycle()
-    val subscribedUpdateCount by moreVm.subscribedUpdateCount.collectAsStateWithLifecycle()
+    val hasUnseenUpdates by hiltViewModel<UnseenUpdatesViewModel>().hasUnseen.collectAsStateWithLifecycle()
     val extensionUpdateCount by moreVm.extensionUpdateCount.collectAsStateWithLifecycle()
     val incognito by moreVm.incognito.collectAsStateWithLifecycle()
 
@@ -244,65 +245,35 @@ fun AppNavigation(
                             modifier = Modifier.tourTarget(tourKey),
                             selected = isSelected,
                             onClick = {
-                                val alreadyOnTab = isSelected
-                                if (!alreadyOnTab) {
+                                if (isSelected) {
+                                    reselects[dest] = (reselects[dest] ?: 0) + 1
+                                } else {
                                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                }
-                                when {
-                                    // Re-tapping the active tab is a shortcut, not a no-op:
-                                    // Browse jumps to global search, More into settings, and
-                                    // Library resumes the most-recently-read novel's reader
-                                    // (stacked over its detail page so back lands there).
-                                    alreadyOnTab && dest == TopLevelDestination.Browse ->
-                                        navController.navigate(ROUTE_GLOBAL_SEARCH) {
-                                            launchSingleTop = true
+                                    navController.navigate(dest.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
                                         }
-                                    alreadyOnTab && dest == TopLevelDestination.More ->
-                                        navController.navigate(ROUTE_SETTINGS_ROOT) {
-                                            launchSingleTop = true
-                                        }
-                                    alreadyOnTab && dest == TopLevelDestination.Library ->
-                                        scope.launch {
-                                            moreVm.resolveResumeReadingRoutes()?.forEach { route ->
-                                                navController.navigate(route) {
-                                                    launchSingleTop = true
-                                                }
-                                            }
-                                        }
-                                    else ->
-                                        navController.navigate(dest.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
                             },
                             icon = {
-                                val updateBadge = dest == TopLevelDestination.Browse &&
+                                val extensionUpdates = dest == TopLevelDestination.Browse &&
                                     extensionUpdateCount > 0
-                                val downloadBadge = dest == TopLevelDestination.More &&
-                                    activeDownloadCount > 0
-                                // The More tab swaps to the Updates icon while the
-                                // updates log has entries to surface.
-                                val hasUpdates = dest == TopLevelDestination.More &&
-                                    subscribedUpdateCount > 0
-                                val tabIcon = when {
-                                    hasUpdates -> if (isSelected) dest.activeSelectedIcon else dest.activeIcon
-                                    isSelected -> dest.selectedIcon
-                                    else -> dest.icon
-                                }
-                                when {
-                                    updateBadge -> BadgedBox(
-                                        badge = { Badge { Text("$extensionUpdateCount") } },
-                                    ) {
-                                        Icon(tabIcon, contentDescription = label)
-                                    }
-                                    downloadBadge -> BadgedBox(badge = { Badge() }) {
-                                        Icon(tabIcon, contentDescription = label)
-                                    }
-                                    else -> Icon(tabIcon, contentDescription = label)
+                                // The dot stands for something waiting inside More.
+                                val dot = dest == TopLevelDestination.More &&
+                                    (hasUnseenUpdates || activeDownloadCount > 0)
+                                BadgedBox(
+                                    badge = {
+                                        if (extensionUpdates) Badge { Text("$extensionUpdateCount") }
+                                        else if (dot) Badge()
+                                    },
+                                ) {
+                                    Icon(
+                                        if (isSelected) dest.selectedIcon else dest.icon,
+                                        contentDescription = null,
+                                    )
                                 }
                             },
                             label = { Text(label) },
@@ -320,8 +291,7 @@ fun AppNavigation(
         // exactly that much status-bar inset (`consumeWindowInsets`), and the colored strip
         // expands its own height in sync. Net effect: the whole app pushes down by the strip
         // height with no jump.
-        // Only the discovery surfaces (Library / Browse / Novel detail) carry the banner;
-        // deep pages like the reader keep their full height.
+        // [routesWithIncognitoBanner] says where; the reader keeps its full height.
         val bannerVisible = incognito && currentRoute in routesWithIncognitoBanner
         val bannerP by animateFloatAsState(
             targetValue = if (bannerVisible) 1f else 0f,
@@ -342,7 +312,17 @@ fun AppNavigation(
             enter = expandVertically(tween(BANNER_MS)) + fadeIn(tween(BANNER_MS)),
             exit = shrinkVertically(tween(BANNER_MS)) + fadeOut(tween(BANNER_MS)),
         ) {
-            IncognitoBanner()
+            // More has the switch that turns incognito off.
+            IncognitoBanner(
+                onClick = {
+                    // Same options as a tab tap; otherwise More is saved as part of the tab being left.
+                    navController.navigate(TopLevelDestination.More.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+            )
         }
         Box(
             modifier = Modifier
@@ -375,12 +355,17 @@ fun AppNavigation(
                 onSelectionActiveChange = { libraryInSelection = it },
                 pendingBookUri = pendingBookUri,
                 onBookUriHandled = onBookUriHandled,
+                scrollToTopSignal = { reselects[TopLevelDestination.Library] ?: 0 },
             )
             browseGraph(
                 navController = navController,
                 onSelectionActiveChange = { browseInSelection = it },
+                scrollToTopSignal = { reselects[TopLevelDestination.Browse] ?: 0 },
             )
-            moreDestinations(navController)
+            moreDestinations(
+                navController = navController,
+                scrollToTopSignal = { reselects[TopLevelDestination.More] ?: 0 },
+            )
             settingsGraph(navController)
             sourceDestinations(
                 navController = navController,

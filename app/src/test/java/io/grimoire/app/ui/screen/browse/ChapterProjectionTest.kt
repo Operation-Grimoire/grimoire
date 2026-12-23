@@ -107,4 +107,67 @@ class ChapterProjectionTest {
         val out = projectChapters(emptyList(), ChapterSort.NUMBER_ASC, "anything")
         assertTrue(out.isEmpty())
     }
+
+    @Test
+    fun `jump matches the chapter number before any name`() {
+        // Newest first: "Chapter 195" comes before chapter 5.
+        val chapters = listOf(chapter(195), chapter(15), chapter(5), chapter(1))
+        assertEquals(2, findJumpIndex(chapters, 5))
+    }
+
+    @Test
+    fun `jump falls back to a name that mentions the whole number`() {
+        val unnumbered = listOf(
+            chapter(1, name = "Chapter 195", number = -1f),
+            chapter(2, name = "Volume 2 Chapter 5: Storm", number = -1f),
+        )
+        assertEquals(1, findJumpIndex(unnumbered, 5))
+        assertEquals(-1, findJumpIndex(unnumbered, 19))
+    }
+
+    @Test
+    fun `jump accepts a part of the chapter when the whole one is missing`() {
+        assertEquals(1, findJumpIndex(listOf(chapter(1), chapter(2, number = 5.5f)), 5))
+        assertEquals(-1, findJumpIndex(emptyList(), 5))
+    }
+
+    @Test
+    fun `read progress leaves out locked chapters unless asked`() {
+        val chapters = listOf(
+            chapter(1).copy(read = true),
+            chapter(2),
+            chapter(3).copy(locked = true),
+            chapter(4).copy(locked = true, read = true),
+        )
+        assertEquals(2 to 3, readProgress(chapters, includeLocked = false))
+        assertEquals(2 to 4, readProgress(chapters, includeLocked = true))
+    }
+
+    private fun items(
+        hasNovel: Boolean = true,
+        hasError: Boolean = false,
+        extras: Boolean = false,
+    ) = detailItems(
+        hasNovel = hasNovel,
+        hasError = hasError,
+        hasGenres = extras,
+        hasDescription = extras,
+        showBookLocker = extras,
+        showEpubDownload = extras,
+        showNovelUpdates = extras,
+        hasChaptersError = extras,
+        showLockedBanner = extras,
+    )
+
+    @Test
+    fun `detail rows always include the action row and every optional row shown`() {
+        assertEquals(listOf(DetailItem.HEADER, DetailItem.ACTIONS, DetailItem.CHAPTER_CONTROLS), items())
+        assertEquals(DetailItem.entries.toList(), items(hasError = true, extras = true))
+    }
+
+    @Test
+    fun `without a novel only its error is shown`() {
+        assertEquals(emptyList<DetailItem>(), items(hasNovel = false, extras = true))
+        assertEquals(listOf(DetailItem.ERROR), items(hasNovel = false, hasError = true, extras = true))
+    }
 }

@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.onboarding
 
+import android.widget.Toast
+import io.grimoire.app.ui.component.launchPicker
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -185,9 +187,11 @@ internal fun OnboardingWelcomeStep(
         RestoreBackupCard(
             restoreState = restoreState,
             onPickBackup = {
-                backupPicker.launch(
+                backupPicker.launchPicker(
                     arrayOf("application/gzip", "application/json", "application/octet-stream", "*/*"),
-                )
+                ) {
+                    Toast.makeText(context, R.string.file_picker_missing, Toast.LENGTH_SHORT).show()
+                }
             },
             onEnterLibrary = viewModel::enterAfterRestore,
             onDismissError = viewModel::dismissRestoreMessage,
@@ -370,7 +374,7 @@ private fun RestoreBackupCard(
                                 color = MaterialTheme.colorScheme.error,
                             )
                             Text(
-                                text = restoreState.message,
+                                text = stringResource(restoreState.error.messageRes),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -435,7 +439,6 @@ private fun AppLanguageBottomSheet(
                         Text(
                             text = appLanguageLabel(tag),
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) {
                                 MaterialTheme.colorScheme.primary
                             } else {

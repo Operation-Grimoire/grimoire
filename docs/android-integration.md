@@ -15,19 +15,23 @@ The maintained reader UI suite covers these behaviors.
   Committed read proposals fill a null `firstReadAt` and preserve an existing time.
   Explicit MarkRead can fill it on an already-read row; Next is unchanged when
   already read, so that case does not create a timestamp.
-- A real SQLite checkpoint-write fault reaches the reader's error dialog. Dismiss
-  retains pending input; removing the fault and navigating Back retries the save.
-- A real completion-write fault leaves the read flag unchanged. Retry commits one
+- A real SQLite checkpoint-write fault reaches the reader as a notice over the page.
+  Dismiss retains pending input; removing the fault and navigating Back retries the save.
+- A real completion-write fault leaves the read flag unchanged. "Retry" commits one
   intent/receipt; explicit unread preserves first-read time across Activity reopen.
-- A global downloaded-word-count backfill fault reports a committed read as partial.
-  A later explicit unread persists, and retrying the old read receipt fills the word
-  count without changing that unread or adding another completion intent/receipt.
+  Back with the fault still there asks once whether to leave without saving, and
+  retrying from there saves and closes the reader.
+- A global downloaded-word-count backfill fault leaves a committed read as it is and
+  shows nothing in the reader. A later explicit unread persists, and the quiet retry of
+  the old read receipt fills the word count without changing that unread or adding
+  another completion intent/receipt.
 - Scrolling to the end through layout alone leaves the chapter unread even after
   earlier user input. Consumed user scroll completes it. Explicit unread replaces
   visual authority, and fresh scroll can complete it again while preserving the
   original first-read time. Back retires the exact writer.
 - Novel Detail mark-all and selected-chapter actions, Library selection and
-  Updates selection go through the guarded completion commands.
+  Updates selection go through the guarded completion commands. Word counts that fall
+  behind after a bulk action are caught up quietly, as in the reader.
 - Private and failed chapter opens respect the shared history queue and clear ordering.
 
 Fixture setup uses a debug-only Hilt entry point to existing bindings. It does not

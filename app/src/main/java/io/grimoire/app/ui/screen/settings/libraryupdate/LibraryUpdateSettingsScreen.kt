@@ -1,22 +1,23 @@
 package io.grimoire.app.ui.screen.settings.libraryupdate
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedButton
+import io.grimoire.ui.component.sheet.StepperRow
+import io.grimoire.app.ui.screen.settings.TimeOfDayRow
+import io.grimoire.app.ui.screen.settings.LastRunRow
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.ui.icon.*
-import androidx.compose.foundation.clickable
 import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -32,11 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.screen.settings.IntervalSelector
 import io.grimoire.app.ui.screen.settings.TimeOfDayPickerDialog
-import io.grimoire.app.ui.screen.settings.formatTimeOfDay
 import io.grimoire.app.ui.screen.settings.intervalSummary
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 import io.grimoire.app.R
 import io.grimoire.app.ui.screen.tasks.localizedTaskSummary
 
@@ -79,32 +77,16 @@ fun LibraryUpdateSettingsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
-            item { SectionHeader(stringResource(R.string.library_update_scheduled)) }
-
             item {
-                Text(
-                    text = stringResource(R.string.library_update_scheduled_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_update_automatic)) },
-                    supportingContent = {
-                        Text(
-                            if (enabled) stringResource(
-                                R.string.schedule_runs_every,
-                                intervalSummary(intervalCount, intervalUnit),
-                            ) else stringResource(R.string.schedule_off),
-                        )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_update_automatic),
+                    subtitle = if (enabled) {
+                        stringResource(R.string.schedule_runs_every, intervalSummary(intervalCount, intervalUnit))
+                    } else {
+                        null
                     },
-                    trailingContent = {
-                        Switch(checked = enabled, onCheckedChange = viewModel::setEnabled)
-                    },
-                    modifier = Modifier.clickable { viewModel.setEnabled(!enabled) },
+                    checked = enabled,
+                    onCheckedChange = { viewModel.setEnabled(it) },
                 )
             }
 
@@ -117,141 +99,68 @@ fun LibraryUpdateSettingsScreen(
                         onUnitChange = viewModel::setIntervalUnit,
                     )
                 }
+                item {
+                    TimeOfDayRow(minutes = preferredMinutes, onClick = { showTimePicker = true })
+                }
+                item {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.library_update_wifi_only),
+                        checked = onlyOnWifi,
+                        onCheckedChange = { viewModel.setOnlyOnWifi(it) },
+                    )
+                }
+                item {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.library_update_charging_only),
+                        checked = requiresCharging,
+                        onCheckedChange = { viewModel.setRequiresCharging(it) },
+                    )
+                }
             }
 
+            item { SettingsSectionHeader(stringResource(R.string.library_update_sync_scope)) }
+
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.schedule_time_of_day)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (enabled) R.string.schedule_run_around
-                                else R.string.schedule_runs_around_when_scheduled,
-                                formatTimeOfDay(preferredMinutes),
-                            ),
-                        )
-                    },
-                    trailingContent = {
-                        Text(
-                            formatTimeOfDay(preferredMinutes),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (enabled) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    },
-                    modifier = Modifier.clickable { showTimePicker = true },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_update_include_epubs),
+                    subtitle = stringResource(R.string.library_update_include_epubs_summary),
+                    checked = includeEpubsInSync,
+                    onCheckedChange = { viewModel.setIncludeEpubsInSync(it) },
                 )
             }
 
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_update_wifi_only)) },
-                    supportingContent = { Text(stringResource(R.string.library_update_wifi_only_summary)) },
-                    trailingContent = {
-                        Switch(checked = onlyOnWifi, onCheckedChange = viewModel::setOnlyOnWifi)
-                    },
-                    modifier = Modifier.clickable { viewModel.setOnlyOnWifi(!onlyOnWifi) },
+                StepperRow(
+                    label = stringResource(R.string.library_update_concurrency),
+                    value = concurrency.toString(),
+                    hint = stringResource(R.string.library_update_concurrency_summary),
+                    onDecrement = { viewModel.setConcurrency(concurrency - 1) },
+                    onIncrement = { viewModel.setConcurrency(concurrency + 1) },
+                    decrementEnabled = concurrency > 1,
+                    incrementEnabled = concurrency < 8,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
 
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_update_charging_only)) },
-                    trailingContent = {
-                        Switch(
-                            checked = requiresCharging,
-                            onCheckedChange = viewModel::setRequiresCharging,
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setRequiresCharging(!requiresCharging) },
-                )
-            }
-
-            item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
-            item { SectionHeader(stringResource(R.string.library_update_sync_scope)) }
-
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_update_include_epubs)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.library_update_include_epubs_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = includeEpubsInSync,
-                            onCheckedChange = viewModel::setIncludeEpubsInSync,
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setIncludeEpubsInSync(!includeEpubsInSync) },
-                )
-            }
-
-            item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
-            item { SectionHeader(stringResource(R.string.library_update_performance)) }
-
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_update_concurrency, concurrency)) },
-                    supportingContent = {
-                        Column {
-                            Slider(
-                                value = concurrency.toFloat(),
-                                onValueChange = { viewModel.setConcurrency(it.toInt()) },
-                                valueRange = 1f..8f,
-                                steps = 6,
-                            )
-                            Text(
-                                stringResource(R.string.library_update_concurrency_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                )
-            }
-
-            item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
-
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.library_update_now)) },
-                    supportingContent = { Text(stringResource(R.string.library_update_now_summary)) },
-                    modifier = Modifier.clickable {
+                OutlinedButton(
+                    onClick = {
                         viewModel.updateLibraryNow()
                         scope.launch { snackbarHostState.showSnackbar(updateMessage) }
                     },
-                )
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) { Text(stringResource(R.string.library_update_now)) }
             }
 
-            item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
-            item { SectionHeader(stringResource(R.string.library_update_last)) }
-
-            item {
-                val statusLine = if (lastRunAt == 0L) {
-                    stringResource(R.string.schedule_never)
-                } else {
-                    val date = DateFormat.getDateTimeInstance().format(Date(lastRunAt))
-                    stringResource(
-                        if (lastRunSuccess) R.string.schedule_completed_at else R.string.schedule_failed_at,
-                        date,
+            if (lastRunAt != 0L) {
+                item {
+                    LastRunRow(
+                        title = stringResource(R.string.library_update_last),
+                        at = lastRunAt,
+                        failure = if (lastRunSuccess) null else localizedTaskSummary(lastRunMessage, success = false),
                     )
-                }
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Text(statusLine, style = MaterialTheme.typography.bodyMedium)
-                    if (lastRunMessage.isNotBlank()) {
-                        Text(
-                            localizedTaskSummary(lastRunMessage),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (lastRunSuccess) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                        )
-                    }
                 }
             }
 
@@ -270,14 +179,4 @@ fun LibraryUpdateSettingsScreen(
             onDismiss = { showTimePicker = false },
         )
     }
-}
-
-@Composable
-private fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
 }

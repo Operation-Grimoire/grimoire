@@ -1,46 +1,41 @@
 package io.grimoire.app.ui.screen.novelupdates
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.novelupdates.NovelUpdatesEndpoints
 import io.grimoire.app.data.novelupdates.NuListingFilter
 import io.grimoire.app.data.novelupdates.NuRankingType
-import io.grimoire.app.data.novelupdates.NuSearchResult
 import io.grimoire.app.domain.novelupdates.NovelUpdatesInfoRepository
+import io.grimoire.app.ui.screen.browse.loadErrorMessage
+import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-private const val TAG = "NuBrowserVM"
 
 /** The two NovelUpdates browse surfaces (Search has its own screen). */
 enum class NuBrowseMode { RANKINGS, LATEST }
 
 @HiltViewModel
 class NovelUpdatesBrowserViewModel @Inject constructor(
+    @ApplicationContext context: Context,
     private val repository: NovelUpdatesInfoRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _results = MutableStateFlow<List<NuSearchResult>>(emptyList())
-    val results: StateFlow<List<NuSearchResult>> = _results.asStateFlow()
+    private val localizedContext = AppLocale.wrap(context)
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _isLoadingMore = MutableStateFlow(false)
-    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
-
-    private val _hasMore = MutableStateFlow(true)
-    val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
-
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    val pager = NuListingPager(viewModelScope, ::listingError) { page ->
+        when (_mode.value) {
+            NuBrowseMode.RANKINGS -> repository.ranking(_rankingType.value, _filter.value, page)
+            NuBrowseMode.LATEST -> repository.latest(_filter.value, page)
+        }
+    }
 
     private val _mode = MutableStateFlow(
         savedStateHandle.get<String>("mode")
@@ -55,25 +50,23 @@ class NovelUpdatesBrowserViewModel @Inject constructor(
     private val _filter = MutableStateFlow(NuListingFilter())
     val filter: StateFlow<NuListingFilter> = _filter.asStateFlow()
 
-    private var page = 1
-
     init {
-        load(reset = true)
+        pager.reload()
     }
 
     fun setRankingType(type: NuRankingType) {
         if (_rankingType.value == type) return
         _rankingType.value = type
-        if (_mode.value == NuBrowseMode.RANKINGS) load(reset = true)
+        if (_mode.value == NuBrowseMode.RANKINGS) pager.reload()
     }
 
-    /** Apply the shared Rankings/Latest filter sheet. */
+    /** Apply the shared Rankings/Latest filter form. */
     fun applyFilter(filter: NuListingFilter) {
         _filter.value = filter
-        load(reset = true)
+        pager.reload()
     }
 
-    /** The live NU page URL for the current mode/filter (for "open in WebView"). */
+    /** The live NU page URL for the current mode/filter (for "Open website"). */
     fun currentPageUrl(): String = when (_mode.value) {
         NuBrowseMode.RANKINGS ->
             NovelUpdatesEndpoints.seriesRankingUrl(_rankingType.value, _filter.value, 1)
@@ -81,47 +74,8 @@ class NovelUpdatesBrowserViewModel @Inject constructor(
             NovelUpdatesEndpoints.latestSeriesUrl(_filter.value, 1)
     }
 
-    fun retry() = load(reset = true)
-
-    fun loadMore() {
-        if (_isLoadingMore.value || !_hasMore.value || _isLoading.value) return
-        load(reset = false)
-    }
-
-    private suspend fun fetch(page: Int) = when (_mode.value) {
-        NuBrowseMode.RANKINGS -> repository.ranking(_rankingType.value, _filter.value, page)
-        NuBrowseMode.LATEST -> repository.latest(_filter.value, page)
-    }
-
-    private fun load(reset: Boolean) {
-        viewModelScope.launch {
-            if (reset) {
-                _isLoading.value = true
-                page = 1
-                _results.value = emptyList()
-                _hasMore.value = true
-            } else {
-                _isLoadingMore.value = true
-                page++
-            }
-            _error.value = null
-
-            runCatching { fetch(page) }
-                .onSuccess { listing ->
-                    val merged = (if (reset) listing.results else _results.value + listing.results)
-                        .distinctBy { it.url }
-                    val grew = merged.size > _results.value.size
-                    _results.value = merged
-                    _hasMore.value = listing.hasNext && (reset || grew)
-                }
-                .onFailure { e ->
-                    Log.e(TAG, "NU browse failed [mode=${_mode.value} page=$page]", e)
-                    _error.value = "${e::class.simpleName}: ${e.message ?: "(no message)"}"
-                    if (!reset) page--
-                }
-
-            _isLoading.value = false
-            _isLoadingMore.value = false
-        }
+    private fun listingError(error: Throwable): String {
+        Log.w("NovelUpdatesBrowser", "Loading listing failed", error)
+        return localizedContext.loadErrorMessage(error)
     }
 }

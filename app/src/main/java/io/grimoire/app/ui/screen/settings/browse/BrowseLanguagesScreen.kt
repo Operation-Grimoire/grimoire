@@ -16,15 +16,12 @@ fun BrowseLanguagesScreen(
     viewModel: BrowseLanguagesViewModel = hiltViewModel(),
 ) {
     val enabled by viewModel.enabled.collectAsState()
-    val saved by viewModel.saved.collectAsState()
 
     LanguagePickerScreen(
         title = stringResource(R.string.content_languages_title),
         available = viewModel.available,
         enabled = enabled,
         onToggle = viewModel::toggle,
-        onSave = viewModel::save,
-        saved = saved,
         onNavigateBack = onNavigateBack,
         overrideToggle = null,
         globalSet = null,

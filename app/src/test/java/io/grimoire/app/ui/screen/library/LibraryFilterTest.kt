@@ -72,7 +72,7 @@ class LibraryFilterTest {
     private fun baseInputs(
         novels: List<NovelEntity>?,
         categories: List<CategoryEntity> = emptyList(),
-        chapterStats: Map<Long, NovelChapterStats> = emptyMap(),
+        chapterStats: Map<Long, NovelChapterStats>? = emptyMap(),
         showAllTab: Boolean = true,
         sortField: SortField = SortField.TITLE,
         sortDirection: SortDirection = SortDirection.ASC,
@@ -631,5 +631,46 @@ class LibraryFilterTest {
             baseInputs(novels = novels, filterAdult = AdultFilter.HIDE_ADULT, adultSourceIds = setOf(100L)),
         )
         assertEquals(listOf(2L), tabs.first().novels!!.map { it.id })
+    }
+
+    @Test
+    fun `filters and sorts that read the counts keep loading until they arrive`() {
+        val novels = listOf(novel(1))
+        fun load(inputs: LibraryFilterInputs) = buildLibraryTabs(inputs).single().novels
+        assertNull(load(baseInputs(novels, chapterStats = null, filterUnreadOnly = true)))
+        assertNull(load(baseInputs(novels, chapterStats = null, filterDownloadedOnly = true)))
+        assertNull(load(baseInputs(novels, chapterStats = null, sortField = SortField.UNREAD)))
+        assertNull(load(baseInputs(novels, chapterStats = null, sortField = SortField.TOTAL)))
+        assertEquals(novels, load(baseInputs(novels, chapterStats = null)))
+        assertEquals(emptyList<NovelEntity>(), load(baseInputs(novels, filterUnreadOnly = true)))
+    }
+
+    @Test
+    fun `an empty tab says why it is empty`() {
+        fun kinds(inputs: LibraryFilterInputs) = buildLibraryTabs(inputs).map {
+            assertEquals(emptyList<NovelEntity>(), it.novels)
+            libraryEmptyKind(it, libraryHasNovels = inputs.novels!!.isNotEmpty())
+        }
+        val categories = listOf(category(1, "Default", isDefault = true), category(2, "Empty"))
+
+        assertEquals(
+            List(3) { LibraryEmptyKind.EMPTY_LIBRARY },
+            kinds(baseInputs(emptyList(), categories)),
+        )
+        // The filter only explains the tabs that hold something without it.
+        assertEquals(
+            listOf(LibraryEmptyKind.NO_MATCHES, LibraryEmptyKind.NO_MATCHES, LibraryEmptyKind.EMPTY_CATEGORY),
+            kinds(baseInputs(listOf(novel(1)), categories, searchQuery = "nothing like it")),
+        )
+        // Everything is in a hidden category while the app is locked.
+        assertEquals(
+            listOf(LibraryEmptyKind.NOTHING_TO_SHOW, LibraryEmptyKind.EMPTY_CATEGORY, LibraryEmptyKind.EMPTY_CATEGORY),
+            kinds(
+                baseInputs(
+                    listOf(novel(1, categoryId = 9)), categories,
+                    isUnlocked = false, hiddenCategoryIds = setOf(9L),
+                ),
+            ),
+        )
     }
 }

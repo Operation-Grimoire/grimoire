@@ -26,7 +26,7 @@ ui/                  Compose UI (Scaffold, NavHost, screens, ViewModels)
   AppRoutes.kt         Route constants + TopLevelDestination
   component/           Shared composables
   screen/              browse / downloads / extensions / library / migrate /
-                       more / novelupdates / reader / settings (15 subscreens) /
+                       more / novelupdates / reader / settings (16 subscreens) /
                        tasks / updates / webview
   theme/               Android wrapper (dynamic color, system bars); palettes live in :shared-ui
   update/
@@ -66,7 +66,7 @@ util/                  ContentLanguages, LanguageLabels
 
 When `XScreen.kt` crosses ~800 LOC, lift each file-private composable into its own file in the same package and mark it `internal`. The convention used through `library/`, `browse/`, `reader/` is:
 
-- One sheet per file (`FilterSortSheet.kt`, `RefreshSummaryDialog.kt`, `ReaderSettingsSheet.kt`, `ManageCategoriesSheet.kt`)
+- One sheet per file (`FilterSortSheet.kt`, `RefreshSummaryDialog.kt`, `ReaderSettingsSheet.kt`)
 - One row / card per file when they have non-trivial state (`NovelCard.kt`, `NovelRow.kt`, `NovelStatsRow.kt`)
 - Pure projection functions go alongside as `internal fun ...` with their own `*Test` (see `LibraryFilterTest`, `ChapterProjectionTest`).
 
@@ -78,10 +78,10 @@ Keep the same package — the screen's main composable still calls the moved hel
 
 | Extension | Routes covered |
 |-----------|----------------|
-| `libraryDestination` | Library tab (consumes EPUB/TXT import intents) |
+| `libraryDestination` | Library tab (consumes EPUB/TXT import intents), Manage categories |
 | `browseGraph` | Browse home, global search, NovelUpdates browser / search / series |
 | `moreDestinations` | More, Downloads, Statistics, Tasks, Library updates, Update issues, About |
-| `settingsGraph` | 15 settings sub-screens, all sharing the `SettingsViewModel` via `getBackStackEntry(SETTINGS_GRAPH_ROUTE)` |
+| `settingsGraph` | The settings menu and 16 sub-screens; those with plain preferences share the `SettingsViewModel` via `getBackStackEntry(SETTINGS_GRAPH_ROUTE)` |
 | `sourceDestinations` | Extensions, Source browse, Source settings, Source languages, Source login |
 | `novelDetailDestinations` | Novel detail + migrate |
 | `readerDestinations` | Reader + in-app WebView |
@@ -135,10 +135,9 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 ## Known pre-existing warnings (don't fix in unrelated PRs)
 
 - `NovelDetailViewModel.kt` flatMapLatest needs `@OptIn(ExperimentalCoroutinesApi::class)` — pre-existing
-- `AppUpdateUi.kt` uses `Icons.Filled.List` instead of `AutoMirrored.Filled.List`
 - `AppUpdateChecker.kt` + `AppUpdateViewModel.kt` hit the Kotlin 2.2 annotation-target migration warning (KT-73255)
 - `androidx.media` MediaSessionCompat deprecation in the TTS service (whole-service migration to media3 is its own PR)
-- `SourceBrowseScreen.kt` uses deprecated `MenuAnchorType` typealias (renamed to `ExposedDropdownMenuAnchorType`)
+- `FilterFormDialog.kt` and `SourceSettingsScreen.kt` use deprecated `MenuAnchorType` typealias (renamed to `ExposedDropdownMenuAnchorType`)
 - ChapterEntity Room query mismatch warnings (`downloadedContent` not returned by some queries)
 
 ## Don'ts
@@ -159,15 +158,21 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Icons (Material Symbols registry) | `shared-ui/.../io/grimoire/ui/icon/<Name>.kt` (one per icon) |
 | Shared UI components (theme, palettes, appearance controls, reader widgets) | `shared-ui/src/commonMain` (`io.grimoire.ui.*`); strings in `composeResources/values*/strings.xml` |
 | Swipeable tabs (any screen/sheet) | `ui/component/SwipeTabRow.kt` |
+| System file, folder and photo pickers (always open through `launchPicker`; some devices have none) | `ui/component/FilePicker.kt` |
 | Guided tours | `ui/tour/TourSteps.kt` (the catalog) + `TourController.kt`; tag an anchor with `Modifier.tourTarget(TourKey.X)`. Tours for screens that need a novel (detail, reader) use `TourTrigger.FirstVisit` and never navigate. Rules in `TourRulesTest` |
 | Rich synopsis rendering (HTML + auto-linked URLs) | `ui/component/RichSynopsis.kt` (+ `RichSynopsisTest`), consumed by `ExpandableText.kt`; link toggle via `LocalSynopsisRenderLinks` / `UiPreferences.renderSynopsisLinks` |
 | Top-level navigation | `ui/AppNavigation.kt`, `ui/AppNavGraphs.kt`, `ui/AppRoutes.kt` |
 | Library projection (pure) | `ui/screen/library/LibraryFilter.kt` + `LibraryFilterTest` |
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
+| Updates + History rows (cover, day header, collapsible group, "Show more") | `ui/component/NovelLogRow.kt`, `ui/component/NovelCover.kt` |
+| Why a library update failed (stored code → localized text) | `data/libraryupdate/UpdateFailure.kt`, `ui/screen/updates/UpdateIssueKind.kt` |
+| More tab dot and More's update counts (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `ui/screen/more/MoreViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
+| Selection bar (three labeled actions + overflow) | `SelectionActionBar` in `shared-ui`'s `component/SelectionBars.kt` |
 | Room schema | `data/local/AppDatabase.kt`, `data/local/entity/*` |
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |
 | Backup format | `data/backup/BackupModels.kt` |
+| Why a book was not imported (typed failure → localized text) | `data/book/BookImportFailure.kt` |
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |
 | GitHub OAuth | `auth/github/*` and `di/GitHubAuthModule.kt` |
 | Grimoire account sign-in + sync screen | `auth/account/*`, `di/AccountModule.kt`, `ui/screen/settings/account/*` (service settings: `GRIMOIRE_*` BuildConfig fields) |

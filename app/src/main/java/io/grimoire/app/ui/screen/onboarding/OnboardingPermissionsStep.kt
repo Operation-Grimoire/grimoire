@@ -159,7 +159,7 @@ internal fun OnboardingNotificationsStep(
                     )
                     Column {
                         Text(
-                            text = stringResource(R.string.onboarding_notifications_enabled_title),
+                            text = stringResource(R.string.novel_notifications_on),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )

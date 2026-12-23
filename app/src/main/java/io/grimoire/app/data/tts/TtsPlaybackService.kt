@@ -35,7 +35,8 @@ class TtsPlaybackService : Service() {
         // Promote to foreground promptly to satisfy the foreground-service start window.
         startForegroundCompat()
         if (intent?.action == ACTION_START) {
-            manager.startPlayback()
+            // Cancelled while the service was starting. The state may not change again, so stop here.
+            if (!manager.startPlayback()) applyState(manager.state.value)
         } else {
             manager.handleMediaButton(intent)
         }

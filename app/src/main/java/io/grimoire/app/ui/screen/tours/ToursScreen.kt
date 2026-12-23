@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.tours
 
+import androidx.compose.foundation.layout.Column
 import io.grimoire.ui.icon.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
@@ -54,10 +55,10 @@ fun ToursScreen(
                 ListItem(
                     headlineContent = { Text(stringResource(tour.titleRes)) },
                     supportingContent = {
-                        Text(
-                            listOfNotNull(stringResource(tour.descriptionRes), pendingHint)
-                                .joinToString("\n"),
-                        )
+                        Column {
+                            Text(stringResource(tour.descriptionRes))
+                            pendingHint?.let { Text(it) }
+                        }
                     },
                     trailingContent = {
                         when {

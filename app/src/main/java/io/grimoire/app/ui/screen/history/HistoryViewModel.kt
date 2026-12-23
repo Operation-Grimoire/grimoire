@@ -19,11 +19,12 @@ class HistoryViewModel @Inject constructor(
     private val browsingHistoryDao: BrowsingHistoryDao,
 ) : ViewModel() {
 
-    val readingEntries: StateFlow<List<ReadingHistoryEntity>> = openedHistory.entries
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // Both are null until loaded, so the screen doesn't call them empty too early.
+    val readingEntries: StateFlow<List<ReadingHistoryEntity>?> = openedHistory.entries
+        .stateIn<List<ReadingHistoryEntity>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val browsingEntries: StateFlow<List<BrowsingHistoryEntity>> = browsingHistoryDao.getAll()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val browsingEntries: StateFlow<List<BrowsingHistoryEntity>?> = browsingHistoryDao.getAll()
+        .stateIn<List<BrowsingHistoryEntity>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun deleteReading(ids: Set<Long>) { openedHistory.delete(ids) }
 

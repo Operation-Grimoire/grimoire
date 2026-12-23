@@ -9,18 +9,14 @@ internal enum class TopLevelDestination(
     val route: String,
     val icon: ImageVector,
     @param:StringRes val labelRes: Int,
-    /** Shown instead of [icon] when the tab has something to surface. */
-    val activeIcon: ImageVector = icon,
     /** Filled variant shown while the tab is selected. */
     val selectedIcon: ImageVector = icon,
-    /** Filled [activeIcon] shown while the tab is selected and has something to surface. */
-    val activeSelectedIcon: ImageVector = activeIcon,
 ) {
     // Declaration order is the bottom-nav order: discover on the left,
     // Library in the centre, the utility tab last.
     Browse("browse", AppIcons.Explore, R.string.nav_browse, selectedIcon = AppIcons.ExploreFilled),
     Library("library", AppIcons.LocalLibrary, R.string.nav_library, selectedIcon = AppIcons.LocalLibraryFilled),
-    More("more", AppIcons.MoreHoriz, R.string.nav_more, activeIcon = AppIcons.NewReleases, activeSelectedIcon = AppIcons.NewReleasesFilled),
+    More("more", AppIcons.MoreHoriz, R.string.nav_more),
 }
 
 // Subpages nested under a top-level graph that should still hide the bottom navbar.
@@ -61,12 +57,12 @@ internal const val ROUTE_STATISTICS = "statistics"
 internal const val ROUTE_TASKS = "tasks"
 internal const val ROUTE_UPDATES = "updates"
 internal const val ROUTE_HISTORY = "history"
+internal const val ROUTE_MANAGE_CATEGORIES = "library/categories"
 internal const val ROUTE_UPDATE_ISSUES = "update_issues"
 internal const val ROUTE_CRASH_REPORT = "crash_report"
 internal const val ROUTE_SETTINGS_ROOT = "settings"
 internal const val ROUTE_SETTINGS_LIBRARY_UPDATE = "settings/library_updates"
 internal const val ROUTE_SETTINGS_APPEARANCE = "settings/appearance"
-internal const val ROUTE_SETTINGS_BEHAVIOR = "settings/behavior"
 internal const val ROUTE_SETTINGS_LIBRARY = "settings/library"
 internal const val ROUTE_SETTINGS_BROWSE = "settings/browse"
 internal const val ROUTE_SETTINGS_LANGUAGES = "settings/languages"
@@ -80,7 +76,6 @@ internal const val ROUTE_SETTINGS_BACKUP = "settings/backup"
 internal const val ROUTE_SETTINGS_DATA = "settings/data"
 internal const val ROUTE_SETTINGS_PRIVACY = "settings/privacy"
 internal const val ROUTE_SETTINGS_HIDDEN = "settings/hidden_categories"
-internal const val ROUTE_SETTINGS_NOVELUPDATES = "settings/novelupdates"
 internal const val ROUTE_SETTINGS_ACCOUNT = "settings/account"
 internal const val ROUTE_SETTINGS_CONNECTIONS = "settings/connections"
 internal const val ROUTE_SETTINGS_GITHUB = "settings/connections/github"
@@ -91,14 +86,14 @@ internal const val ROUTE_WEBVIEW = "webview?url={url}"
 internal const val BANNER_MS = 220
 
 /**
- * Routes where the incognito banner is shown: the top-level tabs plus the discovery surfaces
- * where history is actually being recorded (Library, Browse + its sub-screens, More, and
- * Novel detail). Deep pages like the reader, settings, and the More sub-tools deliberately
- * don't carry it.
+ * Routes where the incognito banner is shown: Library, Browse and its sub-screens, and Novel
+ * detail, where history would be recorded, plus History itself, where its absence shows. More
+ * has the incognito switch, so it needs no banner. The reader, settings and the other tools
+ * deliberately don't carry it.
  */
 internal val routesWithIncognitoBanner = setOf(
     TopLevelDestination.Library.route,
-    TopLevelDestination.More.route,
+    ROUTE_HISTORY,
     ROUTE_BROWSE_HOME,
     ROUTE_GLOBAL_SEARCH,
     ROUTE_GLOBAL_SEARCH_ARG,

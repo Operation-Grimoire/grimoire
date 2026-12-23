@@ -1,8 +1,8 @@
 package io.grimoire.app.extension
 
 import android.content.Context
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.BuildConfig
 import io.grimoire.app.R
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.preferences.AppPreferences
@@ -32,6 +32,8 @@ import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val TAG = "ExtensionInstall"
 
 sealed class InstallState {
     data object Queued : InstallState()
@@ -84,7 +86,6 @@ class ExtensionInstallCoordinator internal constructor(
     private val onPrivateInstalled: suspend () -> Unit,
     private val onSystemInstallFinished: suspend () -> Unit,
     private val errorMapper: (Throwable) -> Pair<String, Boolean>,
-    private val tofuDeclinedMessage: () -> String,
     maxConcurrentDownloads: Int = 2,
 ) {
     @Inject constructor(
@@ -114,9 +115,6 @@ class ExtensionInstallCoordinator internal constructor(
         onPrivateInstalled = { repository.remerge() },
         onSystemInstallFinished = { repository.refresh() },
         errorMapper = { error -> mapInstallError(AppLocale.wrap(context), error) },
-        tofuDeclinedMessage = {
-            AppLocale.wrap(context).getString(R.string.extension_install_error_tofu_declined)
-        },
     )
 
     private val downloadSemaphore = Semaphore(maxConcurrentDownloads)
@@ -180,12 +178,10 @@ class ExtensionInstallCoordinator internal constructor(
         )
     }
 
-    /** Declines the head TOFU confirmation dialog and surfaces a fallback-capable error. */
+    /** Declines the head TOFU confirmation dialog; the extension goes back to its plain Install state. */
     fun declineTofu() {
         val request = popTofu() ?: return
-        _installStates.update {
-            it + (request.entry.pkg to InstallState.Error(tofuDeclinedMessage(), canFallbackToSystem = true))
-        }
+        _installStates.update { it - request.entry.pkg }
     }
 
     /**
@@ -349,54 +345,50 @@ class ExtensionInstallCoordinator internal constructor(
     }
 
     companion object {
-        internal fun mapInstallError(context: Context, error: Throwable): Pair<String, Boolean> =
-            when (error) {
-                is HashMismatchException ->
-                    context.getString(R.string.error_verification_failed) to false
-                is ApkTooLargeException ->
-                    context.getString(R.string.extension_install_error_too_large) to false
-                is GitHubRateLimitException ->
-                    context.getString(R.string.extensions_rate_limit_title) to false
-                is ExtensionInstallException -> when (error.reason) {
-                    ExtensionInstallFailureReason.MISSING_SHA256 ->
-                        context.getString(R.string.extension_install_error_missing_sha256) to true
-                    ExtensionInstallFailureReason.HASH_MISMATCH ->
-                        context.getString(R.string.error_verification_failed) to false
-                    ExtensionInstallFailureReason.CORRUPT_APK ->
-                        context.getString(R.string.extension_install_error_corrupt) to false
-                    ExtensionInstallFailureReason.PACKAGE_MISMATCH,
-                    ExtensionInstallFailureReason.INDEX_MISMATCH ->
-                        context.getString(R.string.extension_install_error_index_mismatch) to false
-                    ExtensionInstallFailureReason.NOT_AN_EXTENSION,
-                    ExtensionInstallFailureReason.NO_CODE ->
-                        context.getString(R.string.extension_install_error_not_extension) to false
-                    ExtensionInstallFailureReason.NATIVE_LIBS_NOT_ALLOWED ->
-                        context.getString(R.string.extension_install_error_native_libs) to true
-                    ExtensionInstallFailureReason.API_INCOMPATIBLE -> {
-                        val req = error.requiredApi
-                        val msg = if (req != null) {
-                            context.getString(R.string.extension_api_required, req, BuildConfig.EXTENSIONS_API_VERSION)
-                        } else {
-                            context.getString(R.string.extension_install_error_api_incompatible)
-                        }
-                        msg to false
-                    }
-                    ExtensionInstallFailureReason.UNSIGNED ->
-                        context.getString(R.string.extension_install_error_unsigned) to true
-                    ExtensionInstallFailureReason.SIGNER_MISMATCH ->
-                        context.getString(R.string.extension_install_error_signer_mismatch) to true
-                    ExtensionInstallFailureReason.TOFU_REQUIRED ->
-                        context.getString(R.string.extension_install_error_tofu_declined) to true
-                    ExtensionInstallFailureReason.DOWNGRADE ->
-                        context.getString(R.string.extension_install_error_downgrade) to false
-                    ExtensionInstallFailureReason.ALREADY_INSTALLED ->
-                        context.getString(R.string.extension_install_error_already_installed) to false
-                    ExtensionInstallFailureReason.FILE_TOO_LARGE ->
-                        context.getString(R.string.extension_install_error_too_large) to false
-                    ExtensionInstallFailureReason.COMMIT_FAILED ->
-                        context.getString(R.string.extension_install_error_commit_failed) to false
-                }
-                else -> (error.message ?: context.getString(R.string.error_download_failed)) to false
+        /**
+         * What went wrong in the reader's terms, and whether the Android installer
+         * can be offered instead. The exact cause is only logged.
+         */
+        internal fun mapInstallError(context: Context, error: Throwable): Pair<String, Boolean> {
+            Log.w(TAG, "Extension install failed", error)
+            val (message, canFallback) = installErrorMessageRes(error)
+            return context.getString(message) to canFallback
+        }
+
+        internal fun installErrorMessageRes(error: Throwable): Pair<Int, Boolean> = when (error) {
+            is HashMismatchException -> R.string.extension_problem_damaged to false
+            is ApkTooLargeException -> R.string.extension_install_error_too_large to false
+            is GitHubRateLimitException -> R.string.extensions_rate_limit_title to false
+            is ExtensionInstallException -> when (error.reason) {
+                ExtensionInstallFailureReason.HASH_MISMATCH,
+                ExtensionInstallFailureReason.CORRUPT_APK -> R.string.extension_problem_damaged to false
+
+                ExtensionInstallFailureReason.PACKAGE_MISMATCH,
+                ExtensionInstallFailureReason.INDEX_MISMATCH,
+                ExtensionInstallFailureReason.NOT_AN_EXTENSION,
+                ExtensionInstallFailureReason.NO_CODE -> R.string.extension_problem_listing to false
+
+                ExtensionInstallFailureReason.MISSING_SHA256,
+                ExtensionInstallFailureReason.UNSIGNED -> R.string.extension_problem_listing to true
+
+                ExtensionInstallFailureReason.NATIVE_LIBS_NOT_ALLOWED ->
+                    R.string.extension_problem_android_only to true
+
+                ExtensionInstallFailureReason.API_INCOMPATIBLE -> R.string.extension_problem_update_app to false
+
+                ExtensionInstallFailureReason.SIGNER_MISMATCH -> R.string.extension_problem_tampered to true
+
+                // Handled by the trust dialog before errors are mapped.
+                ExtensionInstallFailureReason.TOFU_REQUIRED -> R.string.error_download_failed to false
+
+                ExtensionInstallFailureReason.DOWNGRADE -> R.string.extension_install_error_downgrade to false
+                ExtensionInstallFailureReason.ALREADY_INSTALLED ->
+                    R.string.extension_install_error_already_installed to false
+                ExtensionInstallFailureReason.FILE_TOO_LARGE -> R.string.extension_install_error_too_large to false
+                ExtensionInstallFailureReason.COMMIT_FAILED ->
+                    R.string.extension_install_error_commit_failed to false
             }
+            else -> R.string.error_download_failed to false
+        }
     }
 }

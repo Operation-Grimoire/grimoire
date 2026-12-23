@@ -3,11 +3,9 @@ package io.grimoire.app.ui.update
 import android.content.Context
 import android.widget.Toast
 import io.grimoire.ui.icon.AppIcons
-import io.grimoire.ui.icon.Description
 import io.grimoire.ui.icon.SystemUpdateAlt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -20,7 +18,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -32,7 +29,6 @@ import io.grimoire.app.BuildConfig
 import io.grimoire.app.data.update.DownloadState
 import io.grimoire.app.data.update.ReleaseInfo
 import io.grimoire.app.R
-import io.grimoire.ui.component.ActionLinkCard
 import io.grimoire.app.ui.component.ValueTransitionPill
 
 @Composable
@@ -94,12 +90,9 @@ private fun UpdateDialog(
                     from = BuildConfig.VERSION_NAME.substringBefore('+'),
                     to = targetVersion,
                 )
-                ActionLinkCard(
-                    title = stringResource(R.string.about_show_changelog),
-                    subtitle = stringResource(R.string.about_show_changelog_summary, targetVersion),
-                    leadingIcon = AppIcons.Description,
-                    onClick = { openGitHubReleasePage(context, uriHandler, release.releaseUrl) },
-                )
+                TextButton(onClick = { openGitHubReleasePage(context, uriHandler, release.releaseUrl) }) {
+                    Text(stringResource(R.string.about_show_changelog))
+                }
                 when (downloadState) {
                     is DownloadState.Downloading -> DownloadProgressRow(downloadState)
                     is DownloadState.Error -> Text(
@@ -107,24 +100,15 @@ private fun UpdateDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                    is DownloadState.Completed -> Text(
-                        text = stringResource(R.string.update_download_complete),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    is DownloadState.Completed -> Unit
                     DownloadState.Idle -> {
                         TextButton(
                             onClick = onSkip,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         ) {
-                            Text(
-                                text = stringResource(R.string.update_skip_version),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                            Text(stringResource(R.string.update_skip_version))
                         }
                     }
                 }
@@ -132,10 +116,9 @@ private fun UpdateDialog(
         },
         confirmButton = {
             when (downloadState) {
+                // The download goes on in the background; its notification reports the rest.
                 is DownloadState.Downloading -> {
-                    Button(onClick = {}, enabled = false) {
-                        Text("${downloadPercent(downloadState)}%")
-                    }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_hide)) }
                 }
                 is DownloadState.Error -> {
                     Button(onClick = onUpdate) { Text(stringResource(R.string.action_retry)) }
@@ -149,8 +132,8 @@ private fun UpdateDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_later))
+            if (downloadState !is DownloadState.Downloading) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_later)) }
             }
         },
     )
@@ -174,26 +157,17 @@ private fun DownloadProgressRow(state: DownloadState.Downloading) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = stringResource(R.string.update_downloading_background),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
-private fun downloadPercent(state: DownloadState.Downloading): Int =
-    if (state.totalBytes > 0) (state.bytesRead * 100 / state.totalBytes).toInt().coerceIn(0, 100) else 0
-
 @Composable
 private fun downloadLabel(state: DownloadState.Downloading): String {
-    val mb: (Long) -> String = { "%.1f".format(it / 1024.0 / 1024.0) }
+    val mb: (Long) -> String = { "%.0f".format(it / 1024.0 / 1024.0) }
     return if (state.totalBytes > 0) {
         stringResource(
             R.string.update_download_progress,
             mb(state.bytesRead),
             mb(state.totalBytes),
-            downloadPercent(state),
         )
     } else {
         stringResource(R.string.update_download_size, mb(state.bytesRead))

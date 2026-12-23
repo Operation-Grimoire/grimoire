@@ -3,32 +3,23 @@ package io.grimoire.app.ui.screen.browse
 import io.grimoire.ui.icon.*
 import androidx.compose.foundation.clickable
 import io.grimoire.ui.component.PlainTooltipIconButton
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,16 +27,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.grimoire.api.model.filter.Filter
 import io.grimoire.app.ui.component.sheet.FilterTriState
 import io.grimoire.app.ui.component.sheet.TriStateFilterRow
 import io.grimoire.app.R
-import io.grimoire.app.ui.component.dialog.FullScreenDialog
+import io.grimoire.ui.component.sheet.MultiSelectSummaryRow
+import io.grimoire.ui.component.sheet.TriStateSummaryRow
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilterSheet(
     filters: List<Filter<*>>,
@@ -76,10 +68,27 @@ internal fun FilterSheet(
     val canApply = loadState is FilterLoadState.Ready || loadState is FilterLoadState.Loaded
     val canReload = loadState is FilterLoadState.Loaded || loadState is FilterLoadState.Error
 
-    FullScreenDialog(
-        title = stringResource(R.string.source_browse_filters),
+    // Sources that build their options from the site start loading as soon as the
+    // form opens; Retry stays for failures.
+    LaunchedEffect(Unit) {
+        if (loadState is FilterLoadState.NeedsLoad) onLoad()
+    }
+
+    var openGroup by remember(filters) { mutableStateOf<Int?>(null) }
+    val page = openGroup?.let { i ->
+        (filters.getOrNull(i) as? Filter.Group<*>)?.let { group ->
+            filterGroupPage(
+                group = group,
+                states = edited[i] as? List<*>,
+                onStatesChange = { edited[i] = it },
+            )
+        }
+    }
+
+    FilterFormDialog(
         onDismiss = onDismiss,
-        confirmLabel = stringResource(R.string.action_apply),
+        page = page,
+        onClosePage = { openGroup = null },
         confirmEnabled = canApply,
         onConfirm = {
             @Suppress("UNCHECKED_CAST")
@@ -102,34 +111,28 @@ internal fun FilterSheet(
                 }
             }
         },
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-        ) {
-            FilterLoadHeader(loadState, onLoad)
+    ) {
+        FilterLoadHeader(loadState, onLoad)
 
-            if (loadState !is FilterLoadState.NeedsLoad && loadState !is FilterLoadState.Loading) {
-                if (showSearchField) {
-                    OutlinedTextField(
-                        value = sheetQuery,
-                        onValueChange = { sheetQuery = it },
-                        label = { Text(stringResource(R.string.action_search)) },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-                filters.forEachIndexed { i, filter ->
-                    FilterItem(
-                        filter = filter,
-                        state = edited[i],
-                        onStateChange = { edited[i] = it },
-                    )
-                }
+        if (loadState !is FilterLoadState.NeedsLoad && loadState !is FilterLoadState.Loading) {
+            if (showSearchField) {
+                OutlinedTextField(
+                    value = sheetQuery,
+                    onValueChange = { sheetQuery = it },
+                    label = { Text(stringResource(R.string.action_search)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            filters.forEachIndexed { i, filter ->
+                FilterItem(
+                    filter = filter,
+                    state = edited[i],
+                    onStateChange = { edited[i] = it },
+                    onOpenGroup = { openGroup = i },
+                )
             }
         }
     }
@@ -138,29 +141,26 @@ internal fun FilterSheet(
 @Composable
 private fun FilterLoadHeader(state: FilterLoadState, onLoad: () -> Unit) {
     when (state) {
-        FilterLoadState.NeedsLoad -> Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                stringResource(R.string.source_filters_need_load),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onLoad) { Text(stringResource(R.string.source_filters_load)) }
-        }
-        FilterLoadState.Loading -> Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.source_filters_loading))
+        FilterLoadState.NeedsLoad, FilterLoadState.Loading -> {
+            val loading = stringResource(R.string.source_filters_loading)
+            // Rows the height of a dropdown, where the filters will appear.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clearAndSetSemantics { contentDescription = loading },
+            ) {
+                repeat(LOADING_FILTER_ROWS) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = MaterialTheme.shapes.extraSmall,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                            .height(56.dp),
+                    ) {}
+                }
+            }
         }
         is FilterLoadState.Error -> Column(
             Modifier
@@ -169,7 +169,7 @@ private fun FilterLoadHeader(state: FilterLoadState, onLoad: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                stringResource(R.string.source_filters_load_failed, state.message),
+                state.message,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -180,12 +180,12 @@ private fun FilterLoadHeader(state: FilterLoadState, onLoad: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FilterItem(
     filter: Filter<*>,
     state: Any?,
     onStateChange: (Any?) -> Unit,
+    onOpenGroup: () -> Unit,
 ) {
     when (filter) {
         is Filter.Header -> Text(
@@ -209,17 +209,7 @@ private fun FilterItem(
         }
         is Filter.CheckBox -> {
             val checked = state as? Boolean ?: false
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onStateChange(!checked) }
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = checked, onCheckedChange = { onStateChange(it) })
-                Spacer(Modifier.width(8.dp))
-                Text(filter.name)
-            }
+            CheckOptionRow(name = filter.name, checked = checked, onToggle = { onStateChange(!checked) })
         }
         is Filter.TriState -> {
             val current = state as? Int ?: Filter.TriState.STATE_IGNORE
@@ -231,39 +221,13 @@ private fun FilterItem(
         }
         is Filter.Select<*> -> {
             val selected = (state as? Int ?: 0).coerceIn(0, (filter.values.size - 1).coerceAtLeast(0))
-            var expanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                OutlinedTextField(
-                    value = filter.values.getOrNull(selected)?.toString().orEmpty(),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(filter.name) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                )
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    filter.values.forEachIndexed { i, value ->
-                        DropdownMenuItem(
-                            text = { Text(value.toString()) },
-                            onClick = {
-                                onStateChange(i)
-                                expanded = false
-                            },
-                        )
-                    }
-                }
-            }
+            ChoiceDropdown(
+                options = filter.values.indices.toList(),
+                selected = selected,
+                onSelect = { onStateChange(it) },
+                label = { filter.values.getOrNull(it)?.toString().orEmpty() },
+                fieldLabel = filter.name,
+            )
         }
         is Filter.Sort -> {
             val current = state as? Filter.Sort.Selection
@@ -271,28 +235,27 @@ private fun FilterItem(
                 Text(filter.name, style = MaterialTheme.typography.bodyMedium)
                 filter.values.forEachIndexed { i, value ->
                     val isSelected = current?.index == i
+                    val select = { onStateChange(nextSortSelection(current, i)) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                onStateChange(
-                                    if (isSelected) Filter.Sort.Selection(i, !current!!.ascending)
-                                    else Filter.Sort.Selection(i, false)
-                                )
-                            }
+                            .clickable(onClick = select)
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = isSelected,
-                            onClick = { onStateChange(Filter.Sort.Selection(i, false)) },
+                            onClick = select,
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(value, modifier = Modifier.weight(1f))
                         if (isSelected) {
                             Text(
-                                if (current!!.ascending) "↑" else "↓",
-                                style = MaterialTheme.typography.bodyLarge,
+                                stringResource(
+                                    if (current!!.ascending) R.string.nu_ascending else R.string.nu_descending,
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             )
                         }
@@ -306,57 +269,89 @@ private fun FilterItem(
             val children = remember(filter) { filter.childFilters() }
             // `state` here is the sheet's edited copy of the children's states,
             // index-aligned with [children] — never the live child objects.
-            val stateList = (state as? List<*>).orEmpty()
-            // Mirror the dispatch in FilterGroupPickerDialog: count tri-state
-            // include/exclude AND checked binary boxes so the badge reflects
-            // whichever shape this Group's children take.
-            val selectedCount = children.indices.count { j ->
-                when (children[j]) {
-                    is Filter.TriState ->
-                        (stateList.getOrNull(j) as? Int ?: Filter.TriState.STATE_IGNORE) !=
-                            Filter.TriState.STATE_IGNORE
-                    is Filter.CheckBox -> stateList.getOrNull(j) as? Boolean ?: false
-                    else -> false
-                }
+            val states = (state as? List<*>).orEmpty()
+            val excluded = children.indices.count {
+                children[it] is Filter.TriState && states.getOrNull(it) == Filter.TriState.STATE_EXCLUDE
             }
-            var showPicker by remember { mutableStateOf(false) }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showPicker = true }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(filter.name, modifier = Modifier.weight(1f))
-                Text(
-                    if (selectedCount > 0) {
-                        pluralStringResource(R.plurals.source_filter_selected_count, selectedCount, selectedCount)
-                    } else {
-                        stringResource(R.string.source_filter_any)
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selectedCount > 0) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    AppIcons.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (showPicker) {
-                FilterGroupPickerDialog(
+            val selected = children.indices.count { isSelectedChild(children[it], states.getOrNull(it)) }
+            if (excluded > 0) {
+                TriStateSummaryRow(
                     title = filter.name,
-                    children = children,
-                    states = children.indices.map { stateList.getOrNull(it) ?: children[it].state },
-                    onStatesChange = onStateChange,
-                    onDismiss = { showPicker = false },
+                    includedCount = selected - excluded,
+                    excludedCount = excluded,
+                    onClick = onOpenGroup,
+                )
+            } else {
+                MultiSelectSummaryRow(title = filter.name, selectedCount = selected, onClick = onOpenGroup)
+            }
+        }
+    }
+}
+
+/** Picking the current sort order again reverses it; picking another starts descending. */
+internal fun nextSortSelection(current: Filter.Sort.Selection?, index: Int): Filter.Sort.Selection =
+    if (current?.index == index) Filter.Sort.Selection(index, !current.ascending)
+    else Filter.Sort.Selection(index, false)
+
+/**
+ * Picker page for the children of a [Filter.Group]. Each row follows the
+ * child's runtime type: a [Filter.CheckBox] holds a Boolean and a
+ * [Filter.TriState] an Int, and mixing them up crashes the source with a
+ * ClassCastException. The children supply names and types only; edits go
+ * through [onStatesChange] so closing the form without Apply discards them.
+ */
+private fun filterGroupPage(
+    group: Filter.Group<*>,
+    states: List<*>?,
+    onStatesChange: (List<Any?>) -> Unit,
+): FilterPickerPage {
+    val children = group.childFilters()
+    fun stateAt(i: Int): Any? = states?.getOrNull(i) ?: children[i].state
+    fun changeAt(i: Int, value: Any?) = onStatesChange(children.indices.map { if (it == i) value else stateAt(it) })
+    return FilterPickerPage(
+        title = group.name,
+        clearEnabled = children.indices.any { isSelectedChild(children[it], stateAt(it)) },
+        onClear = {
+            onStatesChange(
+                children.map { child ->
+                    when (child) {
+                        is Filter.CheckBox -> false
+                        is Filter.TriState -> Filter.TriState.STATE_IGNORE
+                        else -> child.state
+                    }
+                },
+            )
+        },
+    ) { modifier ->
+        SearchableOptionList(
+            // Other Filter subtypes (Text, Select, …) inside a Group aren't
+            // meaningful — skip rather than guess.
+            options = children.indices.filter { children[it] is Filter.CheckBox || children[it] is Filter.TriState },
+            optionLabel = { children[it].name },
+            optionKey = { it },
+            modifier = modifier,
+        ) { i ->
+            if (children[i] is Filter.CheckBox) {
+                val checked = stateAt(i) as? Boolean ?: false
+                CheckOptionRow(name = children[i].name, checked = checked, onToggle = { changeAt(i, !checked) })
+            } else {
+                TriStateFilterRow(
+                    name = children[i].name,
+                    state = (stateAt(i) as? Int ?: Filter.TriState.STATE_IGNORE).toFilterTriState(),
+                    onStateChange = { changeAt(i, it.toTriStateInt()) },
                 )
             }
         }
     }
 }
+
+private fun isSelectedChild(child: Filter<*>, state: Any?): Boolean = when (child) {
+    is Filter.TriState -> (state as? Int ?: Filter.TriState.STATE_IGNORE) != Filter.TriState.STATE_IGNORE
+    is Filter.CheckBox -> state as? Boolean ?: false
+    else -> false
+}
+
+private const val LOADING_FILTER_ROWS = 5
 
 /** The live child filters of a [Filter.Group] (shared with the VM — read-only here). */
 private fun Filter.Group<*>.childFilters(): List<Filter<*>> =

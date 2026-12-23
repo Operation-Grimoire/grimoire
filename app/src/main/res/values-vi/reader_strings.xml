@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">Thêm</string>
+    <string name="book_import_add_failed">Không thể thêm sách này</string>
+    <string name="book_import_cant_open">Không thể mở tệp này</string>
+    <string name="book_import_invalid_epub">Đây không phải tệp EPUB hợp lệ hoặc tệp đã hỏng</string>
+    <string name="book_import_no_text">Sách này không có văn bản để đọc</string>
+    <string name="book_import_reading">Đang đọc tệp…</string>
+    <string name="book_import_title">Thêm vào thư viện?</string>
+    <string name="book_import_unsupported">Hãy chọn tệp EPUB hoặc TXT</string>
+    <string name="image_load_failed">Không thể tải ảnh</string>
+    <string name="privacy_image_hide">Ẩn ảnh</string>
+    <string name="privacy_image_reveal">Hiện ảnh</string>
+    <string name="reader_error_load">Không thể tải chương này</string>
+    <string name="reader_error_offline">Không có kết nối Internet</string>
+    <string name="reader_error_timeout">Trang web không phản hồi</string>
+    <string name="reader_exit_unsaved">Tiến độ đọc mới nhất của bạn chưa được lưu</string>
+    <string name="reader_leave_without_saving">Thoát mà không lưu</string>
+    <string name="reader_orientation_auto">Tự động</string>
+    <string name="reader_orientation_landscape">Ngang</string>
+    <string name="reader_orientation_portrait">Dọc</string>
+    <string name="reader_position_lost">Không tìm thấy vị trí bạn đang đọc trong chương này</string>
+    <string name="reader_reload_chapter">Tải lại chương</string>
+    <string name="reader_settings_animate_grimoire">Tạo hiệu ứng cho từ “grimoire”</string>
+    <string name="reader_settings_chapter_progress">Hiện tiến độ chương</string>
+    <string name="reader_settings_novel_progress">Hiện tiến độ truyện</string>
+    <string name="reader_starting">Đang bắt đầu</string>
+    <string name="tts_add_api_key">Thêm khóa API</string>
+    <string name="tts_default_voice">Giọng mặc định</string>
+    <string name="tts_error_audio_busy">Ứng dụng khác đang dùng âm thanh</string>
+    <string name="tts_error_failed">Không thể đọc to chương này</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs không chấp nhận khóa API</string>
+    <string name="tts_error_plan">Gói ElevenLabs của bạn không có giọng này</string>
+    <string name="tts_error_quota">Bạn đã dùng hết số ký tự ElevenLabs</string>
+    <string name="tts_error_voice_unavailable">Giọng này không còn khả dụng</string>
+    <string name="tts_install_voices_failed">Không thể mở trang cài giọng đọc</string>
+    <string name="tts_open_settings">Mở cài đặt</string>
+    <string name="tts_preview_failed">Không thể phát giọng này</string>
+    <string name="tts_show_all_languages">Hiện tất cả ngôn ngữ</string>
+    <string name="tts_usage_summary_reset">Đã dùng %1$,d trong %2$,d ký tự, đặt lại vào %3$s</string>
+    <string name="tts_voice_paid">Chỉ dành cho gói trả phí</string>
+</resources>

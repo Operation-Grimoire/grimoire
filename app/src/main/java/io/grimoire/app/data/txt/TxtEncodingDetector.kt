@@ -1,5 +1,7 @@
 package io.grimoire.app.data.txt
 
+import io.grimoire.app.data.book.BookImportFailure
+import io.grimoire.app.data.book.UnreadableBookException
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CharacterCodingException
@@ -14,7 +16,7 @@ internal object TxtEncodingDetector {
     fun detect(sample: ByteArray, complete: Boolean): Charset = when {
         sample.startsWith(0xFF, 0xFE, 0x00, 0x00) ||
             sample.startsWith(0x00, 0x00, 0xFE, 0xFF) ->
-            throw IllegalArgumentException("UTF-32 TXT files are not supported")
+            throw UnreadableBookException(BookImportFailure.CANT_OPEN, "UTF-32 is not supported")
         sample.startsWith(0xEF, 0xBB, 0xBF) -> Charsets.UTF_8
         sample.startsWith(0xFF, 0xFE) -> Charsets.UTF_16LE
         sample.startsWith(0xFE, 0xFF) -> Charsets.UTF_16BE

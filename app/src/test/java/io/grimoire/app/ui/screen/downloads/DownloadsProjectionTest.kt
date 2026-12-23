@@ -164,4 +164,14 @@ class DownloadsProjectionTest {
         val counts = countByFilter(emptyList())
         assertTrue(counts.values.all { it == 0 })
     }
+
+    @Test
+    fun `filter chips with no chapters are hidden unless they are on`() {
+        val counts = mapOf(DownloadStatusFilter.QUEUED to 3, DownloadStatusFilter.FAILED to 0)
+        assertEquals(listOf(DownloadStatusFilter.QUEUED), visibleStatusFilters(counts, emptySet()))
+        assertEquals(
+            listOf(DownloadStatusFilter.QUEUED, DownloadStatusFilter.FAILED),
+            visibleStatusFilters(counts, setOf(DownloadStatusFilter.FAILED)),
+        )
+    }
 }

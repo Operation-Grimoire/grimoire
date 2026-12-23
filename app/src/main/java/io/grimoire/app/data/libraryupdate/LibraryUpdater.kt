@@ -230,7 +230,7 @@ class LibraryUpdater @Inject constructor(
         val loaded = extensions.firstOrNull { it.id == novel.sourceId }
         val src = loaded?.source
         if (loaded == null || src == null) {
-            setIssue(novel, "", UpdateIssueSeverity.WARNING, "Source not installed — skipped")
+            setIssue(novel, "", UpdateIssueSeverity.WARNING, ISSUE_SOURCE_MISSING)
             return NovelRefreshResult.Warned(0)
         }
         val pkg = loaded.info.packageName
@@ -247,7 +247,7 @@ class LibraryUpdater @Inject constructor(
             retrySourceCall { src.getNovelDetails(Novel(url = novel.url, title = "", language = Language.UNKNOWN)) }
         }.getOrElse { e ->
             if (e is CancellationException) throw e
-            setIssue(novel, pkg, UpdateIssueSeverity.ERROR, describeError(e))
+            setFailure(novel, pkg, e)
             return NovelRefreshResult.Failed
         }
 
@@ -258,7 +258,7 @@ class LibraryUpdater @Inject constructor(
             retrySourceCall { fetchAllChapters(src, fetched, window = 2) }
         }.getOrElse { e ->
             if (e is CancellationException) throw e
-            setIssue(novel, pkg, UpdateIssueSeverity.ERROR, describeError(e))
+            setFailure(novel, pkg, e)
             return NovelRefreshResult.Failed
         }
 
@@ -291,7 +291,7 @@ class LibraryUpdater @Inject constructor(
                     NovelRefreshResult.Warned(0)
                 }
                 regressed -> {
-                    setIssue(novel, pkg, UpdateIssueSeverity.WARNING, REGRESSION_MESSAGE)
+                    setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_INCOMPLETE_DATA)
                     NovelRefreshResult.Warned(0)
                 }
                 else -> {
@@ -347,10 +347,10 @@ class LibraryUpdater @Inject constructor(
         // was reconciled above either way; only the feed/auto-download side is
         // suppressed so the updates list and download queue don't flood.
         if (newChapters.size > MAX_LOGGED_NEW_CHAPTERS) {
+            Log.w(TAG, "Kept ${newChapters.size} new chapters of novel ${novel.id} out of the feed")
             setIssue(
                 novel, pkg, UpdateIssueSeverity.WARNING,
-                "${newChapters.size} chapters appeared at once — update entries suppressed " +
-                    "(source likely recovered from an earlier bad sync)",
+                ISSUE_MANY_CHAPTERS,
             )
             return NovelRefreshResult.Warned(0)
         }
@@ -400,7 +400,7 @@ class LibraryUpdater @Inject constructor(
         val newLocked = newChapters.count { it.locked }
         val newReadable = newChapters.size - newLocked
         return if (regressed) {
-            setIssue(novel, pkg, UpdateIssueSeverity.WARNING, REGRESSION_MESSAGE)
+            setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_INCOMPLETE_DATA)
             NovelRefreshResult.Warned(newChapters.size, newReadable, newLocked)
         } else {
             updateIssueDao.clearForNovel(novel.id)
@@ -431,8 +431,11 @@ class LibraryUpdater @Inject constructor(
         )
     }
 
-    private fun describeError(e: Throwable): String =
-        "${e::class.simpleName}: ${e.message ?: "(no message)"}"
+    /** Stores what went wrong in plain terms; the raw error only goes to the log. */
+    private suspend fun setFailure(novel: NovelEntity, pkg: String, e: Throwable) {
+        Log.w(TAG, "Refresh failed for novel ${novel.id}", e)
+        setIssue(novel, pkg, UpdateIssueSeverity.ERROR, updateFailureFor(e).code)
+    }
 
     private sealed interface NovelRefreshResult {
         val newChapters: Int get() = 0
@@ -455,9 +458,6 @@ class LibraryUpdater @Inject constructor(
 
     private companion object {
         const val TAG = "LibraryUpdater"
-
-        const val REGRESSION_MESSAGE =
-            "Source returned incomplete data — kept the previous title/cover"
 
         /** Upper bound for the user-tunable sync concurrency setting. */
         const val MAX_CONCURRENCY = 8

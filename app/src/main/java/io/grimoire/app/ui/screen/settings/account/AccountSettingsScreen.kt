@@ -1,7 +1,10 @@
 package io.grimoire.app.ui.screen.settings.account
 
+import io.grimoire.ui.component.sheet.sheetListItemColors
+import io.grimoire.ui.component.sheet.SheetTitle
+import androidx.compose.material3.ModalBottomSheet
+import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +23,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +51,6 @@ import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
-import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.AccountCircle
@@ -166,12 +167,6 @@ private fun SignInCard(title: String, body: String, action: String, signingIn: B
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(
-                AppIcons.Sync,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp),
-            )
             Text(title, style = MaterialTheme.typography.titleLarge)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onSignIn, enabled = !signingIn, modifier = Modifier.fillMaxWidth()) {
@@ -202,12 +197,6 @@ private fun RestoreFailedCard(onRetry: () -> Unit, onForget: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(
-                AppIcons.ErrorOutline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(32.dp),
-            )
             Text(stringResource(R.string.account_restore_failed_title), style = MaterialTheme.typography.titleLarge)
             Text(
                 stringResource(R.string.account_restore_failed_body),
@@ -232,13 +221,6 @@ private fun SignedInBody(
     onTakeLibrary: (String) -> Unit,
     onSignOut: () -> Unit,
 ) {
-    SettingsSectionHeader(stringResource(R.string.account_section_account))
-    ListItem(
-        leadingContent = { Icon(AppIcons.AccountCircle, contentDescription = null, modifier = Modifier.size(40.dp)) },
-        headlineContent = { Text(account.displayName ?: account.email ?: stringResource(R.string.account_signed_in)) },
-        supportingContent = account.email?.takeIf { account.displayName != null }?.let { { Text(it) } },
-    )
-
     val browser = LocalUriHandler.current
     val context = LocalContext.current
     val openManageAccount: () -> Unit = {
@@ -248,42 +230,76 @@ private fun SignedInBody(
             Toast.makeText(context, R.string.account_problem_no_browser, Toast.LENGTH_SHORT).show()
         }
     }
-    TextButton(
-        onClick = openManageAccount,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    ) {
-        Text(stringResource(R.string.account_manage))
+    val line = syncLineOf(state.sync)
+    // The limit message has its own "Manage account" button.
+    val atLimit = !state.libraryChoice && line.showManageAccount
+    var showWhatSyncs by rememberSaveable { mutableStateOf(false) }
+
+    SettingsSectionHeader(stringResource(R.string.account_section_account))
+    ListItem(
+        leadingContent = { Icon(AppIcons.AccountCircle, contentDescription = null, modifier = Modifier.size(40.dp)) },
+        headlineContent = { Text(account.displayName ?: account.email ?: stringResource(R.string.account_signed_in)) },
+        supportingContent = account.email?.takeIf { account.displayName != null }?.let { { Text(it) } },
+    )
+    if (!atLimit) {
+        TextButton(onClick = openManageAccount, modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.account_manage))
+        }
     }
+
     SettingsSectionHeader(stringResource(R.string.account_section_sync))
     if (state.libraryChoice) {
-        LibraryChoiceCard { onTakeLibrary(account.subject) }
+        LibraryChoiceCard(onTakeLibrary = { onTakeLibrary(account.subject) }, onSignOut = onSignOut)
     } else {
-        SyncStatusItem(syncLineOf(state.sync), onManageAccount = openManageAccount)
-    }
-    val syncing = state.sync is SyncStatus.Syncing
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        FilledTonalButton(onClick = onSyncNow, enabled = !syncing && !state.libraryChoice && !state.signOutPending && state.problem != AccountProblem.SYNC_NOT_STOPPED) {
-            Icon(AppIcons.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.account_sync_now))
+        SyncStatusItem(line, onManageAccount = openManageAccount)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val canSync = line != SyncLine.Syncing && !state.signOutPending && state.problem != AccountProblem.SYNC_NOT_STOPPED
+            if (atLimit) {
+                OutlinedButton(onClick = onSyncNow, enabled = canSync) { Text(stringResource(R.string.account_sync_now)) }
+            } else {
+                Button(onClick = onSyncNow, enabled = canSync) { Text(stringResource(R.string.account_sync_now)) }
+            }
+            OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.account_sign_out)) }
         }
-        OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.account_sign_out)) }
     }
-    ListItem(
-        leadingContent = { Icon(AppIcons.Info, contentDescription = null) },
-        headlineContent = {
-            Text(
-                stringResource(R.string.account_what_syncs),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
+    SettingsNavRow(
+        title = stringResource(R.string.account_what_syncs),
+        icon = AppIcons.Info,
+        onClick = { showWhatSyncs = true },
     )
+    if (showWhatSyncs) WhatSyncsSheet(onDismiss = { showWhatSyncs = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WhatSyncsSheet(onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(bottom = 24.dp)) {
+            SheetTitle(stringResource(R.string.account_what_syncs))
+            listOf(
+                R.string.account_what_syncs_library,
+                R.string.account_what_syncs_reading,
+                R.string.account_what_syncs_pin,
+                R.string.account_what_syncs_books,
+            ).forEach { item ->
+                ListItem(
+                    headlineContent = { Text(stringResource(item)) },
+                    colors = sheetListItemColors(),
+                )
+            }
+            Text(
+                stringResource(R.string.account_what_syncs_local),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+    }
 }
 
 @Composable
@@ -301,24 +317,19 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
         SyncLine.NotProvisioned -> AppIcons.Schedule to stringResource(R.string.sync_status_not_provisioned)
         SyncLine.Deleting -> AppIcons.WarningAmber to stringResource(R.string.sync_status_deleting)
         SyncLine.AccountUnavailable -> AppIcons.ErrorOutline to stringResource(R.string.sync_status_account_unavailable)
-        is SyncLine.Quota -> AppIcons.WarningAmber to when {
-            line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit)
-            line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit)
-            else -> stringResource(R.string.sync_status_quota)
-        }
+        is SyncLine.Quota -> AppIcons.WarningAmber to stringResource(quotaHeadline(line.code))
         is SyncLine.Failed -> AppIcons.ErrorOutline to (
             line.next?.let { stringResource(R.string.sync_status_failed_retrying, time(it)) }
                 ?: stringResource(R.string.sync_status_failed)
             )
     }
-    // The service's code is an identifier: only a limit this version can name is shown.
     val detail = when {
-        line is SyncLine.Quota && line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
-        line is SyncLine.Quota && line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)
-        line is SyncLine.Quota -> line.code?.let(::quotaName)?.let { stringResource(R.string.sync_status_quota_code, stringResource(it)) }
-        else -> null
+        line !is SyncLine.Quota -> null
+        line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
+        line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)
+        else -> stringResource(R.string.sync_status_quota_body)
     }
-    val tint = if (line.isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val tint = if (line.isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Column {
         ListItem(
             leadingContent = {
@@ -332,7 +343,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
             supportingContent = detail?.let { { Text(it) } },
         )
         if (line.showManageAccount) {
-            FilledTonalButton(
+            Button(
                 onClick = onManageAccount,
                 modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
             ) {
@@ -343,7 +354,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
 }
 
 @Composable
-private fun LibraryChoiceCard(onTakeLibrary: () -> Unit) {
+private fun LibraryChoiceCard(onTakeLibrary: () -> Unit, onSignOut: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         shape = MaterialTheme.shapes.large,
@@ -354,7 +365,10 @@ private fun LibraryChoiceCard(onTakeLibrary: () -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.account_library_choice_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.account_library_choice_body), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onTakeLibrary) { Text(stringResource(R.string.account_library_choice_confirm)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onTakeLibrary) { Text(stringResource(R.string.account_library_choice_confirm)) }
+                OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.account_sign_out)) }
+            }
         }
     }
 }
@@ -401,20 +415,29 @@ private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
     }
 }
 
-/** The settings row that leads to the account screen, with who is signed in. */
+/** The settings row that leads to the account screen: who is signed in, or what is wrong. */
 @Composable
 internal fun AccountSettingsRow(state: AccountSyncState, icon: ImageVector, onClick: () -> Unit) {
     val account = (state.account as? AccountState.SignedIn)?.account
-    ListItem(
-        leadingContent = { Icon(icon, contentDescription = null) },
-        headlineContent = { Text(stringResource(R.string.settings_account_title)) },
-        supportingContent = {
-            Text(
-                account?.let { stringResource(R.string.settings_account_signed_in, it.email ?: it.displayName ?: it.subject) }
-                    ?: stringResource(R.string.settings_account_subtitle),
-            )
+    val line = accountRowLine(state)
+    SettingsNavRow(
+        icon = icon,
+        title = stringResource(R.string.settings_account_title),
+        subtitle = when (line) {
+            // Holds the line's height until the saved session is read.
+            AccountRowLine.LOADING -> " "
+            AccountRowLine.SIGNED_OUT -> stringResource(R.string.settings_account_subtitle)
+            AccountRowLine.SIGNED_IN -> account?.email ?: account?.displayName ?: stringResource(R.string.account_signed_in)
+            AccountRowLine.EXPIRED -> stringResource(R.string.settings_account_expired)
+            AccountRowLine.RESTORE_FAILED -> stringResource(R.string.account_restore_failed_title)
+            AccountRowLine.LIBRARY_CHOICE -> stringResource(R.string.account_library_choice_title)
+            AccountRowLine.LIMIT -> stringResource(quotaHeadline((syncLineOf(state.sync) as? SyncLine.Quota)?.code))
+            AccountRowLine.REJECTED ->
+                stringResource(R.string.sync_status_rejected, (syncLineOf(state.sync) as? SyncLine.Rejected)?.count ?: 0)
+            AccountRowLine.SYNC_FAILED -> stringResource(R.string.settings_account_sync_failed)
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        subtitleIsError = line.isProblem,
+        onClick = onClick,
     )
 }
 

@@ -6,6 +6,22 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import io.grimoire.ui.icon.Close
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +55,8 @@ import io.grimoire.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Reader top bar: back, chapter title, platform actions and an optional progress strip.
+ * Reader top bar: back, chapter title, platform actions and a strip with how far the reader
+ * is in the chapter and in the novel. A null percentage is left out, and the strip with both.
  * Slides in and out with [visible].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,7 +67,8 @@ fun ReaderTopBar(
     colors: ReaderColors,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    progressText: String? = null,
+    chapterPercent: Int? = null,
+    novelPercent: Int? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     AnimatedVisibility(
@@ -76,34 +94,30 @@ fun ReaderTopBar(
                 actions = actions,
             )
             // Thin progress strip directly under the top bar; hides with it.
-            if (progressText != null) {
-                Box(
+            if (chapterPercent != null || novelPercent != null) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(colors.background.copy(alpha = 0.95f))
                         .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = progressText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.foreground.copy(alpha = 0.7f),
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    )
+                    ProgressLabel(chapterPercent?.let { stringResource(Res.string.reader_chapter_progress, it.coerceIn(0, 100)) }, colors)
+                    ProgressLabel(novelPercent?.let { stringResource(Res.string.reader_novel_progress, it.coerceIn(0, 100)) }, colors)
                 }
             }
         }
     }
 }
 
-/** "Chapter 40% · Book 12%" for the enabled parts, or null when both are hidden. */
 @Composable
-fun readerProgressText(chapterPercent: Int?, bookPercent: Int?): String? {
-    val parts = buildList {
+private fun ProgressLabel(text: String?, colors: ReaderColors) {
+    Text(
         // Compose resources keep the Android "%%" escape literally.
-        if (chapterPercent != null) add(stringResource(Res.string.reader_chapter_progress, chapterPercent.coerceIn(0, 100)).replace("%%", "%"))
-        if (bookPercent != null) add(stringResource(Res.string.reader_book_progress, bookPercent.coerceIn(0, 100)).replace("%%", "%"))
-    }
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+        text = text?.replace("%%", "%").orEmpty(),
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.foreground.copy(alpha = 0.7f),
+    )
 }
 
 /**
@@ -134,7 +148,7 @@ fun ReaderBottomBar(
     ) {
         TooltipIconButton(
             icon = AppIcons.NavigateBefore,
-            label = stringResource(Res.string.reader_previous),
+            label = stringResource(Res.string.reader_previous_chapter),
             onClick = onPrevious,
             enabled = hasPrevious,
         )
@@ -147,7 +161,7 @@ fun ReaderBottomBar(
         )
         TooltipIconButton(
             icon = AppIcons.NavigateNext,
-            label = stringResource(Res.string.reader_next),
+            label = stringResource(Res.string.reader_next_chapter),
             onClick = onNext,
             modifier = nextModifier,
             enabled = hasNext,
@@ -181,7 +195,7 @@ fun ReaderSeparator(colors: ReaderColors, paragraphSpacing: Int) {
     }
 }
 
-/** End of the chapter: a next-chapter link, or an end-of-book note on the last chapter. */
+/** End of the chapter: the way to the next one, or a note that there is none yet. */
 @Composable
 fun ReaderChapterEnd(hasNext: Boolean, colors: ReaderColors, onNext: () -> Unit) {
     Box(
@@ -189,31 +203,83 @@ fun ReaderChapterEnd(hasNext: Boolean, colors: ReaderColors, onNext: () -> Unit)
         contentAlignment = Alignment.Center,
     ) {
         if (hasNext) {
-            TextButton(onClick = onNext) {
-                Text(stringResource(Res.string.reader_next_chapter), color = colors.foreground.copy(alpha = 0.7f))
-            }
+            Button(
+                onClick = onNext,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.foreground, contentColor = colors.background),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(Res.string.reader_next_chapter)) }
         } else {
             Text(
-                stringResource(Res.string.reader_end_of_book),
+                stringResource(Res.string.reader_no_more_chapters),
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.foreground.copy(alpha = 0.4f),
+                color = colors.foreground.copy(alpha = 0.8f),
             )
         }
     }
 }
 
-/** A position-restore notice above the text, with an optional action such as retry. */
+/** A text button on the page, in the page's own colours. */
 @Composable
-fun ReaderPositionNotice(
-    text: String,
+fun ReaderTextButton(label: String, colors: ReaderColors, onClick: () -> Unit) {
+    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = colors.foreground)) { Text(label) }
+}
+
+/** A chapter that could not be shown: why, and what the reader can do about it. */
+@Composable
+fun ReaderError(message: String, colors: ReaderColors, modifier: Modifier = Modifier, actions: @Composable () -> Unit) {
+    Column(modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(message, color = colors.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        FlowRow(horizontalArrangement = Arrangement.Center, modifier = Modifier.padding(top = 8.dp)) { actions() }
+    }
+}
+
+/**
+ * A notice over the page, in the page's colours reversed. It stays until it is acted on or
+ * dismissed, and never moves the text.
+ */
+@Composable
+fun ReaderNotice(
+    message: String,
     colors: ReaderColors,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     actionLabel: String? = null,
-    actionEnabled: Boolean = true,
     onAction: () -> Unit = {},
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.bodySmall, color = colors.foreground, modifier = Modifier.weight(1f))
-        if (actionLabel != null) TextButton(enabled = actionEnabled, onClick = onAction) { Text(actionLabel) }
+    Surface(
+        color = colors.foreground,
+        contentColor = colors.background,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+            if (actionLabel != null) TextButton(
+                onClick = onAction,
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.background),
+            ) { Text(actionLabel) }
+            PlainTooltipIconButton(onClick = onDismiss, tooltip = stringResource(Res.string.action_close)) {
+                Icon(AppIcons.Close, contentDescription = stringResource(Res.string.action_close))
+            }
+        }
+    }
+}
+
+/** The read-aloud slot of the bottom bar while speech is starting: same size as the button it stands in for. */
+@Composable
+fun RowScope.ReaderStartingButton(label: String, colors: ReaderColors, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .weight(1f)
+            .height(56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(Modifier.size(24.dp), color = colors.foreground, strokeWidth = 2.dp)
     }
 }
 
