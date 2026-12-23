@@ -65,7 +65,6 @@
     <string name="onboarding_notifications_benefit_downloads_body">Pantau unduhan bab luring di latar belakang.</string>
     <string name="onboarding_notifications_benefit_backups_title">Cadangan terjadwal</string>
     <string name="onboarding_notifications_benefit_backups_body">Dapatkan info jika pencadangan otomatis bermasalah.</string>
-    <string name="onboarding_notifications_enabled_title">Notifikasi aktif</string>
     <string name="onboarding_notifications_enabled_body">Anda akan diberi tahu tentang bab baru dan unduhan yang selesai.</string>
     <string name="onboarding_notifications_allow">Izinkan notifikasi</string>
     <string name="onboarding_notifications_denied_hint">Notifikasi diblokir untuk Grimoire. Anda bisa mengaktifkannya kapan saja di setelan sistem.</string>
@@ -95,7 +94,6 @@
     <string name="library_lock_hidden_categories">Kunci kategori tersembunyi</string>
     <string name="library_filter_and_sort">Filter &amp; urutkan</string>
     <string name="library_more_actions">Tindakan lainnya</string>
-    <string name="library_importing_epub">Membuka buku…</string>
     <string name="library_import_epub">Impor buku</string>
     <string name="library_manage_categories">Kelola kategori</string>
     <string name="library_mark_read">Tandai dibaca</string>
@@ -149,7 +147,6 @@
     <string name="library_type_web">Web</string>
     <string name="library_filter_unread_only">Belum dibaca</string>
     <string name="library_filter_has_downloads">Diunduh</string>
-    <string name="library_filter_notifications_on">Notifikasi aktif</string>
     <string name="library_filter_auto_download_on">Unduh otomatis aktif</string>
     <string name="library_filter_rating_any">Apa saja</string>
     <string name="library_sort_last_read">Terakhir dibaca</string>
@@ -186,17 +183,10 @@
         <item quantity="other">%1$d bab</item>
     </plurals>
     <string name="library_genre_separator">, </string>
-    <string name="library_add_to_library">Tambahkan ke pustaka</string>
-    <string name="library_import_cannot_open">Tidak dapat membuka file ini</string>
-    <string name="library_import_unsupported">Pilih file EPUB atau TXT</string>
-    <string name="library_import_unreadable">Tidak dapat membaca buku ini</string>
-    <string name="library_import_not_added">Tidak dapat menambahkan buku ini</string>
     <string name="library_import_added">“%1$s” ditambahkan ke pustaka</string>
+    <string name="library_import_already_added">Sudah ada di pustaka</string>
     <string name="library_local_source">Lokal</string>
     <string name="library_unknown_source">Sumber %1$d</string>
-    <string name="library_locked_chapters">Bab terkunci</string>
-    <string name="library_notifications_enabled">Notifikasi diaktifkan</string>
-    <string name="library_auto_download_enabled">Unduh otomatis diaktifkan</string>
 
     <!-- Shared source components -->
     <string name="filter_all">Apa saja</string>
@@ -254,12 +244,10 @@
     <string name="share_card_read">dibaca</string>
     <string name="share_card_chapters">%1$d / %2$d bab</string>
     <string name="share_card_words_read">%1$s kata dibaca</string>
-    <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Setelan</string>
     <string name="action_more_actions">Tindakan lainnya</string>
     <string name="action_open_in_webview">Buka situs web</string>
     <string name="action_open_in_browser">Buka di browser</string>
-    <string name="action_copy_url">Salin tautan</string>
     <string name="action_stop_loading">Hentikan pemuatan</string>
     <string name="action_clear_search">Hapus pencarian</string>
     <string name="action_download">Unduh</string>
@@ -300,13 +288,9 @@
     <string name="source_filter_include">Sertakan</string>
     <string name="source_filter_exclude">Kecualikan</string>
     <string name="source_filter_any">Apa saja</string>
-    <plurals name="source_filter_selected_count">
-        <item quantity="other">%1$d dipilih</item>
-    </plurals>
     <string name="source_filter_no_matches">Tidak ada yang cocok</string>
 
     <!-- Novel details -->
-    <string name="novel_action_add_to_library">Tambahkan ke pustaka</string>
     <string name="novel_expand">Luaskan</string>
     <string name="novel_collapse">Ciutkan</string>
     <string name="novel_edit_field_title">Judul</string>
@@ -374,7 +358,6 @@
     <string name="novel_mark_read">Tandai dibaca</string>
     <string name="novel_mark_unread">Tandai belum dibaca</string>
     <string name="novel_download">Unduh</string>
-    <string name="novel_redownload">Unduh ulang</string>
     <string name="novel_select_above">Pilih yang di atas</string>
     <string name="novel_select_below">Pilih yang di bawah</string>
     <string name="novel_download_epub">Unduh EPUB</string>
@@ -591,10 +574,8 @@
     <string name="reader_position_empty">Bab ini tidak memiliki konten yang terlihat</string>
     <string name="reader_position_reload">Muat ulang bab ini untuk menyimpan posisi baca Anda</string>
     <string name="reader_completion_save_error">Status baca tidak tersimpan</string>
-    <string name="reader_completion_partial_error">Status baca tersimpan, tetapi jumlah kata tidak dapat diperbarui.</string>
     <string name="reader_completion_changed_error">Status baca tidak dapat diubah. Coba tindakan ini lagi.</string>
     <string name="bulk_completion_save_error">Sebagian perubahan telah disimpan. Coba lagi untuk menyimpan sisa pilihan.</string>
-    <string name="bulk_completion_word_count_error">Sebagian perubahan telah disimpan. Jumlah kata tidak dapat diperbarui. Coba lagi untuk melanjutkan.</string>
     <string name="bulk_completion_changed_error">Sebagian perubahan telah disimpan. Pilih kembali item yang tersisa untuk memperbaruinya.</string>
     <!-- Private extension installation & management -->
     <string name="browse_settings_private_extensions">Pasang ekstensi di dalam Grimoire (disarankan)</string>

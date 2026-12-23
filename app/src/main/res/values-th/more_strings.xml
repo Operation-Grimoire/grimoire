@@ -11,7 +11,6 @@
     <string name="action_set">ตั้งเวลา</string>
     <string name="action_disconnect">ยกเลิกการเชื่อมต่อ</string>
     <string name="action_dismiss">ปิด</string>
-    <string name="action_try_again">ลองอีกครั้ง</string>
     <string name="action_skip">ข้าม</string>
     <string name="action_next">ถัดไป</string>
     <string name="status_error">ข้อผิดพลาด</string>
@@ -151,7 +150,6 @@
     <string name="app_update_notification_tap_to_install">แตะเพื่อติดตั้ง</string>
     <string name="app_update_notification_failed">ดาวน์โหลดอัปเดตไม่สำเร็จ</string>
     <string name="error_verification_failed">ตรวจสอบไฟล์ที่ดาวน์โหลดไม่ผ่าน — ลองอีกครั้งหรือเปลี่ยนเครือข่าย</string>
-    <string name="app_update_download_failed">ดาวน์โหลดไม่สำเร็จ</string>
 
     <!-- Downloads -->
     <string name="downloads_title">ดาวน์โหลด</string>
@@ -214,7 +212,6 @@
     <plurals name="tasks_warning_count"><item quantity="other">คำเตือน %1$d รายการ</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">ข้อผิดพลาด %1$d รายการ</item></plurals>
     <string name="library_update_downloading_new">กำลังดาวน์โหลดตอนใหม่</string>
-    <string name="library_update_unexpected_error">เกิดข้อผิดพลาดบางอย่าง</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ตอนใหม่ที่ถูกล็อก %1$d ตอน</item></plurals>
     <string name="library_update_new_with_locked">%1$s, ถูกล็อก %2$d</string>
 
@@ -223,7 +220,6 @@
     <string name="updates_open_novel">เปิดนิยาย</string>
     <string name="updates_delete_from_log">ลบออกจากบันทึก</string>
     <string name="updates_empty">ไม่มีตอนใหม่</string>
-    <string name="updates_tab_subscribed">เปิดการแจ้งเตือน</string>
     <string name="updates_tab_all">ทั้งหมด</string>
     <string name="updates_clear_title">ล้างรายการอัปเดตไหม?</string>
     <string name="updates_clear">ล้างรายการอัปเดต</string>
@@ -257,7 +253,6 @@
     <string name="update_issues_dismiss_all">ปิดทั้งหมด</string>
     <string name="update_issue_dismiss">ปิด</string>
     <string name="update_issue_install_source">ติดตั้งแหล่งที่มา</string>
-    <string name="update_issue_open_website">เปิดเว็บไซต์</string>
 
     <!-- Crash report -->
     <string name="crash_title">แอปขัดข้อง</string>
@@ -280,7 +275,7 @@
     <string name="notification_channel_app_updates">อัปเดตแอป</string>
     <string name="notification_channel_app_updates_desc">ดาวน์โหลดอัปเดตแอปในเบื้องหลัง</string>
     <string name="notification_channel_library_updates">การอัปเดตคลัง</string>
-    <string name="notification_channel_library_updates_desc">ความคืบหน้าและผลลัพธ์การรีเฟรชคลังในเบื้องหลัง</string>
+    <string name="notification_channel_library_updates_desc">ความคืบหน้าและผลลัพธ์การอัปเดตคลังในเบื้องหลัง</string>
     <string name="notification_channel_tts">อ่านออกเสียง</string>
     <string name="notification_channel_tts_desc">ปุ่มควบคุมการเล่นเสียงอ่าน</string>
     <string name="tts_error_missing_api_key">เพิ่ม API key ของ ElevenLabs ก่อน</string>

@@ -14,7 +14,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
@@ -24,8 +23,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -42,12 +43,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.ALL_TAB_CATEGORY_ID
@@ -64,7 +67,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.grimoire.ui.component.SelectionAction
 import io.grimoire.ui.component.SelectionActionBar
@@ -182,25 +184,25 @@ fun LibraryScreen(
         onBookUriHandled()
     }
 
-    val importMessageText = when (val message = importMessage) {
-        is LibraryImportMessage.Added -> stringResource(
-            R.string.library_import_added,
-            message.title,
-        )
-        is LibraryImportMessage.Failed -> stringResource(
-            when (message.reason) {
-                LibraryImportFailure.CANNOT_OPEN -> R.string.library_import_cannot_open
-                LibraryImportFailure.UNSUPPORTED -> R.string.library_import_unsupported
-                LibraryImportFailure.UNREADABLE -> R.string.library_import_unreadable
-                LibraryImportFailure.NOT_ADDED -> R.string.library_import_not_added
-            },
-        )
-        null -> null
-    }
-    LaunchedEffect(importMessageText) {
-        importMessageText?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeImportMessage()
+    val resources = LocalResources.current
+    val currentOnNovelClick by rememberUpdatedState(onNovelClick)
+    LaunchedEffect(importMessage) {
+        when (val message = importMessage) {
+            is LibraryImportMessage.Imported -> {
+                val result = snackbarHostState.showSnackbar(
+                    if (message.alreadyInLibrary) resources.getString(R.string.library_import_already_added)
+                    else resources.getString(R.string.library_import_added, message.title),
+                    actionLabel = resources.getString(R.string.action_open),
+                    duration = SnackbarDuration.Short,
+                )
+                viewModel.consumeImportMessage()
+                if (result == SnackbarResult.ActionPerformed) currentOnNovelClick(LOCAL_PKG, message.url, LOCAL_SOURCE_ID)
+            }
+            is LibraryImportMessage.Failed -> {
+                snackbarHostState.showSnackbar(message.text)
+                viewModel.consumeImportMessage()
+            }
+            null -> Unit
         }
     }
 
@@ -477,23 +479,12 @@ fun LibraryScreen(
         )
     }
 
-    if (rememberDelayedVisibility(staging)) {
-        AlertDialog(
-            onDismissRequest = viewModel::cancelStaging,
-            title = { Text(stringResource(R.string.library_importing_epub)) },
-            text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton(onClick = viewModel::cancelStaging) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
-
-    pendingImport?.let { staged ->
+    if (staging || pendingImport != null) {
         BookImportPreviewDialog(
-            staged = staged,
+            staged = pendingImport,
             importing = importing,
             onConfirm = viewModel::confirmImport,
-            onDismiss = viewModel::cancelImport,
+            onDismiss = { if (staging) viewModel.cancelStaging() else viewModel.cancelImport() },
         )
     }
 

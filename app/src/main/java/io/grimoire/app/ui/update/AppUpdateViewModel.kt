@@ -24,7 +24,7 @@ sealed class CheckState {
     data object Idle : CheckState()
     data object Checking : CheckState()
     data object UpToDate : CheckState()
-    data class Error(val message: String) : CheckState()
+    data object Error : CheckState()
 }
 
 @HiltViewModel
@@ -74,8 +74,7 @@ class AppUpdateViewModel @Inject constructor(
                 }
             }.onFailure { e ->
                 Log.e("AppUpdateVM", "Update check failed", e)
-                // The screen already has a translated fallback for an empty error message.
-                checkStore.set(CheckState.Error(""))
+                checkStore.set(CheckState.Error)
             }
         }
     }

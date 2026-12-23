@@ -119,13 +119,13 @@ class LibraryUpdateWorker @AssistedInject constructor(
         } catch (e: Exception) {
             CrashContext.drop("library sync failed · ${e::class.simpleName}: ${e.message}")
             Log.e(TAG, "Library sync failed", e)
-            val message = localizedContext.getString(R.string.library_update_unexpected_error)
+            // Settings and the Tasks history turn the code into text.
+            val failure = updateFailureFor(e).code
             runCatching {
                 preferences.lastRunAt.set(System.currentTimeMillis().toString())
                 preferences.lastRunSuccess.set(false)
-                preferences.lastRunMessage.set(message)
-                // The Tasks history reads this prefix back to localize the row.
-                recordHistory(success = false, summary = "Library sync failed · $message")
+                preferences.lastRunMessage.set(failure)
+                recordHistory(success = false, summary = failure)
             }.onFailure {
                 if (it is CancellationException) throw it
                 Log.e(TAG, "Could not record sync failure", it)
@@ -164,7 +164,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
             if (s.warnings > 0) add("${s.warnings} warning${plural(s.warnings)}")
             if (s.errors > 0) add("${s.errors} error${plural(s.errors)}")
         }
-        return "Checked ${s.novelsChecked} novel${plural(s.novelsChecked)} · ${parts.joinToString(", ")}"
+        return "Checked ${s.novelsChecked} novel${plural(s.novelsChecked)}, ${parts.joinToString(", ")}"
     }
 
     private fun plural(n: Int) = if (n == 1) "" else "s"

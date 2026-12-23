@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Количество глав</string>
     <string name="library_settings_locked_totals">Учитывать закрытые главы в итогах</string>
     <string name="library_settings_section_badges">Значки на обложках</string>
+    <string name="library_settings_unread_badge">Значок непрочитанных глав</string>
     <string name="library_settings_read_badge">Значок прогресса чтения</string>
     <string name="library_settings_downloaded_badge">Значок загрузок</string>
     <string name="library_settings_locked_badge">Значок закрытых глав</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">У вас последняя версия</string>
     <string name="about_up_to_date">Актуальная версия</string>
     <string name="about_show_changelog">Список изменений</string>
-    <string name="about_show_changelog_summary">Открыть примечания к выпуску %1$s</string>
     <string name="about_updates_section">Обновления</string>
     <string name="about_update_popups">Уведомления об обновлениях</string>
     <string name="about_build_details">Сведения о сборке</string>

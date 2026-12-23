@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Số chương</string>
     <string name="library_settings_locked_totals">Tính cả chương bị khóa vào tổng</string>
     <string name="library_settings_section_badges">Huy hiệu ảnh bìa</string>
+    <string name="library_settings_unread_badge">Hiện huy hiệu chương chưa đọc</string>
     <string name="library_settings_read_badge">Hiện huy hiệu tiến độ đọc</string>
     <string name="library_settings_downloaded_badge">Hiện huy hiệu đã tải</string>
     <string name="library_settings_locked_badge">Hiện huy hiệu chương bị khóa</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">Bạn đang dùng phiên bản mới nhất</string>
     <string name="about_up_to_date">Đã cập nhật</string>
     <string name="about_show_changelog">Xem nhật ký thay đổi</string>
-    <string name="about_show_changelog_summary">Mở ghi chú phát hành của %1$s</string>
     <string name="about_updates_section">Cập nhật</string>
     <string name="about_update_popups">Tự động thông báo cập nhật</string>
     <string name="about_build_details">Chi tiết bản dựng</string>

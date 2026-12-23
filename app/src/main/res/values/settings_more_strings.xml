@@ -22,6 +22,7 @@
     <string name="library_settings_section_counts">Chapter counts</string>
     <string name="library_settings_locked_totals">Include locked chapters in totals</string>
     <string name="library_settings_section_badges">Cover badges</string>
+    <string name="library_settings_unread_badge">Show unread chapters badge</string>
     <string name="library_settings_read_badge">Show read progress badge</string>
     <string name="library_settings_downloaded_badge">Show downloaded badge</string>
     <string name="library_settings_locked_badge">Show locked chapters badge</string>
@@ -120,7 +121,7 @@
     <string name="data_installer_files">Installer files</string>
     <string name="data_clear_cover_title">Clear cover cache?</string>
     <string name="data_clear_cover_action">Clear covers</string>
-    <string name="data_clear_cover_message">Cover images will be re-downloaded the next time they’re shown.</string>
+    <string name="data_clear_cover_message">Cover images will be downloaded again the next time they’re shown.</string>
     <string name="data_clear_browse_title">Clear browse data?</string>
     <string name="data_clear_browse_action">Clear browse data</string>
     <string name="data_clear_browse_message">Removes cached novels you haven’t saved to your library or read. They’re re-fetched from the source when you open them again. Read history and downloads are kept.</string>
@@ -184,7 +185,6 @@
     <string name="about_latest_version">You’re on the latest version</string>
     <string name="about_up_to_date">Up to date</string>
     <string name="about_show_changelog">Show changelog</string>
-    <string name="about_show_changelog_summary">Open the release notes for %1$s</string>
     <string name="about_updates_section">Updates</string>
     <string name="about_update_popups">Automatic update popups</string>
     <string name="about_build_details">Build details</string>

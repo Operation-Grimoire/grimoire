@@ -42,6 +42,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlockDialog
+import io.grimoire.app.ui.screen.library.PIN_LENGTHS
+import io.grimoire.app.ui.screen.library.pinDigits
 import io.grimoire.app.ui.screen.library.canAuthenticateBiometric
 import io.grimoire.app.R
 
@@ -224,7 +226,6 @@ private fun PinEntryDialog(
     // Not while typing: the second entry is always shorter than the first at first.
     val mismatch = confirmTouched && confirm.isNotEmpty() && confirm != pin &&
         (!confirmFocused || confirm.length >= pin.length)
-    val digits: (String) -> String = { text -> text.filter { c -> c in '0'..'9' }.take(MAX_PIN_LENGTH) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -233,7 +234,7 @@ private fun PinEntryDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = pin,
-                    onValueChange = { pin = digits(it) },
+                    onValueChange = { pin = pinDigits(it) },
                     label = { Text(stringResource(R.string.hidden_pin_label)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -242,7 +243,7 @@ private fun PinEntryDialog(
                 OutlinedTextField(
                     value = confirm,
                     onValueChange = {
-                        confirm = digits(it)
+                        confirm = pinDigits(it)
                         confirmTouched = true
                     },
                     label = { Text(stringResource(R.string.hidden_confirm_pin)) },
@@ -258,13 +259,10 @@ private fun PinEntryDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = pin.length in MIN_PIN_LENGTH..MAX_PIN_LENGTH && confirm == pin,
+                enabled = pin.length in PIN_LENGTHS && confirm == pin,
                 onClick = { onConfirm(pin) },
             ) { Text(title) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
-
-private const val MIN_PIN_LENGTH = 4
-private const val MAX_PIN_LENGTH = 8

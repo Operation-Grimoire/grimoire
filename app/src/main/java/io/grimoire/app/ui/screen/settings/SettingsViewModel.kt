@@ -50,6 +50,7 @@ class SettingsViewModel @Inject constructor(
     val libraryGridColumns = libraryPreferences.gridColumns.stateIn(viewModelScope)
     val libraryShowAllTab = libraryPreferences.showAllTab.stateIn(viewModelScope)
     val libraryIncludeLockedInTotals = libraryPreferences.includeLockedInTotals.stateIn(viewModelScope)
+    val libraryShowUnreadBadge = libraryPreferences.showUnreadBadge.stateIn(viewModelScope)
     val libraryShowReadBadge = libraryPreferences.showReadBadge.stateIn(viewModelScope)
     val libraryShowDownloadedBadge = libraryPreferences.showDownloadedBadge.stateIn(viewModelScope)
     val libraryShowLockedBadge = libraryPreferences.showLockedBadge.stateIn(viewModelScope)
@@ -71,6 +72,7 @@ class SettingsViewModel @Inject constructor(
     fun setLibraryGridColumns(columns: Int) = viewModelScope.launch { libraryPreferences.gridColumns.set(columns.coerceIn(2, 5)) }
     fun setLibraryShowAllTab(show: Boolean) = viewModelScope.launch { libraryPreferences.showAllTab.set(show) }
     fun setLibraryIncludeLockedInTotals(value: Boolean) = viewModelScope.launch { libraryPreferences.includeLockedInTotals.set(value) }
+    fun setLibraryShowUnreadBadge(value: Boolean) = viewModelScope.launch { libraryPreferences.showUnreadBadge.set(value) }
     fun setLibraryShowReadBadge(value: Boolean) = viewModelScope.launch { libraryPreferences.showReadBadge.set(value) }
     fun setLibraryShowDownloadedBadge(value: Boolean) = viewModelScope.launch { libraryPreferences.showDownloadedBadge.set(value) }
     fun setLibraryShowLockedBadge(value: Boolean) = viewModelScope.launch { libraryPreferences.showLockedBadge.set(value) }
@@ -87,7 +89,7 @@ class SettingsViewModel @Inject constructor(
 
     val readerMarkAsReadParagraphsFromEnd = readerPreferences.markAsReadParagraphsFromEnd.stateIn(viewModelScope)
     fun setReaderMarkAsReadParagraphsFromEnd(value: Int) =
-        viewModelScope.launch { readerPreferences.markAsReadParagraphsFromEnd.set(value.coerceIn(0, 20)) }
+        viewModelScope.launch { readerPreferences.markAsReadParagraphsFromEnd.set(value.coerceIn(1, 20)) }
 
     val readerOrientation = readerPreferences.orientation.stateIn(viewModelScope)
     fun setReaderOrientation(value: ReaderOrientation) = viewModelScope.launch { readerPreferences.orientation.set(value) }

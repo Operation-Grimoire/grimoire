@@ -96,7 +96,7 @@ private fun UpdateDialog(
                 when (downloadState) {
                     is DownloadState.Downloading -> DownloadProgressRow(downloadState)
                     is DownloadState.Error -> Text(
-                        text = stringResource(R.string.update_download_failed),
+                        text = downloadState.message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

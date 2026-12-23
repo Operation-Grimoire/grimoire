@@ -12,7 +12,6 @@
     <string name="action_set">設定時間</string>
     <string name="action_disconnect">中斷連結</string>
     <string name="action_dismiss">關閉</string>
-    <string name="action_try_again">再試一次</string>
     <string name="action_skip">略過</string>
     <string name="action_next">下一步</string>
     <string name="status_error">錯誤</string>
@@ -152,7 +151,6 @@
     <string name="app_update_notification_tap_to_install">輕觸以安裝</string>
     <string name="app_update_notification_failed">更新下載失敗</string>
     <string name="error_verification_failed">下載驗證失敗，請再試一次或切換網路</string>
-    <string name="app_update_download_failed">下載失敗</string>
 
     <!-- Downloads -->
     <string name="downloads_title">下載</string>
@@ -215,7 +213,6 @@
     <plurals name="tasks_warning_count"><item quantity="other">%1$d 個警告</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d 個錯誤</item></plurals>
     <string name="library_update_downloading_new">正在下載新章節</string>
-    <string name="library_update_unexpected_error">發生問題</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d 個新的鎖定章節</item></plurals>
     <string name="library_update_new_with_locked">%1$s，%2$d 個已鎖定</string>
 
@@ -224,7 +221,6 @@
     <string name="updates_open_novel">開啟小說</string>
     <string name="updates_delete_from_log">從紀錄中刪除</string>
     <string name="updates_empty">沒有新章節</string>
-    <string name="updates_tab_subscribed">通知已開啟</string>
     <string name="updates_tab_all">全部</string>
     <string name="updates_clear_title">要清除更新嗎？</string>
     <string name="updates_clear">清除更新</string>
@@ -258,7 +254,6 @@
     <string name="update_issues_dismiss_all">全部關閉</string>
     <string name="update_issue_dismiss">關閉</string>
     <string name="update_issue_install_source">安裝來源</string>
-    <string name="update_issue_open_website">開啟網站</string>
 
     <!-- Crash report -->
     <string name="crash_title">應用程式已當機</string>
@@ -281,7 +276,7 @@
     <string name="notification_channel_app_updates">應用程式更新</string>
     <string name="notification_channel_app_updates_desc">在背景下載應用程式更新</string>
     <string name="notification_channel_library_updates">書櫃更新</string>
-    <string name="notification_channel_library_updates_desc">背景書櫃重新整理的進度與結果</string>
+    <string name="notification_channel_library_updates_desc">背景書櫃更新的進度與結果</string>
     <string name="notification_channel_tts">朗讀</string>
     <string name="notification_channel_tts_desc">朗讀播放控制項</string>
     <string name="tts_error_missing_api_key">請先新增 ElevenLabs API 金鑰</string>

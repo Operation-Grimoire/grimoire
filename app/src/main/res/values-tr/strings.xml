@@ -63,7 +63,6 @@
     <string name="onboarding_notifications_benefit_downloads_body">Çevrimdışı bölüm indirmelerini arka planda takip edin.</string>
     <string name="onboarding_notifications_benefit_backups_title">Planlı yedeklemeler</string>
     <string name="onboarding_notifications_benefit_backups_body">Otomatik yedeklemede bir sorun çıkarsa bildirim alın.</string>
-    <string name="onboarding_notifications_enabled_title">Bildirimler etkin</string>
     <string name="onboarding_notifications_enabled_body">Yeni bölümler ve tamamlanan indirmeler size bildirilir.</string>
     <string name="onboarding_notifications_allow">Bildirimlere izin ver</string>
     <string name="onboarding_notifications_denied_hint">Grimoire için bildirimler engellenmiş. Sistem ayarlarından istediğiniz zaman açabilirsiniz.</string>
@@ -94,7 +93,6 @@
     <string name="library_lock_hidden_categories">Gizli kategorileri kilitle</string>
     <string name="library_filter_and_sort">Filtrele ve sırala</string>
     <string name="library_more_actions">Diğer işlemler</string>
-    <string name="library_importing_epub">Kitap açılıyor…</string>
     <string name="library_import_epub">Kitap içe aktar</string>
     <string name="library_manage_categories">Kategorileri yönet</string>
     <string name="library_mark_read">Okundu işaretle</string>
@@ -152,7 +150,6 @@
     <string name="library_type_web">Web</string>
     <string name="library_filter_unread_only">Okunmamış</string>
     <string name="library_filter_has_downloads">İndirilmiş</string>
-    <string name="library_filter_notifications_on">Bildirimler açık</string>
     <string name="library_filter_auto_download_on">Otomatik indirme açık</string>
     <string name="library_filter_rating_any">Herhangi</string>
     <string name="library_sort_last_read">Son okunan</string>
@@ -190,17 +187,10 @@
         <item quantity="other">%1$d bölüm</item>
     </plurals>
     <string name="library_genre_separator">, </string>
-    <string name="library_add_to_library">Kitaplığa ekle</string>
-    <string name="library_import_cannot_open">Bu dosya açılamadı</string>
-    <string name="library_import_unsupported">Bir EPUB veya TXT dosyası seçin</string>
-    <string name="library_import_unreadable">Bu kitap okunamadı</string>
-    <string name="library_import_not_added">Bu kitap eklenemedi</string>
     <string name="library_import_added">“%1$s” kitaplığa eklendi</string>
+    <string name="library_import_already_added">Zaten kitaplıkta</string>
     <string name="library_local_source">Yerel</string>
     <string name="library_unknown_source">Kaynak %1$d</string>
-    <string name="library_locked_chapters">Kilitli bölümler</string>
-    <string name="library_notifications_enabled">Bildirimler etkin</string>
-    <string name="library_auto_download_enabled">Otomatik indirme etkin</string>
 
     <!-- Shared source components -->
     <string name="filter_all">Herhangi</string>
@@ -260,12 +250,10 @@
     <string name="share_card_read">okundu</string>
     <string name="share_card_chapters">%1$d / %2$d bölüm</string>
     <string name="share_card_words_read">%1$s kelime okundu</string>
-    <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Ayarlar</string>
     <string name="action_more_actions">Diğer işlemler</string>
     <string name="action_open_in_webview">Web sitesini aç</string>
     <string name="action_open_in_browser">Tarayıcıda aç</string>
-    <string name="action_copy_url">Bağlantıyı kopyala</string>
     <string name="action_stop_loading">Yüklemeyi durdur</string>
     <string name="action_clear_search">Aramayı temizle</string>
     <string name="action_download">İndir</string>
@@ -306,14 +294,9 @@
     <string name="source_filter_include">Dahil et</string>
     <string name="source_filter_exclude">Hariç tut</string>
     <string name="source_filter_any">Herhangi</string>
-    <plurals name="source_filter_selected_count">
-        <item quantity="one">%1$d seçildi</item>
-        <item quantity="other">%1$d seçildi</item>
-    </plurals>
     <string name="source_filter_no_matches">Eşleşme yok</string>
 
     <!-- Novel details -->
-    <string name="novel_action_add_to_library">Kitaplığa ekle</string>
     <string name="novel_expand">Genişlet</string>
     <string name="novel_collapse">Daralt</string>
     <string name="novel_edit_field_title">Başlık</string>
@@ -383,7 +366,6 @@
     <string name="novel_mark_read">Okundu işaretle</string>
     <string name="novel_mark_unread">Okunmadı işaretle</string>
     <string name="novel_download">İndir</string>
-    <string name="novel_redownload">Yeniden indir</string>
     <string name="novel_select_above">Yukarıdakileri seç</string>
     <string name="novel_select_below">Aşağıdakileri seç</string>
     <string name="novel_download_epub">EPUB indir</string>
@@ -577,7 +559,7 @@
     <string name="extensions_all">Tümü</string>
     <string name="extensions_hide_adult">18+ gizle</string>
     <string name="extensions_only_adult">Yalnızca 18+</string>
-    <string name="extensions_update_available">%1$s → %2$s</string>
+    <string name="extensions_update_available">%1$s sürümünden %2$s sürümüne</string>
     <string name="extensions_update">Güncelle</string>
     <string name="extensions_empty_all">Uzantı bulunamadı</string>
     <string name="extensions_empty_updates">Her şey güncel</string>
@@ -603,10 +585,8 @@
     <string name="reader_position_empty">Bu bölümde görünür içerik yok</string>
     <string name="reader_position_reload">Okuma konumunuzu kaydetmek için bu bölümü yeniden yükleyin</string>
     <string name="reader_completion_save_error">Okuma durumu kaydedilemedi</string>
-    <string name="reader_completion_partial_error">Okuma durumu kaydedildi ancak kelime sayıları güncellenemedi.</string>
     <string name="reader_completion_changed_error">Okuma durumu değiştirilemedi. İşlemi tekrar deneyin.</string>
     <string name="bulk_completion_save_error">Bazı değişiklikler kaydedildi. Seçimin geri kalanını kaydetmek için tekrar deneyin.</string>
-    <string name="bulk_completion_word_count_error">Bazı değişiklikler kaydedildi. Kelime sayıları güncellenemedi. Devam etmek için tekrar deneyin.</string>
     <string name="bulk_completion_changed_error">Bazı değişiklikler kaydedildi. Kalan öğeleri güncellemek için yeniden seçin.</string>
     <!-- Private extension installation & management -->
     <string name="browse_settings_private_extensions">Eklentileri Grimoire içinde yükle (önerilen)</string>

@@ -40,6 +40,7 @@ fun LibrarySettingsScreen(
     val gridColumns by viewModel.libraryGridColumns.collectAsState()
     val showAllTab by viewModel.libraryShowAllTab.collectAsState()
     val includeLockedInTotals by viewModel.libraryIncludeLockedInTotals.collectAsState()
+    val showUnreadBadge by viewModel.libraryShowUnreadBadge.collectAsState()
     val showReadBadge by viewModel.libraryShowReadBadge.collectAsState()
     val showDownloadedBadge by viewModel.libraryShowDownloadedBadge.collectAsState()
     val showLockedBadge by viewModel.libraryShowLockedBadge.collectAsState()
@@ -134,6 +135,13 @@ fun LibrarySettingsScreen(
             }
 
             item { SettingsSectionHeader(stringResource(R.string.library_settings_section_badges)) }
+            item {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.library_settings_unread_badge),
+                    checked = showUnreadBadge,
+                    onCheckedChange = { viewModel.setLibraryShowUnreadBadge(it) },
+                )
+            }
             item {
                 SettingsSwitchRow(
                     title = stringResource(R.string.library_settings_read_badge),

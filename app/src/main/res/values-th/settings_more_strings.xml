@@ -22,6 +22,7 @@
     <string name="library_settings_section_counts">จำนวนตอน</string>
     <string name="library_settings_locked_totals">นับตอนที่ถูกล็อกในยอดรวม</string>
     <string name="library_settings_section_badges">ป้ายบนปก</string>
+    <string name="library_settings_unread_badge">แสดงป้ายตอนที่ยังไม่อ่าน</string>
     <string name="library_settings_read_badge">แสดงป้ายความคืบหน้าการอ่าน</string>
     <string name="library_settings_downloaded_badge">แสดงป้ายดาวน์โหลด</string>
     <string name="library_settings_locked_badge">แสดงป้ายตอนที่ถูกล็อก</string>
@@ -184,7 +185,6 @@
     <string name="about_latest_version">คุณใช้เวอร์ชันล่าสุดแล้ว</string>
     <string name="about_up_to_date">เป็นเวอร์ชันล่าสุด</string>
     <string name="about_show_changelog">แสดงบันทึกการเปลี่ยนแปลง</string>
-    <string name="about_show_changelog_summary">เปิดบันทึกประจำรุ่นของ %1$s</string>
     <string name="about_updates_section">อัปเดต</string>
     <string name="about_update_popups">ป๊อปอัปแจ้งอัปเดตอัตโนมัติ</string>
     <string name="about_build_details">รายละเอียดบิลด์</string>

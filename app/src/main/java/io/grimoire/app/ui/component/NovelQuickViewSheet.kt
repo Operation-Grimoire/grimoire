@@ -46,7 +46,7 @@ import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.ui.screen.browse.NovelQuickViewViewModel
-import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlockDialog
+import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlock
 import kotlinx.coroutines.launch
 import io.grimoire.app.R
 
@@ -84,7 +84,6 @@ fun NovelQuickViewSheet(
 
     var chaptersExpanded by remember { mutableStateOf(false) }
     var showCategorySheet by remember { mutableStateOf(false) }
-    var showUnlockDialog by remember { mutableStateOf(false) }
 
     fun dismissAndRun(action: () -> Unit) {
         scope.launch {
@@ -188,7 +187,7 @@ fun NovelQuickViewSheet(
         }
     }
 
-    if (showCategorySheet && !showUnlockDialog) {
+    if (showCategorySheet) {
         MoveToCategorySheet(
             categories = categories,
             count = 1,
@@ -199,16 +198,13 @@ fun NovelQuickViewSheet(
             onDismiss = { showCategorySheet = false },
             currentCategoryId = categoryId,
             showCurrent = true,
-            onUnlockClick = if (canUnlockHidden) { { showUnlockDialog = true } } else null,
-        )
-    }
-
-    if (showUnlockDialog) {
-        HiddenCategoriesUnlockDialog(
-            biometricEnabled = biometricEnabled,
-            onVerifyPin = { pin -> vm.verifyAndUnlock(pin) },
-            onUnlockedByBiometric = { vm.unlockFromBiometric() },
-            onDismiss = { showUnlockDialog = false },
+            unlock = if (canUnlockHidden) {
+                HiddenCategoriesUnlock(
+                    biometricEnabled = biometricEnabled,
+                    onVerifyPin = vm::verifyAndUnlock,
+                    onUnlockedByBiometric = vm::unlockFromBiometric,
+                )
+            } else null,
         )
     }
 }
@@ -323,7 +319,7 @@ private fun ChapterSection(
                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     onClick = { onChapterClick(chapter) },
                     onLockedClick = onLockedClick,
-                    onToggleSelection = {},
+                    onToggleSelection = null,
                     onDownload = { onDownload(chapter) },
                     onCancelDownload = { onCancelDownload(chapter) },
                     onDeleteDownload = { onDeleteDownload(chapter) },

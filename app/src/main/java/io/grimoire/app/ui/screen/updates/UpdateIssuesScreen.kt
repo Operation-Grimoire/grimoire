@@ -180,7 +180,7 @@ private fun IssueRow(
                         AppIcons.Extension, stringResource(R.string.update_issue_install_source), onInstallSource,
                     )
                     fix == IssueFix.WEBSITE -> FixButton(
-                        AppIcons.Language, stringResource(R.string.update_issue_open_website), onOpenWebsite ?: {},
+                        AppIcons.Language, stringResource(R.string.action_open_in_webview), onOpenWebsite ?: {},
                     )
                     else -> FixButton(AppIcons.Refresh, stringResource(R.string.action_retry), onRetry)
                 }
@@ -199,7 +199,7 @@ private fun IssueRow(
                         }
                         if (fix != IssueFix.WEBSITE && onOpenWebsite != null) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.update_issue_open_website)) },
+                                text = { Text(stringResource(R.string.action_open_in_webview)) },
                                 onClick = { menuOpen = false; onOpenWebsite() },
                             )
                         }

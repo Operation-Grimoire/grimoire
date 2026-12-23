@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">챕터 수</string>
     <string name="library_settings_locked_totals">잠긴 챕터를 합계에 포함</string>
     <string name="library_settings_section_badges">표지 배지</string>
+    <string name="library_settings_unread_badge">읽지 않은 챕터 배지 표시</string>
     <string name="library_settings_read_badge">읽기 진행도 배지 표시</string>
     <string name="library_settings_downloaded_badge">다운로드 배지 표시</string>
     <string name="library_settings_locked_badge">잠긴 챕터 배지 표시</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">최신 버전을 사용 중이에요</string>
     <string name="about_up_to_date">최신 상태</string>
     <string name="about_show_changelog">변경 사항 보기</string>
-    <string name="about_show_changelog_summary">%1$s 릴리스 노트 열기</string>
     <string name="about_updates_section">업데이트</string>
     <string name="about_update_popups">자동 업데이트 팝업</string>
     <string name="about_build_details">빌드 정보</string>

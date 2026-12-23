@@ -75,7 +75,7 @@
     <string name="novel_action_in_library">In libreria</string>
     <string name="novel_action_rate">Valuta</string>
     <string name="novel_action_webview">Sito web</string>
-    <string name="novel_metadata_edited">Modificato · tocca per cambiare</string>
+    <string name="novel_metadata_edited">Modificato, tocca per cambiare</string>
     <string name="novel_source_uninstalled">Fonte non installata</string>
     <string name="novel_source_uninstalled_named">%1$s (non installata)</string>
     <string name="novel_rating_out_of_five">%1$s su 5</string>

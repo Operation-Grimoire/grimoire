@@ -22,6 +22,7 @@
     <string name="library_settings_section_counts">Kapitelanzahl</string>
     <string name="library_settings_locked_totals">Gesperrte Kapitel mitzählen</string>
     <string name="library_settings_section_badges">Cover-Badges</string>
+    <string name="library_settings_unread_badge">Badge für ungelesene Kapitel anzeigen</string>
     <string name="library_settings_read_badge">Badge für Lesefortschritt anzeigen</string>
     <string name="library_settings_downloaded_badge">Badge für Downloads anzeigen</string>
     <string name="library_settings_locked_badge">Badge für gesperrte Kapitel anzeigen</string>
@@ -184,7 +185,6 @@
     <string name="about_latest_version">Du hast die neueste Version</string>
     <string name="about_up_to_date">Aktuell</string>
     <string name="about_show_changelog">Änderungsprotokoll anzeigen</string>
-    <string name="about_show_changelog_summary">Versionshinweise für %1$s öffnen</string>
     <string name="about_updates_section">Updates</string>
     <string name="about_update_popups">Automatische Update-Hinweise</string>
     <string name="about_build_details">Build-Details</string>

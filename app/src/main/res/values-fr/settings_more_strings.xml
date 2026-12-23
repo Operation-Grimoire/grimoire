@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Nombre de chapitres</string>
     <string name="library_settings_locked_totals">Inclure les chapitres verrouillés dans les totaux</string>
     <string name="library_settings_section_badges">Badges de couverture</string>
+    <string name="library_settings_unread_badge">Afficher le badge des chapitres non lus</string>
     <string name="library_settings_read_badge">Afficher le badge de progression</string>
     <string name="library_settings_downloaded_badge">Afficher le badge des téléchargements</string>
     <string name="library_settings_locked_badge">Afficher le badge des chapitres verrouillés</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">Vous utilisez la dernière version</string>
     <string name="about_up_to_date">À jour</string>
     <string name="about_show_changelog">Afficher le journal des modifications</string>
-    <string name="about_show_changelog_summary">Ouvrir les notes de version de %1$s</string>
     <string name="about_updates_section">Mises à jour</string>
     <string name="about_update_popups">Fenêtres de mise à jour automatiques</string>
     <string name="about_build_details">Détails du build</string>

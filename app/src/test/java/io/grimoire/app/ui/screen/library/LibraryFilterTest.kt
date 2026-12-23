@@ -4,7 +4,6 @@ import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
-import io.grimoire.app.data.book.detectBookFormat
 import io.grimoire.app.data.preferences.AdultFilter
 import io.grimoire.app.data.preferences.NovelTypeFilter
 import io.grimoire.app.data.preferences.SortDirection
@@ -673,17 +672,5 @@ class LibraryFilterTest {
                 ),
             ),
         )
-    }
-
-    @Test
-    fun `import errors map to plain reasons`() {
-        assertEquals(
-            LibraryImportFailure.UNSUPPORTED,
-            importFailureFor(runCatching { detectBookFormat("image/png", "cover.png") }.exceptionOrNull()!!),
-        )
-        assertEquals(LibraryImportFailure.CANNOT_OPEN, importFailureFor(java.io.FileNotFoundException("gone")))
-        assertEquals(LibraryImportFailure.CANNOT_OPEN, importFailureFor(SecurityException("denied")))
-        assertEquals(LibraryImportFailure.UNREADABLE, importFailureFor(java.util.zip.ZipException("bad entry")))
-        assertEquals(LibraryImportFailure.UNREADABLE, importFailureFor(IllegalArgumentException("No spine")))
     }
 }

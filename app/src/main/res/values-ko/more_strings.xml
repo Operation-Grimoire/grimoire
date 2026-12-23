@@ -12,7 +12,6 @@
     <string name="action_set">시간 설정</string>
     <string name="action_disconnect">연결 해제</string>
     <string name="action_dismiss">닫기</string>
-    <string name="action_try_again">다시 시도</string>
     <string name="action_skip">건너뛰기</string>
     <string name="action_next">다음</string>
     <string name="status_error">오류</string>
@@ -152,7 +151,6 @@
     <string name="app_update_notification_tap_to_install">탭하여 설치</string>
     <string name="app_update_notification_failed">업데이트 다운로드 실패</string>
     <string name="error_verification_failed">다운로드 검증에 실패했어요. 다시 시도하거나 다른 네트워크로 바꿔 보세요</string>
-    <string name="app_update_download_failed">다운로드 실패</string>
 
     <!-- Downloads -->
     <string name="downloads_title">다운로드</string>
@@ -215,7 +213,6 @@
     <plurals name="tasks_warning_count"><item quantity="other">경고 %1$d개</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">오류 %1$d개</item></plurals>
     <string name="library_update_downloading_new">새 챕터 다운로드 중</string>
-    <string name="library_update_unexpected_error">문제가 발생했어요</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">새 잠긴 챕터 %1$d개</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d개 잠김</string>
 
@@ -224,7 +221,6 @@
     <string name="updates_open_novel">소설 열기</string>
     <string name="updates_delete_from_log">기록에서 삭제</string>
     <string name="updates_empty">새 챕터 없음</string>
-    <string name="updates_tab_subscribed">알림 켜짐</string>
     <string name="updates_tab_all">전체</string>
     <string name="updates_clear_title">업데이트를 지울까요?</string>
     <string name="updates_clear">업데이트 지우기</string>
@@ -258,7 +254,6 @@
     <string name="update_issues_dismiss_all">모두 닫기</string>
     <string name="update_issue_dismiss">닫기</string>
     <string name="update_issue_install_source">소스 설치</string>
-    <string name="update_issue_open_website">웹사이트 열기</string>
 
     <!-- Crash report -->
     <string name="crash_title">앱이 비정상 종료됨</string>
@@ -281,7 +276,7 @@
     <string name="notification_channel_app_updates">앱 업데이트</string>
     <string name="notification_channel_app_updates_desc">백그라운드 앱 업데이트 다운로드</string>
     <string name="notification_channel_library_updates">서재 업데이트</string>
-    <string name="notification_channel_library_updates_desc">백그라운드 서재 새로고침 진행 상황 및 결과</string>
+    <string name="notification_channel_library_updates_desc">백그라운드 서재 업데이트 진행 상황 및 결과</string>
     <string name="notification_channel_tts">읽어주기</string>
     <string name="notification_channel_tts_desc">읽어주기 재생 컨트롤</string>
     <string name="tts_error_missing_api_key">먼저 ElevenLabs API 키를 추가하세요</string>

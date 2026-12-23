@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">章数</string>
     <string name="library_settings_locked_totals">ロックされた章を合計に含める</string>
     <string name="library_settings_section_badges">表紙のバッジ</string>
+    <string name="library_settings_unread_badge">未読の章のバッジを表示</string>
     <string name="library_settings_read_badge">既読の進捗バッジを表示</string>
     <string name="library_settings_downloaded_badge">ダウンロード済みバッジを表示</string>
     <string name="library_settings_locked_badge">ロックされた章のバッジを表示</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">最新バージョンを使用しています</string>
     <string name="about_up_to_date">最新です</string>
     <string name="about_show_changelog">変更履歴を表示</string>
-    <string name="about_show_changelog_summary">%1$s のリリースノートを開く</string>
     <string name="about_updates_section">アップデート</string>
     <string name="about_update_popups">アップデートの自動通知</string>
     <string name="about_build_details">ビルドの詳細</string>

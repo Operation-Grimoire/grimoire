@@ -154,7 +154,7 @@ private fun ChapterAction.label(): String = stringResource(
         ChapterAction.MARK_UNREAD -> R.string.novel_mark_unread
         ChapterAction.DOWNLOAD -> R.string.novel_download
         ChapterAction.DELETE -> R.string.action_delete
-        ChapterAction.DOWNLOAD_AGAIN -> R.string.novel_redownload
+        ChapterAction.DOWNLOAD_AGAIN -> R.string.downloads_redownload
         ChapterAction.CANCEL_DOWNLOAD -> R.string.chapter_cancel_download
         ChapterAction.SELECT_ABOVE -> R.string.novel_select_above
         ChapterAction.SELECT_BELOW -> R.string.novel_select_below

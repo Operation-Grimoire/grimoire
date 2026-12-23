@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Conteggio capitoli</string>
     <string name="library_settings_locked_totals">Includi i capitoli bloccati nei totali</string>
     <string name="library_settings_section_badges">Badge sulle copertine</string>
+    <string name="library_settings_unread_badge">Mostra badge dei capitoli non letti</string>
     <string name="library_settings_read_badge">Mostra badge dei progressi</string>
     <string name="library_settings_downloaded_badge">Mostra badge dei download</string>
     <string name="library_settings_locked_badge">Mostra badge dei capitoli bloccati</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">Hai l’ultima versione</string>
     <string name="about_up_to_date">Aggiornato</string>
     <string name="about_show_changelog">Mostra le novità</string>
-    <string name="about_show_changelog_summary">Apri le note di rilascio di %1$s</string>
     <string name="about_updates_section">Aggiornamenti</string>
     <string name="about_update_popups">Avvisi automatici di aggiornamento</string>
     <string name="about_build_details">Dettagli della build</string>

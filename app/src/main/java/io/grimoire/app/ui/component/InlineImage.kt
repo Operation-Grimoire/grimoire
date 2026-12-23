@@ -83,7 +83,7 @@ internal fun InlineImageFrame(state: InlineImageState, modifier: Modifier = Modi
                 color = LocalContentColor.current,
                 textAlign = TextAlign.Center,
             )
-            TextButton(onClick = state::retry) { Text(stringResource(R.string.action_try_again), color = LocalContentColor.current) }
+            TextButton(onClick = state::retry) { Text(stringResource(R.string.action_retry), color = LocalContentColor.current) }
         }
     }
 }

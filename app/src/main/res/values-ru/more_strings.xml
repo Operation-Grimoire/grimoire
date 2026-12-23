@@ -12,7 +12,6 @@
     <string name="action_set">Задать время</string>
     <string name="action_disconnect">Отключить</string>
     <string name="action_dismiss">Скрыть</string>
-    <string name="action_try_again">Повторить</string>
     <string name="action_skip">Пропустить</string>
     <string name="action_next">Далее</string>
     <string name="status_error">Ошибка</string>
@@ -167,7 +166,6 @@
     <string name="app_update_notification_tap_to_install">Нажмите, чтобы установить</string>
     <string name="app_update_notification_failed">Не удалось загрузить обновление</string>
     <string name="error_verification_failed">Не удалось проверить загрузку — повторите попытку или смените сеть</string>
-    <string name="app_update_download_failed">Ошибка загрузки</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Загрузки</string>
@@ -230,7 +228,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d предупреждение</item><item quantity="few">%1$d предупреждения</item><item quantity="many">%1$d предупреждений</item><item quantity="other">%1$d предупреждения</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d ошибка</item><item quantity="few">%1$d ошибки</item><item quantity="many">%1$d ошибок</item><item quantity="other">%1$d ошибки</item></plurals>
     <string name="library_update_downloading_new">Загрузка новых глав</string>
-    <string name="library_update_unexpected_error">Что-то пошло не так</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d новая закрытая глава</item><item quantity="few">%1$d новые закрытые главы</item><item quantity="many">%1$d новых закрытых глав</item><item quantity="other">%1$d новой закрытой главы</item></plurals>
     <string name="library_update_new_with_locked">%1$s, закрытых: %2$d</string>
 
@@ -239,7 +236,6 @@
     <string name="updates_open_novel">Открыть новеллу</string>
     <string name="updates_delete_from_log">Удалить из журнала</string>
     <string name="updates_empty">Нет новых глав</string>
-    <string name="updates_tab_subscribed">Уведомления включены</string>
     <string name="updates_tab_all">Все</string>
     <string name="updates_clear_title">Очистить обновления?</string>
     <string name="updates_clear">Очистить обновления</string>
@@ -273,7 +269,6 @@
     <string name="update_issues_dismiss_all">Скрыть все</string>
     <string name="update_issue_dismiss">Скрыть</string>
     <string name="update_issue_install_source">Установить источник</string>
-    <string name="update_issue_open_website">Открыть сайт</string>
 
     <!-- Crash report -->
     <string name="crash_title">Сбой приложения</string>

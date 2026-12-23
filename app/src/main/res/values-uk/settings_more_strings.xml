@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Кількість розділів</string>
     <string name="library_settings_locked_totals">Враховувати заблоковані розділи</string>
     <string name="library_settings_section_badges">Значки на обкладинках</string>
+    <string name="library_settings_unread_badge">Значок непрочитаних розділів</string>
     <string name="library_settings_read_badge">Значок прогресу читання</string>
     <string name="library_settings_downloaded_badge">Значок завантажень</string>
     <string name="library_settings_locked_badge">Значок заблокованих розділів</string>
@@ -230,7 +231,6 @@
     <string name="about_latest_version">У вас найновіша версія</string>
     <string name="about_up_to_date">Оновлено</string>
     <string name="about_show_changelog">Показати список змін</string>
-    <string name="about_show_changelog_summary">Відкрити примітки до випуску %1$s</string>
     <string name="about_updates_section">Оновлення</string>
     <string name="about_update_popups">Спливні вікна оновлень</string>
     <string name="about_build_details">Відомості про збірку</string>

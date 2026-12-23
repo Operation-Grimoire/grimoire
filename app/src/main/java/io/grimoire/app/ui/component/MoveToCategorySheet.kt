@@ -36,8 +36,7 @@ import io.grimoire.app.ui.screen.library.rememberHiddenCategoriesUnlockState
  * null) carries a check.
  *
  * Pass [unlock] while hidden categories are locked: the last row then swaps this dialog to the
- * PIN step and back, instead of stacking a second dialog on it. [onUnlockClick] is the older
- * form, where the caller shows its own unlock dialog.
+ * PIN step and back, instead of stacking a second dialog on it.
  *
  * A dialog, not a bottom sheet: the list is lazy and height-capped, and it can
  * be opened from inside other sheets (the quick view) without stacking scrims.
@@ -50,7 +49,6 @@ fun MoveToCategorySheet(
     onDismiss: () -> Unit,
     currentCategoryId: Long? = null,
     showCurrent: Boolean = false,
-    onUnlockClick: (() -> Unit)? = null,
     unlock: HiddenCategoriesUnlock? = null,
 ) {
     var unlocking by rememberSaveable { mutableStateOf(false) }
@@ -69,7 +67,6 @@ fun MoveToCategorySheet(
     }
 
     val currentCategoryLabel = stringResource(R.string.current_category)
-    val openUnlock = if (unlock != null) ({ unlocking = true }) else onUnlockClick
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.move_to_category_title)) },
@@ -104,7 +101,7 @@ fun MoveToCategorySheet(
                             modifier = Modifier.clickable { onSelect(targetId) },
                         )
                     }
-                    if (openUnlock != null) {
+                    if (unlock != null) {
                         item(key = "unlock") {
                             ListItem(
                                 colors = ListItemDefaults.colors(
@@ -112,7 +109,7 @@ fun MoveToCategorySheet(
                                     headlineColor = MaterialTheme.colorScheme.primary,
                                 ),
                                 headlineContent = { Text(stringResource(R.string.unlock_hidden_categories)) },
-                                modifier = Modifier.clickable { openUnlock() },
+                                modifier = Modifier.clickable { unlocking = true },
                             )
                         }
                     }

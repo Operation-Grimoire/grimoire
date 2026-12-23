@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.sync.BookLockerSync
@@ -29,7 +28,6 @@ import javax.inject.Inject
 class BookLockerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val books: BookLockerSync,
-    private val account: AccountSync,
     runner: SyncRunner,
 ) : ViewModel() {
     private val novelUrl: String = savedStateHandle["url"] ?: ""
@@ -51,6 +49,4 @@ class BookLockerViewModel @Inject constructor(
     fun uploadAgain() {
         viewModelScope.launch { books.uploadAgain(novelUrl) }
     }
-
-    fun signIn() = account.signInAsync()
 }

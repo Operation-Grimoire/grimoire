@@ -385,7 +385,7 @@ class ReaderIntegrationTest {
         snapshot("visual-completion-retry")
         io { db.openHelper.writableDatabase.execSQL("DROP TRIGGER integration_write_fault") }
         // Trying again finishes what Back started.
-        compose.onNodeWithText(context.getString(R.string.action_try_again)).performClick()
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
         waitText("Integration book")
         assertTrue(first().read)
         assertEquals(at, first().firstReadAt)
@@ -404,7 +404,7 @@ class ReaderIntegrationTest {
         assertEquals(0L, completionRecord().intentRevision)
         snapshot("manual-retry-error")
         io { db.openHelper.writableDatabase.execSQL("DROP TRIGGER integration_write_fault") }
-        compose.onNodeWithText(context.getString(R.string.action_try_again)).performClick()
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
         compose.waitUntil(10_000) { first().read }
         val firstReadAt = requireNotNull(first().firstReadAt)
         assertEquals(0L, firstReadAt % 1000); assertEquals(1L, completionRecord().intentRevision); assertEquals(1, receipts())
@@ -578,7 +578,7 @@ class ReaderIntegrationTest {
         snapshot("detail-selected-chapters-passed")
     }
 
-    @Test fun detailMarkAllRetriesAtomicWriteThenRetriesOnlyWordCount() = journey("detail-mark-all") {
+    @Test fun detailMarkAllRetriesAtomicWriteThenCatchesUpWordCountsQuietly() = journey("detail-mark-all") {
         val hidden = ChapterEntity(id = 3, novelId = 1, url = "/integration/locked", name = "Locked chapter",
             chapterNumber = 3f, locked = true, readProgress = 0.25f, readAnchorItemIndex = 4, readAnchorItemOffset = 12)
         val unrelated = hidden.copy(id = 4, novelId = 2, url = "/integration/other")
@@ -607,21 +607,26 @@ class ReaderIntegrationTest {
             sql.execSQL("CREATE TRIGGER integration_write_fault BEFORE UPDATE OF wordCount ON chapters WHEN NEW.id=1 BEGIN SELECT RAISE(ABORT,'bulk word count failure'); END")
         }
         compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
-        waitText(context.getString(R.string.reader_completion_partial_error))
+        compose.waitUntil(10_000) { selectedRows().take(2).all { it.read } && receipts() == 1 }
+        // The chapters are read. Statistics that are behind are no reason to interrupt.
+        val retryLabel = context.getString(R.string.action_retry)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(retryLabel).fetchSemanticsNodes().isEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithText(retryLabel).assertDoesNotExist()
         val committed = selectedRows()
         val firstReadAt = requireNotNull(committed.first().firstReadAt)
         assertEquals(0L, firstReadAt % 1000)
         assertEquals(before.map { it.copy(read = true, firstReadAt = firstReadAt) }, committed)
         assertEquals(1L, completionRecord().intentRevision)
         assertEquals(1, receipts())
-        snapshot("detail-mark-all-partial-error")
+        snapshot("detail-mark-all-word-counts-behind")
 
         io {
             sql.execSQL("DROP TRIGGER integration_write_fault")
             sql.execSQL("CREATE TRIGGER integration_write_fault BEFORE UPDATE OF read ON chapters BEGIN SELECT RAISE(ABORT,'unexpected read rewrite'); END")
         }
-        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
-        compose.waitUntil(10_000) { selectedRows().take(2).all { it.wordCount > 0 } }
+        // They are caught up without being asked, at most 30 seconds after the last failure.
+        compose.waitUntil(45_000) { selectedRows().take(2).all { it.wordCount > 0 } }
         compose.waitForIdle()
         assertEquals(1L, completionRecord().intentRevision)
         assertEquals(1, receipts())

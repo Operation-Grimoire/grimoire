@@ -202,7 +202,7 @@ private fun FailedBody(failure: AuthFailure, onDismiss: () -> Unit, onRetry: () 
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
     )
-    Button(onClick = onRetry) { Text(stringResource(R.string.action_try_again)) }
+    Button(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
     TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_dismiss)) }
 }
 

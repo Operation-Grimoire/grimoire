@@ -12,7 +12,6 @@
     <string name="action_set">Đặt giờ</string>
     <string name="action_disconnect">Ngắt kết nối</string>
     <string name="action_dismiss">Bỏ qua</string>
-    <string name="action_try_again">Thử lại</string>
     <string name="action_skip">Bỏ qua</string>
     <string name="action_next">Tiếp</string>
     <string name="status_error">Lỗi</string>
@@ -152,7 +151,6 @@
     <string name="app_update_notification_tap_to_install">Chạm để cài đặt</string>
     <string name="app_update_notification_failed">Tải bản cập nhật thất bại</string>
     <string name="error_verification_failed">Xác minh bản tải xuống thất bại — hãy thử lại hoặc đổi mạng</string>
-    <string name="app_update_download_failed">Tải xuống thất bại</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Tải xuống</string>
@@ -215,7 +213,6 @@
     <plurals name="tasks_warning_count"><item quantity="other">%1$d cảnh báo</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d lỗi</item></plurals>
     <string name="library_update_downloading_new">Đang tải chương mới</string>
-    <string name="library_update_unexpected_error">Đã xảy ra lỗi</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d chương bị khóa mới</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d bị khóa</string>
 
@@ -224,7 +221,6 @@
     <string name="updates_open_novel">Mở truyện</string>
     <string name="updates_delete_from_log">Xóa khỏi nhật ký</string>
     <string name="updates_empty">Không có chương mới</string>
-    <string name="updates_tab_subscribed">Bật thông báo</string>
     <string name="updates_tab_all">Tất cả</string>
     <string name="updates_clear_title">Xóa danh sách cập nhật?</string>
     <string name="updates_clear">Xóa danh sách cập nhật</string>
@@ -258,7 +254,6 @@
     <string name="update_issues_dismiss_all">Bỏ qua tất cả</string>
     <string name="update_issue_dismiss">Bỏ qua</string>
     <string name="update_issue_install_source">Cài nguồn</string>
-    <string name="update_issue_open_website">Mở trang web</string>
 
     <!-- Crash report -->
     <string name="crash_title">Ứng dụng gặp sự cố</string>
@@ -281,7 +276,7 @@
     <string name="notification_channel_app_updates">Cập nhật ứng dụng</string>
     <string name="notification_channel_app_updates_desc">Tải bản cập nhật ứng dụng trong nền</string>
     <string name="notification_channel_library_updates">Cập nhật thư viện</string>
-    <string name="notification_channel_library_updates_desc">Tiến trình và kết quả làm mới thư viện trong nền</string>
+    <string name="notification_channel_library_updates_desc">Tiến trình và kết quả cập nhật thư viện trong nền</string>
     <string name="notification_channel_tts">Đọc to</string>
     <string name="notification_channel_tts_desc">Điều khiển phát khi đọc to</string>
     <string name="tts_error_missing_api_key">Hãy thêm khóa API ElevenLabs trước</string>

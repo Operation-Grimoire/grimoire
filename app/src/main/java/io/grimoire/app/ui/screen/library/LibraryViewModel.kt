@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import android.net.Uri
-import android.util.Log
 import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.book.LOCAL_PKG
@@ -35,6 +34,7 @@ import io.grimoire.app.ui.component.sheet.FilterTriState
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,30 +46,16 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.FileNotFoundException
 import javax.inject.Inject
 
-private const val TAG = "LibraryViewModel"
 private const val KEY_SEARCH_QUERY = "library_search_query"
 
 internal sealed interface LibraryImportMessage {
-    data class Added(val title: String) : LibraryImportMessage
-    data class Failed(val reason: LibraryImportFailure) : LibraryImportMessage
-}
+    /** [url] is the book's key, to open it with. */
+    data class Imported(val title: String, val url: String, val alreadyInLibrary: Boolean) : LibraryImportMessage
 
-/** Why a book could not be imported. The raw error only goes to the log. */
-internal enum class LibraryImportFailure { CANNOT_OPEN, UNSUPPORTED, UNREADABLE, NOT_ADDED }
-
-internal fun importFailureFor(error: Throwable): LibraryImportFailure {
-    // BookImporter reports these two as plain exceptions; only the message tells them apart
-    // from a parser's own checks. Anything new falls back to "couldn't read this book".
-    val message = error.message.orEmpty()
-    return when {
-        message.startsWith("Unsupported book format") -> LibraryImportFailure.UNSUPPORTED
-        error is FileNotFoundException || error is SecurityException ||
-            message.startsWith("Unable to open") -> LibraryImportFailure.CANNOT_OPEN
-        else -> LibraryImportFailure.UNREADABLE
-    }
+    /** [text] is a localized sentence from [BookImporter]; the raw error only goes to the log. */
+    data class Failed(val text: String) : LibraryImportMessage
 }
 
 /** Which badges covers and rows carry, and how their counts treat locked chapters. */
@@ -123,34 +109,24 @@ class LibraryViewModel @Inject constructor(
     private val _importMessage = MutableStateFlow<LibraryImportMessage?>(null)
     internal val importMessage: StateFlow<LibraryImportMessage?> = _importMessage.asStateFlow()
 
-    /** The latest [stageBook] call; an older one that finishes late is discarded. */
-    private var stagingToken = 0
+    private var stagingJob: Job? = null
 
     /** Parse the picked book and surface its metadata for confirmation. */
     fun stageBook(uri: Uri) {
         if (_staging.value || _pendingImport.value != null) return
         _staging.value = true
-        val token = ++stagingToken
-        viewModelScope.launch {
-            val result = bookImporter.stage(uri)
-            if (token != stagingToken) {
-                result.getOrNull()?.let(bookImporter::discard)
-                return@launch
-            }
-            result.fold(
+        stagingJob = viewModelScope.launch {
+            bookImporter.stage(uri).fold(
                 onSuccess = { _pendingImport.value = it },
-                onFailure = { e ->
-                    Log.w(TAG, "Could not open the picked book", e)
-                    _importMessage.value = LibraryImportMessage.Failed(importFailureFor(e))
-                },
+                onFailure = { _importMessage.value = importFailed(it) },
             )
             _staging.value = false
         }
     }
 
-    /** Stops waiting for the picked book. Parsing can't be interrupted, so its result is dropped. */
+    /** Stops waiting for the picked book; [BookImporter.stage] lets go of what it has read. */
     fun cancelStaging() {
-        stagingToken++
+        stagingJob?.cancel()
         _staging.value = false
     }
 
@@ -171,16 +147,15 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             val result = bookImporter.commit(staged)
             _importMessage.value = result.fold(
-                onSuccess = { LibraryImportMessage.Added(it.title) },
-                onFailure = { e ->
-                    Log.w(TAG, "Could not add the book", e)
-                    LibraryImportMessage.Failed(LibraryImportFailure.NOT_ADDED)
-                },
+                onSuccess = { LibraryImportMessage.Imported(it.title, staged.url, it.alreadyInLibrary) },
+                onFailure = ::importFailed,
             )
             _pendingImport.value = null
             _importing.value = false
         }
     }
+
+    private fun importFailed(error: Throwable) = LibraryImportMessage.Failed(error.message.orEmpty())
 
     fun consumeImportMessage() {
         _importMessage.value = null

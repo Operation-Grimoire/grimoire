@@ -12,7 +12,6 @@
     <string name="action_set">Imposta ora</string>
     <string name="action_disconnect">Disconnetti</string>
     <string name="action_dismiss">Ignora</string>
-    <string name="action_try_again">Riprova</string>
     <string name="action_skip">Salta</string>
     <string name="action_next">Avanti</string>
     <string name="status_error">Errore</string>
@@ -162,7 +161,6 @@
     <string name="app_update_notification_tap_to_install">Tocca per installare</string>
     <string name="app_update_notification_failed">Download dell’aggiornamento non riuscito</string>
     <string name="error_verification_failed">Verifica del download non riuscita: riprova o cambia rete</string>
-    <string name="app_update_download_failed">Download non riuscito</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Download</string>
@@ -225,7 +223,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d avviso</item><item quantity="many">%1$d avvisi</item><item quantity="other">%1$d avvisi</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d errore</item><item quantity="many">%1$d errori</item><item quantity="other">%1$d errori</item></plurals>
     <string name="library_update_downloading_new">Download dei nuovi capitoli</string>
-    <string name="library_update_unexpected_error">Si è verificato un problema</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d nuovo capitolo bloccato</item><item quantity="many">%1$d nuovi capitoli bloccati</item><item quantity="other">%1$d nuovi capitoli bloccati</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d bloccati</string>
 
@@ -234,7 +231,6 @@
     <string name="updates_open_novel">Apri romanzo</string>
     <string name="updates_delete_from_log">Elimina dal registro</string>
     <string name="updates_empty">Nessun nuovo capitolo</string>
-    <string name="updates_tab_subscribed">Notifiche attive</string>
     <string name="updates_tab_all">Tutti</string>
     <string name="updates_clear_title">Cancellare gli aggiornamenti?</string>
     <string name="updates_clear">Cancella aggiornamenti</string>
@@ -268,7 +264,6 @@
     <string name="update_issues_dismiss_all">Ignora tutti</string>
     <string name="update_issue_dismiss">Ignora</string>
     <string name="update_issue_install_source">Installa fonte</string>
-    <string name="update_issue_open_website">Apri sito web</string>
 
     <!-- Crash report -->
     <string name="crash_title">L’app si è arrestata</string>

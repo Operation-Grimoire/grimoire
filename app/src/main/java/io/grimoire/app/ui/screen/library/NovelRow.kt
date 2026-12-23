@@ -94,10 +94,10 @@ internal fun NovelRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (notify) {
-                        StatusIcon(AppIcons.Notifications, stringResource(R.string.library_notifications_enabled))
+                        StatusIcon(AppIcons.Notifications, stringResource(R.string.novel_notifications_on))
                     }
                     if (novel.autoDownloadNewChapters) {
-                        StatusIcon(AppIcons.CloudDownload, stringResource(R.string.library_auto_download_enabled))
+                        StatusIcon(AppIcons.CloudDownload, stringResource(R.string.novel_auto_download_on))
                     }
                     NovelUnreadBadge(unread)
                 }

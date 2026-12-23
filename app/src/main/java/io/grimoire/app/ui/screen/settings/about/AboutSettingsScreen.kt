@@ -131,10 +131,10 @@ fun AboutSettingsScreen(
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.about_check_updates)) },
                     supportingContent = when (checkState) {
-                        is CheckState.Idle -> null
-                        is CheckState.Checking -> R.string.about_checking
-                        is CheckState.UpToDate -> R.string.about_latest_version
-                        is CheckState.Error -> R.string.about_check_failed
+                        CheckState.Idle -> null
+                        CheckState.Checking -> R.string.about_checking
+                        CheckState.UpToDate -> R.string.about_latest_version
+                        CheckState.Error -> R.string.about_check_failed
                     }?.let { status ->
                         {
                             Text(
@@ -146,20 +146,20 @@ fun AboutSettingsScreen(
                     },
                     trailingContent = {
                         when (checkState) {
-                            is CheckState.Checking -> CircularProgressIndicator(
+                            CheckState.Checking -> CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
                             )
-                            is CheckState.UpToDate -> Icon(
+                            CheckState.UpToDate -> Icon(
                                 AppIcons.CheckCircle,
                                 contentDescription = stringResource(R.string.about_up_to_date),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
-                            is CheckState.Error -> Icon(
+                            CheckState.Error -> Icon(
                                 AppIcons.Refresh,
                                 contentDescription = stringResource(R.string.action_retry),
                             )
-                            is CheckState.Idle -> Icon(
+                            CheckState.Idle -> Icon(
                                 AppIcons.Refresh,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,

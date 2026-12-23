@@ -71,7 +71,7 @@
     <string name="novel_action_in_library">서재에 있음</string>
     <string name="novel_action_rate">평가</string>
     <string name="novel_action_webview">웹사이트</string>
-    <string name="novel_metadata_edited">편집됨 · 탭하여 변경</string>
+    <string name="novel_metadata_edited">편집됨, 탭하여 변경</string>
     <string name="novel_source_uninstalled">소스가 설치되지 않음</string>
     <string name="novel_source_uninstalled_named">%1$s(설치되지 않음)</string>
     <string name="novel_rating_out_of_five">5점 만점에 %1$s점</string>

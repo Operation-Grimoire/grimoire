@@ -35,6 +35,12 @@ import io.grimoire.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+/** A PIN is 4 to 8 digits. */
+internal val PIN_LENGTHS = 4..8
+
+/** [text] as far as it can be a PIN. */
+internal fun pinDigits(text: String): String = text.filter { it in '0'..'9' }.take(PIN_LENGTHS.last)
+
 /** What a surface needs to unlock hidden categories: the PIN check and the biometric shortcut. */
 class HiddenCategoriesUnlock(
     val biometricEnabled: Boolean,
@@ -59,7 +65,7 @@ internal class HiddenCategoriesUnlockState(
     val canSubmit: Boolean get() = pin.isNotBlank() && !checking
 
     fun onPinChange(value: String) {
-        pin = value.filter(Char::isDigit)
+        pin = pinDigits(value)
         error = null
     }
 

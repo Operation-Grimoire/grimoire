@@ -65,7 +65,6 @@
     <string name="onboarding_notifications_benefit_downloads_body">Следите за фоновой загрузкой глав для чтения офлайн.</string>
     <string name="onboarding_notifications_benefit_backups_title">Резервное копирование</string>
     <string name="onboarding_notifications_benefit_backups_body">Получите уведомление, если при автосохранении возникнет ошибка.</string>
-    <string name="onboarding_notifications_enabled_title">Уведомления включены</string>
     <string name="onboarding_notifications_enabled_body">Вы будете узнавать о новых главах и завершённых загрузках.</string>
     <string name="onboarding_notifications_allow">Разрешить уведомления</string>
     <string name="onboarding_notifications_denied_hint">Уведомления для Grimoire заблокированы. Их можно включить в системных настройках.</string>
@@ -98,7 +97,6 @@
     <string name="library_lock_hidden_categories">Заблокировать скрытые категории</string>
     <string name="library_filter_and_sort">Фильтр и сортировка</string>
     <string name="library_more_actions">Другие действия</string>
-    <string name="library_importing_epub">Открытие книги…</string>
     <string name="library_import_epub">Импортировать книгу</string>
     <string name="library_manage_categories">Управление категориями</string>
     <string name="library_mark_read">Прочитано</string>
@@ -164,7 +162,6 @@
     <string name="library_type_web">Веб</string>
     <string name="library_filter_unread_only">Непрочитанные</string>
     <string name="library_filter_has_downloads">Скачанные</string>
-    <string name="library_filter_notifications_on">Уведомления включены</string>
     <string name="library_filter_auto_download_on">Автозагрузка включена</string>
     <string name="library_filter_rating_any">Любая</string>
     <string name="library_sort_last_read">Последнее чтение</string>
@@ -204,17 +201,10 @@
         <item quantity="other">%1$d главы</item>
     </plurals>
     <string name="library_genre_separator">, </string>
-    <string name="library_add_to_library">Добавить в библиотеку</string>
-    <string name="library_import_cannot_open">Не удалось открыть этот файл</string>
-    <string name="library_import_unsupported">Выберите файл EPUB или TXT</string>
-    <string name="library_import_unreadable">Не удалось прочитать эту книгу</string>
-    <string name="library_import_not_added">Не удалось добавить эту книгу</string>
     <string name="library_import_added">«%1$s» добавлена в библиотеку</string>
+    <string name="library_import_already_added">Уже в библиотеке</string>
     <string name="library_local_source">Локальный</string>
     <string name="library_unknown_source">Источник %1$d</string>
-    <string name="library_locked_chapters">Закрытые главы</string>
-    <string name="library_notifications_enabled">Уведомления включены</string>
-    <string name="library_auto_download_enabled">Автозагрузка включена</string>
 
     <!-- Shared source components -->
     <string name="filter_all">Любой</string>
@@ -278,12 +268,10 @@
     <string name="share_card_read">прочитано</string>
     <string name="share_card_chapters">Главы: %1$d / %2$d</string>
     <string name="share_card_words_read">Прочитано слов: %1$s</string>
-    <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Настройки</string>
     <string name="action_more_actions">Другие действия</string>
     <string name="action_open_in_webview">Открыть сайт</string>
     <string name="action_open_in_browser">Открыть в браузере</string>
-    <string name="action_copy_url">Копировать ссылку</string>
     <string name="action_stop_loading">Остановить загрузку</string>
     <string name="action_clear_search">Очистить поиск</string>
     <string name="action_download">Скачать</string>
@@ -324,16 +312,9 @@
     <string name="source_filter_include">Включено</string>
     <string name="source_filter_exclude">Исключено</string>
     <string name="source_filter_any">Любой</string>
-    <plurals name="source_filter_selected_count">
-        <item quantity="one">Выбрано: %1$d</item>
-        <item quantity="few">Выбрано: %1$d</item>
-        <item quantity="many">Выбрано: %1$d</item>
-        <item quantity="other">Выбрано: %1$d</item>
-    </plurals>
     <string name="source_filter_no_matches">Нет совпадений</string>
 
     <!-- Novel details -->
-    <string name="novel_action_add_to_library">В библиотеку</string>
     <string name="novel_expand">Развернуть</string>
     <string name="novel_collapse">Свернуть</string>
     <string name="novel_edit_field_title">Название</string>
@@ -407,7 +388,6 @@
     <string name="novel_mark_read">Прочитано</string>
     <string name="novel_mark_unread">Не прочитано</string>
     <string name="novel_download">Скачать</string>
-    <string name="novel_redownload">Скачать снова</string>
     <string name="novel_select_above">Выбрать выше</string>
     <string name="novel_select_below">Выбрать ниже</string>
     <string name="novel_download_epub">Скачать EPUB</string>
@@ -607,7 +587,7 @@
     <string name="extensions_all">Все</string>
     <string name="extensions_hide_adult">Скрыть 18+</string>
     <string name="extensions_only_adult">Только 18+</string>
-    <string name="extensions_update_available">%1$s → %2$s</string>
+    <string name="extensions_update_available">С %1$s до %2$s</string>
     <string name="extensions_update">Обновить</string>
     <string name="extensions_empty_all">Расширения не найдены</string>
     <string name="extensions_empty_updates">Всё обновлено</string>
@@ -633,10 +613,8 @@
     <string name="reader_position_empty">В этой главе нет видимого содержимого</string>
     <string name="reader_position_reload">Перезагрузите эту главу, чтобы сохранить позицию чтения</string>
     <string name="reader_completion_save_error">Статус чтения не сохранён</string>
-    <string name="reader_completion_partial_error">Статус чтения сохранён, но не удалось обновить количество слов.</string>
     <string name="reader_completion_changed_error">Не удалось изменить статус чтения. Повторите действие.</string>
     <string name="bulk_completion_save_error">Часть изменений сохранена. Повторите попытку, чтобы сохранить остальные изменения.</string>
-    <string name="bulk_completion_word_count_error">Часть изменений сохранена. Не удалось обновить количество слов. Повторите попытку, чтобы продолжить.</string>
     <string name="bulk_completion_changed_error">Часть изменений сохранена. Выберите оставшиеся элементы снова, чтобы обновить их.</string>
     <!-- Private extension installation & management -->
     <string name="browse_settings_private_extensions">Устанавливать расширения внутри Grimoire (рекомендуется)</string>

@@ -26,7 +26,7 @@ ui/                  Compose UI (Scaffold, NavHost, screens, ViewModels)
   AppRoutes.kt         Route constants + TopLevelDestination
   component/           Shared composables
   screen/              browse / downloads / extensions / library / migrate /
-                       more / novelupdates / reader / settings (15 subscreens) /
+                       more / novelupdates / reader / settings (16 subscreens) /
                        tasks / updates / webview
   theme/               Android wrapper (dynamic color, system bars); palettes live in :shared-ui
   update/
@@ -81,7 +81,7 @@ Keep the same package — the screen's main composable still calls the moved hel
 | `libraryDestination` | Library tab (consumes EPUB/TXT import intents), Manage categories |
 | `browseGraph` | Browse home, global search, NovelUpdates browser / search / series |
 | `moreDestinations` | More, Downloads, Statistics, Tasks, Library updates, Update issues, About |
-| `settingsGraph` | 15 settings sub-screens, all sharing the `SettingsViewModel` via `getBackStackEntry(SETTINGS_GRAPH_ROUTE)` |
+| `settingsGraph` | The settings menu and 16 sub-screens; those with plain preferences share the `SettingsViewModel` via `getBackStackEntry(SETTINGS_GRAPH_ROUTE)` |
 | `sourceDestinations` | Extensions, Source browse, Source settings, Source languages, Source login |
 | `novelDetailDestinations` | Novel detail + migrate |
 | `readerDestinations` | Reader + in-app WebView |
@@ -135,10 +135,9 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 ## Known pre-existing warnings (don't fix in unrelated PRs)
 
 - `NovelDetailViewModel.kt` flatMapLatest needs `@OptIn(ExperimentalCoroutinesApi::class)` — pre-existing
-- `AppUpdateUi.kt` uses `Icons.Filled.List` instead of `AutoMirrored.Filled.List`
 - `AppUpdateChecker.kt` + `AppUpdateViewModel.kt` hit the Kotlin 2.2 annotation-target migration warning (KT-73255)
 - `androidx.media` MediaSessionCompat deprecation in the TTS service (whole-service migration to media3 is its own PR)
-- `SourceBrowseScreen.kt` uses deprecated `MenuAnchorType` typealias (renamed to `ExposedDropdownMenuAnchorType`)
+- `FilterFormDialog.kt` and `SourceSettingsScreen.kt` use deprecated `MenuAnchorType` typealias (renamed to `ExposedDropdownMenuAnchorType`)
 - ChapterEntity Room query mismatch warnings (`downloadedContent` not returned by some queries)
 
 ## Don'ts
@@ -166,12 +165,13 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
 | Updates + History rows (cover, day header, collapsible group, "Show more") | `ui/component/NovelLogRow.kt`, `ui/component/NovelCover.kt` |
 | Why a library update failed (stored code → localized text) | `data/libraryupdate/UpdateFailure.kt`, `ui/screen/updates/UpdateIssueKind.kt` |
-| More tab dot (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
+| More tab dot and More's update counts (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `ui/screen/more/MoreViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
 | Selection bar (three labeled actions + overflow) | `SelectionActionBar` in `shared-ui`'s `component/SelectionBars.kt` |
 | Room schema | `data/local/AppDatabase.kt`, `data/local/entity/*` |
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |
 | Backup format | `data/backup/BackupModels.kt` |
+| Why a book was not imported (typed failure → localized text) | `data/book/BookImportFailure.kt` |
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |
 | GitHub OAuth | `auth/github/*` and `di/GitHubAuthModule.kt` |
 | Grimoire account sign-in + sync screen | `auth/account/*`, `di/AccountModule.kt`, `ui/screen/settings/account/*` (service settings: `GRIMOIRE_*` BuildConfig fields) |

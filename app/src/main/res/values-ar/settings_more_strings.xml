@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">أعداد الفصول</string>
     <string name="library_settings_locked_totals">تضمين الفصول المقفلة في الإجماليات</string>
     <string name="library_settings_section_badges">شارات الغلاف</string>
+    <string name="library_settings_unread_badge">إظهار شارة الفصول غير المقروءة</string>
     <string name="library_settings_read_badge">إظهار شارة تقدّم القراءة</string>
     <string name="library_settings_downloaded_badge">إظهار شارة التنزيل</string>
     <string name="library_settings_locked_badge">إظهار شارة الفصول المقفلة</string>
@@ -248,7 +249,6 @@
     <string name="about_latest_version">أنت تستخدم أحدث إصدار</string>
     <string name="about_up_to_date">محدَّث</string>
     <string name="about_show_changelog">عرض سجل التغييرات</string>
-    <string name="about_show_changelog_summary">فتح ملاحظات إصدار %1$s</string>
     <string name="about_updates_section">التحديثات</string>
     <string name="about_update_popups">نوافذ التحديث التلقائية</string>
     <string name="about_build_details">تفاصيل البنية</string>

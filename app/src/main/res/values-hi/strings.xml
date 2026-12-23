@@ -65,7 +65,6 @@
     <string name="onboarding_notifications_benefit_downloads_body">ऑफ़लाइन अध्यायों के बैकग्राउंड डाउनलोड ट्रैक करें।</string>
     <string name="onboarding_notifications_benefit_backups_title">नियोजित बैकअप</string>
     <string name="onboarding_notifications_benefit_backups_body">स्वचालित बैकअप में कोई समस्या आने पर सूचना पाएँ।</string>
-    <string name="onboarding_notifications_enabled_title">नोटिफिकेशन चालू हैं</string>
     <string name="onboarding_notifications_enabled_body">आपको नए अध्यायों और पूरे हुए डाउनलोड की सूचना मिलेगी।</string>
     <string name="onboarding_notifications_allow">नोटिफिकेशन की अनुमति दें</string>
     <string name="onboarding_notifications_denied_hint">Grimoire के लिए नोटिफिकेशन बंद हैं। आप सिस्टम सेटिंग्स में इन्हें कभी भी चालू कर सकते हैं।</string>
@@ -96,7 +95,6 @@
     <string name="library_lock_hidden_categories">छिपी श्रेणियाँ लॉक करें</string>
     <string name="library_filter_and_sort">फ़िल्टर और क्रम</string>
     <string name="library_more_actions">और विकल्प</string>
-    <string name="library_importing_epub">किताब खोली जा रही है…</string>
     <string name="library_import_epub">किताब इंपोर्ट करें</string>
     <string name="library_manage_categories">श्रेणियाँ प्रबंधित करें</string>
     <string name="library_mark_read">पढ़ा हुआ मार्क करें</string>
@@ -154,7 +152,6 @@
     <string name="library_type_web">वेब</string>
     <string name="library_filter_unread_only">अनपढ़े</string>
     <string name="library_filter_has_downloads">डाउनलोड किए गए</string>
-    <string name="library_filter_notifications_on">सूचनाएँ चालू</string>
     <string name="library_filter_auto_download_on">ऑटो-डाउनलोड चालू</string>
     <string name="library_filter_rating_any">कोई भी</string>
     <string name="library_sort_last_read">आख़िरी बार पढ़ा</string>
@@ -192,17 +189,10 @@
         <item quantity="other">%1$d अध्याय</item>
     </plurals>
     <string name="library_genre_separator">, </string>
-    <string name="library_add_to_library">लाइब्रेरी में जोड़ें</string>
-    <string name="library_import_cannot_open">यह फ़ाइल नहीं खुल सकी</string>
-    <string name="library_import_unsupported">EPUB या TXT फ़ाइल चुनें</string>
-    <string name="library_import_unreadable">यह किताब पढ़ी नहीं जा सकी</string>
-    <string name="library_import_not_added">यह किताब जोड़ी नहीं जा सकी</string>
     <string name="library_import_added">“%1$s” लाइब्रेरी में जोड़ा गया</string>
+    <string name="library_import_already_added">लाइब्रेरी में पहले से है</string>
     <string name="library_local_source">लोकल</string>
     <string name="library_unknown_source">स्रोत %1$d</string>
-    <string name="library_locked_chapters">लॉक किए गए अध्याय</string>
-    <string name="library_notifications_enabled">सूचनाएँ चालू हैं</string>
-    <string name="library_auto_download_enabled">ऑटो-डाउनलोड चालू है</string>
 
     <!-- Shared source components -->
     <string name="filter_all">कोई भी</string>
@@ -262,12 +252,10 @@
     <string name="share_card_read">पढ़ा</string>
     <string name="share_card_chapters">%1$d / %2$d अध्याय</string>
     <string name="share_card_words_read">%1$s शब्द पढ़े</string>
-    <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">सेटिंग्स</string>
     <string name="action_more_actions">और विकल्प</string>
     <string name="action_open_in_webview">वेबसाइट खोलें</string>
     <string name="action_open_in_browser">ब्राउज़र में खोलें</string>
-    <string name="action_copy_url">लिंक कॉपी करें</string>
     <string name="action_stop_loading">लोड करना रोकें</string>
     <string name="action_clear_search">खोज साफ़ करें</string>
     <string name="action_download">डाउनलोड करें</string>
@@ -308,14 +296,9 @@
     <string name="source_filter_include">शामिल</string>
     <string name="source_filter_exclude">बाहर</string>
     <string name="source_filter_any">कोई भी</string>
-    <plurals name="source_filter_selected_count">
-        <item quantity="one">%1$d चुना गया</item>
-        <item quantity="other">%1$d चुने गए</item>
-    </plurals>
     <string name="source_filter_no_matches">कोई मेल नहीं</string>
 
     <!-- Novel details -->
-    <string name="novel_action_add_to_library">लाइब्रेरी में जोड़ें</string>
     <string name="novel_expand">फैलाएँ</string>
     <string name="novel_collapse">समेटें</string>
     <string name="novel_edit_field_title">शीर्षक</string>
@@ -385,7 +368,6 @@
     <string name="novel_mark_read">पढ़ा हुआ मार्क करें</string>
     <string name="novel_mark_unread">अनपढ़ा मार्क करें</string>
     <string name="novel_download">डाउनलोड करें</string>
-    <string name="novel_redownload">फिर से डाउनलोड करें</string>
     <string name="novel_select_above">ऊपर वाले चुनें</string>
     <string name="novel_select_below">नीचे वाले चुनें</string>
     <string name="novel_download_epub">EPUB डाउनलोड करें</string>
@@ -605,10 +587,8 @@
     <string name="reader_position_empty">इस अध्याय में दिखाई देने वाली सामग्री नहीं है</string>
     <string name="reader_position_reload">पढ़ने की स्थिति सहेजने के लिए यह अध्याय फिर लोड करें</string>
     <string name="reader_completion_save_error">पढ़ा हुआ या अपठित चिह्न सहेजा नहीं गया</string>
-    <string name="reader_completion_partial_error">पढ़ा हुआ या अपठित चिह्न सहेज लिया गया, लेकिन शब्दों की संख्या अपडेट नहीं हो सकी।</string>
     <string name="reader_completion_changed_error">पढ़ा हुआ या अपठित चिह्न बदला नहीं जा सका। फिर से प्रयास करें।</string>
     <string name="bulk_completion_save_error">कुछ बदलाव सहेजे गए। बाकी चुने गए आइटम सहेजने के लिए फिर से प्रयास करें।</string>
-    <string name="bulk_completion_word_count_error">कुछ बदलाव सहेजे गए। शब्दों की संख्या अपडेट नहीं हो सकी। जारी रखने के लिए फिर से प्रयास करें।</string>
     <string name="bulk_completion_changed_error">कुछ बदलाव सहेजे गए। बाकी आइटम अपडेट करने के लिए उन्हें फिर से चुनें।</string>
     <!-- Private extension installation & management -->
     <string name="browse_settings_private_extensions">Grimoire के अंदर एक्सटेंशन इंस्टॉल करें (अनुशंसित)</string>

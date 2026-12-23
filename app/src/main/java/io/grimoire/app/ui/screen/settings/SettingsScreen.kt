@@ -22,19 +22,14 @@ import io.grimoire.app.ui.screen.settings.connections.ConnectionsSettingsViewMod
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 
-/**
- * The settings menu. Haptics and the NovelUpdates panel moved into Library and Browse, so
- * [onNavigateToBehavior] and [onNavigateToNovelUpdates] stay only for the navigation graph.
- */
+/** The settings menu. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SettingsScreen(
     accountState: AccountSyncState,
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToAppearance: () -> Unit,
-    onNavigateToBehavior: () -> Unit,
     onNavigateToLibrary: () -> Unit,
     onNavigateToBrowse: () -> Unit,
     onNavigateToLanguages: () -> Unit,
@@ -44,7 +39,6 @@ fun SettingsScreen(
     onNavigateToBackup: () -> Unit,
     onNavigateToData: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
-    onNavigateToNovelUpdates: () -> Unit,
     onNavigateToConnections: () -> Unit,
     modifier: Modifier = Modifier,
     connectionsViewModel: ConnectionsSettingsViewModel = hiltViewModel(),

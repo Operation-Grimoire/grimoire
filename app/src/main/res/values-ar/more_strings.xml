@@ -12,7 +12,6 @@
     <string name="action_set">تعيين الوقت</string>
     <string name="action_disconnect">قطع الاتصال</string>
     <string name="action_dismiss">تجاهل</string>
-    <string name="action_try_again">حاول مجددًا</string>
     <string name="action_skip">تخطٍّ</string>
     <string name="action_next">التالي</string>
     <string name="status_error">خطأ</string>
@@ -177,7 +176,6 @@
     <string name="app_update_notification_tap_to_install">انقر للتثبيت</string>
     <string name="app_update_notification_failed">فشل تنزيل التحديث</string>
     <string name="error_verification_failed">فشل التحقق من التنزيل — حاول مجددًا أو بدّل الشبكة</string>
-    <string name="app_update_download_failed">فشل التنزيل</string>
 
     <!-- Downloads -->
     <string name="downloads_title">التنزيلات</string>
@@ -317,7 +315,6 @@
         <item quantity="other">%1$d خطأ</item>
     </plurals>
     <string name="library_update_downloading_new">جارٍ تنزيل الفصول الجديدة</string>
-    <string name="library_update_unexpected_error">حدث خطأ ما</string>
     <plurals name="library_update_new_locked_chapters">
         <item quantity="zero">%1$d فصل مقفل جديد</item>
         <item quantity="one">%1$d فصل مقفل جديد</item>
@@ -333,7 +330,6 @@
     <string name="updates_open_novel">فتح الرواية</string>
     <string name="updates_delete_from_log">حذف من السجل</string>
     <string name="updates_empty">لا توجد فصول جديدة</string>
-    <string name="updates_tab_subscribed">الإشعارات مفعّلة</string>
     <string name="updates_tab_all">الكل</string>
     <string name="updates_clear_title">هل تريد مسح التحديثات؟</string>
     <string name="updates_clear">مسح التحديثات</string>
@@ -374,7 +370,6 @@
     <string name="update_issues_dismiss_all">تجاهل الكل</string>
     <string name="update_issue_dismiss">تجاهل</string>
     <string name="update_issue_install_source">تثبيت المصدر</string>
-    <string name="update_issue_open_website">فتح الموقع</string>
 
     <!-- Crash report -->
     <string name="crash_title">تعطّل التطبيق</string>

@@ -9,12 +9,18 @@ import io.grimoire.reading.state.PreparedReadingCompletionBatch
 import io.grimoire.reading.state.ReadingCompletionSelection
 import io.grimoire.reading.state.SelectedReadingCompletionIntent
 import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BulkReadingCompletionTest {
     private class Batch(val id: Int, override val read: Boolean) : PreparedReadingCompletionBatch
 
@@ -66,22 +72,27 @@ class BulkReadingCompletionTest {
         assertNull(completion.notice.value)
     }
 
-    @Test fun retriesBackfillThenResumesWithNextGroup() = runBlocking<Unit> {
+    @Test fun wordCountsThatFallBehindAreCaughtUpWithoutANotice() = runTest {
         val store = Store()
         var backfills = 0
         val facade = NovelReadingCompletionFacade(store) {
-            if (++backfills == 1) throw IOException("Backfill failed")
+            if (++backfills <= 3) throw IOException("Backfill failed")
         }
-        val completion = BulkReadingCompletion(this, facade)
+        val behind = mutableListOf<Exception>()
+        val completion = BulkReadingCompletion(this, facade, onWordCountsBehind = { behind += it })
         completion.markChapters(listOf(11, 12), read = true, novelId = 5, chunkSize = 1)
-        yield()
-        assertEquals(listOf(1), store.attempts)
-        assertEquals(CompletionSaveNotice.PARTIAL_WORD_COUNT_FAILED, completion.notice.value)
-
-        completion.retry()
-        yield()
+        runCurrent()
+        // Every group is saved, and the screen is free again.
         assertEquals(listOf(1, 2), store.attempts)
-        assertEquals(3, backfills)
+        assertEquals(2, backfills)
+        assertNull(completion.notice.value)
+        assertFalse(completion.saving.value)
+
+        advanceUntilIdle()
+        // Tried again until it worked, without writing the read status a second time.
+        assertEquals(4, backfills)
+        assertEquals(3, behind.size)
+        assertEquals(listOf(1, 2), store.attempts)
         assertNull(completion.notice.value)
     }
 }

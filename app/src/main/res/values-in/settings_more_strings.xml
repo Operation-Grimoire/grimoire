@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Jumlah bab</string>
     <string name="library_settings_locked_totals">Sertakan bab terkunci dalam total</string>
     <string name="library_settings_section_badges">Lencana sampul</string>
+    <string name="library_settings_unread_badge">Tampilkan lencana bab belum dibaca</string>
     <string name="library_settings_read_badge">Tampilkan lencana progres baca</string>
     <string name="library_settings_downloaded_badge">Tampilkan lencana unduhan</string>
     <string name="library_settings_locked_badge">Tampilkan lencana bab terkunci</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">Anda memakai versi terbaru</string>
     <string name="about_up_to_date">Sudah terbaru</string>
     <string name="about_show_changelog">Tampilkan log perubahan</string>
-    <string name="about_show_changelog_summary">Buka catatan rilis untuk %1$s</string>
     <string name="about_updates_section">Pembaruan</string>
     <string name="about_update_popups">Pop-up pembaruan otomatis</string>
     <string name="about_build_details">Detail build</string>

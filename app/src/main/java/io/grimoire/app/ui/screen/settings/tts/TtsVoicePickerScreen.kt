@@ -75,7 +75,7 @@ fun TtsVoicePickerScreen(
         // The key and the plan are on the page before this one.
         val action = when (failure.remedy) {
             TtsRemedy.OPEN_SETTINGS -> stringResource(R.string.tts_open_settings).takeIf { failure != TtsFailure.VOICE_UNAVAILABLE }
-            TtsRemedy.TRY_AGAIN -> stringResource(R.string.action_try_again)
+            TtsRemedy.TRY_AGAIN -> stringResource(R.string.action_retry)
             TtsRemedy.NONE -> null
         }
         LaunchedEffect(preview) {
@@ -116,7 +116,7 @@ fun TtsVoicePickerScreen(
 
                 is VoiceListState.Error -> CenteredMessage(
                     text = stringResource(if (s.failure == TtsFailure.FAILED) R.string.tts_load_voices_failed else s.failure.message),
-                    action = stringResource(R.string.action_try_again),
+                    action = stringResource(R.string.action_retry),
                     onAction = viewModel::loadVoices,
                     error = true,
                 )

@@ -12,7 +12,6 @@
     <string name="action_set">Setel waktu</string>
     <string name="action_disconnect">Putuskan</string>
     <string name="action_dismiss">Tutup</string>
-    <string name="action_try_again">Coba lagi</string>
     <string name="action_skip">Lewati</string>
     <string name="action_next">Berikutnya</string>
     <string name="status_error">Error</string>
@@ -152,7 +151,6 @@
     <string name="app_update_notification_tap_to_install">Ketuk untuk memasang</string>
     <string name="app_update_notification_failed">Unduhan pembaruan gagal</string>
     <string name="error_verification_failed">Verifikasi unduhan gagal — coba lagi atau ganti jaringan</string>
-    <string name="app_update_download_failed">Unduhan gagal</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Unduhan</string>
@@ -215,7 +213,6 @@
     <plurals name="tasks_warning_count"><item quantity="other">%1$d peringatan</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d error</item></plurals>
     <string name="library_update_downloading_new">Mengunduh bab baru</string>
-    <string name="library_update_unexpected_error">Terjadi kesalahan</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d bab terkunci baru</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d terkunci</string>
 
@@ -224,7 +221,6 @@
     <string name="updates_open_novel">Buka novel</string>
     <string name="updates_delete_from_log">Hapus dari log</string>
     <string name="updates_empty">Tidak ada bab baru</string>
-    <string name="updates_tab_subscribed">Notifikasi aktif</string>
     <string name="updates_tab_all">Semua</string>
     <string name="updates_clear_title">Hapus pembaruan?</string>
     <string name="updates_clear">Hapus pembaruan</string>
@@ -258,7 +254,6 @@
     <string name="update_issues_dismiss_all">Tutup semua</string>
     <string name="update_issue_dismiss">Tutup</string>
     <string name="update_issue_install_source">Pasang sumber</string>
-    <string name="update_issue_open_website">Buka situs web</string>
 
     <!-- Crash report -->
     <string name="crash_title">Aplikasi crash</string>
@@ -281,7 +276,7 @@
     <string name="notification_channel_app_updates">Pembaruan aplikasi</string>
     <string name="notification_channel_app_updates_desc">Unduhan pembaruan aplikasi di latar belakang</string>
     <string name="notification_channel_library_updates">Pembaruan pustaka</string>
-    <string name="notification_channel_library_updates_desc">Progres dan hasil penyegaran pustaka di latar belakang</string>
+    <string name="notification_channel_library_updates_desc">Progres dan hasil pembaruan pustaka di latar belakang</string>
     <string name="notification_channel_tts">Bacakan</string>
     <string name="notification_channel_tts_desc">Kontrol pemutaran bacakan</string>
     <string name="tts_error_missing_api_key">Tambahkan kunci API ElevenLabs terlebih dahulu</string>

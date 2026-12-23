@@ -42,7 +42,6 @@ import io.grimoire.app.ui.screen.settings.SettingsViewModel
 import io.grimoire.app.ui.screen.settings.about.AboutSettingsScreen
 import io.grimoire.app.ui.screen.settings.appearance.AppearanceSettingsScreen
 import io.grimoire.app.ui.screen.settings.backup.BackupSettingsScreen
-import io.grimoire.app.ui.screen.settings.behavior.BehaviorSettingsScreen
 import io.grimoire.app.ui.screen.settings.browse.BrowseLanguagesScreen
 import io.grimoire.app.ui.screen.settings.browse.BrowseSettingsScreen
 import io.grimoire.app.ui.screen.settings.connections.ConnectionsSettingsScreen
@@ -53,7 +52,6 @@ import io.grimoire.app.ui.screen.settings.hidden.HiddenCategoriesSettingsScreen
 import io.grimoire.app.ui.screen.settings.languages.LanguagesSettingsScreen
 import io.grimoire.app.ui.screen.settings.library.LibrarySettingsScreen
 import io.grimoire.app.ui.screen.settings.libraryupdate.LibraryUpdateSettingsScreen
-import io.grimoire.app.ui.screen.settings.novelupdates.NovelUpdatesSettingsScreen
 import io.grimoire.app.ui.screen.settings.reader.ReaderSettingsScreen
 import io.grimoire.app.ui.screen.settings.source.SourceLanguagesScreen
 import io.grimoire.app.ui.screen.settings.source.SourceSettingsScreen
@@ -259,7 +257,10 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
         ToursScreen(onNavigateBack = { navController.popBackStack() })
     }
     composable(route = ROUTE_DOWNLOADS) {
-        DownloadsScreen(onNavigateBack = { navController.popBackStack() })
+        DownloadsScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onOpenReader = { navController.navigate(it) },
+        )
     }
     composable(route = ROUTE_STATISTICS) {
         StatisticsScreen(onNavigateBack = { navController.popBackStack() })
@@ -334,7 +335,6 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToAccount = { navController.navigate(ROUTE_SETTINGS_ACCOUNT) },
                 onNavigateToAppearance = { navController.navigate(ROUTE_SETTINGS_APPEARANCE) },
-                onNavigateToBehavior = { navController.navigate(ROUTE_SETTINGS_BEHAVIOR) },
                 onNavigateToLibrary = { navController.navigate(ROUTE_SETTINGS_LIBRARY) },
                 onNavigateToBrowse = { navController.navigate(ROUTE_SETTINGS_BROWSE) },
                 onNavigateToLanguages = { navController.navigate(ROUTE_SETTINGS_LANGUAGES) },
@@ -344,7 +344,6 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 onNavigateToBackup = { navController.navigate(ROUTE_SETTINGS_BACKUP) },
                 onNavigateToData = { navController.navigate(ROUTE_SETTINGS_DATA) },
                 onNavigateToPrivacy = { navController.navigate(ROUTE_SETTINGS_PRIVACY) },
-                onNavigateToNovelUpdates = { navController.navigate(ROUTE_SETTINGS_NOVELUPDATES) },
                 onNavigateToConnections = { navController.navigate(ROUTE_SETTINGS_CONNECTIONS) },
             )
         }
@@ -364,11 +363,6 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             AppearanceSettingsScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
-        }
-        composable(route = ROUTE_SETTINGS_BEHAVIOR) { entry ->
-            val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
-            val vm: SettingsViewModel = hiltViewModel(graphEntry)
-            BehaviorSettingsScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
         }
         composable(route = ROUTE_SETTINGS_LIBRARY) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
@@ -419,11 +413,6 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             arguments = listOf(navArgument("lang") { type = NavType.StringType }),
         ) {
             TtsVoicePickerScreen(onNavigateBack = { navController.popBackStack() })
-        }
-        composable(route = ROUTE_SETTINGS_NOVELUPDATES) { entry ->
-            val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
-            val vm: SettingsViewModel = hiltViewModel(graphEntry)
-            NovelUpdatesSettingsScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
         }
         composable(route = ROUTE_SETTINGS_BACKUP) {
             BackupSettingsScreen(onNavigateBack = { navController.popBackStack() })
@@ -560,6 +549,7 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
             onOpenExtensions = { query ->
                 navController.navigate(extensionManageRoute(query))
             },
+            onOpenAccount = { navController.navigate(ROUTE_SETTINGS_ACCOUNT) },
             onMigrate = { novelId ->
                 navController.navigate("migrate?novelId=$novelId")
             },

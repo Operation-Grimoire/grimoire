@@ -11,7 +11,6 @@
     <string name="action_set">Uhrzeit festlegen</string>
     <string name="action_disconnect">Trennen</string>
     <string name="action_dismiss">Verwerfen</string>
-    <string name="action_try_again">Erneut versuchen</string>
     <string name="action_skip">Überspringen</string>
     <string name="action_next">Weiter</string>
     <string name="status_error">Fehler</string>
@@ -156,7 +155,6 @@
     <string name="app_update_notification_tap_to_install">Zum Installieren tippen</string>
     <string name="app_update_notification_failed">Update-Download fehlgeschlagen</string>
     <string name="error_verification_failed">Überprüfung des Downloads fehlgeschlagen – versuch es erneut oder wechsle das Netzwerk</string>
-    <string name="app_update_download_failed">Download fehlgeschlagen</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Downloads</string>
@@ -219,7 +217,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d Warnung</item><item quantity="other">%1$d Warnungen</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d Fehler</item><item quantity="other">%1$d Fehler</item></plurals>
     <string name="library_update_downloading_new">Neue Kapitel werden heruntergeladen</string>
-    <string name="library_update_unexpected_error">Etwas ist schiefgelaufen</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d neues gesperrtes Kapitel</item><item quantity="other">%1$d neue gesperrte Kapitel</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d gesperrt</string>
 
@@ -228,7 +225,6 @@
     <string name="updates_open_novel">Roman öffnen</string>
     <string name="updates_delete_from_log">Aus Protokoll löschen</string>
     <string name="updates_empty">Keine neuen Kapitel</string>
-    <string name="updates_tab_subscribed">Benachrichtigungen an</string>
     <string name="updates_tab_all">Alle</string>
     <string name="updates_clear_title">Updates leeren?</string>
     <string name="updates_clear">Updates leeren</string>
@@ -262,7 +258,6 @@
     <string name="update_issues_dismiss_all">Alle verwerfen</string>
     <string name="update_issue_dismiss">Verwerfen</string>
     <string name="update_issue_install_source">Quelle installieren</string>
-    <string name="update_issue_open_website">Website öffnen</string>
 
     <!-- Crash report -->
     <string name="crash_title">App abgestürzt</string>

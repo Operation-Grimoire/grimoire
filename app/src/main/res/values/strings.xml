@@ -64,7 +64,6 @@
     <string name="onboarding_notifications_benefit_downloads_body">Track offline chapter downloads in the background.</string>
     <string name="onboarding_notifications_benefit_backups_title">Scheduled backups</string>
     <string name="onboarding_notifications_benefit_backups_body">Get notified if an automatic backup runs into trouble.</string>
-    <string name="onboarding_notifications_enabled_title">Notifications enabled</string>
     <string name="onboarding_notifications_enabled_body">You’ll be told about new chapters and finished downloads.</string>
     <string name="onboarding_notifications_allow">Allow notifications</string>
     <string name="onboarding_notifications_denied_hint">Notifications are blocked for Grimoire. You can enable them anytime in system settings.</string>
@@ -95,7 +94,6 @@
     <string name="library_lock_hidden_categories">Lock hidden categories</string>
     <string name="library_filter_and_sort">Filter &amp; sort</string>
     <string name="library_more_actions">More actions</string>
-    <string name="library_importing_epub">Opening book…</string>
     <string name="library_import_epub">Import a book</string>
     <string name="library_manage_categories">Manage categories</string>
     <string name="library_mark_read">Mark read</string>
@@ -153,7 +151,6 @@
     <string name="library_type_web">Web</string>
     <string name="library_filter_unread_only">Unread</string>
     <string name="library_filter_has_downloads">Downloaded</string>
-    <string name="library_filter_notifications_on">Notifications on</string>
     <string name="library_filter_auto_download_on">Auto-download on</string>
     <string name="library_filter_rating_any">Any</string>
     <string name="library_sort_last_read">Last read</string>
@@ -191,17 +188,10 @@
         <item quantity="other">%1$d chapters</item>
     </plurals>
     <string name="library_genre_separator">, </string>
-    <string name="library_add_to_library">Add to library</string>
-    <string name="library_import_cannot_open">Couldn’t open this file</string>
-    <string name="library_import_unsupported">Choose an EPUB or TXT file</string>
-    <string name="library_import_unreadable">Couldn’t read this book</string>
-    <string name="library_import_not_added">Couldn’t add this book</string>
     <string name="library_import_added">Added “%1$s” to library</string>
+    <string name="library_import_already_added">Already in library</string>
     <string name="library_local_source">Local</string>
     <string name="library_unknown_source">Source %1$d</string>
-    <string name="library_locked_chapters">Locked chapters</string>
-    <string name="library_notifications_enabled">Notifications enabled</string>
-    <string name="library_auto_download_enabled">Auto-download enabled</string>
 
     <!-- Shared source components -->
     <string name="filter_all">Any</string>
@@ -261,12 +251,10 @@
     <string name="share_card_read">read</string>
     <string name="share_card_chapters">%1$d / %2$d chapters</string>
     <string name="share_card_words_read">%1$s words read</string>
-    <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Settings</string>
     <string name="action_more_actions">More actions</string>
     <string name="action_open_in_webview">Open website</string>
     <string name="action_open_in_browser">Open in browser</string>
-    <string name="action_copy_url">Copy link</string>
     <string name="action_stop_loading">Stop loading</string>
     <string name="action_clear_search">Clear search</string>
     <string name="action_download">Download</string>
@@ -307,14 +295,9 @@
     <string name="source_filter_include">Include</string>
     <string name="source_filter_exclude">Exclude</string>
     <string name="source_filter_any">Any</string>
-    <plurals name="source_filter_selected_count">
-        <item quantity="one">%1$d selected</item>
-        <item quantity="other">%1$d selected</item>
-    </plurals>
     <string name="source_filter_no_matches">No matches</string>
 
     <!-- Novel details -->
-    <string name="novel_action_add_to_library">Add to library</string>
     <string name="novel_expand">Expand</string>
     <string name="novel_collapse">Collapse</string>
     <string name="novel_edit_field_title">Title</string>
@@ -384,7 +367,6 @@
     <string name="novel_mark_read">Mark read</string>
     <string name="novel_mark_unread">Mark unread</string>
     <string name="novel_download">Download</string>
-    <string name="novel_redownload">Download again</string>
     <string name="novel_select_above">Select above</string>
     <string name="novel_select_below">Select below</string>
     <string name="novel_download_epub">Download EPUB</string>
@@ -604,10 +586,8 @@
     <string name="reader_position_empty">This chapter has no visible content</string>
     <string name="reader_position_reload">Reload this chapter to save your reading position</string>
     <string name="reader_completion_save_error">Read status was not saved</string>
-    <string name="reader_completion_partial_error">Read status was saved, but word counts could not be updated.</string>
     <string name="reader_completion_changed_error">Read status could not be changed. Try the action again.</string>
     <string name="bulk_completion_save_error">Some changes were saved. Retry to finish saving the selection.</string>
-    <string name="bulk_completion_word_count_error">Some changes were saved. Word counts could not be updated. Retry to continue.</string>
     <string name="bulk_completion_changed_error">Some changes were saved. Select the remaining items again to update them.</string>
     <!-- Private extension installation & management -->
     <string name="browse_settings_private_extensions">Install extensions inside Grimoire (recommended)</string>

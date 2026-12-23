@@ -181,6 +181,6 @@ private fun ElevenLabsUsageLine(state: UsageState, onRetry: () -> Unit) {
             color = if (failed != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        if (failed != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.action_try_again)) }
+        if (failed != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
     }
 }

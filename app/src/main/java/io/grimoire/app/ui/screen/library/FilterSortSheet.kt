@@ -361,7 +361,7 @@ private fun FilterTab(
             onCheckedChange = onDownloadedOnlyChange,
         )
         SheetSwitchRow(
-            title = stringResource(R.string.library_filter_notifications_on),
+            title = stringResource(R.string.novel_notifications_on),
             checked = filterNotifyEnabled,
             onCheckedChange = onNotifyEnabledChange,
         )

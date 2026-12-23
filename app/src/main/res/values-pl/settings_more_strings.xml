@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Liczba rozdziałów</string>
     <string name="library_settings_locked_totals">Uwzględniaj zablokowane rozdziały w sumach</string>
     <string name="library_settings_section_badges">Plakietki na okładkach</string>
+    <string name="library_settings_unread_badge">Pokaż plakietkę nieprzeczytanych</string>
     <string name="library_settings_read_badge">Pokaż plakietkę postępu</string>
     <string name="library_settings_downloaded_badge">Pokaż plakietkę pobranych</string>
     <string name="library_settings_locked_badge">Pokaż plakietkę zablokowanych</string>
@@ -230,7 +231,6 @@
     <string name="about_latest_version">Masz najnowszą wersję</string>
     <string name="about_up_to_date">Aktualna</string>
     <string name="about_show_changelog">Pokaż listę zmian</string>
-    <string name="about_show_changelog_summary">Otwórz informacje o wydaniu %1$s</string>
     <string name="about_updates_section">Aktualizacje</string>
     <string name="about_update_popups">Automatyczne powiadomienia o aktualizacjach</string>
     <string name="about_build_details">Szczegóły kompilacji</string>

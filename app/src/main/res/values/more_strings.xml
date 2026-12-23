@@ -11,7 +11,6 @@
     <string name="action_set">Set time</string>
     <string name="action_disconnect">Disconnect</string>
     <string name="action_dismiss">Dismiss</string>
-    <string name="action_try_again">Try again</string>
     <string name="action_skip">Skip</string>
     <string name="action_next">Next</string>
     <string name="status_error">Error</string>
@@ -156,7 +155,6 @@
     <string name="app_update_notification_tap_to_install">Tap to install</string>
     <string name="app_update_notification_failed">Update download failed</string>
     <string name="error_verification_failed">Download verification failed — try again or switch networks</string>
-    <string name="app_update_download_failed">Download failed</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Downloads</string>
@@ -219,7 +217,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d warning</item><item quantity="other">%1$d warnings</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d error</item><item quantity="other">%1$d errors</item></plurals>
     <string name="library_update_downloading_new">Downloading new chapters</string>
-    <string name="library_update_unexpected_error">Something went wrong</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d new locked chapter</item><item quantity="other">%1$d new locked chapters</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d locked</string>
 
@@ -228,7 +225,6 @@
     <string name="updates_open_novel">Open novel</string>
     <string name="updates_delete_from_log">Delete from log</string>
     <string name="updates_empty">No new chapters</string>
-    <string name="updates_tab_subscribed">Notifications on</string>
     <string name="updates_tab_all">All</string>
     <string name="updates_clear_title">Clear updates?</string>
     <string name="updates_clear">Clear updates</string>
@@ -262,7 +258,6 @@
     <string name="update_issues_dismiss_all">Dismiss all</string>
     <string name="update_issue_dismiss">Dismiss</string>
     <string name="update_issue_install_source">Install source</string>
-    <string name="update_issue_open_website">Open website</string>
 
     <!-- Crash report -->
     <string name="crash_title">App crashed</string>
@@ -285,7 +280,7 @@
     <string name="notification_channel_app_updates">App updates</string>
     <string name="notification_channel_app_updates_desc">Background app update downloads</string>
     <string name="notification_channel_library_updates">Library updates</string>
-    <string name="notification_channel_library_updates_desc">Background library refresh progress and results</string>
+    <string name="notification_channel_library_updates_desc">Progress and results of library updates in the background</string>
     <string name="notification_channel_tts">Read aloud</string>
     <string name="notification_channel_tts_desc">Read-aloud playback controls</string>
     <string name="tts_error_missing_api_key">Add an ElevenLabs API key first</string>

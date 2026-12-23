@@ -22,6 +22,7 @@
     <string name="library_settings_section_counts">章节计数</string>
     <string name="library_settings_locked_totals">总数中包含锁定章节</string>
     <string name="library_settings_section_badges">封面徽标</string>
+    <string name="library_settings_unread_badge">显示未读章节徽标</string>
     <string name="library_settings_read_badge">显示阅读进度徽标</string>
     <string name="library_settings_downloaded_badge">显示下载徽标</string>
     <string name="library_settings_locked_badge">显示锁定章节徽标</string>
@@ -184,7 +185,6 @@
     <string name="about_latest_version">当前已是最新版本</string>
     <string name="about_up_to_date">已是最新版本</string>
     <string name="about_show_changelog">查看更新日志</string>
-    <string name="about_show_changelog_summary">打开 %1$s 的发行说明</string>
     <string name="about_updates_section">更新</string>
     <string name="about_update_popups">自动显示更新弹窗</string>
     <string name="about_build_details">构建详情</string>

@@ -11,7 +11,6 @@
     <string name="action_set">设置时间</string>
     <string name="action_disconnect">断开连接</string>
     <string name="action_dismiss">关闭</string>
-    <string name="action_try_again">重试</string>
     <string name="action_skip">跳过</string>
     <string name="action_next">下一步</string>
     <string name="status_error">错误</string>
@@ -141,7 +140,6 @@
     <string name="app_update_notification_tap_to_install">点按以安装</string>
     <string name="app_update_notification_failed">更新下载失败</string>
     <string name="error_verification_failed">下载校验失败——请重试或更换网络</string>
-    <string name="app_update_download_failed">下载失败</string>
 
     <!-- 下载 -->
     <string name="downloads_title">下载</string>
@@ -204,7 +202,6 @@
     <plurals name="tasks_warning_count"><item quantity="other">%1$d 个警告</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d 个错误</item></plurals>
     <string name="library_update_downloading_new">正在下载新章节</string>
-    <string name="library_update_unexpected_error">出了点问题</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d 个新的锁定章节</item></plurals>
     <string name="library_update_new_with_locked">%1$s，%2$d 章锁定</string>
 
@@ -213,7 +210,6 @@
     <string name="updates_open_novel">打开小说</string>
     <string name="updates_delete_from_log">从记录中删除</string>
     <string name="updates_empty">没有新章节</string>
-    <string name="updates_tab_subscribed">已开启通知</string>
     <string name="updates_tab_all">全部</string>
     <string name="updates_clear_title">清除更新？</string>
     <string name="updates_clear">清除更新</string>
@@ -247,7 +243,6 @@
     <string name="update_issues_dismiss_all">全部忽略</string>
     <string name="update_issue_dismiss">忽略</string>
     <string name="update_issue_install_source">安装书源</string>
-    <string name="update_issue_open_website">打开网站</string>
 
     <!-- 崩溃报告 -->
     <string name="crash_title">应用崩溃</string>
@@ -270,7 +265,7 @@
     <string name="notification_channel_app_updates">应用更新</string>
     <string name="notification_channel_app_updates_desc">在后台下载应用更新</string>
     <string name="notification_channel_library_updates">书库更新</string>
-    <string name="notification_channel_library_updates_desc">后台书库刷新的进度和结果</string>
+    <string name="notification_channel_library_updates_desc">后台书库更新的进度和结果</string>
     <string name="notification_channel_tts">朗读</string>
     <string name="notification_channel_tts_desc">朗读播放控制</string>
     <string name="tts_error_missing_api_key">请先添加 ElevenLabs API 密钥</string>

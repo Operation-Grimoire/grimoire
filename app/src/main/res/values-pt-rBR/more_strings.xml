@@ -12,7 +12,6 @@
     <string name="action_set">Definir horário</string>
     <string name="action_disconnect">Desconectar</string>
     <string name="action_dismiss">Dispensar</string>
-    <string name="action_try_again">Tentar novamente</string>
     <string name="action_skip">Pular</string>
     <string name="action_next">Próximo</string>
     <string name="status_error">Erro</string>
@@ -162,7 +161,6 @@
     <string name="app_update_notification_tap_to_install">Toque para instalar</string>
     <string name="app_update_notification_failed">Falha no download da atualização</string>
     <string name="error_verification_failed">Falha na verificação do download — tente novamente ou troque de rede</string>
-    <string name="app_update_download_failed">Falha no download</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Downloads</string>
@@ -225,7 +223,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d aviso</item><item quantity="many">%1$d avisos</item><item quantity="other">%1$d avisos</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d erro</item><item quantity="many">%1$d erros</item><item quantity="other">%1$d erros</item></plurals>
     <string name="library_update_downloading_new">Baixando novos capítulos</string>
-    <string name="library_update_unexpected_error">Algo deu errado</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d novo capítulo bloqueado</item><item quantity="many">%1$d novos capítulos bloqueados</item><item quantity="other">%1$d novos capítulos bloqueados</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d bloqueados</string>
 
@@ -234,7 +231,6 @@
     <string name="updates_open_novel">Abrir novel</string>
     <string name="updates_delete_from_log">Excluir do registro</string>
     <string name="updates_empty">Nenhum capítulo novo</string>
-    <string name="updates_tab_subscribed">Notificações ativadas</string>
     <string name="updates_tab_all">Todas</string>
     <string name="updates_clear_title">Limpar atualizações?</string>
     <string name="updates_clear">Limpar atualizações</string>
@@ -268,7 +264,6 @@
     <string name="update_issues_dismiss_all">Dispensar todos</string>
     <string name="update_issue_dismiss">Dispensar</string>
     <string name="update_issue_install_source">Instalar fonte</string>
-    <string name="update_issue_open_website">Abrir site</string>
 
     <!-- Crash report -->
     <string name="crash_title">O app travou</string>

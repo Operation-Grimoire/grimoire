@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">अध्यायों की गिनती</string>
     <string name="library_settings_locked_totals">कुल में लॉक अध्याय शामिल करें</string>
     <string name="library_settings_section_badges">कवर बैज</string>
+    <string name="library_settings_unread_badge">अनपढ़े अध्याय बैज दिखाएँ</string>
     <string name="library_settings_read_badge">पढ़ने की प्रगति का बैज दिखाएँ</string>
     <string name="library_settings_downloaded_badge">डाउनलोड बैज दिखाएँ</string>
     <string name="library_settings_locked_badge">लॉक अध्याय बैज दिखाएँ</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">आप नवीनतम वर्शन पर हैं</string>
     <string name="about_up_to_date">अप टू डेट</string>
     <string name="about_show_changelog">चेंजलॉग दिखाएँ</string>
-    <string name="about_show_changelog_summary">%1$s के रिलीज़ नोट्स खोलें</string>
     <string name="about_updates_section">अपडेट</string>
     <string name="about_update_popups">अपडेट के ऑटो पॉपअप</string>
     <string name="about_build_details">बिल्ड विवरण</string>

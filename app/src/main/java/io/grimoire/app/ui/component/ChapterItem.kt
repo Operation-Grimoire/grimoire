@@ -41,7 +41,7 @@ import io.grimoire.app.R
  * title, optional upload date / read progress in the supporting line, and a
  * trailing icon that reflects lock + download state. In selection mode, the
  * trailing icon becomes non-interactive so a row tap toggles selection rather
- * than firing the underlying action.
+ * than firing the underlying action. Without [onToggleSelection] a row can't be selected.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -52,7 +52,7 @@ fun ChapterItem(
     allowDownloadChanges: Boolean,
     onClick: () -> Unit,
     onLockedClick: () -> Unit,
-    onToggleSelection: () -> Unit,
+    onToggleSelection: (() -> Unit)?,
     onDownload: () -> Unit,
     onCancelDownload: () -> Unit,
     onDeleteDownload: () -> Unit,
@@ -81,7 +81,7 @@ fun ChapterItem(
             )
         },
         onClick = when {
-            selectionMode -> onToggleSelection
+            selectionMode && onToggleSelection != null -> onToggleSelection
             chapter.locked -> onLockedClick
             else -> onClick
         },

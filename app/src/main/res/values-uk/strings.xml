@@ -65,7 +65,6 @@
     <string name="onboarding_notifications_benefit_downloads_body">Стежте за фоновим завантаженням розділів для читання офлайн.</string>
     <string name="onboarding_notifications_benefit_backups_title">Заплановані копії</string>
     <string name="onboarding_notifications_benefit_backups_body">Отримуйте сповіщення, якщо з автоматичною копією виникне збій.</string>
-    <string name="onboarding_notifications_enabled_title">Сповіщення увімкнено</string>
     <string name="onboarding_notifications_enabled_body">Ви дізнаватиметеся про нові розділи й завершені завантаження.</string>
     <string name="onboarding_notifications_allow">Дозволити сповіщення</string>
     <string name="onboarding_notifications_denied_hint">Сповіщення для Grimoire заблоковано. Ви можете увімкнути їх у системних налаштуваннях.</string>
@@ -98,7 +97,6 @@
     <string name="library_lock_hidden_categories">Заблокувати приховані категорії</string>
     <string name="library_filter_and_sort">Фільтр і сортування</string>
     <string name="library_more_actions">Інші дії</string>
-    <string name="library_importing_epub">Відкриття книги…</string>
     <string name="library_import_epub">Імпортувати книгу</string>
     <string name="library_manage_categories">Керувати категоріями</string>
     <string name="library_mark_read">Позначити прочитаним</string>
@@ -164,7 +162,6 @@
     <string name="library_type_web">Веб</string>
     <string name="library_filter_unread_only">Непрочитані</string>
     <string name="library_filter_has_downloads">Завантажені</string>
-    <string name="library_filter_notifications_on">Сповіщення ввімкнено</string>
     <string name="library_filter_auto_download_on">Автозавантаження ввімкнено</string>
     <string name="library_filter_rating_any">Будь-яка</string>
     <string name="library_sort_last_read">Останнє прочитане</string>
@@ -204,17 +201,10 @@
         <item quantity="other">%1$d розділу</item>
     </plurals>
     <string name="library_genre_separator">, </string>
-    <string name="library_add_to_library">Додати до бібліотеки</string>
-    <string name="library_import_cannot_open">Не вдалося відкрити цей файл</string>
-    <string name="library_import_unsupported">Виберіть файл EPUB або TXT</string>
-    <string name="library_import_unreadable">Не вдалося прочитати цю книгу</string>
-    <string name="library_import_not_added">Не вдалося додати цю книгу</string>
     <string name="library_import_added">«%1$s» додано до бібліотеки</string>
+    <string name="library_import_already_added">Уже в бібліотеці</string>
     <string name="library_local_source">Локальне</string>
     <string name="library_unknown_source">Джерело %1$d</string>
-    <string name="library_locked_chapters">Заблоковані розділи</string>
-    <string name="library_notifications_enabled">Сповіщення ввімкнено</string>
-    <string name="library_auto_download_enabled">Автозавантаження ввімкнено</string>
 
     <!-- Shared source components -->
     <string name="filter_all">Будь-який</string>
@@ -278,12 +268,10 @@
     <string name="share_card_read">прочитано</string>
     <string name="share_card_chapters">Розділи: %1$d / %2$d</string>
     <string name="share_card_words_read">Прочитано слів: %1$s</string>
-    <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Налаштування</string>
     <string name="action_more_actions">Інші дії</string>
     <string name="action_open_in_webview">Відкрити вебсайт</string>
     <string name="action_open_in_browser">Відкрити в браузері</string>
-    <string name="action_copy_url">Копіювати посилання</string>
     <string name="action_stop_loading">Зупинити завантаження</string>
     <string name="action_clear_search">Очистити пошук</string>
     <string name="action_download">Завантажити</string>
@@ -324,16 +312,9 @@
     <string name="source_filter_include">Включити</string>
     <string name="source_filter_exclude">Виключити</string>
     <string name="source_filter_any">Будь-який</string>
-    <plurals name="source_filter_selected_count">
-        <item quantity="one">Вибрано: %1$d</item>
-        <item quantity="few">Вибрано: %1$d</item>
-        <item quantity="many">Вибрано: %1$d</item>
-        <item quantity="other">Вибрано: %1$d</item>
-    </plurals>
     <string name="source_filter_no_matches">Немає збігів</string>
 
     <!-- Novel details -->
-    <string name="novel_action_add_to_library">Додати до бібліотеки</string>
     <string name="novel_expand">Розгорнути</string>
     <string name="novel_collapse">Згорнути</string>
     <string name="novel_edit_field_title">Назву</string>
@@ -407,7 +388,6 @@
     <string name="novel_mark_read">Позначити прочитаним</string>
     <string name="novel_mark_unread">Позначити непрочитаним</string>
     <string name="novel_download">Завантажити</string>
-    <string name="novel_redownload">Завантажити знову</string>
     <string name="novel_select_above">Вибрати вище</string>
     <string name="novel_select_below">Вибрати нижче</string>
     <string name="novel_download_epub">Завантажити EPUB</string>
@@ -607,7 +587,7 @@
     <string name="extensions_all">Усі</string>
     <string name="extensions_hide_adult">Приховати 18+</string>
     <string name="extensions_only_adult">Лише 18+</string>
-    <string name="extensions_update_available">%1$s → %2$s</string>
+    <string name="extensions_update_available">З %1$s до %2$s</string>
     <string name="extensions_update">Оновити</string>
     <string name="extensions_empty_all">Розширень не знайдено</string>
     <string name="extensions_empty_updates">Усе оновлено</string>
@@ -638,10 +618,8 @@
     <string name="reader_position_empty">Цей розділ не має видимого вмісту</string>
     <string name="reader_position_reload">Перезавантажте цей розділ, щоб зберегти позицію читання</string>
     <string name="reader_completion_save_error">Статус читання не збережено</string>
-    <string name="reader_completion_partial_error">Статус читання збережено, але не вдалося оновити кількість слів.</string>
     <string name="reader_completion_changed_error">Не вдалося змінити статус читання. Повторіть дію.</string>
     <string name="bulk_completion_save_error">Частину змін збережено. Повторіть спробу, щоб зберегти решту вибраного.</string>
-    <string name="bulk_completion_word_count_error">Частину змін збережено. Не вдалося оновити кількість слів. Повторіть спробу, щоб продовжити.</string>
     <string name="bulk_completion_changed_error">Частину змін збережено. Виберіть решту елементів знову, щоб оновити їх.</string>
     <!-- Private extension installation & management -->
     <string name="browse_settings_private_extensions">Встановлювати розширення всередині Grimoire (рекомендовано)</string>

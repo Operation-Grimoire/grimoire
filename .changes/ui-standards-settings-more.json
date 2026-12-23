@@ -1,9 +1,0 @@
-{
-  "android": [
-    {"category": "feature", "text": "Settings, More, Statistics, Storage and Backup are simpler, with shorter wording and related options grouped together."},
-    {"category": "fix", "text": "Content languages and source settings save as soon as you change them, so going back no longer loses edits."},
-    {"category": "fix", "text": "Automatic backup asks for a folder before it turns on and tells you when the folder can no longer be used."},
-    {"category": "fix", "text": "Backup, task and account problems are explained in plain language."}
-  ],
-  "desktop": []
-}

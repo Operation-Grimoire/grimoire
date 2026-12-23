@@ -41,6 +41,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -129,6 +130,8 @@ fun RowScope.TooltipIconButton(
                         .focusable(enabled = enabled, interactionSource = interactionSource)
                         .semantics(mergeDescendants = true) {
                             role = Role.Button
+                            // The label is only drawn while held, hovered or focused.
+                            contentDescription = label
                             if (!enabled) disabled()
                             onClick { if (currentEnabled) { currentOnClick(); true } else false }
                         }

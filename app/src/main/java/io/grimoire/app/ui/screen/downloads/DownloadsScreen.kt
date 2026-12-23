@@ -76,7 +76,7 @@ import io.grimoire.app.R
 fun DownloadsScreen(
     viewModel: DownloadsViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit,
-    onOpenReader: ((route: String) -> Unit)? = null,
+    onOpenReader: (route: String) -> Unit,
 ) {
     // `downloads` is already grouped, sorted, and narrowed to the active filter off the
     // main thread by the ViewModel — the screen renders sections as-is, no per-frame work.
@@ -353,7 +353,7 @@ fun DownloadsScreen(
                                 onClick = {
                                     if (selectionMode) {
                                         toggleChapter(chapter.id)
-                                    } else if (onOpenReader != null) {
+                                    } else {
                                         viewModel.readerRoute(novelDownloads.novel, chapter)?.let(onOpenReader)
                                     }
                                 },

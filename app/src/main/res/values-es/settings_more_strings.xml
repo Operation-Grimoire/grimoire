@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Recuento de capítulos</string>
     <string name="library_settings_locked_totals">Incluir capítulos bloqueados en los totales</string>
     <string name="library_settings_section_badges">Insignias de portada</string>
+    <string name="library_settings_unread_badge">Mostrar insignia de capítulos no leídos</string>
     <string name="library_settings_read_badge">Mostrar insignia de progreso de lectura</string>
     <string name="library_settings_downloaded_badge">Mostrar insignia de descargados</string>
     <string name="library_settings_locked_badge">Mostrar insignia de capítulos bloqueados</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">Tienes la versión más reciente</string>
     <string name="about_up_to_date">Actualizada</string>
     <string name="about_show_changelog">Ver registro de cambios</string>
-    <string name="about_show_changelog_summary">Abrir las notas de la versión %1$s</string>
     <string name="about_updates_section">Actualizaciones</string>
     <string name="about_update_popups">Avisos automáticos de actualización</string>
     <string name="about_build_details">Detalles de la compilación</string>

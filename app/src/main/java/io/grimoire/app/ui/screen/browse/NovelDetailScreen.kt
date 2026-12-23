@@ -69,7 +69,7 @@ import io.grimoire.app.ui.component.rememberDelayedVisibility
 import io.grimoire.app.ui.component.rememberShimmerAlpha
 import io.grimoire.app.ui.component.showScrollToTop
 import io.grimoire.app.ui.screen.extensions.TofuTrustDialog
-import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlockDialog
+import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlock
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.reading.sync.LocalBooks
@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
 
 /**
  * [onOpenAccount] opens the account screen, for a book that has to be downloaded from the
- * Book Locker while signed out. Without it, that button starts the sign-in itself.
+ * Book Locker while signed out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +97,7 @@ fun NovelDetailScreen(
     onOpenExtensions: (query: String) -> Unit = {},
     onMigrate: (novelId: Long) -> Unit = {},
     onMigrationComplete: (pkg: String, url: String) -> Unit = { _, _ -> },
-    onOpenAccount: (() -> Unit)? = null,
+    onOpenAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: NovelDetailViewModel = hiltViewModel(),
     bookLocker: BookLockerViewModel = hiltViewModel(),
@@ -181,7 +181,6 @@ fun NovelDetailScreen(
     }
 
     var showCategoryDialog by remember { mutableStateOf(false) }
-    var showUnlockDialog by remember { mutableStateOf(false) }
     val biometricEnabled by viewModel.biometricEnabled.collectAsState()
     val canUnlockHidden by viewModel.canUnlockHidden.collectAsState()
     var showMigrateConfirm by remember { mutableStateOf(false) }
@@ -299,7 +298,7 @@ fun NovelDetailScreen(
         viewModel.acknowledgeRefreshSummary()
     }
 
-    if (showCategoryDialog && !showUnlockDialog && categories.isNotEmpty()) {
+    if (showCategoryDialog && categories.isNotEmpty()) {
         MoveToCategorySheet(
             categories = categories,
             count = 1,
@@ -310,16 +309,13 @@ fun NovelDetailScreen(
             onDismiss = { showCategoryDialog = false },
             currentCategoryId = categoryId,
             showCurrent = true,
-            onUnlockClick = if (canUnlockHidden) { { showUnlockDialog = true } } else null,
-        )
-    }
-
-    if (showUnlockDialog) {
-        HiddenCategoriesUnlockDialog(
-            biometricEnabled = biometricEnabled,
-            onVerifyPin = { pin -> viewModel.verifyAndUnlock(pin) },
-            onUnlockedByBiometric = { viewModel.unlockFromBiometric() },
-            onDismiss = { showUnlockDialog = false },
+            unlock = if (canUnlockHidden) {
+                HiddenCategoriesUnlock(
+                    biometricEnabled = biometricEnabled,
+                    onVerifyPin = viewModel::verifyAndUnlock,
+                    onUnlockedByBiometric = viewModel::unlockFromBiometric,
+                )
+            } else null,
         )
     }
 
@@ -758,7 +754,7 @@ fun NovelDetailScreen(
                                         onDownload = bookLocker::download,
                                         onRemove = { showRemoveFromLocker = true },
                                         onUploadAgain = bookLocker::uploadAgain,
-                                        onSignIn = onOpenAccount ?: bookLocker::signIn,
+                                        onSignIn = onOpenAccount,
                                         modifier = Modifier.animateItem(),
                                     )
                                 }

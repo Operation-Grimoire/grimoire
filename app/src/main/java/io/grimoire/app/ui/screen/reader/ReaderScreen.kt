@@ -375,7 +375,7 @@ fun ReaderScreen(
                     colors = colors,
                     modifier = Modifier.align(Alignment.Center),
                 ) {
-                    ReaderTextButton(stringResource(R.string.action_try_again), colors, viewModel::loadPages)
+                    ReaderTextButton(stringResource(R.string.action_retry), colors, viewModel::loadPages)
                     chapterWebUrl?.let { url ->
                         ReaderTextButton(stringResource(R.string.action_open_in_webview), colors) { onOpenWebView(url) }
                     }
@@ -621,7 +621,7 @@ private fun ReaderNotices(
     // The dialog about leaving says the same thing.
     if (exitBlocked) return
 
-    val tryAgain = stringResource(R.string.action_try_again)
+    val tryAgain = stringResource(R.string.action_retry)
     val readNotice = completion ?: ttsCompletion
     when {
         readNotice != null -> {
@@ -681,7 +681,7 @@ private fun ReaderExitDialog(onLeave: () -> Unit, onRetry: () -> Unit, onDismiss
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.reader_exit_unsaved)) },
-        confirmButton = { TextButton(onClick = onRetry) { Text(stringResource(R.string.action_try_again)) } },
+        confirmButton = { TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) } },
         dismissButton = { TextButton(onClick = onLeave) { Text(stringResource(R.string.reader_leave_without_saving)) } },
     )
 }

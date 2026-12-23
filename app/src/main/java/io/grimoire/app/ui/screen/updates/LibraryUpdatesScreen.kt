@@ -207,7 +207,7 @@ fun LibraryUpdatesScreen(
         }
         SwipeTabRow(
             tabs = if (hasSubscribed) listOf(
-                stringResource(R.string.updates_tab_subscribed),
+                stringResource(R.string.novel_notifications_on),
                 stringResource(R.string.updates_tab_all),
             ) else listOf(stringResource(R.string.updates_title)),
             modifier = Modifier.padding(padding),

@@ -12,7 +12,6 @@
     <string name="action_set">Saati ayarla</string>
     <string name="action_disconnect">Bağlantıyı kes</string>
     <string name="action_dismiss">Kapat</string>
-    <string name="action_try_again">Tekrar dene</string>
     <string name="action_skip">Atla</string>
     <string name="action_next">İleri</string>
     <string name="status_error">Hata</string>
@@ -157,7 +156,6 @@
     <string name="app_update_notification_tap_to_install">Yüklemek için dokunun</string>
     <string name="app_update_notification_failed">Güncelleme indirilemedi</string>
     <string name="error_verification_failed">İndirme doğrulanamadı — tekrar deneyin veya ağ değiştirin</string>
-    <string name="app_update_download_failed">İndirme başarısız</string>
 
     <!-- Downloads -->
     <string name="downloads_title">İndirmeler</string>
@@ -220,7 +218,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d uyarı</item><item quantity="other">%1$d uyarı</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d hata</item><item quantity="other">%1$d hata</item></plurals>
     <string name="library_update_downloading_new">Yeni bölümler indiriliyor</string>
-    <string name="library_update_unexpected_error">Bir sorun oluştu</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d yeni kilitli bölüm</item><item quantity="other">%1$d yeni kilitli bölüm</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d kilitli</string>
 
@@ -229,7 +226,6 @@
     <string name="updates_open_novel">Romanı aç</string>
     <string name="updates_delete_from_log">Günlükten sil</string>
     <string name="updates_empty">Yeni bölüm yok</string>
-    <string name="updates_tab_subscribed">Bildirimler açık</string>
     <string name="updates_tab_all">Tümü</string>
     <string name="updates_clear_title">Güncellemeler temizlensin mi?</string>
     <string name="updates_clear">Güncellemeleri temizle</string>
@@ -263,7 +259,6 @@
     <string name="update_issues_dismiss_all">Tümünü kapat</string>
     <string name="update_issue_dismiss">Kapat</string>
     <string name="update_issue_install_source">Kaynağı yükle</string>
-    <string name="update_issue_open_website">Web sitesini aç</string>
 
     <!-- Crash report -->
     <string name="crash_title">Uygulama çöktü</string>
@@ -286,7 +281,7 @@
     <string name="notification_channel_app_updates">Uygulama güncellemeleri</string>
     <string name="notification_channel_app_updates_desc">Arka planda uygulama güncellemesi indirmeleri</string>
     <string name="notification_channel_library_updates">Kitaplık güncellemeleri</string>
-    <string name="notification_channel_library_updates_desc">Arka plandaki kitaplık yenilemesinin ilerlemesi ve sonuçları</string>
+    <string name="notification_channel_library_updates_desc">Arka plandaki kitaplık güncellemelerinin ilerlemesi ve sonuçları</string>
     <string name="notification_channel_tts">Sesli oku</string>
     <string name="notification_channel_tts_desc">Sesli okuma oynatma denetimleri</string>
     <string name="tts_error_missing_api_key">Önce bir ElevenLabs API anahtarı ekleyin</string>

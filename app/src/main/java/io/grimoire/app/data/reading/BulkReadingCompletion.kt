@@ -1,5 +1,6 @@
 package io.grimoire.app.data.reading
 
+import android.util.Log
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.state.NovelReadingCompletionCommit
 import io.grimoire.reading.state.NovelReadingCompletionFacade
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 internal class BulkReadingCompletion(
     private val scope: CoroutineScope,
     private val facade: NovelReadingCompletionFacade,
+    private val onWordCountsBehind: (Exception) -> Unit = { Log.w("BulkCompletion", "Word counts were not updated", it) },
 ) {
     private sealed interface Work {
         data class PrepareNovel(val intent: NovelReadingCompletionIntent) : Work
@@ -26,11 +28,14 @@ internal class BulkReadingCompletion(
         data class Save(
             val batches: List<PreparedReadingCompletionBatch>,
             val index: Int = 0,
-            val backfill: NovelReadingCompletionSave? = null,
         ) : Work
     }
 
     private var pending: Work? = null
+
+    /** A save whose read status is in, and whose word counts are still behind. */
+    private var awaitingWordCount: NovelReadingCompletionSave? = null
+    private val wordCounts = QuietRetry(scope) { catchUpWordCounts() }
     private val _saving = MutableStateFlow(false)
     val saving = _saving.asStateFlow()
     private val _notice = MutableStateFlow<CompletionSaveNotice?>(null)
@@ -107,18 +112,35 @@ internal class BulkReadingCompletion(
 
     private suspend fun saveNext(work: Work.Save): Work.Save? {
         val batch = work.batches.getOrNull(work.index) ?: return null
-        val result = if (work.backfill == null) facade.submit(batch) else facade.retryWordCount(work.backfill)
-        return when {
-            result.confirmation is NovelReadingCompletionCommit.NotApplied -> {
-                _notice.value = if (work.index > 0) CompletionSaveNotice.PARTIAL_CHANGED else CompletionSaveNotice.CHANGED
-                null
+        val result = facade.submit(batch)
+        if (result.confirmation is NovelReadingCompletionCommit.NotApplied) {
+            _notice.value = if (work.index > 0) CompletionSaveNotice.PARTIAL_CHANGED else CompletionSaveNotice.CHANGED
+            return null
+        }
+        recordWordCounts(result)
+        return work.copy(index = work.index + 1)
+    }
+
+    private suspend fun catchUpWordCounts() {
+        awaitingWordCount?.let { recordWordCounts(facade.retryWordCount(it)) }
+    }
+
+    /**
+     * The read status is saved. Statistics that are behind are caught up without a notice, as in
+     * the reader. One catch-up covers every chapter, so only the latest outcome counts.
+     */
+    private fun recordWordCounts(save: NovelReadingCompletionSave) {
+        when (val words = save.wordCount) {
+            is ReadingWordCountOutcome.Failed -> {
+                onWordCountsBehind(words.cause)
+                awaitingWordCount = save
+                wordCounts.schedule()
             }
-            result.wordCount is ReadingWordCountOutcome.Failed -> {
-                _notice.value = if (work.index + 1 < work.batches.size)
-                    CompletionSaveNotice.PARTIAL_WORD_COUNT_FAILED else CompletionSaveNotice.WORD_COUNT_FAILED
-                work.copy(backfill = result)
+            ReadingWordCountOutcome.Completed -> {
+                awaitingWordCount = null
+                wordCounts.reset()
             }
-            else -> work.copy(index = work.index + 1, backfill = null)
+            else -> Unit
         }
     }
 }

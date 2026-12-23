@@ -12,7 +12,6 @@
     <string name="action_set">समय सेट करें</string>
     <string name="action_disconnect">डिस्कनेक्ट करें</string>
     <string name="action_dismiss">ख़ारिज करें</string>
-    <string name="action_try_again">फिर से कोशिश करें</string>
     <string name="action_skip">छोड़ें</string>
     <string name="action_next">अगला</string>
     <string name="status_error">त्रुटि</string>
@@ -157,7 +156,6 @@
     <string name="app_update_notification_tap_to_install">इंस्टॉल करने के लिए टैप करें</string>
     <string name="app_update_notification_failed">अपडेट डाउनलोड विफल</string>
     <string name="error_verification_failed">डाउनलोड की पुष्टि विफल — फिर से कोशिश करें या नेटवर्क बदलें</string>
-    <string name="app_update_download_failed">डाउनलोड विफल</string>
 
     <!-- Downloads -->
     <string name="downloads_title">डाउनलोड</string>
@@ -220,7 +218,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d चेतावनी</item><item quantity="other">%1$d चेतावनियाँ</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d त्रुटि</item><item quantity="other">%1$d त्रुटियाँ</item></plurals>
     <string name="library_update_downloading_new">नए अध्याय डाउनलोड हो रहे हैं</string>
-    <string name="library_update_unexpected_error">कुछ गड़बड़ हो गई</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d नया लॉक अध्याय</item><item quantity="other">%1$d नए लॉक अध्याय</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d लॉक</string>
 
@@ -229,7 +226,6 @@
     <string name="updates_open_novel">उपन्यास खोलें</string>
     <string name="updates_delete_from_log">लॉग से मिटाएँ</string>
     <string name="updates_empty">कोई नया अध्याय नहीं</string>
-    <string name="updates_tab_subscribed">सूचनाएँ चालू</string>
     <string name="updates_tab_all">सभी</string>
     <string name="updates_clear_title">अपडेट साफ़ करें?</string>
     <string name="updates_clear">अपडेट साफ़ करें</string>
@@ -263,7 +259,6 @@
     <string name="update_issues_dismiss_all">सभी ख़ारिज करें</string>
     <string name="update_issue_dismiss">ख़ारिज करें</string>
     <string name="update_issue_install_source">स्रोत इंस्टॉल करें</string>
-    <string name="update_issue_open_website">वेबसाइट खोलें</string>
 
     <!-- Crash report -->
     <string name="crash_title">ऐप क्रैश हो गया</string>
@@ -286,7 +281,7 @@
     <string name="notification_channel_app_updates">ऐप अपडेट</string>
     <string name="notification_channel_app_updates_desc">बैकग्राउंड में ऐप अपडेट डाउनलोड</string>
     <string name="notification_channel_library_updates">लाइब्रेरी अपडेट</string>
-    <string name="notification_channel_library_updates_desc">बैकग्राउंड लाइब्रेरी रीफ़्रेश की प्रगति और नतीजे</string>
+    <string name="notification_channel_library_updates_desc">बैकग्राउंड लाइब्रेरी अपडेट की प्रगति और नतीजे</string>
     <string name="notification_channel_tts">पढ़कर सुनाएँ</string>
     <string name="notification_channel_tts_desc">पढ़कर सुनाने के प्लेबैक कंट्रोल</string>
     <string name="tts_error_missing_api_key">पहले ElevenLabs API कुंजी जोड़ें</string>

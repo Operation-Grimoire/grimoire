@@ -12,7 +12,6 @@
     <string name="action_set">Définir l’heure</string>
     <string name="action_disconnect">Déconnecter</string>
     <string name="action_dismiss">Ignorer</string>
-    <string name="action_try_again">Réessayer</string>
     <string name="action_skip">Passer</string>
     <string name="action_next">Suivant</string>
     <string name="status_error">Erreur</string>
@@ -162,7 +161,6 @@
     <string name="app_update_notification_tap_to_install">Appuyez pour installer</string>
     <string name="app_update_notification_failed">Échec du téléchargement de la mise à jour</string>
     <string name="error_verification_failed">Échec de la vérification du téléchargement — réessayez ou changez de réseau</string>
-    <string name="app_update_download_failed">Échec du téléchargement</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Téléchargements</string>
@@ -225,7 +223,6 @@
     <plurals name="tasks_warning_count"><item quantity="one">%1$d avertissement</item><item quantity="many">%1$d avertissements</item><item quantity="other">%1$d avertissements</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d erreur</item><item quantity="many">%1$d erreurs</item><item quantity="other">%1$d erreurs</item></plurals>
     <string name="library_update_downloading_new">Téléchargement des nouveaux chapitres</string>
-    <string name="library_update_unexpected_error">Un problème est survenu</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d nouveau chapitre verrouillé</item><item quantity="many">%1$d nouveaux chapitres verrouillés</item><item quantity="other">%1$d nouveaux chapitres verrouillés</item></plurals>
     <string name="library_update_new_with_locked">%1$s, verrouillés : %2$d</string>
 
@@ -234,7 +231,6 @@
     <string name="updates_open_novel">Ouvrir le roman</string>
     <string name="updates_delete_from_log">Supprimer du journal</string>
     <string name="updates_empty">Aucun nouveau chapitre</string>
-    <string name="updates_tab_subscribed">Notifications activées</string>
     <string name="updates_tab_all">Tout</string>
     <string name="updates_clear_title">Effacer les mises à jour ?</string>
     <string name="updates_clear">Effacer les mises à jour</string>
@@ -268,7 +264,6 @@
     <string name="update_issues_dismiss_all">Tout ignorer</string>
     <string name="update_issue_dismiss">Ignorer</string>
     <string name="update_issue_install_source">Installer la source</string>
-    <string name="update_issue_open_website">Ouvrir le site web</string>
 
     <!-- Crash report -->
     <string name="crash_title">L’application a planté</string>

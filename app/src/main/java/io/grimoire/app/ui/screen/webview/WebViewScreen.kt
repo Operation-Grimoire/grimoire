@@ -106,7 +106,7 @@ fun WebViewScreen(
                                 onClick = { menuExpanded = false; webView?.goForward() },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_copy_url)) },
+                                text = { Text(stringResource(R.string.share_copy_link)) },
                                 leadingIcon = { Icon(AppIcons.ContentCopy, null) },
                                 onClick = {
                                     menuExpanded = false

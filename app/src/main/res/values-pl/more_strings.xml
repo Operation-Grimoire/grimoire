@@ -12,7 +12,6 @@
     <string name="action_set">Ustaw godzinę</string>
     <string name="action_disconnect">Rozłącz</string>
     <string name="action_dismiss">Odrzuć</string>
-    <string name="action_try_again">Spróbuj ponownie</string>
     <string name="action_skip">Pomiń</string>
     <string name="action_next">Dalej</string>
     <string name="status_error">Błąd</string>
@@ -167,7 +166,6 @@
     <string name="app_update_notification_tap_to_install">Dotknij, aby zainstalować</string>
     <string name="app_update_notification_failed">Pobieranie aktualizacji nie powiodło się</string>
     <string name="error_verification_failed">Weryfikacja pobranego pliku nie powiodła się — spróbuj ponownie lub zmień sieć</string>
-    <string name="app_update_download_failed">Pobieranie nie powiodło się</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Pobrane</string>
@@ -285,7 +283,6 @@
         <item quantity="other">%1$d błędu</item>
     </plurals>
     <string name="library_update_downloading_new">Pobieranie nowych rozdziałów</string>
-    <string name="library_update_unexpected_error">Coś poszło nie tak</string>
     <plurals name="library_update_new_locked_chapters">
         <item quantity="one">%1$d nowy zablokowany rozdział</item>
         <item quantity="few">%1$d nowe zablokowane rozdziały</item>
@@ -299,7 +296,6 @@
     <string name="updates_open_novel">Otwórz powieść</string>
     <string name="updates_delete_from_log">Usuń z dziennika</string>
     <string name="updates_empty">Brak nowych rozdziałów</string>
-    <string name="updates_tab_subscribed">Powiadomienia włączone</string>
     <string name="updates_tab_all">Wszystkie</string>
     <string name="updates_clear_title">Wyczyścić aktualizacje?</string>
     <string name="updates_clear">Wyczyść aktualizacje</string>
@@ -338,7 +334,6 @@
     <string name="update_issues_dismiss_all">Odrzuć wszystkie</string>
     <string name="update_issue_dismiss">Odrzuć</string>
     <string name="update_issue_install_source">Zainstaluj źródło</string>
-    <string name="update_issue_open_website">Otwórz stronę</string>
 
     <!-- Crash report -->
     <string name="crash_title">Aplikacja uległa awarii</string>
@@ -361,7 +356,7 @@
     <string name="notification_channel_app_updates">Aktualizacje aplikacji</string>
     <string name="notification_channel_app_updates_desc">Pobieranie aktualizacji aplikacji w tle</string>
     <string name="notification_channel_library_updates">Aktualizacje biblioteki</string>
-    <string name="notification_channel_library_updates_desc">Postęp i wyniki odświeżania biblioteki w tle</string>
+    <string name="notification_channel_library_updates_desc">Postęp i wyniki aktualizacji biblioteki w tle</string>
     <string name="notification_channel_tts">Czytaj na głos</string>
     <string name="notification_channel_tts_desc">Sterowanie czytaniem na głos</string>
     <string name="tts_error_missing_api_key">Najpierw dodaj klucz API ElevenLabs</string>

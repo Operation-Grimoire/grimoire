@@ -23,6 +23,7 @@
     <string name="library_settings_section_counts">Bölüm sayıları</string>
     <string name="library_settings_locked_totals">Kilitli bölümleri toplama dahil et</string>
     <string name="library_settings_section_badges">Kapak rozetleri</string>
+    <string name="library_settings_unread_badge">Okunmamış bölümler rozetini göster</string>
     <string name="library_settings_read_badge">Okuma ilerlemesi rozetini göster</string>
     <string name="library_settings_downloaded_badge">İndirildi rozetini göster</string>
     <string name="library_settings_locked_badge">Kilitli bölümler rozetini göster</string>
@@ -185,7 +186,6 @@
     <string name="about_latest_version">En son sürümü kullanıyorsunuz</string>
     <string name="about_up_to_date">Güncel</string>
     <string name="about_show_changelog">Değişiklik günlüğünü göster</string>
-    <string name="about_show_changelog_summary">%1$s sürüm notlarını aç</string>
     <string name="about_updates_section">Güncellemeler</string>
     <string name="about_update_popups">Otomatik güncelleme açılır pencereleri</string>
     <string name="about_build_details">Derleme ayrıntıları</string>

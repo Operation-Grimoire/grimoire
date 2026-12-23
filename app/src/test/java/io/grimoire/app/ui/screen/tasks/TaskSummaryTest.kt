@@ -1,7 +1,10 @@
 package io.grimoire.app.ui.screen.tasks
 
+import io.grimoire.app.data.libraryupdate.updateFailureFor
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class TaskSummaryTest {
 
@@ -22,6 +25,14 @@ class TaskSummaryTest {
             TaskSummary.LibraryUpdate(newChapters = 1, warnings = 0, errors = 0),
             parseTaskSummary("Checked 1 novel, 1 new chapter"),
         )
+    }
+
+    @Test
+    fun `a failed library update keeps its cause`() {
+        fun cause(error: Exception) = parseTaskSummary(updateFailureFor(error).code)
+        assertEquals(TaskSummary.Other(TaskFailure.OFFLINE), cause(UnknownHostException("example.com")))
+        assertEquals(TaskSummary.Other(TaskFailure.TIMED_OUT), cause(SocketTimeoutException("timeout")))
+        assertEquals(TaskSummary.Other(TaskFailure.UNKNOWN), cause(IllegalStateException("3 new chapters")))
     }
 
     @Test

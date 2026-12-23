@@ -12,7 +12,6 @@
     <string name="action_set">時刻を設定</string>
     <string name="action_disconnect">連携を解除</string>
     <string name="action_dismiss">閉じる</string>
-    <string name="action_try_again">もう一度試す</string>
     <string name="action_skip">スキップ</string>
     <string name="action_next">次へ</string>
     <string name="status_error">エラー</string>
@@ -152,7 +151,6 @@
     <string name="app_update_notification_tap_to_install">タップしてインストール</string>
     <string name="app_update_notification_failed">アップデートのダウンロードに失敗しました</string>
     <string name="error_verification_failed">ダウンロードの検証に失敗しました — もう一度試すか、ネットワークを切り替えてください</string>
-    <string name="app_update_download_failed">ダウンロードに失敗しました</string>
 
     <!-- Downloads -->
     <string name="downloads_title">ダウンロード</string>
@@ -215,7 +213,6 @@
     <plurals name="tasks_warning_count"><item quantity="other">警告 %1$d件</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">エラー %1$d件</item></plurals>
     <string name="library_update_downloading_new">新しい章をダウンロード中</string>
-    <string name="library_update_unexpected_error">問題が発生しました</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ロックされた新しい章 %1$d件</item></plurals>
     <string name="library_update_new_with_locked">%1$s、ロック %2$d件</string>
 
@@ -224,7 +221,6 @@
     <string name="updates_open_novel">小説を開く</string>
     <string name="updates_delete_from_log">ログから削除</string>
     <string name="updates_empty">新しい章はありません</string>
-    <string name="updates_tab_subscribed">通知オン</string>
     <string name="updates_tab_all">すべて</string>
     <string name="updates_clear_title">更新を消去しますか？</string>
     <string name="updates_clear">更新を消去</string>
@@ -258,7 +254,6 @@
     <string name="update_issues_dismiss_all">すべて閉じる</string>
     <string name="update_issue_dismiss">閉じる</string>
     <string name="update_issue_install_source">ソースをインストール</string>
-    <string name="update_issue_open_website">ウェブサイトを開く</string>
 
     <!-- Crash report -->
     <string name="crash_title">アプリがクラッシュしました</string>

@@ -16,9 +16,6 @@ interface ReadingHistoryDao {
     @Query("SELECT * FROM reading_history WHERE novelId = :novelId ORDER BY openedAt DESC, id DESC LIMIT 1")
     fun latestForNovel(novelId: Long): Flow<ReadingHistoryEntity?>
 
-    @Query("SELECT * FROM reading_history WHERE novelId = :novelId ORDER BY openedAt DESC, id DESC LIMIT 1")
-    suspend fun latestForNovelOnce(novelId: Long): ReadingHistoryEntity?
-
     @Query("SELECT id FROM reading_history WHERE sourcePackage=:source AND novelUrl=:novel AND chapterUrl=:chapter")
     suspend fun existingId(source: String, novel: String, chapter: String): Long?
 

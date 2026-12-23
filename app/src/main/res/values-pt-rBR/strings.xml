@@ -65,7 +65,6 @@
     <string name="onboarding_notifications_benefit_downloads_body">Acompanhe downloads de capítulos offline em segundo plano.</string>
     <string name="onboarding_notifications_benefit_backups_title">Backups agendados</string>
     <string name="onboarding_notifications_benefit_backups_body">Receba um aviso se um backup automático tiver problemas.</string>
-    <string name="onboarding_notifications_enabled_title">Notificações ativadas</string>
     <string name="onboarding_notifications_enabled_body">Você será avisado sobre novos capítulos e downloads concluídos.</string>
     <string name="onboarding_notifications_allow">Permitir notificações</string>
     <string name="onboarding_notifications_denied_hint">As notificações estão bloqueadas para o Grimoire. Você pode ativá-las nas configurações do sistema.</string>
@@ -97,7 +96,6 @@
     <string name="library_lock_hidden_categories">Bloquear categorias ocultas</string>
     <string name="library_filter_and_sort">Filtrar e ordenar</string>
     <string name="library_more_actions">Mais ações</string>
-    <string name="library_importing_epub">Abrindo o livro…</string>
     <string name="library_import_epub">Importar um livro</string>
     <string name="library_manage_categories">Gerenciar categorias</string>
     <string name="library_mark_read">Marcar como lido</string>
@@ -159,7 +157,6 @@
     <string name="library_type_web">Web</string>
     <string name="library_filter_unread_only">Não lidas</string>
     <string name="library_filter_has_downloads">Baixadas</string>
-    <string name="library_filter_notifications_on">Notificações ativadas</string>
     <string name="library_filter_auto_download_on">Download automático ativado</string>
     <string name="library_filter_rating_any">Qualquer</string>
     <string name="library_sort_last_read">Última leitura</string>
@@ -198,17 +195,10 @@
         <item quantity="other">%1$d capítulos</item>
     </plurals>
     <string name="library_genre_separator">, </string>
-    <string name="library_add_to_library">Adicionar à biblioteca</string>
-    <string name="library_import_cannot_open">Não foi possível abrir este arquivo</string>
-    <string name="library_import_unsupported">Escolha um arquivo EPUB ou TXT</string>
-    <string name="library_import_unreadable">Não foi possível ler este livro</string>
-    <string name="library_import_not_added">Não foi possível adicionar este livro</string>
     <string name="library_import_added">Adicionado à biblioteca: “%1$s”</string>
+    <string name="library_import_already_added">Já está na biblioteca</string>
     <string name="library_local_source">Local</string>
     <string name="library_unknown_source">Fonte %1$d</string>
-    <string name="library_locked_chapters">Capítulos bloqueados</string>
-    <string name="library_notifications_enabled">Notificações ativadas</string>
-    <string name="library_auto_download_enabled">Download automático ativado</string>
 
     <!-- Shared source components -->
     <string name="filter_all">Qualquer</string>
@@ -270,12 +260,10 @@
     <string name="share_card_read">lido</string>
     <string name="share_card_chapters">%1$d / %2$d capítulos</string>
     <string name="share_card_words_read">%1$s palavras lidas</string>
-    <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Configurações</string>
     <string name="action_more_actions">Mais ações</string>
     <string name="action_open_in_webview">Abrir site</string>
     <string name="action_open_in_browser">Abrir no navegador</string>
-    <string name="action_copy_url">Copiar link</string>
     <string name="action_stop_loading">Parar carregamento</string>
     <string name="action_clear_search">Limpar pesquisa</string>
     <string name="action_download">Baixar</string>
@@ -316,15 +304,9 @@
     <string name="source_filter_include">Incluir</string>
     <string name="source_filter_exclude">Excluir</string>
     <string name="source_filter_any">Qualquer</string>
-    <plurals name="source_filter_selected_count">
-        <item quantity="one">%1$d selecionado</item>
-        <item quantity="many">%1$d selecionados</item>
-        <item quantity="other">%1$d selecionados</item>
-    </plurals>
     <string name="source_filter_no_matches">Nenhum resultado</string>
 
     <!-- Novel details -->
-    <string name="novel_action_add_to_library">Adicionar à biblioteca</string>
     <string name="novel_expand">Expandir</string>
     <string name="novel_collapse">Recolher</string>
     <string name="novel_edit_field_title">Título</string>
@@ -396,7 +378,6 @@
     <string name="novel_mark_read">Marcar como lido</string>
     <string name="novel_mark_unread">Marcar como não lido</string>
     <string name="novel_download">Baixar</string>
-    <string name="novel_redownload">Baixar de novo</string>
     <string name="novel_select_above">Selecionar acima</string>
     <string name="novel_select_below">Selecionar abaixo</string>
     <string name="novel_download_epub">Baixar EPUB</string>
@@ -619,10 +600,8 @@
     <string name="reader_position_empty">Este capítulo não tem conteúdo visível</string>
     <string name="reader_position_reload">Recarregue este capítulo para salvar sua posição de leitura</string>
     <string name="reader_completion_save_error">O status de leitura não foi salvo</string>
-    <string name="reader_completion_partial_error">O status de leitura foi salvo, mas não foi possível atualizar a contagem de palavras.</string>
     <string name="reader_completion_changed_error">Não foi possível alterar o status de leitura. Tente a ação novamente.</string>
     <string name="bulk_completion_save_error">Algumas alterações foram salvas. Tente novamente para salvar o restante da seleção.</string>
-    <string name="bulk_completion_word_count_error">Algumas alterações foram salvas. Não foi possível atualizar a contagem de palavras. Tente novamente para continuar.</string>
     <string name="bulk_completion_changed_error">Algumas alterações foram salvas. Selecione novamente os itens restantes para atualizá-los.</string>
     <!-- Private extension installation & management -->
     <string name="browse_settings_private_extensions">Instalar extensões dentro do Grimoire (recomendado)</string>

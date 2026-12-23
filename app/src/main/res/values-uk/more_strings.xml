@@ -12,7 +12,6 @@
     <string name="action_set">Установити час</string>
     <string name="action_disconnect">Від’єднати</string>
     <string name="action_dismiss">Закрити</string>
-    <string name="action_try_again">Спробувати ще раз</string>
     <string name="action_skip">Пропустити</string>
     <string name="action_next">Далі</string>
     <string name="status_error">Помилка</string>
@@ -167,7 +166,6 @@
     <string name="app_update_notification_tap_to_install">Торкніться, щоб установити</string>
     <string name="app_update_notification_failed">Не вдалося завантажити оновлення</string>
     <string name="error_verification_failed">Не вдалося перевірити завантаження — спробуйте ще раз або змініть мережу</string>
-    <string name="app_update_download_failed">Не вдалося завантажити</string>
 
     <!-- Downloads -->
     <string name="downloads_title">Завантаження</string>
@@ -285,7 +283,6 @@
         <item quantity="other">%1$d помилки</item>
     </plurals>
     <string name="library_update_downloading_new">Завантаження нових розділів</string>
-    <string name="library_update_unexpected_error">Щось пішло не так</string>
     <plurals name="library_update_new_locked_chapters">
         <item quantity="one">%1$d новий заблокований розділ</item>
         <item quantity="few">%1$d нові заблоковані розділи</item>
@@ -299,7 +296,6 @@
     <string name="updates_open_novel">Відкрити новелу</string>
     <string name="updates_delete_from_log">Видалити з журналу</string>
     <string name="updates_empty">Немає нових розділів</string>
-    <string name="updates_tab_subscribed">Сповіщення ввімкнено</string>
     <string name="updates_tab_all">Усі</string>
     <string name="updates_clear_title">Очистити оновлення?</string>
     <string name="updates_clear">Очистити оновлення</string>
@@ -338,7 +334,6 @@
     <string name="update_issues_dismiss_all">Закрити всі</string>
     <string name="update_issue_dismiss">Закрити</string>
     <string name="update_issue_install_source">Установити джерело</string>
-    <string name="update_issue_open_website">Відкрити сайт</string>
 
     <!-- Crash report -->
     <string name="crash_title">Збій застосунку</string>
