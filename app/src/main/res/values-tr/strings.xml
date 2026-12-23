@@ -659,7 +659,7 @@
     <string name="extensions_tofu_details">Ayrıntılar</string>
     <string name="nu_open_in_source">%1$s içinde aç</string>
     <string name="action_show">Göster</string>
-    <string name="action_more">Daha fazla</string>
+    <string name="action_more">Diğer</string>
     <string name="novel_rating_remove">Puanı kaldır</string>
     <string name="novel_jump_action">Git</string>
     <string name="novel_jump_not_found">%1$s. bölüm yok</string>
