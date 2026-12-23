@@ -134,12 +134,12 @@
     <string name="tour_step_reader_settings_title">A tu gusto</string>
     <string name="tour_step_reader_settings_body">Cambia la fuente, el tamaño del texto, el espaciado, los colores y más.</string>
     <string name="tour_step_reader_read_aloud_title">Leer en voz alta</string>
-    <string name="tour_step_reader_read_aloud_body">Escucha el capítulo con texto a voz.</string>
+    <string name="tour_step_reader_read_aloud_body">Escucha el capítulo en lugar de leerlo.</string>
     <string name="tour_step_reader_chapters_title">Capítulo siguiente</string>
     <string name="tour_step_reader_chapters_body">Avanza al capítulo siguiente aquí, o retrocede con el botón del otro extremo.</string>
     <string name="tour_step_reader_mark_read_title">Marcar como leído</string>
     <string name="tour_step_reader_mark_read_body">Marca este capítulo como leído o no leído.</string>
-    <string name="tour_step_reader_webview_title">Página original</string>
+    <string name="tour_step_reader_webview_title">Abrir sitio web</string>
     <string name="tour_step_reader_webview_body">Abre el capítulo en el sitio web de la fuente; útil para iniciar sesión, resolver captchas o si un capítulo no cargó.</string>
 
     <!-- Privacy settings -->
@@ -299,11 +299,7 @@
     <string name="action_previous">Anterior</string>
     <string name="action_play">Reproducir</string>
     <string name="action_stop">Detener</string>
-    <string name="tts_notification_title">Texto a voz</string>
-    <string name="tts_error_request_failed">Error en la solicitud a ElevenLabs</string>
-    <string name="tts_error_play_audio">No se pudo reproducir el audio</string>
-    <string name="tts_error_play_preview">No se pudo reproducir el audio de vista previa</string>
-    <string name="tts_error_start_playback">No se pudo iniciar la reproducción</string>
+    <string name="tts_notification_title">Leer en voz alta</string>
     <string name="notification_channel_downloads">Descargas de capítulos</string>
     <string name="notification_channel_downloads_desc">Descargas de capítulos en segundo plano</string>
     <string name="notification_channel_backups">Copias de seguridad</string>
@@ -312,28 +308,11 @@
     <string name="notification_channel_app_updates_desc">Descargas de actualizaciones de la app en segundo plano</string>
     <string name="notification_channel_library_updates">Actualizaciones de la biblioteca</string>
     <string name="notification_channel_library_updates_desc">Progreso y resultados de la actualización de la biblioteca en segundo plano</string>
-    <string name="notification_channel_tts">Texto a voz</string>
+    <string name="notification_channel_tts">Leer en voz alta</string>
     <string name="notification_channel_tts_desc">Controles de reproducción de la lectura en voz alta</string>
-    <string name="tts_error_no_chapters">Esta novela no tiene capítulos para leer</string>
-    <string name="tts_error_missing_api_key">Agrega una clave de API de ElevenLabs en Configuración → Texto a voz</string>
+    <string name="tts_error_missing_api_key">Primero agrega una clave de API de ElevenLabs</string>
     <string name="tts_error_device_unavailable">El motor de voz del dispositivo no está disponible</string>
-    <string name="tts_error_chapter_not_found">No se encontró el capítulo</string>
     <string name="tts_error_no_readable_text">Este capítulo no tiene texto legible</string>
-    <string name="tts_error_audio_focus">No se pudo obtener el foco de audio</string>
-    <string name="tts_error_device_engine">Error del motor de voz del dispositivo</string>
-    <string name="tts_error_device_engine_code">Error del motor de voz del dispositivo (%1$d)</string>
     <string name="extension_download_failed_http">Error en la descarga: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Error del motor de voz en el dispositivo</string>
-    <string name="tts_error_preview_engine_code">Error del motor de voz en el dispositivo (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Error de reproducción de audio (%1$d)</string>
-    <string name="tts_error_no_default_voice">No hay ninguna voz predeterminada de ElevenLabs disponible; elige una en la configuración de Texto a voz</string>
-    <string name="tts_error_no_default_voice_preview">No hay ninguna voz predeterminada de ElevenLabs disponible; elige una para escuchar la vista previa</string>
-    <string name="tts_error_source_unavailable">Fuente no disponible: descarga el capítulo para escucharlo sin conexión</string>
-    <string name="tts_error_source_no_text">Esta fuente no puede leer el texto del capítulo: descárgalo para escucharlo sin conexión</string>
-    <string name="tts_error_api_key_first">Primero agrega una clave de API de ElevenLabs.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: clave de API no válida o acceso a la API desactivado en el plan gratuito</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: tu plan no permite esto; consulta la configuración de Texto a voz</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: se superó el límite de solicitudes o la cuota de caracteres</string>
-    <string name="tts_error_elevenlabs_code">Error en la solicitud a ElevenLabs (%1$d)</string>
+    <string name="tts_error_source_unavailable">Fuente no disponible. Descarga el capítulo para escucharlo sin conexión</string>
 </resources>

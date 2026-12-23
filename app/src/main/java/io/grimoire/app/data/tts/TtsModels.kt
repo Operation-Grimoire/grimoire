@@ -34,35 +34,20 @@ data class TtsVoice(
     /** Stable id: [android.speech.tts.Voice.getName] for device, voice id for ElevenLabs. */
     val id: String,
     val displayName: String,
-    /** Device voices only; the picker turns it into a localized label. */
-    val quality: TtsVoiceQuality? = null,
-    /** ElevenLabs voices only; the picker turns it into a localized label. */
-    val category: ElevenLabsVoiceCategory? = null,
     val engine: TtsEngineType,
     val localeTag: String? = null,
     val needsNetwork: Boolean = false,
     val notInstalled: Boolean = false,
+    /** An ElevenLabs voice that a free account cannot use. */
+    val needsPaidPlan: Boolean = false,
 )
-
-enum class TtsVoiceQuality { VERY_HIGH, HIGH, NORMAL, LOW }
-
-enum class ElevenLabsVoiceCategory { DEFAULT, PERSONAL, WORKSPACE, COMMUNITY }
 
 /** ElevenLabs character-quota usage for the current billing period. */
 data class ElevenLabsUsage(
     val characterCount: Int,
     val characterLimit: Int,
     val nextResetUnixMs: Long?,
-    val tier: String?,
-) {
-    /** Fraction of the quota used, clamped to 0..1. */
-    val fraction: Float
-        get() = if (characterLimit > 0) {
-            (characterCount.toFloat() / characterLimit).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-}
+)
 
 /** Everything an engine needs to start speaking; irrelevant fields are ignored per engine. */
 data class TtsEngineConfig(

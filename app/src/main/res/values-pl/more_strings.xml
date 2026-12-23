@@ -138,13 +138,13 @@
     <string name="tour_step_reader_settings_title">Dopasuj do siebie</string>
     <string name="tour_step_reader_settings_body">Zmień czcionkę, rozmiar tekstu, odstępy, kolory i nie tylko.</string>
     <string name="tour_step_reader_read_aloud_title">Czytaj na głos</string>
-    <string name="tour_step_reader_read_aloud_body">Słuchaj rozdziału dzięki syntezie mowy.</string>
+    <string name="tour_step_reader_read_aloud_body">Słuchaj rozdziału zamiast go czytać.</string>
     <string name="tour_step_reader_chapters_title">Następny rozdział</string>
     <string name="tour_step_reader_chapters_body">Tutaj przejdziesz do następnego rozdziału, a przyciskiem po drugiej stronie wrócisz do poprzedniego.</string>
     <string name="tour_step_reader_mark_read_title">Oznacz jako przeczytany</string>
     <string name="tour_step_reader_mark_read_body">Oznacz ten rozdział jako przeczytany lub nieprzeczytany.</string>
-    <string name="tour_step_reader_webview_title">Oryginalna strona</string>
-    <string name="tour_step_reader_webview_body">Otwórz rozdział na stronie źródła — przydatne przy logowaniu, captchach lub rozdziale, który się nie wczytał.</string>
+    <string name="tour_step_reader_webview_title">Otwórz stronę</string>
+    <string name="tour_step_reader_webview_body">Otwórz rozdział na stronie źródła, przydatne przy logowaniu, captchach lub rozdziale, który się nie wczytał.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Diagnostyka</string>
@@ -394,11 +394,7 @@
     <string name="action_previous">Poprzedni</string>
     <string name="action_play">Odtwórz</string>
     <string name="action_stop">Zatrzymaj</string>
-    <string name="tts_notification_title">Synteza mowy</string>
-    <string name="tts_error_request_failed">Żądanie do ElevenLabs nie powiodło się</string>
-    <string name="tts_error_play_audio">Nie udało się odtworzyć dźwięku</string>
-    <string name="tts_error_play_preview">Nie udało się odtworzyć podglądu</string>
-    <string name="tts_error_start_playback">Nie udało się rozpocząć odtwarzania</string>
+    <string name="tts_notification_title">Czytaj na głos</string>
     <string name="notification_channel_downloads">Pobieranie rozdziałów</string>
     <string name="notification_channel_downloads_desc">Pobieranie rozdziałów w tle</string>
     <string name="notification_channel_backups">Kopie zapasowe</string>
@@ -407,28 +403,11 @@
     <string name="notification_channel_app_updates_desc">Pobieranie aktualizacji aplikacji w tle</string>
     <string name="notification_channel_library_updates">Aktualizacje biblioteki</string>
     <string name="notification_channel_library_updates_desc">Postęp i wyniki odświeżania biblioteki w tle</string>
-    <string name="notification_channel_tts">Synteza mowy</string>
+    <string name="notification_channel_tts">Czytaj na głos</string>
     <string name="notification_channel_tts_desc">Sterowanie czytaniem na głos</string>
-    <string name="tts_error_no_chapters">Ta powieść nie ma rozdziałów do przeczytania</string>
-    <string name="tts_error_missing_api_key">Dodaj klucz API ElevenLabs w Ustawienia → Synteza mowy</string>
+    <string name="tts_error_missing_api_key">Najpierw dodaj klucz API ElevenLabs</string>
     <string name="tts_error_device_unavailable">Silnik mowy urządzenia jest niedostępny</string>
-    <string name="tts_error_chapter_not_found">Nie znaleziono rozdziału</string>
     <string name="tts_error_no_readable_text">Ten rozdział nie zawiera tekstu do przeczytania</string>
-    <string name="tts_error_audio_focus">Nie udało się uzyskać fokusu audio</string>
-    <string name="tts_error_device_engine">Błąd silnika mowy urządzenia</string>
-    <string name="tts_error_device_engine_code">Błąd silnika mowy urządzenia (%1$d)</string>
     <string name="extension_download_failed_http">Pobieranie nie powiodło się: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Błąd silnika mowy na urządzeniu</string>
-    <string name="tts_error_preview_engine_code">Błąd silnika mowy na urządzeniu (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Błąd odtwarzania dźwięku (%1$d)</string>
-    <string name="tts_error_no_default_voice">Brak domyślnego głosu ElevenLabs — wybierz go w ustawieniach syntezy mowy</string>
-    <string name="tts_error_no_default_voice_preview">Brak domyślnego głosu ElevenLabs — wybierz głos, aby odsłuchać podgląd</string>
-    <string name="tts_error_source_unavailable">Źródło niedostępne — pobierz rozdział, aby słuchać offline</string>
-    <string name="tts_error_source_no_text">To źródło nie udostępnia tekstu rozdziałów — pobierz, aby słuchać offline</string>
-    <string name="tts_error_api_key_first">Najpierw dodaj klucz API ElevenLabs.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: nieprawidłowy klucz API lub dostęp do API w darmowym planie jest wyłączony</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: Twój plan na to nie pozwala — sprawdź ustawienia syntezy mowy</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: przekroczono limit zapytań lub znaków</string>
-    <string name="tts_error_elevenlabs_code">Żądanie do ElevenLabs nie powiodło się (%1$d)</string>
+    <string name="tts_error_source_unavailable">Źródło niedostępne. Pobierz rozdział, aby słuchać offline</string>
 </resources>

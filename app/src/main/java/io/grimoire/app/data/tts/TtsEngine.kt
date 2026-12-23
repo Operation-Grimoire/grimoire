@@ -35,6 +35,6 @@ interface TtsEngine {
     interface Listener {
         fun onStart(utteranceId: String)
         fun onDone(utteranceId: String)
-        fun onError(utteranceId: String, message: String)
+        fun onError(utteranceId: String, failure: TtsFailure)
     }
 }

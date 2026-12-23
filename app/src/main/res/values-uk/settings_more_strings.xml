@@ -48,9 +48,6 @@
     <!-- Reader settings -->
     <string name="settings_section_appearance">Вигляд</string>
     <string name="reader_settings_color_theme">Колірна тема</string>
-    <string name="reader_settings_font_size">Розмір шрифту</string>
-    <string name="reader_settings_line_height">Міжрядковий інтервал</string>
-    <string name="reader_settings_paragraph_spacing">Відступ між абзацами</string>
     <string name="settings_section_reading">Читання</string>
     <string name="reader_settings_auto_mark">Автоматично позначати прочитаним</string>
     <string name="reader_settings_within_last">У межах останніх</string>
@@ -61,8 +58,7 @@
         <item quantity="other">%1$d абзацу</item>
     </plurals>
     <string name="reader_settings_rotation">Обертання екрана</string>
-    <string name="reader_settings_hide_status_bar">Приховувати рядок сповіщень</string>
-    <string name="reader_settings_hide_status_bar_summary">Приховувати рядок стану вгорі екрана під час читання</string>
+    <string name="reader_settings_hide_status_bar">Приховувати рядок стану</string>
     <string name="settings_section_privacy">Конфіденційність</string>
     <string name="reader_settings_hide_images">Приховувати зображення</string>
     <string name="reader_settings_hide_images_summary">Приховувати зображення в тексті, доки ви не торкнетеся, щоб показати, або не утримаєте, щоб підглянути</string>
@@ -257,39 +253,23 @@
     <string name="library_update_last">Останнє оновлення</string>
 
     <!-- Text-to-speech -->
-    <string name="tts_enable">Увімкнути озвучування тексту</string>
-    <string name="tts_enable_summary">Показувати елементи керування читанням уголос у читалці</string>
+    <string name="tts_enable">Читати вголос</string>
     <string name="tts_speech_engine">Рушій мовлення</string>
     <string name="tts_on_device">На пристрої</string>
     <string name="tts_elevenlabs">ElevenLabs</string>
-    <string name="tts_device_summary">Читає вголос вбудованими голосами пристрою. Працює офлайн.</string>
-    <string name="tts_elevenlabs_summary">Транслює природні хмарні голоси від ElevenLabs. Потрібне підключення до мережі; оплата за кожен символ із вашого облікового запису.</string>
-    <string name="tts_elevenlabs_account">Обліковий запис ElevenLabs</string>
     <string name="tts_api_key">Ключ API</string>
-    <string name="tts_playback">Відтворення</string>
     <string name="tts_speech_rate">Швидкість мовлення</string>
-    <string name="tts_pitch">Тон (лише на пристрої)</string>
+    <string name="tts_pitch">Тон</string>
     <string name="tts_auto_advance">Автоперехід до наступного розділу</string>
-    <string name="tts_auto_advance_summary">Продовжувати читання з наступного розділу, коли поточний закінчиться</string>
     <string name="tts_voices">Голоси</string>
-    <string name="tts_voices_summary">Виберіть голос для кожної мови. Новели зіставляються за мовою вмісту.</string>
-    <string name="tts_custom_voice">Вибрано власний голос</string>
-    <string name="tts_system_default">Як у системі</string>
-    <string name="tts_credit_usage">Використання кредитів</string>
-    <string name="tts_refresh_usage">Оновити використання</string>
-    <string name="tts_usage_api_key_hint">Введіть ключ API вище, щоб побачити кількість символів, що залишилися.</string>
+    <string name="tts_custom_voice">Власний голос</string>
     <string name="tts_loading">Завантаження…</string>
-    <string name="tts_usage_summary">Використано символів: %1$,d / %2$,d</string>
-    <string name="tts_quota_reset">Квота оновиться %1$s</string>
+    <string name="tts_usage_summary">Використано символів: %1$,d з %2$,d</string>
     <string name="tts_voice_title">Голос</string>
-    <string name="tts_voice_needs_key">Додайте ключ API ElevenLabs у налаштуваннях озвучування тексту, щоб вибрати хмарний голос.</string>
-    <string name="tts_elevenlabs_plan_note">Безкоштовний тариф ElevenLabs обмежений (~10 000 символів на місяць), а багато голосів — навіть деякі типові — потребують платного тарифу. Якщо голос не відтворюється, спробуйте інший або скористайтеся рушієм на пристрої для необмеженого офлайн-читання.</string>
-    <string name="tts_system_default_summary">Рушій сам вибере голос для цієї мови</string>
+    <string name="tts_voice_needs_key">Спершу додайте ключ API ElevenLabs</string>
     <string name="tts_install_voices">Установити інші голоси…</string>
-    <string name="tts_install_voices_summary">Завантажити додаткові голосові дані для рушія пристрою</string>
     <string name="tts_stop_preview">Зупинити прослуховування</string>
     <string name="tts_preview_voice">Прослухати голос</string>
-    <string name="tts_load_usage_failed">Не вдалося завантажити дані про використання</string>
     <string name="tts_load_voices_failed">Не вдалося завантажити голоси</string>
 
     <!-- GitHub connection -->
@@ -353,16 +333,8 @@
     <string name="language_global">Глобальні</string>
     <string name="language_added_here">Додано тут</string>
     <string name="language_hidden_here">Приховано тут</string>
-    <string name="tts_voice_quality_very_high">Дуже висока якість</string>
-    <string name="tts_voice_quality_high">Висока якість</string>
-    <string name="tts_voice_quality_normal">Звичайна якість</string>
-    <string name="tts_voice_quality_low">Низька якість</string>
-    <string name="tts_voice_online">онлайн</string>
-    <string name="tts_voice_not_installed">не встановлено</string>
-    <string name="tts_voice_category_default">Типовий голос</string>
-    <string name="tts_voice_category_personal">Ваш клонований голос</string>
-    <string name="tts_voice_category_workspace">Голос робочого простору</string>
-    <string name="tts_voice_category_community">Voice Library · лише платні тарифи</string>
+    <string name="tts_voice_online">Потрібен інтернет</string>
+    <string name="tts_voice_not_installed">Не встановлено</string>
     <string name="github_error_access_denied">Авторизацію відхилено</string>
     <string name="github_error_expired">Термін дії коду минув до завершення авторизації</string>
     <string name="github_error_cancelled">Скасовано</string>

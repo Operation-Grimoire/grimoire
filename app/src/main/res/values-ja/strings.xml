@@ -275,7 +275,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">設定</string>
     <string name="action_more_actions">その他の操作</string>
-    <string name="action_open_in_webview">WebView で開く</string>
+    <string name="action_open_in_webview">ウェブサイトを開く</string>
     <string name="action_open_in_browser">ブラウザで開く</string>
     <string name="action_copy_url">URL をコピー</string>
     <string name="action_stop_loading">読み込みを停止</string>
@@ -296,7 +296,7 @@
     <string name="image_share_failed">画像を共有できませんでした</string>
     <string name="image_storage_permission">保存するにはストレージへのアクセス許可が必要です</string>
     <string name="image_share_chooser">画像を共有</string>
-    <string name="privacy_image_hint">タップで表示 · 長押しでのぞき見</string>
+    <string name="privacy_image_hint">タップで表示、長押しでのぞき見</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">すべてのソースを検索…</string>
@@ -603,31 +603,19 @@
     <string name="webview_url_copied">URL をコピーしました</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">次の章 →</string>
+    <string name="reader_next_chapter">次の章</string>
     <string name="reader_hide_images">この章の画像をすべて隠す</string>
     <string name="reader_reveal_images">この章の画像をすべて表示</string>
     <string name="reader_mark_unread">未読にする</string>
     <string name="reader_mark_read">既読にする</string>
     <string name="reader_pause">一時停止</string>
     <string name="reader_read_aloud">読み上げ</string>
-    <string name="reader_stop">停止</string>
-    <string name="reader_preview_text">吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。</string>
+    <string name="reader_stop">読み上げを停止</string>
     <string name="reader_font">フォント</string>
     <string name="reader_mark_at">既読にするタイミング</string>
-    <string name="reader_enable_tts">読み上げを有効にする</string>
-    <string name="reader_enable_tts_hint">リーダーに再生コントロールを表示</string>
-    <string name="reader_speech_engine">音声エンジン</string>
-    <string name="reader_on_device">端末内</string>
-    <string name="reader_speech_rate">読み上げ速度</string>
-    <string name="reader_pitch">ピッチ（端末内のみ）</string>
-    <string name="reader_auto_advance">次の章へ自動で進む</string>
-    <string name="reader_manage_voices">音声の管理とその他の設定</string>
     <string name="reader_mark_percent">パーセント</string>
     <string name="reader_mark_near_end">終わり近く</string>
     <string name="reader_mark_at_end">最後</string>
-    <string name="reader_orientation_free">自由</string>
-    <string name="reader_orientation_vertical">縦</string>
-    <string name="reader_orientation_horizontal">横</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">拡張機能</string>
@@ -677,7 +665,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">ソースを利用できません</string>
-    <string name="error_chapter_not_found">データベースに章が見つかりません</string>
+    <string name="error_chapter_not_found">章が見つかりません</string>
     <string name="error_unknown">不明なエラー</string>
     <string name="error_failed">失敗しました</string>
     <string name="error_no_readable_pages">このソースは読める章ページを提供していません</string>
@@ -690,17 +678,8 @@
     <plurals name="novel_export_success"><item quantity="other">%1$d章をエクスポートしました</item></plurals>
     <string name="extension_api_required">拡張機能には API %1$s が必要です（アプリの API: %2$s）</string>
     <string name="reader_position_save_error">読書位置を保存できませんでした</string>
-    <string name="reader_use_position">この位置を使用</string>
-    <string name="reader_position_legacy">以前に保存した読書位置を使用しています。</string>
-    <string name="reader_position_relocated">章が変更されました。一致する段落を復元しました。</string>
-    <string name="reader_position_changed">章が変更されました。先頭を表示しています。</string>
-    <string name="reader_position_hidden">保存位置はここでは非表示です。次の表示可能な部分を表示しています。</string>
-    <string name="reader_position_coarse">保存した段落の先頭を復元しました。</string>
-    <string name="reader_position_invalid">保存された読書位置は無効です。記録は保持されています。</string>
-    <string name="reader_position_unsupported">保存された読書位置の形式は未対応です。記録は保持されています。</string>
-    <string name="reader_position_identity">保存された読書位置は別の章のものです。記録は保持されています。</string>
-    <string name="reader_position_empty">この章には表示可能な内容がありません。</string>
-    <string name="reader_position_reload">読書位置を保存するには、この章を再読み込みしてください。</string>
+    <string name="reader_position_empty">この章には表示可能な内容がありません</string>
+    <string name="reader_position_reload">読書位置を保存するには、この章を再読み込みしてください</string>
     <string name="reader_completion_save_error">読書状態を保存できませんでした</string>
     <string name="reader_completion_partial_error">読書状態は保存されましたが、単語数を更新できませんでした。</string>
     <string name="reader_completion_changed_error">読書状態を変更できませんでした。もう一度操作してください。</string>

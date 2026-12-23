@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">Добавить</string>
+    <string name="book_import_add_failed">Не удалось добавить эту книгу</string>
+    <string name="book_import_cant_open">Не удалось открыть этот файл</string>
+    <string name="book_import_invalid_epub">Это не файл EPUB, или он повреждён</string>
+    <string name="book_import_no_text">В этой книге нет текста для чтения</string>
+    <string name="book_import_reading">Чтение файла…</string>
+    <string name="book_import_title">Добавить в библиотеку?</string>
+    <string name="book_import_unsupported">Выберите файл EPUB или TXT</string>
+    <string name="image_load_failed">Не удалось загрузить изображение</string>
+    <string name="privacy_image_hide">Скрыть изображение</string>
+    <string name="privacy_image_reveal">Показать изображение</string>
+    <string name="reader_error_load">Не удалось загрузить эту главу</string>
+    <string name="reader_error_offline">Нет подключения к интернету</string>
+    <string name="reader_error_timeout">Сайт не ответил</string>
+    <string name="reader_exit_unsaved">Последний прогресс чтения не сохранён</string>
+    <string name="reader_leave_without_saving">Выйти без сохранения</string>
+    <string name="reader_orientation_auto">Авто</string>
+    <string name="reader_orientation_landscape">Альбомная</string>
+    <string name="reader_orientation_portrait">Книжная</string>
+    <string name="reader_position_lost">Не удалось найти ваше место в этой главе</string>
+    <string name="reader_reload_chapter">Перезагрузить главу</string>
+    <string name="reader_settings_animate_grimoire">Анимировать слово «grimoire»</string>
+    <string name="reader_settings_chapter_progress">Показывать прогресс главы</string>
+    <string name="reader_settings_novel_progress">Показывать прогресс новеллы</string>
+    <string name="reader_starting">Запуск</string>
+    <string name="tts_add_api_key">Добавить API-ключ</string>
+    <string name="tts_default_voice">Стандартный голос</string>
+    <string name="tts_error_audio_busy">Звук занят другим приложением</string>
+    <string name="tts_error_failed">Не удалось прочитать эту главу вслух</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs не принял API-ключ</string>
+    <string name="tts_error_plan">Этот голос не входит в ваш тариф ElevenLabs</string>
+    <string name="tts_error_quota">Все ваши символы ElevenLabs использованы</string>
+    <string name="tts_error_voice_unavailable">Этот голос больше недоступен</string>
+    <string name="tts_install_voices_failed">Не удалось открыть установку голосов</string>
+    <string name="tts_open_settings">Открыть настройки</string>
+    <string name="tts_preview_failed">Не удалось воспроизвести этот голос</string>
+    <string name="tts_show_all_languages">Показать все языки</string>
+    <string name="tts_usage_summary_reset">Использовано символов: %1$,d из %2$,d, обновление %3$s</string>
+    <string name="tts_voice_paid">Только на платном тарифе</string>
+</resources>

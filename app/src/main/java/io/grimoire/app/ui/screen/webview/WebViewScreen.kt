@@ -12,7 +12,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -75,23 +74,14 @@ fun WebViewScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_close)) {
+                        Icon(AppIcons.Close, contentDescription = stringResource(R.string.action_close))
                     }
                 },
-                title = { Text(currentUrl, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(webPageTitle(currentUrl), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
-                    if (isLoading) {
-                        PlainTooltipIconButton(onClick = {
-                            webView?.stopLoading()
-                            isLoading = false
-                        }, tooltip = stringResource(R.string.action_stop_loading)) {
-                            Icon(AppIcons.Close, contentDescription = stringResource(R.string.action_stop_loading))
-                        }
-                    } else {
-                        PlainTooltipIconButton(onClick = { webView?.reload() }, tooltip = stringResource(R.string.action_refresh)) {
-                            Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                        }
+                    PlainTooltipIconButton(onClick = { webView?.reload() }, tooltip = stringResource(R.string.action_refresh)) {
+                        Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.action_refresh))
                     }
                     Box {
                         PlainTooltipIconButton(onClick = { menuExpanded = true }, tooltip = stringResource(R.string.action_more_actions)) {
@@ -101,15 +91,17 @@ fun WebViewScreen(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_back)) },
-                                enabled = canGoBack,
-                                leadingIcon = { Icon(AppIcons.ArrowBack, null) },
-                                onClick = { menuExpanded = false; webView?.goBack() },
+                            if (isLoading) DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_stop_loading)) },
+                                leadingIcon = { Icon(AppIcons.Stop, null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    webView?.stopLoading()
+                                    isLoading = false
+                                },
                             )
-                            DropdownMenuItem(
+                            if (canGoForward) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_forward)) },
-                                enabled = canGoForward,
                                 leadingIcon = { Icon(AppIcons.ArrowForward, null) },
                                 onClick = { menuExpanded = false; webView?.goForward() },
                             )
@@ -152,17 +144,11 @@ fun WebViewScreen(
             )
         },
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (isLoading) {
-                LinearProgressIndicator(
-                    progress = { loadProgress / 100f },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
             AndroidView(
                 factory = { ctx ->
                     LifecycleWebView(ctx, lifecycleOwner).apply {
@@ -200,6 +186,18 @@ fun WebViewScreen(
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { it.destroy() },
             )
+            // Over the page, which would otherwise move when it is done.
+            if (isLoading) {
+                LinearProgressIndicator(
+                    progress = { loadProgress / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
+
+/** The site a page is on, which is what tells where one is. The whole address of something without a host. */
+internal fun webPageTitle(url: String): String =
+    runCatching { java.net.URI(url).host }.getOrNull()?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
+        ?: url.substringAfter("://").substringBefore('/')

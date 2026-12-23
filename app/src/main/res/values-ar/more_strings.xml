@@ -146,13 +146,13 @@
     <string name="tour_step_reader_settings_title">اجعله على ذوقك</string>
     <string name="tour_step_reader_settings_body">غيّر الخط وحجم النص والتباعد والألوان وغير ذلك.</string>
     <string name="tour_step_reader_read_aloud_title">القراءة بصوت عالٍ</string>
-    <string name="tour_step_reader_read_aloud_body">استمع إلى الفصل عبر تحويل النص إلى كلام.</string>
+    <string name="tour_step_reader_read_aloud_body">استمع إلى الفصل بدلًا من قراءته.</string>
     <string name="tour_step_reader_chapters_title">الفصل التالي</string>
     <string name="tour_step_reader_chapters_body">انتقل إلى الفصل التالي من هنا، أو ارجع بالزر الموجود في الطرف الآخر.</string>
     <string name="tour_step_reader_mark_read_title">تعليم كمقروء</string>
     <string name="tour_step_reader_mark_read_body">علّم هذا الفصل كمقروء أو غير مقروء.</string>
-    <string name="tour_step_reader_webview_title">الصفحة الأصلية</string>
-    <string name="tour_step_reader_webview_body">افتح الفصل على موقع المصدر — مفيد لتسجيل الدخول أو اختبارات captcha أو فصل لم يُحمَّل.</string>
+    <string name="tour_step_reader_webview_title">فتح الموقع</string>
+    <string name="tour_step_reader_webview_body">افتح الفصل على موقع المصدر، مفيد لتسجيل الدخول أو اختبارات captcha أو فصل لم يُحمَّل.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">التشخيص</string>
@@ -440,11 +440,7 @@
     <string name="action_previous">السابق</string>
     <string name="action_play">تشغيل</string>
     <string name="action_stop">إيقاف</string>
-    <string name="tts_notification_title">تحويل النص إلى كلام</string>
-    <string name="tts_error_request_failed">فشل طلب ElevenLabs</string>
-    <string name="tts_error_play_audio">تعذّر تشغيل الصوت</string>
-    <string name="tts_error_play_preview">تعذّر تشغيل المعاينة الصوتية</string>
-    <string name="tts_error_start_playback">تعذّر بدء التشغيل</string>
+    <string name="tts_notification_title">القراءة بصوت عالٍ</string>
     <string name="notification_channel_downloads">تنزيلات الفصول</string>
     <string name="notification_channel_downloads_desc">تنزيل الفصول في الخلفية</string>
     <string name="notification_channel_backups">النسخ الاحتياطية</string>
@@ -453,28 +449,11 @@
     <string name="notification_channel_app_updates_desc">تنزيل تحديثات التطبيق في الخلفية</string>
     <string name="notification_channel_library_updates">تحديثات المكتبة</string>
     <string name="notification_channel_library_updates_desc">تقدّم تحديث المكتبة في الخلفية ونتائجه</string>
-    <string name="notification_channel_tts">تحويل النص إلى كلام</string>
+    <string name="notification_channel_tts">القراءة بصوت عالٍ</string>
     <string name="notification_channel_tts_desc">عناصر التحكم في القراءة بصوت عالٍ</string>
-    <string name="tts_error_no_chapters">لا تحتوي هذه الرواية على فصول للقراءة</string>
-    <string name="tts_error_missing_api_key">أضف مفتاح API لـ ElevenLabs في الإعدادات ← تحويل النص إلى كلام</string>
+    <string name="tts_error_missing_api_key">أضف مفتاح API لـ ElevenLabs أولًا</string>
     <string name="tts_error_device_unavailable">محرّك الكلام على الجهاز غير متاح</string>
-    <string name="tts_error_chapter_not_found">لم يُعثر على الفصل</string>
     <string name="tts_error_no_readable_text">لا يحتوي هذا الفصل على نص قابل للقراءة</string>
-    <string name="tts_error_audio_focus">تعذّر الحصول على تركيز الصوت</string>
-    <string name="tts_error_device_engine">خطأ في محرّك الكلام على الجهاز</string>
-    <string name="tts_error_device_engine_code">خطأ في محرّك الكلام على الجهاز (%1$d)</string>
     <string name="extension_download_failed_http">فشل التنزيل: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">خطأ في محرّك الكلام على الجهاز</string>
-    <string name="tts_error_preview_engine_code">خطأ في محرّك الكلام على الجهاز (%1$d)</string>
-    <string name="tts_error_audio_playback_code">خطأ في تشغيل الصوت (%1$d)</string>
-    <string name="tts_error_no_default_voice">لا يتوفر صوت افتراضي من ElevenLabs — اختر صوتًا في إعدادات تحويل النص إلى كلام</string>
-    <string name="tts_error_no_default_voice_preview">لا يتوفر صوت افتراضي من ElevenLabs — اختر صوتًا لمعاينته</string>
-    <string name="tts_error_source_unavailable">المصدر غير متاح — نزّل الفصل للاستماع إليه دون اتصال</string>
-    <string name="tts_error_source_no_text">لا يستطيع هذا المصدر قراءة نص الفصل — نزّله للاستماع إليه دون اتصال</string>
-    <string name="tts_error_api_key_first">أضف مفتاح API لـ ElevenLabs أولًا.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: مفتاح API غير صالح، أو أن الوصول إلى API في الخطة المجانية معطّل</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: خطتك لا تسمح بذلك — راجع إعدادات تحويل النص إلى كلام</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: تم تجاوز حد الطلبات أو حصة الأحرف</string>
-    <string name="tts_error_elevenlabs_code">فشل طلب ElevenLabs (%1$d)</string>
+    <string name="tts_error_source_unavailable">المصدر غير متاح. نزّل الفصل للاستماع إليه دون اتصال</string>
 </resources>

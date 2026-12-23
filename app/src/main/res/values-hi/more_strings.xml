@@ -130,13 +130,13 @@
     <string name="tour_step_reader_settings_title">अपने हिसाब से बनाएँ</string>
     <string name="tour_step_reader_settings_body">फ़ॉन्ट, टेक्स्ट साइज़, स्पेसिंग, रंग वगैरह बदलें।</string>
     <string name="tour_step_reader_read_aloud_title">पढ़कर सुनाएँ</string>
-    <string name="tour_step_reader_read_aloud_body">टेक्स्ट-टू-स्पीच से अध्याय सुनें।</string>
+    <string name="tour_step_reader_read_aloud_body">अध्याय पढ़ने के बजाय सुनें।</string>
     <string name="tour_step_reader_chapters_title">अगला अध्याय</string>
     <string name="tour_step_reader_chapters_body">यहाँ से अगले अध्याय पर जाएँ, या दूसरे छोर के बटन से पीछे जाएँ।</string>
     <string name="tour_step_reader_mark_read_title">पढ़ा हुआ मार्क करें</string>
     <string name="tour_step_reader_mark_read_body">इस अध्याय को पढ़ा या अनपढ़ा मार्क करें।</string>
-    <string name="tour_step_reader_webview_title">मूल पेज</string>
-    <string name="tour_step_reader_webview_body">अध्याय को स्रोत की वेबसाइट पर खोलें — लॉगिन, कैप्चा या लोड न हुए अध्याय के लिए काम का।</string>
+    <string name="tour_step_reader_webview_title">वेबसाइट खोलें</string>
+    <string name="tour_step_reader_webview_body">अध्याय को स्रोत की वेबसाइट पर खोलें, लॉगिन, कैप्चा या लोड न हुए अध्याय के लिए काम का।</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">डायग्नोस्टिक्स</string>
@@ -294,11 +294,7 @@
     <string name="action_previous">पिछला</string>
     <string name="action_play">चलाएँ</string>
     <string name="action_stop">बंद करें</string>
-    <string name="tts_notification_title">टेक्स्ट-टू-स्पीच</string>
-    <string name="tts_error_request_failed">ElevenLabs अनुरोध विफल</string>
-    <string name="tts_error_play_audio">ऑडियो नहीं चल सका</string>
-    <string name="tts_error_play_preview">प्रीव्यू ऑडियो नहीं चल सका</string>
-    <string name="tts_error_start_playback">प्लेबैक शुरू नहीं हो सका</string>
+    <string name="tts_notification_title">पढ़कर सुनाएँ</string>
     <string name="notification_channel_downloads">अध्याय डाउनलोड</string>
     <string name="notification_channel_downloads_desc">बैकग्राउंड में अध्याय डाउनलोड</string>
     <string name="notification_channel_backups">बैकअप</string>
@@ -307,28 +303,11 @@
     <string name="notification_channel_app_updates_desc">बैकग्राउंड में ऐप अपडेट डाउनलोड</string>
     <string name="notification_channel_library_updates">लाइब्रेरी अपडेट</string>
     <string name="notification_channel_library_updates_desc">बैकग्राउंड लाइब्रेरी रीफ़्रेश की प्रगति और नतीजे</string>
-    <string name="notification_channel_tts">टेक्स्ट-टू-स्पीच</string>
+    <string name="notification_channel_tts">पढ़कर सुनाएँ</string>
     <string name="notification_channel_tts_desc">पढ़कर सुनाने के प्लेबैक कंट्रोल</string>
-    <string name="tts_error_no_chapters">इस उपन्यास में पढ़ने के लिए कोई अध्याय नहीं है</string>
-    <string name="tts_error_missing_api_key">सेटिंग्स → टेक्स्ट-टू-स्पीच में ElevenLabs API कुंजी जोड़ें</string>
+    <string name="tts_error_missing_api_key">पहले ElevenLabs API कुंजी जोड़ें</string>
     <string name="tts_error_device_unavailable">डिवाइस का स्पीच इंजन उपलब्ध नहीं है</string>
-    <string name="tts_error_chapter_not_found">अध्याय नहीं मिला</string>
     <string name="tts_error_no_readable_text">इस अध्याय में पढ़ने लायक टेक्स्ट नहीं है</string>
-    <string name="tts_error_audio_focus">ऑडियो फ़ोकस नहीं मिल सका</string>
-    <string name="tts_error_device_engine">डिवाइस स्पीच इंजन त्रुटि</string>
-    <string name="tts_error_device_engine_code">डिवाइस स्पीच इंजन त्रुटि (%1$d)</string>
     <string name="extension_download_failed_http">डाउनलोड विफल: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">ऑन-डिवाइस स्पीच इंजन त्रुटि</string>
-    <string name="tts_error_preview_engine_code">ऑन-डिवाइस स्पीच इंजन त्रुटि (%1$d)</string>
-    <string name="tts_error_audio_playback_code">ऑडियो प्लेबैक त्रुटि (%1$d)</string>
-    <string name="tts_error_no_default_voice">कोई डिफ़ॉल्ट ElevenLabs आवाज़ उपलब्ध नहीं है — टेक्स्ट-टू-स्पीच सेटिंग्स में एक चुनें</string>
-    <string name="tts_error_no_default_voice_preview">कोई डिफ़ॉल्ट ElevenLabs आवाज़ उपलब्ध नहीं है — प्रीव्यू के लिए एक चुनें</string>
-    <string name="tts_error_source_unavailable">स्रोत उपलब्ध नहीं है — ऑफ़लाइन सुनने के लिए अध्याय डाउनलोड करें</string>
-    <string name="tts_error_source_no_text">यह स्रोत अध्याय का टेक्स्ट नहीं पढ़ सकता — ऑफ़लाइन सुनने के लिए डाउनलोड करें</string>
-    <string name="tts_error_api_key_first">पहले ElevenLabs API कुंजी जोड़ें।</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: अमान्य API कुंजी, या फ़्री-टियर API एक्सेस बंद है</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: आपका प्लान इसकी अनुमति नहीं देता — टेक्स्ट-टू-स्पीच सेटिंग्स देखें</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: रेट लिमिट या कैरेक्टर कोटा पार हो गया</string>
-    <string name="tts_error_elevenlabs_code">ElevenLabs अनुरोध विफल (%1$d)</string>
+    <string name="tts_error_source_unavailable">स्रोत उपलब्ध नहीं है। ऑफ़लाइन सुनने के लिए अध्याय डाउनलोड करें</string>
 </resources>

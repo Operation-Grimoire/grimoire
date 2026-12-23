@@ -126,13 +126,13 @@
     <string name="tour_step_reader_settings_title">Tùy chỉnh theo ý bạn</string>
     <string name="tour_step_reader_settings_body">Đổi phông chữ, cỡ chữ, giãn cách, màu sắc và nhiều hơn nữa.</string>
     <string name="tour_step_reader_read_aloud_title">Đọc to</string>
-    <string name="tour_step_reader_read_aloud_body">Nghe chương bằng tính năng chuyển văn bản thành giọng nói.</string>
+    <string name="tour_step_reader_read_aloud_body">Nghe chương thay vì đọc.</string>
     <string name="tour_step_reader_chapters_title">Chương tiếp theo</string>
     <string name="tour_step_reader_chapters_body">Chuyển sang chương tiếp theo ở đây, hoặc quay lại bằng nút ở đầu bên kia.</string>
     <string name="tour_step_reader_mark_read_title">Đánh dấu đã đọc</string>
     <string name="tour_step_reader_mark_read_body">Đánh dấu chương này là đã đọc hoặc chưa đọc.</string>
-    <string name="tour_step_reader_webview_title">Trang gốc</string>
-    <string name="tour_step_reader_webview_body">Mở chương trên trang web của nguồn — tiện khi cần đăng nhập, giải captcha hoặc khi chương không tải được.</string>
+    <string name="tour_step_reader_webview_title">Mở trang web</string>
+    <string name="tour_step_reader_webview_body">Mở chương trên trang web của nguồn, tiện khi cần đăng nhập, giải captcha hoặc khi chương không tải được.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Chẩn đoán</string>
@@ -289,11 +289,7 @@
     <string name="action_previous">Trước</string>
     <string name="action_play">Phát</string>
     <string name="action_stop">Dừng</string>
-    <string name="tts_notification_title">Chuyển văn bản thành giọng nói</string>
-    <string name="tts_error_request_failed">Yêu cầu ElevenLabs thất bại</string>
-    <string name="tts_error_play_audio">Không thể phát âm thanh</string>
-    <string name="tts_error_play_preview">Không thể phát âm thanh xem trước</string>
-    <string name="tts_error_start_playback">Không thể bắt đầu phát</string>
+    <string name="tts_notification_title">Đọc to</string>
     <string name="notification_channel_downloads">Tải chương</string>
     <string name="notification_channel_downloads_desc">Tải chương trong nền</string>
     <string name="notification_channel_backups">Sao lưu</string>
@@ -302,28 +298,11 @@
     <string name="notification_channel_app_updates_desc">Tải bản cập nhật ứng dụng trong nền</string>
     <string name="notification_channel_library_updates">Cập nhật thư viện</string>
     <string name="notification_channel_library_updates_desc">Tiến trình và kết quả làm mới thư viện trong nền</string>
-    <string name="notification_channel_tts">Chuyển văn bản thành giọng nói</string>
+    <string name="notification_channel_tts">Đọc to</string>
     <string name="notification_channel_tts_desc">Điều khiển phát khi đọc to</string>
-    <string name="tts_error_no_chapters">Truyện này không có chương nào để đọc</string>
-    <string name="tts_error_missing_api_key">Hãy thêm khóa API ElevenLabs trong Cài đặt → Chuyển văn bản thành giọng nói</string>
+    <string name="tts_error_missing_api_key">Hãy thêm khóa API ElevenLabs trước</string>
     <string name="tts_error_device_unavailable">Công cụ giọng nói của thiết bị không khả dụng</string>
-    <string name="tts_error_chapter_not_found">Không tìm thấy chương</string>
     <string name="tts_error_no_readable_text">Chương này không có văn bản để đọc</string>
-    <string name="tts_error_audio_focus">Không thể giành quyền phát âm thanh</string>
-    <string name="tts_error_device_engine">Lỗi công cụ giọng nói của thiết bị</string>
-    <string name="tts_error_device_engine_code">Lỗi công cụ giọng nói của thiết bị (%1$d)</string>
     <string name="extension_download_failed_http">Tải xuống thất bại: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Lỗi công cụ giọng nói trên thiết bị</string>
-    <string name="tts_error_preview_engine_code">Lỗi công cụ giọng nói trên thiết bị (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Lỗi phát âm thanh (%1$d)</string>
-    <string name="tts_error_no_default_voice">Không có giọng ElevenLabs mặc định — hãy chọn một giọng trong cài đặt Chuyển văn bản thành giọng nói</string>
-    <string name="tts_error_no_default_voice_preview">Không có giọng ElevenLabs mặc định — hãy chọn một giọng để nghe thử</string>
-    <string name="tts_error_source_unavailable">Nguồn không khả dụng — hãy tải chương xuống để nghe ngoại tuyến</string>
-    <string name="tts_error_source_no_text">Nguồn này không đọc được văn bản chương — hãy tải xuống để nghe ngoại tuyến</string>
-    <string name="tts_error_api_key_first">Hãy thêm khóa API ElevenLabs trước.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: khóa API không hợp lệ, hoặc quyền truy cập API của gói miễn phí đã bị tắt</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: gói của bạn không cho phép thao tác này — xem cài đặt Chuyển văn bản thành giọng nói</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: vượt quá giới hạn yêu cầu hoặc hạn mức ký tự</string>
-    <string name="tts_error_elevenlabs_code">Yêu cầu ElevenLabs thất bại (%1$d)</string>
+    <string name="tts_error_source_unavailable">Nguồn không khả dụng. Hãy tải chương xuống để nghe ngoại tuyến</string>
 </resources>

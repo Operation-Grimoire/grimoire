@@ -3,6 +3,7 @@ package io.grimoire.app.data.book
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.epub.EpubParser
@@ -15,14 +16,17 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.encodeChapterContent
+import io.grimoire.app.util.AppLocale
 import io.grimoire.reading.StoredChapterContent
 import io.grimoire.reading.chapterWordCount
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBooks
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.util.UUID
 import javax.inject.Inject
@@ -36,8 +40,8 @@ import javax.inject.Singleton
  */
 private const val LOCAL_EMBEDDED_IMAGE_URL = "local://epub-image"
 
-/** Outcome of a book import: the stored novel's id and title. */
-data class BookImportResult(val novelId: Long, val title: String)
+/** Outcome of a book import: the stored novel's id and title, and whether the library had it before. */
+data class BookImportResult(val novelId: Long, val title: String, val alreadyInLibrary: Boolean = false)
 
 /**
  * A parsed-but-not-yet-persisted local book awaiting user confirmation. The
@@ -77,17 +81,27 @@ class BookImporter @Inject constructor(
      * so the same file is the same book on every device and at every import, and the
      * Book Locker can keep it.
      */
-    suspend fun stage(uri: Uri): Result<StagedBook> = withContext(Dispatchers.IO) {
-        runCatching {
-            val originalName = originalName(uri)
-            val format = detectBookFormat(context.contentResolver.getType(uri), originalName)
-            val input = context.contentResolver.openInputStream(uri) ?: error("Unable to open the selected file")
-            input.use {
-                when (format) {
-                    BookFormat.EPUB -> stageEpub(it, originalName)
-                    BookFormat.TXT -> stageTxt(it, originalName)
+    suspend fun stage(uri: Uri): Result<StagedBook> {
+        var staged: StagedBook? = null
+        return try {
+            withContext(Dispatchers.IO) {
+                importing(BookImportFailure.CANT_OPEN) {
+                    val originalName = originalName(uri)
+                    val format = detectBookFormat(context.contentResolver.getType(uri), originalName)
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw FileNotFoundException("The picked file has no content")
+                    input.use {
+                        when (format) {
+                            BookFormat.EPUB -> stageEpub(it, originalName)
+                            BookFormat.TXT -> stageTxt(it, originalName)
+                        }
+                    }.also { staged = it }
                 }
             }
+        } catch (cancelled: CancellationException) {
+            // No one gets this book any more, so no one else can discard it.
+            staged?.let(::discard)
+            throw cancelled
         }
     }
 
@@ -140,7 +154,7 @@ class BookImporter @Inject constructor(
      */
     suspend fun commit(staged: StagedBook): Result<BookImportResult> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            importing(BookImportFailure.ADD_FAILED) {
                 // The file comes first: a book in the library with this key has its original.
                 val new = staged.file?.let(files::keep) ?: false
                 try {
@@ -153,6 +167,7 @@ class BookImporter @Inject constructor(
                         keyed = staged.file?.format,
                     )
                 } catch (failure: Throwable) {
+                    discard(staged)
                     withContext(NonCancellable) {
                         if (new && novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url) == null) files.delete(staged.file!!)
                     }
@@ -176,7 +191,7 @@ class BookImporter @Inject constructor(
      * keeps its place in the library and what the user set on it.
      */
     suspend fun importKept(novelUrl: String, originalName: String?): Result<BookImportResult> = withContext(Dispatchers.IO) {
-        runCatching {
+        importing(BookImportFailure.ADD_FAILED) {
             val key = requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }
             val original = requireNotNull(files.original(novelUrl)) { "The book's file is not here" }
             val parsed = when (key.format) {
@@ -206,7 +221,7 @@ class BookImporter @Inject constructor(
         sourceId: Long,
         url: String,
     ): Result<BookImportResult> = withContext(Dispatchers.IO) {
-        runCatching {
+        importing(BookImportFailure.ADD_FAILED) {
             val temp = File.createTempFile("source", ".epub", context.cacheDir)
             try {
                 temp.writeBytes(bytes)
@@ -221,6 +236,17 @@ class BookImporter @Inject constructor(
                 temp.delete()
             }
         }
+    }
+
+    /** Fails with a [BookImportException]: what a screen shows of a failure is always a plain sentence. */
+    private inline fun <T> importing(fallback: BookImportFailure, block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (cause: Throwable) {
+        Log.w("BookImporter", "Book was not imported", cause)
+        val failure = bookImportFailure(cause, fallback)
+        Result.failure(BookImportException(failure, AppLocale.wrap(context).getString(failure.message), cause))
     }
 
     private fun originalName(uri: Uri): String? {
@@ -281,9 +307,11 @@ class BookImporter @Inject constructor(
         val contents: List<StoredChapterContent> = pages.map(::encodeChapterContent)
 
         var left = emptyList<String>()
+        var alreadyInLibrary = false
         // One transaction: a book is never seen with its new key and its old chapters.
         val novelId = database.withTransaction {
             val existing = novelDao.getBySourceUrl(sourceId, url) ?: keyed?.let { unkeyed(it, parsed, wordCounts) }
+            alreadyInLibrary = existing?.favorite == true
             novelDao.upsert(
                 mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
                     System.currentTimeMillis()),
@@ -342,6 +370,6 @@ class BookImporter @Inject constructor(
         // The illustrations under the old chapter URLs have no chapter any more.
         left.forEach { chapterImageStore.deleteChapter(novelId, it) }
 
-        return BookImportResult(novelId, parsed.title)
+        return BookImportResult(novelId, parsed.title, alreadyInLibrary)
     }
 }

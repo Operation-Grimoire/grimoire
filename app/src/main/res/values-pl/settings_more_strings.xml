@@ -48,9 +48,6 @@
     <!-- Reader settings -->
     <string name="settings_section_appearance">Wygląd</string>
     <string name="reader_settings_color_theme">Motyw kolorystyczny</string>
-    <string name="reader_settings_font_size">Rozmiar czcionki</string>
-    <string name="reader_settings_line_height">Wysokość linii</string>
-    <string name="reader_settings_paragraph_spacing">Odstęp między akapitami</string>
     <string name="settings_section_reading">Czytanie</string>
     <string name="reader_settings_auto_mark">Automatycznie oznaczaj jako przeczytane</string>
     <string name="reader_settings_within_last">Przed końcem</string>
@@ -61,8 +58,7 @@
         <item quantity="other">%1$d akapitu</item>
     </plurals>
     <string name="reader_settings_rotation">Obrót ekranu</string>
-    <string name="reader_settings_hide_status_bar">Ukryj pasek powiadomień</string>
-    <string name="reader_settings_hide_status_bar_summary">Ukrywaj pasek stanu u góry ekranu podczas czytania</string>
+    <string name="reader_settings_hide_status_bar">Ukryj pasek stanu</string>
     <string name="settings_section_privacy">Prywatność</string>
     <string name="reader_settings_hide_images">Ukryj obrazy</string>
     <string name="reader_settings_hide_images_summary">Ukrywaj obrazy w tekście, dopóki nie dotkniesz, aby je odkryć, lub nie przytrzymasz, aby podejrzeć</string>
@@ -257,39 +253,23 @@
     <string name="library_update_last">Ostatnia aktualizacja</string>
 
     <!-- Text-to-speech -->
-    <string name="tts_enable">Włącz syntezę mowy</string>
-    <string name="tts_enable_summary">Pokazuj w czytniku sterowanie czytaniem na głos</string>
+    <string name="tts_enable">Czytaj na głos</string>
     <string name="tts_speech_engine">Silnik mowy</string>
     <string name="tts_on_device">Na urządzeniu</string>
     <string name="tts_elevenlabs">ElevenLabs</string>
-    <string name="tts_device_summary">Czyta na głos wbudowanymi głosami urządzenia. Działa offline.</string>
-    <string name="tts_elevenlabs_summary">Strumieniuje naturalne głosy z chmury ElevenLabs. Wymaga połączenia z siecią, a opłata jest naliczana za każdy znak na Twoim koncie.</string>
-    <string name="tts_elevenlabs_account">Konto ElevenLabs</string>
     <string name="tts_api_key">Klucz API</string>
-    <string name="tts_playback">Odtwarzanie</string>
     <string name="tts_speech_rate">Tempo mowy</string>
-    <string name="tts_pitch">Wysokość głosu (tylko na urządzeniu)</string>
+    <string name="tts_pitch">Wysokość głosu</string>
     <string name="tts_auto_advance">Automatycznie przechodź do następnego rozdziału</string>
-    <string name="tts_auto_advance_summary">Czytaj dalej następny rozdział, gdy bieżący się skończy</string>
     <string name="tts_voices">Głosy</string>
-    <string name="tts_voices_summary">Wybierz, który głos czyta dany język. Powieści są dopasowywane według języka treści.</string>
-    <string name="tts_custom_voice">Wybrano własny głos</string>
-    <string name="tts_system_default">Domyślny systemowy</string>
-    <string name="tts_credit_usage">Wykorzystanie kredytów</string>
-    <string name="tts_refresh_usage">Odśwież wykorzystanie</string>
-    <string name="tts_usage_api_key_hint">Wpisz powyżej klucz API, aby zobaczyć pozostałe znaki.</string>
+    <string name="tts_custom_voice">Własny głos</string>
     <string name="tts_loading">Wczytywanie…</string>
-    <string name="tts_usage_summary">Wykorzystano %1$,d / %2$,d znaków</string>
-    <string name="tts_quota_reset">Limit odnowi się %1$s</string>
+    <string name="tts_usage_summary">Wykorzystano %1$,d z %2$,d znaków</string>
     <string name="tts_voice_title">Głos</string>
-    <string name="tts_voice_needs_key">Dodaj klucz API ElevenLabs w ustawieniach syntezy mowy, aby wybrać głos z chmury.</string>
-    <string name="tts_elevenlabs_plan_note">Darmowy plan ElevenLabs jest ograniczony (~10 000 znaków/miesiąc), a wiele głosów — nawet niektóre domyślne — wymaga płatnego planu. Jeśli głos się nie odtwarza, wypróbuj inny lub użyj silnika na urządzeniu do nieograniczonego czytania offline.</string>
-    <string name="tts_system_default_summary">Pozwól silnikowi wybrać głos dla tego języka</string>
+    <string name="tts_voice_needs_key">Najpierw dodaj klucz API ElevenLabs</string>
     <string name="tts_install_voices">Zainstaluj więcej głosów…</string>
-    <string name="tts_install_voices_summary">Pobierz dodatkowe dane głosowe dla silnika urządzenia</string>
     <string name="tts_stop_preview">Zatrzymaj podgląd</string>
     <string name="tts_preview_voice">Odsłuchaj głos</string>
-    <string name="tts_load_usage_failed">Nie udało się wczytać wykorzystania</string>
     <string name="tts_load_voices_failed">Nie udało się wczytać głosów</string>
 
     <!-- GitHub connection -->
@@ -353,16 +333,8 @@
     <string name="language_global">Globalnie</string>
     <string name="language_added_here">Dodany tutaj</string>
     <string name="language_hidden_here">Ukryty tutaj</string>
-    <string name="tts_voice_quality_very_high">Bardzo wysoka jakość</string>
-    <string name="tts_voice_quality_high">Wysoka jakość</string>
-    <string name="tts_voice_quality_normal">Normalna jakość</string>
-    <string name="tts_voice_quality_low">Niska jakość</string>
-    <string name="tts_voice_online">online</string>
-    <string name="tts_voice_not_installed">niezainstalowany</string>
-    <string name="tts_voice_category_default">Głos domyślny</string>
-    <string name="tts_voice_category_personal">Twój sklonowany głos</string>
-    <string name="tts_voice_category_workspace">Głos z obszaru roboczego</string>
-    <string name="tts_voice_category_community">Voice Library · tylko płatne plany</string>
+    <string name="tts_voice_online">Wymaga internetu</string>
+    <string name="tts_voice_not_installed">Niezainstalowany</string>
     <string name="github_error_access_denied">Odmówiono autoryzacji</string>
     <string name="github_error_expired">Kod wygasł przed zakończeniem autoryzacji</string>
     <string name="github_error_cancelled">Anulowano</string>

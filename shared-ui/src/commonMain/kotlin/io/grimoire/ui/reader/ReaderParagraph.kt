@@ -1,7 +1,6 @@
 package io.grimoire.ui.reader
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -15,13 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.time.TimeSource
@@ -55,8 +51,6 @@ fun ReaderParagraph(
     paragraphSpacing: Int,
     effectActive: Boolean,
     wave: GrimoireWaveClock,
-    onWordTap: () -> Unit,
-    onOtherTap: () -> Unit,
 ) {
     // Sources that opt into rich formatting populate
     // `formattedText` with the constrained-HTML subset that
@@ -88,42 +82,15 @@ fun ReaderParagraph(
                 for (i in 0 until len) {
                     val pos = i.toFloat() / len
                     val color = grimoireWaveColor(wave.phase.value, pos)
-                    addStyle(
-                        SpanStyle(
-                            color = color,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        r.first + i,
-                        r.first + i + 1,
-                    )
+                    // Colour only: a heavier weight would wrap the line differently.
+                    addStyle(SpanStyle(color = color), r.first + i, r.first + i + 1)
                 }
-                addStringAnnotation(
-                    GRIMOIRE_ANNOTATION_TAG,
-                    rendered.text.substring(r),
-                    r.first,
-                    r.last + 1,
-                )
             }
         }
     } else rendered
-    var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val tapModifier = if (effectActive && hasMatches) {
-        Modifier.pointerInput(grimoireMatches) {
-            detectTapGestures { pos ->
-                val lr = layoutResult
-                val onWord = lr != null && grimoireMatches.any { range ->
-                    val offset = lr.getOffsetForPosition(pos)
-                    offset in range.first..range.last
-                }
-                if (onWord) onWordTap()
-                else onOtherTap()
-            }
-        }
-    } else Modifier
     Text(
         text = displayText,
         style = textStyle,
-        onTextLayout = { layoutResult = it },
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -133,7 +100,6 @@ fun ReaderParagraph(
                     Modifier
                 },
             )
-            .then(tapModifier)
             .padding(bottom = paragraphSpacing.dp),
     )
 }

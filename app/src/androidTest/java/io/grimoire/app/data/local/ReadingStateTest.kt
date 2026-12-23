@@ -411,7 +411,8 @@ class ReadingStateTest {
         callbacks.speak("playing")
         val completed = requireNotNull(callbacks.finish("playing", playing = true, atMillis = 400))
         requireNotNull(writer.complete(completed, 0, 1)).join()
-        assertEquals(CompletionSaveNotice.WORD_COUNT_FAILED, writer.notice.value)
+        // The chapter is read. Statistics that are behind are caught up without a notice.
+        assertNull(writer.notice.value)
         assertEquals(ReadingCompletionState(key, ReadStatus.READ, 400), dao.read(key))
         writer.retire()
         facade.submit(requireNotNull(facade.prepareExplicit(ReadingCompletionInput.MarkUnread(key))))

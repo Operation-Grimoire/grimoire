@@ -25,7 +25,7 @@
     <string name="settings_languages_subtitle">界面语言、书源语言</string>
     <string name="settings_reader_title">阅读器</string>
     <string name="settings_reader_subtitle">字号、阅读方向</string>
-    <string name="settings_tts_title">语音朗读</string>
+    <string name="settings_tts_title">朗读</string>
     <string name="settings_tts_subtitle">引擎、语音、语速</string>
     <string name="settings_library_updates_title">书库更新</string>
     <string name="settings_library_updates_subtitle">定时刷新你的书库</string>
@@ -274,7 +274,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">设置</string>
     <string name="action_more_actions">更多操作</string>
-    <string name="action_open_in_webview">在内置网页中打开</string>
+    <string name="action_open_in_webview">打开网站</string>
     <string name="action_open_in_browser">在浏览器中打开</string>
     <string name="action_copy_url">复制网址</string>
     <string name="action_stop_loading">停止加载</string>
@@ -295,7 +295,7 @@
     <string name="image_share_failed">无法分享图片</string>
     <string name="image_storage_permission">需要存储权限才能保存</string>
     <string name="image_share_chooser">分享图片</string>
-    <string name="privacy_image_hint">点按显示 · 长按预览</string>
+    <string name="privacy_image_hint">点按显示，长按预览</string>
 
     <!-- 全局搜索与书源浏览 -->
     <string name="global_search_all_placeholder">搜索全部书源…</string>
@@ -602,31 +602,19 @@
     <string name="webview_url_copied">网址已复制</string>
 
     <!-- 阅读器 -->
-    <string name="reader_next_chapter">下一章 →</string>
+    <string name="reader_next_chapter">下一章</string>
     <string name="reader_hide_images">隐藏本章全部图片</string>
     <string name="reader_reveal_images">显示本章全部图片</string>
     <string name="reader_mark_unread">标为未读</string>
     <string name="reader_mark_read">标为已读</string>
     <string name="reader_pause">暂停</string>
     <string name="reader_read_aloud">朗读</string>
-    <string name="reader_stop">停止</string>
-    <string name="reader_preview_text">天地玄黄，宇宙洪荒。日月盈昃，辰宿列张。</string>
+    <string name="reader_stop">停止朗读</string>
     <string name="reader_font">字体</string>
     <string name="reader_mark_at">标记阈值</string>
-    <string name="reader_enable_tts">启用语音朗读</string>
-    <string name="reader_enable_tts_hint">在阅读器中显示播放控制</string>
-    <string name="reader_speech_engine">语音引擎</string>
-    <string name="reader_on_device">设备内置</string>
-    <string name="reader_speech_rate">语速</string>
-    <string name="reader_pitch">音调（仅设备内置）</string>
-    <string name="reader_auto_advance">自动进入下一章</string>
-    <string name="reader_manage_voices">管理语音及更多设置</string>
     <string name="reader_mark_percent">百分比</string>
     <string name="reader_mark_near_end">接近末尾</string>
     <string name="reader_mark_at_end">读到末尾</string>
-    <string name="reader_orientation_free">自动</string>
-    <string name="reader_orientation_vertical">竖屏</string>
-    <string name="reader_orientation_horizontal">横屏</string>
 
     <!-- 扩展管理（浏览子界面） -->
     <string name="extensions_title">扩展</string>
@@ -676,7 +664,7 @@
 
     <!-- ViewModel 抛出的错误提示 -->
     <string name="error_source_not_available">书源不可用</string>
-    <string name="error_chapter_not_found">数据库中找不到该章节</string>
+    <string name="error_chapter_not_found">找不到该章节</string>
     <string name="error_unknown">未知错误</string>
     <string name="error_failed">失败</string>
     <string name="error_no_readable_pages">该书源不提供可阅读的章节内容</string>
@@ -689,17 +677,8 @@
     <plurals name="novel_export_success"><item quantity="other">已导出 %1$d 个章节</item></plurals>
     <string name="extension_api_required">扩展需要 API %1$s（应用 API：%2$s）</string>
     <string name="reader_position_save_error">未能保存阅读位置</string>
-    <string name="reader_use_position">使用此位置</string>
-    <string name="reader_position_legacy">正在使用较早保存的阅读位置。</string>
-    <string name="reader_position_relocated">章节已更改。已恢复到匹配的段落。</string>
-    <string name="reader_position_changed">章节已更改。正在显示开头。</string>
-    <string name="reader_position_hidden">保存的位置在此处不可见。正在显示下一个可见部分。</string>
-    <string name="reader_position_coarse">已恢复到所保存段落的开头。</string>
-    <string name="reader_position_invalid">保存的阅读位置无效，原记录已保留。</string>
-    <string name="reader_position_unsupported">保存的阅读位置格式不受支持，原记录已保留。</string>
-    <string name="reader_position_identity">保存的阅读位置属于另一章节，原记录已保留。</string>
-    <string name="reader_position_empty">本章没有可见内容。</string>
-    <string name="reader_position_reload">请重新加载本章以保存阅读位置。</string>
+    <string name="reader_position_empty">本章没有可见内容</string>
+    <string name="reader_position_reload">请重新加载本章以保存阅读位置</string>
     <string name="reader_completion_save_error">阅读状态未保存</string>
     <string name="reader_completion_partial_error">阅读状态已保存，但无法更新字数。</string>
     <string name="reader_completion_changed_error">无法更改阅读状态。请重试。</string>

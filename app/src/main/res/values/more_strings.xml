@@ -127,15 +127,15 @@
     <string name="tour_step_reader_tap_title">Show the controls</string>
     <string name="tour_step_reader_tap_body">Tap the page to show or hide the reader controls. Try it now.</string>
     <string name="tour_step_reader_settings_title">Make it yours</string>
-    <string name="tour_step_reader_settings_body">Change the font, text size, spacing, colours and more.</string>
+    <string name="tour_step_reader_settings_body">Change the font, text size, spacing, colors and more.</string>
     <string name="tour_step_reader_read_aloud_title">Read aloud</string>
-    <string name="tour_step_reader_read_aloud_body">Listen to the chapter with text-to-speech.</string>
+    <string name="tour_step_reader_read_aloud_body">Listen to the chapter instead of reading it.</string>
     <string name="tour_step_reader_chapters_title">Next chapter</string>
     <string name="tour_step_reader_chapters_body">Move to the next chapter here, or back with the button on the other end.</string>
     <string name="tour_step_reader_mark_read_title">Mark as read</string>
     <string name="tour_step_reader_mark_read_body">Mark this chapter read or unread.</string>
-    <string name="tour_step_reader_webview_title">Original page</string>
-    <string name="tour_step_reader_webview_body">Open the chapter on the source’s website — handy for logins, captchas or a chapter that didn’t load.</string>
+    <string name="tour_step_reader_webview_title">Open website</string>
+    <string name="tour_step_reader_webview_body">Open the chapter on the source’s website, handy for logins, captchas or a chapter that didn’t load.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Diagnostics</string>
@@ -293,11 +293,7 @@
     <string name="action_previous">Previous</string>
     <string name="action_play">Play</string>
     <string name="action_stop">Stop</string>
-    <string name="tts_notification_title">Text-to-speech</string>
-    <string name="tts_error_request_failed">ElevenLabs request failed</string>
-    <string name="tts_error_play_audio">Could not play audio</string>
-    <string name="tts_error_play_preview">Could not play preview audio</string>
-    <string name="tts_error_start_playback">Could not start playback</string>
+    <string name="tts_notification_title">Read aloud</string>
     <string name="notification_channel_downloads">Chapter downloads</string>
     <string name="notification_channel_downloads_desc">Background chapter downloads</string>
     <string name="notification_channel_backups">Backups</string>
@@ -306,28 +302,11 @@
     <string name="notification_channel_app_updates_desc">Background app update downloads</string>
     <string name="notification_channel_library_updates">Library updates</string>
     <string name="notification_channel_library_updates_desc">Background library refresh progress and results</string>
-    <string name="notification_channel_tts">Text-to-speech</string>
+    <string name="notification_channel_tts">Read aloud</string>
     <string name="notification_channel_tts_desc">Read-aloud playback controls</string>
-    <string name="tts_error_no_chapters">This novel has no chapters to read</string>
-    <string name="tts_error_missing_api_key">Add an ElevenLabs API key in Settings → Text-to-speech</string>
+    <string name="tts_error_missing_api_key">Add an ElevenLabs API key first</string>
     <string name="tts_error_device_unavailable">The device speech engine is unavailable</string>
-    <string name="tts_error_chapter_not_found">Chapter not found</string>
     <string name="tts_error_no_readable_text">This chapter has no readable text</string>
-    <string name="tts_error_audio_focus">Could not get audio focus</string>
-    <string name="tts_error_device_engine">Device speech engine error</string>
-    <string name="tts_error_device_engine_code">Device speech engine error (%1$d)</string>
     <string name="extension_download_failed_http">Download failed: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">On-device speech engine error</string>
-    <string name="tts_error_preview_engine_code">On-device speech engine error (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Audio playback error (%1$d)</string>
-    <string name="tts_error_no_default_voice">No default ElevenLabs voice is available — pick one in Text-to-speech settings</string>
-    <string name="tts_error_no_default_voice_preview">No default ElevenLabs voice is available — pick one to preview</string>
-    <string name="tts_error_source_unavailable">Source unavailable — download the chapter to listen offline</string>
-    <string name="tts_error_source_no_text">This source can’t read chapter text — download to listen offline</string>
-    <string name="tts_error_api_key_first">Add an ElevenLabs API key first.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: invalid API key, or free-tier API access is disabled</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: your plan does not allow this — see Text-to-speech settings</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: rate limit or character quota exceeded</string>
-    <string name="tts_error_elevenlabs_code">ElevenLabs request failed (%1$d)</string>
+    <string name="tts_error_source_unavailable">Source unavailable. Download the chapter to listen offline</string>
 </resources>

@@ -126,13 +126,13 @@
     <string name="tour_step_reader_settings_title">Sesuaikan selera</string>
     <string name="tour_step_reader_settings_body">Ubah font, ukuran teks, spasi, warna, dan lainnya.</string>
     <string name="tour_step_reader_read_aloud_title">Bacakan</string>
-    <string name="tour_step_reader_read_aloud_body">Dengarkan bab dengan teks ke ucapan.</string>
+    <string name="tour_step_reader_read_aloud_body">Dengarkan bab alih-alih membacanya.</string>
     <string name="tour_step_reader_chapters_title">Bab berikutnya</string>
     <string name="tour_step_reader_chapters_body">Pindah ke bab berikutnya di sini, atau kembali dengan tombol di ujung lainnya.</string>
     <string name="tour_step_reader_mark_read_title">Tandai sudah dibaca</string>
     <string name="tour_step_reader_mark_read_body">Tandai bab ini sudah dibaca atau belum dibaca.</string>
-    <string name="tour_step_reader_webview_title">Halaman asli</string>
-    <string name="tour_step_reader_webview_body">Buka bab di situs web sumber — berguna untuk login, captcha, atau bab yang gagal dimuat.</string>
+    <string name="tour_step_reader_webview_title">Buka situs web</string>
+    <string name="tour_step_reader_webview_body">Buka bab di situs web sumber, berguna untuk login, captcha, atau bab yang gagal dimuat.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Diagnostik</string>
@@ -289,11 +289,7 @@
     <string name="action_previous">Sebelumnya</string>
     <string name="action_play">Putar</string>
     <string name="action_stop">Berhenti</string>
-    <string name="tts_notification_title">Teks ke ucapan</string>
-    <string name="tts_error_request_failed">Permintaan ElevenLabs gagal</string>
-    <string name="tts_error_play_audio">Tidak dapat memutar audio</string>
-    <string name="tts_error_play_preview">Tidak dapat memutar audio pratinjau</string>
-    <string name="tts_error_start_playback">Tidak dapat memulai pemutaran</string>
+    <string name="tts_notification_title">Bacakan</string>
     <string name="notification_channel_downloads">Unduhan bab</string>
     <string name="notification_channel_downloads_desc">Unduhan bab di latar belakang</string>
     <string name="notification_channel_backups">Cadangan</string>
@@ -302,28 +298,11 @@
     <string name="notification_channel_app_updates_desc">Unduhan pembaruan aplikasi di latar belakang</string>
     <string name="notification_channel_library_updates">Pembaruan pustaka</string>
     <string name="notification_channel_library_updates_desc">Progres dan hasil penyegaran pustaka di latar belakang</string>
-    <string name="notification_channel_tts">Teks ke ucapan</string>
+    <string name="notification_channel_tts">Bacakan</string>
     <string name="notification_channel_tts_desc">Kontrol pemutaran bacakan</string>
-    <string name="tts_error_no_chapters">Novel ini tidak memiliki bab untuk dibacakan</string>
-    <string name="tts_error_missing_api_key">Tambahkan kunci API ElevenLabs di Setelan → Teks ke ucapan</string>
+    <string name="tts_error_missing_api_key">Tambahkan kunci API ElevenLabs terlebih dahulu</string>
     <string name="tts_error_device_unavailable">Mesin ucapan perangkat tidak tersedia</string>
-    <string name="tts_error_chapter_not_found">Bab tidak ditemukan</string>
     <string name="tts_error_no_readable_text">Bab ini tidak memiliki teks yang bisa dibaca</string>
-    <string name="tts_error_audio_focus">Tidak dapat memperoleh fokus audio</string>
-    <string name="tts_error_device_engine">Error mesin ucapan perangkat</string>
-    <string name="tts_error_device_engine_code">Error mesin ucapan perangkat (%1$d)</string>
     <string name="extension_download_failed_http">Unduhan gagal: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Error mesin ucapan di perangkat</string>
-    <string name="tts_error_preview_engine_code">Error mesin ucapan di perangkat (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Error pemutaran audio (%1$d)</string>
-    <string name="tts_error_no_default_voice">Tidak ada suara default ElevenLabs yang tersedia — pilih satu di setelan Teks ke ucapan</string>
-    <string name="tts_error_no_default_voice_preview">Tidak ada suara default ElevenLabs yang tersedia — pilih satu untuk pratinjau</string>
-    <string name="tts_error_source_unavailable">Sumber tidak tersedia — unduh bab untuk mendengarkan secara offline</string>
-    <string name="tts_error_source_no_text">Sumber ini tidak dapat membaca teks bab — unduh untuk mendengarkan secara offline</string>
-    <string name="tts_error_api_key_first">Tambahkan kunci API ElevenLabs terlebih dahulu.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: kunci API tidak valid, atau akses API paket gratis dinonaktifkan</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: paket Anda tidak mengizinkan ini — lihat setelan Teks ke ucapan</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: batas permintaan atau kuota karakter terlampaui</string>
-    <string name="tts_error_elevenlabs_code">Permintaan ElevenLabs gagal (%1$d)</string>
+    <string name="tts_error_source_unavailable">Sumber tidak tersedia. Unduh bab untuk mendengarkan secara offline</string>
 </resources>

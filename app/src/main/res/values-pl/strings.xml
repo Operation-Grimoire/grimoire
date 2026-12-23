@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">Język aplikacji, język źródeł</string>
     <string name="settings_reader_title">Czytnik</string>
     <string name="settings_reader_subtitle">Rozmiar czcionki, kierunek czytania</string>
-    <string name="settings_tts_title">Synteza mowy</string>
+    <string name="settings_tts_title">Czytaj na głos</string>
     <string name="settings_tts_subtitle">Silnik, głosy, tempo mowy</string>
     <string name="settings_library_updates_title">Aktualizacje biblioteki</string>
     <string name="settings_library_updates_subtitle">Zaplanowane odświeżanie biblioteki</string>
@@ -299,7 +299,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Ustawienia</string>
     <string name="action_more_actions">Więcej działań</string>
-    <string name="action_open_in_webview">Otwórz w WebView</string>
+    <string name="action_open_in_webview">Otwórz stronę</string>
     <string name="action_open_in_browser">Otwórz w przeglądarce</string>
     <string name="action_copy_url">Kopiuj URL</string>
     <string name="action_stop_loading">Zatrzymaj wczytywanie</string>
@@ -320,7 +320,7 @@
     <string name="image_share_failed">Nie udało się udostępnić obrazu</string>
     <string name="image_storage_permission">Do zapisu potrzebne jest uprawnienie do pamięci</string>
     <string name="image_share_chooser">Udostępnij obraz</string>
-    <string name="privacy_image_hint">Dotknij, aby odkryć · przytrzymaj, aby podejrzeć</string>
+    <string name="privacy_image_hint">Dotknij, aby odkryć, przytrzymaj, aby podejrzeć</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Szukaj we wszystkich źródłach…</string>
@@ -651,31 +651,19 @@
     <string name="webview_url_copied">Skopiowano URL</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Następny rozdział →</string>
+    <string name="reader_next_chapter">Następny rozdział</string>
     <string name="reader_hide_images">Ukryj wszystkie obrazy w tym rozdziale</string>
     <string name="reader_reveal_images">Pokaż wszystkie obrazy w tym rozdziale</string>
     <string name="reader_mark_unread">Oznacz jako nieprzeczytany</string>
     <string name="reader_mark_read">Oznacz jako przeczytany</string>
     <string name="reader_pause">Wstrzymaj</string>
     <string name="reader_read_aloud">Czytaj na głos</string>
-    <string name="reader_stop">Zatrzymaj</string>
-    <string name="reader_preview_text">Pchnąć w tę łódź jeża lub ośm skrzyń fig. Zażółć gęślą jaźń. Lorem ipsum dolor sit amet, consectetur adipiscing elit.</string>
+    <string name="reader_stop">Zatrzymaj czytanie na głos</string>
     <string name="reader_font">Czcionka</string>
     <string name="reader_mark_at">Oznacz przy</string>
-    <string name="reader_enable_tts">Włącz syntezę mowy</string>
-    <string name="reader_enable_tts_hint">Pokazuj w czytniku sterowanie odtwarzaniem</string>
-    <string name="reader_speech_engine">Silnik mowy</string>
-    <string name="reader_on_device">Na urządzeniu</string>
-    <string name="reader_speech_rate">Tempo mowy</string>
-    <string name="reader_pitch">Wysokość głosu (tylko na urządzeniu)</string>
-    <string name="reader_auto_advance">Automatycznie przechodź do następnego rozdziału</string>
-    <string name="reader_manage_voices">Zarządzaj głosami i innymi ustawieniami</string>
     <string name="reader_mark_percent">Procent</string>
     <string name="reader_mark_near_end">Blisko końca</string>
     <string name="reader_mark_at_end">Na końcu</string>
-    <string name="reader_orientation_free">Dowolny</string>
-    <string name="reader_orientation_vertical">Pionowy</string>
-    <string name="reader_orientation_horizontal">Poziomy</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Rozszerzenia</string>
@@ -725,7 +713,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Źródło jest niedostępne</string>
-    <string name="error_chapter_not_found">Nie znaleziono rozdziału w bazie danych</string>
+    <string name="error_chapter_not_found">Nie znaleziono rozdziału</string>
     <string name="error_unknown">Nieznany błąd</string>
     <string name="error_failed">Niepowodzenie</string>
     <string name="error_no_readable_pages">To źródło nie udostępnia stron rozdziałów do czytania</string>
@@ -743,17 +731,8 @@
     </plurals>
     <string name="extension_api_required">Rozszerzenie wymaga API %1$s (API aplikacji: %2$s)</string>
     <string name="reader_position_save_error">Nie zapisano pozycji czytania</string>
-    <string name="reader_use_position">Użyj tej pozycji</string>
-    <string name="reader_position_legacy">Używana jest wcześniej zapisana pozycja czytania.</string>
-    <string name="reader_position_relocated">Rozdział się zmienił. Przywrócono pasujący akapit.</string>
-    <string name="reader_position_changed">Rozdział się zmienił. Wyświetlany jest początek.</string>
-    <string name="reader_position_hidden">Zapisana pozycja jest tutaj ukryta. Wyświetlana jest następna widoczna sekcja.</string>
-    <string name="reader_position_coarse">Przywrócono początek zapisanego akapitu.</string>
-    <string name="reader_position_invalid">Zapisana pozycja czytania jest nieprawidłowa. Zachowano ją.</string>
-    <string name="reader_position_unsupported">Format zapisanej pozycji czytania nie jest obsługiwany. Zachowano ją.</string>
-    <string name="reader_position_identity">Zapisana pozycja dotyczy innego rozdziału. Zachowano ją.</string>
-    <string name="reader_position_empty">Ten rozdział nie zawiera widocznej treści.</string>
-    <string name="reader_position_reload">Wczytaj ponownie ten rozdział, aby zapisać pozycję czytania.</string>
+    <string name="reader_position_empty">Ten rozdział nie zawiera widocznej treści</string>
+    <string name="reader_position_reload">Wczytaj ponownie ten rozdział, aby zapisać pozycję czytania</string>
     <string name="reader_completion_save_error">Nie zapisano stanu przeczytania</string>
     <string name="reader_completion_partial_error">Zapisano stan przeczytania, ale nie udało się zaktualizować liczby słów.</string>
     <string name="reader_completion_changed_error">Nie udało się zmienić stanu przeczytania. Spróbuj ponownie.</string>

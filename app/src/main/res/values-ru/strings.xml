@@ -26,7 +26,7 @@
     <string name="settings_languages_subtitle">Язык приложения, язык источников</string>
     <string name="settings_reader_title">Читалка</string>
     <string name="settings_reader_subtitle">Размер шрифта, направление чтения</string>
-    <string name="settings_tts_title">Синтез речи</string>
+    <string name="settings_tts_title">Читать вслух</string>
     <string name="settings_tts_subtitle">Движок, голоса, скорость речи</string>
     <string name="settings_library_updates_title">Обновления библиотеки</string>
     <string name="settings_library_updates_subtitle">Обновление библиотеки по расписанию</string>
@@ -299,7 +299,7 @@
     <string name="share_card_stats">%1$s   •   %2$s</string>
     <string name="action_settings">Настройки</string>
     <string name="action_more_actions">Другие действия</string>
-    <string name="action_open_in_webview">Открыть в WebView</string>
+    <string name="action_open_in_webview">Открыть сайт</string>
     <string name="action_open_in_browser">Открыть в браузере</string>
     <string name="action_copy_url">Копировать URL</string>
     <string name="action_stop_loading">Остановить загрузку</string>
@@ -320,7 +320,7 @@
     <string name="image_share_failed">Не удалось поделиться изображением</string>
     <string name="image_storage_permission">Для сохранения нужен доступ к хранилищу</string>
     <string name="image_share_chooser">Поделиться изображением</string>
-    <string name="privacy_image_hint">Нажмите, чтобы показать · удерживайте для просмотра</string>
+    <string name="privacy_image_hint">Нажмите, чтобы показать, удерживайте для просмотра</string>
 
     <!-- Global search and source browsing -->
     <string name="global_search_all_placeholder">Поиск по всем источникам…</string>
@@ -651,31 +651,19 @@
     <string name="webview_url_copied">URL скопирован</string>
 
     <!-- Reader -->
-    <string name="reader_next_chapter">Следующая глава →</string>
+    <string name="reader_next_chapter">Следующая глава</string>
     <string name="reader_hide_images">Скрыть все изображения в этой главе</string>
     <string name="reader_reveal_images">Показать все изображения в этой главе</string>
     <string name="reader_mark_unread">Отметить как непрочитанную</string>
     <string name="reader_mark_read">Отметить как прочитанную</string>
     <string name="reader_pause">Пауза</string>
     <string name="reader_read_aloud">Читать вслух</string>
-    <string name="reader_stop">Стоп</string>
-    <string name="reader_preview_text">Съешь же ещё этих мягких французских булок, да выпей чаю. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.</string>
+    <string name="reader_stop">Остановить чтение вслух</string>
     <string name="reader_font">Шрифт</string>
     <string name="reader_mark_at">Отмечать</string>
-    <string name="reader_enable_tts">Включить синтез речи</string>
-    <string name="reader_enable_tts_hint">Показывать элементы управления воспроизведением в читалке</string>
-    <string name="reader_speech_engine">Движок речи</string>
-    <string name="reader_on_device">На устройстве</string>
-    <string name="reader_speech_rate">Скорость речи</string>
-    <string name="reader_pitch">Тон (только на устройстве)</string>
-    <string name="reader_auto_advance">Автопереход к следующей главе</string>
-    <string name="reader_manage_voices">Голоса и другие настройки</string>
     <string name="reader_mark_percent">Процент</string>
     <string name="reader_mark_near_end">Ближе к концу</string>
     <string name="reader_mark_at_end">В конце</string>
-    <string name="reader_orientation_free">Свободно</string>
-    <string name="reader_orientation_vertical">Вертикально</string>
-    <string name="reader_orientation_horizontal">Горизонтально</string>
 
     <!-- Extension management (Browse child screen) -->
     <string name="extensions_title">Расширения</string>
@@ -725,7 +713,7 @@
 
     <!-- Errors surfaced by ViewModels -->
     <string name="error_source_not_available">Источник недоступен</string>
-    <string name="error_chapter_not_found">Глава не найдена в базе данных</string>
+    <string name="error_chapter_not_found">Глава не найдена</string>
     <string name="error_unknown">Неизвестная ошибка</string>
     <string name="error_failed">Ошибка</string>
     <string name="error_no_readable_pages">Этот источник не предоставляет страниц глав для чтения</string>
@@ -738,17 +726,8 @@
     <plurals name="novel_export_success"><item quantity="one">Экспортирована %1$d глава</item><item quantity="few">Экспортировано %1$d главы</item><item quantity="many">Экспортировано %1$d глав</item><item quantity="other">Экспортировано %1$d главы</item></plurals>
     <string name="extension_api_required">Расширению требуется API %1$s (API приложения: %2$s)</string>
     <string name="reader_position_save_error">Позиция чтения не сохранена</string>
-    <string name="reader_use_position">Использовать эту позицию</string>
-    <string name="reader_position_legacy">Используется ранее сохранённая позиция чтения.</string>
-    <string name="reader_position_relocated">Глава изменилась. Восстановлен соответствующий абзац.</string>
-    <string name="reader_position_changed">Глава изменилась. Показано начало.</string>
-    <string name="reader_position_hidden">Сохранённая позиция здесь скрыта. Показан следующий видимый раздел.</string>
-    <string name="reader_position_coarse">Восстановлено начало сохранённого абзаца.</string>
-    <string name="reader_position_invalid">Сохранённая позиция чтения недействительна. Запись сохранена.</string>
-    <string name="reader_position_unsupported">Формат сохранённой позиции чтения не поддерживается. Запись сохранена.</string>
-    <string name="reader_position_identity">Сохранённая позиция относится к другой главе. Запись сохранена.</string>
-    <string name="reader_position_empty">В этой главе нет видимого содержимого.</string>
-    <string name="reader_position_reload">Перезагрузите эту главу, чтобы сохранить позицию чтения.</string>
+    <string name="reader_position_empty">В этой главе нет видимого содержимого</string>
+    <string name="reader_position_reload">Перезагрузите эту главу, чтобы сохранить позицию чтения</string>
     <string name="reader_completion_save_error">Статус чтения не сохранён</string>
     <string name="reader_completion_partial_error">Статус чтения сохранён, но не удалось обновить количество слов.</string>
     <string name="reader_completion_changed_error">Не удалось изменить статус чтения. Повторите действие.</string>

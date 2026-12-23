@@ -13,8 +13,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import io.grimoire.reading.state.AndroidViewportV1
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import io.grimoire.reading.anchor.CheckpointNotice
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -25,11 +23,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,16 +35,19 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -78,12 +78,13 @@ import io.grimoire.app.util.text
 import io.grimoire.app.data.tts.TtsPlaybackState
 import io.grimoire.app.ui.component.PrivacyImage
 import io.grimoire.ui.component.TooltipIconButton
-import io.grimoire.app.ui.component.ZoomableCoverImage
+import io.grimoire.app.ui.component.ZoomableInlineImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import io.grimoire.app.R
-import io.grimoire.app.ui.component.ReadingCompletionErrorDialog
+import io.grimoire.app.data.reading.CompletionSaveNotice
+import io.grimoire.app.data.tts.TtsRemedy
 
 private fun Context.findActivity(): Activity? {
     var c: Context? = this
@@ -115,8 +116,8 @@ fun ReaderScreen(
     val pageKeyPrefix = "$pagesChapterId:${readerContent?.loadKey}:"
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
-    val saveError by viewModel.saveError.collectAsStateWithLifecycle()
-    val positionNotice by viewModel.positionNotice.collectAsStateWithLifecycle()
+    val exitBlocked by viewModel.exitBlocked.collectAsStateWithLifecycle()
+    val chapterWebUrl by viewModel.chapterWebUrl.collectAsStateWithLifecycle()
     val exitScope = rememberCoroutineScope()
     var exiting by remember { mutableStateOf(false) }
     val requestBack: () -> Unit = {
@@ -129,20 +130,13 @@ fun ReaderScreen(
         }
     }
     BackHandler { requestBack() }
-    val readerNotice = viewModel.completionNotice.collectAsStateWithLifecycle().value
-    val ttsNotice = viewModel.ttsCompletionNotice.collectAsStateWithLifecycle().value
-    val completionNotice = readerNotice ?: ttsNotice
-    val dismissCompletion = if (readerNotice != null) viewModel::dismissCompletionError else viewModel::dismissTtsCompletionError
-    if (completionNotice != null) ReadingCompletionErrorDialog(
-        notice = completionNotice,
-        retry = { if (readerNotice != null) viewModel.retryCompletionSave() else viewModel.retryTtsCompletionSave() },
-        dismiss = dismissCompletion,
-    )
-    if (saveError != null && completionNotice == null) AlertDialog(
-        onDismissRequest = { viewModel.dismissPositionSaveError() },
-        title = { Text(stringResource(R.string.reader_position_save_error)) },
-        confirmButton = { TextButton(onClick = { viewModel.retryPositionSave() }) { Text(stringResource(R.string.action_retry)) } },
-        dismissButton = { TextButton(onClick = { viewModel.dismissPositionSaveError() }) { Text(stringResource(R.string.action_close)) } },
+    if (exitBlocked) ReaderExitDialog(
+        onLeave = {
+            viewModel.stayInReader()
+            onNavigateBack()
+        },
+        onRetry = requestBack,
+        onDismiss = viewModel::stayInReader,
     )
     val currentChapter by viewModel.currentChapter.collectAsStateWithLifecycle()
     val hasPrev by viewModel.hasPrev.collectAsStateWithLifecycle()
@@ -160,16 +154,12 @@ fun ReaderScreen(
     val showChapterProgressPercent by viewModel.showChapterProgressPercent.collectAsStateWithLifecycle()
     val showNovelProgressPercent by viewModel.showNovelProgressPercent.collectAsStateWithLifecycle()
     val grimoireEasterEggEnabled by viewModel.grimoireEasterEggEnabled.collectAsStateWithLifecycle()
-    val markAsReadStrategy by viewModel.markAsReadStrategy.collectAsStateWithLifecycle()
-    val markAsReadThreshold by viewModel.markAsReadThreshold.collectAsStateWithLifecycle()
-    val markAsReadParagraphsFromEnd by viewModel.markAsReadParagraphsFromEnd.collectAsStateWithLifecycle()
     val novelProgress by viewModel.novelProgress.collectAsStateWithLifecycle()
     val revealedImageUrls by viewModel.revealedImageUrls.collectAsStateWithLifecycle()
 
     val ttsState by viewModel.ttsState.collectAsStateWithLifecycle()
     val ttsCurrentUrl by viewModel.ttsCurrentUrl.collectAsStateWithLifecycle()
     val ttsSpokenPageIndex by viewModel.ttsSpokenPageIndex.collectAsStateWithLifecycle()
-    val ttsError by viewModel.ttsError.collectAsStateWithLifecycle()
 
     val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle()
     val ttsEngine by viewModel.ttsEngine.collectAsStateWithLifecycle()
@@ -180,6 +170,7 @@ fun ReaderScreen(
     val ttsActiveForChapter = currentChapter?.url != null &&
         currentChapter?.url == ttsCurrentUrl &&
         ttsState != TtsPlaybackState.IDLE && ttsState != TtsPlaybackState.ERROR
+    val ttsStarting = ttsActiveForChapter && ttsState == TtsPlaybackState.LOADING
     val ttsPlayingThisChapter = ttsActiveForChapter && ttsState == TtsPlaybackState.PLAYING
 
     val textAlign by viewModel.textAlign.collectAsStateWithLifecycle()
@@ -222,6 +213,8 @@ fun ReaderScreen(
     }
 
     val listState = rememberLazyListState()
+    // The heading on the page already names the chapter until it is scrolled away.
+    val headingVisible by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val projectedPages = projection?.body.orEmpty()
     val visiblePages = remember(projectedPages) { projectedPages.map { it.page } }
     // Settings-sheet preview: a snippet of the actual chapter so the sample is in
@@ -236,11 +229,10 @@ fun ReaderScreen(
                 append(t)
                 if (length >= 160) break
             }
-        }.take(280)
+        }.take(280).ifBlank { null }
     }
     var barsVisible by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showGrimoirePopup by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
     var restoredScrollContent by remember { mutableStateOf<ReaderContent?>(null) }
 
@@ -361,13 +353,6 @@ fun ReaderScreen(
         }
     }
 
-    LaunchedEffect(ttsError) {
-        ttsError?.let {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
-            viewModel.clearTtsError()
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -384,32 +369,18 @@ fun ReaderScreen(
                 },
         ) {
             when {
-                isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                error != null -> Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = colors.foreground)
+                error != null -> ReaderError(
+                    message = stringResource(error!!.message),
+                    colors = colors,
+                    modifier = Modifier.align(Alignment.Center),
                 ) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = viewModel::loadPages) { Text(stringResource(R.string.action_retry)) }
-                }
-                else -> Column(Modifier.fillMaxSize()) {
-                    positionNotice?.let { notice ->
-                        val actionable = readerContent?.storageObservation != null && notice != CheckpointNotice.EMPTY
-                        ReaderPositionNotice(
-                            text = stringResource(checkpointNoticeResource(notice)),
-                            colors = colors,
-                            actionLabel = if (!actionable) null else stringResource(
-                                if (notice == CheckpointNotice.RELOAD) R.string.action_retry else R.string.reader_use_position),
-                            actionEnabled = restoredScrollContent === readerContent,
-                            onAction = {
-                                if (notice == CheckpointNotice.RELOAD) viewModel.loadPages()
-                                else projection?.let { viewModel.acceptCheckpointPosition(it, listState.firstVisibleItemIndex) }
-                            },
-                        )
+                    ReaderTextButton(stringResource(R.string.action_try_again), colors, viewModel::loadPages)
+                    chapterWebUrl?.let { url ->
+                        ReaderTextButton(stringResource(R.string.action_open_in_webview), colors) { onOpenWebView(url) }
                     }
-                SelectionContainer(Modifier.weight(1f)) {
+                }
+                else -> SelectionContainer {
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
@@ -435,11 +406,10 @@ fun ReaderScreen(
                                         onTapToggle = { viewModel.toggleImageReveal(imageUrl) },
                                         modifier = imageModifier,
                                     )
-                                } else {
-                                    ZoomableCoverImage(
+                                } else CompositionLocalProvider(LocalContentColor provides colors.foreground) {
+                                    ZoomableInlineImage(
                                         model = imageUrl,
                                         contentDescription = null,
-                                        contentScale = ContentScale.FillWidth,
                                         modifier = imageModifier,
                                     )
                                 }
@@ -454,8 +424,6 @@ fun ReaderScreen(
                                     paragraphSpacing = paragraphSpacing,
                                     effectActive = grimoireEffectActive,
                                     wave = wave,
-                                    onWordTap = { showGrimoirePopup = true },
-                                    onOtherTap = { barsVisible = !barsVisible },
                                 )
                             }
                         }
@@ -465,21 +433,18 @@ fun ReaderScreen(
                     }
                 }
                 }
-                }
             }
         }
 
         // Top bar — overlaid, slides in from top with its progress strip.
         ReaderTopBar(
             visible = barsVisible,
-            title = currentChapter?.name ?: "",
+            title = currentChapter?.name.takeUnless { error == null && headingVisible }.orEmpty(),
             colors = colors,
             onBack = requestBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            progressText = readerProgressText(
-                chapterPercent = if (showChapterProgressPercent) ((currentChapter?.readProgress ?: 0f) * 100).toInt() else null,
-                bookPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
-            ),
+            chapterPercent = if (showChapterProgressPercent) ((currentChapter?.readProgress ?: 0f) * 100).toInt() else null,
+            novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
             val chapterImageUrls = visiblePages.mapNotNull { it.imageUrl }
             if (hideInlineImages && chapterImageUrls.isNotEmpty()) {
@@ -502,16 +467,18 @@ fun ReaderScreen(
                     )
                 }
             }
-            PlainTooltipIconButton(
-                onClick = { onOpenWebView(viewModel.chapterWebUrl) },
-                tooltip = stringResource(R.string.action_open_in_webview),
-                modifier = Modifier.tourTarget(TourKey.ReaderWebView),
-            ) {
-                Icon(
-                    AppIcons.Language,
-                    contentDescription = stringResource(R.string.action_open_in_webview),
-                    tint = colors.foreground,
-                )
+            chapterWebUrl?.let { url ->
+                PlainTooltipIconButton(
+                    onClick = { onOpenWebView(url) },
+                    tooltip = stringResource(R.string.action_open_in_webview),
+                    modifier = Modifier.tourTarget(TourKey.ReaderWebView),
+                ) {
+                    Icon(
+                        AppIcons.Language,
+                        contentDescription = stringResource(R.string.action_open_in_webview),
+                        tint = colors.foreground,
+                    )
+                }
             }
             PlainTooltipIconButton(
                 onClick = viewModel::toggleRead,
@@ -527,50 +494,55 @@ fun ReaderScreen(
                         if (currentChapter?.read == true) R.string.reader_mark_unread
                         else R.string.reader_mark_read,
                     ),
-                    tint = if (currentChapter?.read == true) MaterialTheme.colorScheme.primary
-                           else colors.foreground.copy(alpha = 0.6f),
+                    tint = colors.foreground,
                 )
             }
         }
 
-        // Bottom bar — overlaid, slides in from bottom
-        ReaderBottomBar(
-            visible = barsVisible,
-            colors = colors,
-            hasPrevious = hasPrev,
-            hasNext = hasNext,
-            onPrevious = viewModel::navigatePrev,
-            onSettings = { showSettings = true },
-            onNext = viewModel::navigateNext,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            settingsModifier = Modifier.tourTarget(TourKey.ReaderSettings),
-            nextModifier = Modifier.tourTarget(TourKey.ReaderNextChapter),
-        ) {
-            TooltipIconButton(
-                visible = ttsEnabled,
-                icon = if (ttsPlayingThisChapter) AppIcons.Pause else AppIcons.PlayArrow,
-                label = stringResource(
-                    if (ttsPlayingThisChapter) R.string.reader_pause else R.string.reader_read_aloud,
-                ),
-                onClick = viewModel::toggleTts,
-                // Hidden buttons stay in the row at zero width; don't point at one.
-                modifier = if (ttsEnabled) Modifier.tourTarget(TourKey.ReaderReadAloud) else Modifier,
+        // Notices and the bottom bar lie over the page, so neither ever moves the text.
+        Column(Modifier.align(Alignment.BottomCenter)) {
+            ReaderNotices(
+                viewModel = viewModel,
+                colors = colors,
+                onOpenTtsSettings = onOpenTtsSettings,
+                modifier = if (barsVisible) Modifier else Modifier.navigationBarsPadding(),
             )
-            TooltipIconButton(
-                visible = ttsEnabled && ttsActiveForChapter,
-                icon = AppIcons.Stop,
-                label = stringResource(R.string.reader_stop),
-                onClick = viewModel::stopTts,
-            )
+            ReaderBottomBar(
+                visible = barsVisible,
+                colors = colors,
+                hasPrevious = hasPrev,
+                hasNext = hasNext,
+                onPrevious = viewModel::navigatePrev,
+                onSettings = { showSettings = true },
+                onNext = viewModel::navigateNext,
+                settingsModifier = Modifier.tourTarget(TourKey.ReaderSettings),
+                nextModifier = Modifier.tourTarget(TourKey.ReaderNextChapter),
+            ) {
+                if (ttsEnabled && ttsStarting) ReaderStartingButton(
+                    label = stringResource(R.string.reader_starting),
+                    colors = colors,
+                    onClick = viewModel::toggleTts,
+                    modifier = Modifier.tourTarget(TourKey.ReaderReadAloud),
+                ) else TooltipIconButton(
+                    visible = ttsEnabled,
+                    icon = if (ttsPlayingThisChapter) AppIcons.Pause else AppIcons.PlayArrow,
+                    label = stringResource(
+                        if (ttsPlayingThisChapter) R.string.reader_pause else R.string.reader_read_aloud,
+                    ),
+                    onClick = viewModel::toggleTts,
+                    // Hidden buttons stay in the row at zero width; don't point at one.
+                    modifier = if (ttsEnabled) Modifier.tourTarget(TourKey.ReaderReadAloud) else Modifier,
+                )
+                // Always in the bar with read aloud, so starting it never moves the other buttons.
+                TooltipIconButton(
+                    visible = ttsEnabled,
+                    enabled = ttsActiveForChapter,
+                    icon = AppIcons.Stop,
+                    label = stringResource(R.string.reader_stop),
+                    onClick = viewModel::stopTts,
+                )
+            }
         }
-    }
-
-    if (showGrimoirePopup) {
-        GrimoireEasterEggDialog(
-            enabled = grimoireEasterEggEnabled,
-            onToggle = viewModel::setGrimoireEasterEggEnabled,
-            onDismiss = { showGrimoirePopup = false },
-        )
     }
 
     if (showSettings) {
@@ -578,36 +550,20 @@ fun ReaderScreen(
             sheetState = sheetState,
             colors = colors,
             textStyle = textStyle,
-            previewText = chapterPreviewText.ifBlank { stringResource(R.string.reader_preview_text) },
+            previewText = chapterPreviewText,
             fontSize = fontSize,
             lineHeightTimes10 = lineHeightTimes10,
             paragraphSpacing = paragraphSpacing,
             readerFont = readerFont,
             colorTheme = colorTheme,
-            orientation = orientation,
             textAlign = textAlign,
-            hideInlineImages = hideInlineImages,
-            showChapterProgressPercent = showChapterProgressPercent,
-            showNovelProgressPercent = showNovelProgressPercent,
-            grimoireEasterEggEnabled = grimoireEasterEggEnabled,
-            markAsReadStrategy = markAsReadStrategy,
-            markAsReadThreshold = markAsReadThreshold,
-            markAsReadParagraphsFromEnd = markAsReadParagraphsFromEnd,
             onDismiss = { showSettings = false },
             onFontSize = viewModel::setFontSize,
             onLineHeight = viewModel::setLineHeight,
             onParagraphSpacing = viewModel::setParagraphSpacing,
             onFont = viewModel::setReaderFont,
             onColorTheme = viewModel::setColorTheme,
-            onOrientation = viewModel::setOrientation,
             onTextAlign = viewModel::setTextAlign,
-            onHideInlineImages = viewModel::setHideInlineImages,
-            onShowChapterProgressPercent = viewModel::setShowChapterProgressPercent,
-            onShowNovelProgressPercent = viewModel::setShowNovelProgressPercent,
-            onGrimoireEasterEggEnabled = viewModel::setGrimoireEasterEggEnabled,
-            onMarkAsReadStrategy = viewModel::setMarkAsReadStrategy,
-            onMarkAsReadThreshold = viewModel::setMarkAsReadThreshold,
-            onMarkAsReadParagraphsFromEnd = viewModel::setMarkAsReadParagraphsFromEnd,
             ttsTab = {
                 ReaderTtsSettings(
                     enabled = ttsEnabled,
@@ -620,7 +576,7 @@ fun ReaderScreen(
                     onSpeechRate = viewModel::setTtsSpeechRate,
                     onPitch = viewModel::setTtsPitch,
                     onAutoAdvance = viewModel::setTtsAutoAdvance,
-                    onOpenFullSettings = {
+                    onOpenVoices = {
                         showSettings = false
                         onOpenTtsSettings()
                     },
@@ -648,15 +604,84 @@ private fun ReaderSystemBarAppearance(lightReader: Boolean) {
     }
 }
 
-private fun checkpointNoticeResource(notice: CheckpointNotice): Int = when (notice) {
-    CheckpointNotice.LEGACY -> R.string.reader_position_legacy
-    CheckpointNotice.RELOCATED -> R.string.reader_position_relocated
-    CheckpointNotice.CHANGED -> R.string.reader_position_changed
-    CheckpointNotice.HIDDEN -> R.string.reader_position_hidden
-    CheckpointNotice.COARSE -> R.string.reader_position_coarse
-    CheckpointNotice.INVALID -> R.string.reader_position_invalid
-    CheckpointNotice.UNSUPPORTED -> R.string.reader_position_unsupported
-    CheckpointNotice.IDENTITY -> R.string.reader_position_identity
-    CheckpointNotice.EMPTY -> R.string.reader_position_empty
-    CheckpointNotice.RELOAD -> R.string.reader_position_reload
+/** What needs saying over the page. One at a time, and what could be lost comes first. */
+@Composable
+private fun ReaderNotices(
+    viewModel: ReaderViewModel,
+    colors: ReaderColors,
+    onOpenTtsSettings: () -> Unit,
+    modifier: Modifier,
+) {
+    val exitBlocked by viewModel.exitBlocked.collectAsStateWithLifecycle()
+    val positionUnsaved by viewModel.positionUnsaved.collectAsStateWithLifecycle()
+    val completion by viewModel.completionNotice.collectAsStateWithLifecycle()
+    val ttsCompletion by viewModel.ttsCompletionNotice.collectAsStateWithLifecycle()
+    val ttsFailure by viewModel.ttsFailure.collectAsStateWithLifecycle()
+    val position by viewModel.positionMessage.collectAsStateWithLifecycle()
+    // The dialog about leaving says the same thing.
+    if (exitBlocked) return
+
+    val tryAgain = stringResource(R.string.action_try_again)
+    val readNotice = completion ?: ttsCompletion
+    when {
+        readNotice != null -> {
+            val saveFailed = readNotice != CompletionSaveNotice.CHANGED
+            ReaderNotice(
+                message = stringResource(
+                    if (saveFailed) R.string.reader_completion_save_error else R.string.reader_completion_changed_error,
+                ),
+                colors = colors,
+                onDismiss = if (completion != null) viewModel::dismissCompletionError else viewModel::dismissTtsCompletionError,
+                modifier = modifier,
+                actionLabel = tryAgain.takeIf { saveFailed },
+                onAction = { if (completion != null) viewModel.retryCompletionSave() else viewModel.retryTtsCompletionSave() },
+            )
+        }
+        positionUnsaved -> ReaderNotice(
+            message = stringResource(R.string.reader_position_save_error),
+            colors = colors,
+            onDismiss = viewModel::dismissPositionSaveError,
+            modifier = modifier,
+            actionLabel = tryAgain,
+            onAction = viewModel::retryPositionSave,
+        )
+        ttsFailure != null -> ttsFailure?.let { failure ->
+            ReaderNotice(
+                message = stringResource(failure.message),
+                colors = colors,
+                onDismiss = viewModel::clearTtsFailure,
+                modifier = modifier,
+                actionLabel = when (failure.remedy) {
+                    TtsRemedy.OPEN_SETTINGS -> stringResource(R.string.tts_open_settings)
+                    TtsRemedy.TRY_AGAIN -> tryAgain
+                    TtsRemedy.NONE -> null
+                },
+                onAction = {
+                    viewModel.clearTtsFailure()
+                    if (failure.remedy == TtsRemedy.OPEN_SETTINGS) onOpenTtsSettings() else viewModel.toggleTts()
+                },
+            )
+        }
+        position != null -> position?.let { message ->
+            ReaderNotice(
+                message = stringResource(message.message),
+                colors = colors,
+                onDismiss = viewModel::dismissPositionMessage,
+                modifier = modifier,
+                actionLabel = if (message == ReaderPositionMessage.RELOAD) stringResource(R.string.reader_reload_chapter) else null,
+                onAction = viewModel::loadPages,
+            )
+        }
+    }
+}
+
+/** Closing the reader would lose something that is not saved. */
+@Composable
+private fun ReaderExitDialog(onLeave: () -> Unit, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.reader_exit_unsaved)) },
+        confirmButton = { TextButton(onClick = onRetry) { Text(stringResource(R.string.action_try_again)) } },
+        dismissButton = { TextButton(onClick = onLeave) { Text(stringResource(R.string.reader_leave_without_saving)) } },
+    )
 }

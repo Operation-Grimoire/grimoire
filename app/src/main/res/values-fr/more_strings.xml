@@ -134,13 +134,13 @@
     <string name="tour_step_reader_settings_title">À votre goût</string>
     <string name="tour_step_reader_settings_body">Changez la police, la taille du texte, l’espacement, les couleurs et plus encore.</string>
     <string name="tour_step_reader_read_aloud_title">Lire à voix haute</string>
-    <string name="tour_step_reader_read_aloud_body">Écoutez le chapitre grâce à la synthèse vocale.</string>
+    <string name="tour_step_reader_read_aloud_body">Écoutez le chapitre au lieu de le lire.</string>
     <string name="tour_step_reader_chapters_title">Chapitre suivant</string>
     <string name="tour_step_reader_chapters_body">Passez au chapitre suivant ici, ou revenez en arrière avec le bouton à l’autre extrémité.</string>
     <string name="tour_step_reader_mark_read_title">Marquer comme lu</string>
     <string name="tour_step_reader_mark_read_body">Marquez ce chapitre comme lu ou non lu.</string>
-    <string name="tour_step_reader_webview_title">Page d’origine</string>
-    <string name="tour_step_reader_webview_body">Ouvrez le chapitre sur le site de la source — pratique pour les connexions, les captchas ou un chapitre qui ne s’est pas chargé.</string>
+    <string name="tour_step_reader_webview_title">Ouvrir le site web</string>
+    <string name="tour_step_reader_webview_body">Ouvrez le chapitre sur le site de la source, pratique pour les connexions, les captchas ou un chapitre qui ne s’est pas chargé.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Diagnostic</string>
@@ -299,11 +299,7 @@
     <string name="action_previous">Précédent</string>
     <string name="action_play">Lecture</string>
     <string name="action_stop">Arrêter</string>
-    <string name="tts_notification_title">Synthèse vocale</string>
-    <string name="tts_error_request_failed">Échec de la requête ElevenLabs</string>
-    <string name="tts_error_play_audio">Impossible de lire l’audio</string>
-    <string name="tts_error_play_preview">Impossible de lire l’aperçu audio</string>
-    <string name="tts_error_start_playback">Impossible de démarrer la lecture</string>
+    <string name="tts_notification_title">Lire à voix haute</string>
     <string name="notification_channel_downloads">Téléchargements de chapitres</string>
     <string name="notification_channel_downloads_desc">Téléchargement des chapitres en arrière-plan</string>
     <string name="notification_channel_backups">Sauvegardes</string>
@@ -312,28 +308,11 @@
     <string name="notification_channel_app_updates_desc">Téléchargement des mises à jour de l’application en arrière-plan</string>
     <string name="notification_channel_library_updates">Mises à jour de la bibliothèque</string>
     <string name="notification_channel_library_updates_desc">Progression et résultats de l’actualisation de la bibliothèque en arrière-plan</string>
-    <string name="notification_channel_tts">Synthèse vocale</string>
+    <string name="notification_channel_tts">Lire à voix haute</string>
     <string name="notification_channel_tts_desc">Commandes de lecture à voix haute</string>
-    <string name="tts_error_no_chapters">Ce roman n’a aucun chapitre à lire</string>
-    <string name="tts_error_missing_api_key">Ajoutez une clé API ElevenLabs dans Paramètres → Synthèse vocale</string>
+    <string name="tts_error_missing_api_key">Ajoutez d’abord une clé API ElevenLabs</string>
     <string name="tts_error_device_unavailable">Le moteur vocal de l’appareil est indisponible</string>
-    <string name="tts_error_chapter_not_found">Chapitre introuvable</string>
     <string name="tts_error_no_readable_text">Ce chapitre n’a aucun texte lisible</string>
-    <string name="tts_error_audio_focus">Impossible d’obtenir le focus audio</string>
-    <string name="tts_error_device_engine">Erreur du moteur vocal de l’appareil</string>
-    <string name="tts_error_device_engine_code">Erreur du moteur vocal de l’appareil (%1$d)</string>
     <string name="extension_download_failed_http">Échec du téléchargement : HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Erreur du moteur vocal sur l’appareil</string>
-    <string name="tts_error_preview_engine_code">Erreur du moteur vocal sur l’appareil (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Erreur de lecture audio (%1$d)</string>
-    <string name="tts_error_no_default_voice">Aucune voix ElevenLabs par défaut disponible — choisissez-en une dans les paramètres de synthèse vocale</string>
-    <string name="tts_error_no_default_voice_preview">Aucune voix ElevenLabs par défaut disponible — choisissez-en une pour l’aperçu</string>
-    <string name="tts_error_source_unavailable">Source indisponible — téléchargez le chapitre pour l’écouter hors ligne</string>
-    <string name="tts_error_source_no_text">Cette source ne peut pas lire le texte des chapitres — téléchargez-le pour l’écouter hors ligne</string>
-    <string name="tts_error_api_key_first">Ajoutez d’abord une clé API ElevenLabs.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs : %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs : clé API invalide, ou accès à l’API désactivé pour l’offre gratuite</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs : votre abonnement ne le permet pas — consultez les paramètres de synthèse vocale</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs : limite de requêtes ou quota de caractères dépassé</string>
-    <string name="tts_error_elevenlabs_code">Échec de la requête ElevenLabs (%1$d)</string>
+    <string name="tts_error_source_unavailable">Source indisponible. Téléchargez le chapitre pour l’écouter hors ligne</string>
 </resources>

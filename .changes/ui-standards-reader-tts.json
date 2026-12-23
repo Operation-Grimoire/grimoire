@@ -1,0 +1,11 @@
+{
+  "android": [
+    {"category": "feature", "text": "Chapters that don't load can be opened on their website, right from the error."},
+    {"category": "feature", "text": "Read aloud settings are the same in the reader and in Settings, with sliders for speed and pitch and a short list of the languages you read."},
+    {"category": "fix", "text": "Errors while reading, listening and importing books are in plain words with a way to fix them, and no longer interrupt reading."},
+    {"category": "fix", "text": "If your place can't be saved, you can leave the reader or try again instead of being stuck in it."},
+    {"category": "fix", "text": "Pages stay still while images load and notices show, and images that fail can be tried again."},
+    {"category": "fix", "text": "The reader's settings sheet only holds what you change while reading. Rotation, progress, privacy and marking as read are in Settings, under Reader."}
+  ],
+  "desktop": []
+}

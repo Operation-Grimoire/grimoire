@@ -3,7 +3,6 @@ package io.grimoire.app.ui.screen.settings.reader
 import io.grimoire.ui.icon.*
 import androidx.compose.foundation.isSystemInDarkTheme
 import io.grimoire.app.data.preferences.resolveReaderColorTheme
-import androidx.compose.foundation.clickable
 import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -27,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.ui.reader.ReaderColorThemePicker
 import io.grimoire.ui.reader.FontPicker
+import io.grimoire.ui.reader.MARK_AS_READ_PARAGRAPHS
+import io.grimoire.ui.reader.ReaderTextSteppers
+import androidx.hilt.navigation.compose.hiltViewModel
+import io.grimoire.ui.component.sheet.SheetSwitchRow
 import io.grimoire.app.data.preferences.ReaderOrientation
 import io.grimoire.ui.component.sheet.SingleChoiceSegmented
 import io.grimoire.ui.component.sheet.StepperRow
@@ -40,10 +42,15 @@ fun ReaderSettingsScreen(
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier,
+    pageViewModel: ReaderSettingsViewModel = hiltViewModel(),
 ) {
+    val showChapterProgress by pageViewModel.showChapterProgress.collectAsState()
+    val showNovelProgress by pageViewModel.showNovelProgress.collectAsState()
+    val animateGrimoire by pageViewModel.animateGrimoire.collectAsState()
     val markAsReadStrategy by viewModel.readerMarkAsReadStrategy.collectAsState()
     val threshold by viewModel.readerMarkAsReadThreshold.collectAsState()
-    val paragraphsFromEnd by viewModel.readerMarkAsReadParagraphsFromEnd.collectAsState()
+    val savedParagraphsFromEnd by viewModel.readerMarkAsReadParagraphsFromEnd.collectAsState()
+    val paragraphsFromEnd = savedParagraphsFromEnd.coerceIn(MARK_AS_READ_PARAGRAPHS)
     val orientation by viewModel.readerOrientation.collectAsState()
     val hideNotificationBar by viewModel.readerHideNotificationBar.collectAsState()
     val hideInlineImages by viewModel.readerHideInlineImages.collectAsState()
@@ -96,35 +103,14 @@ fun ReaderSettingsScreen(
                 )
             }
             item {
-                ListItem(
-                    headlineContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            StepperRow(
-                                label = stringResource(R.string.reader_settings_font_size),
-                                value = "${fontSize}sp",
-                                onDecrement = { viewModel.setReaderFontSize(fontSize - 1) },
-                                onIncrement = { viewModel.setReaderFontSize(fontSize + 1) },
-                                decrementEnabled = fontSize > 12,
-                                incrementEnabled = fontSize < 32,
-                            )
-                            StepperRow(
-                                label = stringResource(R.string.reader_settings_line_height),
-                                value = "%.1f×".format(lineHeightTimes10 / 10f),
-                                onDecrement = { viewModel.setReaderLineHeight(lineHeightTimes10 - 1) },
-                                onIncrement = { viewModel.setReaderLineHeight(lineHeightTimes10 + 1) },
-                                decrementEnabled = lineHeightTimes10 > 10,
-                                incrementEnabled = lineHeightTimes10 < 30,
-                            )
-                            StepperRow(
-                                label = stringResource(R.string.reader_settings_paragraph_spacing),
-                                value = "${paragraphSpacing}dp",
-                                onDecrement = { viewModel.setReaderParagraphSpacing(paragraphSpacing - 4) },
-                                onIncrement = { viewModel.setReaderParagraphSpacing(paragraphSpacing + 4) },
-                                decrementEnabled = paragraphSpacing > 0,
-                                incrementEnabled = paragraphSpacing < 32,
-                            )
-                        }
-                    },
+                ReaderTextSteppers(
+                    fontSize = fontSize,
+                    lineHeightTimes10 = lineHeightTimes10,
+                    paragraphSpacing = paragraphSpacing,
+                    onFontSize = viewModel::setReaderFontSize,
+                    onLineHeight = viewModel::setReaderLineHeight,
+                    onParagraphSpacing = viewModel::setReaderParagraphSpacing,
+                    modifier = Modifier.padding(start = 16.dp, end = 4.dp),
                 )
             }
             item { SettingsSectionHeader(stringResource(R.string.settings_section_reading)) }
@@ -147,6 +133,7 @@ fun ReaderSettingsScreen(
                                         MarkAsReadStrategy.AT_END -> stringResource(R.string.reader_mark_at_end)
                                     }
                                 },
+                                showSelectedIcon = false,
                                 contentPadding = PaddingValues(0.dp),
                             )
                             when (markAsReadStrategy) {
@@ -167,8 +154,8 @@ fun ReaderSettingsScreen(
                                     ),
                                     onDecrement = { viewModel.setReaderMarkAsReadParagraphsFromEnd(paragraphsFromEnd - 1) },
                                     onIncrement = { viewModel.setReaderMarkAsReadParagraphsFromEnd(paragraphsFromEnd + 1) },
-                                    decrementEnabled = paragraphsFromEnd > 0,
-                                    incrementEnabled = paragraphsFromEnd < 20,
+                                    decrementEnabled = paragraphsFromEnd > MARK_AS_READ_PARAGRAPHS.first,
+                                    incrementEnabled = paragraphsFromEnd < MARK_AS_READ_PARAGRAPHS.last,
                                 )
                                 MarkAsReadStrategy.AT_END -> Unit
                             }
@@ -188,11 +175,12 @@ fun ReaderSettingsScreen(
                                 onSelect = viewModel::setReaderOrientation,
                                 label = { value ->
                                     when (value) {
-                                        ReaderOrientation.FREE -> stringResource(R.string.reader_orientation_free)
-                                        ReaderOrientation.PORTRAIT -> stringResource(R.string.reader_orientation_vertical)
-                                        ReaderOrientation.LANDSCAPE -> stringResource(R.string.reader_orientation_horizontal)
+                                        ReaderOrientation.FREE -> stringResource(R.string.reader_orientation_auto)
+                                        ReaderOrientation.PORTRAIT -> stringResource(R.string.reader_orientation_portrait)
+                                        ReaderOrientation.LANDSCAPE -> stringResource(R.string.reader_orientation_landscape)
                                     }
                                 },
+                                showSelectedIcon = false,
                                 contentPadding = PaddingValues(0.dp),
                             )
                         }
@@ -200,34 +188,40 @@ fun ReaderSettingsScreen(
                 )
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.reader_settings_hide_status_bar)) },
-                    supportingContent = { Text(stringResource(R.string.reader_settings_hide_status_bar_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = hideNotificationBar,
-                            onCheckedChange = { viewModel.setReaderHideNotificationBar(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        viewModel.setReaderHideNotificationBar(!hideNotificationBar)
-                    },
+                SheetSwitchRow(
+                    title = stringResource(R.string.reader_settings_hide_status_bar),
+                    checked = hideNotificationBar,
+                    onCheckedChange = { viewModel.setReaderHideNotificationBar(it) },
+                )
+            }
+            item {
+                SheetSwitchRow(
+                    title = stringResource(R.string.reader_settings_chapter_progress),
+                    checked = showChapterProgress,
+                    onCheckedChange = pageViewModel::setShowChapterProgress,
+                )
+            }
+            item {
+                SheetSwitchRow(
+                    title = stringResource(R.string.reader_settings_novel_progress),
+                    checked = showNovelProgress,
+                    onCheckedChange = pageViewModel::setShowNovelProgress,
+                )
+            }
+            item {
+                SheetSwitchRow(
+                    title = stringResource(R.string.reader_settings_animate_grimoire),
+                    checked = animateGrimoire,
+                    onCheckedChange = pageViewModel::setAnimateGrimoire,
                 )
             }
             item { SettingsSectionHeader(stringResource(R.string.settings_section_privacy)) }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.reader_settings_hide_images)) },
-                    supportingContent = { Text(stringResource(R.string.reader_settings_hide_images_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = hideInlineImages,
-                            onCheckedChange = { viewModel.setReaderHideInlineImages(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        viewModel.setReaderHideInlineImages(!hideInlineImages)
-                    },
+                SheetSwitchRow(
+                    title = stringResource(R.string.reader_settings_hide_images),
+                    hint = stringResource(R.string.reader_settings_hide_images_summary),
+                    checked = hideInlineImages,
+                    onCheckedChange = { viewModel.setReaderHideInlineImages(it) },
                 )
             }
         }

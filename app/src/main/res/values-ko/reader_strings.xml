@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_import_add">추가</string>
+    <string name="book_import_add_failed">이 책을 추가할 수 없어요</string>
+    <string name="book_import_cant_open">이 파일을 열 수 없어요</string>
+    <string name="book_import_invalid_epub">올바른 EPUB 파일이 아니거나 손상되었어요</string>
+    <string name="book_import_no_text">이 책에는 읽을 수 있는 텍스트가 없어요</string>
+    <string name="book_import_reading">파일을 읽는 중…</string>
+    <string name="book_import_title">서재에 추가할까요?</string>
+    <string name="book_import_unsupported">EPUB 또는 TXT 파일을 선택하세요</string>
+    <string name="image_load_failed">이미지를 불러올 수 없어요</string>
+    <string name="privacy_image_hide">이미지 숨기기</string>
+    <string name="privacy_image_reveal">이미지 보기</string>
+    <string name="reader_error_load">이 챕터를 불러올 수 없어요</string>
+    <string name="reader_error_offline">인터넷에 연결되어 있지 않아요</string>
+    <string name="reader_error_timeout">웹사이트가 응답하지 않았어요</string>
+    <string name="reader_exit_unsaved">최근 읽기 진행 상황이 저장되지 않았어요</string>
+    <string name="reader_leave_without_saving">저장하지 않고 나가기</string>
+    <string name="reader_orientation_auto">자동</string>
+    <string name="reader_orientation_landscape">가로</string>
+    <string name="reader_orientation_portrait">세로</string>
+    <string name="reader_position_lost">이 챕터에서 읽던 위치를 찾을 수 없어요</string>
+    <string name="reader_reload_chapter">챕터 다시 불러오기</string>
+    <string name="reader_settings_animate_grimoire">“grimoire” 단어에 애니메이션 적용</string>
+    <string name="reader_settings_chapter_progress">챕터 진행률 표시</string>
+    <string name="reader_settings_novel_progress">소설 진행률 표시</string>
+    <string name="reader_starting">시작하는 중</string>
+    <string name="tts_add_api_key">API 키 추가</string>
+    <string name="tts_default_voice">기본 음성</string>
+    <string name="tts_error_audio_busy">다른 앱에서 소리를 사용 중이에요</string>
+    <string name="tts_error_failed">이 챕터를 읽어줄 수 없어요</string>
+    <string name="tts_error_invalid_api_key">ElevenLabs에서 API 키를 받아들이지 않았어요</string>
+    <string name="tts_error_plan">사용 중인 ElevenLabs 요금제에는 이 음성이 포함되지 않아요</string>
+    <string name="tts_error_quota">ElevenLabs 글자 수를 모두 사용했어요</string>
+    <string name="tts_error_voice_unavailable">이 음성은 더 이상 사용할 수 없어요</string>
+    <string name="tts_install_voices_failed">음성 설치 화면을 열 수 없어요</string>
+    <string name="tts_open_settings">설정 열기</string>
+    <string name="tts_preview_failed">이 음성을 재생할 수 없어요</string>
+    <string name="tts_show_all_languages">모든 언어 표시</string>
+    <string name="tts_usage_summary_reset">%2$,d자 중 %1$,d자 사용, %3$s 초기화</string>
+    <string name="tts_voice_paid">유료 요금제 전용</string>
+</resources>

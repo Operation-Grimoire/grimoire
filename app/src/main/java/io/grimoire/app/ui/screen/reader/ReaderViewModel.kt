@@ -1,21 +1,19 @@
 package io.grimoire.app.ui.screen.reader
 
-import android.content.Context
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.source.web.PageListSource
-import io.grimoire.app.R
 import io.grimoire.app.data.reading.ActiveChapterGuard
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
+import io.grimoire.app.data.reading.QuietRetry
 import io.grimoire.app.util.imageUrl
-import io.grimoire.app.util.isSeparator
 import io.grimoire.app.util.text
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
@@ -29,7 +27,6 @@ import io.grimoire.app.data.local.entity.ReaderTextAlign
 import io.grimoire.app.util.ContentLanguages
 import io.grimoire.reading.anchor.ReaderCheckpoints
 import io.grimoire.reading.anchor.ReaderCheckpointLoad
-import io.grimoire.reading.anchor.CheckpointNotice
 import io.grimoire.reading.anchor.LegacyReaderViewport
 import io.grimoire.reading.storage.ReadingCheckpointDao
 import io.grimoire.reading.storage.ReadingStateDao
@@ -42,7 +39,6 @@ import io.grimoire.reading.NovelKey
 import io.grimoire.reading.ChapterLoader
 import io.grimoire.reading.ChapterPageAccess
 import io.grimoire.reading.ChapterLoadFailure
-import io.grimoire.reading.ChapterLoadException
 import io.grimoire.app.data.local.entity.effectiveTotal
 import io.grimoire.api.source.SourceInfo
 import io.grimoire.app.data.preferences.LibraryPreferences
@@ -57,9 +53,9 @@ import io.grimoire.app.data.tts.TtsController
 import io.grimoire.app.data.tts.TtsChapterContent
 import io.grimoire.app.data.tts.TtsChapterInput
 import io.grimoire.app.data.tts.TtsEngineType
+import io.grimoire.app.data.tts.TtsFailure
 import io.grimoire.app.data.tts.TtsPlaybackState
 import io.grimoire.app.extension.ExtensionManager
-import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,9 +82,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+private const val TAG = "Reader"
+
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
-    @ApplicationContext context: Context,
     private val savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val chapterDao: ChapterDao,
@@ -108,9 +105,6 @@ class ReaderViewModel @Inject constructor(
     private val analytics: io.grimoire.app.data.analytics.Analytics,
 ) : ViewModel() {
 
-    /** Resources in the in-app UI language, for error text surfaced to the screen. */
-    private val localizedContext = AppLocale.wrap(context)
-
     val pkg: String = checkNotNull(savedStateHandle["pkg"])
     private val novelUrl: String = checkNotNull(savedStateHandle["novelUrl"])
     private val navNovelId: Long? = savedStateHandle.get<Long>("novelId")?.takeIf { it > 0L }
@@ -123,18 +117,18 @@ class ReaderViewModel @Inject constructor(
     private val source get() = extensionManager.extensions.value
         .firstOrNull { it.info.packageName == pkg }?.source
 
-    val chapterWebUrl: String get() {
-        val url = _chapters.value.getOrNull(_currentIndex.value)?.url ?: return ""
-        if (url.startsWith("http")) return url
-        val baseUrl = extensionManager.extensions.value
-            .firstOrNull { it.info.packageName == pkg }
-            ?.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl ?: return url
-        return "$baseUrl$url"
-    }
-
     private val _chapters = MutableStateFlow<List<ChapterEntity>>(emptyList())
     private val _currentIndex = MutableStateFlow(-1)
 
+    /** Address of the open chapter on its website, or null when it has none. */
+    val chapterWebUrl: StateFlow<String?> = combine(_chapters, _currentIndex, extensionManager.extensions) { chapters, index, extensions ->
+        val baseUrl = extensions.firstOrNull { it.info.packageName == pkg }
+            ?.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl
+        chapters.getOrNull(index)?.let { chapterWebUrl(it.url, baseUrl) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val persistenceJob = SupervisorJob()
+    private val persistenceScope = CoroutineScope(persistenceJob + Dispatchers.Main.immediate)
     private val checkpoints = ReaderCheckpoints(checkpointDao)
     private val completionCommands = ReadingCompletionCommands(completionFacade)
     private val visualWriter = ReaderVisualWriter(readingStateDao, completionFacade)
@@ -142,25 +136,33 @@ class ReaderViewModel @Inject constructor(
     private val requestedCompletion = mutableMapOf<ChapterKey, Pair<AcceptedReadingCommand, Boolean>>()
     private val _completionNotice = MutableStateFlow<CompletionSaveNotice?>(null)
     internal val completionNotice: StateFlow<CompletionSaveNotice?> = _completionNotice.asStateFlow()
+    private val wordCounts = QuietRetry(persistenceScope) { flushCompletions() }
+    /** Accepted actions that are saved, and wait only for the word counts that follow from them. */
+    private val awaitingWordCount = mutableSetOf<AcceptedReadingCommand>()
+    /** An action on the read flag did not reach the database in the last attempt. */
+    private var completionUnsaved = false
     private var leaving = false
     private var cleared = false
-    private val _saveError = MutableStateFlow<String?>(null)
-    internal val saveError: StateFlow<String?> = _saveError.asStateFlow()
-    private val _positionNotice = MutableStateFlow<CheckpointNotice?>(null)
-    internal val positionNotice: StateFlow<CheckpointNotice?> = _positionNotice.asStateFlow()
+    private val _positionUnsaved = MutableStateFlow(false)
+    /** Every scroll retries a failed save. Once dismissed, more failures say nothing until one works. */
+    private var positionErrorDismissed = false
+    val positionUnsaved: StateFlow<Boolean> = _positionUnsaved.asStateFlow()
+    private val _exitBlocked = MutableStateFlow(false)
+    /** The reader was asked to close and something is still unsaved. */
+    val exitBlocked: StateFlow<Boolean> = _exitBlocked.asStateFlow()
+    private val _positionMessage = MutableStateFlow<ReaderPositionMessage?>(null)
+    internal val positionMessage: StateFlow<ReaderPositionMessage?> = _positionMessage.asStateFlow()
     private val livePosition = MutableStateFlow<ReaderPosition?>(null)
-    private val persistenceJob = SupervisorJob()
-    private val persistenceScope = CoroutineScope(persistenceJob + Dispatchers.Main.immediate)
     private val progressWriter: ReaderProgressWriter = ReaderProgressWriter(persistenceScope, onFailure = ::positionSaveFailed) { position ->
         checkpoints.flush()
         val checkpoint = position.checkpoint
         if (checkpoint != null && checkpoints.isRevoked(checkpoint)) {
-            if (_content.value?.checkpoint === checkpoint) _positionNotice.value = CheckpointNotice.RELOAD
+            if (_content.value?.checkpoint === checkpoint) _positionMessage.value = ReaderPositionMessage.RELOAD
         } else {
             chapterDao.setReadAnchor(position.chapterId, position.fraction, position.anchorIndex, position.anchorOffset)
             activeChapterGuard.markLocalProgressWritten(position.chapterId)
         }
-        _saveError.value = null
+        positionSaved()
     }
     private val activeChapterGuard: ActiveChapterGuard = ActiveChapterGuard(activeReaderTracker, persistenceScope) {
         progressWriter.awaitIdle()
@@ -181,11 +183,6 @@ class ReaderViewModel @Inject constructor(
 
     private val _content = MutableStateFlow<ReaderContent?>(null)
     internal val content: StateFlow<ReaderContent?> = _content.asStateFlow()
-    // Compatibility projections. The screen observes content atomically instead.
-    val pages: StateFlow<List<NovelPage>> = _content.map { it?.pages.orEmpty() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val pagesChapterId: StateFlow<Long?> = _content.map { it?.chapterId }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val loadedPages get() = _content.value?.pages.orEmpty()
     private var loadPagesJob: Job? = null
 
@@ -206,8 +203,8 @@ class ReaderViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    private val _error = MutableStateFlow<ReaderLoadError?>(null)
+    internal val error: StateFlow<ReaderLoadError?> = _error.asStateFlow()
 
     val markAsReadStrategy: StateFlow<MarkAsReadStrategy> =
         readerPreferences.markAsReadStrategy.stateIn(viewModelScope)
@@ -232,7 +229,7 @@ class ReaderViewModel @Inject constructor(
     /**
      * Fraction (0..1) of chapters in the current chapter's novel that are marked read. Computed
      * by chapter count from the existing [ChapterDao.getStatsForNovel] query. Honors the library's
-     * "Include locked chapters in totals" preference so the in-reader Book % matches what the
+     * "Include locked chapters in totals" preference so the in-reader novel % matches what the
      * library row shows for the same novel.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -267,34 +264,6 @@ class ReaderViewModel @Inject constructor(
         _revealedImageUrls.update { it - urls }
     }
 
-    fun setHideInlineImages(value: Boolean) = viewModelScope.launch {
-        readerPreferences.hideInlineImages.set(value)
-    }
-
-    fun setShowChapterProgressPercent(value: Boolean) = viewModelScope.launch {
-        readerPreferences.showChapterProgressPercent.set(value)
-    }
-
-    fun setShowNovelProgressPercent(value: Boolean) = viewModelScope.launch {
-        readerPreferences.showNovelProgressPercent.set(value)
-    }
-
-    fun setGrimoireEasterEggEnabled(value: Boolean) = viewModelScope.launch {
-        readerPreferences.grimoireEasterEggEnabled.set(value)
-    }
-
-    fun setMarkAsReadStrategy(value: MarkAsReadStrategy) = viewModelScope.launch {
-        readerPreferences.markAsReadStrategy.set(value)
-    }
-
-    fun setMarkAsReadThreshold(percent: Int) = viewModelScope.launch {
-        readerPreferences.markAsReadThreshold.set(percent.coerceIn(50, 100))
-    }
-
-    fun setMarkAsReadParagraphsFromEnd(n: Int) = viewModelScope.launch {
-        readerPreferences.markAsReadParagraphsFromEnd.set(n.coerceIn(0, 20))
-    }
-
     /** Raw read-aloud playback state, shared across the whole app. */
     val ttsState: StateFlow<TtsPlaybackState> = ttsController.state
 
@@ -317,7 +286,7 @@ class ReaderViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val ttsError: StateFlow<String?> = ttsController.errorMessage
+    val ttsFailure: StateFlow<TtsFailure?> = ttsController.failure
     internal val ttsCompletionNotice = ttsController.completionNotice
 
     val ttsEnabled: StateFlow<Boolean> = ttsPreferences.enabled.stateIn(viewModelScope)
@@ -338,7 +307,7 @@ class ReaderViewModel @Inject constructor(
         recordHistory { requestedChapter.await() }
         viewModelScope.launch {
             val chapter = requestedChapter.await() ?: run {
-                _error.value = localizedContext.getString(R.string.error_chapter_not_found)
+                _error.value = ReaderLoadError.CHAPTER_MISSING
                 _isLoading.value = false
                 return@launch
             }
@@ -425,7 +394,7 @@ class ReaderViewModel @Inject constructor(
         loadPagesJob = viewModelScope.launch {
             try {
                 progressWriter.flush()?.join()
-                check(!progressWriter.hasPending()) { localizedContext.getString(R.string.reader_position_save_error) }
+                if (progressWriter.hasPending()) throw PositionUnsavedException()
 
                 // A download may have completed since the chapter list was loaded.
                 val fresh = chapterDao.getByUrl(chapter.novelId, chapter.url) ?: chapter
@@ -460,21 +429,15 @@ class ReaderViewModel @Inject constructor(
                     _chapters.update { list -> list.map { if (it.id == fresh.id) fresh else it } }
                 }
                 _content.value = prepared
-                _positionNotice.value = prepared.checkpoint?.restore?.notice
+                _positionMessage.value = prepared.checkpoint?.restore?.notice?.let(::readerPositionMessage)
                 persistenceScope.launch { synchronizeVisualWriter() }
                 recordWordCount(fresh, loaded.pages)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (failure: ChapterLoadException) {
+            } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
-                _error.value = when (failure.reason) {
-                    ChapterLoadFailure.SOURCE_UNAVAILABLE -> localizedContext.getString(R.string.error_source_not_available)
-                    ChapterLoadFailure.PAGES_UNSUPPORTED -> "IllegalStateException: ${localizedContext.getString(R.string.error_no_readable_pages)}"
-                    ChapterLoadFailure.OFFLINE -> error("Android reader does not restrict source access to offline mode")
-                }
-            } catch (error: Exception) {
-                currentCoroutineContext().ensureActive()
-                _error.value = "${error::class.simpleName}: ${error.message ?: "(no message)"}"
+                Log.w(TAG, "Chapter was not loaded", failure)
+                _error.value = readerLoadError(failure)
             } finally {
                 if (currentCoroutineContext().isActive) _isLoading.value = false
             }
@@ -530,7 +493,11 @@ class ReaderViewModel @Inject constructor(
         if (checkpoint != null && !checkpoints.canRecordPosition(checkpoint)) return
         val position = captureReaderPosition(chapter.id, _content.value, projection,
             chapterId, fraction, anchorIndex, anchorOffset) ?: return
-        if (checkpoint != null && checkpoints.capture(checkpoint, anchorIndex) != null) _positionNotice.value = null
+        if (checkpoint != null) {
+            checkpoints.capture(checkpoint, anchorIndex)
+            // The reader has moved on by hand, so the place that was lost no longer matters.
+            if (_positionMessage.value == ReaderPositionMessage.LOST) _positionMessage.value = null
+        }
         livePosition.value = position
         progressWriter.submit(position)
     }
@@ -567,6 +534,7 @@ class ReaderViewModel @Inject constructor(
     override fun onCleared() {
         cleared = true
         leaving = true
+        wordCounts.cancel()
         visualWriter.setTarget(null)
         checkpoints.retire()
         flushProgress()
@@ -582,59 +550,69 @@ class ReaderViewModel @Inject constructor(
         if (!leaving && _content.value?.projection === projection) _content.value?.checkpoint?.let(checkpoints::userPosition)
     }
 
-    fun acceptCheckpointPosition(projection: ReadingProjection, index: Int) {
-        if (leaving || _content.value?.projection !== projection) return
-        val content = _content.value ?: return
-        val load = content.checkpoint ?: return
-        checkpoints.userPosition(load)
-        if (checkpoints.capture(load, index) != null) {
-            activeChapterGuard.markLocalProgressWritten(content.chapterId)
-            _positionNotice.value = null
-            retryPositionSave()
+    private fun positionSaveFailed(failure: Exception) {
+        if (failure is CancellationException) throw failure
+        Log.w(TAG, "Reading position was not saved", failure)
+        if (!positionErrorDismissed) _positionUnsaved.value = true
+    }
+
+    private fun positionSaved() {
+        positionErrorDismissed = false
+        _positionUnsaved.value = false
+    }
+
+    fun dismissPositionSaveError() {
+        positionErrorDismissed = true
+        _positionUnsaved.value = false
+    }
+
+    fun dismissPositionMessage() { _positionMessage.value = null }
+
+    fun retryPositionSave() {
+        positionErrorDismissed = false
+        persistenceScope.launch {
+            try {
+                progressWriter.flush()?.join()
+                checkpoints.flush()
+                if (!progressWriter.hasPending()) positionSaved()
+                _content.value?.checkpoint?.takeIf(checkpoints::isRevoked)?.let { _positionMessage.value = ReaderPositionMessage.RELOAD }
+            } catch (failure: Exception) { positionSaveFailed(failure) }
         }
     }
 
-    private fun positionSaveFailed(failure: Exception) {
-        if (failure is CancellationException) throw failure
-        _saveError.value = localizedContext.getString(R.string.reader_position_save_error)
-    }
-
-    fun dismissPositionSaveError() { _saveError.value = null }
-
-    fun retryPositionSave() = persistenceScope.launch {
-        try {
-            progressWriter.flush()?.join()
-            checkpoints.flush()
-            if (!progressWriter.hasPending()) _saveError.value = null
-            _content.value?.checkpoint?.takeIf(checkpoints::isRevoked)?.let { _positionNotice.value = CheckpointNotice.RELOAD }
-        } catch (failure: Exception) { positionSaveFailed(failure) }
-    }
-
-    /** Explicit back navigation waits for confirmation; failed writes keep this reader and its pending captures. */
+    /**
+     * Explicit back navigation waits for confirmation. A failed write keeps this reader and its
+     * pending captures, and raises [exitBlocked] for the reader to choose.
+     */
     suspend fun flushForExit(): Boolean {
         if (leaving) return false
         leaving = true
+        _exitBlocked.value = false
         val load = _content.value?.checkpoint
         checkpoints.retire()
-        return try {
+        val saved = try {
             flushCompletions()
             flushProgress()
             progressWriter.flush()?.join()
             checkpoints.flush()
-            if (!progressWriter.hasPending() && !completionCommands.hasPending() && _completionNotice.value == null) {
+            if (!progressWriter.hasPending() && !completionUnsaved) {
                 visualWriter.setTarget(null)
                 synchronizeVisualWriter()
             }
-            if (progressWriter.hasPending() || completionCommands.hasPending() || _completionNotice.value != null) {
-                resumeAfterFailedExit(load)
-                false
-            } else true
+            !progressWriter.hasPending() && !completionUnsaved && _completionNotice.value != CompletionSaveNotice.SAVE_FAILED
         } catch (failure: Exception) {
-            resumeAfterFailedExit(load)
             positionSaveFailed(failure)
             false
         }
+        if (!saved) {
+            resumeAfterFailedExit(load)
+            _exitBlocked.value = true
+        }
+        return saved
     }
+
+    /** The reader stays open, with what is unsaved still pending. */
+    fun stayInReader() { _exitBlocked.value = false }
 
     private fun resumeAfterFailedExit(load: ReaderCheckpointLoad?) {
         if (cleared) return
@@ -667,9 +645,14 @@ class ReaderViewModel @Inject constructor(
 
     private suspend fun flushCompletions() {
         var notice: CompletionSaveNotice? = null
+        var unsaved = false
         for (attempt in completionCommands.flush()) {
             when (val outcome = attempt.outcome) {
-                is ReadingCommandOutcome.Failed -> notice = CompletionSaveNotice.SAVE_FAILED
+                is ReadingCommandOutcome.Failed -> if (attempt.accepted !in awaitingWordCount) {
+                    Log.w(TAG, "Read status was not saved", outcome.cause)
+                    unsaved = true
+                    notice = CompletionSaveNotice.SAVE_FAILED
+                }
                 ReadingCommandOutcome.Missing -> if (notice == null) notice = CompletionSaveNotice.CHANGED
                 is ReadingCommandOutcome.Saved -> {
                     val confirmation = outcome.save.confirmation
@@ -678,8 +661,13 @@ class ReaderViewModel @Inject constructor(
                     if (visual != null && rejection == ReadingStateRejection.STALE)
                         visualWriter.invalidate(visual.evidence.loadId)
                     if (outcome.save.current == null && notice == null) notice = CompletionSaveNotice.CHANGED
-                    if (outcome.save.wordCount is ReadingWordCountOutcome.Failed && notice != CompletionSaveNotice.SAVE_FAILED)
-                        notice = CompletionSaveNotice.WORD_COUNT_FAILED
+                    when (val words = outcome.save.wordCount) {
+                        is ReadingWordCountOutcome.Failed -> {
+                            Log.w(TAG, "Word counts were not updated", words.cause)
+                            awaitingWordCount += attempt.accepted
+                        }
+                        else -> awaitingWordCount -= attempt.accepted
+                    }
                     val expiredVisual = visual != null &&
                         (rejection == ReadingStateRejection.STALE || rejection == ReadingStateRejection.INELIGIBLE)
                     if (notice == null && rejection != null && rejection != ReadingStateRejection.NO_CHANGE && !expiredVisual)
@@ -697,12 +685,10 @@ class ReaderViewModel @Inject constructor(
                 attempt.outcome !is ReadingCommandOutcome.Failed)
                 requestedCompletion.remove(attempt.accepted.input.key)
         }
-        // An earlier uncertain command may have blocked a later input in this flush.
-        _completionNotice.value = notice ?: when {
-            completionCommands.hasPending() -> CompletionSaveNotice.SAVE_FAILED
-            _completionNotice.value == CompletionSaveNotice.CHANGED -> CompletionSaveNotice.CHANGED
-            else -> null
-        }
+        completionUnsaved = unsaved
+        // The action itself is saved. Statistics that are behind are caught up without a word.
+        if (awaitingWordCount.isEmpty()) wordCounts.reset() else if (!cleared) wordCounts.schedule()
+        _completionNotice.value = notice ?: _completionNotice.value.takeIf { it == CompletionSaveNotice.CHANGED }
         synchronizeVisualWriter()
     }
 
@@ -717,6 +703,7 @@ class ReaderViewModel @Inject constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
+            Log.w(TAG, "The reading session was not updated", failure)
             _completionNotice.value = CompletionSaveNotice.SAVE_FAILED
         }
     }
@@ -745,11 +732,7 @@ class ReaderViewModel @Inject constructor(
         readerPreferences.colorTheme.set(theme)
     }
 
-    fun setOrientation(value: ReaderOrientation) = viewModelScope.launch {
-        readerPreferences.orientation.set(value)
-    }
-
-    /** Starts reading the current chapter aloud, or toggles play/pause if already active. */
+    /** Starts reading the current chapter aloud, or pauses, resumes or cancels the start of it. */
     fun toggleTts() {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
         val activeForThisChapter = ttsController.nowPlaying.value?.chapterUrl == chapter.url &&
@@ -776,9 +759,7 @@ class ReaderViewModel @Inject constructor(
     internal fun dismissTtsCompletionError() = ttsController.dismissCompletionError()
     internal fun retryTtsCompletionSave() = ttsController.retryCompletionSave()
 
-    fun clearTtsError() {
-        ttsController.consumeError()
-    }
+    fun clearTtsFailure() = ttsController.clearFailure()
 
     fun setTtsEnabled(value: Boolean) = viewModelScope.launch {
         ttsPreferences.enabled.set(value)

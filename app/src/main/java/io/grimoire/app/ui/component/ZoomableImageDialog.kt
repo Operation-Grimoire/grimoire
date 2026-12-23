@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -31,7 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +79,10 @@ fun ZoomableImageDialog(
         var offsetY by remember { mutableFloatStateOf(0f) }
         var containerSize by remember { mutableStateOf(IntSize.Zero) }
         var overflowOpen by remember { mutableStateOf(false) }
+
+        // The scrim is dark in every theme, so the buttons take whichever of the pair is light.
+        val scheme = MaterialTheme.colorScheme
+        val onScrim = if (scheme.surface.luminance() > 0.5f) scheme.surface else scheme.onSurface
 
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -138,7 +142,7 @@ fun ZoomableImageDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.92f))
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.92f))
                 .onSizeChanged { containerSize = it }
                 .pointerInput(Unit) {
                     detectTapGestures(
@@ -196,27 +200,27 @@ fun ZoomableImageDialog(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = ::onDownload) {
+                PlainTooltipIconButton(onClick = ::onDownload, tooltip = stringResource(R.string.action_download)) {
                     Icon(
                         AppIcons.Download,
                         contentDescription = stringResource(R.string.action_download),
-                        tint = Color.White,
+                        tint = onScrim,
                     )
                 }
-                IconButton(onClick = ::onShare) {
+                PlainTooltipIconButton(onClick = ::onShare, tooltip = stringResource(R.string.action_share)) {
                     Icon(
                         AppIcons.Share,
                         contentDescription = stringResource(R.string.action_share),
-                        tint = Color.White,
+                        tint = onScrim,
                     )
                 }
                 if (extraActions.isNotEmpty()) {
                     Box {
-                        IconButton(onClick = { overflowOpen = true }) {
+                        PlainTooltipIconButton(onClick = { overflowOpen = true }, tooltip = stringResource(R.string.action_edit)) {
                             Icon(
                                 AppIcons.Edit,
                                 contentDescription = stringResource(R.string.action_edit),
-                                tint = Color.White,
+                                tint = onScrim,
                             )
                         }
                         DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
@@ -233,11 +237,11 @@ fun ZoomableImageDialog(
                         }
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                PlainTooltipIconButton(onClick = onDismiss, tooltip = stringResource(R.string.action_close)) {
                     Icon(
                         AppIcons.Close,
                         contentDescription = stringResource(R.string.action_close),
-                        tint = Color.White,
+                        tint = onScrim,
                     )
                 }
             }

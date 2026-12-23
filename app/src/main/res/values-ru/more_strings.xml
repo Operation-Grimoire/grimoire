@@ -138,13 +138,13 @@
     <string name="tour_step_reader_settings_title">Настройте под себя</string>
     <string name="tour_step_reader_settings_body">Меняйте шрифт, размер текста, интервалы, цвета и многое другое.</string>
     <string name="tour_step_reader_read_aloud_title">Читать вслух</string>
-    <string name="tour_step_reader_read_aloud_body">Слушайте главу с помощью синтеза речи.</string>
+    <string name="tour_step_reader_read_aloud_body">Слушайте главу, вместо того чтобы читать.</string>
     <string name="tour_step_reader_chapters_title">Следующая глава</string>
     <string name="tour_step_reader_chapters_body">Здесь можно перейти к следующей главе, а кнопкой на другом конце — вернуться назад.</string>
     <string name="tour_step_reader_mark_read_title">Отметить как прочитанную</string>
     <string name="tour_step_reader_mark_read_body">Отметьте эту главу прочитанной или непрочитанной.</string>
-    <string name="tour_step_reader_webview_title">Оригинальная страница</string>
-    <string name="tour_step_reader_webview_body">Откройте главу на сайте источника — пригодится для входа, капчи или главы, которая не загрузилась.</string>
+    <string name="tour_step_reader_webview_title">Открыть сайт</string>
+    <string name="tour_step_reader_webview_body">Откройте главу на сайте источника, пригодится для входа, капчи или главы, которая не загрузилась.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_section_diagnostics">Диагностика</string>
@@ -304,11 +304,7 @@
     <string name="action_previous">Назад</string>
     <string name="action_play">Воспроизвести</string>
     <string name="action_stop">Стоп</string>
-    <string name="tts_notification_title">Синтез речи</string>
-    <string name="tts_error_request_failed">Ошибка запроса к ElevenLabs</string>
-    <string name="tts_error_play_audio">Не удалось воспроизвести аудио</string>
-    <string name="tts_error_play_preview">Не удалось воспроизвести образец</string>
-    <string name="tts_error_start_playback">Не удалось начать воспроизведение</string>
+    <string name="tts_notification_title">Читать вслух</string>
     <string name="notification_channel_downloads">Загрузка глав</string>
     <string name="notification_channel_downloads_desc">Фоновая загрузка глав</string>
     <string name="notification_channel_backups">Резервные копии</string>
@@ -317,28 +313,11 @@
     <string name="notification_channel_app_updates_desc">Фоновая загрузка обновлений приложения</string>
     <string name="notification_channel_library_updates">Обновления библиотеки</string>
     <string name="notification_channel_library_updates_desc">Ход и результаты фонового обновления библиотеки</string>
-    <string name="notification_channel_tts">Синтез речи</string>
+    <string name="notification_channel_tts">Читать вслух</string>
     <string name="notification_channel_tts_desc">Управление чтением вслух</string>
-    <string name="tts_error_no_chapters">В этой новелле нет глав для чтения</string>
-    <string name="tts_error_missing_api_key">Добавьте API-ключ ElevenLabs в разделе Настройки → Синтез речи</string>
+    <string name="tts_error_missing_api_key">Сначала добавьте API-ключ ElevenLabs</string>
     <string name="tts_error_device_unavailable">Движок речи на устройстве недоступен</string>
-    <string name="tts_error_chapter_not_found">Глава не найдена</string>
     <string name="tts_error_no_readable_text">В этой главе нет текста для чтения</string>
-    <string name="tts_error_audio_focus">Не удалось получить аудиофокус</string>
-    <string name="tts_error_device_engine">Ошибка движка речи на устройстве</string>
-    <string name="tts_error_device_engine_code">Ошибка движка речи на устройстве (%1$d)</string>
     <string name="extension_download_failed_http">Ошибка загрузки: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">Ошибка движка речи на устройстве</string>
-    <string name="tts_error_preview_engine_code">Ошибка движка речи на устройстве (%1$d)</string>
-    <string name="tts_error_audio_playback_code">Ошибка воспроизведения аудио (%1$d)</string>
-    <string name="tts_error_no_default_voice">Нет доступного голоса ElevenLabs по умолчанию — выберите голос в настройках синтеза речи</string>
-    <string name="tts_error_no_default_voice_preview">Нет доступного голоса ElevenLabs по умолчанию — выберите голос для прослушивания</string>
-    <string name="tts_error_source_unavailable">Источник недоступен — скачайте главу, чтобы слушать офлайн</string>
-    <string name="tts_error_source_no_text">Этот источник не отдаёт текст глав — скачайте главу, чтобы слушать офлайн</string>
-    <string name="tts_error_api_key_first">Сначала добавьте API-ключ ElevenLabs.</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: неверный API-ключ или доступ к API на бесплатном тарифе отключён</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: ваш тариф этого не позволяет — см. настройки синтеза речи</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: превышен лимит запросов или квота символов</string>
-    <string name="tts_error_elevenlabs_code">Ошибка запроса к ElevenLabs (%1$d)</string>
+    <string name="tts_error_source_unavailable">Источник недоступен. Скачайте главу, чтобы слушать офлайн</string>
 </resources>

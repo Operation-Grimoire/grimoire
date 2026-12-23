@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.settings.tts
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,38 +14,47 @@ import io.grimoire.app.data.tts.ElevenLabsUsage
 import io.grimoire.app.data.tts.TtsController
 import io.grimoire.app.data.tts.TtsEngineConfig
 import io.grimoire.app.data.tts.TtsEngineType
+import io.grimoire.app.data.tts.TtsFailure
 import io.grimoire.app.data.tts.TtsLanguageResolver
 import io.grimoire.app.data.tts.TtsPreviewManager
 import io.grimoire.app.data.tts.TtsVoice
+import io.grimoire.app.data.tts.toTtsFailure
 import io.grimoire.app.util.ContentLanguages
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
+
+private const val TAG = "TtsSettings"
 
 /** Voice list state for [TtsVoicePickerScreen]. */
 sealed interface VoiceListState {
     data object Loading : VoiceListState
     data object NeedsApiKey : VoiceListState
-    data class Error(val message: String) : VoiceListState
+    data class Error(val failure: TtsFailure) : VoiceListState
     data class Loaded(val voices: List<TtsVoice>) : VoiceListState
 }
 
-/** ElevenLabs character-quota state shown on the main settings screen. */
+/** ElevenLabs character-quota state shown on the main settings screen. [Hidden] without a key. */
 sealed interface UsageState {
-    data object Idle : UsageState
+    data object Hidden : UsageState
     data object Loading : UsageState
-    data class Error(val message: String) : UsageState
+    data class Error(val failure: TtsFailure) : UsageState
     data class Loaded(val usage: ElevenLabsUsage) : UsageState
 }
 
 /**
- * Backs both the main Text-to-speech settings screen and the per-language voice
+ * Backs both the main read-aloud settings screen and the per-language voice
  * picker. When opened as the picker, [language] is supplied as a navigation argument.
  */
 @HiltViewModel
@@ -74,23 +84,25 @@ class TtsSettingsViewModel @Inject constructor(
     private val cloudVoices: StateFlow<Map<String, String>> =
         prefs.cloudVoiceByLanguage.stateIn(viewModelScope)
 
-    private val _languages = MutableStateFlow(ContentLanguages.ALL)
-    val languages: StateFlow<List<String>> = _languages.asStateFlow()
-
-    /** Voice id chosen for [language] under the active engine, or null for system default. */
-    val selectedVoiceId: StateFlow<String?> =
+    /** Voice ids chosen for the active engine, by [ContentLanguages.voiceKey]. */
+    val chosenVoices: StateFlow<Map<String, String>> =
         combine(engine, deviceVoices, cloudVoices) { eng, device, cloud ->
-            val lang = language ?: return@combine null
-            val map = if (eng == TtsEngineType.ELEVENLABS) cloud else device
-            map[ContentLanguages.voiceKey(lang)]
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            if (eng == TtsEngineType.ELEVENLABS) cloud else device
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
-    /** Subtitle text for a language row on the main screen (the chosen voice name). */
-    fun hasCustomVoice(language: String, voices: Map<String, String>): Boolean =
-        voices[ContentLanguages.voiceKey(language)] != null
+    private val libraryLanguages = MutableStateFlow<List<String>>(emptyList())
+    val languages: StateFlow<List<String>> = combine(libraryLanguages, chosenVoices) { library, chosen ->
+        voiceLanguages(library, chosen.keys, Locale.getDefault().language)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val deviceVoiceMap: StateFlow<Map<String, String>> get() = deviceVoices
-    val cloudVoiceMap: StateFlow<Map<String, String>> get() = cloudVoices
+    private val _voiceNames = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Names of the active engine's voices by id, as far as they could be looked up. */
+    val voiceNames: StateFlow<Map<String, String>> = _voiceNames.asStateFlow()
+
+    /** Voice id chosen for [language] under the active engine, or null for the default voice. */
+    val selectedVoiceId: StateFlow<String?> = chosenVoices
+        .map { voices -> language?.let { voices[ContentLanguages.voiceKey(it)] } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _voiceState = MutableStateFlow<VoiceListState>(VoiceListState.Loading)
     val voiceState: StateFlow<VoiceListState> = _voiceState.asStateFlow()
@@ -98,15 +110,20 @@ class TtsSettingsViewModel @Inject constructor(
     /** Which picker row (if any) is currently auditioning a sample, and its phase. */
     val previewState: StateFlow<TtsPreviewManager.State> = previewManager.state
 
-    private val _usageState = MutableStateFlow<UsageState>(UsageState.Idle)
+    private val _usageState = MutableStateFlow<UsageState>(UsageState.Hidden)
     val usageState: StateFlow<UsageState> = _usageState.asStateFlow()
+    private var usageJob: Job? = null
+    private var previewed: String? = null
 
     init {
-        viewModelScope.launch {
-            val novelLanguages = runCatching { novelDao.getAll() }.getOrDefault(emptyList())
-                .mapNotNull { it.language?.trim()?.takeIf { l -> l.isNotEmpty() } }
-            _languages.value = (ContentLanguages.ALL + novelLanguages)
-                .distinctBy { ContentLanguages.voiceKey(it) }
+        if (language == null) {
+            viewModelScope.launch {
+                libraryLanguages.value = runCatching { novelDao.getAll() }.getOrDefault(emptyList())
+                    .filter { it.favorite }
+                    .mapNotNull { it.language }
+                    .distinct()
+            }
+            viewModelScope.launch { chosenVoices.collectLatest(::loadVoiceNames) }
         }
         if (language != null) loadVoices()
     }
@@ -132,18 +149,43 @@ class TtsSettingsViewModel @Inject constructor(
         prefs.elevenLabsApiKey.set(value.trim())
     }
 
-    /** Loads ElevenLabs credit usage; no-op (Idle) when no API key is set. */
+    /** Loads ElevenLabs credit usage; nothing is shown when no API key is set. */
     fun loadUsage() {
-        viewModelScope.launch {
+        usageJob?.cancel()
+        usageJob = viewModelScope.launch {
             val key = prefs.elevenLabsApiKey.changes().first()
             if (key.isBlank()) {
-                _usageState.value = UsageState.Idle
+                _usageState.value = UsageState.Hidden
                 return@launch
             }
             _usageState.value = UsageState.Loading
-            _usageState.value = runCatching {
+            _usageState.value = try {
                 UsageState.Loaded(elevenLabsApi.getUsage(key))
-            }.getOrElse { UsageState.Error(it.message.orEmpty()) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w(TAG, "Usage was not loaded", failure)
+                UsageState.Error(failure.toTtsFailure())
+            }
+        }
+    }
+
+    /** Names are only a nicety on the settings page, so a failure to get them stays in the log. */
+    private suspend fun loadVoiceNames(chosen: Map<String, String>) {
+        if (chosen.values.all { it in _voiceNames.value }) return
+        try {
+            val voices = if (prefs.engine.changes().first() == TtsEngineType.ELEVENLABS) {
+                val key = prefs.elevenLabsApiKey.changes().first()
+                if (key.isBlank()) return
+                elevenLabsApi.listVoices(key)
+            } else {
+                deviceEngine.availableVoices(null)
+            }
+            _voiceNames.value = voices.associate { it.id to it.displayName }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w(TAG, "Voice names were not loaded", failure)
         }
     }
 
@@ -152,16 +194,21 @@ class TtsSettingsViewModel @Inject constructor(
         _voiceState.value = VoiceListState.Loading
         viewModelScope.launch {
             val isCloud = prefs.engine.changes().first() == TtsEngineType.ELEVENLABS
-            _voiceState.value = runCatching {
+            _voiceState.value = try {
                 if (isCloud) {
                     val key = prefs.elevenLabsApiKey.changes().first()
-                    if (key.isBlank()) return@runCatching VoiceListState.NeedsApiKey
-                    VoiceListState.Loaded(elevenLabsApi.listVoices(key))
+                    if (key.isBlank()) VoiceListState.NeedsApiKey
+                    else VoiceListState.Loaded(elevenLabsApi.listVoices(key))
                 } else {
                     val localeTag = languageResolver.resolveLocale(lang).toLanguageTag()
                     VoiceListState.Loaded(deviceEngine.availableVoices(localeTag))
                 }
-            }.getOrElse { VoiceListState.Error(it.message.orEmpty()) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w(TAG, "Voices were not loaded", failure)
+                VoiceListState.Error(failure.toTtsFailure())
+            }
         }
     }
 
@@ -177,14 +224,15 @@ class TtsSettingsViewModel @Inject constructor(
         }
     }
 
-    /** Picker-row identity for [previewState]: a voice's id, or [SYSTEM_DEFAULT_KEY]. */
+    /** Picker-row identity for [previewState]: a voice's id, or [TtsPreviewManager.SYSTEM_DEFAULT_KEY]. */
     fun previewKey(voiceId: String?): String = voiceId ?: TtsPreviewManager.SYSTEM_DEFAULT_KEY
 
     /**
-     * Auditions [voiceId] (null = system default) with the current engine/rate/pitch, speaking a
+     * Auditions [voiceId] (null = the default voice) with the current engine/rate/pitch, speaking a
      * short sample in the picker's language. Toggling the already-playing row stops it.
      */
     fun previewVoice(voiceId: String?) {
+        previewed = voiceId
         viewModelScope.launch {
             val isCloud = prefs.engine.changes().first() == TtsEngineType.ELEVENLABS
             val locale = languageResolver.resolveLocale(language)
@@ -204,6 +252,9 @@ class TtsSettingsViewModel @Inject constructor(
             )
         }
     }
+
+    /** Plays the sample that failed once more. */
+    fun retryPreview() = previewVoice(previewed)
 
     fun stopPreview() = previewManager.stop()
 

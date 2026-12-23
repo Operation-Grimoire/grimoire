@@ -5,9 +5,8 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.R
-import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,21 +42,17 @@ class TtsPreviewManager @Inject constructor(
     private val api: ElevenLabsApi,
 ) {
 
-    /** Resources in the in-app UI language, for error text surfaced to the screen. */
-    // Resolved per use: these singletons outlive an in-app language change.
-    private val localizedContext get() = AppLocale.wrap(context)
-
     /** Where a preview is in its lifecycle once a row is active. */
     enum class Phase { LOADING, PLAYING }
 
     /**
      * [key] identifies the picker row whose voice is being previewed (null = nothing playing).
-     * Rows pass their voice id, or [SYSTEM_DEFAULT_KEY] for the "System default" row.
+     * Rows pass their voice id, or [SYSTEM_DEFAULT_KEY] for the default-voice row.
      */
     data class State(
         val key: String? = null,
         val phase: Phase = Phase.LOADING,
-        val error: String? = null,
+        val error: TtsFailure? = null,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -118,7 +113,7 @@ class TtsPreviewManager @Inject constructor(
             if (myToken != token) return@launch
             val engine = tts
             if (!ready || engine == null) {
-                fail(myToken, "On-device speech engine is unavailable")
+                fail(myToken, TtsFailure.DEVICE_UNAVAILABLE)
                 return@launch
             }
             engine.setSpeechRate(config.rate.coerceIn(0.1f, 3.0f))
@@ -143,9 +138,7 @@ class TtsPreviewManager @Inject constructor(
                 withContext(Dispatchers.IO) {
                     val voiceId = config.voiceId?.takeIf { it.isNotBlank() }
                         ?: api.defaultVoiceId(config.elevenLabsApiKey)
-                        ?: throw IllegalStateException(
-                            localizedContext.getString(R.string.tts_error_no_default_voice_preview),
-                        )
+                        ?: throw TtsException(TtsFailure.VOICE_UNAVAILABLE, "The account has no default voice")
                     val bytes = api.synthesize(
                         apiKey = config.elevenLabsApiKey,
                         voiceId = voiceId,
@@ -158,7 +151,8 @@ class TtsPreviewManager @Inject constructor(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                fail(myToken, e.message ?: localizedContext.getString(R.string.tts_error_request_failed))
+                Log.w(TAG, "Preview was not synthesized", e)
+                fail(myToken, e.toTtsFailure())
                 return@launch
             }
             if (myToken != token) return@launch
@@ -189,10 +183,8 @@ class TtsPreviewManager @Inject constructor(
         }
         mp.setOnErrorListener { _, what, _ ->
             file.delete()
-            if (myToken == token) fail(
-                    myToken,
-                    localizedContext.getString(R.string.tts_error_audio_playback_code, what),
-                )
+            Log.w(TAG, "Preview playback error $what")
+            fail(myToken, TtsFailure.FAILED)
             true
         }
         player = mp
@@ -200,14 +192,15 @@ class TtsPreviewManager @Inject constructor(
             mp.setDataSource(file.path)
             mp.prepareAsync()
         }.onFailure {
-            fail(myToken, it.message ?: localizedContext.getString(R.string.tts_error_play_preview))
+            Log.w(TAG, "Preview could not be played", it)
+            fail(myToken, TtsFailure.FAILED)
         }
     }
 
-    private fun fail(myToken: Int, message: String) {
+    private fun fail(myToken: Int, failure: TtsFailure) {
         if (myToken != token) return
         token++
-        _state.value = State(error = message)
+        _state.value = State(error = failure)
     }
 
     private suspend fun ensureTts(): Boolean {
@@ -260,22 +253,22 @@ class TtsPreviewManager @Inject constructor(
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String) {
             if (utteranceId == previewUtteranceId(token)) {
-                fail(token, localizedContext.getString(R.string.tts_error_preview_engine))
+                fail(token, TtsFailure.FAILED)
             }
         }
 
         override fun onError(utteranceId: String, errorCode: Int) {
             if (utteranceId == previewUtteranceId(token)) {
-                fail(
-                    token,
-                    localizedContext.getString(R.string.tts_error_preview_engine_code, errorCode),
-                )
+                Log.w(TAG, "Preview speech engine error $errorCode")
+                fail(token, TtsFailure.FAILED)
             }
         }
     }
 
     companion object {
-        /** [State.key] used by the picker's "System default" row (whose voice id is null). */
+        private const val TAG = "TtsPreview"
+
+        /** [State.key] used by the picker's default-voice row (whose voice id is null). */
         const val SYSTEM_DEFAULT_KEY = "__system_default__"
     }
 }

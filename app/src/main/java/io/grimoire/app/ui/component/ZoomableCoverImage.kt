@@ -47,3 +47,14 @@ fun ZoomableCoverImage(
         )
     }
 }
+
+/** An illustration between paragraphs. It keeps its room while it loads, and opens [ZoomableImageDialog] when tapped. */
+@Composable
+internal fun ZoomableInlineImage(model: String, contentDescription: String?, modifier: Modifier = Modifier) {
+    var zoomed by remember(model) { mutableStateOf(false) }
+    val state = rememberInlineImageState(model)
+    InlineImageFrame(state, modifier) {
+        InlineImage(model, contentDescription, state, Modifier.clickable(enabled = !state.failed) { zoomed = true })
+    }
+    if (zoomed) ZoomableImageDialog(model = model, contentDescription = contentDescription, onDismiss = { zoomed = false })
+}

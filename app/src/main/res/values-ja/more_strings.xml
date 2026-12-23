@@ -126,12 +126,12 @@
     <string name="tour_step_reader_settings_title">自分好みに</string>
     <string name="tour_step_reader_settings_body">フォント、文字サイズ、間隔、色などを変更できます。</string>
     <string name="tour_step_reader_read_aloud_title">読み上げ</string>
-    <string name="tour_step_reader_read_aloud_body">音声読み上げで章を聴けます。</string>
+    <string name="tour_step_reader_read_aloud_body">章を読む代わりに聴けます。</string>
     <string name="tour_step_reader_chapters_title">次の章</string>
     <string name="tour_step_reader_chapters_body">ここで次の章へ進みます。反対側のボタンで前の章に戻れます。</string>
     <string name="tour_step_reader_mark_read_title">既読にする</string>
     <string name="tour_step_reader_mark_read_body">この章を既読または未読にします。</string>
-    <string name="tour_step_reader_webview_title">元のページ</string>
+    <string name="tour_step_reader_webview_title">ウェブサイトを開く</string>
     <string name="tour_step_reader_webview_body">ソースのウェブサイトで章を開きます。ログインや CAPTCHA、読み込めなかった章に便利です。</string>
 
     <!-- Privacy settings -->
@@ -290,10 +290,6 @@
     <string name="action_play">再生</string>
     <string name="action_stop">停止</string>
     <string name="tts_notification_title">読み上げ</string>
-    <string name="tts_error_request_failed">ElevenLabs へのリクエストに失敗しました</string>
-    <string name="tts_error_play_audio">音声を再生できませんでした</string>
-    <string name="tts_error_play_preview">プレビュー音声を再生できませんでした</string>
-    <string name="tts_error_start_playback">再生を開始できませんでした</string>
     <string name="notification_channel_downloads">章のダウンロード</string>
     <string name="notification_channel_downloads_desc">バックグラウンドでの章のダウンロード</string>
     <string name="notification_channel_backups">バックアップ</string>
@@ -304,26 +300,9 @@
     <string name="notification_channel_library_updates_desc">バックグラウンドでのライブラリ更新の進捗と結果</string>
     <string name="notification_channel_tts">読み上げ</string>
     <string name="notification_channel_tts_desc">読み上げの再生コントロール</string>
-    <string name="tts_error_no_chapters">この小説には読み上げる章がありません</string>
-    <string name="tts_error_missing_api_key">「設定 → 読み上げ」で ElevenLabs の API キーを追加してください</string>
+    <string name="tts_error_missing_api_key">先に ElevenLabs の API キーを追加してください</string>
     <string name="tts_error_device_unavailable">端末の音声エンジンを利用できません</string>
-    <string name="tts_error_chapter_not_found">章が見つかりません</string>
     <string name="tts_error_no_readable_text">この章には読み上げられるテキストがありません</string>
-    <string name="tts_error_audio_focus">オーディオフォーカスを取得できませんでした</string>
-    <string name="tts_error_device_engine">端末の音声エンジンのエラー</string>
-    <string name="tts_error_device_engine_code">端末の音声エンジンのエラー（%1$d）</string>
     <string name="extension_download_failed_http">ダウンロードに失敗しました: HTTP %1$d</string>
-    <string name="tts_error_preview_engine">端末内の音声エンジンのエラー</string>
-    <string name="tts_error_preview_engine_code">端末内の音声エンジンのエラー（%1$d）</string>
-    <string name="tts_error_audio_playback_code">音声再生エラー（%1$d）</string>
-    <string name="tts_error_no_default_voice">ElevenLabs のデフォルト音声がありません — 読み上げ設定で選択してください</string>
-    <string name="tts_error_no_default_voice_preview">ElevenLabs のデフォルト音声がありません — プレビューする音声を選択してください</string>
-    <string name="tts_error_source_unavailable">ソースを利用できません — オフラインで聴くには章をダウンロードしてください</string>
-    <string name="tts_error_source_no_text">このソースでは章のテキストを読み込めません — オフラインで聴くにはダウンロードしてください</string>
-    <string name="tts_error_api_key_first">先に ElevenLabs の API キーを追加してください。</string>
-    <string name="tts_error_elevenlabs_detail">ElevenLabs: %1$s</string>
-    <string name="tts_error_elevenlabs_401">ElevenLabs: API キーが無効か、無料プランでの API アクセスが無効になっています</string>
-    <string name="tts_error_elevenlabs_plan">ElevenLabs: ご利用のプランではこの操作はできません — 読み上げ設定を確認してください</string>
-    <string name="tts_error_elevenlabs_429">ElevenLabs: レート制限または文字数の上限を超えました</string>
-    <string name="tts_error_elevenlabs_code">ElevenLabs へのリクエストに失敗しました（%1$d）</string>
+    <string name="tts_error_source_unavailable">ソースを利用できません。オフラインで聴くには章をダウンロードしてください</string>
 </resources>
