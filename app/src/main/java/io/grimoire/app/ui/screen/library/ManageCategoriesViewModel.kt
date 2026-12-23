@@ -19,6 +19,20 @@ import javax.inject.Inject
 /** A deleted category and the novels that were in it, kept until its Undo notice goes away. */
 internal data class DeletedCategory(val category: CategoryEntity, val novelIds: List<Long>)
 
+/**
+ * The categories whose order changes when one of the [listed] ids moves [from] one index [to]
+ * another. Those of [all] that are not listed keep their place among the rest.
+ */
+internal fun reorderCategories(all: List<CategoryEntity>, listed: List<Long>, from: Int, to: Int): List<CategoryEntity> {
+    if (from == to || from !in listed.indices || to !in listed.indices) return emptyList()
+    val byId = all.associateBy { it.id }
+    val moved = listed.toMutableList().apply { add(to, removeAt(from)) }.mapNotNull(byId::get)
+    val movedIds = moved.mapTo(mutableSetOf()) { it.id }
+    val next = moved.iterator()
+    return all.map { if (it.id in movedIds) next.next() else it }
+        .mapIndexedNotNull { index, category -> category.copy(order = index).takeIf { it != category } }
+}
+
 @HiltViewModel
 class ManageCategoriesViewModel @Inject constructor(
     private val categoryDao: CategoryDao,
@@ -93,13 +107,9 @@ class ManageCategoriesViewModel @Inject constructor(
     }
 
     fun move(fromIndex: Int, toIndex: Int) = viewModelScope.launch {
-        val ordered = categories.value
-        if (fromIndex == toIndex || fromIndex !in ordered.indices || toIndex !in ordered.indices) return@launch
-        val list = ordered.toMutableList()
-        list.add(toIndex, list.removeAt(fromIndex))
-        list.forEachIndexed { index, cat ->
-            if (cat.order != index) categoryDao.upsert(cat.copy(order = index))
-        }
+        // The listed categories leave out hidden ones while locked, so the full table is renumbered.
+        val listed = categories.value.map { it.id }
+        reorderCategories(categoryDao.getAllOnce(), listed, fromIndex, toIndex).forEach { categoryDao.upsert(it) }
     }
 
     suspend fun verifyAndUnlock(pin: String): Boolean {

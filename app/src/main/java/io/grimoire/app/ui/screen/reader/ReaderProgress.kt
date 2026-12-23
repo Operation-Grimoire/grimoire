@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.preferences.MarkAsReadStrategy
+import io.grimoire.app.data.preferences.resolveMarkAsReadStrategy
 import io.grimoire.reading.anchor.ReadingAnchor
 import io.grimoire.reading.anchor.ReaderCheckpointLoad
 import io.grimoire.reading.state.AutomaticReadPolicy
@@ -38,7 +39,7 @@ internal fun readerAutomaticPolicy(
     strategy: MarkAsReadStrategy,
     threshold: Int,
     paragraphsFromEnd: Int,
-): AutomaticReadPolicy = when (strategy) {
+): AutomaticReadPolicy = when (resolveMarkAsReadStrategy(strategy, paragraphsFromEnd)) {
     MarkAsReadStrategy.PERCENT -> AutomaticReadPolicy.Percent(threshold.coerceIn(50, 100))
     MarkAsReadStrategy.PARAGRAPHS_FROM_END -> AutomaticReadPolicy.ItemsFromEnd(paragraphsFromEnd.coerceIn(MARK_AS_READ_PARAGRAPHS))
     MarkAsReadStrategy.AT_END -> AutomaticReadPolicy.AtEnd

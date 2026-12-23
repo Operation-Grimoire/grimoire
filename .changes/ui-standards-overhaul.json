@@ -6,6 +6,7 @@
     {"category": "feature", "text": "Covers show the number of unread chapters by default. Turn other badges on in Library settings."},
     {"category": "feature", "text": "Novel pages show chapters sooner, chapter actions have labels, and NovelUpdates opens from one row."},
     {"category": "feature", "text": "The reader's sheet holds what you change while reading, and Read aloud has the same settings there and in Settings."},
+    {"category": "feature", "text": "Tapping the bottom tab you are already on scrolls it to the top. It no longer opens search, Settings or the novel you last read."},
     {"category": "feature", "text": "Tap a downloaded chapter in Downloads to read it."},
     {"category": "feature", "text": "Importing a book opens its dialog right away with a Cancel button, and says when the book is already in your library."},
     {"category": "fix", "text": "Problems are explained in plain words with a way to fix them, instead of raw error text."},
