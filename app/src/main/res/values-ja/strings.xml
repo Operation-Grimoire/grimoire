@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">設定</string>
+    <string name="settings_group_reading">読書</string>
+    <string name="settings_group_data">データとプライバシー</string>
+    <string name="settings_group_novels">小説</string>
+    <string name="settings_group_general">全般</string>
     <string name="settings_appearance_title">外観</string>
-    <string name="settings_appearance_subtitle">テーマ、ダイナミックカラー</string>
     <string name="settings_behavior_title">動作</string>
-    <string name="settings_behavior_subtitle">触覚フィードバック</string>
     <string name="settings_library_title">ライブラリ</string>
-    <string name="settings_library_subtitle">表示モード、グリッドの列数</string>
     <string name="settings_browse_title">ブラウズ</string>
-    <string name="settings_browse_subtitle">表示モード、グリッドの列数</string>
     <string name="settings_languages_title">言語</string>
-    <string name="settings_languages_subtitle">アプリの言語、ソースの言語</string>
     <string name="settings_reader_title">リーダー</string>
-    <string name="settings_reader_subtitle">文字サイズ、読む方向</string>
     <string name="settings_tts_title">読み上げ</string>
-    <string name="settings_tts_subtitle">エンジン、音声、読み上げ速度</string>
     <string name="settings_library_updates_title">ライブラリの更新</string>
-    <string name="settings_library_updates_subtitle">ライブラリの定期更新</string>
     <string name="settings_backup_title">バックアップと復元</string>
-    <string name="settings_backup_subtitle">エクスポート、インポート、定期バックアップ</string>
-    <string name="settings_data_title">データ管理</string>
-    <string name="settings_data_subtitle">ストレージ使用量、キャッシュとブラウズデータの削除</string>
+    <string name="settings_data_title">ストレージ</string>
     <string name="settings_privacy_title">プライバシー</string>
-    <string name="settings_privacy_subtitle">クラッシュレポートと匿名の利用状況分析</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">NovelUpdates の情報パネルを表示</string>
     <string name="settings_connections_title">連携</string>
-    <string name="settings_connections_subtitle">外部アカウントとサービス</string>
 
     <!-- Languages screen -->
     <string name="languages_title">言語</string>
     <string name="languages_app_language_title">アプリの言語</string>
-    <string name="languages_app_language_subtitle">アプリの表示言語を選択します</string>
-    <string name="languages_source_language_title">ソースの言語</string>
-    <string name="languages_source_language_subtitle">多言語ソースでデフォルトで表示する言語を選択します</string>
     <string name="language_picker_title">アプリの言語</string>
     <string name="language_option_system">システムのデフォルト</string>
     <string name="onboarding_welcome_title">Grimoire へようこそ</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">ライブラリへ</string>
     <string name="onboarding_languages_search_hint">言語を検索…</string>
     <string name="onboarding_languages_all">すべての言語</string>
-    <string name="onboarding_appearance_title">見た目をカスタマイズ</string>
+    <string name="onboarding_appearance_title">外観</string>
     <string name="onboarding_appearance_subtitle">ライト・ダークモードや好みのカラーを選べます。設定からいつでも変更できます。</string>
     <string name="onboarding_appearance_preview_title">星界書庫の年代記</string>
-    <string name="onboarding_appearance_preview_meta">第42話 / 全64話 · 読書中</string>
+    <string name="onboarding_appearance_preview_meta">第42話 / 全64話、読書中</string>
     <string name="onboarding_appearance_preview_badge">再開</string>
     <string name="onboarding_notifications_title">最新情報を受け取る</string>
     <string name="onboarding_notifications_subtitle">通知を許可すると、新着話の更新やダウンロード完了をお知らせします。</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">自動バックアップ</string>
     <string name="onboarding_notifications_benefit_backups_body">自動バックアップに問題があった場合に通知します。</string>
     <string name="onboarding_notifications_enabled_title">通知が有効です</string>
-    <string name="onboarding_notifications_enabled_body">更新やダウンロードの通知を受け取れるようになりました。</string>
+    <string name="onboarding_notifications_enabled_body">新しい章とダウンロードの完了をお知らせします。</string>
     <string name="onboarding_notifications_allow">通知を許可</string>
     <string name="onboarding_notifications_denied_hint">Grimoire の通知がブロックされています。システム設定からいつでも有効にできます。</string>
     <string name="onboarding_notifications_open_settings">アプリ設定を開く</string>
     <string name="onboarding_privacy_title">プライバシーと診断</string>
     <string name="onboarding_privacy_subtitle">匿名の診断データで Grimoire の改善にご協力ください。個人情報は一切収集されません。</string>
     <string name="onboarding_privacy_footer">診断情報には小説のタイトル、リンク、読書履歴は含まれません。アカウントの同期を有効にすると、ライブラリの情報と読書の進捗が同期サービスに送信されます。</string>
-    <string name="onboarding_ready_title">準備が整いました！</string>
-    <string name="onboarding_ready_subtitle">すぐにライブラリを開くか、最初の本を追加する方法を選んでください。</string>
+    <string name="onboarding_ready_title">設定完了</string>
+    <string name="onboarding_ready_subtitle">ライブラリを開くか、最初の本を追加してください。</string>
     <string name="onboarding_quickstart_section">クイックスタート</string>
     <string name="onboarding_quickstart_extensions_title">拡張機能を探す</string>
-    <string name="onboarding_quickstart_extensions_subtitle">ソースを追加してウェブ小説を探したりフォローしたりできます。</string>
+    <string name="onboarding_quickstart_extensions_subtitle">拡張機能をインストールして Web 小説を探し、フォローできます。</string>
     <string name="onboarding_quickstart_import_subtitle">端末内の EPUB や TXT ファイルを直接読み込みます。</string>
     <string name="onboarding_tour_card_title">簡単なガイドツアーを始めますか？</string>
-    <string name="onboarding_tour_card_subtitle">ライブラリ、ブラウズ、拡張機能、その他の基本を約20秒で紹介します。その他 › ツアーからいつでも見直せます。</string>
+    <string name="onboarding_tour_card_subtitle">約 20 秒です。あとで「その他」から見直せます。</string>
     <string name="onboarding_tour_start">ガイドツアーを開始</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">%1$d件選択中</item>
@@ -279,8 +267,6 @@
     <string name="action_open_in_browser">ブラウザで開く</string>
     <string name="action_copy_url">URL をコピー</string>
     <string name="action_stop_loading">読み込みを停止</string>
-    <string name="action_decrease">減らす</string>
-    <string name="action_increase">増やす</string>
     <string name="action_clear_search">検索をクリア</string>
     <string name="action_download">ダウンロード</string>
     <string name="action_open_extensions">拡張機能を開く</string>
@@ -578,27 +564,17 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">%1$s の言語</string>
     <string name="source_settings_empty">このソースには設定がありません。</string>
-    <string name="source_settings_content">コンテンツ</string>
-    <string name="source_settings_content_languages">コンテンツの言語</string>
-    <string name="source_settings_using_global">全体設定を使用中</string>
-    <string name="source_settings_override">上書き</string>
-    <string name="source_settings_no_filter">フィルタなし</string>
     <plurals name="source_settings_language_count">
         <item quantity="other">%1$d言語</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">ミラー</string>
     <string name="source_settings_account">アカウント</string>
-    <string name="source_settings_sign_in_status">ログイン状態</string>
     <string name="source_settings_signed_in">ログイン済み</string>
     <string name="source_settings_not_signed_in">未ログイン</string>
     <string name="source_settings_checking">確認中…</string>
-    <string name="source_settings_log_in_again">再ログイン</string>
-    <string name="source_settings_log_out">ログアウト</string>
     <string name="source_settings_configuration">構成</string>
     <string name="source_settings_test_configuration">構成をテスト</string>
-    <string name="source_settings_saved">保存しました</string>
-    <string name="source_login_title">%1$s にログイン</string>
+    <string name="source_login_title">%1$s にサインイン</string>
     <string name="source_login_unsupported">このソースはログインに対応していません。</string>
     <string name="webview_url_copied">URL をコピーしました</string>
 
@@ -686,7 +662,7 @@
     <string name="error_imported_book_not_found">インポートした本が見つかりません</string>
     <string name="error_save_to_library_first">先にこの小説をライブラリに保存してください</string>
     <string name="source_validate_nothing">このソースには検証する項目がありません。</string>
-    <string name="source_validate_failed">検証に失敗しました。</string>
+    <string name="source_validate_failed">この設定では動作しませんでした。確認してもう一度お試しください。</string>
     <plurals name="novel_export_success"><item quantity="other">%1$d章をエクスポートしました</item></plurals>
     <string name="extension_api_required">拡張機能には API %1$s が必要です（アプリの API: %2$s）</string>
     <string name="reader_position_save_error">読書位置を保存できませんでした</string>

@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.settings.account
 
+import io.grimoire.app.R
 import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
@@ -80,10 +81,42 @@ class AccountScreenStateTest {
         assertEquals(SyncLine.Failed(null), syncLineOf(failed(RemoteFailure.UNAVAILABLE)))
     }
 
-    @Test fun everyLimitTheServiceNamesHasAName() {
-        for (code in listOf("novels", "chapter_states", "categories", "sources", "devices", "device_limit", "book_storage")) {
-            assertTrue(code, quotaName(code) != null)
-        }
-        assertEquals(null, quotaName("storage"))
+    @Test fun everyLimitTheServiceNamesHasItsOwnHeadline() {
+        val codes = listOf("novels", "chapter_states", "categories", "sources", "devices", "book_storage")
+        val headlines = codes.map(::quotaHeadline)
+        assertEquals(codes.size, headlines.toSet().size)
+        assertFalse(R.string.sync_status_quota in headlines)
+        assertEquals(quotaHeadline("devices"), quotaHeadline("device_limit"))
+        assertEquals(R.string.sync_status_quota, quotaHeadline("storage"))
+        assertEquals(R.string.sync_status_quota, quotaHeadline(null))
+    }
+
+    private val signedIn = AccountState.SignedIn(AccountInfo("sub", "a@example.com", null))
+
+    @Test fun theSettingsRowTellsAnEndedSignInFromNeverSignedIn() {
+        assertEquals(AccountRowLine.LOADING, accountRowLine(AccountSyncState()))
+        assertEquals(AccountRowLine.SIGNED_OUT, accountRowLine(AccountSyncState(AccountState.SignedOut)))
+        assertEquals(AccountRowLine.EXPIRED, accountRowLine(AccountSyncState(AccountState.Expired)))
+        assertEquals(AccountRowLine.RESTORE_FAILED, accountRowLine(AccountSyncState(restoreFailed = true)))
+        assertFalse(AccountRowLine.SIGNED_OUT.isProblem)
+        assertTrue(AccountRowLine.EXPIRED.isProblem)
+    }
+
+    @Test fun theSettingsRowShowsWhySyncIsBlocked() {
+        fun line(status: SyncStatus) = accountRowLine(AccountSyncState(signedIn, status))
+        assertEquals(AccountRowLine.LIMIT, line(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "novels")))
+        assertEquals(AccountRowLine.SYNC_FAILED, line(failed(null)))
+        assertEquals(AccountRowLine.SYNC_FAILED, line(failed(RemoteFailure.SIGNED_OUT)))
+        assertEquals(AccountRowLine.REJECTED, line(SyncStatus.Synced(SyncReport(rejected = 2), at = 5, next = 10)))
+        assertEquals(AccountRowLine.LIBRARY_CHOICE, accountRowLine(AccountSyncState(signedIn, libraryChoice = true)))
+    }
+
+    @Test fun theSettingsRowStaysQuietWhenNothingNeedsDoing() {
+        fun line(status: SyncStatus) = accountRowLine(AccountSyncState(signedIn, status))
+        assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Synced(SyncReport(), at = 5, next = 10)))
+        assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Syncing))
+        // A retry on its own needs no action.
+        assertEquals(AccountRowLine.SIGNED_IN, line(failed(RemoteFailure.UNAVAILABLE, next = 30)))
+        assertEquals(AccountRowLine.SIGNED_IN, line(failed(RemoteFailure.ACCOUNT_NOT_PROVISIONED)))
     }
 }

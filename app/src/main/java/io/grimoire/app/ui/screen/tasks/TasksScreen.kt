@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.tasks
 
+import androidx.compose.ui.text.style.TextAlign
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.ui.icon.*
 import android.text.format.DateUtils
 import io.grimoire.ui.component.PlainTooltipIconButton
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,8 +45,11 @@ fun TasksScreen(
     onNavigateBack: () -> Unit,
     viewModel: TasksViewModel = hiltViewModel(),
 ) {
-    val tasks by viewModel.tasks.collectAsState()
-    val history by viewModel.history.collectAsState()
+    val loadedTasks by viewModel.tasks.collectAsState()
+    val loadedHistory by viewModel.history.collectAsState()
+    val tasks = loadedTasks.orEmpty()
+    val history = loadedHistory.orEmpty()
+    val loading = loadedTasks == null || loadedHistory == null
     var confirmClear by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -67,7 +71,9 @@ fun TasksScreen(
             )
         },
     ) { padding ->
-        if (tasks.isEmpty() && history.isEmpty()) {
+        if (loading) {
+            Box(Modifier.fillMaxSize())
+        } else if (tasks.isEmpty() && history.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -78,23 +84,23 @@ fun TasksScreen(
                     stringResource(R.string.tasks_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(32.dp),
                 )
             }
         } else {
             LazyColumn(modifier = Modifier.padding(padding)) {
                 if (tasks.isNotEmpty()) {
-                    item { SectionHeader(stringResource(R.string.tasks_running)) }
+                    item { SettingsSectionHeader(stringResource(R.string.tasks_running)) }
                     items(tasks.size) { index ->
                         val task = tasks[index]
                         TaskRow(task = task, onCancel = { viewModel.cancel(task.id) })
-                        HorizontalDivider()
                     }
                 }
                 if (history.isNotEmpty()) {
-                    item { SectionHeader(stringResource(R.string.tasks_history)) }
+                    item { SettingsSectionHeader(stringResource(R.string.tasks_history)) }
                     items(history.size) { index ->
                         HistoryRow(entry = history[index])
-                        HorizontalDivider()
                     }
                 }
             }
@@ -110,23 +116,13 @@ fun TasksScreen(
                 TextButton(onClick = {
                     viewModel.clearHistory()
                     confirmClear = false
-                }) { Text(stringResource(R.string.action_clear)) }
+                }) { Text(stringResource(R.string.action_clear_log)) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-    )
 }
 
 @Composable
@@ -138,12 +134,24 @@ private fun TaskRow(task: TaskUiState, onCancel: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                task.count?.let {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Text(
-                text = task.title,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = task.detail,
+                // Keeps the line's height between novels.
+                text = task.detail ?: " ",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -171,7 +179,7 @@ private fun TaskRow(task: TaskUiState, onCancel: () -> Unit) {
 @Composable
 private fun HistoryRow(entry: TaskLogUiState) {
     val kindIcon: ImageVector =
-        if (entry.kind == TaskId.DOWNLOADS) AppIcons.Download else AppIcons.Sync
+        if (entry.kind == TaskId.DOWNLOADS) AppIcons.Download else AppIcons.Refresh
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -204,7 +212,7 @@ private fun HistoryRow(entry: TaskLogUiState) {
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = localizedTaskSummary(entry.summary),
+                text = localizedTaskSummary(entry.summary, entry.success),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

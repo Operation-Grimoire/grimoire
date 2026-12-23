@@ -7,9 +7,7 @@
     <string name="action_expand">展开</string>
     <string name="action_collapse">收起</string>
     <string name="action_clear_log">清除记录</string>
-    <string name="action_set">设置</string>
-    <string name="action_choose">选择</string>
-    <string name="action_restore">恢复</string>
+    <string name="action_set">设置时间</string>
     <string name="action_disconnect">断开连接</string>
     <string name="action_dismiss">关闭</string>
     <string name="action_try_again">重试</string>
@@ -29,57 +27,45 @@
     <!-- 更多 -->
     <string name="more_title">更多</string>
     <string name="more_incognito">无痕模式</string>
-    <string name="more_incognito_enabled">本次使用期间不会记录历史</string>
-    <string name="more_incognito_disabled">暂停记录阅读与浏览历史</string>
     <string name="incognito_banner">无痕模式 · 已暂停历史记录</string>
     <string name="more_updates">更新</string>
     <plurals name="more_subscribed_updates_summary"><item quantity="other">已订阅小说有 %1$d 个新章节</item></plurals>
     <plurals name="more_updates_summary"><item quantity="other">书库中共有 %1$d 个新章节</item></plurals>
-    <string name="more_no_new_chapters">没有新章节</string>
     <string name="more_history">历史记录</string>
-    <string name="more_history_summary">最近阅读的章节和浏览过的小说</string>
     <string name="more_downloads">下载</string>
     <plurals name="more_downloads_in_progress"><item quantity="other">%1$d 项进行中</item></plurals>
-    <string name="more_downloads_summary">已下载章节和下载队列</string>
     <string name="more_tasks">任务</string>
-    <string name="more_tasks_summary">正在运行的下载和同步及其历史记录</string>
-    <string name="more_update_warnings">更新警告</string>
     <plurals name="more_update_warnings_summary"><item quantity="other">%1$d 本小说需要处理</item></plurals>
-    <string name="more_no_refresh_problems">没有刷新问题</string>
     <string name="more_statistics">统计</string>
-    <string name="more_statistics_summary">你的阅读活动</string>
-    <string name="more_settings_summary">外观、书库、阅读器、备份</string>
     <string name="more_tours">使用导览</string>
-    <string name="more_tours_summary">重新播放应用内使用导览</string>
     <string name="more_about">关于</string>
-    <string name="more_about_summary">版本、更新渠道、许可协议</string>
 
     <!-- 使用导览及共享导览浮层 -->
     <string name="tour_start">开始</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">欢迎导览</string>
-    <string name="tour_welcome_description">快速了解书库、浏览、书源和设置。</string>
+    <string name="tour_welcome_description">书库、浏览、扩展和设置。</string>
     <string name="tour_step_welcome_title">欢迎使用 Grimoire</string>
-    <string name="tour_step_welcome_body">用大约 20 秒快速了解核心功能。</string>
+    <string name="tour_step_welcome_body">本导览约需 20 秒。</string>
     <string name="tour_step_library_title">你的书库</string>
     <string name="tour_step_library_body">你添加的小说会按分类收纳在这里。</string>
     <string name="tour_step_browse_title">浏览</string>
     <string name="tour_step_browse_body">点按“浏览”，从各个书源中寻找小说。</string>
-    <string name="tour_step_extensions_title">书源与扩展</string>
-    <string name="tour_step_extensions_body">书源从这里安装。打开看看有哪些可用内容。</string>
+    <string name="tour_step_extensions_title">扩展</string>
+    <string name="tour_step_extensions_body">在这里安装扩展，即可添加小说书源。</string>
     <string name="tour_open_extensions">打开扩展</string>
     <string name="tour_step_repositories_title">仓库</string>
-    <string name="tour_step_repositories_body">书源由仓库提供。官方仓库已添加；点按此处可管理仓库或添加自己的仓库。</string>
-    <string name="tour_step_more_title">其他功能</string>
+    <string name="tour_step_repositories_body">扩展来自仓库。官方仓库已添加。点按此处可添加你自己的仓库。</string>
+    <string name="tour_step_more_title">更多</string>
     <string name="tour_step_more_body">下载、统计、备份和设置都在“更多”中。</string>
-    <string name="tour_step_done_title">一切就绪</string>
-    <string name="tour_step_done_body">你可以随时从“更多”→“使用导览”重新播放。</string>
+    <string name="tour_step_done_title">导览完成</string>
+    <string name="tour_step_done_body">你可以在“更多”中重看任何导览。</string>
     <string name="tour_library_title">书库导览</string>
     <string name="tour_library_description">搜索、筛选、分类和批量操作。</string>
     <string name="tour_step_library_find_title">查找与筛选</string>
     <string name="tour_step_library_find_body">搜索书库，或按状态、书源、评分等排序和筛选。</string>
     <string name="tour_step_library_refresh_title">检查新章节</string>
-    <string name="tour_step_library_refresh_body">刷新整个书库，或只刷新当前查看的分类。</string>
+    <string name="tour_step_library_refresh_body">更新整个书库，或仅更新当前分类。</string>
     <string name="tour_step_library_menu_title">分类与导入</string>
     <string name="tour_step_library_menu_body">在这里创建分类，然后左右滑动切换。也可以导入 EPUB/TXT 文件。</string>
     <string name="tour_step_library_select_title">多选</string>
@@ -95,7 +81,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">通过 NovelUpdates 的排行榜、最新发布和搜索发现小说。可在“浏览”设置中隐藏此部分。</string>
     <string name="tour_step_browse_extensions_title">管理扩展</string>
-    <string name="tour_step_browse_extensions_body">安装、更新和移除书源。有可用更新时，这里会显示标记。</string>
+    <string name="tour_step_browse_extensions_body">安装、更新和移除扩展。有更新时这里会显示角标。</string>
     <string name="tour_novel_title">小说页面导览</string>
     <string name="tour_novel_description">书库、新章节提醒、下载和章节工具。</string>
     <string name="tour_novel_hint">下次打开小说时开始</string>
@@ -108,13 +94,13 @@
     <string name="tour_step_novel_chapters_title">章节工具</string>
     <string name="tour_step_novel_chapters_body">搜索和排序章节列表。点按章节数可跳转到指定章节，长按章节可多选。</string>
     <string name="tour_step_novel_read_title">开始阅读</string>
-    <string name="tour_step_novel_read_body">从第一章开始，或从上次读到的地方继续。</string>
+    <string name="tour_step_novel_read_body">从第一章开始，或从上次的位置继续。</string>
     <string name="tour_reader_title">阅读器导览</string>
     <string name="tour_reader_description">阅读器控件、外观和朗读。</string>
     <string name="tour_reader_hint">下次打开章节时开始</string>
     <string name="tour_step_reader_tap_title">显示控件</string>
     <string name="tour_step_reader_tap_body">点按页面可显示或隐藏阅读器控件。现在试试吧。</string>
-    <string name="tour_step_reader_settings_title">按你的喜好调整</string>
+    <string name="tour_step_reader_settings_title">阅读器设置</string>
     <string name="tour_step_reader_settings_body">更改字体、字号、间距、颜色等。</string>
     <string name="tour_step_reader_read_aloud_title">朗读</string>
     <string name="tour_step_reader_read_aloud_body">使用语音朗读收听本章。</string>
@@ -123,14 +109,13 @@
     <string name="tour_step_reader_mark_read_title">标为已读</string>
     <string name="tour_step_reader_mark_read_body">将本章标为已读或未读。</string>
     <string name="tour_step_reader_webview_title">原网页</string>
-    <string name="tour_step_reader_webview_body">在书源网站上打开本章——方便登录、通过验证码或处理未能加载的章节。</string>
+    <string name="tour_step_reader_webview_body">如果章节未加载或需要登录，可在书源网站上打开。</string>
 
     <!-- 隐私设置 -->
-    <string name="privacy_section_diagnostics">诊断信息</string>
-    <string name="privacy_diagnostics_note">诊断信息均为匿名，绝不包含个人数据、小说标题或链接。除非你主动开启，否则全部处于关闭状态。</string>
+    <string name="privacy_diagnostics_note">诊断信息均为匿名，绝不包含个人数据、小说标题或链接。</string>
     <string name="privacy_crash_reports">发送崩溃报告</string>
-    <string name="privacy_crash_reports_summary">应用崩溃时发送匿名的堆栈信息</string>
-    <string name="privacy_usage_analytics">发送匿名使用统计</string>
+    <string name="privacy_crash_reports_summary">应用崩溃时的出错详情</string>
+    <string name="privacy_usage_analytics">发送使用统计</string>
     <string name="privacy_usage_analytics_summary">了解哪些功能常被使用，为后续开发提供参考</string>
 
     <!-- 章节下载通知 -->
@@ -145,7 +130,7 @@
     <!-- 应用更新通知 -->
     <string name="app_update_notification_downloading">正在下载更新</string>
     <string name="app_update_notification_downloading_version">正在下载更新 %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%，%2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">正在开始…</string>
     <string name="app_update_notification_ready">更新已就绪，可以安装</string>
@@ -159,10 +144,11 @@
     <string name="downloads_title">下载</string>
     <string name="downloads_settings">下载设置</string>
     <string name="downloads_no_filter_matches">没有符合所选筛选条件的下载。</string>
+    <string name="downloads_clear_filters">清除筛选</string>
     <string name="downloads_parallel">并行下载</string>
     <string name="downloads_parallel_summary">同时下载的章节数</string>
     <string name="downloads_move_to_top">移至队首</string>
-    <string name="downloads_cancel_failed">取消失败项</string>
+    <string name="downloads_cancel_failed">清除失败的下载</string>
     <string name="downloads_redownload">重新下载</string>
     <string name="downloads_delete_download">删除下载</string>
     <string name="downloads_delete_options">下载选项</string>
@@ -178,45 +164,42 @@
 
     <!-- 统计 -->
     <string name="statistics_title">统计</string>
-    <string name="statistics_reading">阅读</string>
     <string name="statistics_chapters_read">已读章节</string>
     <string name="statistics_words_read">已读字数</string>
     <string name="statistics_novels_completed">已读完小说</string>
     <string name="statistics_novels_started">已开始小说</string>
-    <string name="statistics_average_words">平均每章字数</string>
     <string name="statistics_last_read">最近阅读</string>
     <string name="statistics_library">书库</string>
-    <string name="statistics_library_novels">书库小说</string>
-    <string name="statistics_library_chapters">书库章节</string>
-    <string name="statistics_library_unread">书库未读章节</string>
-    <string name="statistics_downloaded">已下载</string>
+    <string name="statistics_library_novels">小说</string>
+    <string name="statistics_library_chapters">章节</string>
+    <string name="statistics_library_unread">未读</string>
+    <string name="statistics_downloaded">已下载章节</string>
     <string name="statistics_empty_hint">阅读一些章节后即可开始统计。</string>
-    <string name="statistics_counting_hint">每个章节只统计一次；标为未读不会扣减统计数据。</string>
 
     <!-- 任务 -->
     <string name="tasks_title">任务</string>
-    <string name="tasks_empty">暂无任务。\n下载和书库同步运行时会显示在这里，\n完成结果会保留在下方。</string>
+    <string name="tasks_empty">还没有任务。\n下载和书库更新会显示在这里。</string>
     <string name="tasks_running">运行中</string>
     <string name="tasks_history">历史记录</string>
     <string name="tasks_clear_title">清除任务记录？</string>
-    <string name="tasks_clear_message">将删除已完成的书库同步和下载记录。正在运行的任务不受影响。</string>
+    <string name="tasks_clear_message">从此列表中移除已完成的下载和书库更新。正在运行的任务不受影响。</string>
     <string name="tasks_cancel_named">取消%1$s</string>
     <string name="tasks_finished_with_errors">完成但有错误</string>
+    <string name="tasks_error_unknown">出了点问题，请稍后重试。</string>
+    <string name="tasks_error_timed_out">连接超时</string>
+    <string name="tasks_error_offline">没有网络连接</string>
     <string name="tasks_updating_library">正在更新书库</string>
     <string name="tasks_starting">正在开始…</string>
     <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d 本小说</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">正在下载章节</string>
     <plurals name="tasks_chapters_remaining"><item quantity="other">还剩 %1$d 个章节</item></plurals>
     <string name="tasks_downloads">下载</string>
-    <string name="tasks_library_sync">书库同步</string>
+    <string name="tasks_library_sync">书库更新</string>
     <plurals name="tasks_downloaded_summary"><item quantity="other">已下载 %1$d 个章节</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="other">%1$d 个失败</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="other">已检查 %1$d 本小说</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="other">%1$d 个新章节</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="other">%1$d 个警告</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d 个错误</item></plurals>
-    <string name="tasks_sync_failed">书库同步失败 · %1$s</string>
     <string name="library_update_downloading_new">正在下载新章节</string>
     <string name="library_update_chapter_queued">%1$s · 还有 %2$d 个排队中</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d 个新的锁定章节</item></plurals>
@@ -268,7 +251,7 @@
     <!-- 崩溃报告 -->
     <string name="crash_title">应用崩溃</string>
     <string name="crash_empty">没有可用的崩溃报告。</string>
-    <string name="crash_description">应用上次运行时意外关闭。提交报告有助于修复问题，下方已为你填入崩溃详情；你也可以复制并分享到其他地方。</string>
+    <string name="crash_description">Grimoire 意外关闭。请发送报告以帮助修复。</string>
     <string name="crash_no_browser">没有可用于打开 GitHub 的浏览器。</string>
     <string name="crash_report_github">在 GitHub 上报告</string>
     <string name="crash_details_copied">崩溃详情已复制。</string>

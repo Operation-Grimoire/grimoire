@@ -3,9 +3,7 @@ package io.grimoire.app.data.backup
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -73,15 +71,6 @@ class BackupScheduler @Inject constructor(
         preferences.onlyOnWifi.changes(),
         preferences.requiresCharging.changes(),
     ) { wifi, charging -> wifi to charging }
-
-    fun triggerOneOffNow() {
-        val request = OneTimeWorkRequestBuilder<BackupWorker>().build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            BackupWorker.ONE_OFF_NAME,
-            ExistingWorkPolicy.REPLACE,
-            request,
-        )
-    }
 
     fun cancel() {
         WorkManager.getInstance(context).cancelUniqueWork(BackupWorker.UNIQUE_PERIODIC_NAME)

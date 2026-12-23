@@ -1,38 +1,26 @@
 package io.grimoire.app.ui.screen.settings.common
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import io.grimoire.ui.icon.*
-import androidx.compose.foundation.clickable
 import io.grimoire.ui.component.PlainTooltipIconButton
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.api.model.lang.Language
@@ -47,22 +35,22 @@ data class OverrideToggle(
     val onToggle: (Boolean) -> Unit,
 )
 
-/**
- * Diff badge shown on each row in the per-source picker so the user can see
- * which languages match the global pick, which are added just here, and which
- * are explicitly hidden here vs. the global.
- *
- * `null` in the global picker (no diff to show).
- */
-sealed interface LanguageDiff {
-    /** Checked here AND in the global set — matches global. */
-    data object MatchesGlobal : LanguageDiff
-    /** Checked here but NOT in the global set — added just for this source. */
-    data object AddedHere : LanguageDiff
-    /** Unchecked here but IN the global set — hidden just for this source. */
-    data object HiddenHere : LanguageDiff
-    /** Unchecked and not in global — plain row, no badge. */
-    data object None : LanguageDiff
+/** How a language in the per-source picker differs from the global selection. */
+internal enum class LanguageDiff {
+    /** The same as the global selection, or there is nothing to compare with. */
+    NONE,
+
+    /** Checked here but not in the global selection. */
+    ADDED_HERE,
+
+    /** In the global selection but unchecked here. */
+    HIDDEN_HERE,
+}
+
+internal fun languageDiff(checkedHere: Boolean, inGlobal: Boolean): LanguageDiff = when {
+    checkedHere && !inGlobal -> LanguageDiff.ADDED_HERE
+    !checkedHere && inGlobal -> LanguageDiff.HIDDEN_HERE
+    else -> LanguageDiff.NONE
 }
 
 /**
@@ -71,9 +59,8 @@ sealed interface LanguageDiff {
  * just declare `availableLanguages()` (data) and the host shows this.
  *
  * @param available languages to render as rows (already in the order to show).
- * @param enabled current selection.
- * @param onToggle invoked with the language when a row is tapped.
- * @param onSave invoked when the user taps "Save".
+ * @param enabled current selection, or null while it is being read.
+ * @param onToggle invoked with the language when a row is tapped. The caller saves it at once.
  * @param overrideToggle if non-null, an extra toggle is shown above the list.
  *   When the toggle is off, the list rows are disabled.
  * @param globalSet the global selection — only used to compute the per-source
@@ -85,10 +72,8 @@ sealed interface LanguageDiff {
 fun LanguagePickerScreen(
     title: String,
     available: List<Language>,
-    enabled: Set<Language>,
+    enabled: Set<Language>?,
     onToggle: (Language) -> Unit,
-    onSave: () -> Unit,
-    saved: Boolean,
     onNavigateBack: () -> Unit,
     overrideToggle: OverrideToggle? = null,
     globalSet: Set<Language>? = null,
@@ -112,86 +97,45 @@ fun LanguagePickerScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (enabled == null) return@Column
+
             if (helper != null) {
                 Text(
                     helper,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
 
             if (overrideToggle != null) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.language_override_global)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (overrideToggle.enabled) R.string.language_override_on_helper
-                                else R.string.language_override_off_helper,
-                            ),
-                        )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.language_override_global),
+                    subtitle = if (overrideToggle.enabled) {
+                        null
+                    } else {
+                        stringResource(R.string.language_override_off_helper)
                     },
-                    trailingContent = {
-                        Switch(
-                            checked = overrideToggle.enabled,
-                            onCheckedChange = overrideToggle.onToggle,
-                        )
-                    },
+                    checked = overrideToggle.enabled,
+                    onCheckedChange = overrideToggle.onToggle,
                 )
                 HorizontalDivider()
             }
 
-            if (!rowsEnabled && globalSet != null) {
-                val summary = when {
-                    globalSet.isEmpty() -> stringResource(R.string.language_global_all)
-                    else -> pluralStringResource(
-                        R.plurals.language_global_selected,
-                        globalSet.size,
-                        globalSet.size,
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(available, key = { it.code }) { lang ->
+                    val checkedHere = lang in enabled
+                    LanguageRow(
+                        language = lang,
+                        checked = checkedHere,
+                        enabled = rowsEnabled,
+                        diff = if (showDiff) {
+                            languageDiff(checkedHere, inGlobal = lang in globalSet.orEmpty())
+                        } else {
+                            LanguageDiff.NONE
+                        },
+                        onToggle = { onToggle(lang) },
                     )
-                }
-                Text(
-                    summary,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-
-            Box(modifier = Modifier.fillMaxSize().padding(bottom = 0.dp)) {
-                LazyColumn(
-                    contentPadding = PaddingValues(bottom = 96.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(available, key = { it.code }) { lang ->
-                        val checkedHere = lang in enabled
-                        val inGlobal = globalSet?.contains(lang) ?: false
-                        val diff = when {
-                            !showDiff -> LanguageDiff.None
-                            checkedHere && inGlobal -> LanguageDiff.MatchesGlobal
-                            checkedHere && !inGlobal -> LanguageDiff.AddedHere
-                            !checkedHere && inGlobal -> LanguageDiff.HiddenHere
-                            else -> LanguageDiff.None
-                        }
-                        LanguageRow(
-                            language = lang,
-                            checked = checkedHere,
-                            enabled = rowsEnabled,
-                            diff = diff,
-                            onClick = { onToggle(lang) },
-                        )
-                    }
-                }
-
-                Button(
-                    onClick = onSave,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                ) {
-                    Text(stringResource(if (saved) R.string.language_saved else R.string.action_save))
                 }
             }
         }
@@ -204,65 +148,36 @@ private fun LanguageRow(
     checked: Boolean,
     enabled: Boolean,
     diff: LanguageDiff,
-    onClick: () -> Unit,
+    onToggle: () -> Unit,
 ) {
-    val dimText = !enabled || diff == LanguageDiff.HiddenHere
-    val headlineColor = if (dimText) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val diffLabel = when (diff) {
+        LanguageDiff.NONE -> null
+        LanguageDiff.ADDED_HERE -> stringResource(R.string.language_added_here)
+        LanguageDiff.HIDDEN_HERE -> stringResource(R.string.language_hidden_here)
     }
     ListItem(
-        headlineContent = { Text(language.displayName, color = headlineColor) },
+        headlineContent = {
+            Text(
+                language.displayName,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        },
         supportingContent = language.nativeName
             .takeIf { it != language.displayName }
             ?.let { native -> { Text(native) } },
         leadingContent = {
             Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
         },
-        trailingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                DiffChip(diff)
-            }
-        },
-        colors = ListItemDefaults.colors(),
-        modifier = Modifier.fillMaxWidth().then(
-            if (enabled) Modifier.clickable(onClick = onClick) else Modifier,
+        trailingContent = diffLabel?.let { { Text(it) } },
+        modifier = Modifier.fillMaxWidth().toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Checkbox,
+            onValueChange = { onToggle() },
         ),
     )
-}
-
-@Composable
-private fun DiffChip(diff: LanguageDiff) {
-    when (diff) {
-        LanguageDiff.None -> Spacer(Modifier.height(0.dp))
-        LanguageDiff.MatchesGlobal -> AssistChip(
-            onClick = {},
-            enabled = false,
-            label = { Text(stringResource(R.string.language_global)) },
-            colors = AssistChipDefaults.assistChipColors(
-                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-        )
-        LanguageDiff.AddedHere -> AssistChip(
-            onClick = {},
-            enabled = false,
-            label = { Text(stringResource(R.string.language_added_here)) },
-            colors = AssistChipDefaults.assistChipColors(
-                disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                disabledLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-        )
-        LanguageDiff.HiddenHere -> AssistChip(
-            onClick = {},
-            enabled = false,
-            label = { Text(stringResource(R.string.language_hidden_here)) },
-            colors = AssistChipDefaults.assistChipColors(
-                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-        )
-    }
 }

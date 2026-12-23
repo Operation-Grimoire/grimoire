@@ -1,6 +1,5 @@
 package io.grimoire.ui.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
@@ -29,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.grimoire.ui.resources.*
 import io.grimoire.ui.theme.ColorTheme
@@ -126,12 +124,6 @@ private fun ColorThemeChip(
     onClick: () -> Unit,
 ) {
     val alpha = if (isEnabled) 1f else 0.4f
-    val borderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
-    val borderWidth = if (isSelected) 2.dp else 1.dp
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -142,36 +134,41 @@ private fun ColorThemeChip(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .border(BorderStroke(borderWidth, borderColor), RoundedCornerShape(16.dp))
+            .then(
+                if (isSelected) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy((-10).dp),
-            ) {
-                SwatchDot(primary, alpha)
-                SwatchDot(secondary, alpha)
-                SwatchDot(tertiary, alpha)
-            }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy((-10).dp),
+        ) {
+            SwatchDot(primary, alpha)
+            SwatchDot(secondary, alpha)
+            SwatchDot(tertiary, alpha)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+            )
             if (isSelected) {
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        .padding(2.dp),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
 
@@ -181,8 +178,7 @@ private fun SwatchDot(color: Color, alpha: Float) {
         modifier = Modifier
             .size(28.dp)
             .clip(CircleShape)
-            .background(color.copy(alpha = color.alpha * alpha))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha), CircleShape),
+            .background(color.copy(alpha = color.alpha * alpha)),
     )
 }
 

@@ -8,9 +8,7 @@
     <string name="action_expand">توسيع</string>
     <string name="action_collapse">طي</string>
     <string name="action_clear_log">مسح السجل</string>
-    <string name="action_set">تعيين</string>
-    <string name="action_choose">اختيار</string>
-    <string name="action_restore">استعادة</string>
+    <string name="action_set">تعيين الوقت</string>
     <string name="action_disconnect">قطع الاتصال</string>
     <string name="action_dismiss">تجاهل</string>
     <string name="action_try_again">حاول مجددًا</string>
@@ -30,8 +28,6 @@
     <!-- More -->
     <string name="more_title">المزيد</string>
     <string name="more_incognito">التصفّح المتخفي</string>
-    <string name="more_incognito_enabled">لا يُسجَّل السجل في هذه الجلسة</string>
-    <string name="more_incognito_disabled">إيقاف سجل القراءة والتصفّح مؤقتًا</string>
     <string name="incognito_banner">التصفّح المتخفي · السجل متوقف مؤقتًا</string>
     <string name="more_updates">التحديثات</string>
     <plurals name="more_subscribed_updates_summary">
@@ -50,9 +46,7 @@
         <item quantity="many">%1$d فصلًا جديدًا في مكتبتك</item>
         <item quantity="other">%1$d فصل جديد في مكتبتك</item>
     </plurals>
-    <string name="more_no_new_chapters">لا توجد فصول جديدة</string>
     <string name="more_history">السجل</string>
-    <string name="more_history_summary">الفصول المقروءة مؤخرًا والروايات المتصفَّحة</string>
     <string name="more_downloads">التنزيلات</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="zero">قيد التنفيذ: %1$d</item>
@@ -62,10 +56,7 @@
         <item quantity="many">قيد التنفيذ: %1$d</item>
         <item quantity="other">قيد التنفيذ: %1$d</item>
     </plurals>
-    <string name="more_downloads_summary">الفصول المنزّلة وقائمة الانتظار</string>
     <string name="more_tasks">المهام</string>
-    <string name="more_tasks_summary">التنزيلات والمزامنات الجارية، وسجلها</string>
-    <string name="more_update_warnings">تحذيرات التحديث</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="zero">%1$d رواية تحتاج إلى انتباه</item>
         <item quantity="one">%1$d رواية تحتاج إلى انتباه</item>
@@ -74,41 +65,36 @@
         <item quantity="many">%1$d روايةً تحتاج إلى انتباه</item>
         <item quantity="other">%1$d رواية تحتاج إلى انتباه</item>
     </plurals>
-    <string name="more_no_refresh_problems">لا توجد مشكلات في التحديث</string>
     <string name="more_statistics">الإحصاءات</string>
-    <string name="more_statistics_summary">نشاطك في القراءة</string>
-    <string name="more_settings_summary">المظهر، المكتبة، القارئ، النسخ الاحتياطية</string>
     <string name="more_tours">الجولات</string>
-    <string name="more_tours_summary">إعادة تشغيل الجولات الإرشادية داخل التطبيق</string>
     <string name="more_about">حول</string>
-    <string name="more_about_summary">الإصدار، قناة التحديث، التراخيص</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">ابدأ</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">جولة الترحيب</string>
-    <string name="tour_welcome_description">الأساسيات: المكتبة والتصفّح والمصادر والإعدادات.</string>
+    <string name="tour_welcome_description">المكتبة والتصفّح والإضافات والإعدادات.</string>
     <string name="tour_step_welcome_title">مرحبًا بك في Grimoire</string>
-    <string name="tour_step_welcome_body">جولة سريعة على الأساسيات — تستغرق نحو 20 ثانية.</string>
+    <string name="tour_step_welcome_body">تستغرق هذه الجولة نحو 20 ثانية.</string>
     <string name="tour_step_library_title">مكتبتك</string>
     <string name="tour_step_library_body">الروايات التي تضيفها تُحفظ هنا، مرتبة في فئات.</string>
     <string name="tour_step_browse_title">تصفّح</string>
     <string name="tour_step_browse_body">انقر على «تصفّح» للعثور على روايات من مصادرك.</string>
-    <string name="tour_step_extensions_title">المصادر والإضافات</string>
-    <string name="tour_step_extensions_body">تُثبَّت المصادر من هنا. افتحها لترى ما هو متاح.</string>
+    <string name="tour_step_extensions_title">الإضافات</string>
+    <string name="tour_step_extensions_body">ثبّت الإضافات هنا لإضافة مصادر للروايات.</string>
     <string name="tour_open_extensions">فتح الإضافات</string>
     <string name="tour_step_repositories_title">المستودعات</string>
-    <string name="tour_step_repositories_body">تأتي المصادر من المستودعات. المستودع الرسمي مضاف بالفعل — انقر هنا لإدارتها أو لإضافة مستودعك الخاص.</string>
-    <string name="tour_step_more_title">كل شيء آخر</string>
+    <string name="tour_step_repositories_body">تأتي الإضافات من المستودعات. المستودع الرسمي مضاف بالفعل. انقر هنا لإضافة مستودعك.</string>
+    <string name="tour_step_more_title">المزيد</string>
     <string name="tour_step_more_body">التنزيلات والإحصاءات والنسخ الاحتياطية والإعدادات موجودة ضمن «المزيد».</string>
-    <string name="tour_step_done_title">أنت جاهز تمامًا</string>
-    <string name="tour_step_done_body">أعد تشغيل أي جولة من المزيد ← الجولات.</string>
+    <string name="tour_step_done_title">اكتملت الجولة</string>
+    <string name="tour_step_done_body">يمكنك إعادة أي جولة من قسم الجولات ضمن المزيد.</string>
     <string name="tour_library_title">جولة المكتبة</string>
     <string name="tour_library_description">البحث والتصفية والفئات والإجراءات الجماعية.</string>
     <string name="tour_step_library_find_title">البحث والتصفية</string>
     <string name="tour_step_library_find_body">ابحث في مكتبتك، أو رتّبها وصفِّها حسب الحالة والمصدر والتقييم وغير ذلك.</string>
     <string name="tour_step_library_refresh_title">التحقق من الفصول الجديدة</string>
-    <string name="tour_step_library_refresh_body">حدّث المكتبة كلها، أو الفئة التي تعرضها فقط.</string>
+    <string name="tour_step_library_refresh_body">حدّث المكتبة كلها أو الفئة التي تعرضها فقط.</string>
     <string name="tour_step_library_menu_title">الفئات والاستيراد</string>
     <string name="tour_step_library_menu_body">أنشئ الفئات من هنا، ثم اسحب للتنقّل بينها. يمكنك أيضًا استيراد ملفات EPUB/TXT.</string>
     <string name="tour_step_library_select_title">تحديد عدة روايات</string>
@@ -124,7 +110,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">اكتشف الروايات عبر تصنيفات NovelUpdates وأحدث الإصدارات والبحث. يمكنك إخفاء هذا القسم من إعدادات التصفّح.</string>
     <string name="tour_step_browse_extensions_title">إدارة الإضافات</string>
-    <string name="tour_step_browse_extensions_body">ثبّت المصادر وحدّثها وأزلها. تظهر شارة هنا عندما تتوفر تحديثات.</string>
+    <string name="tour_step_browse_extensions_body">ثبّت الإضافات وحدّثها وأزلها. تظهر شارة هنا عند توفّر تحديثات.</string>
     <string name="tour_novel_title">جولة صفحة الرواية</string>
     <string name="tour_novel_description">مكتبتك وتنبيهات الفصول الجديدة والتنزيلات وأدوات الفصول.</string>
     <string name="tour_novel_hint">تبدأ في المرة القادمة التي تفتح فيها رواية</string>
@@ -137,13 +123,13 @@
     <string name="tour_step_novel_chapters_title">أدوات الفصول</string>
     <string name="tour_step_novel_chapters_body">ابحث في قائمة الفصول ورتّبها. انقر على عدد الفصول للانتقال إلى فصل، أو اضغط مطولًا على الفصول لتحديد عدة فصول.</string>
     <string name="tour_step_novel_read_title">ابدأ القراءة</string>
-    <string name="tour_step_novel_read_body">ابدأ من الفصل الأول، أو تابع من حيث توقفت تمامًا.</string>
+    <string name="tour_step_novel_read_body">ابدأ من الفصل الأول، أو تابع من حيث توقفت.</string>
     <string name="tour_reader_title">جولة القارئ</string>
     <string name="tour_reader_description">عناصر تحكم القارئ والمظهر والقراءة بصوت عالٍ.</string>
     <string name="tour_reader_hint">تبدأ في المرة القادمة التي تفتح فيها فصلًا</string>
     <string name="tour_step_reader_tap_title">إظهار عناصر التحكم</string>
     <string name="tour_step_reader_tap_body">انقر على الصفحة لإظهار عناصر تحكم القارئ أو إخفائها. جرّب ذلك الآن.</string>
-    <string name="tour_step_reader_settings_title">اجعله على ذوقك</string>
+    <string name="tour_step_reader_settings_title">إعدادات القارئ</string>
     <string name="tour_step_reader_settings_body">غيّر الخط وحجم النص والتباعد والألوان وغير ذلك.</string>
     <string name="tour_step_reader_read_aloud_title">القراءة بصوت عالٍ</string>
     <string name="tour_step_reader_read_aloud_body">استمع إلى الفصل عبر تحويل النص إلى كلام.</string>
@@ -152,14 +138,13 @@
     <string name="tour_step_reader_mark_read_title">تعليم كمقروء</string>
     <string name="tour_step_reader_mark_read_body">علّم هذا الفصل كمقروء أو غير مقروء.</string>
     <string name="tour_step_reader_webview_title">الصفحة الأصلية</string>
-    <string name="tour_step_reader_webview_body">افتح الفصل على موقع المصدر — مفيد لتسجيل الدخول أو اختبارات captcha أو فصل لم يُحمَّل.</string>
+    <string name="tour_step_reader_webview_body">افتح الفصل على موقع المصدر إذا لم يُحمّل أو تطلّب تسجيل الدخول.</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">التشخيص</string>
-    <string name="privacy_diagnostics_note">بيانات التشخيص مجهولة الهوية ولا تتضمن أبدًا بيانات شخصية أو عناوين روايات أو روابط. كل شيء متوقف ما لم تفعّله بنفسك.</string>
+    <string name="privacy_diagnostics_note">بيانات التشخيص مجهولة الهوية ولا تتضمن أبدًا بيانات شخصية أو عناوين روايات أو روابط.</string>
     <string name="privacy_crash_reports">إرسال تقارير الأعطال</string>
-    <string name="privacy_crash_reports_summary">تتبعات مكدس مجهولة عند تعطل التطبيق</string>
-    <string name="privacy_usage_analytics">إرسال تحليلات استخدام مجهولة</string>
+    <string name="privacy_crash_reports_summary">تفاصيل ما حدث عند تعطّل التطبيق</string>
+    <string name="privacy_usage_analytics">إرسال إحصاءات الاستخدام</string>
     <string name="privacy_usage_analytics_summary">الميزات المستخدمة، لتوجيه ما نطوّره لاحقًا</string>
 
     <!-- Chapter download notifications -->
@@ -181,7 +166,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">جارٍ تنزيل التحديث</string>
     <string name="app_update_notification_downloading_version">جارٍ تنزيل التحديث %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s ميغابايت</string>
+    <string name="app_update_notification_progress">%1$d%%، %2$s / %3$s ميغابايت</string>
     <string name="app_update_notification_size">%1$s ميغابايت</string>
     <string name="app_update_notification_starting">جارٍ البدء…</string>
     <string name="app_update_notification_ready">التحديث جاهز للتثبيت</string>
@@ -195,11 +180,12 @@
     <string name="downloads_title">التنزيلات</string>
     <string name="downloads_settings">إعدادات التنزيل</string>
     <string name="downloads_no_filter_matches">لا توجد تنزيلات تطابق عوامل التصفية المحددة.</string>
+    <string name="downloads_clear_filters">مسح عوامل التصفية</string>
     <string name="downloads_parallel">التنزيلات المتوازية</string>
     <string name="downloads_parallel_summary">عدد الفصول التي تُنزَّل في الوقت نفسه</string>
     <string name="downloads_move_to_top">نقل إلى الأعلى</string>
-    <string name="downloads_cancel_failed">إلغاء الفاشلة</string>
-    <string name="downloads_redownload">إعادة التنزيل</string>
+    <string name="downloads_cancel_failed">مسح التنزيلات الفاشلة</string>
+    <string name="downloads_redownload">التنزيل مجددًا</string>
     <string name="downloads_delete_download">حذف التنزيل</string>
     <string name="downloads_delete_options">خيارات التنزيل</string>
     <string name="downloads_empty">لا توجد تنزيلات</string>
@@ -242,30 +228,30 @@
 
     <!-- Statistics -->
     <string name="statistics_title">الإحصاءات</string>
-    <string name="statistics_reading">القراءة</string>
     <string name="statistics_chapters_read">الفصول المقروءة</string>
     <string name="statistics_words_read">الكلمات المقروءة</string>
     <string name="statistics_novels_completed">الروايات المكتملة</string>
     <string name="statistics_novels_started">الروايات التي بدأتها</string>
-    <string name="statistics_average_words">متوسط الكلمات / فصل</string>
     <string name="statistics_last_read">آخر قراءة</string>
     <string name="statistics_library">المكتبة</string>
-    <string name="statistics_library_novels">الروايات في المكتبة</string>
-    <string name="statistics_library_chapters">فصول المكتبة</string>
-    <string name="statistics_library_unread">غير المقروء في المكتبة</string>
-    <string name="statistics_downloaded">المنزّلة</string>
+    <string name="statistics_library_novels">الروايات</string>
+    <string name="statistics_library_chapters">الفصول</string>
+    <string name="statistics_library_unread">غير مقروء</string>
+    <string name="statistics_downloaded">الفصول المنزّلة</string>
     <string name="statistics_empty_hint">اقرأ بعض الفصول لبدء تتبّع الإحصاءات.</string>
-    <string name="statistics_counting_hint">تُحتسب الإحصاءات لكل فصل مرة واحدة — التعليم كغير مقروء لا ينقصها.</string>
 
     <!-- Tasks -->
     <string name="tasks_title">المهام</string>
-    <string name="tasks_empty">لا توجد مهام بعد.\nتظهر التنزيلات ومزامنات المكتبة هنا أثناء تشغيلها،\nوتُحفظ نتائجها في الأسفل.</string>
+    <string name="tasks_empty">لا توجد مهام بعد.\nتظهر التنزيلات وتحديثات المكتبة هنا.</string>
     <string name="tasks_running">قيد التشغيل</string>
     <string name="tasks_history">السجل</string>
     <string name="tasks_clear_title">هل تريد مسح سجل المهام؟</string>
-    <string name="tasks_clear_message">يزيل سجل مزامنات المكتبة والتنزيلات المكتملة. لا تتأثر المهام الجارية.</string>
+    <string name="tasks_clear_message">يزيل التنزيلات وتحديثات المكتبة المنتهية من هذه القائمة. لا تتأثر المهام الجارية.</string>
     <string name="tasks_cancel_named">إلغاء %1$s</string>
     <string name="tasks_finished_with_errors">انتهت مع أخطاء</string>
+    <string name="tasks_error_unknown">حدث خطأ ما. حاول لاحقًا.</string>
+    <string name="tasks_error_timed_out">انتهت مهلة الاتصال</string>
+    <string name="tasks_error_offline">لا يوجد اتصال بالإنترنت</string>
     <string name="tasks_updating_library">جارٍ تحديث المكتبة</string>
     <string name="tasks_starting">جارٍ البدء…</string>
     <plurals name="tasks_novels_progress">
@@ -276,7 +262,6 @@
         <item quantity="many">%1$d / %2$d روايةً</item>
         <item quantity="other">%1$d / %2$d رواية</item>
     </plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">جارٍ تنزيل الفصول</string>
     <plurals name="tasks_chapters_remaining">
         <item quantity="zero">المتبقي: %1$d فصل</item>
@@ -287,7 +272,7 @@
         <item quantity="other">المتبقي: %1$d فصل</item>
     </plurals>
     <string name="tasks_downloads">التنزيلات</string>
-    <string name="tasks_library_sync">مزامنة المكتبة</string>
+    <string name="tasks_library_sync">تحديثات المكتبة</string>
     <plurals name="tasks_downloaded_summary">
         <item quantity="zero">تم تنزيل %1$d فصل</item>
         <item quantity="one">تم تنزيل %1$d فصل</item>
@@ -303,14 +288,6 @@
         <item quantity="few">الفاشلة: %1$d</item>
         <item quantity="many">الفاشلة: %1$d</item>
         <item quantity="other">الفاشلة: %1$d</item>
-    </plurals>
-    <plurals name="tasks_checked_novels">
-        <item quantity="zero">تم فحص %1$d رواية</item>
-        <item quantity="one">تم فحص %1$d رواية</item>
-        <item quantity="two">تم فحص %1$d روايتين</item>
-        <item quantity="few">تم فحص %1$d روايات</item>
-        <item quantity="many">تم فحص %1$d روايةً</item>
-        <item quantity="other">تم فحص %1$d رواية</item>
     </plurals>
     <plurals name="tasks_new_chapters">
         <item quantity="zero">%1$d فصل جديد</item>
@@ -336,7 +313,6 @@
         <item quantity="many">%1$d خطأً</item>
         <item quantity="other">%1$d خطأ</item>
     </plurals>
-    <string name="tasks_sync_failed">فشلت مزامنة المكتبة · %1$s</string>
     <string name="library_update_downloading_new">جارٍ تنزيل الفصول الجديدة</string>
     <string name="library_update_chapter_queued">%1$s · +%2$d في الانتظار</string>
     <plurals name="library_update_new_locked_chapters">
@@ -430,7 +406,7 @@
     <!-- Crash report -->
     <string name="crash_title">تعطّل التطبيق</string>
     <string name="crash_empty">لا يتوفر تقرير عن العطل.</string>
-    <string name="crash_description">أُغلق التطبيق بشكل غير متوقع في آخر مرة جرى تشغيله. يساعد إرسال تقرير على إصلاح المشكلة — وتفاصيل العطل أدناه معبّأة مسبقًا. يمكنك أيضًا نسخها لمشاركتها في مكان آخر.</string>
+    <string name="crash_description">أُغلق Grimoire بشكل غير متوقع. أرسل تقريرًا للمساعدة في إصلاح المشكلة.</string>
     <string name="crash_no_browser">لا يتوفر متصفح لفتح GitHub.</string>
     <string name="crash_report_github">الإبلاغ على GitHub</string>
     <string name="crash_details_copied">تم نسخ تفاصيل العطل.</string>

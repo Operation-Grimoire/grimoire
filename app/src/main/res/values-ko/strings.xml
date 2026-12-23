@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">설정</string>
+    <string name="settings_group_reading">읽기</string>
+    <string name="settings_group_data">데이터 및 개인정보</string>
+    <string name="settings_group_novels">소설</string>
+    <string name="settings_group_general">일반</string>
     <string name="settings_appearance_title">화면</string>
-    <string name="settings_appearance_subtitle">테마, 동적 색상</string>
     <string name="settings_behavior_title">동작</string>
-    <string name="settings_behavior_subtitle">햅틱 피드백</string>
     <string name="settings_library_title">서재</string>
-    <string name="settings_library_subtitle">표시 방식, 그리드 열</string>
     <string name="settings_browse_title">탐색</string>
-    <string name="settings_browse_subtitle">표시 방식, 그리드 열</string>
     <string name="settings_languages_title">언어</string>
-    <string name="settings_languages_subtitle">앱 언어, 소스 언어</string>
     <string name="settings_reader_title">뷰어</string>
-    <string name="settings_reader_subtitle">글꼴 크기, 읽기 방향</string>
-    <string name="settings_tts_title">텍스트 음성 변환</string>
-    <string name="settings_tts_subtitle">엔진, 음성, 말하기 속도</string>
+    <string name="settings_tts_title">읽어주기</string>
     <string name="settings_library_updates_title">서재 업데이트</string>
-    <string name="settings_library_updates_subtitle">서재 예약 새로고침</string>
     <string name="settings_backup_title">백업 및 복원</string>
-    <string name="settings_backup_subtitle">내보내기, 가져오기, 예약 백업</string>
-    <string name="settings_data_title">데이터 관리</string>
-    <string name="settings_data_subtitle">저장 공간 사용량, 캐시 및 탐색 데이터 삭제</string>
+    <string name="settings_data_title">저장 공간</string>
     <string name="settings_privacy_title">개인정보 보호</string>
-    <string name="settings_privacy_subtitle">오류 보고서 및 익명 사용 통계</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">NovelUpdates 정보 패널 표시</string>
     <string name="settings_connections_title">연결</string>
-    <string name="settings_connections_subtitle">외부 계정 및 서비스</string>
 
     <!-- Languages screen -->
     <string name="languages_title">언어</string>
     <string name="languages_app_language_title">앱 언어</string>
-    <string name="languages_app_language_subtitle">앱 화면에 사용할 언어를 선택하세요</string>
-    <string name="languages_source_language_title">소스 언어</string>
-    <string name="languages_source_language_subtitle">다국어 소스에서 기본으로 표시할 언어를 선택하세요</string>
     <string name="language_picker_title">앱 언어</string>
     <string name="language_option_system">시스템 기본값</string>
     <string name="onboarding_welcome_title">Grimoire에 오신 것을 환영해요</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">라이브러리로 이동</string>
     <string name="onboarding_languages_search_hint">언어 검색…</string>
     <string name="onboarding_languages_all">모든 언어</string>
-    <string name="onboarding_appearance_title">나만의 스타일 설정</string>
+    <string name="onboarding_appearance_title">화면</string>
     <string name="onboarding_appearance_subtitle">라이트/다크 모드와 원하는 색상 팔레트를 선택하세요. 설정에서 언제든 바꿀 수 있어요.</string>
     <string name="onboarding_appearance_preview_title">성계 기록보관소 연대기</string>
-    <string name="onboarding_appearance_preview_meta">64화 중 42화 · 읽는 중</string>
+    <string name="onboarding_appearance_preview_meta">64화 중 42화, 읽는 중</string>
     <string name="onboarding_appearance_preview_badge">이어보기</string>
     <string name="onboarding_notifications_title">새 소식 받기</string>
     <string name="onboarding_notifications_subtitle">새 챕터가 올라오거나 다운로드가 완료될 때 알림을 받을 수 있습니다.</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">예약 백업</string>
     <string name="onboarding_notifications_benefit_backups_body">자동 백업에 문제가 생기면 알림으로 알려드려요.</string>
     <string name="onboarding_notifications_enabled_title">알림이 켜져 있어요</string>
-    <string name="onboarding_notifications_enabled_body">챕터 및 다운로드 알림을 받을 준비가 됐어요.</string>
+    <string name="onboarding_notifications_enabled_body">새 챕터와 완료된 다운로드를 알려드려요.</string>
     <string name="onboarding_notifications_allow">알림 허용</string>
     <string name="onboarding_notifications_denied_hint">Grimoire 알림이 차단되어 있습니다. 시스템 설정에서 언제든 켤 수 있어요.</string>
     <string name="onboarding_notifications_open_settings">앱 설정 열기</string>
     <string name="onboarding_privacy_title">개인정보 및 진단</string>
     <string name="onboarding_privacy_subtitle">익명 진단 데이터로 Grimoire 개선에 도움을 주세요. 개인 정보는 수집되지 않습니다.</string>
     <string name="onboarding_privacy_footer">진단 데이터에는 소설 제목, 링크, 읽기 기록이 포함되지 않습니다. 계정 동기화를 켜면 서재 정보와 읽기 진행 상황이 동기화 서비스로 전송됩니다.</string>
-    <string name="onboarding_ready_title">모든 준비가 끝났어요!</string>
-    <string name="onboarding_ready_subtitle">바로 라이브러리로 들어가거나 첫 책을 추가할 방법을 선택해 보세요.</string>
+    <string name="onboarding_ready_title">설정 완료</string>
+    <string name="onboarding_ready_subtitle">서재를 열거나 첫 책을 추가하세요.</string>
     <string name="onboarding_quickstart_section">빠른 시작</string>
     <string name="onboarding_quickstart_extensions_title">확장 둘러보기</string>
-    <string name="onboarding_quickstart_extensions_subtitle">읽기 소스를 설치해 웹소설을 찾고 구독하세요.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">확장 기능을 설치해 웹소설을 찾고 구독하세요.</string>
     <string name="onboarding_quickstart_import_subtitle">기기에 있는 EPUB 또는 TXT 파일을 바로 불러옵니다.</string>
     <string name="onboarding_tour_card_title">간단한 대화형 둘러보기를 시작할까요?</string>
-    <string name="onboarding_tour_card_subtitle">서재, 탐색, 확장 기능, 더보기를 20초 만에 살펴보세요. 더보기 › 둘러보기에서 언제든 다시 볼 수 있어요.</string>
+    <string name="onboarding_tour_card_subtitle">약 20초 걸려요. 나중에 더보기에서 다시 볼 수 있어요.</string>
     <string name="onboarding_tour_start">둘러보기 시작</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">%1$d개 선택됨</item>
@@ -279,8 +267,6 @@
     <string name="action_open_in_browser">브라우저에서 열기</string>
     <string name="action_copy_url">URL 복사</string>
     <string name="action_stop_loading">로딩 중지</string>
-    <string name="action_decrease">줄이기</string>
-    <string name="action_increase">늘리기</string>
     <string name="action_clear_search">검색어 지우기</string>
     <string name="action_download">다운로드</string>
     <string name="action_open_extensions">확장 기능 열기</string>
@@ -578,26 +564,16 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">%1$s 언어</string>
     <string name="source_settings_empty">이 소스에는 설정이 없어요.</string>
-    <string name="source_settings_content">콘텐츠</string>
-    <string name="source_settings_content_languages">콘텐츠 언어</string>
-    <string name="source_settings_using_global">전역 설정 사용 중</string>
-    <string name="source_settings_override">개별 설정</string>
-    <string name="source_settings_no_filter">필터 없음</string>
     <plurals name="source_settings_language_count">
         <item quantity="other">언어 %1$d개</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">미러</string>
     <string name="source_settings_account">계정</string>
-    <string name="source_settings_sign_in_status">로그인 상태</string>
     <string name="source_settings_signed_in">로그인됨</string>
     <string name="source_settings_not_signed_in">로그인 안 됨</string>
     <string name="source_settings_checking">확인 중…</string>
-    <string name="source_settings_log_in_again">다시 로그인</string>
-    <string name="source_settings_log_out">로그아웃</string>
     <string name="source_settings_configuration">구성</string>
     <string name="source_settings_test_configuration">구성 테스트</string>
-    <string name="source_settings_saved">저장됨</string>
     <string name="source_login_title">%1$s에 로그인</string>
     <string name="source_login_unsupported">이 소스는 로그인을 지원하지 않아요.</string>
     <string name="webview_url_copied">URL을 복사했어요</string>
@@ -686,7 +662,7 @@
     <string name="error_imported_book_not_found">가져온 책을 찾을 수 없어요</string>
     <string name="error_save_to_library_first">먼저 이 소설을 서재에 저장하세요</string>
     <string name="source_validate_nothing">이 소스에는 검증할 항목이 없어요.</string>
-    <string name="source_validate_failed">검증에 실패했어요.</string>
+    <string name="source_validate_failed">이 설정이 작동하지 않았어요. 확인하고 다시 시도하세요.</string>
     <plurals name="novel_export_success"><item quantity="other">챕터 %1$d개를 내보냈어요</item></plurals>
     <string name="extension_api_required">확장 기능에는 API %1$s가 필요해요 (앱 API: %2$s)</string>
     <string name="reader_position_save_error">읽기 위치를 저장하지 못했습니다</string>

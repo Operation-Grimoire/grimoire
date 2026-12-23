@@ -8,9 +8,7 @@
     <string name="action_expand">展開</string>
     <string name="action_collapse">收合</string>
     <string name="action_clear_log">清除紀錄</string>
-    <string name="action_set">設定</string>
-    <string name="action_choose">選擇</string>
-    <string name="action_restore">還原</string>
+    <string name="action_set">設定時間</string>
     <string name="action_disconnect">中斷連結</string>
     <string name="action_dismiss">關閉</string>
     <string name="action_try_again">再試一次</string>
@@ -30,8 +28,6 @@
     <!-- More -->
     <string name="more_title">更多</string>
     <string name="more_incognito">無痕模式</string>
-    <string name="more_incognito_enabled">本次工作階段不會記錄歷史紀錄</string>
-    <string name="more_incognito_disabled">暫停記錄閱讀與瀏覽紀錄</string>
     <string name="incognito_banner">無痕模式 · 已暫停記錄</string>
     <string name="more_updates">更新</string>
     <plurals name="more_subscribed_updates_summary">
@@ -40,55 +36,45 @@
     <plurals name="more_updates_summary">
         <item quantity="other">書櫃中共有 %1$d 個新章節</item>
     </plurals>
-    <string name="more_no_new_chapters">沒有新章節</string>
     <string name="more_history">歷史紀錄</string>
-    <string name="more_history_summary">最近閱讀的章節和瀏覽過的小說</string>
     <string name="more_downloads">下載</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="other">%1$d 項進行中</item>
     </plurals>
-    <string name="more_downloads_summary">已下載的章節和下載佇列</string>
     <string name="more_tasks">工作</string>
-    <string name="more_tasks_summary">執行中的下載和同步，以及其歷史紀錄</string>
-    <string name="more_update_warnings">更新警告</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">%1$d 本小說需要處理</item>
     </plurals>
-    <string name="more_no_refresh_problems">重新整理沒有問題</string>
     <string name="more_statistics">統計資料</string>
-    <string name="more_statistics_summary">你的閱讀活動</string>
-    <string name="more_settings_summary">外觀、書櫃、閱讀器、備份</string>
     <string name="more_tours">導覽</string>
-    <string name="more_tours_summary">重新播放應用程式內的導覽</string>
     <string name="more_about">關於</string>
-    <string name="more_about_summary">版本、更新管道、授權</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">開始</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">歡迎導覽</string>
-    <string name="tour_welcome_description">基本功能：書櫃、瀏覽、來源和設定。</string>
+    <string name="tour_welcome_description">書櫃、瀏覽、擴充功能和設定。</string>
     <string name="tour_step_welcome_title">歡迎使用 Grimoire</string>
-    <string name="tour_step_welcome_body">快速認識基本功能，大約只需 20 秒。</string>
+    <string name="tour_step_welcome_body">這段導覽約需 20 秒。</string>
     <string name="tour_step_library_title">你的書櫃</string>
     <string name="tour_step_library_body">你加入的小說都會放在這裡，並依分類整理。</string>
     <string name="tour_step_browse_title">瀏覽</string>
     <string name="tour_step_browse_body">輕觸「瀏覽」即可在你的來源中尋找小說。</string>
-    <string name="tour_step_extensions_title">來源與擴充功能</string>
-    <string name="tour_step_extensions_body">來源從這裡安裝。開啟後即可查看有哪些可用。</string>
+    <string name="tour_step_extensions_title">擴充功能</string>
+    <string name="tour_step_extensions_body">在這裡安裝擴充功能，即可加入小說來源。</string>
     <string name="tour_open_extensions">開啟擴充功能</string>
     <string name="tour_step_repositories_title">存放庫</string>
-    <string name="tour_step_repositories_body">來源來自存放庫。官方存放庫已預先加入，輕觸這裡即可管理或新增你自己的存放庫。</string>
-    <string name="tour_step_more_title">其他功能</string>
+    <string name="tour_step_repositories_body">擴充功能來自儲存庫。官方儲存庫已加入。輕觸這裡可加入你自己的儲存庫。</string>
+    <string name="tour_step_more_title">更多</string>
     <string name="tour_step_more_body">下載、統計資料、備份和設定都在「更多」裡。</string>
-    <string name="tour_step_done_title">一切就緒</string>
-    <string name="tour_step_done_body">可隨時在「更多 → 導覽」重新播放任何導覽。</string>
+    <string name="tour_step_done_title">導覽完成</string>
+    <string name="tour_step_done_body">你可以在「更多」中重看任何導覽。</string>
     <string name="tour_library_title">書櫃導覽</string>
     <string name="tour_library_description">搜尋、篩選、分類和批次操作。</string>
     <string name="tour_step_library_find_title">尋找與篩選</string>
     <string name="tour_step_library_find_body">搜尋書櫃，或依狀態、來源、評分等排序和篩選。</string>
     <string name="tour_step_library_refresh_title">檢查新章節</string>
-    <string name="tour_step_library_refresh_body">重新整理整個書櫃，或只重新整理目前查看的分類。</string>
+    <string name="tour_step_library_refresh_body">更新整個書櫃，或只更新目前的分類。</string>
     <string name="tour_step_library_menu_title">分類與匯入</string>
     <string name="tour_step_library_menu_body">在這裡建立分類，然後左右滑動切換。也可以匯入 EPUB/TXT 檔案。</string>
     <string name="tour_step_library_select_title">多選</string>
@@ -104,7 +90,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">透過 NovelUpdates 的排行榜、最新發布和搜尋探索小說。可在「瀏覽」設定中隱藏此區塊。</string>
     <string name="tour_step_browse_extensions_title">管理擴充功能</string>
-    <string name="tour_step_browse_extensions_body">安裝、更新和移除來源。有可用更新時，這裡會顯示標記。</string>
+    <string name="tour_step_browse_extensions_body">安裝、更新和移除擴充功能。有更新時這裡會顯示標記。</string>
     <string name="tour_novel_title">小說頁面導覽</string>
     <string name="tour_novel_description">書櫃、新章節通知、下載和章節工具。</string>
     <string name="tour_novel_hint">下次開啟小說時開始</string>
@@ -117,13 +103,13 @@
     <string name="tour_step_novel_chapters_title">章節工具</string>
     <string name="tour_step_novel_chapters_body">搜尋和排序章節清單。輕觸章節數即可跳至指定章節，長按章節可選取多個。</string>
     <string name="tour_step_novel_read_title">開始閱讀</string>
-    <string name="tour_step_novel_read_body">從第一章開始，或從上次停下的地方繼續。</string>
+    <string name="tour_step_novel_read_body">從第一章開始，或從上次的位置繼續。</string>
     <string name="tour_reader_title">閱讀器導覽</string>
     <string name="tour_reader_description">閱讀器控制項、外觀和朗讀。</string>
     <string name="tour_reader_hint">下次開啟章節時開始</string>
     <string name="tour_step_reader_tap_title">顯示控制項</string>
     <string name="tour_step_reader_tap_body">輕觸頁面即可顯示或隱藏閱讀器控制項。現在就試試看。</string>
-    <string name="tour_step_reader_settings_title">打造專屬風格</string>
+    <string name="tour_step_reader_settings_title">閱讀器設定</string>
     <string name="tour_step_reader_settings_body">變更字型、文字大小、間距、色彩等。</string>
     <string name="tour_step_reader_read_aloud_title">朗讀</string>
     <string name="tour_step_reader_read_aloud_body">使用文字轉語音收聽本章。</string>
@@ -132,14 +118,13 @@
     <string name="tour_step_reader_mark_read_title">標為已讀</string>
     <string name="tour_step_reader_mark_read_body">將本章標為已讀或未讀。</string>
     <string name="tour_step_reader_webview_title">原始網頁</string>
-    <string name="tour_step_reader_webview_body">在來源網站上開啟本章，方便登入、通過驗證碼或處理未載入的章節。</string>
+    <string name="tour_step_reader_webview_body">如果章節未載入或需要登入，可在來源網站上開啟。</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">診斷</string>
-    <string name="privacy_diagnostics_note">診斷資料皆為匿名，絕不包含個人資料、小說標題或連結。除非你主動開啟，否則所有項目皆為關閉。</string>
+    <string name="privacy_diagnostics_note">診斷資料皆為匿名，絕不包含個人資料、小說標題或連結。</string>
     <string name="privacy_crash_reports">傳送當機報告</string>
-    <string name="privacy_crash_reports_summary">應用程式當機時傳送匿名的堆疊追蹤</string>
-    <string name="privacy_usage_analytics">傳送匿名使用情形分析</string>
+    <string name="privacy_crash_reports_summary">應用程式當機時的錯誤詳情</string>
+    <string name="privacy_usage_analytics">傳送使用統計</string>
     <string name="privacy_usage_analytics_summary">了解哪些功能較常使用，作為後續開發的參考</string>
 
     <!-- Chapter download notifications -->
@@ -156,7 +141,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">正在下載更新</string>
     <string name="app_update_notification_downloading_version">正在下載更新 %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%，%2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">正在開始…</string>
     <string name="app_update_notification_ready">更新已可安裝</string>
@@ -170,10 +155,11 @@
     <string name="downloads_title">下載</string>
     <string name="downloads_settings">下載設定</string>
     <string name="downloads_no_filter_matches">沒有符合所選篩選條件的下載項目。</string>
+    <string name="downloads_clear_filters">清除篩選</string>
     <string name="downloads_parallel">同時下載數</string>
     <string name="downloads_parallel_summary">同時下載的章節數量</string>
     <string name="downloads_move_to_top">移至頂端</string>
-    <string name="downloads_cancel_failed">取消失敗項目</string>
+    <string name="downloads_cancel_failed">清除失敗的下載</string>
     <string name="downloads_redownload">重新下載</string>
     <string name="downloads_delete_download">刪除下載內容</string>
     <string name="downloads_delete_options">下載選項</string>
@@ -189,45 +175,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">統計資料</string>
-    <string name="statistics_reading">閱讀</string>
     <string name="statistics_chapters_read">已讀章節</string>
     <string name="statistics_words_read">已讀字數</string>
     <string name="statistics_novels_completed">已讀完的小說</string>
     <string name="statistics_novels_started">已開始的小說</string>
-    <string name="statistics_average_words">平均字數 / 章</string>
     <string name="statistics_last_read">最後閱讀</string>
     <string name="statistics_library">書櫃</string>
-    <string name="statistics_library_novels">書櫃中的小說</string>
-    <string name="statistics_library_chapters">書櫃章節</string>
-    <string name="statistics_library_unread">書櫃中未讀</string>
-    <string name="statistics_downloaded">已下載</string>
+    <string name="statistics_library_novels">小說</string>
+    <string name="statistics_library_chapters">章節</string>
+    <string name="statistics_library_unread">未讀</string>
+    <string name="statistics_downloaded">已下載章節</string>
     <string name="statistics_empty_hint">讀幾章後就會開始記錄統計資料。</string>
-    <string name="statistics_counting_hint">每個章節只計算一次，標為未讀不會扣除。</string>
 
     <!-- Tasks -->
     <string name="tasks_title">工作</string>
-    <string name="tasks_empty">尚無工作。\n下載和書櫃同步執行時會顯示在這裡，\n結果會保留在下方。</string>
+    <string name="tasks_empty">還沒有任務。\n下載和書櫃更新會顯示在這裡。</string>
     <string name="tasks_running">執行中</string>
     <string name="tasks_history">歷史紀錄</string>
     <string name="tasks_clear_title">要清除工作紀錄嗎？</string>
-    <string name="tasks_clear_message">移除已完成的書櫃同步和下載的歷史紀錄。執行中的工作不受影響。</string>
+    <string name="tasks_clear_message">從這份清單移除已完成的下載和書櫃更新。執行中的任務不受影響。</string>
     <string name="tasks_cancel_named">取消%1$s</string>
     <string name="tasks_finished_with_errors">已完成，但發生錯誤</string>
+    <string name="tasks_error_unknown">發生問題，請稍後再試。</string>
+    <string name="tasks_error_timed_out">連線逾時</string>
+    <string name="tasks_error_offline">沒有網際網路連線</string>
     <string name="tasks_updating_library">正在更新書櫃</string>
     <string name="tasks_starting">正在開始…</string>
     <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d 本小說</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">正在下載章節</string>
     <plurals name="tasks_chapters_remaining"><item quantity="other">剩餘 %1$d 章</item></plurals>
     <string name="tasks_downloads">下載</string>
-    <string name="tasks_library_sync">書櫃同步</string>
+    <string name="tasks_library_sync">書櫃更新</string>
     <plurals name="tasks_downloaded_summary"><item quantity="other">已下載 %1$d 章</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="other">%1$d 個失敗</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="other">已檢查 %1$d 本小說</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="other">%1$d 個新章節</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="other">%1$d 個警告</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">%1$d 個錯誤</item></plurals>
-    <string name="tasks_sync_failed">書櫃同步失敗 · %1$s</string>
     <string name="library_update_downloading_new">正在下載新章節</string>
     <string name="library_update_chapter_queued">%1$s · +%2$d 個已排入佇列</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d 個新的鎖定章節</item></plurals>
@@ -279,7 +262,7 @@
     <!-- Crash report -->
     <string name="crash_title">應用程式已當機</string>
     <string name="crash_empty">沒有可用的當機報告。</string>
-    <string name="crash_description">應用程式上次執行時意外關閉。回報問題有助於修正，下方已為你填入當機詳細資料。你也可以複製這些資料分享到其他地方。</string>
+    <string name="crash_description">Grimoire 意外關閉。請傳送報告以協助修復。</string>
     <string name="crash_no_browser">沒有可用來開啟 GitHub 的瀏覽器。</string>
     <string name="crash_report_github">在 GitHub 上回報</string>
     <string name="crash_details_copied">已複製當機詳細資料。</string>

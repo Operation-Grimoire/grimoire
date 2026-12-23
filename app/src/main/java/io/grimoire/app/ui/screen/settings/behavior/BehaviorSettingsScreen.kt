@@ -1,15 +1,13 @@
 package io.grimoire.app.ui.screen.settings.behavior
 
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
 import io.grimoire.ui.icon.*
-import androidx.compose.foundation.clickable
 import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,19 +42,11 @@ fun BehaviorSettingsScreen(
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
             item {
-                ListItem(
-                    leadingContent = { Icon(AppIcons.Vibration, contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.behavior_haptics)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.behavior_haptics_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = hapticsEnabled,
-                            onCheckedChange = viewModel::setHapticsEnabled,
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setHapticsEnabled(!hapticsEnabled) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.behavior_haptics),
+                    subtitle = stringResource(R.string.behavior_haptics_summary),
+                    checked = hapticsEnabled,
+                    onCheckedChange = { viewModel.setHapticsEnabled(it) },
                 )
             }
         }

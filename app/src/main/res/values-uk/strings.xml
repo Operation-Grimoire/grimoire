@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">Налаштування</string>
+    <string name="settings_group_reading">Читання</string>
+    <string name="settings_group_data">Дані та конфіденційність</string>
+    <string name="settings_group_novels">Новели</string>
+    <string name="settings_group_general">Загальні</string>
     <string name="settings_appearance_title">Вигляд</string>
-    <string name="settings_appearance_subtitle">Тема, динамічний колір</string>
     <string name="settings_behavior_title">Поведінка</string>
-    <string name="settings_behavior_subtitle">Тактильний відгук</string>
     <string name="settings_library_title">Бібліотека</string>
-    <string name="settings_library_subtitle">Режим відображення, стовпці сітки</string>
     <string name="settings_browse_title">Огляд</string>
-    <string name="settings_browse_subtitle">Режим відображення, стовпці сітки</string>
     <string name="settings_languages_title">Мови</string>
-    <string name="settings_languages_subtitle">Мова застосунку, мова джерел</string>
     <string name="settings_reader_title">Читалка</string>
-    <string name="settings_reader_subtitle">Розмір шрифту, напрямок читання</string>
-    <string name="settings_tts_title">Озвучування тексту</string>
-    <string name="settings_tts_subtitle">Рушій, голоси, швидкість мовлення</string>
+    <string name="settings_tts_title">Читати вголос</string>
     <string name="settings_library_updates_title">Оновлення бібліотеки</string>
-    <string name="settings_library_updates_subtitle">Оновлення бібліотеки за розкладом</string>
     <string name="settings_backup_title">Резервне копіювання й відновлення</string>
-    <string name="settings_backup_subtitle">Експорт, імпорт, резервні копії за розкладом</string>
-    <string name="settings_data_title">Керування даними</string>
-    <string name="settings_data_subtitle">Використання пам’яті, очищення кешу й даних огляду</string>
+    <string name="settings_data_title">Пам’ять</string>
     <string name="settings_privacy_title">Конфіденційність</string>
-    <string name="settings_privacy_subtitle">Звіти про збої й анонімна аналітика використання</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">Показувати панель інформації NovelUpdates</string>
     <string name="settings_connections_title">Підключення</string>
-    <string name="settings_connections_subtitle">Зовнішні облікові записи й сервіси</string>
 
     <!-- Languages screen -->
     <string name="languages_title">Мови</string>
     <string name="languages_app_language_title">Мова застосунку</string>
-    <string name="languages_app_language_subtitle">Виберіть мову інтерфейсу застосунку</string>
-    <string name="languages_source_language_title">Мова джерел</string>
-    <string name="languages_source_language_subtitle">Виберіть, які мови типово показують багатомовні джерела</string>
     <string name="language_picker_title">Мова застосунку</string>
     <string name="language_option_system">Як у системі</string>
     <string name="onboarding_welcome_title">Вітаємо в Grimoire</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">До бібліотеки</string>
     <string name="onboarding_languages_search_hint">Пошук мов…</string>
     <string name="onboarding_languages_all">Усі мови</string>
-    <string name="onboarding_appearance_title">Налаштуйте під себе</string>
+    <string name="onboarding_appearance_title">Вигляд</string>
     <string name="onboarding_appearance_subtitle">Оберіть світлу або темну тему та улюблену палітру. Змінити це можна будь-коли в Налаштуваннях.</string>
     <string name="onboarding_appearance_preview_title">Хроніки Астрального Архіву</string>
-    <string name="onboarding_appearance_preview_meta">Розділ 42 з 64 · Читаю</string>
+    <string name="onboarding_appearance_preview_meta">Розділ 42 з 64, Читаю</string>
     <string name="onboarding_appearance_preview_badge">Продовжити</string>
     <string name="onboarding_notifications_title">Будьте в курсі</string>
     <string name="onboarding_notifications_subtitle">Увімкніть сповіщення, щоб Grimoire повідомляв про нові розділи та завершення завантажень.</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">Заплановані копії</string>
     <string name="onboarding_notifications_benefit_backups_body">Отримуйте сповіщення, якщо з автоматичною копією виникне збій.</string>
     <string name="onboarding_notifications_enabled_title">Сповіщення увімкнено</string>
-    <string name="onboarding_notifications_enabled_body">Усе готово до сповіщень про оновлення та завантаження.</string>
+    <string name="onboarding_notifications_enabled_body">Ви дізнаватиметеся про нові розділи й завершені завантаження.</string>
     <string name="onboarding_notifications_allow">Дозволити сповіщення</string>
     <string name="onboarding_notifications_denied_hint">Сповіщення для Grimoire заблоковано. Ви можете увімкнути їх у системних налаштуваннях.</string>
     <string name="onboarding_notifications_open_settings">Відкрити налаштування</string>
     <string name="onboarding_privacy_title">Приватність і діагностика</string>
     <string name="onboarding_privacy_subtitle">Допоможіть покращити Grimoire за допомогою анонімної діагностики. Особисті дані не збираються.</string>
     <string name="onboarding_privacy_footer">Діагностичні дані не містять назв романів, посилань чи історії читання. Якщо ввімкнути синхронізацію облікового запису, дані бібліотеки й прогрес читання надсилатимуться до служби синхронізації.</string>
-    <string name="onboarding_ready_title">Усе готово!</string>
-    <string name="onboarding_ready_subtitle">Переходьте до бібліотеки або оберіть швидкий спосіб додати перші книги.</string>
+    <string name="onboarding_ready_title">Налаштування завершено</string>
+    <string name="onboarding_ready_subtitle">Відкрийте бібліотеку або додайте перші книжки.</string>
     <string name="onboarding_quickstart_section">Швидкий старт</string>
     <string name="onboarding_quickstart_extensions_title">Огляд розширень</string>
-    <string name="onboarding_quickstart_extensions_subtitle">Встановіть джерела, щоб знаходити та відстежувати вебромани.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">Встановіть розширення, щоб знаходити вебновели й стежити за ними.</string>
     <string name="onboarding_quickstart_import_subtitle">Відкривайте локальні файли EPUB або TXT прямо з пристрою.</string>
     <string name="onboarding_tour_card_title">Пройти короткий інтерактивний тур?</string>
-    <string name="onboarding_tour_card_subtitle">20-секундне знайомство з Бібліотекою, Оглядом, Розширеннями та Більше. Повторити можна в Більше › Тури.</string>
+    <string name="onboarding_tour_card_subtitle">Триває близько 20 секунд. Пізніше його можна повторити на вкладці «Більше».</string>
     <string name="onboarding_tour_start">Почати тур</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">Обрано %1$d</item>
@@ -303,8 +291,6 @@
     <string name="action_open_in_browser">Відкрити в браузері</string>
     <string name="action_copy_url">Копіювати URL</string>
     <string name="action_stop_loading">Зупинити завантаження</string>
-    <string name="action_decrease">Зменшити</string>
-    <string name="action_increase">Збільшити</string>
     <string name="action_clear_search">Очистити пошук</string>
     <string name="action_download">Завантажити</string>
     <string name="action_open_extensions">Відкрити розширення</string>
@@ -623,30 +609,20 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">Мови: %1$s</string>
     <string name="source_settings_empty">Це джерело не має налаштувань.</string>
-    <string name="source_settings_content">Вміст</string>
-    <string name="source_settings_content_languages">Мови вмісту</string>
-    <string name="source_settings_using_global">Глобальні</string>
-    <string name="source_settings_override">Перевизначено</string>
-    <string name="source_settings_no_filter">без фільтра</string>
     <plurals name="source_settings_language_count">
         <item quantity="one">%1$d мова</item>
         <item quantity="few">%1$d мови</item>
         <item quantity="many">%1$d мов</item>
         <item quantity="other">%1$d мови</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">Дзеркало</string>
     <string name="source_settings_account">Обліковий запис</string>
-    <string name="source_settings_sign_in_status">Стан входу</string>
     <string name="source_settings_signed_in">Вхід виконано</string>
     <string name="source_settings_not_signed_in">Вхід не виконано</string>
     <string name="source_settings_checking">Перевірка…</string>
-    <string name="source_settings_log_in_again">Увійти знову</string>
-    <string name="source_settings_log_out">Вийти</string>
     <string name="source_settings_configuration">Конфігурація</string>
     <string name="source_settings_test_configuration">Перевірити конфігурацію</string>
-    <string name="source_settings_saved">Збережено</string>
-    <string name="source_login_title">Вхід у %1$s</string>
+    <string name="source_login_title">Увійти в %1$s</string>
     <string name="source_login_unsupported">Це джерело не підтримує вхід.</string>
     <string name="webview_url_copied">URL скопійовано</string>
 
@@ -734,7 +710,7 @@
     <string name="error_imported_book_not_found">Імпортовану книгу не знайдено</string>
     <string name="error_save_to_library_first">Спершу збережіть цю новелу в бібліотеку</string>
     <string name="source_validate_nothing">У цьому джерелі нічого перевіряти.</string>
-    <string name="source_validate_failed">Перевірка не пройшла.</string>
+    <string name="source_validate_failed">Ці налаштування не спрацювали. Перевірте їх і спробуйте знову.</string>
     <plurals name="novel_export_success">
         <item quantity="one">Експортовано %1$d розділ</item>
         <item quantity="few">Експортовано %1$d розділи</item>

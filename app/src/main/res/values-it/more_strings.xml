@@ -8,9 +8,7 @@
     <string name="action_expand">Espandi</string>
     <string name="action_collapse">Comprimi</string>
     <string name="action_clear_log">Cancella registro</string>
-    <string name="action_set">Imposta</string>
-    <string name="action_choose">Scegli</string>
-    <string name="action_restore">Ripristina</string>
+    <string name="action_set">Imposta ora</string>
     <string name="action_disconnect">Disconnetti</string>
     <string name="action_dismiss">Ignora</string>
     <string name="action_try_again">Riprova</string>
@@ -30,8 +28,6 @@
     <!-- More -->
     <string name="more_title">Altro</string>
     <string name="more_incognito">Modalità incognito</string>
-    <string name="more_incognito_enabled">Cronologia non registrata in questa sessione</string>
-    <string name="more_incognito_disabled">Sospendi la cronologia di lettura ed esplorazione</string>
     <string name="incognito_banner">Incognito · cronologia sospesa</string>
     <string name="more_updates">Aggiornamenti</string>
     <plurals name="more_subscribed_updates_summary">
@@ -44,59 +40,49 @@
         <item quantity="many">%1$d nuovi capitoli nella tua libreria</item>
         <item quantity="other">%1$d nuovi capitoli nella tua libreria</item>
     </plurals>
-    <string name="more_no_new_chapters">Nessun nuovo capitolo</string>
     <string name="more_history">Cronologia</string>
-    <string name="more_history_summary">Capitoli letti e romanzi visitati di recente</string>
     <string name="more_downloads">Download</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="one">%1$d in corso</item>
         <item quantity="many">%1$d in corso</item>
         <item quantity="other">%1$d in corso</item>
     </plurals>
-    <string name="more_downloads_summary">Capitoli scaricati e coda</string>
     <string name="more_tasks">Attività</string>
-    <string name="more_tasks_summary">Download e sincronizzazioni in corso, con la loro cronologia</string>
-    <string name="more_update_warnings">Avvisi di aggiornamento</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d romanzo richiede attenzione</item>
         <item quantity="many">%1$d romanzi richiedono attenzione</item>
         <item quantity="other">%1$d romanzi richiedono attenzione</item>
     </plurals>
-    <string name="more_no_refresh_problems">Nessun problema di aggiornamento</string>
     <string name="more_statistics">Statistiche</string>
-    <string name="more_statistics_summary">La tua attività di lettura</string>
-    <string name="more_settings_summary">Aspetto, libreria, lettore, backup</string>
     <string name="more_tours">Tour</string>
-    <string name="more_tours_summary">Rivedi i tour guidati dell’app</string>
     <string name="more_about">Informazioni</string>
-    <string name="more_about_summary">Versione, canale di aggiornamento, licenze</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">Inizia</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">Tour di benvenuto</string>
-    <string name="tour_welcome_description">L’essenziale: libreria, esplorazione, fonti e impostazioni.</string>
+    <string name="tour_welcome_description">Libreria, esplorazione, estensioni e impostazioni.</string>
     <string name="tour_step_welcome_title">Benvenuto in Grimoire</string>
-    <string name="tour_step_welcome_body">Un breve tour dell’essenziale: dura circa 20 secondi.</string>
+    <string name="tour_step_welcome_body">Questo tour dura circa 20 secondi.</string>
     <string name="tour_step_library_title">La tua libreria</string>
     <string name="tour_step_library_body">I romanzi che aggiungi si trovano qui, organizzati in categorie.</string>
     <string name="tour_step_browse_title">Esplora</string>
     <string name="tour_step_browse_body">Tocca Esplora per trovare romanzi nelle tue fonti.</string>
-    <string name="tour_step_extensions_title">Fonti ed estensioni</string>
-    <string name="tour_step_extensions_body">Le fonti si installano da qui. Apri per vedere cosa è disponibile.</string>
+    <string name="tour_step_extensions_title">Estensioni</string>
+    <string name="tour_step_extensions_body">Installa qui le estensioni per aggiungere fonti di romanzi.</string>
     <string name="tour_open_extensions">Apri estensioni</string>
     <string name="tour_step_repositories_title">Repository</string>
-    <string name="tour_step_repositories_body">Le fonti provengono dai repository. Quello ufficiale è già aggiunto: tocca qui per gestirli o aggiungerne di tuoi.</string>
-    <string name="tour_step_more_title">Tutto il resto</string>
+    <string name="tour_step_repositories_body">Le estensioni provengono dai repository. Quello ufficiale è già aggiunto. Tocca qui per aggiungere il tuo.</string>
+    <string name="tour_step_more_title">Altro</string>
     <string name="tour_step_more_body">Download, statistiche, backup e impostazioni si trovano in Altro.</string>
-    <string name="tour_step_done_title">Tutto pronto</string>
-    <string name="tour_step_done_body">Puoi rivedere qualsiasi tour da Altro → Tour.</string>
+    <string name="tour_step_done_title">Tour completato</string>
+    <string name="tour_step_done_body">Puoi rivedere ogni tour dalla scheda Altro.</string>
     <string name="tour_library_title">Tour della libreria</string>
     <string name="tour_library_description">Ricerca, filtri, categorie e azioni multiple.</string>
     <string name="tour_step_library_find_title">Trova e filtra</string>
     <string name="tour_step_library_find_body">Cerca nella libreria, oppure ordinala e filtrala per stato, fonte, valutazione e altro.</string>
     <string name="tour_step_library_refresh_title">Cerca nuovi capitoli</string>
-    <string name="tour_step_library_refresh_body">Aggiorna l’intera libreria o solo la categoria che stai guardando.</string>
+    <string name="tour_step_library_refresh_body">Aggiorna tutta la libreria o solo la categoria che stai guardando.</string>
     <string name="tour_step_library_menu_title">Categorie e importazioni</string>
     <string name="tour_step_library_menu_body">Crea qui le categorie, poi scorri tra di esse. Puoi anche importare file EPUB/TXT.</string>
     <string name="tour_step_library_select_title">Selezione multipla</string>
@@ -112,7 +98,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">Scopri romanzi con le classifiche, le ultime uscite e la ricerca di NovelUpdates. Puoi nascondere questa sezione nelle impostazioni di Esplora.</string>
     <string name="tour_step_browse_extensions_title">Gestisci estensioni</string>
-    <string name="tour_step_browse_extensions_body">Installa, aggiorna e rimuovi fonti. Qui compare un badge quando ci sono aggiornamenti.</string>
+    <string name="tour_step_browse_extensions_body">Installa, aggiorna e rimuovi le estensioni. Quando ci sono aggiornamenti, qui appare un badge.</string>
     <string name="tour_novel_title">Tour della pagina del romanzo</string>
     <string name="tour_novel_description">La tua libreria, avvisi per i nuovi capitoli, download e strumenti dei capitoli.</string>
     <string name="tour_novel_hint">Inizia la prossima volta che apri un romanzo</string>
@@ -125,13 +111,13 @@
     <string name="tour_step_novel_chapters_title">Strumenti dei capitoli</string>
     <string name="tour_step_novel_chapters_body">Cerca e ordina l’elenco dei capitoli. Tocca il numero di capitoli per saltare a uno, o tieni premuti i capitoli per selezionarne diversi.</string>
     <string name="tour_step_novel_read_title">Inizia a leggere</string>
-    <string name="tour_step_novel_read_body">Parti dal primo capitolo o riprendi da dove avevi lasciato.</string>
+    <string name="tour_step_novel_read_body">Inizia dal primo capitolo o riprendi da dove eri rimasto.</string>
     <string name="tour_reader_title">Tour del lettore</string>
     <string name="tour_reader_description">Controlli del lettore, aspetto e lettura ad alta voce.</string>
     <string name="tour_reader_hint">Inizia la prossima volta che apri un capitolo</string>
     <string name="tour_step_reader_tap_title">Mostra i controlli</string>
     <string name="tour_step_reader_tap_body">Tocca la pagina per mostrare o nascondere i controlli del lettore. Prova ora.</string>
-    <string name="tour_step_reader_settings_title">Personalizzalo</string>
+    <string name="tour_step_reader_settings_title">Impostazioni del lettore</string>
     <string name="tour_step_reader_settings_body">Cambia carattere, dimensione del testo, spaziatura, colori e altro.</string>
     <string name="tour_step_reader_read_aloud_title">Leggi ad alta voce</string>
     <string name="tour_step_reader_read_aloud_body">Ascolta il capitolo con la sintesi vocale.</string>
@@ -140,14 +126,13 @@
     <string name="tour_step_reader_mark_read_title">Segna come letto</string>
     <string name="tour_step_reader_mark_read_body">Segna questo capitolo come letto o non letto.</string>
     <string name="tour_step_reader_webview_title">Pagina originale</string>
-    <string name="tour_step_reader_webview_body">Apri il capitolo sul sito della fonte: utile per accessi, captcha o un capitolo che non si è caricato.</string>
+    <string name="tour_step_reader_webview_body">Apri il capitolo sul sito della fonte se non si è caricato o se serve l’accesso.</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">Diagnostica</string>
-    <string name="privacy_diagnostics_note">I dati diagnostici sono anonimi e non includono mai dati personali, titoli di romanzi o link. È tutto disattivato, a meno che tu non lo attivi.</string>
+    <string name="privacy_diagnostics_note">I dati diagnostici sono anonimi e non includono mai dati personali, titoli di romanzi o link.</string>
     <string name="privacy_crash_reports">Invia segnalazioni di arresti anomali</string>
-    <string name="privacy_crash_reports_summary">Stack trace anonimi quando l’app si arresta</string>
-    <string name="privacy_usage_analytics">Invia statistiche d’uso anonime</string>
+    <string name="privacy_crash_reports_summary">Dettagli su cosa è andato storto quando l’app si blocca</string>
+    <string name="privacy_usage_analytics">Invia statistiche d’uso</string>
     <string name="privacy_usage_analytics_summary">Quali funzioni vengono usate, per decidere cosa sviluppare</string>
 
     <!-- Chapter download notifications -->
@@ -166,7 +151,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">Download dell’aggiornamento</string>
     <string name="app_update_notification_downloading_version">Download dell’aggiornamento %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%, %2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">Avvio…</string>
     <string name="app_update_notification_ready">Aggiornamento pronto per l’installazione</string>
@@ -180,10 +165,11 @@
     <string name="downloads_title">Download</string>
     <string name="downloads_settings">Impostazioni di download</string>
     <string name="downloads_no_filter_matches">Nessun download corrisponde ai filtri selezionati.</string>
+    <string name="downloads_clear_filters">Rimuovi filtri</string>
     <string name="downloads_parallel">Download paralleli</string>
     <string name="downloads_parallel_summary">Numero di capitoli scaricati contemporaneamente</string>
     <string name="downloads_move_to_top">Sposta in cima</string>
-    <string name="downloads_cancel_failed">Annulla non riusciti</string>
+    <string name="downloads_cancel_failed">Rimuovi download non riusciti</string>
     <string name="downloads_redownload">Scarica di nuovo</string>
     <string name="downloads_delete_download">Elimina download</string>
     <string name="downloads_delete_options">Opzioni di download</string>
@@ -199,45 +185,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">Statistiche</string>
-    <string name="statistics_reading">Lettura</string>
     <string name="statistics_chapters_read">Capitoli letti</string>
     <string name="statistics_words_read">Parole lette</string>
     <string name="statistics_novels_completed">Romanzi completati</string>
     <string name="statistics_novels_started">Romanzi iniziati</string>
-    <string name="statistics_average_words">Media parole / capitolo</string>
     <string name="statistics_last_read">Ultima lettura</string>
     <string name="statistics_library">Libreria</string>
-    <string name="statistics_library_novels">Romanzi in libreria</string>
-    <string name="statistics_library_chapters">Capitoli in libreria</string>
-    <string name="statistics_library_unread">Non letti in libreria</string>
-    <string name="statistics_downloaded">Scaricati</string>
+    <string name="statistics_library_novels">Romanzi</string>
+    <string name="statistics_library_chapters">Capitoli</string>
+    <string name="statistics_library_unread">Non letti</string>
+    <string name="statistics_downloaded">Capitoli scaricati</string>
     <string name="statistics_empty_hint">Leggi qualche capitolo per iniziare a raccogliere statistiche.</string>
-    <string name="statistics_counting_hint">Ogni capitolo viene contato una sola volta: segnarlo come non letto non lo sottrae.</string>
 
     <!-- Tasks -->
     <string name="tasks_title">Attività</string>
-    <string name="tasks_empty">Ancora nessuna attività.\nI download e le sincronizzazioni della libreria compaiono qui mentre sono in corso,\ne i loro risultati vengono conservati qui sotto.</string>
+    <string name="tasks_empty">Ancora nessuna attività.\nQui compaiono i download e gli aggiornamenti della libreria.</string>
     <string name="tasks_running">In corso</string>
     <string name="tasks_history">Cronologia</string>
     <string name="tasks_clear_title">Cancellare il registro attività?</string>
-    <string name="tasks_clear_message">Rimuove la cronologia delle sincronizzazioni della libreria e dei download completati. Le attività in corso non vengono interessate.</string>
+    <string name="tasks_clear_message">Rimuove da questo elenco i download e gli aggiornamenti della libreria terminati. Le attività in corso non sono interessate.</string>
     <string name="tasks_cancel_named">Annulla %1$s</string>
     <string name="tasks_finished_with_errors">Terminato con errori</string>
+    <string name="tasks_error_unknown">Qualcosa è andato storto. Riprova più tardi.</string>
+    <string name="tasks_error_timed_out">Connessione scaduta</string>
+    <string name="tasks_error_offline">Nessuna connessione a Internet</string>
     <string name="tasks_updating_library">Aggiornamento della libreria</string>
     <string name="tasks_starting">Avvio…</string>
     <plurals name="tasks_novels_progress"><item quantity="one">%1$d / %2$d romanzo</item><item quantity="many">%1$d / %2$d romanzi</item><item quantity="other">%1$d / %2$d romanzi</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">Download dei capitoli</string>
     <plurals name="tasks_chapters_remaining"><item quantity="one">%1$d capitolo rimanente</item><item quantity="many">%1$d capitoli rimanenti</item><item quantity="other">%1$d capitoli rimanenti</item></plurals>
     <string name="tasks_downloads">Download</string>
-    <string name="tasks_library_sync">Sincronizzazione della libreria</string>
+    <string name="tasks_library_sync">Aggiornamenti della libreria</string>
     <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d capitolo scaricato</item><item quantity="many">%1$d capitoli scaricati</item><item quantity="other">%1$d capitoli scaricati</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="one">%1$d non riuscito</item><item quantity="many">%1$d non riusciti</item><item quantity="other">%1$d non riusciti</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="one">%1$d romanzo controllato</item><item quantity="many">%1$d romanzi controllati</item><item quantity="other">%1$d romanzi controllati</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="one">%1$d nuovo capitolo</item><item quantity="many">%1$d nuovi capitoli</item><item quantity="other">%1$d nuovi capitoli</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="one">%1$d avviso</item><item quantity="many">%1$d avvisi</item><item quantity="other">%1$d avvisi</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d errore</item><item quantity="many">%1$d errori</item><item quantity="other">%1$d errori</item></plurals>
-    <string name="tasks_sync_failed">Sincronizzazione della libreria non riuscita · %1$s</string>
     <string name="library_update_downloading_new">Download dei nuovi capitoli</string>
     <string name="library_update_chapter_queued">%1$s · +%2$d in coda</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d nuovo capitolo bloccato</item><item quantity="many">%1$d nuovi capitoli bloccati</item><item quantity="other">%1$d nuovi capitoli bloccati</item></plurals>
@@ -289,7 +272,7 @@
     <!-- Crash report -->
     <string name="crash_title">L’app si è arrestata</string>
     <string name="crash_empty">Nessuna segnalazione di arresto anomalo disponibile.</string>
-    <string name="crash_description">L’ultima volta l’app si è chiusa in modo imprevisto. Inviare una segnalazione aiuta a risolvere il problema: i dettagli dell’arresto qui sotto sono già compilati. Puoi anche copiarli per condividerli altrove.</string>
+    <string name="crash_description">Grimoire si è chiuso in modo imprevisto. Invia una segnalazione per aiutare a risolvere.</string>
     <string name="crash_no_browser">Nessun browser disponibile per aprire GitHub.</string>
     <string name="crash_report_github">Segnala su GitHub</string>
     <string name="crash_details_copied">Dettagli dell’arresto copiati.</string>

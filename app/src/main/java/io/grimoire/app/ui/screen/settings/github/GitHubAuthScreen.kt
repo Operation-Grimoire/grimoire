@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.auth.github.AuthFailure
 import io.grimoire.app.auth.github.GitHubAuthState
-import io.grimoire.app.ui.component.LinkText
 import io.grimoire.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,7 +60,7 @@ fun GitHubAuthScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.github_account_title)) },
+                title = { Text(stringResource(R.string.connections_github)) },
                 navigationIcon = {
                     PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
                         Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -72,18 +73,19 @@ fun GitHubAuthScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            LinkText(
-                text = stringResource(R.string.github_privacy_note),
-                "github.com/settings/applications" to "https://github.com/settings/applications",
+            Icon(AppIcons.GitHubMark, contentDescription = null, modifier = Modifier.size(40.dp))
+            Text(
+                stringResource(R.string.github_privacy_note),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             if (!viewModel.isClientConfigured) {
-                MissingClientIdCard()
+                Text(stringResource(R.string.github_no_client_id), style = MaterialTheme.typography.titleMedium)
                 return@Column
             }
 
@@ -91,13 +93,13 @@ fun GitHubAuthScreen(
                 GitHubAuthState.Disconnected -> DisconnectedBody(onConnect = viewModel::connect)
                 is GitHubAuthState.AwaitingUser -> AwaitingBody(
                     userCode = s.challenge.userCode,
-                    verificationUri = s.challenge.verificationUri,
                     onCopy = { copyToClipboard(context, s.challenge.userCode) },
                     onOpenBrowser = { openInBrowser(context, s.challenge.verificationUri) },
                     onCancel = viewModel::cancel,
                 )
                 is GitHubAuthState.Connected -> ConnectedBody(
                     login = s.login,
+                    onManageAccess = { openInBrowser(context, GITHUB_APPLICATIONS_URL) },
                     onDisconnect = viewModel::disconnect,
                 )
                 is GitHubAuthState.Failed -> FailedBody(
@@ -112,14 +114,12 @@ fun GitHubAuthScreen(
 
 @Composable
 private fun DisconnectedBody(onConnect: () -> Unit) {
-    Text(stringResource(R.string.github_not_connected), style = MaterialTheme.typography.titleMedium)
     Button(onClick = onConnect) { Text(stringResource(R.string.github_connect)) }
 }
 
 @Composable
 private fun AwaitingBody(
     userCode: String,
-    verificationUri: String,
     onCopy: () -> Unit,
     onOpenBrowser: () -> Unit,
     onCancel: () -> Unit,
@@ -141,11 +141,6 @@ private fun AwaitingBody(
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                verificationUri,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -183,7 +178,7 @@ private fun AwaitingBody(
 }
 
 @Composable
-private fun ConnectedBody(login: String, onDisconnect: () -> Unit) {
+private fun ConnectedBody(login: String, onManageAccess: () -> Unit, onDisconnect: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(16.dp),
@@ -193,7 +188,10 @@ private fun ConnectedBody(login: String, onDisconnect: () -> Unit) {
             Text("@$login", style = MaterialTheme.typography.bodyLarge)
         }
     }
-    OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.action_disconnect)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.action_disconnect)) }
+        TextButton(onClick = onManageAccess) { Text(stringResource(R.string.github_manage_access)) }
+    }
 }
 
 @Composable
@@ -214,33 +212,11 @@ private fun AuthFailure.label(): String = when (this) {
     AuthFailure.AccessDenied -> stringResource(R.string.github_error_access_denied)
     AuthFailure.Expired -> stringResource(R.string.github_error_expired)
     AuthFailure.Cancelled -> stringResource(R.string.github_error_cancelled)
-    is AuthFailure.Network -> stringResource(R.string.github_error_network, cause)
-    is AuthFailure.Unexpected -> stringResource(R.string.github_error_unexpected, cause)
+    is AuthFailure.Network -> stringResource(R.string.account_problem_network)
+    is AuthFailure.Unexpected -> stringResource(R.string.account_problem_sign_in_failed)
 }
 
-@Composable
-private fun MissingClientIdCard() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                stringResource(R.string.github_no_client_id),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                stringResource(R.string.github_no_client_id_summary),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-}
+private const val GITHUB_APPLICATIONS_URL = "https://github.com/settings/applications"
 
 private fun copyToClipboard(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

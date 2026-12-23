@@ -12,39 +12,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">Ayarlar</string>
+    <string name="settings_group_reading">Okuma</string>
+    <string name="settings_group_data">Veriler ve gizlilik</string>
+    <string name="settings_group_novels">Romanlar</string>
+    <string name="settings_group_general">Genel</string>
     <string name="settings_appearance_title">Görünüm</string>
-    <string name="settings_appearance_subtitle">Tema, dinamik renk</string>
     <string name="settings_behavior_title">Davranış</string>
-    <string name="settings_behavior_subtitle">Dokunsal geri bildirim</string>
     <string name="settings_library_title">Kitaplık</string>
-    <string name="settings_library_subtitle">Görünüm modu, ızgara sütunları</string>
     <string name="settings_browse_title">Göz at</string>
-    <string name="settings_browse_subtitle">Görünüm modu, ızgara sütunları</string>
     <string name="settings_languages_title">Diller</string>
-    <string name="settings_languages_subtitle">Uygulama dili, kaynak dili</string>
     <string name="settings_reader_title">Okuyucu</string>
-    <string name="settings_reader_subtitle">Yazı boyutu, okuma yönü</string>
-    <string name="settings_tts_title">Metin okuma</string>
-    <string name="settings_tts_subtitle">Motor, sesler, konuşma hızı</string>
+    <string name="settings_tts_title">Sesli oku</string>
     <string name="settings_library_updates_title">Kitaplık güncellemeleri</string>
-    <string name="settings_library_updates_subtitle">Kitaplığınızın planlı yenilenmesi</string>
     <string name="settings_backup_title">Yedekleme ve geri yükleme</string>
-    <string name="settings_backup_subtitle">Dışa aktarma, içe aktarma, planlı yedekler</string>
-    <string name="settings_data_title">Veri yönetimi</string>
-    <string name="settings_data_subtitle">Depolama kullanımı, önbellekleri ve göz atma verilerini temizle</string>
+    <string name="settings_data_title">Depolama</string>
     <string name="settings_privacy_title">Gizlilik</string>
-    <string name="settings_privacy_subtitle">Çökme raporları ve anonim kullanım analizi</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">NovelUpdates bilgi panelini göster</string>
     <string name="settings_connections_title">Bağlantılar</string>
-    <string name="settings_connections_subtitle">Harici hesaplar ve hizmetler</string>
 
     <!-- Languages screen -->
     <string name="languages_title">Diller</string>
     <string name="languages_app_language_title">Uygulama dili</string>
-    <string name="languages_app_language_subtitle">Uygulama arayüzünün dilini seçin</string>
-    <string name="languages_source_language_title">Kaynak dili</string>
-    <string name="languages_source_language_subtitle">Çok dilli kaynakların varsayılan olarak hangi dilleri göstereceğini seçin</string>
     <string name="language_picker_title">Uygulama dili</string>
     <string name="language_option_system">Sistem varsayılanı</string>
     <string name="onboarding_welcome_title">Grimoire’a hoş geldiniz</string>
@@ -62,10 +50,10 @@
     <string name="onboarding_enter_library">Kitaplığa Git</string>
     <string name="onboarding_languages_search_hint">Dil ara…</string>
     <string name="onboarding_languages_all">Tüm diller</string>
-    <string name="onboarding_appearance_title">Kendinize göre uyarlayın</string>
+    <string name="onboarding_appearance_title">Görünüm</string>
     <string name="onboarding_appearance_subtitle">Açık veya koyu modu ve favori renk paletinizi seçin. Bunu Ayarlar’dan istediğiniz zaman değiştirebilirsiniz.</string>
     <string name="onboarding_appearance_preview_title">Astral Arşiv Günlükleri</string>
-    <string name="onboarding_appearance_preview_meta">64 bölümden 42. bölüm · Okunuyor</string>
+    <string name="onboarding_appearance_preview_meta">64 bölümden 42. bölüm, Okunuyor</string>
     <string name="onboarding_appearance_preview_badge">Devam Et</string>
     <string name="onboarding_notifications_title">Güncel kalın</string>
     <string name="onboarding_notifications_subtitle">Yeni bölümler geldiğinde veya indirmeler bittiğinde Grimoire’ın sizi uyarması için bildirimleri açın.</string>
@@ -76,21 +64,21 @@
     <string name="onboarding_notifications_benefit_backups_title">Planlı yedeklemeler</string>
     <string name="onboarding_notifications_benefit_backups_body">Otomatik yedeklemede bir sorun çıkarsa bildirim alın.</string>
     <string name="onboarding_notifications_enabled_title">Bildirimler etkin</string>
-    <string name="onboarding_notifications_enabled_body">Bölüm ve indirme bildirimleri için hazırsınız.</string>
+    <string name="onboarding_notifications_enabled_body">Yeni bölümler ve tamamlanan indirmeler size bildirilir.</string>
     <string name="onboarding_notifications_allow">Bildirimlere izin ver</string>
     <string name="onboarding_notifications_denied_hint">Grimoire için bildirimler engellenmiş. Sistem ayarlarından istediğiniz zaman açabilirsiniz.</string>
     <string name="onboarding_notifications_open_settings">Uygulama ayarlarını aç</string>
     <string name="onboarding_privacy_title">Gizlilik ve tanılama</string>
     <string name="onboarding_privacy_subtitle">Anonim tanılama verileriyle Grimoire’ı geliştirmeye yardımcı olun. Hiçbir kişisel veri toplanmaz.</string>
     <string name="onboarding_privacy_footer">Tanılama verileri roman başlıklarını, bağlantıları veya okuma geçmişini içermez. Hesap eşitlemeyi açarsan kitaplık bilgileri ve okuma ilerlemen eşitleme hizmetine gönderilir.</string>
-    <string name="onboarding_ready_title">Her şey hazır!</string>
-    <string name="onboarding_ready_subtitle">Doğrudan kitaplığınıza geçin veya ilk kitaplarınızı eklemek için hızlı bir yol seçin.</string>
+    <string name="onboarding_ready_title">Kurulum tamamlandı</string>
+    <string name="onboarding_ready_subtitle">Kitaplığınızı açın veya ilk kitaplarınızı ekleyin.</string>
     <string name="onboarding_quickstart_section">Hızlı başlangıç</string>
     <string name="onboarding_quickstart_extensions_title">Eklentilere göz at</string>
-    <string name="onboarding_quickstart_extensions_subtitle">Web romanlarını keşfetmek ve takip etmek için kaynaklar yükleyin.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">Web romanlarını bulup takip etmek için uzantı yükleyin.</string>
     <string name="onboarding_quickstart_import_subtitle">Cihazınızdaki yerel EPUB veya TXT dosyalarını doğrudan açın.</string>
     <string name="onboarding_tour_card_title">Hızlı bir etkileşimli tur ister misiniz?</string>
-    <string name="onboarding_tour_card_subtitle">Kitaplık, Göz at, Eklentiler ve Daha fazla için 20 saniyelik bir rehber. Daha fazla › Turlar altından tekrar açılabilir.</string>
+    <string name="onboarding_tour_card_subtitle">Yaklaşık 20 saniye sürer. Daha sonra Daha fazla’dan yeniden izleyebilirsiniz.</string>
     <string name="onboarding_tour_start">Etkileşimli turu başlat</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d seçildi</item>
@@ -285,8 +273,6 @@
     <string name="action_open_in_browser">Tarayıcıda aç</string>
     <string name="action_copy_url">URL’yi kopyala</string>
     <string name="action_stop_loading">Yüklemeyi durdur</string>
-    <string name="action_decrease">Azalt</string>
-    <string name="action_increase">Artır</string>
     <string name="action_clear_search">Aramayı temizle</string>
     <string name="action_download">İndir</string>
     <string name="action_open_extensions">Uzantıları aç</string>
@@ -591,28 +577,18 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">%1$s dilleri</string>
     <string name="source_settings_empty">Bu kaynağın ayarı yok.</string>
-    <string name="source_settings_content">İçerik</string>
-    <string name="source_settings_content_languages">İçerik dilleri</string>
-    <string name="source_settings_using_global">Genel ayar kullanılıyor</string>
-    <string name="source_settings_override">Özel ayar</string>
-    <string name="source_settings_no_filter">filtre yok</string>
     <plurals name="source_settings_language_count">
         <item quantity="one">%1$d dil</item>
         <item quantity="other">%1$d dil</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">Yansı</string>
     <string name="source_settings_account">Hesap</string>
-    <string name="source_settings_sign_in_status">Oturum durumu</string>
     <string name="source_settings_signed_in">Giriş yapıldı</string>
     <string name="source_settings_not_signed_in">Giriş yapılmadı</string>
     <string name="source_settings_checking">Denetleniyor…</string>
-    <string name="source_settings_log_in_again">Yeniden giriş yap</string>
-    <string name="source_settings_log_out">Çıkış yap</string>
     <string name="source_settings_configuration">Yapılandırma</string>
     <string name="source_settings_test_configuration">Yapılandırmayı test et</string>
-    <string name="source_settings_saved">Kaydedildi</string>
-    <string name="source_login_title">%1$s hesabına giriş yap</string>
+    <string name="source_login_title">%1$s oturumu aç</string>
     <string name="source_login_unsupported">Bu kaynak giriş yapmayı desteklemiyor.</string>
     <string name="webview_url_copied">URL kopyalandı</string>
 
@@ -700,7 +676,7 @@
     <string name="error_imported_book_not_found">İçe aktarılan kitap bulunamadı</string>
     <string name="error_save_to_library_first">Önce bu romanı kitaplığınıza kaydedin</string>
     <string name="source_validate_nothing">Bu kaynakta doğrulanacak bir şey yok.</string>
-    <string name="source_validate_failed">Doğrulama başarısız.</string>
+    <string name="source_validate_failed">Bu ayarlar işe yaramadı. Kontrol edip tekrar deneyin.</string>
     <plurals name="novel_export_success"><item quantity="one">%1$d bölüm dışa aktarıldı</item><item quantity="other">%1$d bölüm dışa aktarıldı</item></plurals>
     <string name="extension_api_required">Uzantı API %1$s gerektiriyor (uygulama API’si: %2$s)</string>
     <string name="reader_position_save_error">Okuma konumu kaydedilmedi</string>

@@ -7,9 +7,7 @@
     <string name="action_expand">ขยาย</string>
     <string name="action_collapse">ยุบ</string>
     <string name="action_clear_log">ล้างบันทึก</string>
-    <string name="action_set">ตั้งค่า</string>
-    <string name="action_choose">เลือก</string>
-    <string name="action_restore">กู้คืน</string>
+    <string name="action_set">ตั้งเวลา</string>
     <string name="action_disconnect">ยกเลิกการเชื่อมต่อ</string>
     <string name="action_dismiss">ปิด</string>
     <string name="action_try_again">ลองอีกครั้ง</string>
@@ -29,8 +27,6 @@
     <!-- More -->
     <string name="more_title">เพิ่มเติม</string>
     <string name="more_incognito">โหมดไม่ระบุตัวตน</string>
-    <string name="more_incognito_enabled">ไม่บันทึกประวัติในเซสชันนี้</string>
-    <string name="more_incognito_disabled">หยุดบันทึกประวัติการอ่านและการเรียกดูชั่วคราว</string>
     <string name="incognito_banner">โหมดไม่ระบุตัวตน · หยุดบันทึกประวัติ</string>
     <string name="more_updates">อัปเดต</string>
     <plurals name="more_subscribed_updates_summary">
@@ -39,55 +35,45 @@
     <plurals name="more_updates_summary">
         <item quantity="other">ตอนใหม่ %1$d ตอนในคลังของคุณ</item>
     </plurals>
-    <string name="more_no_new_chapters">ไม่มีตอนใหม่</string>
     <string name="more_history">ประวัติ</string>
-    <string name="more_history_summary">ตอนที่อ่านล่าสุดและนิยายที่เรียกดู</string>
     <string name="more_downloads">ดาวน์โหลด</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="other">กำลังดำเนินการ %1$d รายการ</item>
     </plurals>
-    <string name="more_downloads_summary">ตอนที่ดาวน์โหลดแล้วและคิว</string>
     <string name="more_tasks">งาน</string>
-    <string name="more_tasks_summary">การดาวน์โหลดและการซิงค์ที่กำลังทำงาน พร้อมประวัติ</string>
-    <string name="more_update_warnings">คำเตือนการอัปเดต</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">นิยาย %1$d เรื่องต้องตรวจสอบ</item>
     </plurals>
-    <string name="more_no_refresh_problems">ไม่มีปัญหาการรีเฟรช</string>
     <string name="more_statistics">สถิติ</string>
-    <string name="more_statistics_summary">กิจกรรมการอ่านของคุณ</string>
-    <string name="more_settings_summary">รูปลักษณ์, คลัง, ตัวอ่าน, การสำรองข้อมูล</string>
     <string name="more_tours">ทัวร์แนะนำ</string>
-    <string name="more_tours_summary">ดูทัวร์แนะนำการใช้งานในแอปอีกครั้ง</string>
     <string name="more_about">เกี่ยวกับ</string>
-    <string name="more_about_summary">เวอร์ชัน, ช่องทางอัปเดต, สัญญาอนุญาต</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">เริ่ม</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">ทัวร์ต้อนรับ</string>
-    <string name="tour_welcome_description">สิ่งสำคัญ: คลัง, การเรียกดู, แหล่งที่มา และการตั้งค่า</string>
+    <string name="tour_welcome_description">คลัง การเรียกดู ส่วนขยาย และการตั้งค่า</string>
     <string name="tour_step_welcome_title">ยินดีต้อนรับสู่ Grimoire</string>
-    <string name="tour_step_welcome_body">ทัวร์สั้น ๆ แนะนำสิ่งสำคัญ — ใช้เวลาประมาณ 20 วินาที</string>
+    <string name="tour_step_welcome_body">ทัวร์นี้ใช้เวลาประมาณ 20 วินาที</string>
     <string name="tour_step_library_title">คลังของคุณ</string>
     <string name="tour_step_library_body">นิยายที่คุณเพิ่มจะอยู่ที่นี่ จัดเป็นหมวดหมู่</string>
     <string name="tour_step_browse_title">เรียกดู</string>
     <string name="tour_step_browse_body">แตะเรียกดูเพื่อค้นหานิยายจากแหล่งที่มาของคุณ</string>
-    <string name="tour_step_extensions_title">แหล่งที่มาและส่วนขยาย</string>
-    <string name="tour_step_extensions_body">ติดตั้งแหล่งที่มาได้จากที่นี่ เปิดเพื่อดูว่ามีอะไรให้ใช้บ้าง</string>
+    <string name="tour_step_extensions_title">ส่วนขยาย</string>
+    <string name="tour_step_extensions_body">ติดตั้งส่วนขยายที่นี่เพื่อเพิ่มแหล่งที่มาของนิยาย</string>
     <string name="tour_open_extensions">เปิดส่วนขยาย</string>
     <string name="tour_step_repositories_title">รีโพสิทอรี</string>
-    <string name="tour_step_repositories_body">แหล่งที่มามาจากรีโพสิทอรี รีโพสิทอรีทางการถูกเพิ่มไว้แล้ว — แตะที่นี่เพื่อจัดการหรือเพิ่มของคุณเอง</string>
-    <string name="tour_step_more_title">อื่น ๆ ทั้งหมด</string>
+    <string name="tour_step_repositories_body">ส่วนขยายมาจากที่เก็บ ที่เก็บทางการถูกเพิ่มไว้แล้ว แตะที่นี่เพื่อเพิ่มของคุณเอง</string>
+    <string name="tour_step_more_title">เพิ่มเติม</string>
     <string name="tour_step_more_body">การดาวน์โหลด, สถิติ, การสำรองข้อมูล และการตั้งค่าอยู่ในเมนูเพิ่มเติม</string>
-    <string name="tour_step_done_title">พร้อมแล้ว</string>
-    <string name="tour_step_done_body">ดูทัวร์ใดก็ได้อีกครั้งที่ เพิ่มเติม → ทัวร์แนะนำ</string>
+    <string name="tour_step_done_title">ทัวร์เสร็จสิ้น</string>
+    <string name="tour_step_done_body">คุณดูทัวร์ใดก็ได้อีกครั้งจากแท็บเพิ่มเติม</string>
     <string name="tour_library_title">ทัวร์คลัง</string>
     <string name="tour_library_description">การค้นหา, การกรอง, หมวดหมู่ และการจัดการหลายรายการพร้อมกัน</string>
     <string name="tour_step_library_find_title">ค้นหาและกรอง</string>
     <string name="tour_step_library_find_body">ค้นหาในคลัง หรือเรียงลำดับและกรองตามสถานะ, แหล่งที่มา, คะแนน และอื่น ๆ</string>
     <string name="tour_step_library_refresh_title">ตรวจหาตอนใหม่</string>
-    <string name="tour_step_library_refresh_body">รีเฟรชทั้งคลัง หรือเฉพาะหมวดหมู่ที่คุณกำลังดูอยู่</string>
+    <string name="tour_step_library_refresh_body">อัปเดตทั้งคลัง หรือเฉพาะหมวดหมู่ที่คุณกำลังดู</string>
     <string name="tour_step_library_menu_title">หมวดหมู่และการนำเข้า</string>
     <string name="tour_step_library_menu_body">สร้างหมวดหมู่ที่นี่ แล้วปัดเพื่อสลับระหว่างหมวดหมู่ นำเข้าไฟล์ EPUB/TXT ได้ด้วย</string>
     <string name="tour_step_library_select_title">เลือกหลายรายการ</string>
@@ -103,7 +89,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">ค้นพบนิยายผ่านอันดับ, ตอนออกใหม่ และการค้นหาของ NovelUpdates ซ่อนส่วนนี้ได้ในการตั้งค่าเรียกดู</string>
     <string name="tour_step_browse_extensions_title">จัดการส่วนขยาย</string>
-    <string name="tour_step_browse_extensions_body">ติดตั้ง อัปเดต และลบแหล่งที่มา จะมีป้ายแสดงที่นี่เมื่อมีอัปเดต</string>
+    <string name="tour_step_browse_extensions_body">ติดตั้ง อัปเดต และลบส่วนขยาย ป้ายจะแสดงที่นี่เมื่อมีอัปเดต</string>
     <string name="tour_novel_title">ทัวร์หน้านิยาย</string>
     <string name="tour_novel_description">คลังของคุณ, การแจ้งเตือนตอนใหม่, การดาวน์โหลด และเครื่องมือจัดการตอน</string>
     <string name="tour_novel_hint">เริ่มเมื่อคุณเปิดนิยายครั้งถัดไป</string>
@@ -116,13 +102,13 @@
     <string name="tour_step_novel_chapters_title">เครื่องมือจัดการตอน</string>
     <string name="tour_step_novel_chapters_body">ค้นหาและเรียงลำดับรายการตอน แตะจำนวนตอนเพื่อข้ามไปยังตอนที่ต้องการ หรือกดค้างที่ตอนเพื่อเลือกหลายตอน</string>
     <string name="tour_step_novel_read_title">เริ่มอ่าน</string>
-    <string name="tour_step_novel_read_body">เริ่มจากตอนแรก หรืออ่านต่อจากที่ค้างไว้</string>
+    <string name="tour_step_novel_read_body">เริ่มจากบทแรก หรืออ่านต่อจากที่ค้างไว้</string>
     <string name="tour_reader_title">ทัวร์ตัวอ่าน</string>
     <string name="tour_reader_description">ปุ่มควบคุมตัวอ่าน, รูปลักษณ์ และการอ่านออกเสียง</string>
     <string name="tour_reader_hint">เริ่มเมื่อคุณเปิดตอนครั้งถัดไป</string>
     <string name="tour_step_reader_tap_title">แสดงปุ่มควบคุม</string>
     <string name="tour_step_reader_tap_body">แตะหน้าเพื่อแสดงหรือซ่อนปุ่มควบคุมตัวอ่าน ลองเลย</string>
-    <string name="tour_step_reader_settings_title">ปรับให้เป็นแบบของคุณ</string>
+    <string name="tour_step_reader_settings_title">การตั้งค่าตัวอ่าน</string>
     <string name="tour_step_reader_settings_body">เปลี่ยนฟอนต์ ขนาดตัวอักษร ระยะห่าง สี และอื่น ๆ</string>
     <string name="tour_step_reader_read_aloud_title">อ่านออกเสียง</string>
     <string name="tour_step_reader_read_aloud_body">ฟังตอนนี้ด้วยระบบอ่านออกเสียง</string>
@@ -131,14 +117,13 @@
     <string name="tour_step_reader_mark_read_title">ทำเครื่องหมายว่าอ่านแล้ว</string>
     <string name="tour_step_reader_mark_read_body">ทำเครื่องหมายตอนนี้ว่าอ่านแล้วหรือยังไม่อ่าน</string>
     <string name="tour_step_reader_webview_title">หน้าต้นฉบับ</string>
-    <string name="tour_step_reader_webview_body">เปิดตอนนี้บนเว็บไซต์ของแหล่งที่มา — สะดวกสำหรับการเข้าสู่ระบบ, แคปช่า หรือตอนที่โหลดไม่ขึ้น</string>
+    <string name="tour_step_reader_webview_body">เปิดบทในเว็บไซต์ของแหล่งที่มา หากโหลดไม่ได้หรือต้องลงชื่อเข้าใช้</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">การวินิจฉัย</string>
-    <string name="privacy_diagnostics_note">ข้อมูลการวินิจฉัยเป็นแบบไม่ระบุตัวตน และไม่มีข้อมูลส่วนบุคคล ชื่อนิยาย หรือลิงก์ ทุกอย่างปิดอยู่จนกว่าคุณจะเปิดเอง</string>
+    <string name="privacy_diagnostics_note">ข้อมูลการวินิจฉัยเป็นแบบไม่ระบุตัวตน และไม่มีข้อมูลส่วนบุคคล ชื่อนิยาย หรือลิงก์</string>
     <string name="privacy_crash_reports">ส่งรายงานข้อขัดข้อง</string>
-    <string name="privacy_crash_reports_summary">ส่ง stack trace แบบไม่ระบุตัวตนเมื่อแอปขัดข้อง</string>
-    <string name="privacy_usage_analytics">ส่งสถิติการใช้งานแบบไม่ระบุตัวตน</string>
+    <string name="privacy_crash_reports_summary">รายละเอียดของปัญหาเมื่อแอปขัดข้อง</string>
+    <string name="privacy_usage_analytics">ส่งสถิติการใช้งาน</string>
     <string name="privacy_usage_analytics_summary">ฟีเจอร์ใดถูกใช้บ้าง เพื่อช่วยกำหนดสิ่งที่จะพัฒนาต่อ</string>
 
     <!-- Chapter download notifications -->
@@ -155,7 +140,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">กำลังดาวน์โหลดอัปเดต</string>
     <string name="app_update_notification_downloading_version">กำลังดาวน์โหลดอัปเดต %1$s</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%, %2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">กำลังเริ่ม…</string>
     <string name="app_update_notification_ready">อัปเดตพร้อมติดตั้งแล้ว</string>
@@ -169,11 +154,12 @@
     <string name="downloads_title">ดาวน์โหลด</string>
     <string name="downloads_settings">การตั้งค่าการดาวน์โหลด</string>
     <string name="downloads_no_filter_matches">ไม่มีการดาวน์โหลดที่ตรงกับตัวกรองที่เลือก</string>
+    <string name="downloads_clear_filters">ล้างตัวกรอง</string>
     <string name="downloads_parallel">ดาวน์โหลดพร้อมกัน</string>
     <string name="downloads_parallel_summary">จำนวนตอนที่ดาวน์โหลดพร้อมกัน</string>
     <string name="downloads_move_to_top">ย้ายขึ้นบนสุด</string>
-    <string name="downloads_cancel_failed">ยกเลิกรายการที่ล้มเหลว</string>
-    <string name="downloads_redownload">ดาวน์โหลดใหม่</string>
+    <string name="downloads_cancel_failed">ล้างการดาวน์โหลดที่ล้มเหลว</string>
+    <string name="downloads_redownload">ดาวน์โหลดอีกครั้ง</string>
     <string name="downloads_delete_download">ลบการดาวน์โหลด</string>
     <string name="downloads_delete_options">ตัวเลือกการดาวน์โหลด</string>
     <string name="downloads_empty">ไม่มีการดาวน์โหลด</string>
@@ -188,45 +174,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">สถิติ</string>
-    <string name="statistics_reading">การอ่าน</string>
     <string name="statistics_chapters_read">ตอนที่อ่านแล้ว</string>
     <string name="statistics_words_read">คำที่อ่านแล้ว</string>
     <string name="statistics_novels_completed">นิยายที่อ่านจบ</string>
     <string name="statistics_novels_started">นิยายที่เริ่มอ่าน</string>
-    <string name="statistics_average_words">คำเฉลี่ย / ตอน</string>
     <string name="statistics_last_read">อ่านล่าสุด</string>
     <string name="statistics_library">คลัง</string>
-    <string name="statistics_library_novels">นิยายในคลัง</string>
-    <string name="statistics_library_chapters">ตอนในคลัง</string>
-    <string name="statistics_library_unread">ยังไม่อ่านในคลัง</string>
-    <string name="statistics_downloaded">ดาวน์โหลดแล้ว</string>
+    <string name="statistics_library_novels">นิยาย</string>
+    <string name="statistics_library_chapters">บท</string>
+    <string name="statistics_library_unread">ยังไม่อ่าน</string>
+    <string name="statistics_downloaded">บทที่ดาวน์โหลดแล้ว</string>
     <string name="statistics_empty_hint">อ่านสักสองสามตอนเพื่อเริ่มเก็บสถิติ</string>
-    <string name="statistics_counting_hint">สถิตินับแต่ละตอนเพียงครั้งเดียว — การทำเครื่องหมายว่ายังไม่อ่านจะไม่หักออก</string>
 
     <!-- Tasks -->
     <string name="tasks_title">งาน</string>
-    <string name="tasks_empty">ยังไม่มีงาน\nการดาวน์โหลดและการซิงค์คลังจะแสดงที่นี่ขณะทำงาน\nและผลลัพธ์จะเก็บไว้ด้านล่าง</string>
+    <string name="tasks_empty">ยังไม่มีงาน\nการดาวน์โหลดและการอัปเดตคลังจะแสดงที่นี่</string>
     <string name="tasks_running">กำลังทำงาน</string>
     <string name="tasks_history">ประวัติ</string>
     <string name="tasks_clear_title">ล้างบันทึกงานไหม?</string>
-    <string name="tasks_clear_message">ลบประวัติการซิงค์คลังและการดาวน์โหลดที่เสร็จแล้ว งานที่กำลังทำงานอยู่จะไม่ได้รับผลกระทบ</string>
+    <string name="tasks_clear_message">ลบการดาวน์โหลดและการอัปเดตคลังที่เสร็จแล้วออกจากรายการนี้ งานที่กำลังทำงานจะไม่ได้รับผลกระทบ</string>
     <string name="tasks_cancel_named">ยกเลิก %1$s</string>
     <string name="tasks_finished_with_errors">เสร็จสิ้นแต่มีข้อผิดพลาด</string>
+    <string name="tasks_error_unknown">เกิดข้อผิดพลาด ลองอีกครั้งภายหลัง</string>
+    <string name="tasks_error_timed_out">หมดเวลาการเชื่อมต่อ</string>
+    <string name="tasks_error_offline">ไม่มีการเชื่อมต่ออินเทอร์เน็ต</string>
     <string name="tasks_updating_library">กำลังอัปเดตคลัง</string>
     <string name="tasks_starting">กำลังเริ่ม…</string>
     <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d เรื่อง</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">กำลังดาวน์โหลดตอน</string>
     <plurals name="tasks_chapters_remaining"><item quantity="other">เหลืออีก %1$d ตอน</item></plurals>
     <string name="tasks_downloads">ดาวน์โหลด</string>
-    <string name="tasks_library_sync">ซิงค์คลัง</string>
+    <string name="tasks_library_sync">การอัปเดตคลัง</string>
     <plurals name="tasks_downloaded_summary"><item quantity="other">ดาวน์โหลดแล้ว %1$d ตอน</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="other">ล้มเหลว %1$d</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="other">ตรวจสอบแล้ว %1$d เรื่อง</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="other">ตอนใหม่ %1$d ตอน</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="other">คำเตือน %1$d รายการ</item></plurals>
     <plurals name="tasks_error_count"><item quantity="other">ข้อผิดพลาด %1$d รายการ</item></plurals>
-    <string name="tasks_sync_failed">ซิงค์คลังไม่สำเร็จ · %1$s</string>
     <string name="library_update_downloading_new">กำลังดาวน์โหลดตอนใหม่</string>
     <string name="library_update_chapter_queued">%1$s · +%2$d อยู่ในคิว</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ตอนใหม่ที่ถูกล็อก %1$d ตอน</item></plurals>
@@ -278,7 +261,7 @@
     <!-- Crash report -->
     <string name="crash_title">แอปขัดข้อง</string>
     <string name="crash_empty">ไม่มีรายงานข้อขัดข้อง</string>
-    <string name="crash_description">แอปปิดไปโดยไม่คาดคิดในครั้งที่แล้ว การส่งรายงานจะช่วยให้แก้ไขได้ — รายละเอียดข้อขัดข้องด้านล่างกรอกไว้ให้แล้ว คุณยังคัดลอกไปแชร์ที่อื่นได้ด้วย</string>
+    <string name="crash_description">Grimoire ปิดตัวโดยไม่คาดคิด ส่งรายงานเพื่อช่วยแก้ไข</string>
     <string name="crash_no_browser">ไม่มีเบราว์เซอร์สำหรับเปิด GitHub</string>
     <string name="crash_report_github">รายงานบน GitHub</string>
     <string name="crash_details_copied">คัดลอกรายละเอียดข้อขัดข้องแล้ว</string>

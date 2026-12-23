@@ -8,9 +8,7 @@
     <string name="action_expand">फैलाएँ</string>
     <string name="action_collapse">समेटें</string>
     <string name="action_clear_log">लॉग साफ़ करें</string>
-    <string name="action_set">सेट करें</string>
-    <string name="action_choose">चुनें</string>
-    <string name="action_restore">रीस्टोर करें</string>
+    <string name="action_set">समय सेट करें</string>
     <string name="action_disconnect">डिस्कनेक्ट करें</string>
     <string name="action_dismiss">ख़ारिज करें</string>
     <string name="action_try_again">फिर से कोशिश करें</string>
@@ -30,8 +28,6 @@
     <!-- More -->
     <string name="more_title">और</string>
     <string name="more_incognito">इनकॉग्निटो</string>
-    <string name="more_incognito_enabled">इस सत्र में इतिहास सेव नहीं हो रहा</string>
-    <string name="more_incognito_disabled">पढ़ने और ब्राउज़िंग का इतिहास रोकें</string>
     <string name="incognito_banner">इनकॉग्निटो · इतिहास रुका है</string>
     <string name="more_updates">अपडेट</string>
     <plurals name="more_subscribed_updates_summary">
@@ -42,57 +38,47 @@
         <item quantity="one">आपकी लाइब्रेरी में %1$d नया अध्याय</item>
         <item quantity="other">आपकी लाइब्रेरी में %1$d नए अध्याय</item>
     </plurals>
-    <string name="more_no_new_chapters">कोई नया अध्याय नहीं</string>
     <string name="more_history">इतिहास</string>
-    <string name="more_history_summary">हाल में पढ़े गए अध्याय और ब्राउज़ किए गए उपन्यास</string>
     <string name="more_downloads">डाउनलोड</string>
     <plurals name="more_downloads_in_progress">
         <item quantity="one">%1$d जारी है</item>
         <item quantity="other">%1$d जारी हैं</item>
     </plurals>
-    <string name="more_downloads_summary">डाउनलोड किए गए अध्याय और कतार</string>
     <string name="more_tasks">टास्क</string>
-    <string name="more_tasks_summary">चल रहे डाउनलोड और सिंक, उनके इतिहास के साथ</string>
-    <string name="more_update_warnings">अपडेट चेतावनियाँ</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d उपन्यास पर ध्यान देना ज़रूरी है</item>
         <item quantity="other">%1$d उपन्यासों पर ध्यान देना ज़रूरी है</item>
     </plurals>
-    <string name="more_no_refresh_problems">रीफ़्रेश में कोई समस्या नहीं</string>
     <string name="more_statistics">आँकड़े</string>
-    <string name="more_statistics_summary">आपकी पढ़ने की गतिविधि</string>
-    <string name="more_settings_summary">दिखावट, लाइब्रेरी, रीडर, बैकअप</string>
     <string name="more_tours">टूर</string>
-    <string name="more_tours_summary">ऐप के गाइडेड टूर फिर से देखें</string>
     <string name="more_about">जानकारी</string>
-    <string name="more_about_summary">वर्शन, अपडेट चैनल, लाइसेंस</string>
 
     <!-- Tours and shared tour overlay -->
     <string name="tour_start">शुरू करें</string>
     <string name="tour_progress">%1$d/%2$d</string>
     <string name="tour_welcome_title">स्वागत टूर</string>
-    <string name="tour_welcome_description">ज़रूरी बातें: लाइब्रेरी, ब्राउज़िंग, स्रोत और सेटिंग्स।</string>
+    <string name="tour_welcome_description">लाइब्रेरी, ब्राउज़िंग, एक्सटेंशन और सेटिंग।</string>
     <string name="tour_step_welcome_title">Grimoire में आपका स्वागत है</string>
-    <string name="tour_step_welcome_body">ज़रूरी बातों का एक छोटा-सा टूर — लगभग 20 सेकंड लगेंगे।</string>
+    <string name="tour_step_welcome_body">इस टूर में करीब 20 सेकंड लगते हैं।</string>
     <string name="tour_step_library_title">आपकी लाइब्रेरी</string>
     <string name="tour_step_library_body">आपके जोड़े गए उपन्यास यहाँ श्रेणियों में व्यवस्थित रहते हैं।</string>
     <string name="tour_step_browse_title">ब्राउज़</string>
     <string name="tour_step_browse_body">अपने स्रोतों में उपन्यास ढूँढने के लिए ब्राउज़ पर टैप करें।</string>
-    <string name="tour_step_extensions_title">स्रोत और एक्सटेंशन</string>
-    <string name="tour_step_extensions_body">स्रोत यहाँ से इंस्टॉल होते हैं। क्या-क्या उपलब्ध है, देखने के लिए इसे खोलें।</string>
+    <string name="tour_step_extensions_title">एक्सटेंशन</string>
+    <string name="tour_step_extensions_body">उपन्यासों के स्रोत जोड़ने के लिए यहाँ एक्सटेंशन इंस्टॉल करें।</string>
     <string name="tour_open_extensions">एक्सटेंशन खोलें</string>
     <string name="tour_step_repositories_title">रिपॉज़िटरी</string>
-    <string name="tour_step_repositories_body">स्रोत रिपॉज़िटरी से आते हैं। आधिकारिक रिपॉज़िटरी पहले से जुड़ी है — उन्हें प्रबंधित करने या अपनी रिपॉज़िटरी जोड़ने के लिए यहाँ टैप करें।</string>
-    <string name="tour_step_more_title">बाकी सब कुछ</string>
+    <string name="tour_step_repositories_body">एक्सटेंशन रिपॉज़िटरी से आते हैं। आधिकारिक रिपॉज़िटरी पहले से जुड़ी है। अपनी जोड़ने के लिए यहाँ टैप करें।</string>
+    <string name="tour_step_more_title">और</string>
     <string name="tour_step_more_body">डाउनलोड, आँकड़े, बैकअप और सेटिंग्स “और” में हैं।</string>
-    <string name="tour_step_done_title">सब तैयार है</string>
-    <string name="tour_step_done_body">कोई भी टूर और → टूर से फिर से देखें।</string>
+    <string name="tour_step_done_title">टूर पूरा हुआ</string>
+    <string name="tour_step_done_body">आप किसी भी टूर को “और” टैब से दोबारा देख सकते हैं।</string>
     <string name="tour_library_title">लाइब्रेरी टूर</string>
     <string name="tour_library_description">खोज, फ़िल्टर, श्रेणियाँ और एक साथ कई कार्रवाइयाँ।</string>
     <string name="tour_step_library_find_title">खोजें और फ़िल्टर करें</string>
     <string name="tour_step_library_find_body">अपनी लाइब्रेरी में खोजें, या उसे स्थिति, स्रोत, रेटिंग वगैरह के हिसाब से सॉर्ट और फ़िल्टर करें।</string>
     <string name="tour_step_library_refresh_title">नए अध्याय देखें</string>
-    <string name="tour_step_library_refresh_body">पूरी लाइब्रेरी रीफ़्रेश करें, या सिर्फ़ वह श्रेणी जो आप अभी देख रहे हैं।</string>
+    <string name="tour_step_library_refresh_body">पूरी लाइब्रेरी अपडेट करें, या सिर्फ़ वह श्रेणी जो आप देख रहे हैं।</string>
     <string name="tour_step_library_menu_title">श्रेणियाँ और इंपोर्ट</string>
     <string name="tour_step_library_menu_body">यहाँ श्रेणियाँ बनाएँ, फिर उनके बीच स्वाइप करें। आप EPUB/TXT फ़ाइलें भी इंपोर्ट कर सकते हैं।</string>
     <string name="tour_step_library_select_title">कई चुनें</string>
@@ -108,7 +94,7 @@
     <string name="tour_step_browse_novelupdates_title">NovelUpdates</string>
     <string name="tour_step_browse_novelupdates_body">NovelUpdates की रैंकिंग, नई रिलीज़ और खोज से उपन्यास खोजें। आप यह सेक्शन ब्राउज़ सेटिंग्स में छिपा सकते हैं।</string>
     <string name="tour_step_browse_extensions_title">एक्सटेंशन प्रबंधित करें</string>
-    <string name="tour_step_browse_extensions_body">स्रोत इंस्टॉल, अपडेट करें और हटाएँ। अपडेट तैयार होने पर यहाँ एक बैज दिखता है।</string>
+    <string name="tour_step_browse_extensions_body">एक्सटेंशन इंस्टॉल, अपडेट और हटाएँ। अपडेट तैयार होने पर यहाँ बैज दिखता है।</string>
     <string name="tour_novel_title">उपन्यास पेज टूर</string>
     <string name="tour_novel_description">आपकी लाइब्रेरी, नए अध्याय की सूचनाएँ, डाउनलोड और अध्याय टूल।</string>
     <string name="tour_novel_hint">अगली बार कोई उपन्यास खोलने पर शुरू होगा</string>
@@ -121,13 +107,13 @@
     <string name="tour_step_novel_chapters_title">अध्याय टूल</string>
     <string name="tour_step_novel_chapters_body">अध्याय सूची में खोजें और सॉर्ट करें। किसी अध्याय पर जाने के लिए अध्याय संख्या पर टैप करें, या कई चुनने के लिए अध्यायों को देर तक दबाएँ।</string>
     <string name="tour_step_novel_read_title">पढ़ना शुरू करें</string>
-    <string name="tour_step_novel_read_body">पहले अध्याय से शुरू करें, या ठीक वहीं से आगे पढ़ें जहाँ आपने छोड़ा था।</string>
+    <string name="tour_step_novel_read_body">पहले अध्याय से शुरू करें, या जहाँ छोड़ा था वहीं से जारी रखें।</string>
     <string name="tour_reader_title">रीडर टूर</string>
     <string name="tour_reader_description">रीडर कंट्रोल, दिखावट और पढ़कर सुनाना।</string>
     <string name="tour_reader_hint">अगली बार कोई अध्याय खोलने पर शुरू होगा</string>
     <string name="tour_step_reader_tap_title">कंट्रोल दिखाएँ</string>
     <string name="tour_step_reader_tap_body">रीडर कंट्रोल दिखाने या छिपाने के लिए पेज पर टैप करें। अभी आज़माएँ।</string>
-    <string name="tour_step_reader_settings_title">अपने हिसाब से बनाएँ</string>
+    <string name="tour_step_reader_settings_title">रीडर सेटिंग</string>
     <string name="tour_step_reader_settings_body">फ़ॉन्ट, टेक्स्ट साइज़, स्पेसिंग, रंग वगैरह बदलें।</string>
     <string name="tour_step_reader_read_aloud_title">पढ़कर सुनाएँ</string>
     <string name="tour_step_reader_read_aloud_body">टेक्स्ट-टू-स्पीच से अध्याय सुनें।</string>
@@ -136,14 +122,13 @@
     <string name="tour_step_reader_mark_read_title">पढ़ा हुआ मार्क करें</string>
     <string name="tour_step_reader_mark_read_body">इस अध्याय को पढ़ा या अनपढ़ा मार्क करें।</string>
     <string name="tour_step_reader_webview_title">मूल पेज</string>
-    <string name="tour_step_reader_webview_body">अध्याय को स्रोत की वेबसाइट पर खोलें — लॉगिन, कैप्चा या लोड न हुए अध्याय के लिए काम का।</string>
+    <string name="tour_step_reader_webview_body">अध्याय लोड न हो या साइन इन ज़रूरी हो, तो उसे स्रोत की वेबसाइट पर खोलें।</string>
 
     <!-- Privacy settings -->
-    <string name="privacy_section_diagnostics">डायग्नोस्टिक्स</string>
-    <string name="privacy_diagnostics_note">डायग्नोस्टिक्स गुमनाम होते हैं और इनमें कभी भी निजी डेटा, उपन्यासों के शीर्षक या लिंक शामिल नहीं होते। जब तक आप चालू न करें, सब कुछ बंद रहता है।</string>
+    <string name="privacy_diagnostics_note">डायग्नोस्टिक्स गुमनाम होते हैं और इनमें कभी भी निजी डेटा, उपन्यासों के शीर्षक या लिंक शामिल नहीं होते।</string>
     <string name="privacy_crash_reports">क्रैश रिपोर्ट भेजें</string>
-    <string name="privacy_crash_reports_summary">ऐप क्रैश होने पर गुमनाम स्टैक ट्रेस</string>
-    <string name="privacy_usage_analytics">गुमनाम उपयोग एनालिटिक्स भेजें</string>
+    <string name="privacy_crash_reports_summary">ऐप क्रैश होने पर क्या गड़बड़ हुई, इसकी जानकारी</string>
+    <string name="privacy_usage_analytics">उपयोग के आँकड़े भेजें</string>
     <string name="privacy_usage_analytics_summary">कौन-सी सुविधाएँ इस्तेमाल होती हैं, ताकि तय हो सके कि आगे क्या बनाना है</string>
 
     <!-- Chapter download notifications -->
@@ -161,7 +146,7 @@
     <!-- App update notifications -->
     <string name="app_update_notification_downloading">अपडेट डाउनलोड हो रहा है</string>
     <string name="app_update_notification_downloading_version">अपडेट %1$s डाउनलोड हो रहा है</string>
-    <string name="app_update_notification_progress">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="app_update_notification_progress">%1$d%%, %2$s / %3$s MB</string>
     <string name="app_update_notification_size">%1$s MB</string>
     <string name="app_update_notification_starting">शुरू हो रहा है…</string>
     <string name="app_update_notification_ready">अपडेट इंस्टॉल के लिए तैयार है</string>
@@ -175,10 +160,11 @@
     <string name="downloads_title">डाउनलोड</string>
     <string name="downloads_settings">डाउनलोड सेटिंग्स</string>
     <string name="downloads_no_filter_matches">चुने गए फ़िल्टर से कोई डाउनलोड मेल नहीं खाता।</string>
+    <string name="downloads_clear_filters">फ़िल्टर हटाएँ</string>
     <string name="downloads_parallel">एक साथ डाउनलोड</string>
     <string name="downloads_parallel_summary">एक साथ डाउनलोड होने वाले अध्यायों की संख्या</string>
     <string name="downloads_move_to_top">सबसे ऊपर ले जाएँ</string>
-    <string name="downloads_cancel_failed">विफल डाउनलोड रद्द करें</string>
+    <string name="downloads_cancel_failed">विफल डाउनलोड हटाएँ</string>
     <string name="downloads_redownload">फिर से डाउनलोड करें</string>
     <string name="downloads_delete_download">डाउनलोड मिटाएँ</string>
     <string name="downloads_delete_options">डाउनलोड विकल्प</string>
@@ -194,45 +180,42 @@
 
     <!-- Statistics -->
     <string name="statistics_title">आँकड़े</string>
-    <string name="statistics_reading">पढ़ाई</string>
     <string name="statistics_chapters_read">पढ़े गए अध्याय</string>
     <string name="statistics_words_read">पढ़े गए शब्द</string>
     <string name="statistics_novels_completed">पूरे किए गए उपन्यास</string>
     <string name="statistics_novels_started">शुरू किए गए उपन्यास</string>
-    <string name="statistics_average_words">औसत शब्द / अध्याय</string>
     <string name="statistics_last_read">आख़िरी बार पढ़ा</string>
     <string name="statistics_library">लाइब्रेरी</string>
-    <string name="statistics_library_novels">लाइब्रेरी में उपन्यास</string>
-    <string name="statistics_library_chapters">लाइब्रेरी के अध्याय</string>
-    <string name="statistics_library_unread">लाइब्रेरी में अनपढ़े</string>
-    <string name="statistics_downloaded">डाउनलोड किए गए</string>
+    <string name="statistics_library_novels">उपन्यास</string>
+    <string name="statistics_library_chapters">अध्याय</string>
+    <string name="statistics_library_unread">अनपढ़े</string>
+    <string name="statistics_downloaded">डाउनलोड किए गए अध्याय</string>
     <string name="statistics_empty_hint">आँकड़े ट्रैक करना शुरू करने के लिए कुछ अध्याय पढ़ें।</string>
-    <string name="statistics_counting_hint">आँकड़ों में हर अध्याय एक ही बार गिना जाता है — अनपढ़ा मार्क करने से संख्या कम नहीं होती।</string>
 
     <!-- Tasks -->
     <string name="tasks_title">टास्क</string>
-    <string name="tasks_empty">अभी तक कोई टास्क नहीं।\nडाउनलोड और लाइब्रेरी सिंक चलते समय यहाँ दिखते हैं,\nऔर उनके नतीजे नीचे रखे जाते हैं।</string>
+    <string name="tasks_empty">अभी कोई कार्य नहीं।\nडाउनलोड और लाइब्रेरी अपडेट यहाँ दिखते हैं।</string>
     <string name="tasks_running">चल रहे हैं</string>
     <string name="tasks_history">इतिहास</string>
     <string name="tasks_clear_title">टास्क लॉग साफ़ करें?</string>
-    <string name="tasks_clear_message">पूरे हो चुके लाइब्रेरी सिंक और डाउनलोड का इतिहास हटाता है। चल रहे टास्क पर कोई असर नहीं पड़ता।</string>
+    <string name="tasks_clear_message">इस सूची से पूरे हो चुके डाउनलोड और लाइब्रेरी अपडेट हटाता है। चल रहे कार्यों पर असर नहीं पड़ता।</string>
     <string name="tasks_cancel_named">%1$s रद्द करें</string>
     <string name="tasks_finished_with_errors">त्रुटियों के साथ पूरा हुआ</string>
+    <string name="tasks_error_unknown">कुछ गड़बड़ हो गई। बाद में फिर कोशिश करें।</string>
+    <string name="tasks_error_timed_out">कनेक्शन का समय खत्म हो गया</string>
+    <string name="tasks_error_offline">इंटरनेट कनेक्शन नहीं है</string>
     <string name="tasks_updating_library">लाइब्रेरी अपडेट हो रही है</string>
     <string name="tasks_starting">शुरू हो रहा है…</string>
     <plurals name="tasks_novels_progress"><item quantity="one">%1$d / %2$d उपन्यास</item><item quantity="other">%1$d / %2$d उपन्यास</item></plurals>
-    <string name="tasks_novel_progress_title">%1$d / %2$d · %3$s</string>
     <string name="tasks_downloading_chapters">अध्याय डाउनलोड हो रहे हैं</string>
     <plurals name="tasks_chapters_remaining"><item quantity="one">%1$d अध्याय बाकी</item><item quantity="other">%1$d अध्याय बाकी</item></plurals>
     <string name="tasks_downloads">डाउनलोड</string>
-    <string name="tasks_library_sync">लाइब्रेरी सिंक</string>
+    <string name="tasks_library_sync">लाइब्रेरी अपडेट</string>
     <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d अध्याय डाउनलोड हुआ</item><item quantity="other">%1$d अध्याय डाउनलोड हुए</item></plurals>
     <plurals name="tasks_failed_count"><item quantity="one">%1$d विफल</item><item quantity="other">%1$d विफल</item></plurals>
-    <plurals name="tasks_checked_novels"><item quantity="one">%1$d उपन्यास जाँचा गया</item><item quantity="other">%1$d उपन्यास जाँचे गए</item></plurals>
     <plurals name="tasks_new_chapters"><item quantity="one">%1$d नया अध्याय</item><item quantity="other">%1$d नए अध्याय</item></plurals>
     <plurals name="tasks_warning_count"><item quantity="one">%1$d चेतावनी</item><item quantity="other">%1$d चेतावनियाँ</item></plurals>
     <plurals name="tasks_error_count"><item quantity="one">%1$d त्रुटि</item><item quantity="other">%1$d त्रुटियाँ</item></plurals>
-    <string name="tasks_sync_failed">लाइब्रेरी सिंक विफल · %1$s</string>
     <string name="library_update_downloading_new">नए अध्याय डाउनलोड हो रहे हैं</string>
     <string name="library_update_chapter_queued">%1$s · +%2$d कतार में</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d नया लॉक अध्याय</item><item quantity="other">%1$d नए लॉक अध्याय</item></plurals>
@@ -284,7 +267,7 @@
     <!-- Crash report -->
     <string name="crash_title">ऐप क्रैश हो गया</string>
     <string name="crash_empty">कोई क्रैश रिपोर्ट उपलब्ध नहीं है।</string>
-    <string name="crash_description">पिछली बार चलते समय ऐप अचानक बंद हो गया था। रिपोर्ट दर्ज करने से इसे ठीक करने में मदद मिलती है — नीचे क्रैश की जानकारी आपके लिए भर दी गई है। आप इसे कहीं और शेयर करने के लिए कॉपी भी कर सकते हैं।</string>
+    <string name="crash_description">Grimoire अचानक बंद हो गया। इसे ठीक करने में मदद के लिए रिपोर्ट भेजें।</string>
     <string name="crash_no_browser">GitHub खोलने के लिए कोई ब्राउज़र उपलब्ध नहीं है।</string>
     <string name="crash_report_github">GitHub पर रिपोर्ट करें</string>
     <string name="crash_details_copied">क्रैश की जानकारी कॉपी हो गई।</string>

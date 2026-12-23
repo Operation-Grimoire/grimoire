@@ -4,9 +4,7 @@ import io.grimoire.ui.icon.*
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
@@ -98,162 +96,65 @@ fun DataSettingsScreen(
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             LazyColumn {
-                item { SettingsSectionHeader(stringResource(R.string.data_storage)) }
                 item {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        if (b == null) {
-                            Text("…")
-                        } else {
-                            StorageUsageBar(b)
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                stringResource(
-                                    R.string.data_storage_summary,
-                                    bytes(b.appTotalBytes),
-                                    bytes(b.deviceFreeBytes),
-                                    bytes(b.deviceTotalBytes),
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            // Blank until measured, at the height the number will take.
+                            text = b?.let { bytes(it.appTotalBytes) } ?: " ",
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        Text(
+                            text = b?.let { stringResource(R.string.data_storage_summary, bytes(it.deviceFreeBytes)) } ?: " ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
 
-                item { SettingsSectionHeader(stringResource(R.string.data_your_data)) }
+                item { SettingsSectionHeader(stringResource(R.string.data_clearable)) }
                 item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_library_title)) },
-                        supportingContent = {
-                            Text(
-                                if (b == null) "…"
-                                else pluralStringResource(
-                                    R.plurals.data_library_novels,
-                                    b.libraryNovels,
-                                    b.libraryNovels,
-                                    b.libraryChapters,
-                                ),
-                            )
-                        },
+                    ClearableRow(
+                        title = stringResource(R.string.data_cover_cache),
+                        detail = b?.let { bytes(it.coverCacheBytes) },
+                        enabled = b != null && b.coverCacheBytes > 0 && !state.busy,
+                        onClear = { confirm = ConfirmTarget.COVER_CACHE },
                     )
                 }
                 item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_browse)) },
-                        supportingContent = {
-                            Text(
-                                if (b == null) "…"
-                                else pluralStringResource(
-                                    R.plurals.data_browse_count,
-                                    b.browseNovels,
-                                    b.browseNovels,
-                                ),
-                            )
-                        },
-                        trailingContent = {
-                            TextButton(
-                                onClick = { confirm = ConfirmTarget.BROWSE_DATA },
-                                enabled = b != null && b.browseNovels > 0 && !state.busy,
-                            ) { Text(stringResource(R.string.action_clear)) }
-                        },
+                    ClearableRow(
+                        title = stringResource(R.string.data_browse),
+                        detail = b?.let { pluralStringResource(R.plurals.data_browse_count, it.browseNovels, it.browseNovels) },
+                        enabled = b != null && b.browseNovels > 0 && !state.busy,
+                        onClear = { confirm = ConfirmTarget.BROWSE_DATA },
+                    )
+                }
+                item {
+                    ClearableRow(
+                        title = stringResource(R.string.data_installer_files),
+                        detail = b?.let { bytes(it.installerBytes) },
+                        enabled = b != null && b.installerCount > 0 && !state.busy,
+                        onClear = { confirm = ConfirmTarget.INSTALLERS },
                     )
                 }
 
-                item { SettingsSectionHeader(stringResource(R.string.data_downloads)) }
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_chapter_text)) },
-                        supportingContent = {
-                            Text(
-                                if (b == null) "…"
-                                else pluralStringResource(
-                                    R.plurals.data_chapter_text_summary,
-                                    b.downloadedTextCount,
-                                    bytes(b.downloadedTextBytes),
-                                    b.downloadedTextCount,
-                                ),
-                            )
-                        },
-                    )
-                }
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_chapter_images)) },
-                        supportingContent = {
-                            Text(
-                                if (b == null) "…"
-                                else pluralStringResource(
-                                    R.plurals.data_chapter_images_summary,
-                                    b.downloadedImageCount,
-                                    bytes(b.downloadedImageBytes),
-                                    b.downloadedImageCount,
-                                ),
-                            )
-                        },
-                    )
-                }
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_book_files)) },
-                        supportingContent = {
-                            Text(if (b == null) "…" else bytes(b.bookFileBytes))
-                        },
-                    )
-                }
-
-                item { SettingsSectionHeader(stringResource(R.string.data_caches)) }
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_cover_cache)) },
-                        supportingContent = {
-                            Text(if (b == null) "…" else bytes(b.coverCacheBytes))
-                        },
-                        trailingContent = {
-                            TextButton(
-                                onClick = { confirm = ConfirmTarget.COVER_CACHE },
-                                enabled = b != null && b.coverCacheBytes > 0 && !state.busy,
-                            ) { Text(stringResource(R.string.action_clear)) }
-                        },
-                    )
-                }
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_database)) },
-                        supportingContent = {
-                            Text(if (b == null) "…" else bytes(b.databaseBytes))
-                        },
-                    )
-                }
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_extensions)) },
-                        supportingContent = {
-                            Text(if (b == null) "…" else bytes(b.privateExtensionsBytes))
-                        },
-                    )
-                }
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.data_installer_files)) },
-                        supportingContent = {
-                            Text(
-                                if (b == null) "…"
-                                else stringResource(R.string.data_installer_summary, bytes(b.installerBytes)),
-                            )
-                        },
-                        trailingContent = {
-                            TextButton(
-                                onClick = { confirm = ConfirmTarget.INSTALLERS },
-                                enabled = b != null && b.installerCount > 0 && !state.busy,
-                            ) { Text(stringResource(R.string.action_clear)) }
-                        },
-                    )
-                }
+                item { SettingsSectionHeader(stringResource(R.string.data_in_use)) }
+                item { StorageRow(stringResource(R.string.data_chapter_text), b?.let { bytes(it.downloadedTextBytes) }) }
+                item { StorageRow(stringResource(R.string.data_chapter_images), b?.let { bytes(it.downloadedImageBytes) }) }
+                item { StorageRow(stringResource(R.string.data_book_files), b?.let { bytes(it.bookFileBytes) }) }
+                item { StorageRow(stringResource(R.string.data_extensions), b?.let { bytes(it.privateExtensionsBytes) }) }
+                item { StorageRow(stringResource(R.string.data_database), b?.let { bytes(it.databaseBytes) }) }
             }
         }
     }
 
     confirm?.let { target ->
+        val action = stringResource(
+            when (target) {
+                ConfirmTarget.COVER_CACHE -> R.string.data_clear_cover_action
+                ConfirmTarget.BROWSE_DATA -> R.string.data_clear_browse_action
+                ConfirmTarget.INSTALLERS -> R.string.data_clear_installer_action
+            },
+        )
         val (title, body, onConfirm) = when (target) {
             ConfirmTarget.COVER_CACHE -> Triple(
                 stringResource(R.string.data_clear_cover_title),
@@ -279,11 +180,31 @@ fun DataSettingsScreen(
                 TextButton(onClick = {
                     onConfirm()
                     confirm = null
-                }) { Text(stringResource(R.string.action_clear)) }
+                }) { Text(action) }
             },
             dismissButton = {
                 TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
+}
+
+/** Something the user can clear. A null [detail] means it is still being measured. */
+@Composable
+private fun ClearableRow(title: String, detail: String?, enabled: Boolean, onClear: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(detail ?: " ") },
+        trailingContent = {
+            TextButton(onClick = onClear, enabled = enabled) { Text(stringResource(R.string.action_clear)) }
+        },
+    )
+}
+
+@Composable
+private fun StorageRow(title: String, size: String?) {
+    ListItem(
+        headlineContent = { Text(title) },
+        trailingContent = { Text(size.orEmpty(), style = MaterialTheme.typography.bodyMedium) },
+    )
 }

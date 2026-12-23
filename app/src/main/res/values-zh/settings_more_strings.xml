@@ -12,37 +12,27 @@
 
     <!-- 书库设置 -->
     <string name="settings_section_display">显示</string>
-    <string name="settings_display_mode">显示方式</string>
+    <string name="settings_display_mode">布局</string>
     <string name="settings_display_grid">网格</string>
     <string name="settings_display_list">列表</string>
     <string name="settings_columns">列数</string>
     <string name="settings_section_organization">整理</string>
     <string name="library_settings_show_all">显示“全部”标签</string>
-    <string name="library_settings_show_all_summary">显示汇总所有分类的标签页</string>
     <string name="library_settings_hidden">隐藏分类</string>
-    <string name="library_settings_hidden_summary">设置 PIN 并管理要隐藏的分类</string>
     <string name="library_settings_section_counts">章节计数</string>
     <string name="library_settings_locked_totals">总数中包含锁定章节</string>
-    <string name="library_settings_locked_totals_summary">书库徽标和小说详情页的章节总数与已读百分比中计入锁定章节</string>
     <string name="library_settings_section_badges">封面徽标</string>
     <string name="library_settings_read_badge">显示阅读进度徽标</string>
-    <string name="library_settings_read_badge_summary">在书库封面上显示已读数量和百分比</string>
     <string name="library_settings_downloaded_badge">显示下载徽标</string>
-    <string name="library_settings_downloaded_badge_summary">在书库封面上显示已下载章节数</string>
     <string name="library_settings_locked_badge">显示锁定章节徽标</string>
-    <string name="library_settings_locked_badge_summary">在书库封面上用金色锁形徽标显示锁定章节数</string>
     <string name="library_settings_rating_badge">显示评分徽标</string>
-    <string name="library_settings_rating_badge_summary">在书库封面上显示你自己的评分</string>
     <string name="library_settings_epub_badge">显示 EPUB 徽标</string>
-    <string name="library_settings_epub_badge_summary">在导入的 EPUB 小说封面上显示 EPUB 徽标</string>
 
     <!-- 浏览设置与内容语言 -->
-    <string name="browse_settings_nu_shortcuts">NovelUpdates 快捷入口</string>
-    <string name="browse_settings_nu_shortcuts_summary">在“浏览”中显示 NovelUpdates 搜索、排行榜和最新内容入口。</string>
+    <string name="browse_settings_nu_shortcuts">在浏览页显示</string>
     <string name="browse_settings_pinned_groups">在语言分组中显示已固定书源</string>
-    <string name="browse_settings_pinned_groups_summary">除了“已固定”分组，也在对应语言分组下显示已固定书源。</string>
     <string name="content_languages_title">内容语言</string>
-    <string name="content_languages_helper">此处选择的语言适用于所有多语言书源，除非在单个书源设置中覆盖。全部不选则显示所有语言。</string>
+    <string name="content_languages_helper">适用于所有多语言书源。不选则显示全部。</string>
 
     <!-- 阅读器设置 -->
     <string name="settings_section_appearance">外观</string>
@@ -62,12 +52,9 @@
     <string name="reader_settings_hide_images_summary">默认隐藏正文图片，点按可显示，长按可临时查看</string>
 
     <!-- NovelUpdates 与连接 -->
-    <string name="nu_settings_show_section">显示 NovelUpdates 信息</string>
-    <string name="nu_settings_show_section_summary">在小说详情中加入 NovelUpdates 面板，显示别名、评分和相关推荐。</string>
+    <string name="nu_settings_show_section">在小说页面显示</string>
+    <string name="nu_settings_show_section_summary">别名、评分和推荐</string>
     <string name="connections_github">GitHub</string>
-    <string name="connections_not_connected">未连接</string>
-    <string name="connections_signing_in">正在登录…</string>
-    <string name="connections_error">连接错误</string>
 
     <!-- 共用调度控件 -->
     <string name="schedule_every">每</string>
@@ -78,31 +65,22 @@
     <string name="schedule_unit_day">天</string>
     <string name="schedule_unit_week">周</string>
     <string name="schedule_time_of_day">执行时间</string>
-    <string name="schedule_off">关闭</string>
     <string name="schedule_runs_every">每 %1$s 运行一次</string>
-    <string name="schedule_runs_around">大约在 %1$s 运行</string>
-    <string name="schedule_run_around">大约在 %1$s 运行</string>
-    <string name="schedule_runs_around_when_scheduled">启用计划后大约在 %1$s 运行</string>
-    <string name="schedule_never">从未</string>
-    <string name="schedule_completed_at">%1$s — 已完成</string>
-    <string name="schedule_failed_at">%1$s — 失败</string>
 
     <!-- 隐藏分类 -->
     <string name="hidden_title">隐藏分类</string>
-    <string name="hidden_setup_pin">设置 PIN</string>
+    <string name="hidden_setup_benefit">用 PIN 隐藏分类</string>
     <string name="hidden_setup_pin_summary">需要设置 PIN，才能隐藏分类并在之后解锁。</string>
     <string name="hidden_setup_pin_action">设置 PIN</string>
     <string name="hidden_locked">已锁定</string>
     <string name="hidden_locked_summary">解锁后可管理隐藏分类。</string>
     <string name="hidden_change_pin">更改 PIN</string>
-    <string name="hidden_change">更改</string>
     <string name="hidden_biometric">使用生物识别解锁</string>
-    <string name="hidden_biometric_available">使用指纹或人脸代替 PIN 解锁</string>
-    <string name="hidden_biometric_unavailable">不可用 — 尚未录入生物识别信息</string>
+    <string name="hidden_biometric_unavailable">请先在此设备上设置指纹或面孔解锁</string>
     <string name="hidden_show_in_all">在“全部”标签中显示隐藏内容</string>
     <string name="hidden_show_in_all_summary">解锁后，也在“全部”标签中列出隐藏小说</string>
     <string name="hidden_categories_section">分类</string>
-    <string name="hidden_default_category">默认分类 — 无法隐藏</string>
+    <string name="hidden_default_category">无法隐藏</string>
     <string name="hidden_remove_pin_action">移除 PIN</string>
     <string name="hidden_remove_pin_title">移除 PIN？</string>
     <string name="hidden_remove_pin_message">在你设置新 PIN 之前，隐藏分类会保持隐藏。如果你开启了同步，其他设备上的 PIN 也会被移除。</string>
@@ -111,83 +89,62 @@
     <string name="hidden_pin_mismatch">两次输入的 PIN 不一致</string>
 
     <!-- 备份与恢复 -->
-    <string name="backup_section_backup">备份</string>
-    <string name="backup_description">备份会以 gzip 压缩的 JSON 文件保存到你在此设备上选择的文件夹。请选择方便以后找到的位置，例如“下载”或“文档”。</string>
+    <string name="backup_description">每次备份都会在你选择的文件夹中保存一个文件。</string>
     <string name="backup_folder">备份文件夹</string>
+    <string name="backup_choose_folder">选择备份文件夹</string>
     <string name="backup_folder_not_selected">未选择</string>
-    <string name="backup_no_folder_selected">尚未选择备份文件夹</string>
-    <plurals name="backup_novels_backed_up"><item quantity="other">已备份 %1$d 本小说</item></plurals>
     <string name="backup_now">立即备份</string>
-    <string name="backup_restore_ellipsis">恢复…</string>
     <string name="backup_scheduled">定时备份</string>
-    <string name="backup_scheduled_description">备份会在此设备后台运行，无需保持应用打开。</string>
     <string name="backup_automatic">自动备份</string>
     <string name="backup_wifi_only">仅使用 Wi-Fi</string>
-    <string name="backup_wifi_only_summary">使用移动网络时跳过自动备份</string>
     <string name="backup_charging_only">仅充电时运行</string>
-    <string name="backup_run_scheduled">立即运行定时备份</string>
-    <string name="backup_run_scheduled_summary">使用已选文件夹和计划约束</string>
     <string name="backup_last_automatic">上次自动备份</string>
-    <string name="backup_succeeded_at">%1$s — %2$s</string>
-    <string name="backup_succeeded">成功</string>
     <string name="backup_restore_title">恢复备份？</string>
     <string name="backup_restore_message">备份将合并到当前书库。现有条目会保留，并添加新条目和合并阅读进度。</string>
-    <string name="backup_created">备份已创建：%1$s</string>
     <plurals name="backup_saved"><item quantity="other">已保存 %1$s（%2$d 本小说）</item></plurals>
     <plurals name="backup_restored"><item quantity="other">已恢复 %1$d 本小说、%2$d 个章节</item></plurals>
-    <string name="backup_queued">备份已加入队列</string>
-    <string name="backup_folder_inaccessible">无法访问备份文件夹</string>
-    <string name="backup_folder_not_writable">备份文件夹不可写入</string>
-    <string name="backup_create_file_failed">无法创建备份文件</string>
-    <string name="backup_open_output_failed">无法打开备份输出流</string>
-    <string name="backup_read_file_failed">无法读取备份文件</string>
+    <string name="backup_folder_inaccessible">无法使用此文件夹，请重新选择。</string>
+    <string name="backup_create_file_failed">无法保存备份</string>
+    <string name="backup_read_file_failed">无法读取此文件。请选择 Grimoire 备份文件。</string>
     <string name="backup_failed">备份失败</string>
-    <string name="backup_newer_version">备份文件来自更新版本的应用（v%1$d）</string>
+    <string name="backup_newer_version">此备份来自较新版本的 Grimoire。请更新应用后再恢复。</string>
     <string name="restore_failed">恢复失败</string>
 
     <!-- 数据管理 -->
-    <string name="data_storage">存储空间</string>
-    <string name="data_storage_summary">Grimoire 已使用 %1$s · 设备共 %3$s，剩余 %2$s</string>
-    <string name="data_your_data">你的数据</string>
-    <plurals name="data_library_novels"><item quantity="other">%1$d 本小说 · %2$d 个章节</item></plurals>
+    <string name="data_storage_summary">此设备剩余 %1$s</string>
+    <string name="data_in_use">使用中</string>
+    <string name="data_clearable">可清除</string>
     <string name="data_browse">浏览数据</string>
     <plurals name="data_browse_count"><item quantity="other">%1$d 本未收藏或阅读的缓存小说</item></plurals>
-    <string name="data_downloads">下载内容</string>
     <string name="data_chapter_text">章节文本</string>
-    <plurals name="data_chapter_text_summary"><item quantity="other">%1$s · %2$d 个章节</item></plurals>
     <string name="data_chapter_images">章节图片</string>
-    <plurals name="data_chapter_images_summary"><item quantity="other">%1$s · %2$d 张图片</item></plurals>
-    <string name="data_caches">缓存</string>
     <string name="data_book_files">已导入的 EPUB 文件</string>
     <string name="data_cover_cache">封面缓存</string>
-    <string name="data_database">数据库</string>
+    <string name="data_database">书库数据</string>
     <string name="data_installer_files">安装文件</string>
-    <string name="data_installer_summary">%1$s · 应用和扩展更新留下的安装包</string>
     <string name="data_clear_cover_title">清除封面缓存？</string>
+    <string name="data_clear_cover_action">清除封面</string>
     <string name="data_clear_cover_message">下次显示封面时会重新下载图片。</string>
     <string name="data_clear_browse_title">清除浏览数据？</string>
+    <string name="data_clear_browse_action">清除浏览数据</string>
     <string name="data_clear_browse_message">将移除未加入书库或阅读过的缓存小说，再次打开时会从书源重新获取。阅读历史和下载内容会保留。</string>
     <string name="data_clear_installer_title">清除安装文件？</string>
-    <string name="data_clear_installer_message">将删除应用和扩展更新留下的 .apk 文件，下次更新时会重新下载。安装进行中时请勿清除。</string>
+    <string name="data_clear_installer_action">清除安装文件</string>
+    <string name="data_clear_installer_message">移除应用和扩展更新后残留的文件。请等待正在进行的安装完成。</string>
     <string name="data_cover_cache_cleared">封面缓存已清除</string>
     <plurals name="data_browse_cleared"><item quantity="other">已清除 %1$d 本浏览缓存小说</item></plurals>
     <plurals name="data_installers_cleared"><item quantity="other">已清除 %1$d 个安装文件</item></plurals>
 
     <!-- 书库更新设置 -->
-    <string name="library_update_scheduled">定时更新</string>
-    <string name="library_update_scheduled_description">在后台刷新书库并获取新章节，无需保持应用打开。</string>
     <string name="library_update_automatic">自动更新</string>
     <string name="library_update_wifi_only">仅使用 Wi-Fi</string>
-    <string name="library_update_wifi_only_summary">使用移动网络时跳过定时更新</string>
     <string name="library_update_charging_only">仅充电时运行</string>
-    <string name="library_update_sync_scope">同步范围</string>
+    <string name="library_update_sync_scope">更新内容</string>
     <string name="library_update_include_epubs">包含 EPUB</string>
-    <string name="library_update_include_epubs_summary">书库更新时也刷新 EPUB 小说（本地导入和 Z-Library 等 EPUB 书源）。它们通常没有新章节可获取，因此默认关闭。</string>
-    <string name="library_update_performance">性能</string>
-    <string name="library_update_concurrency">同步并发数：%1$d</string>
-    <string name="library_update_concurrency_summary">同时刷新的小说数。并发越高速度越快，但可能触发部分书源的频率限制。</string>
+    <string name="library_update_include_epubs_summary">图书很少有新章节</string>
+    <string name="library_update_concurrency">同时更新的小说数</string>
+    <string name="library_update_concurrency_summary">数值过高时，部分书源会屏蔽你</string>
     <string name="library_update_now">立即更新书库</string>
-    <string name="library_update_now_summary">在后台刷新书库中的所有小说</string>
     <string name="library_update_last">上次更新</string>
 
     <!-- 语音朗读 -->
@@ -227,44 +184,37 @@
     <string name="tts_load_voices_failed">无法加载语音</string>
 
     <!-- GitHub 连接 -->
-    <string name="github_account_title">GitHub 账户</string>
-    <string name="github_privacy_note">连接 GitHub 账户后，可从你自己的私有仓库安装扩展。访问令牌只保存在此设备上，且仅发送到 github.com。你可以随时在 github.com/settings/applications 撤销授权。</string>
-    <string name="github_not_connected">未连接。</string>
+    <string name="github_privacy_note">从你自己的私有仓库安装扩展。登录信息仅保存在此设备上。</string>
     <string name="github_connect">连接 GitHub</string>
     <string name="github_enter_code">在 github.com 输入此代码</string>
     <string name="github_open_device_page">打开 github.com/login/device</string>
     <string name="github_copy_code">复制代码</string>
     <string name="github_waiting">正在等待你在浏览器中完成操作…</string>
     <string name="github_connected">已连接</string>
-    <string name="github_authorization_failed">授权失败</string>
-    <string name="github_no_client_id">此版本未配置 OAuth 客户端 ID</string>
-    <string name="github_no_client_id_summary">请在 gradle.properties 中设置 GITHUB_OAUTH_CLIENT_ID（或使用环境变量），然后重新构建。</string>
+    <string name="github_manage_access">在 GitHub 上管理访问权限</string>
+    <string name="github_authorization_failed">无法连接 GitHub</string>
+    <string name="github_no_client_id">此版本的 Grimoire 无法连接 GitHub。</string>
 
     <!-- 关于与更新 -->
     <string name="about_title">关于</string>
     <string name="about_version">版本</string>
-    <string name="about_version_summary">Grimoire %1$s（构建 %2$d）\n提交 %3$s · 扩展 API %4$s</string>
     <string name="about_check_updates">检查更新</string>
-    <string name="about_check_updates_idle">点按以检查新版本</string>
     <string name="about_checking">正在检查…</string>
+    <string name="about_check_failed">无法检查更新。请检查网络连接后重试。</string>
     <string name="about_latest_version">当前已是最新版本</string>
     <string name="about_up_to_date">已是最新版本</string>
     <string name="about_show_changelog">查看更新日志</string>
     <string name="about_show_changelog_summary">打开 %1$s 的发行说明</string>
     <string name="about_updates_section">更新</string>
     <string name="about_update_popups">自动显示更新弹窗</string>
-    <string name="about_update_popups_summary">有可用更新时，在应用启动时显示对话框</string>
-    <string name="about_build_section">构建</string>
     <string name="about_build_details">构建详情</string>
-    <string name="about_build_details_summary">构建 %1$d · 提交 %2$s · 扩展 API %3$s</string>
     <string name="about_build_copied">构建信息已复制</string>
     <string name="about_channel_stable">稳定版</string>
     <string name="about_channel_beta">测试版</string>
-    <string name="about_channel_stable_summary">仅接收带标签的正式版本，推荐使用。</string>
-    <string name="about_channel_beta_summary">每次主分支提交都会生成新构建，可能不稳定。</string>
+    <string name="about_channel_stable_summary">经过测试的版本。推荐。</string>
+    <string name="about_channel_beta_summary">包含最新改动的早期版本，可能不稳定。</string>
     <string name="update_ready">更新已就绪</string>
     <string name="update_available">有可用更新</string>
-    <string name="update_unknown_error">未知错误</string>
     <string name="action_update">更新</string>
     <string name="update_download_complete">下载完成 — 点按“安装”完成更新。</string>
     <string name="update_skip_version">跳过此版本</string>
@@ -273,13 +223,8 @@
     <string name="update_download_size">%1$s MB</string>
 
     <!-- 共用语言选择器 -->
-    <string name="language_override_global">覆盖全局内容语言</string>
-    <string name="language_override_on_helper">仅为此书源选择要显示的语言。</string>
-    <string name="language_override_off_helper">此书源使用全局内容语言设置。开启后可单独选择不同的语言组合。</string>
-    <string name="language_global_all">全局：不筛选（显示所有语言）</string>
-    <plurals name="language_global_selected"><item quantity="other">全局：已选择 %1$d 种语言</item></plurals>
-    <string name="language_saved">已保存</string>
-    <string name="language_global">全局</string>
+    <string name="language_override_global">为此书源使用不同语言</string>
+    <string name="language_override_off_helper">与内容语言相同</string>
     <string name="language_added_here">在此处添加</string>
     <string name="language_hidden_here">在此处隐藏</string>
     <string name="tts_voice_quality_very_high">极高音质</string>
@@ -292,9 +237,7 @@
     <string name="tts_voice_category_personal">你的克隆语音</string>
     <string name="tts_voice_category_workspace">工作区语音</string>
     <string name="tts_voice_category_community">语音库 · 仅限付费方案</string>
-    <string name="github_error_access_denied">授权被拒绝</string>
-    <string name="github_error_expired">授权完成前验证码已过期</string>
+    <string name="github_error_access_denied">未授予访问权限</string>
+    <string name="github_error_expired">代码已过期，请重试。</string>
     <string name="github_error_cancelled">已取消</string>
-    <string name="github_error_network">网络错误：%1$s</string>
-    <string name="github_error_unexpected">意外错误：%1$s</string>
 </resources>

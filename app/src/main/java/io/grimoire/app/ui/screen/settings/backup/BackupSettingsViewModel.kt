@@ -1,12 +1,17 @@
 package io.grimoire.app.ui.screen.settings.backup
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import androidx.core.net.toUri
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.grimoire.app.data.backup.BackupError
 import io.grimoire.app.data.backup.BackupManager
 import io.grimoire.app.data.backup.BackupResult
-import io.grimoire.app.data.backup.BackupScheduler
 import io.grimoire.app.data.backup.RestoreResult
 import io.grimoire.app.data.preferences.BackupPreferences
 import io.grimoire.app.data.preferences.stateIn
@@ -25,8 +30,7 @@ import javax.inject.Inject
 sealed class BackupUiEvent {
     data class Saved(val fileName: String, val novelCount: Int) : BackupUiEvent()
     data class Restored(val novelCount: Int, val chapterCount: Int) : BackupUiEvent()
-    data object Queued : BackupUiEvent()
-    data class Error(val message: String) : BackupUiEvent()
+    data class Error(val error: BackupError) : BackupUiEvent()
 }
 
 data class BackupUiState(
@@ -34,14 +38,26 @@ data class BackupUiState(
     val event: BackupUiEvent? = null,
 )
 
+/** The saved backup folder. [usable] is false once it was moved, deleted or its permission was revoked. */
+data class BackupFolder(val uri: String, val usable: Boolean)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class BackupSettingsViewModel @Inject constructor(
     private val backupManager: BackupManager,
-    private val backupScheduler: BackupScheduler,
     private val backupPreferences: BackupPreferences,
 ) : ViewModel() {
 
-    val folderUri = backupPreferences.backupFolderUri.stateIn(viewModelScope)
+    private val folderChecks = MutableStateFlow(0)
+
+    /** Null until the saved folder has been read and checked. A blank [BackupFolder.uri] means none is set. */
+    val folder: StateFlow<BackupFolder?> = combine(
+        backupPreferences.backupFolderUri.changes(),
+        folderChecks,
+    ) { uri, _ -> uri }
+        .mapLatest { uri -> BackupFolder(uri, usable = uri.isNotBlank() && backupManager.canWriteTo(uri.toUri())) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val enabled = backupPreferences.enabled.stateIn(viewModelScope)
     val intervalCount = backupPreferences.intervalCount.stateIn(viewModelScope)
     val intervalUnit = backupPreferences.intervalUnit.stateIn(viewModelScope)
@@ -60,6 +76,15 @@ class BackupSettingsViewModel @Inject constructor(
 
     fun setFolderUri(uri: String) = viewModelScope.launch {
         backupPreferences.backupFolderUri.set(uri)
+    }
+
+    /** Looks at the folder again, for when it changed while the screen was in the background. */
+    fun recheckFolder() = folderChecks.update { it + 1 }
+
+    /** Saves the folder first, so the schedule never turns on without one. */
+    fun enableWithFolder(uri: String) = viewModelScope.launch {
+        backupPreferences.backupFolderUri.set(uri)
+        backupPreferences.enabled.set(true)
     }
 
     fun setEnabled(value: Boolean) = viewModelScope.launch {
@@ -95,7 +120,7 @@ class BackupSettingsViewModel @Inject constructor(
                     event = BackupUiEvent.Saved(result.fileName, result.novelCount),
                 )
             is BackupResult.Failure ->
-                _ui.value = BackupUiState(event = BackupUiEvent.Error(result.message))
+                _ui.value = BackupUiState(event = BackupUiEvent.Error(result.error))
         }
     }
 
@@ -107,13 +132,8 @@ class BackupSettingsViewModel @Inject constructor(
                     event = BackupUiEvent.Restored(result.novelCount, result.chapterCount),
                 )
             is RestoreResult.Failure ->
-                _ui.value = BackupUiState(event = BackupUiEvent.Error(result.message))
+                _ui.value = BackupUiState(event = BackupUiEvent.Error(result.error))
         }
-    }
-
-    fun triggerScheduledBackupNow() {
-        backupScheduler.triggerOneOffNow()
-        _ui.value = BackupUiState(event = BackupUiEvent.Queued)
     }
 
     fun consumeEvent() {

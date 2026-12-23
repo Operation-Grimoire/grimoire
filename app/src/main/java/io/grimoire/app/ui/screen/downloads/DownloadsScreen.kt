@@ -1,5 +1,8 @@
 package io.grimoire.app.ui.screen.downloads
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
 import io.grimoire.ui.component.PlainTooltipIconButton
@@ -35,11 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -77,6 +76,7 @@ import io.grimoire.app.R
 fun DownloadsScreen(
     viewModel: DownloadsViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit,
+    onOpenReader: ((route: String) -> Unit)? = null,
 ) {
     // `downloads` is already grouped, sorted, and narrowed to the active filter off the
     // main thread by the ViewModel — the screen renders sections as-is, no per-frame work.
@@ -227,7 +227,7 @@ fun DownloadsScreen(
                 )
                 TooltipIconButton(
                     visible = hasError,
-                    icon = AppIcons.Close,
+                    icon = AppIcons.DeleteSweep,
                     label = stringResource(R.string.downloads_cancel_failed),
                     onClick = {
                         target.novelIds.forEach { viewModel.cancelAllFailed(it) }
@@ -236,7 +236,7 @@ fun DownloadsScreen(
                 )
                 TooltipIconButton(
                     visible = hasRedownloadable,
-                    icon = AppIcons.Refresh,
+                    icon = AppIcons.Download,
                     label = stringResource(R.string.downloads_redownload),
                     onClick = {
                         val redownloadable = target.editableChapters.filter {
@@ -285,26 +285,27 @@ fun DownloadsScreen(
             }
             else -> Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 // The filter stays visible even when the active selection matches
-                // nothing — hiding it left no way to un-filter (#317). Segments
-                // are icon + live count (text labels with counts overflow four
-                // segments); zero-count segments disable unless they're the
-                // selected filter that still needs un-toggling.
-                StatusFilterSegments(
+                // nothing — hiding it left no way to un-filter (#317).
+                StatusFilterChips(
                     counts = state.statusCounts,
                     selected = selectedStatusFilters,
                     onToggle = viewModel::toggleStatusFilter,
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
                 if (state.novels.isEmpty()) {
-                    Box(
+                    Column(
                         modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             stringResource(R.string.downloads_no_filter_matches),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        TextButton(onClick = viewModel::clearStatusFilters) {
+                            Text(stringResource(R.string.downloads_clear_filters))
+                        }
                     }
                 } else io.grimoire.app.ui.component.ScrollToTopBox { listState ->
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -349,7 +350,13 @@ fun DownloadsScreen(
                                 allowDownloadChanges = canManageDownloads(novelDownloads.novel.sourceId),
                                 selected = chapter.id in selectedChapterIds,
                                 selectionMode = selectionMode,
-                                onClick = { if (selectionMode) toggleChapter(chapter.id) },
+                                onClick = {
+                                    if (selectionMode) {
+                                        toggleChapter(chapter.id)
+                                    } else if (onOpenReader != null) {
+                                        viewModel.readerRoute(novelDownloads.novel, chapter)?.let(onOpenReader)
+                                    }
+                                },
                                 onLongClick = { toggleChapter(chapter.id) },
                                 onCancel = { viewModel.cancel(chapter) },
                                 onRetry = { viewModel.retryChapter(chapter) },
@@ -399,58 +406,26 @@ private fun ChildRail(content: @Composable () -> Unit) {
     }
 }
 
-/**
- * Icon + count filter segments over the download statuses. Icons match the
- * per-chapter status icons below so the mapping reads instantly (failed is
- * error-tinted); the count is the live unfiltered tally for that status.
- */
+/** One chip per download status that has chapters, with how many. */
 @Composable
-private fun StatusFilterSegments(
+private fun StatusFilterChips(
     counts: Map<DownloadStatusFilter, Int>,
     selected: Set<DownloadStatusFilter>,
     onToggle: (DownloadStatusFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    MultiChoiceSegmentedButtonRow(
+    Row(
         modifier = modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val entries = DownloadStatusFilter.entries
-        entries.forEachIndexed { index, filter ->
-            val count = counts[filter] ?: 0
-            SegmentedButton(
-                checked = filter in selected,
-                onCheckedChange = { onToggle(filter) },
-                enabled = count > 0 || filter in selected,
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = entries.size,
-                ),
-                // Suppress the default checkmark: the checked container color
-                // already signals selection and the row has no width to spare.
-                icon = {},
-                label = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            when (filter) {
-                                DownloadStatusFilter.DOWNLOADING -> AppIcons.Download
-                                DownloadStatusFilter.QUEUED -> AppIcons.HourglassEmpty
-                                DownloadStatusFilter.DONE -> AppIcons.DownloadDone
-                                DownloadStatusFilter.FAILED -> AppIcons.ErrorOutline
-                            },
-                            contentDescription = stringResource(filter.labelRes),
-                            tint = if (filter == DownloadStatusFilter.FAILED && count > 0) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                LocalContentColor.current
-                            },
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(count.toString(), maxLines = 1)
-                    }
-                },
+        visibleStatusFilters(counts, selected).forEach { filter ->
+            FilterChip(
+                selected = filter in selected,
+                onClick = { onToggle(filter) },
+                label = { Text("${stringResource(filter.labelRes)} ${counts[filter] ?: 0}") },
             )
         }
     }
@@ -458,7 +433,7 @@ private fun StatusFilterSegments(
 
 /**
  * The chapters an action should touch, plus the set of novels they belong to —
- * needed for novel-scoped operations like "Cancel all failed" and "Move to top".
+ * needed for novel-scoped operations like "Clear failed downloads" and "Move to top".
  */
 internal data class SelectionTargets(
     val novelIds: Set<Long>,
@@ -486,7 +461,7 @@ internal fun resolveTargets(
     return SelectionTargets(novels, chapters, editableChapters)
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun NovelDownloadHeader(
     novelDownloads: NovelDownloads,
@@ -504,7 +479,7 @@ private fun NovelDownloadHeader(
         if (counts.queued > 0) add(pluralStringResource(R.plurals.downloads_count_queued, counts.queued, counts.queued))
         if (counts.downloading > 0) add(pluralStringResource(R.plurals.downloads_count_downloading, counts.downloading, counts.downloading))
         if (counts.error > 0) add(pluralStringResource(R.plurals.downloads_count_failed, counts.error, counts.error))
-    }.joinToString(" • ")
+    }
 
     Row(
         modifier = Modifier
@@ -533,11 +508,15 @@ private fun NovelDownloadHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = stats,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                stats.forEach { stat ->
+                    Text(
+                        text = stat,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         val collapseLabel = stringResource(if (collapsed) R.string.action_expand else R.string.action_collapse)
         PlainTooltipIconButton(onClick = onToggleCollapse, tooltip = collapseLabel) {

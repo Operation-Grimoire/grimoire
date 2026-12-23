@@ -8,12 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.data.book.BOOK_MIME_TYPES
 import io.grimoire.ui.icon.AppIcons
-import io.grimoire.ui.icon.AutoAwesome
+import io.grimoire.ui.icon.CheckCircle
 import io.grimoire.ui.icon.Explore
 import io.grimoire.ui.icon.Extension
 import io.grimoire.ui.icon.KeyboardArrowRight
@@ -64,7 +62,7 @@ internal fun OnboardingReadyStep(
             .padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
         OnboardingStepHeader(
-            icon = AppIcons.AutoAwesome,
+            icon = AppIcons.CheckCircle,
             title = stringResource(R.string.onboarding_ready_title),
             subtitle = stringResource(R.string.onboarding_ready_subtitle),
         )
@@ -98,7 +96,6 @@ internal fun OnboardingReadyStep(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -132,12 +129,6 @@ internal fun OnboardingReadyStep(
                     onClick = { viewModel.finish(startTour = true) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Explore,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.onboarding_tour_start))
                 }
             }

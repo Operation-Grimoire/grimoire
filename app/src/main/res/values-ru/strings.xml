@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">Настройки</string>
+    <string name="settings_group_reading">Чтение</string>
+    <string name="settings_group_data">Данные и конфиденциальность</string>
+    <string name="settings_group_novels">Новеллы</string>
+    <string name="settings_group_general">Общие</string>
     <string name="settings_appearance_title">Оформление</string>
-    <string name="settings_appearance_subtitle">Тема, динамические цвета</string>
     <string name="settings_behavior_title">Поведение</string>
-    <string name="settings_behavior_subtitle">Тактильная отдача</string>
     <string name="settings_library_title">Библиотека</string>
-    <string name="settings_library_subtitle">Режим отображения, столбцы сетки</string>
     <string name="settings_browse_title">Обзор</string>
-    <string name="settings_browse_subtitle">Режим отображения, столбцы сетки</string>
     <string name="settings_languages_title">Языки</string>
-    <string name="settings_languages_subtitle">Язык приложения, язык источников</string>
     <string name="settings_reader_title">Читалка</string>
-    <string name="settings_reader_subtitle">Размер шрифта, направление чтения</string>
-    <string name="settings_tts_title">Синтез речи</string>
-    <string name="settings_tts_subtitle">Движок, голоса, скорость речи</string>
+    <string name="settings_tts_title">Читать вслух</string>
     <string name="settings_library_updates_title">Обновления библиотеки</string>
-    <string name="settings_library_updates_subtitle">Обновление библиотеки по расписанию</string>
     <string name="settings_backup_title">Резервное копирование</string>
-    <string name="settings_backup_subtitle">Экспорт, импорт, копии по расписанию</string>
-    <string name="settings_data_title">Управление данными</string>
-    <string name="settings_data_subtitle">Использование памяти, очистка кеша и данных обзора</string>
+    <string name="settings_data_title">Хранилище</string>
     <string name="settings_privacy_title">Конфиденциальность</string>
-    <string name="settings_privacy_subtitle">Отчёты о сбоях и анонимная статистика использования</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">Показывать панель информации NovelUpdates</string>
     <string name="settings_connections_title">Подключения</string>
-    <string name="settings_connections_subtitle">Внешние аккаунты и сервисы</string>
 
     <!-- Languages screen -->
     <string name="languages_title">Языки</string>
     <string name="languages_app_language_title">Язык приложения</string>
-    <string name="languages_app_language_subtitle">Выберите язык интерфейса приложения</string>
-    <string name="languages_source_language_title">Язык источников</string>
-    <string name="languages_source_language_subtitle">Какие языки по умолчанию показывают многоязычные источники</string>
     <string name="language_picker_title">Язык приложения</string>
     <string name="language_option_system">Как в системе</string>
     <string name="onboarding_welcome_title">Добро пожаловать в Grimoire</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">В библиотеку</string>
     <string name="onboarding_languages_search_hint">Поиск языков…</string>
     <string name="onboarding_languages_all">Все языки</string>
-    <string name="onboarding_appearance_title">Настройте под себя</string>
+    <string name="onboarding_appearance_title">Оформление</string>
     <string name="onboarding_appearance_subtitle">Выберите светлую или тёмную тему и любимую палитру. Это всегда можно изменить в Настройках.</string>
     <string name="onboarding_appearance_preview_title">Хроники Астрального Архива</string>
-    <string name="onboarding_appearance_preview_meta">Глава 42 из 64 · Читаю</string>
+    <string name="onboarding_appearance_preview_meta">Глава 42 из 64, Читаю</string>
     <string name="onboarding_appearance_preview_badge">Продолжить</string>
     <string name="onboarding_notifications_title">Будьте в курсе</string>
     <string name="onboarding_notifications_subtitle">Включите уведомления, чтобы узнавать о новых главах и завершении загрузок.</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">Резервное копирование</string>
     <string name="onboarding_notifications_benefit_backups_body">Получите уведомление, если при автосохранении возникнет ошибка.</string>
     <string name="onboarding_notifications_enabled_title">Уведомления включены</string>
-    <string name="onboarding_notifications_enabled_body">Всё готово для получения оповещений о главах и загрузках.</string>
+    <string name="onboarding_notifications_enabled_body">Вы будете узнавать о новых главах и завершённых загрузках.</string>
     <string name="onboarding_notifications_allow">Разрешить уведомления</string>
     <string name="onboarding_notifications_denied_hint">Уведомления для Grimoire заблокированы. Их можно включить в системных настройках.</string>
     <string name="onboarding_notifications_open_settings">Открыть настройки приложения</string>
     <string name="onboarding_privacy_title">Конфиденциальность и диагностика</string>
     <string name="onboarding_privacy_subtitle">Помогите улучшить Grimoire с помощью анонимной диагностики. Личные данные никогда не собираются.</string>
     <string name="onboarding_privacy_footer">Диагностические данные не содержат названий романов, ссылок или истории чтения. При включении синхронизации аккаунта данные библиотеки и прогресс чтения отправляются в службу синхронизации.</string>
-    <string name="onboarding_ready_title">Всё готово!</string>
-    <string name="onboarding_ready_subtitle">Перейдите в библиотеку или выберите быстрый способ добавить первые книги.</string>
+    <string name="onboarding_ready_title">Настройка завершена</string>
+    <string name="onboarding_ready_subtitle">Откройте библиотеку или добавьте первые книги.</string>
     <string name="onboarding_quickstart_section">Быстрый старт</string>
     <string name="onboarding_quickstart_extensions_title">Обзор расширений</string>
-    <string name="onboarding_quickstart_extensions_subtitle">Установите источники, чтобы находить и читать веб-новеллы.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">Установите расширения, чтобы находить веб-новеллы и следить за ними.</string>
     <string name="onboarding_quickstart_import_subtitle">Откройте локальные файлы EPUB или TXT прямо с устройства.</string>
     <string name="onboarding_tour_card_title">Пройти быстрый интерактивный тур?</string>
-    <string name="onboarding_tour_card_subtitle">20-секундное знакомство с Библиотекой, Обзором, Расширениями и разделом Ещё. Повторить можно в Ещё › Обучение.</string>
+    <string name="onboarding_tour_card_subtitle">Займёт около 20 секунд. Позже его можно пройти снова на вкладке «Ещё».</string>
     <string name="onboarding_tour_start">Начать тур</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">Выбрано: %1$d</item>
@@ -303,8 +291,6 @@
     <string name="action_open_in_browser">Открыть в браузере</string>
     <string name="action_copy_url">Копировать URL</string>
     <string name="action_stop_loading">Остановить загрузку</string>
-    <string name="action_decrease">Уменьшить</string>
-    <string name="action_increase">Увеличить</string>
     <string name="action_clear_search">Очистить поиск</string>
     <string name="action_download">Скачать</string>
     <string name="action_open_extensions">Открыть расширения</string>
@@ -623,30 +609,20 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">Языки: %1$s</string>
     <string name="source_settings_empty">У этого источника нет настроек.</string>
-    <string name="source_settings_content">Контент</string>
-    <string name="source_settings_content_languages">Языки контента</string>
-    <string name="source_settings_using_global">Глобальные</string>
-    <string name="source_settings_override">Свои</string>
-    <string name="source_settings_no_filter">без фильтра</string>
     <plurals name="source_settings_language_count">
         <item quantity="one">%1$d язык</item>
         <item quantity="few">%1$d языка</item>
         <item quantity="many">%1$d языков</item>
         <item quantity="other">%1$d языка</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">Зеркало</string>
     <string name="source_settings_account">Аккаунт</string>
-    <string name="source_settings_sign_in_status">Статус входа</string>
     <string name="source_settings_signed_in">Вход выполнен</string>
     <string name="source_settings_not_signed_in">Вход не выполнен</string>
     <string name="source_settings_checking">Проверка…</string>
-    <string name="source_settings_log_in_again">Войти снова</string>
-    <string name="source_settings_log_out">Выйти</string>
     <string name="source_settings_configuration">Конфигурация</string>
     <string name="source_settings_test_configuration">Проверить конфигурацию</string>
-    <string name="source_settings_saved">Сохранено</string>
-    <string name="source_login_title">Вход в %1$s</string>
+    <string name="source_login_title">Войти в %1$s</string>
     <string name="source_login_unsupported">Этот источник не поддерживает вход.</string>
     <string name="webview_url_copied">URL скопирован</string>
 
@@ -734,7 +710,7 @@
     <string name="error_imported_book_not_found">Импортированная книга не найдена</string>
     <string name="error_save_to_library_first">Сначала добавьте эту новеллу в библиотеку</string>
     <string name="source_validate_nothing">У этого источника нечего проверять.</string>
-    <string name="source_validate_failed">Проверка не пройдена.</string>
+    <string name="source_validate_failed">Эти настройки не сработали. Проверьте их и повторите попытку.</string>
     <plurals name="novel_export_success"><item quantity="one">Экспортирована %1$d глава</item><item quantity="few">Экспортировано %1$d главы</item><item quantity="many">Экспортировано %1$d глав</item><item quantity="other">Экспортировано %1$d главы</item></plurals>
     <string name="extension_api_required">Расширению требуется API %1$s (API приложения: %2$s)</string>
     <string name="reader_position_save_error">Позиция чтения не сохранена</string>

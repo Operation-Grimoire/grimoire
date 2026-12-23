@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.api.model.lang.Language
+import io.grimoire.app.data.backup.BackupError
 import io.grimoire.app.data.backup.BackupManager
 import io.grimoire.app.data.backup.RestoreResult
 import io.grimoire.app.data.crash.AptabaseCrashReporter
@@ -40,7 +41,7 @@ sealed interface OnboardingRestoreState {
     data object Idle : OnboardingRestoreState
     data object Restoring : OnboardingRestoreState
     data class Success(val novelCount: Int, val chapterCount: Int) : OnboardingRestoreState
-    data class Error(val message: String) : OnboardingRestoreState
+    data class Error(val error: BackupError) : OnboardingRestoreState
 }
 
 @OptIn(FlowPreview::class)
@@ -157,7 +158,7 @@ class OnboardingViewModel @Inject constructor(
             }
             is RestoreResult.Failure -> {
                 holdForRestore.value = false
-                _restoreState.value = OnboardingRestoreState.Error(result.message)
+                _restoreState.value = OnboardingRestoreState.Error(result.error)
             }
         }
     }

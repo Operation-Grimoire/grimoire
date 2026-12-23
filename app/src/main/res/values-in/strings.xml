@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">Setelan</string>
+    <string name="settings_group_reading">Membaca</string>
+    <string name="settings_group_data">Data &amp; privasi</string>
+    <string name="settings_group_novels">Novel</string>
+    <string name="settings_group_general">Umum</string>
     <string name="settings_appearance_title">Tampilan</string>
-    <string name="settings_appearance_subtitle">Tema, warna dinamis</string>
     <string name="settings_behavior_title">Perilaku</string>
-    <string name="settings_behavior_subtitle">Umpan balik haptik</string>
     <string name="settings_library_title">Pustaka</string>
-    <string name="settings_library_subtitle">Mode tampilan, kolom grid</string>
     <string name="settings_browse_title">Jelajahi</string>
-    <string name="settings_browse_subtitle">Mode tampilan, kolom grid</string>
     <string name="settings_languages_title">Bahasa</string>
-    <string name="settings_languages_subtitle">Bahasa aplikasi, bahasa sumber</string>
     <string name="settings_reader_title">Pembaca</string>
-    <string name="settings_reader_subtitle">Ukuran font, arah baca</string>
-    <string name="settings_tts_title">Teks ke ucapan</string>
-    <string name="settings_tts_subtitle">Mesin, suara, kecepatan bicara</string>
+    <string name="settings_tts_title">Bacakan</string>
     <string name="settings_library_updates_title">Pembaruan pustaka</string>
-    <string name="settings_library_updates_subtitle">Penyegaran pustaka terjadwal</string>
     <string name="settings_backup_title">Cadangkan &amp; pulihkan</string>
-    <string name="settings_backup_subtitle">Ekspor, impor, pencadangan terjadwal</string>
-    <string name="settings_data_title">Pengelolaan data</string>
-    <string name="settings_data_subtitle">Penggunaan penyimpanan, hapus cache dan data jelajah</string>
+    <string name="settings_data_title">Penyimpanan</string>
     <string name="settings_privacy_title">Privasi</string>
-    <string name="settings_privacy_subtitle">Laporan crash dan analitik penggunaan anonim</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">Tampilkan panel info NovelUpdates</string>
     <string name="settings_connections_title">Koneksi</string>
-    <string name="settings_connections_subtitle">Akun dan layanan eksternal</string>
 
     <!-- Languages screen -->
     <string name="languages_title">Bahasa</string>
     <string name="languages_app_language_title">Bahasa aplikasi</string>
-    <string name="languages_app_language_subtitle">Pilih bahasa antarmuka aplikasi</string>
-    <string name="languages_source_language_title">Bahasa sumber</string>
-    <string name="languages_source_language_subtitle">Pilih bahasa yang ditampilkan secara default oleh sumber multibahasa</string>
     <string name="language_picker_title">Bahasa aplikasi</string>
     <string name="language_option_system">Default sistem</string>
     <string name="onboarding_welcome_title">Selamat datang di Grimoire</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">Masuk ke Pustaka</string>
     <string name="onboarding_languages_search_hint">Cari bahasa…</string>
     <string name="onboarding_languages_all">Semua bahasa</string>
-    <string name="onboarding_appearance_title">Sesuaikan tampilan</string>
+    <string name="onboarding_appearance_title">Tampilan</string>
     <string name="onboarding_appearance_subtitle">Pilih mode terang atau gelap dan palet favorit Anda. Bisa diubah kapan saja di Setelan.</string>
     <string name="onboarding_appearance_preview_title">Kronik Arsip Astral</string>
-    <string name="onboarding_appearance_preview_meta">Bab 42 dari 64 · Sedang dibaca</string>
+    <string name="onboarding_appearance_preview_meta">Bab 42 dari 64, Sedang dibaca</string>
     <string name="onboarding_appearance_preview_badge">Lanjut</string>
     <string name="onboarding_notifications_title">Tetap terbarui</string>
     <string name="onboarding_notifications_subtitle">Aktifkan notifikasi agar Grimoire memberi tahu saat bab baru terbit atau unduhan selesai.</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">Cadangan terjadwal</string>
     <string name="onboarding_notifications_benefit_backups_body">Dapatkan info jika pencadangan otomatis bermasalah.</string>
     <string name="onboarding_notifications_enabled_title">Notifikasi aktif</string>
-    <string name="onboarding_notifications_enabled_body">Anda siap menerima pembaruan bab dan unduhan.</string>
+    <string name="onboarding_notifications_enabled_body">Anda akan diberi tahu tentang bab baru dan unduhan yang selesai.</string>
     <string name="onboarding_notifications_allow">Izinkan notifikasi</string>
     <string name="onboarding_notifications_denied_hint">Notifikasi diblokir untuk Grimoire. Anda bisa mengaktifkannya kapan saja di setelan sistem.</string>
     <string name="onboarding_notifications_open_settings">Buka setelan aplikasi</string>
     <string name="onboarding_privacy_title">Privasi &amp; diagnostik</string>
     <string name="onboarding_privacy_subtitle">Bantu tingkatkan Grimoire dengan diagnostik anonim. Tidak ada data pribadi yang dikumpulkan.</string>
     <string name="onboarding_privacy_footer">Diagnostik tidak menyertakan judul novel, tautan, atau riwayat baca. Jika Anda mengaktifkan sinkronisasi akun, detail Pustaka dan progres baca dikirim ke layanan sinkronisasi.</string>
-    <string name="onboarding_ready_title">Semua siap!</string>
-    <string name="onboarding_ready_subtitle">Langsung masuk ke pustaka, atau pilih cara cepat untuk menambah buku pertama Anda.</string>
+    <string name="onboarding_ready_title">Penyiapan selesai</string>
+    <string name="onboarding_ready_subtitle">Buka pustaka Anda, atau tambahkan buku pertama.</string>
     <string name="onboarding_quickstart_section">Mulai cepat</string>
     <string name="onboarding_quickstart_extensions_title">Jelajahi ekstensi</string>
-    <string name="onboarding_quickstart_extensions_subtitle">Pasang sumber baca untuk menemukan dan mengikuti novel web.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">Pasang ekstensi untuk menemukan dan mengikuti novel web.</string>
     <string name="onboarding_quickstart_import_subtitle">Buka file EPUB atau TXT lokal langsung dari perangkat Anda.</string>
     <string name="onboarding_tour_card_title">Ikuti tur interaktif singkat?</string>
-    <string name="onboarding_tour_card_subtitle">Panduan 20 detik untuk Pustaka, Jelajahi, Ekstensi, dan Lainnya. Dapat diulang kapan saja di Lainnya › Tur.</string>
+    <string name="onboarding_tour_card_subtitle">Memakan waktu sekitar 20 detik. Bisa diputar ulang nanti dari Lainnya.</string>
     <string name="onboarding_tour_start">Mulai tur interaktif</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">%1$d dipilih</item>
@@ -279,8 +267,6 @@
     <string name="action_open_in_browser">Buka di browser</string>
     <string name="action_copy_url">Salin URL</string>
     <string name="action_stop_loading">Hentikan pemuatan</string>
-    <string name="action_decrease">Kurangi</string>
-    <string name="action_increase">Tambah</string>
     <string name="action_clear_search">Hapus pencarian</string>
     <string name="action_download">Unduh</string>
     <string name="action_open_extensions">Buka ekstensi</string>
@@ -578,26 +564,16 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">Bahasa %1$s</string>
     <string name="source_settings_empty">Sumber ini tidak memiliki setelan.</string>
-    <string name="source_settings_content">Konten</string>
-    <string name="source_settings_content_languages">Bahasa konten</string>
-    <string name="source_settings_using_global">Memakai global</string>
-    <string name="source_settings_override">Ganti</string>
-    <string name="source_settings_no_filter">tanpa filter</string>
     <plurals name="source_settings_language_count">
         <item quantity="other">%1$d bahasa</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">Mirror</string>
     <string name="source_settings_account">Akun</string>
-    <string name="source_settings_sign_in_status">Status masuk</string>
     <string name="source_settings_signed_in">Sudah masuk</string>
     <string name="source_settings_not_signed_in">Belum masuk</string>
     <string name="source_settings_checking">Memeriksa…</string>
-    <string name="source_settings_log_in_again">Masuk lagi</string>
-    <string name="source_settings_log_out">Keluar</string>
     <string name="source_settings_configuration">Konfigurasi</string>
     <string name="source_settings_test_configuration">Uji konfigurasi</string>
-    <string name="source_settings_saved">Tersimpan</string>
     <string name="source_login_title">Masuk ke %1$s</string>
     <string name="source_login_unsupported">Sumber ini tidak mendukung masuk akun.</string>
     <string name="webview_url_copied">URL disalin</string>
@@ -686,7 +662,7 @@
     <string name="error_imported_book_not_found">Buku yang diimpor tidak ditemukan</string>
     <string name="error_save_to_library_first">Simpan novel ini ke pustaka Anda terlebih dahulu</string>
     <string name="source_validate_nothing">Tidak ada yang perlu divalidasi di sumber ini.</string>
-    <string name="source_validate_failed">Validasi gagal.</string>
+    <string name="source_validate_failed">Setelan ini tidak berfungsi. Periksa lalu coba lagi.</string>
     <plurals name="novel_export_success"><item quantity="other">%1$d bab diekspor</item></plurals>
     <string name="extension_api_required">Ekstensi memerlukan API %1$s (API aplikasi: %2$s)</string>
     <string name="reader_position_save_error">Posisi baca tidak tersimpan</string>

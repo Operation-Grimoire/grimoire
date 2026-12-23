@@ -13,39 +13,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">Settings</string>
+    <string name="settings_group_reading">Reading</string>
+    <string name="settings_group_data">Data &amp; privacy</string>
+    <string name="settings_group_novels">Novels</string>
+    <string name="settings_group_general">General</string>
     <string name="settings_appearance_title">Appearance</string>
-    <string name="settings_appearance_subtitle">Theme, dynamic color</string>
     <string name="settings_behavior_title">Behavior</string>
-    <string name="settings_behavior_subtitle">Haptic feedback</string>
     <string name="settings_library_title">Library</string>
-    <string name="settings_library_subtitle">Display mode, grid columns</string>
     <string name="settings_browse_title">Browse</string>
-    <string name="settings_browse_subtitle">Display mode, grid columns</string>
     <string name="settings_languages_title">Languages</string>
-    <string name="settings_languages_subtitle">App language, source language</string>
     <string name="settings_reader_title">Reader</string>
-    <string name="settings_reader_subtitle">Font size, reading direction</string>
-    <string name="settings_tts_title">Text-to-speech</string>
-    <string name="settings_tts_subtitle">Engine, voices, speech rate</string>
+    <string name="settings_tts_title">Read aloud</string>
     <string name="settings_library_updates_title">Library updates</string>
-    <string name="settings_library_updates_subtitle">Scheduled refresh of your library</string>
     <string name="settings_backup_title">Backup &amp; restore</string>
-    <string name="settings_backup_subtitle">Export, import, scheduled backups</string>
-    <string name="settings_data_title">Data management</string>
-    <string name="settings_data_subtitle">Storage usage, clear caches and browse data</string>
+    <string name="settings_data_title">Storage</string>
     <string name="settings_privacy_title">Privacy</string>
-    <string name="settings_privacy_subtitle">Crash reports and anonymous usage analytics</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">Show the NovelUpdates info panel</string>
     <string name="settings_connections_title">Connections</string>
-    <string name="settings_connections_subtitle">External accounts and services</string>
 
     <!-- Languages screen -->
     <string name="languages_title">Languages</string>
     <string name="languages_app_language_title">App language</string>
-    <string name="languages_app_language_subtitle">Choose the language of the app interface</string>
-    <string name="languages_source_language_title">Source language</string>
-    <string name="languages_source_language_subtitle">Pick which languages multi-language sources show by default</string>
     <string name="language_picker_title">App language</string>
     <string name="language_option_system">System default</string>
     <string name="onboarding_welcome_title">Welcome to Grimoire</string>
@@ -60,13 +48,13 @@
     <string name="onboarding_restore_action">Restore backup</string>
     <string name="onboarding_restoring">Restoring backup…</string>
     <string name="onboarding_restore_done_title">Backup restored</string>
-    <string name="onboarding_enter_library">Enter Library</string>
+    <string name="onboarding_enter_library">Enter library</string>
     <string name="onboarding_languages_search_hint">Search languages…</string>
     <string name="onboarding_languages_all">All languages</string>
-    <string name="onboarding_appearance_title">Make it yours</string>
+    <string name="onboarding_appearance_title">Appearance</string>
     <string name="onboarding_appearance_subtitle">Choose light or dark mode and your favorite palette. You can change this anytime in Settings.</string>
     <string name="onboarding_appearance_preview_title">Chronicles of the Astral Archive</string>
-    <string name="onboarding_appearance_preview_meta">Chapter 42 of 64 · Reading</string>
+    <string name="onboarding_appearance_preview_meta">Chapter 42 of 64, Reading</string>
     <string name="onboarding_appearance_preview_badge">Resume</string>
     <string name="onboarding_notifications_title">Stay up to date</string>
     <string name="onboarding_notifications_subtitle">Enable notifications so Grimoire can alert you when new chapters arrive or downloads finish.</string>
@@ -77,21 +65,21 @@
     <string name="onboarding_notifications_benefit_backups_title">Scheduled backups</string>
     <string name="onboarding_notifications_benefit_backups_body">Get notified if an automatic backup runs into trouble.</string>
     <string name="onboarding_notifications_enabled_title">Notifications enabled</string>
-    <string name="onboarding_notifications_enabled_body">You’re all set for chapter and download updates.</string>
+    <string name="onboarding_notifications_enabled_body">You’ll be told about new chapters and finished downloads.</string>
     <string name="onboarding_notifications_allow">Allow notifications</string>
     <string name="onboarding_notifications_denied_hint">Notifications are blocked for Grimoire. You can enable them anytime in system settings.</string>
     <string name="onboarding_notifications_open_settings">Open app settings</string>
     <string name="onboarding_privacy_title">Privacy &amp; diagnostics</string>
     <string name="onboarding_privacy_subtitle">Help improve Grimoire with anonymous diagnostics. Nothing personal is ever collected.</string>
     <string name="onboarding_privacy_footer">Diagnostics exclude novel titles, links and reading history. If you enable account sync, it sends library details and reading progress to the sync service.</string>
-    <string name="onboarding_ready_title">You’re all set!</string>
-    <string name="onboarding_ready_subtitle">Jump straight into your library, or pick a quick way to add your first books.</string>
+    <string name="onboarding_ready_title">Setup complete</string>
+    <string name="onboarding_ready_subtitle">Open your library, or add your first books.</string>
     <string name="onboarding_quickstart_section">Quick start</string>
     <string name="onboarding_quickstart_extensions_title">Browse extensions</string>
-    <string name="onboarding_quickstart_extensions_subtitle">Install reading sources to discover and follow web novels.</string>
+    <string name="onboarding_quickstart_extensions_subtitle">Install extensions to find and follow web novels.</string>
     <string name="onboarding_quickstart_import_subtitle">Open local EPUB or TXT files directly from your device.</string>
     <string name="onboarding_tour_card_title">Take a quick interactive tour?</string>
-    <string name="onboarding_tour_card_subtitle">A 20-second walkthrough of Library, Browse, Extensions, and More. Also replayable anytime under More › Tours.</string>
+    <string name="onboarding_tour_card_subtitle">Takes about 20 seconds. You can replay it later from More.</string>
     <string name="onboarding_tour_start">Start interactive tour</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d selected</item>
@@ -286,8 +274,6 @@
     <string name="action_open_in_browser">Open in browser</string>
     <string name="action_copy_url">Copy URL</string>
     <string name="action_stop_loading">Stop loading</string>
-    <string name="action_decrease">Decrease</string>
-    <string name="action_increase">Increase</string>
     <string name="action_clear_search">Clear search</string>
     <string name="action_download">Download</string>
     <string name="action_open_extensions">Open extensions</string>
@@ -592,28 +578,18 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">%1$s languages</string>
     <string name="source_settings_empty">This source has no settings.</string>
-    <string name="source_settings_content">Content</string>
-    <string name="source_settings_content_languages">Content languages</string>
-    <string name="source_settings_using_global">Using global</string>
-    <string name="source_settings_override">Override</string>
-    <string name="source_settings_no_filter">no filter</string>
     <plurals name="source_settings_language_count">
         <item quantity="one">%1$d language</item>
         <item quantity="other">%1$d languages</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">Mirror</string>
     <string name="source_settings_account">Account</string>
-    <string name="source_settings_sign_in_status">Sign-in status</string>
     <string name="source_settings_signed_in">Signed in</string>
     <string name="source_settings_not_signed_in">Not signed in</string>
     <string name="source_settings_checking">Checking…</string>
-    <string name="source_settings_log_in_again">Log in again</string>
-    <string name="source_settings_log_out">Log out</string>
     <string name="source_settings_configuration">Configuration</string>
     <string name="source_settings_test_configuration">Test configuration</string>
-    <string name="source_settings_saved">Saved</string>
-    <string name="source_login_title">Log in to %1$s</string>
+    <string name="source_login_title">Sign in to %1$s</string>
     <string name="source_login_unsupported">This source does not support signing in.</string>
     <string name="webview_url_copied">Copied URL</string>
 
@@ -701,7 +677,7 @@
     <string name="error_imported_book_not_found">Imported book not found</string>
     <string name="error_save_to_library_first">Save this novel to your library first</string>
     <string name="source_validate_nothing">This source has nothing to validate.</string>
-    <string name="source_validate_failed">Validation failed.</string>
+    <string name="source_validate_failed">These settings didn’t work. Check them and try again.</string>
     <plurals name="novel_export_success"><item quantity="one">Exported %1$d chapter</item><item quantity="other">Exported %1$d chapters</item></plurals>
     <string name="extension_api_required">Extension requires API %1$s (app API: %2$s)</string>
     <string name="reader_position_save_error">Reading position was not saved</string>

@@ -14,39 +14,27 @@
 
     <!-- Settings menu -->
     <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_group_reading">पढ़ाई</string>
+    <string name="settings_group_data">डेटा और निजता</string>
+    <string name="settings_group_novels">उपन्यास</string>
+    <string name="settings_group_general">सामान्य</string>
     <string name="settings_appearance_title">दिखावट</string>
-    <string name="settings_appearance_subtitle">थीम, डायनैमिक कलर</string>
     <string name="settings_behavior_title">व्यवहार</string>
-    <string name="settings_behavior_subtitle">हैप्टिक फ़ीडबैक</string>
     <string name="settings_library_title">लाइब्रेरी</string>
-    <string name="settings_library_subtitle">डिस्प्ले मोड, ग्रिड कॉलम</string>
     <string name="settings_browse_title">ब्राउज़</string>
-    <string name="settings_browse_subtitle">डिस्प्ले मोड, ग्रिड कॉलम</string>
     <string name="settings_languages_title">भाषाएँ</string>
-    <string name="settings_languages_subtitle">ऐप की भाषा, स्रोत की भाषा</string>
     <string name="settings_reader_title">रीडर</string>
-    <string name="settings_reader_subtitle">फ़ॉन्ट साइज़, पढ़ने की दिशा</string>
-    <string name="settings_tts_title">टेक्स्ट-टू-स्पीच</string>
-    <string name="settings_tts_subtitle">इंजन, आवाज़ें, बोलने की गति</string>
+    <string name="settings_tts_title">पढ़कर सुनाएँ</string>
     <string name="settings_library_updates_title">लाइब्रेरी अपडेट</string>
-    <string name="settings_library_updates_subtitle">आपकी लाइब्रेरी का शेड्यूल किया गया रीफ़्रेश</string>
     <string name="settings_backup_title">बैकअप और रीस्टोर</string>
-    <string name="settings_backup_subtitle">एक्सपोर्ट, इंपोर्ट, शेड्यूल किए गए बैकअप</string>
-    <string name="settings_data_title">डेटा प्रबंधन</string>
-    <string name="settings_data_subtitle">स्टोरेज उपयोग, कैश और ब्राउज़ डेटा साफ़ करें</string>
+    <string name="settings_data_title">स्टोरेज</string>
     <string name="settings_privacy_title">निजता</string>
-    <string name="settings_privacy_subtitle">क्रैश रिपोर्ट और गुमनाम उपयोग एनालिटिक्स</string>
     <string name="settings_novelupdates_title">NovelUpdates</string>
-    <string name="settings_novelupdates_subtitle">NovelUpdates जानकारी पैनल दिखाएँ</string>
     <string name="settings_connections_title">कनेक्शन</string>
-    <string name="settings_connections_subtitle">बाहरी खाते और सेवाएँ</string>
 
     <!-- Languages screen -->
     <string name="languages_title">भाषाएँ</string>
     <string name="languages_app_language_title">ऐप की भाषा</string>
-    <string name="languages_app_language_subtitle">ऐप इंटरफ़ेस की भाषा चुनें</string>
-    <string name="languages_source_language_title">स्रोत की भाषा</string>
-    <string name="languages_source_language_subtitle">चुनें कि कई भाषाओं वाले स्रोत डिफ़ॉल्ट रूप से कौन-सी भाषाएँ दिखाएँ</string>
     <string name="language_picker_title">ऐप की भाषा</string>
     <string name="language_option_system">सिस्टम डिफ़ॉल्ट</string>
     <string name="onboarding_welcome_title">Grimoire में आपका स्वागत है</string>
@@ -64,10 +52,10 @@
     <string name="onboarding_enter_library">लाइब्रेरी खोलें</string>
     <string name="onboarding_languages_search_hint">भाषाएँ खोजें…</string>
     <string name="onboarding_languages_all">सभी भाषाएँ</string>
-    <string name="onboarding_appearance_title">अपनी पसंद का रूप चुनें</string>
+    <string name="onboarding_appearance_title">दिखावट</string>
     <string name="onboarding_appearance_subtitle">लाइट या डार्क मोड और अपनी पसंदीदा रंग पैलेट चुनें। आप इसे कभी भी सेटिंग्स में बदल सकते हैं।</string>
     <string name="onboarding_appearance_preview_title">नक्षत्र अभिलेखागार की गाथा</string>
-    <string name="onboarding_appearance_preview_meta">अध्याय 42 / 64 · पढ़ रहे हैं</string>
+    <string name="onboarding_appearance_preview_meta">अध्याय 42 / 64, पढ़ रहे हैं</string>
     <string name="onboarding_appearance_preview_badge">जारी रखें</string>
     <string name="onboarding_notifications_title">अपडेट रहें</string>
     <string name="onboarding_notifications_subtitle">नए अध्याय आने या डाउनलोड पूरा होने पर सूचना पाने के लिए नोटिफिकेशन चालू करें।</string>
@@ -78,21 +66,21 @@
     <string name="onboarding_notifications_benefit_backups_title">नियोजित बैकअप</string>
     <string name="onboarding_notifications_benefit_backups_body">स्वचालित बैकअप में कोई समस्या आने पर सूचना पाएँ।</string>
     <string name="onboarding_notifications_enabled_title">नोटिफिकेशन चालू हैं</string>
-    <string name="onboarding_notifications_enabled_body">अध्याय और डाउनलोड अपडेट के लिए आप तैयार हैं।</string>
+    <string name="onboarding_notifications_enabled_body">आपको नए अध्यायों और पूरे हुए डाउनलोड की सूचना मिलेगी।</string>
     <string name="onboarding_notifications_allow">नोटिफिकेशन की अनुमति दें</string>
     <string name="onboarding_notifications_denied_hint">Grimoire के लिए नोटिफिकेशन बंद हैं। आप सिस्टम सेटिंग्स में इन्हें कभी भी चालू कर सकते हैं।</string>
     <string name="onboarding_notifications_open_settings">ऐप सेटिंग्स खोलें</string>
     <string name="onboarding_privacy_title">गोपनीयता और डायग्नोस्टिक्स</string>
     <string name="onboarding_privacy_subtitle">अनाम डायग्नोस्टिक्स के ज़रिए Grimoire को बेहतर बनाने में मदद करें। कोई भी व्यक्तिगत डेटा एकत्र नहीं किया जाता।</string>
     <string name="onboarding_privacy_footer">डायग्नोस्टिक्स में उपन्यासों के शीर्षक, लिंक या पढ़ने का इतिहास शामिल नहीं होता। खाते का सिंक चालू करने पर लाइब्रेरी का विवरण और पढ़ने की प्रगति सिंक सेवा को भेजी जाती है।</string>
-    <string name="onboarding_ready_title">सब तैयार है!</string>
-    <string name="onboarding_ready_subtitle">सीधे अपनी लाइब्रेरी में जाएँ, या अपनी पहली किताबें जोड़ने का त्वरित तरीका चुनें।</string>
+    <string name="onboarding_ready_title">सेटअप पूरा हुआ</string>
+    <string name="onboarding_ready_subtitle">अपनी लाइब्रेरी खोलें या अपनी पहली किताबें जोड़ें।</string>
     <string name="onboarding_quickstart_section">त्वरित शुरुआत</string>
     <string name="onboarding_quickstart_extensions_title">एक्सटेंशन ब्राउज़ करें</string>
-    <string name="onboarding_quickstart_extensions_subtitle">वेब उपन्यास खोजने और फ़ॉलो करने के लिए स्रोत इंस्टॉल करें।</string>
+    <string name="onboarding_quickstart_extensions_subtitle">वेब उपन्यास खोजने और फ़ॉलो करने के लिए एक्सटेंशन इंस्टॉल करें।</string>
     <string name="onboarding_quickstart_import_subtitle">अपने डिवाइस से सीधे स्थानीय EPUB या TXT फ़ाइलें खोलें।</string>
     <string name="onboarding_tour_card_title">त्वरित इंटरैक्टिव टूर लें?</string>
-    <string name="onboarding_tour_card_subtitle">लाइब्रेरी, ब्राउज़, एक्सटेंशन और अन्य टैब का 20 सेकंड का परिचय। और › टूर से कभी भी दोबारा देखें।</string>
+    <string name="onboarding_tour_card_subtitle">करीब 20 सेकंड लगते हैं। बाद में इसे “और” से फिर देख सकते हैं।</string>
     <string name="onboarding_tour_start">इंटरैक्टिव टूर शुरू करें</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d चयनित</item>
@@ -287,8 +275,6 @@
     <string name="action_open_in_browser">ब्राउज़र में खोलें</string>
     <string name="action_copy_url">URL कॉपी करें</string>
     <string name="action_stop_loading">लोड करना रोकें</string>
-    <string name="action_decrease">घटाएँ</string>
-    <string name="action_increase">बढ़ाएँ</string>
     <string name="action_clear_search">खोज साफ़ करें</string>
     <string name="action_download">डाउनलोड करें</string>
     <string name="action_open_extensions">एक्सटेंशन खोलें</string>
@@ -593,28 +579,18 @@
     <!-- Source settings, login, migration and WebView -->
     <string name="source_settings_languages_title">%1$s की भाषाएँ</string>
     <string name="source_settings_empty">इस स्रोत की कोई सेटिंग नहीं है।</string>
-    <string name="source_settings_content">सामग्री</string>
-    <string name="source_settings_content_languages">सामग्री की भाषाएँ</string>
-    <string name="source_settings_using_global">ग्लोबल सेटिंग इस्तेमाल हो रही है</string>
-    <string name="source_settings_override">ओवरराइड</string>
-    <string name="source_settings_no_filter">कोई फ़िल्टर नहीं</string>
     <plurals name="source_settings_language_count">
         <item quantity="one">%1$d भाषा</item>
         <item quantity="other">%1$d भाषाएँ</item>
     </plurals>
-    <string name="source_settings_language_summary">%1$s · %2$s</string>
     <string name="source_settings_mirror">मिरर</string>
     <string name="source_settings_account">खाता</string>
-    <string name="source_settings_sign_in_status">साइन-इन स्थिति</string>
     <string name="source_settings_signed_in">साइन इन है</string>
     <string name="source_settings_not_signed_in">साइन इन नहीं है</string>
     <string name="source_settings_checking">जाँच हो रही है…</string>
-    <string name="source_settings_log_in_again">फिर से लॉग इन करें</string>
-    <string name="source_settings_log_out">लॉग आउट करें</string>
     <string name="source_settings_configuration">कॉन्फ़िगरेशन</string>
     <string name="source_settings_test_configuration">कॉन्फ़िगरेशन जाँचें</string>
-    <string name="source_settings_saved">सेव हो गया</string>
-    <string name="source_login_title">%1$s में लॉग इन करें</string>
+    <string name="source_login_title">%1$s में साइन इन करें</string>
     <string name="source_login_unsupported">यह स्रोत साइन इन की सुविधा नहीं देता।</string>
     <string name="webview_url_copied">URL कॉपी हो गया</string>
 
@@ -702,7 +678,7 @@
     <string name="error_imported_book_not_found">इंपोर्ट की गई किताब नहीं मिली</string>
     <string name="error_save_to_library_first">पहले इस उपन्यास को अपनी लाइब्रेरी में सेव करें</string>
     <string name="source_validate_nothing">इस स्रोत में जाँचने के लिए कुछ नहीं है।</string>
-    <string name="source_validate_failed">जाँच विफल रही।</string>
+    <string name="source_validate_failed">ये सेटिंग काम नहीं कर सकीं। इन्हें जाँचें और फिर कोशिश करें।</string>
     <plurals name="novel_export_success"><item quantity="one">%1$d अध्याय एक्सपोर्ट किया गया</item><item quantity="other">%1$d अध्याय एक्सपोर्ट किए गए</item></plurals>
     <string name="extension_api_required">एक्सटेंशन के लिए API %1$s चाहिए (ऐप API: %2$s)</string>
     <string name="reader_position_save_error">पढ़ने की स्थिति सहेजी नहीं गई</string>

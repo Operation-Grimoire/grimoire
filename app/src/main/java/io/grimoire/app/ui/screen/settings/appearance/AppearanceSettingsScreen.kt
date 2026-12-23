@@ -1,7 +1,7 @@
 package io.grimoire.app.ui.screen.settings.appearance
 
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
 import android.os.Build
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,7 +9,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -68,16 +67,11 @@ fun AppearanceSettingsScreen(
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.appearance_dynamic_color)) },
-                        supportingContent = { Text(stringResource(R.string.appearance_dynamic_color_summary)) },
-                        trailingContent = {
-                            Switch(
-                                checked = useDynamicColor,
-                                onCheckedChange = viewModel::setDynamicColor,
-                            )
-                        },
-                        modifier = Modifier.clickable { viewModel.setDynamicColor(!useDynamicColor) },
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.appearance_dynamic_color),
+                        subtitle = stringResource(R.string.appearance_dynamic_color_summary),
+                        checked = useDynamicColor,
+                        onCheckedChange = { viewModel.setDynamicColor(it) },
                     )
                 }
             }
@@ -95,20 +89,11 @@ fun AppearanceSettingsScreen(
             }
 
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.appearance_synopsis_links)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.appearance_synopsis_links_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = renderSynopsisLinks,
-                            onCheckedChange = viewModel::setRenderSynopsisLinks,
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        viewModel.setRenderSynopsisLinks(!renderSynopsisLinks)
-                    },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.appearance_synopsis_links),
+                    subtitle = stringResource(R.string.appearance_synopsis_links_summary),
+                    checked = renderSynopsisLinks,
+                    onCheckedChange = { viewModel.setRenderSynopsisLinks(it) },
                 )
             }
         }

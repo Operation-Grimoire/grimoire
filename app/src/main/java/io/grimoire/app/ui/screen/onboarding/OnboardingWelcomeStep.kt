@@ -370,7 +370,7 @@ private fun RestoreBackupCard(
                                 color = MaterialTheme.colorScheme.error,
                             )
                             Text(
-                                text = restoreState.message,
+                                text = stringResource(restoreState.error.messageRes),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -435,7 +435,6 @@ private fun AppLanguageBottomSheet(
                         Text(
                             text = appLanguageLabel(tag),
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) {
                                 MaterialTheme.colorScheme.primary
                             } else {

@@ -1,15 +1,13 @@
 package io.grimoire.app.ui.screen.settings.novelupdates
 
+import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
 import io.grimoire.ui.icon.*
-import androidx.compose.foundation.clickable
 import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,19 +42,11 @@ fun NovelUpdatesSettingsScreen(
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
             item {
-                ListItem(
-                    leadingContent = { Icon(AppIcons.AutoStories, contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.nu_settings_show_section)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.nu_settings_show_section_summary))
-                    },
-                    trailingContent = {
-                        Switch(
-                            checked = enabled,
-                            onCheckedChange = { viewModel.setNovelUpdatesEnabled(it) },
-                        )
-                    },
-                    modifier = Modifier.clickable { viewModel.setNovelUpdatesEnabled(!enabled) },
+                SettingsSwitchRow(
+                    title = stringResource(R.string.nu_settings_show_section),
+                    subtitle = stringResource(R.string.nu_settings_show_section_summary),
+                    checked = enabled,
+                    onCheckedChange = { viewModel.setNovelUpdatesEnabled(it) },
                 )
             }
         }

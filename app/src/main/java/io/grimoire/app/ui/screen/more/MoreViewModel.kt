@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.more
 
+import kotlinx.coroutines.flow.combine
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,6 +27,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
+
+/** The counts the More list shows. */
+data class MoreCounts(
+    val updates: Int,
+    val subscribedUpdates: Int,
+    val updateIssues: Int,
+    val activeDownloads: Int,
+)
 
 @HiltViewModel
 class MoreViewModel @Inject constructor(
@@ -54,20 +63,23 @@ class MoreViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    /** Total new chapters logged on the Updates page — drives the More tab row count. */
-    val updateCount: StateFlow<Int> = excludeHidden
-        .flatMapLatest { libraryUpdateDao.count(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
     /** New chapters from subscribed novels — drives the More tab alert icon. */
     val subscribedUpdateCount: StateFlow<Int> = excludeHidden
         .flatMapLatest { libraryUpdateDao.countSubscribed(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    /** Novels with an unresolved refresh problem — drives the warnings badge. */
-    val updateIssueCount: StateFlow<Int> = excludeHidden
-        .flatMapLatest { updateIssueDao.count(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    /** Null until every count has been read, so the list doesn't state a count of zero it doesn't know. */
+    val counts: StateFlow<MoreCounts?> = excludeHidden
+        .flatMapLatest { hidden ->
+            combine(
+                libraryUpdateDao.count(hidden),
+                libraryUpdateDao.countSubscribed(hidden),
+                updateIssueDao.count(hidden),
+                chapterDao.getActiveDownloadCount(hidden, ChapterDownloadStatus.IN_FLIGHT_ORDINALS.toList()),
+                ::MoreCounts,
+            )
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** Installed extensions with an update available — drives the Browse tab badge. */
     val extensionUpdateCount: StateFlow<Int> = extensionRepository.updateCount
