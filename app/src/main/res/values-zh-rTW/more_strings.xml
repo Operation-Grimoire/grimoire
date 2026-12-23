@@ -6,6 +6,7 @@
     <string name="action_pause">暫停</string>
     <string name="action_resume">繼續</string>
     <string name="action_expand">展開</string>
+    <string name="action_show_more">顯示更多</string>
     <string name="action_collapse">收合</string>
     <string name="action_clear_log">清除紀錄</string>
     <string name="action_set">設定</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">已排入佇列</string>
     <string name="status_downloaded">已下載</string>
     <string name="chapter_cancel_download">取消下載</string>
-    <string name="chapter_downloaded_refresh_queued">已下載 · 已排入重新整理</string>
+    <string name="chapter_remove_failed_download">移除失敗的下載</string>
+    <string name="chapter_download_failed">下載失敗</string>
+    <string name="chapter_downloaded_refresh_queued">已下載，已排入重新整理</string>
     <string name="chapter_cancel_refresh">取消重新整理</string>
-    <string name="chapter_downloaded_refreshing">已下載 · 重新整理中</string>
-    <string name="chapter_downloaded_refresh_failed">已下載 · 重新整理失敗</string>
+    <string name="chapter_downloaded_refreshing">已下載，重新整理中</string>
+    <string name="chapter_downloaded_refresh_failed">已下載，重新整理失敗</string>
 
     <!-- More -->
     <string name="more_title">更多</string>
     <string name="more_incognito">無痕模式</string>
     <string name="more_incognito_enabled">本次工作階段不會記錄歷史紀錄</string>
     <string name="more_incognito_disabled">暫停記錄閱讀與瀏覽紀錄</string>
-    <string name="incognito_banner">無痕模式 · 已暫停記錄</string>
+    <string name="incognito_banner">已暫停記錄歷史</string>
     <string name="more_updates">更新</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="other">已訂閱的小說有 %1$d 個新章節</item>
@@ -229,26 +232,20 @@
     <plurals name="tasks_error_count"><item quantity="other">%1$d 個錯誤</item></plurals>
     <string name="tasks_sync_failed">書櫃同步失敗 · %1$s</string>
     <string name="library_update_downloading_new">正在下載新章節</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d 個已排入佇列</string>
+    <string name="library_update_unexpected_error">發生問題</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d 個新的鎖定章節</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d 個已鎖定</string>
+    <string name="library_update_new_with_locked">%1$s，%2$d 個已鎖定</string>
 
     <!-- Library updates -->
     <string name="updates_title">更新</string>
     <string name="updates_open_novel">開啟小說</string>
     <string name="updates_delete_from_log">從紀錄中刪除</string>
-    <string name="updates_empty">尚無更新。\n書櫃重新整理找到的新章節會顯示在這裡。</string>
-    <string name="updates_tab_subscribed">已訂閱</string>
+    <string name="updates_empty">沒有新章節</string>
+    <string name="updates_tab_subscribed">通知已開啟</string>
     <string name="updates_tab_all">全部</string>
-    <string name="updates_subscribed_empty">已訂閱的小說尚無更新。</string>
-    <string name="updates_clear_title">要清除更新紀錄嗎？</string>
-    <string name="updates_clear_message">這會永久移除更新紀錄中的所有項目。你的書櫃和章節不受影響。</string>
-    <plurals name="updates_count_new"><item quantity="other">%1$d 個新章節</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="other">%1$d 個已鎖定</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="other">%1$d 個已下載</item></plurals>
-    <string name="updates_all_downloaded">全部已下載</string>
+    <string name="updates_clear_title">要清除更新嗎？</string>
+    <string name="updates_clear">清除更新</string>
     <string name="updates_unlocked">已解鎖</string>
-    <plurals name="updates_count_unlocked"><item quantity="other">%1$d 個已解鎖</item></plurals>
 
     <!-- History -->
     <string name="history_title">歷史紀錄</string>
@@ -256,25 +253,29 @@
     <string name="history_browsing">瀏覽</string>
     <string name="history_clear_reading">清除閱讀紀錄</string>
     <string name="history_clear_browsing">清除瀏覽紀錄</string>
-    <string name="history_reading_empty">尚無閱讀紀錄。\n你在閱讀器中開啟的章節會顯示在這裡。</string>
-    <string name="history_browsing_empty">尚無瀏覽紀錄。\n你在「瀏覽」中開啟（且尚未加入書櫃）的小說會顯示在這裡。</string>
+    <string name="history_reading_empty">尚無閱讀紀錄</string>
+    <string name="history_browsing_empty">尚無瀏覽紀錄</string>
     <string name="history_clear_reading_title">要清除閱讀紀錄嗎？</string>
     <string name="history_clear_browsing_title">要清除瀏覽紀錄嗎？</string>
-    <string name="history_clear_reading_message">這會永久移除閱讀紀錄中的所有項目。你的書櫃和章節不受影響。</string>
-    <string name="history_clear_browsing_message">這會永久移除瀏覽紀錄中的所有項目。你的書櫃不受影響。</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d 章</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">更新警告</string>
-    <string name="update_issues_empty">沒有問題。\n重新整理失敗的小說會顯示在這裡。</string>
-    <string name="update_issue_source_missing">未安裝來源，已略過</string>
-    <string name="update_issue_no_chapters">來源未傳回任何章節，已保留現有清單</string>
-    <string name="update_issue_chapter_list_changed">來源的章節清單變動過大，已保留現有清單</string>
-    <string name="update_issue_incomplete_data">來源傳回的資料不完整，已保留先前的標題/封面</string>
+    <string name="update_issues_title">更新問題</string>
+    <string name="update_issues_empty">沒有更新問題</string>
+    <string name="update_issue_source_missing">未安裝來源</string>
+    <string name="update_issue_no_chapters">來源未傳回章節，已保留你的清單。</string>
+    <string name="update_issue_chapter_list_changed">來源中少了許多章節，已保留你的清單。</string>
+    <string name="update_issue_incomplete_data">來源缺少標題或封面，已保留原有內容。</string>
+    <string name="update_issue_many_chapters">一次出現的章節過多，未列入更新</string>
+    <string name="update_issue_no_connection">沒有網路連線</string>
+    <string name="update_issue_blocked">網站需要驗證，請開啟網站以繼續。</string>
+    <string name="update_issue_not_responding">來源沒有回應</string>
+    <string name="update_issue_unreadable">無法從來源讀取此小說</string>
     <string name="update_issues_retry_all">全部重試</string>
     <string name="update_issues_dismiss_all">全部關閉</string>
     <string name="update_issue_dismiss">關閉</string>
     <string name="update_issue_install_source">安裝來源</string>
+    <string name="update_issue_open_website">開啟網站</string>
 
     <!-- Crash report -->
     <string name="crash_title">應用程式已當機</string>

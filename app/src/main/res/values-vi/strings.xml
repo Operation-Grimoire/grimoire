@@ -106,30 +106,25 @@
     <string name="library_close_search">Đóng tìm kiếm</string>
     <string name="library_lock_hidden_categories">Khóa danh mục ẩn</string>
     <string name="library_filter_and_sort">Lọc &amp; sắp xếp</string>
-    <string name="library_refresh">Làm mới thư viện</string>
     <string name="library_more_actions">Thao tác khác</string>
-    <string name="library_importing_epub">Đang nhập EPUB/TXT…</string>
-    <string name="library_import_epub">Nhập EPUB/TXT</string>
+    <string name="library_importing_epub">Đang mở sách…</string>
+    <string name="library_import_epub">Nhập sách</string>
     <string name="library_manage_categories">Quản lý danh mục</string>
-    <string name="library_move">Di chuyển</string>
     <string name="library_mark_read">Đánh dấu đã đọc</string>
     <string name="library_mark_unread">Đánh dấu chưa đọc</string>
     <string name="library_download">Tải xuống</string>
-    <string name="library_remove">Xóa</string>
     <plurals name="library_downloads_queued">
         <item quantity="other">Đã thêm %1$d truyện vào hàng chờ tải xuống</item>
     </plurals>
-    <string name="library_extension_not_installed">Chưa cài tiện ích</string>
     <string name="library_no_matches">Không tìm thấy kết quả phù hợp</string>
+    <string name="library_clear_filters">Xóa bộ lọc</string>
     <string name="library_empty_title">Thư viện của bạn đang trống</string>
-    <string name="library_empty_description">Thêm truyện từ một nguồn, hoặc nhập tệp EPUB/TXT từ thiết bị.</string>
+    <string name="library_category_empty">Không có truyện nào trong danh mục này</string>
+    <string name="library_nothing_to_show">Không có truyện nào để hiển thị</string>
     <string name="library_browse_sources">Duyệt nguồn</string>
     <string name="library_update">Cập nhật thư viện</string>
-    <string name="library_update_all_description">Tải chương mới ở tất cả danh mục</string>
-    <string name="library_update_queued">Đã thêm cập nhật thư viện vào hàng chờ</string>
     <string name="library_update_category">Cập nhật “%1$s”</string>
-    <string name="library_update_category_description">Tải chương mới cho các truyện trong danh mục này</string>
-    <string name="library_category_update_queued">Đã thêm cập nhật danh mục vào hàng chờ</string>
+    <string name="library_updating_category">Đang cập nhật “%1$s”</string>
     <string name="library_remove_from_library">Xóa khỏi thư viện</string>
     <plurals name="library_remove_confirmation">
         <item quantity="other">Xóa %1$d truyện khỏi thư viện? Các chương đã tải và tiến độ đọc vẫn được giữ lại.</item>
@@ -139,11 +134,11 @@
     <plurals name="selection_count">
         <item quantity="other">Đã chọn %1$d</item>
     </plurals>
-    <string name="action_select_all">Chọn tất cả</string>
-    <string name="move_to_category_title">Chuyển vào danh mục</string>
     <plurals name="novel_count">
         <item quantity="other">%1$d truyện</item>
     </plurals>
+    <string name="action_select_all">Chọn tất cả</string>
+    <string name="move_to_category_title">Chuyển vào danh mục</string>
     <string name="current_category">Danh mục hiện tại</string>
     <string name="unlock_hidden_categories">Mở khóa danh mục ẩn</string>
 
@@ -154,6 +149,8 @@
     <string name="library_filter_source">Nguồn</string>
     <string name="library_filter_type">Loại</string>
     <string name="library_filter_adult">Nội dung 18+</string>
+    <string name="library_filter_adult_only">Chỉ hiện</string>
+    <string name="library_filter_adult_hide">Ẩn</string>
     <string name="library_status_ongoing">Đang tiến hành</string>
     <string name="library_status_completed">Hoàn thành</string>
     <string name="library_status_hiatus">Tạm ngưng</string>
@@ -162,15 +159,10 @@
     <string name="library_type_epub">EPUB</string>
     <string name="library_type_txt">TXT</string>
     <string name="library_type_web">Web</string>
-    <string name="library_filter_unread_only">Chỉ chưa đọc</string>
-    <string name="library_filter_unread_only_description">Ẩn truyện đã đọc hết</string>
-    <string name="library_filter_has_downloads">Có bản tải xuống</string>
-    <string name="library_filter_has_downloads_description">Chỉ hiện truyện có chương đã tải</string>
+    <string name="library_filter_unread_only">Chưa đọc</string>
+    <string name="library_filter_has_downloads">Đã tải xuống</string>
     <string name="library_filter_notifications_on">Bật thông báo</string>
-    <string name="library_filter_notifications_on_description">Chỉ hiện truyện được đặt thông báo khi có chương mới</string>
     <string name="library_filter_auto_download_on">Bật tự động tải</string>
-    <string name="library_filter_auto_download_on_description">Chỉ hiện truyện được đặt tự động tải chương mới</string>
-    <string name="library_filter_rating_range">Khoảng đánh giá</string>
     <string name="library_filter_rating_any">Bất kỳ</string>
     <string name="library_sort_last_read">Đọc gần nhất</string>
     <string name="library_sort_title">Tiêu đề</string>
@@ -178,27 +170,28 @@
     <string name="library_sort_unread_chapters">Chương chưa đọc</string>
     <string name="library_sort_total_chapters">Tổng số chương</string>
     <string name="library_sort_your_rating">Đánh giá của bạn</string>
-    <string name="library_sort_ascending_description">Tăng dần, chạm để đảo</string>
-    <string name="library_sort_descending_description">Giảm dần, chạm để đảo</string>
+    <string name="library_sort_newest">Mới nhất trước</string>
+    <string name="library_sort_oldest">Cũ nhất trước</string>
+    <string name="library_sort_a_to_z">A đến Z</string>
+    <string name="library_sort_z_to_a">Z đến A</string>
+    <string name="library_sort_most">Nhiều nhất trước</string>
+    <string name="library_sort_fewest">Ít nhất trước</string>
+    <string name="library_sort_highest">Cao nhất trước</string>
+    <string name="library_sort_lowest">Thấp nhất trước</string>
 
     <!-- Library category management and unlocking -->
-    <string name="library_manage_categories_title">Quản lý danh mục</string>
-    <string name="library_unlock_to_manage_hidden">Mở khóa để quản lý danh mục ẩn</string>
     <string name="library_drag_to_reorder">Kéo để sắp xếp lại</string>
     <string name="library_unhide_category">Bỏ ẩn</string>
     <string name="library_hide_category">Ẩn</string>
-    <string name="library_rename_category">Đổi tên</string>
-    <string name="library_delete_category">Xóa</string>
-    <string name="library_add_category">Thêm danh mục</string>
+    <string name="library_rename_category">Đổi tên danh mục</string>
+    <string name="library_delete_category">Xóa danh mục</string>
+    <string name="library_add_category">Tạo danh mục</string>
+    <string name="library_category_deleted">Đã xóa “%1$s”</string>
     <string name="library_category_name">Tên</string>
-    <string name="library_save_category">Lưu</string>
-    <string name="library_enter_pin">Nhập mã PIN</string>
     <string name="library_pin">Mã PIN</string>
-    <string name="library_use_biometric">Dùng sinh trắc học</string>
+    <string name="library_use_biometric">Dùng vân tay hoặc khuôn mặt</string>
     <string name="library_incorrect_pin">Mã PIN không đúng</string>
     <string name="library_unlock">Mở khóa</string>
-    <string name="library_biometric_unlock_title">Mở khóa danh mục ẩn</string>
-    <string name="library_biometric_unlock_subtitle">Dùng sinh trắc học để hiện danh mục ẩn</string>
 
     <!-- Library book import and novel badges -->
     <plurals name="library_chapter_count">
@@ -206,8 +199,10 @@
     </plurals>
     <string name="library_genre_separator">, </string>
     <string name="library_add_to_library">Thêm vào thư viện</string>
-    <string name="library_import_failed">Nhập thất bại: %1$s</string>
-    <string name="library_unknown_error">lỗi không xác định</string>
+    <string name="library_import_cannot_open">Không thể mở tệp này</string>
+    <string name="library_import_unsupported">Chọn tệp EPUB hoặc TXT</string>
+    <string name="library_import_unreadable">Không thể đọc sách này</string>
+    <string name="library_import_not_added">Không thể thêm sách này</string>
     <string name="library_import_added">Đã thêm “%1$s” vào thư viện</string>
     <string name="library_local_source">Cục bộ</string>
     <string name="library_unknown_source">Nguồn %1$d</string>
@@ -265,6 +260,8 @@
     <string name="action_save">Lưu</string>
     <string name="action_search">Tìm kiếm</string>
     <string name="action_share">Chia sẻ</string>
+    <string name="action_undo">Hoàn tác</string>
+    <string name="action_cannot_be_undone">Không thể hoàn tác thao tác này.</string>
     <string name="share_copy_link">Sao chép liên kết</string>
     <string name="share_link_copied">Đã sao chép liên kết</string>
     <string name="share_preview_content_description">Xem trước thẻ chia sẻ</string>
@@ -288,7 +285,6 @@
     <string name="content_description_locked">Đã khóa</string>
     <string name="content_description_rating">Đánh giá</string>
     <string name="content_description_language">Ngôn ngữ</string>
-    <string name="content_description_selected">Đã chọn</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">Đã lưu vào Pictures/Grimoire</string>
@@ -323,9 +319,9 @@
     <string name="source_filters_load">Tải bộ lọc</string>
     <string name="source_filters_loading">Đang tải bộ lọc…</string>
     <string name="source_filters_load_failed">Không thể tải bộ lọc: %1$s</string>
-    <string name="source_filter_include">bao gồm</string>
-    <string name="source_filter_exclude">loại trừ</string>
-    <string name="source_filter_any">bất kỳ</string>
+    <string name="source_filter_include">Bao gồm</string>
+    <string name="source_filter_exclude">Loại trừ</string>
+    <string name="source_filter_any">Bất kỳ</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">Đã chọn %1$d</item>
     </plurals>

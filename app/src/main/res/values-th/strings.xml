@@ -105,30 +105,25 @@
     <string name="library_close_search">ปิดการค้นหา</string>
     <string name="library_lock_hidden_categories">ล็อกหมวดหมู่ที่ซ่อน</string>
     <string name="library_filter_and_sort">กรองและเรียงลำดับ</string>
-    <string name="library_refresh">รีเฟรชคลัง</string>
     <string name="library_more_actions">การทำงานเพิ่มเติม</string>
-    <string name="library_importing_epub">กำลังนำเข้า EPUB/TXT…</string>
-    <string name="library_import_epub">นำเข้า EPUB/TXT</string>
+    <string name="library_importing_epub">กำลังเปิดหนังสือ…</string>
+    <string name="library_import_epub">นำเข้าหนังสือ</string>
     <string name="library_manage_categories">จัดการหมวดหมู่</string>
-    <string name="library_move">ย้าย</string>
     <string name="library_mark_read">ทำเครื่องหมายว่าอ่านแล้ว</string>
     <string name="library_mark_unread">ทำเครื่องหมายว่ายังไม่อ่าน</string>
     <string name="library_download">ดาวน์โหลด</string>
-    <string name="library_remove">นำออก</string>
     <plurals name="library_downloads_queued">
         <item quantity="other">เพิ่มนิยาย %1$d เรื่องเข้าคิวดาวน์โหลดแล้ว</item>
     </plurals>
-    <string name="library_extension_not_installed">ยังไม่ได้ติดตั้งส่วนขยาย</string>
     <string name="library_no_matches">ไม่พบรายการที่ตรงกัน</string>
+    <string name="library_clear_filters">ล้างตัวกรอง</string>
     <string name="library_empty_title">คลังของคุณยังว่างอยู่</string>
-    <string name="library_empty_description">เพิ่มนิยายจากแหล่งที่มา หรือนำเข้า EPUB/TXT จากอุปกรณ์ของคุณ</string>
+    <string name="library_category_empty">ไม่มีนิยายในหมวดหมู่นี้</string>
+    <string name="library_nothing_to_show">ไม่มีนิยายที่จะแสดง</string>
     <string name="library_browse_sources">เรียกดูแหล่งที่มา</string>
     <string name="library_update">อัปเดตคลัง</string>
-    <string name="library_update_all_description">ดึงตอนใหม่จากทุกหมวดหมู่</string>
-    <string name="library_update_queued">เพิ่มการอัปเดตคลังเข้าคิวแล้ว</string>
     <string name="library_update_category">อัปเดต “%1$s”</string>
-    <string name="library_update_category_description">ดึงตอนใหม่ของนิยายในหมวดหมู่นี้</string>
-    <string name="library_category_update_queued">เพิ่มการอัปเดตหมวดหมู่เข้าคิวแล้ว</string>
+    <string name="library_updating_category">กำลังอัปเดต “%1$s”</string>
     <string name="library_remove_from_library">นำออกจากคลัง</string>
     <plurals name="library_remove_confirmation">
         <item quantity="other">นำนิยาย %1$d เรื่องออกจากคลังของคุณไหม? ตอนที่ดาวน์โหลดไว้และความคืบหน้าการอ่านจะยังคงอยู่</item>
@@ -138,11 +133,11 @@
     <plurals name="selection_count">
         <item quantity="other">เลือกแล้ว %1$d รายการ</item>
     </plurals>
-    <string name="action_select_all">เลือกทั้งหมด</string>
-    <string name="move_to_category_title">ย้ายไปยังหมวดหมู่</string>
     <plurals name="novel_count">
         <item quantity="other">%1$d เรื่อง</item>
     </plurals>
+    <string name="action_select_all">เลือกทั้งหมด</string>
+    <string name="move_to_category_title">ย้ายไปยังหมวดหมู่</string>
     <string name="current_category">หมวดหมู่ปัจจุบัน</string>
     <string name="unlock_hidden_categories">ปลดล็อกหมวดหมู่ที่ซ่อน</string>
 
@@ -153,6 +148,8 @@
     <string name="library_filter_source">แหล่งที่มา</string>
     <string name="library_filter_type">ประเภท</string>
     <string name="library_filter_adult">เนื้อหา 18+</string>
+    <string name="library_filter_adult_only">เฉพาะ</string>
+    <string name="library_filter_adult_hide">ซ่อน</string>
     <string name="library_status_ongoing">กำลังดำเนินเรื่อง</string>
     <string name="library_status_completed">จบแล้ว</string>
     <string name="library_status_hiatus">หยุดพัก</string>
@@ -161,15 +158,10 @@
     <string name="library_type_epub">EPUB</string>
     <string name="library_type_txt">TXT</string>
     <string name="library_type_web">เว็บ</string>
-    <string name="library_filter_unread_only">เฉพาะที่ยังไม่อ่าน</string>
-    <string name="library_filter_unread_only_description">ซ่อนนิยายที่อ่านจบแล้ว</string>
-    <string name="library_filter_has_downloads">มีการดาวน์โหลด</string>
-    <string name="library_filter_has_downloads_description">แสดงเฉพาะนิยายที่มีตอนที่ดาวน์โหลดไว้</string>
+    <string name="library_filter_unread_only">ยังไม่อ่าน</string>
+    <string name="library_filter_has_downloads">ดาวน์โหลดแล้ว</string>
     <string name="library_filter_notifications_on">เปิดการแจ้งเตือน</string>
-    <string name="library_filter_notifications_on_description">แสดงเฉพาะนิยายที่ตั้งให้แจ้งเตือนเมื่อมีตอนใหม่</string>
     <string name="library_filter_auto_download_on">เปิดดาวน์โหลดอัตโนมัติ</string>
-    <string name="library_filter_auto_download_on_description">แสดงเฉพาะนิยายที่ตั้งให้ดาวน์โหลดตอนใหม่อัตโนมัติ</string>
-    <string name="library_filter_rating_range">ช่วงคะแนน</string>
     <string name="library_filter_rating_any">ทั้งหมด</string>
     <string name="library_sort_last_read">อ่านล่าสุด</string>
     <string name="library_sort_title">ชื่อเรื่อง</string>
@@ -177,27 +169,28 @@
     <string name="library_sort_unread_chapters">ตอนที่ยังไม่อ่าน</string>
     <string name="library_sort_total_chapters">จำนวนตอนทั้งหมด</string>
     <string name="library_sort_your_rating">คะแนนของคุณ</string>
-    <string name="library_sort_ascending_description">น้อยไปมาก แตะเพื่อสลับ</string>
-    <string name="library_sort_descending_description">มากไปน้อย แตะเพื่อสลับ</string>
+    <string name="library_sort_newest">ใหม่สุดก่อน</string>
+    <string name="library_sort_oldest">เก่าสุดก่อน</string>
+    <string name="library_sort_a_to_z">ก ถึง ฮ</string>
+    <string name="library_sort_z_to_a">ฮ ถึง ก</string>
+    <string name="library_sort_most">มากสุดก่อน</string>
+    <string name="library_sort_fewest">น้อยสุดก่อน</string>
+    <string name="library_sort_highest">สูงสุดก่อน</string>
+    <string name="library_sort_lowest">ต่ำสุดก่อน</string>
 
     <!-- Library category management and unlocking -->
-    <string name="library_manage_categories_title">จัดการหมวดหมู่</string>
-    <string name="library_unlock_to_manage_hidden">ปลดล็อกเพื่อจัดการหมวดหมู่ที่ซ่อน</string>
     <string name="library_drag_to_reorder">ลากเพื่อจัดลำดับ</string>
     <string name="library_unhide_category">เลิกซ่อน</string>
     <string name="library_hide_category">ซ่อน</string>
-    <string name="library_rename_category">เปลี่ยนชื่อ</string>
-    <string name="library_delete_category">ลบ</string>
-    <string name="library_add_category">เพิ่มหมวดหมู่</string>
+    <string name="library_rename_category">เปลี่ยนชื่อหมวดหมู่</string>
+    <string name="library_delete_category">ลบหมวดหมู่</string>
+    <string name="library_add_category">สร้างหมวดหมู่</string>
+    <string name="library_category_deleted">ลบ “%1$s” แล้ว</string>
     <string name="library_category_name">ชื่อ</string>
-    <string name="library_save_category">บันทึก</string>
-    <string name="library_enter_pin">ใส่ PIN</string>
     <string name="library_pin">PIN</string>
-    <string name="library_use_biometric">ใช้ไบโอเมตริก</string>
+    <string name="library_use_biometric">ใช้ลายนิ้วมือหรือใบหน้า</string>
     <string name="library_incorrect_pin">PIN ไม่ถูกต้อง</string>
     <string name="library_unlock">ปลดล็อก</string>
-    <string name="library_biometric_unlock_title">ปลดล็อกหมวดหมู่ที่ซ่อน</string>
-    <string name="library_biometric_unlock_subtitle">ใช้ไบโอเมตริกเพื่อแสดงหมวดหมู่ที่ซ่อน</string>
 
     <!-- Library book import and novel badges -->
     <plurals name="library_chapter_count">
@@ -205,8 +198,10 @@
     </plurals>
     <string name="library_genre_separator">, </string>
     <string name="library_add_to_library">เพิ่มลงคลัง</string>
-    <string name="library_import_failed">นำเข้าไม่สำเร็จ: %1$s</string>
-    <string name="library_unknown_error">ข้อผิดพลาดที่ไม่รู้จัก</string>
+    <string name="library_import_cannot_open">เปิดไฟล์นี้ไม่ได้</string>
+    <string name="library_import_unsupported">เลือกไฟล์ EPUB หรือ TXT</string>
+    <string name="library_import_unreadable">อ่านหนังสือเล่มนี้ไม่ได้</string>
+    <string name="library_import_not_added">เพิ่มหนังสือเล่มนี้ไม่ได้</string>
     <string name="library_import_added">เพิ่ม “%1$s” ลงคลังแล้ว</string>
     <string name="library_local_source">ในเครื่อง</string>
     <string name="library_unknown_source">แหล่งที่มา %1$d</string>
@@ -264,6 +259,8 @@
     <string name="action_save">บันทึก</string>
     <string name="action_search">ค้นหา</string>
     <string name="action_share">แชร์</string>
+    <string name="action_undo">เลิกทำ</string>
+    <string name="action_cannot_be_undone">การดำเนินการนี้เลิกทำไม่ได้</string>
     <string name="share_copy_link">คัดลอกลิงก์</string>
     <string name="share_link_copied">คัดลอกลิงก์แล้ว</string>
     <string name="share_preview_content_description">ตัวอย่างการ์ดที่จะแชร์</string>
@@ -287,7 +284,6 @@
     <string name="content_description_locked">ถูกล็อก</string>
     <string name="content_description_rating">คะแนน</string>
     <string name="content_description_language">ภาษา</string>
-    <string name="content_description_selected">เลือกแล้ว</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">บันทึกไปที่ Pictures/Grimoire แล้ว</string>

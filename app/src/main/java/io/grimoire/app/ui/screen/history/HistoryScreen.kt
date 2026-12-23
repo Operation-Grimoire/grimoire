@@ -2,28 +2,17 @@ package io.grimoire.app.ui.screen.history
 
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,54 +27,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
-import io.grimoire.app.data.local.entity.BrowsingHistoryEntity
+import io.grimoire.app.R
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
+import io.grimoire.app.ui.component.DayHeader
+import io.grimoire.app.ui.component.LogChildIndent
+import io.grimoire.app.ui.component.LogSupportingText
+import io.grimoire.app.ui.component.LogTime
+import io.grimoire.app.ui.component.NovelLogGroupHeader
+import io.grimoire.app.ui.component.NovelLogRow
+import io.grimoire.app.ui.component.ScrollToTopBox
+import io.grimoire.app.ui.component.ShowMoreRow
+import io.grimoire.app.ui.component.logRowColors
+import io.grimoire.app.ui.component.rememberDelayedVisibility
+import io.grimoire.app.ui.component.rememberLogGroupState
+import io.grimoire.app.ui.component.timeLabel
 import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.component.SelectionAction
+import io.grimoire.ui.component.SelectionActionBar
 import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.ui.component.SwipeTabRow
 import io.grimoire.ui.component.SwipeTabStyle
-import io.grimoire.ui.component.TooltipBottomBar
-import io.grimoire.ui.component.TooltipIconButton
-import io.grimoire.app.ui.component.dayKey
-import io.grimoire.app.ui.component.dayLabel
-import io.grimoire.app.ui.component.timeLabel
-import io.grimoire.app.R
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.ListItem
 
 private const val READING_TAB = 0
 private const val BROWSING_TAB = 1
-
-/** Groups already-sorted (newest-first) entries into day buckets, preserving order. */
-private fun <T> bucketByDay(items: List<T>, timestamp: (T) -> Long): List<Pair<Long, List<T>>> =
-    items.groupBy { dayKey(timestamp(it)) }.toList()
-
-/**
- * Folds a day's reading entries (newest-first) into runs of the same novel: each maximal
- * stretch of adjacent rows sharing (sourcePackage, novelUrl) becomes one group. A novel read
- * straight through is one group; switching novels and returning starts a fresh one.
- */
-private fun groupConsecutiveByNovel(
-    entries: List<ReadingHistoryEntity>,
-): List<List<ReadingHistoryEntity>> {
-    val groups = mutableListOf<MutableList<ReadingHistoryEntity>>()
-    for (entry in entries) {
-        val last = groups.lastOrNull()
-        if (last != null && last[0].sourcePackage == entry.sourcePackage && last[0].novelUrl == entry.novelUrl) {
-            last.add(entry)
-        } else {
-            groups.add(mutableListOf(entry))
-        }
-    }
-    return groups
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,13 +66,15 @@ fun HistoryScreen(
     onOpenNovel: (pkg: String, novelUrl: String) -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
-    val reading by viewModel.readingEntries.collectAsState()
-    val browsing by viewModel.browsingEntries.collectAsState()
-    var menuExpanded by remember { mutableStateOf(false) }
+    val loadedReading by viewModel.readingEntries.collectAsState()
+    val loadedBrowsing by viewModel.browsingEntries.collectAsState()
+    val reading = loadedReading.orEmpty()
+    val browsing = loadedBrowsing.orEmpty()
     var showClearConfirm by remember { mutableStateOf(false) }
 
     val pagerState = rememberPagerState(pageCount = { 2 })
     val currentPage = pagerState.currentPage.coerceIn(0, BROWSING_TAB)
+    val onReadingTab = currentPage == READING_TAB
 
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     val selectionMode = selectedIds.isNotEmpty()
@@ -110,13 +83,15 @@ fun HistoryScreen(
     // changes so an id can't leak across the two lists.
     LaunchedEffect(currentPage) { clearSelection() }
 
-    val readingDays = remember(reading) { bucketByDay(reading) { it.openedAt } }
-    val browsingDays = remember(browsing) { bucketByDay(browsing) { it.openedAt } }
-
-    val visibleIds = remember(currentPage, reading, browsing) {
-        if (currentPage == READING_TAB) reading.map { it.id }.toSet()
-        else browsing.map { it.id }.toSet()
+    val readingDays = remember(loadedReading) {
+        bucketByDay(reading) { it.openedAt }.map { (day, entries) -> day to groupConsecutiveByNovel(entries) }
     }
+    val browsingDays = remember(loadedBrowsing) { bucketByDay(browsing) { it.openedAt } }
+
+    val visibleIds = remember(currentPage, loadedReading, loadedBrowsing) {
+        if (onReadingTab) reading.map { it.id }.toSet() else browsing.map { it.id }.toSet()
+    }
+    val allSelected = selectionMode && selectedIds.containsAll(visibleIds)
 
     val toggle: (Long) -> Unit = { id ->
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
@@ -125,11 +100,17 @@ fun HistoryScreen(
     val toggleAll: (List<Long>) -> Unit = { ids ->
         selectedIds = if (ids.all { it in selectedIds }) selectedIds - ids.toSet() else selectedIds + ids
     }
-    // Reading groups start collapsed; this tracks the ones the user expanded (keyed by the
-    // group's first entry id).
-    var expandedGroups by remember { mutableStateOf(setOf<Long>()) }
+    val groups = rememberLogGroupState()
+    val openEntry: (ReadingHistoryEntity) -> Unit = { entry ->
+        if (selectionMode) toggle(entry.id)
+        else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId)
+    }
 
     BackHandler(enabled = selectionMode) { clearSelection() }
+
+    val clearLabel = stringResource(
+        if (onReadingTab) R.string.history_clear_reading else R.string.history_clear_browsing,
+    )
 
     Scaffold(
         topBar = {
@@ -137,9 +118,8 @@ fun HistoryScreen(
                 SelectionTopBar(
                     count = selectedIds.size,
                     onClear = clearSelection,
-                    onSelectAll = {
-                        selectedIds = if (selectedIds.containsAll(visibleIds)) emptySet() else visibleIds
-                    },
+                    onSelectAll = { selectedIds = if (allSelected) emptySet() else visibleIds },
+                    allSelected = allSelected,
                 )
             } else {
                 TopAppBar(
@@ -150,31 +130,9 @@ fun HistoryScreen(
                     },
                     title = { Text(stringResource(R.string.history_title)) },
                     actions = {
-                        val hasEntries = if (currentPage == READING_TAB) reading.isNotEmpty() else browsing.isNotEmpty()
-                        if (hasEntries) {
-                            Box {
-                                PlainTooltipIconButton(onClick = { menuExpanded = true }, tooltip = stringResource(R.string.action_more_actions)) {
-                                    Icon(AppIcons.MoreVert, contentDescription = stringResource(R.string.action_more_actions))
-                                }
-                                DropdownMenu(
-                                    expanded = menuExpanded,
-                                    onDismissRequest = { menuExpanded = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                stringResource(
-                                                    if (currentPage == READING_TAB) R.string.history_clear_reading
-                                                    else R.string.history_clear_browsing,
-                                                ),
-                                            )
-                                        },
-                                        onClick = {
-                                            menuExpanded = false
-                                            showClearConfirm = true
-                                        },
-                                    )
-                                }
+                        if (visibleIds.isNotEmpty()) {
+                            PlainTooltipIconButton(onClick = { showClearConfirm = true }, tooltip = clearLabel) {
+                                Icon(AppIcons.DeleteSweep, contentDescription = clearLabel)
                             }
                         }
                     },
@@ -182,18 +140,22 @@ fun HistoryScreen(
             }
         },
         bottomBar = {
-            TooltipBottomBar(visible = selectionMode) {
-                TooltipIconButton(
-                    icon = AppIcons.DeleteHistory,
-                    label = stringResource(R.string.action_delete),
-                    onClick = {
-                        if (currentPage == READING_TAB) viewModel.deleteReading(selectedIds)
-                        else viewModel.deleteBrowsing(selectedIds)
-                        clearSelection()
-                    },
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
+            SelectionActionBar(
+                visible = selectionMode,
+                actions = listOf(
+                    SelectionAction(
+                        label = stringResource(R.string.action_delete),
+                        icon = AppIcons.DeleteHistory,
+                        destructive = true,
+                        onClick = {
+                            if (onReadingTab) viewModel.deleteReading(selectedIds)
+                            else viewModel.deleteBrowsing(selectedIds)
+                            clearSelection()
+                        },
+                    ),
+                ),
+                overflow = emptyList(),
+            )
         },
     ) { padding ->
         SwipeTabRow(
@@ -206,102 +168,79 @@ fun HistoryScreen(
             style = SwipeTabStyle.Primary,
         ) { page ->
             if (page == READING_TAB) {
-                if (reading.isEmpty()) {
-                    EmptyHistory(stringResource(R.string.history_reading_empty))
-                } else {
-                    io.grimoire.app.ui.component.ScrollToTopBox { listState ->
-                        LazyColumn(state = listState) {
-                            readingDays.forEach { (dayKeyValue, dayEntries) ->
-                                item(key = "r-day-$dayKeyValue") { DayHeader(dayEntries.first().openedAt) }
-                                // Consecutive chapters of the same novel within a day collapse into
-                                // one expandable group (newest-first), so a reading session reads as
-                                // a single entry rather than a stack of near-identical rows.
-                                groupConsecutiveByNovel(dayEntries).forEach { group ->
-                                    if (group.size == 1) {
-                                        val entry = group[0]
-                                        item(key = "r-${entry.id}") {
-                                            HistoryRow(
-                                                thumbnailUrl = entry.novelThumbnailUrl,
-                                                title = entry.novelTitle,
-                                                subtitle = entry.chapterName,
-                                                openedAt = entry.openedAt,
-                                                selected = entry.id in selectedIds,
-                                                onClick = {
-                                                    if (selectionMode) toggle(entry.id)
-                                                    else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId)
-                                                },
-                                                onLongClick = { toggle(entry.id) },
-                                            )
-                                        }
-                                    } else {
-                                        val groupKey = group.first().id
-                                        val collapsed = groupKey !in expandedGroups
-                                        val ids = group.map { it.id }
-                                        val toggleCollapse = {
-                                            expandedGroups = if (collapsed) expandedGroups + groupKey
-                                            else expandedGroups - groupKey
-                                        }
-                                        item(key = "r-group-$groupKey") {
-                                            ReadingGroupHeader(
-                                                group = group,
-                                                collapsed = collapsed,
-                                                selected = ids.all { it in selectedIds },
-                                                onClick = {
-                                                    if (selectionMode) toggleAll(ids) else toggleCollapse()
-                                                },
-                                                onLongClick = {
-                                                    if (selectionMode) toggleCollapse() else toggleAll(ids)
-                                                },
-                                                onToggleCollapse = toggleCollapse,
-                                            )
-                                        }
-                                        if (!collapsed) {
-                                            items(group.size, key = { "r-ch-${group[it].id}" }) { i ->
-                                                val entry = group[i]
-                                                ChildRail {
-                                                    ReadingChildRow(
-                                                        chapterName = entry.chapterName,
-                                                        openedAt = entry.openedAt,
-                                                        selected = entry.id in selectedIds,
-                                                        onClick = {
-                                                            if (selectionMode) toggle(entry.id)
-                                                            else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId)
-                                                        },
-                                                        onLongClick = { toggle(entry.id) },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
+                HistoryList(loadedReading?.isEmpty(), stringResource(R.string.history_reading_empty)) {
+                    readingDays.forEach { (day, dayGroups) ->
+                        item(key = "r-day-$day") { DayHeader(dayGroups.first().first.openedAt) }
+                        // Consecutive chapters of the same novel within a day collapse into
+                        // one expandable group (newest-first), so a reading session reads as
+                        // a single entry rather than a stack of near-identical rows.
+                        dayGroups.forEach { group ->
+                            val single = group.entries.singleOrNull()
+                            if (single != null) {
+                                item(key = "r-${single.id}") {
+                                    HistoryRow(
+                                        coverUrl = single.novelThumbnailUrl,
+                                        title = single.novelTitle,
+                                        chapterName = single.chapterName,
+                                        openedAt = single.openedAt,
+                                        selected = single.id in selectedIds,
+                                        onClick = { openEntry(single) },
+                                        onLongClick = { toggle(single.id) },
+                                    )
+                                }
+                                return@forEach
+                            }
+                            val expanded = groups.isExpanded(group.key)
+                            item(key = "r-group-${group.key}") {
+                                val ids = group.entries.map { it.id }
+                                NovelLogGroupHeader(
+                                    coverUrl = group.first.novelThumbnailUrl,
+                                    title = group.first.novelTitle,
+                                    summary = pluralStringResource(R.plurals.history_chapter_count, ids.size, ids.size),
+                                    time = timeLabel(group.first.openedAt),
+                                    expanded = expanded,
+                                    selected = ids.all { it in selectedIds },
+                                    onClick = { if (selectionMode) toggleAll(ids) else groups.toggle(group.key) },
+                                    onLongClick = { if (selectionMode) groups.toggle(group.key) else toggleAll(ids) },
+                                    onToggleExpanded = { groups.toggle(group.key) },
+                                )
+                            }
+                            if (!expanded) return@forEach
+                            val shown = groups.visibleRows(group.key, group.entries.size)
+                            items(shown, key = { "r-ch-${group.entries[it].id}" }) { index ->
+                                val entry = group.entries[index]
+                                ReadingChildRow(
+                                    chapterName = entry.chapterName,
+                                    selected = entry.id in selectedIds,
+                                    onClick = { openEntry(entry) },
+                                    onLongClick = { toggle(entry.id) },
+                                )
+                            }
+                            if (shown < group.entries.size) {
+                                item(key = "r-more-${group.key}") {
+                                    ShowMoreRow(onClick = { groups.showAll(group.key) })
                                 }
                             }
                         }
                     }
                 }
             } else {
-                if (browsing.isEmpty()) {
-                    EmptyHistory(stringResource(R.string.history_browsing_empty))
-                } else {
-                    io.grimoire.app.ui.component.ScrollToTopBox { listState ->
-                        LazyColumn(state = listState) {
-                            browsingDays.forEach { (dayKeyValue, entries) ->
-                                item(key = "b-day-$dayKeyValue") { DayHeader(entries.first().openedAt) }
-                                items(entries.size, key = { "b-${entries[it].id}" }) { i ->
-                                    val entry = entries[i]
-                                    HistoryRow(
-                                        thumbnailUrl = entry.novelThumbnailUrl,
-                                        title = entry.novelTitle,
-                                        subtitle = null,
-                                        openedAt = entry.openedAt,
-                                        selected = entry.id in selectedIds,
-                                        onClick = {
-                                            if (selectionMode) toggle(entry.id)
-                                            else onOpenNovel(entry.sourcePackage, entry.novelUrl)
-                                        },
-                                        onLongClick = { toggle(entry.id) },
-                                    )
-                                }
-                            }
+                HistoryList(loadedBrowsing?.isEmpty(), stringResource(R.string.history_browsing_empty)) {
+                    browsingDays.forEach { (day, entries) ->
+                        item(key = "b-day-$day") { DayHeader(entries.first().openedAt) }
+                        items(entries, key = { "b-${it.id}" }) { entry ->
+                            HistoryRow(
+                                coverUrl = entry.novelThumbnailUrl,
+                                title = entry.novelTitle,
+                                chapterName = null,
+                                openedAt = entry.openedAt,
+                                selected = entry.id in selectedIds,
+                                onClick = {
+                                    if (selectionMode) toggle(entry.id)
+                                    else onOpenNovel(entry.sourcePackage, entry.novelUrl)
+                                },
+                                onLongClick = { toggle(entry.id) },
+                            )
                         }
                     }
                 }
@@ -310,30 +249,22 @@ fun HistoryScreen(
     }
 
     if (showClearConfirm) {
-        val reading = currentPage == READING_TAB
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
             title = {
                 Text(
                     stringResource(
-                        if (reading) R.string.history_clear_reading_title
+                        if (onReadingTab) R.string.history_clear_reading_title
                         else R.string.history_clear_browsing_title,
                     ),
                 )
             },
-            text = {
-                Text(
-                    stringResource(
-                        if (reading) R.string.history_clear_reading_message
-                        else R.string.history_clear_browsing_message,
-                    )
-                )
-            },
+            text = { Text(stringResource(R.string.action_cannot_be_undone)) },
             confirmButton = {
                 TextButton(onClick = {
                     showClearConfirm = false
-                    if (reading) viewModel.clearReading() else viewModel.clearBrowsing()
-                }) { Text(stringResource(R.string.action_clear)) }
+                    if (onReadingTab) viewModel.clearReading() else viewModel.clearBrowsing()
+                }) { Text(clearLabel, color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
@@ -342,161 +273,59 @@ fun HistoryScreen(
     }
 }
 
+/** One tab. [isEmpty] is null while its entries load. */
 @Composable
-private fun DayHeader(timestamp: Long) {
-    Text(
-        text = dayLabel(timestamp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+private fun HistoryList(isEmpty: Boolean?, emptyMessage: String, content: LazyListScope.() -> Unit) {
+    val showLoader = rememberDelayedVisibility(isEmpty == null)
+    if (isEmpty == false) {
+        ScrollToTopBox { listState -> LazyColumn(state = listState, content = content) }
+        return
+    }
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (isEmpty == true) {
+            Text(
+                emptyMessage,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (showLoader) {
+            CircularProgressIndicator()
+        }
+    }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryRow(
-    thumbnailUrl: String?,
+    coverUrl: String?,
     title: String,
-    subtitle: String?,
+    chapterName: String?,
     openedAt: Long,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    ListItem(
-        colors = if (selected) {
-            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-        } else {
-            ListItemDefaults.colors()
-        },
-        leadingContent = {
-            AsyncImage(
-                model = thumbnailUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(width = 40.dp, height = 56.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-            )
-        },
-        headlineContent = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = subtitle?.let {
-            {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
-        trailingContent = {
-            Text(
-                text = timeLabel(openedAt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    NovelLogRow(
+        coverUrl = coverUrl,
+        title = title,
+        selected = selected,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        supporting = chapterName?.let { { LogSupportingText(it) } },
+        trailing = { LogTime(timeLabel(openedAt)) },
     )
 }
 
-/** Collapsible header for a same-novel run of reading entries (mirrors the Updates group row). */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ReadingGroupHeader(
-    group: List<ReadingHistoryEntity>,
-    collapsed: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onToggleCollapse: () -> Unit,
-) {
-    val first = group.first()
-    ListItem(
-        colors = if (selected) {
-            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-        } else {
-            ListItemDefaults.colors()
-        },
-        leadingContent = {
-            AsyncImage(
-                model = first.novelThumbnailUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(width = 40.dp, height = 56.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-            )
-        },
-        headlineContent = {
-            Text(
-                text = first.novelTitle,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Text(
-                text = pluralStringResource(
-                    R.plurals.history_chapter_count,
-                    group.size,
-                    group.size,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        trailingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = timeLabel(first.openedAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val collapseLabel = stringResource(if (collapsed) R.string.action_expand else R.string.action_collapse)
-                PlainTooltipIconButton(
-                    onClick = onToggleCollapse,
-                    tooltip = collapseLabel,
-                ) {
-                    Icon(
-                        imageVector = if (collapsed) AppIcons.ExpandMore else AppIcons.ExpandLess,
-                        contentDescription = collapseLabel,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
-    )
-}
-
-/** A chapter row nested under a [ReadingGroupHeader]. */
+/** A chapter row nested under a group header. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReadingChildRow(
     chapterName: String,
-    openedAt: Long,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     ListItem(
-        colors = if (selected) {
-            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-        } else {
-            ListItemDefaults.colors()
-        },
+        colors = logRowColors(selected),
         headlineContent = {
             Text(
                 text = chapterName,
@@ -505,53 +334,8 @@ private fun ReadingChildRow(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        trailingContent = {
-            Text(
-                text = timeLabel(openedAt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = Modifier
+            .padding(start = LogChildIndent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     )
-}
-
-/**
- * Wraps a grouped chapter row with a vertical rail down its left edge (centered under the
- * header cover), so the nesting under the group header reads at a glance.
- */
-@Composable
-private fun ChildRail(content: @Composable () -> Unit) {
-    val railColor = MaterialTheme.colorScheme.outlineVariant
-    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-        Box(
-            modifier = Modifier
-                .width(48.dp)
-                .fillMaxHeight()
-                .drawBehind {
-                    val x = 36.dp.toPx()
-                    drawLine(
-                        color = railColor,
-                        start = Offset(x, 0f),
-                        end = Offset(x, size.height),
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                },
-        )
-        Box(modifier = Modifier.weight(1f)) { content() }
-    }
-}
-
-@Composable
-private fun EmptyHistory(message: String) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }

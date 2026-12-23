@@ -6,6 +6,7 @@
     <string name="action_pause">Pause</string>
     <string name="action_resume">Reprendre</string>
     <string name="action_expand">Développer</string>
+    <string name="action_show_more">Afficher plus</string>
     <string name="action_collapse">Réduire</string>
     <string name="action_clear_log">Effacer le journal</string>
     <string name="action_set">Définir</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">En attente</string>
     <string name="status_downloaded">Téléchargé</string>
     <string name="chapter_cancel_download">Annuler le téléchargement</string>
-    <string name="chapter_downloaded_refresh_queued">Téléchargé · actualisation en attente</string>
+    <string name="chapter_remove_failed_download">Retirer le téléchargement échoué</string>
+    <string name="chapter_download_failed">Échec du téléchargement</string>
+    <string name="chapter_downloaded_refresh_queued">Téléchargé, actualisation en attente</string>
     <string name="chapter_cancel_refresh">Annuler l’actualisation</string>
-    <string name="chapter_downloaded_refreshing">Téléchargé · actualisation en cours</string>
-    <string name="chapter_downloaded_refresh_failed">Téléchargé · échec de l’actualisation</string>
+    <string name="chapter_downloaded_refreshing">Téléchargé, actualisation en cours</string>
+    <string name="chapter_downloaded_refresh_failed">Téléchargé, échec de l’actualisation</string>
 
     <!-- More -->
     <string name="more_title">Plus</string>
     <string name="more_incognito">Mode incognito</string>
     <string name="more_incognito_enabled">Historique non enregistré pendant cette session</string>
     <string name="more_incognito_disabled">Mettre en pause l’historique de lecture et de navigation</string>
-    <string name="incognito_banner">Incognito · historique en pause</string>
+    <string name="incognito_banner">L’historique est en pause</string>
     <string name="more_updates">Mises à jour</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d nouveau chapitre dans les romans suivis</item>
@@ -239,26 +242,20 @@
     <plurals name="tasks_error_count"><item quantity="one">%1$d erreur</item><item quantity="many">%1$d erreurs</item><item quantity="other">%1$d erreurs</item></plurals>
     <string name="tasks_sync_failed">Échec de la synchronisation · %1$s</string>
     <string name="library_update_downloading_new">Téléchargement des nouveaux chapitres</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d en attente</string>
+    <string name="library_update_unexpected_error">Un problème est survenu</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d nouveau chapitre verrouillé</item><item quantity="many">%1$d nouveaux chapitres verrouillés</item><item quantity="other">%1$d nouveaux chapitres verrouillés</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · verrouillés : %2$d</string>
+    <string name="library_update_new_with_locked">%1$s, verrouillés : %2$d</string>
 
     <!-- Library updates -->
     <string name="updates_title">Mises à jour</string>
     <string name="updates_open_novel">Ouvrir le roman</string>
     <string name="updates_delete_from_log">Supprimer du journal</string>
-    <string name="updates_empty">Aucune mise à jour pour l’instant.\nLes nouveaux chapitres trouvés lors d’une actualisation de la bibliothèque apparaissent ici.</string>
-    <string name="updates_tab_subscribed">Suivis</string>
+    <string name="updates_empty">Aucun nouveau chapitre</string>
+    <string name="updates_tab_subscribed">Notifications activées</string>
     <string name="updates_tab_all">Tout</string>
-    <string name="updates_subscribed_empty">Aucune mise à jour des romans suivis pour l’instant.</string>
-    <string name="updates_clear_title">Effacer le journal des mises à jour ?</string>
-    <string name="updates_clear_message">Cela supprime définitivement toutes les entrées du journal des mises à jour. Votre bibliothèque et vos chapitres ne sont pas affectés.</string>
-    <plurals name="updates_count_new"><item quantity="one">%1$d nouveau</item><item quantity="many">%1$d nouveaux</item><item quantity="other">%1$d nouveaux</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="one">%1$d verrouillé</item><item quantity="many">%1$d verrouillés</item><item quantity="other">%1$d verrouillés</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="one">%1$d téléchargé</item><item quantity="many">%1$d téléchargés</item><item quantity="other">%1$d téléchargés</item></plurals>
-    <string name="updates_all_downloaded">Tous téléchargés</string>
+    <string name="updates_clear_title">Effacer les mises à jour ?</string>
+    <string name="updates_clear">Effacer les mises à jour</string>
     <string name="updates_unlocked">Débloqué</string>
-    <plurals name="updates_count_unlocked"><item quantity="one">%1$d débloqué</item><item quantity="many">%1$d débloqués</item><item quantity="other">%1$d débloqués</item></plurals>
 
     <!-- History -->
     <string name="history_title">Historique</string>
@@ -266,25 +263,29 @@
     <string name="history_browsing">Navigation</string>
     <string name="history_clear_reading">Effacer l’historique de lecture</string>
     <string name="history_clear_browsing">Effacer l’historique de navigation</string>
-    <string name="history_reading_empty">Aucun historique de lecture pour l’instant.\nLes chapitres ouverts dans le lecteur apparaissent ici.</string>
-    <string name="history_browsing_empty">Aucun historique de navigation pour l’instant.\nLes romans ouverts dans Parcourir (et non ajoutés à votre bibliothèque) apparaissent ici.</string>
+    <string name="history_reading_empty">Aucun historique de lecture</string>
+    <string name="history_browsing_empty">Aucun historique de navigation</string>
     <string name="history_clear_reading_title">Effacer l’historique de lecture ?</string>
     <string name="history_clear_browsing_title">Effacer l’historique de navigation ?</string>
-    <string name="history_clear_reading_message">Cela supprime définitivement toutes les entrées de votre historique de lecture. Votre bibliothèque et vos chapitres ne sont pas affectés.</string>
-    <string name="history_clear_browsing_message">Cela supprime définitivement toutes les entrées de votre historique de navigation. Votre bibliothèque n’est pas affectée.</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d chapitre</item><item quantity="many">%1$d chapitres</item><item quantity="other">%1$d chapitres</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Avertissements de mise à jour</string>
-    <string name="update_issues_empty">Aucun problème.\nLes romans dont l’actualisation échoue apparaissent ici.</string>
-    <string name="update_issue_source_missing">Source non installée — ignoré</string>
-    <string name="update_issue_no_chapters">La source n’a renvoyé aucun chapitre — liste existante conservée</string>
-    <string name="update_issue_chapter_list_changed">La liste des chapitres de la source a trop changé — liste existante conservée</string>
-    <string name="update_issue_incomplete_data">La source a renvoyé des données incomplètes — titre/couverture précédents conservés</string>
+    <string name="update_issues_title">Problèmes de mise à jour</string>
+    <string name="update_issues_empty">Aucun problème de mise à jour</string>
+    <string name="update_issue_source_missing">Source non installée</string>
+    <string name="update_issue_no_chapters">La source n’a renvoyé aucun chapitre. Votre liste a été conservée.</string>
+    <string name="update_issue_chapter_list_changed">De nombreux chapitres ont disparu de la source. Votre liste a été conservée.</string>
+    <string name="update_issue_incomplete_data">Le titre ou la couverture manque dans la source. Les vôtres ont été conservés.</string>
+    <string name="update_issue_many_chapters">Trop de chapitres sont apparus à la fois pour figurer dans les mises à jour</string>
+    <string name="update_issue_no_connection">Pas de connexion Internet</string>
+    <string name="update_issue_blocked">Le site web demande une vérification. Ouvrez-le pour continuer.</string>
+    <string name="update_issue_not_responding">La source ne répond pas</string>
+    <string name="update_issue_unreadable">Impossible de lire ce roman depuis la source</string>
     <string name="update_issues_retry_all">Tout réessayer</string>
     <string name="update_issues_dismiss_all">Tout ignorer</string>
     <string name="update_issue_dismiss">Ignorer</string>
     <string name="update_issue_install_source">Installer la source</string>
+    <string name="update_issue_open_website">Ouvrir le site web</string>
 
     <!-- Crash report -->
     <string name="crash_title">L’application a planté</string>

@@ -6,6 +6,7 @@
     <string name="action_pause">일시정지</string>
     <string name="action_resume">재개</string>
     <string name="action_expand">펼치기</string>
+    <string name="action_show_more">더 보기</string>
     <string name="action_collapse">접기</string>
     <string name="action_clear_log">기록 지우기</string>
     <string name="action_set">설정</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">대기 중</string>
     <string name="status_downloaded">다운로드됨</string>
     <string name="chapter_cancel_download">다운로드 취소</string>
-    <string name="chapter_downloaded_refresh_queued">다운로드됨 · 새로고침 대기 중</string>
+    <string name="chapter_remove_failed_download">실패한 다운로드 제거</string>
+    <string name="chapter_download_failed">다운로드 실패</string>
+    <string name="chapter_downloaded_refresh_queued">다운로드됨, 새로고침 대기 중</string>
     <string name="chapter_cancel_refresh">새로고침 취소</string>
-    <string name="chapter_downloaded_refreshing">다운로드됨 · 새로고침 중</string>
-    <string name="chapter_downloaded_refresh_failed">다운로드됨 · 새로고침 실패</string>
+    <string name="chapter_downloaded_refreshing">다운로드됨, 새로고침 중</string>
+    <string name="chapter_downloaded_refresh_failed">다운로드됨, 새로고침 실패</string>
 
     <!-- More -->
     <string name="more_title">더보기</string>
     <string name="more_incognito">시크릿 모드</string>
     <string name="more_incognito_enabled">이번 세션에서는 기록이 남지 않아요</string>
     <string name="more_incognito_disabled">읽기 및 탐색 기록 일시정지</string>
-    <string name="incognito_banner">시크릿 모드 · 기록 일시정지됨</string>
+    <string name="incognito_banner">기록이 일시정지됨</string>
     <string name="more_updates">업데이트</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="other">구독한 소설의 새 챕터 %1$d개</item>
@@ -229,26 +232,20 @@
     <plurals name="tasks_error_count"><item quantity="other">오류 %1$d개</item></plurals>
     <string name="tasks_sync_failed">서재 동기화 실패 · %1$s</string>
     <string name="library_update_downloading_new">새 챕터 다운로드 중</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d개 대기 중</string>
+    <string name="library_update_unexpected_error">문제가 발생했어요</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">새 잠긴 챕터 %1$d개</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d개 잠김</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d개 잠김</string>
 
     <!-- Library updates -->
     <string name="updates_title">업데이트</string>
     <string name="updates_open_novel">소설 열기</string>
     <string name="updates_delete_from_log">기록에서 삭제</string>
-    <string name="updates_empty">아직 업데이트가 없어요.\n서재 새로고침으로 찾은 새 챕터가 여기에 표시돼요.</string>
-    <string name="updates_tab_subscribed">구독</string>
+    <string name="updates_empty">새 챕터 없음</string>
+    <string name="updates_tab_subscribed">알림 켜짐</string>
     <string name="updates_tab_all">전체</string>
-    <string name="updates_subscribed_empty">구독한 소설의 업데이트가 아직 없어요.</string>
-    <string name="updates_clear_title">업데이트 기록을 지울까요?</string>
-    <string name="updates_clear_message">업데이트 기록의 모든 항목이 영구적으로 삭제돼요. 서재와 챕터에는 영향이 없어요.</string>
-    <plurals name="updates_count_new"><item quantity="other">%1$d개 새로 나옴</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="other">%1$d개 잠김</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="other">%1$d개 다운로드됨</item></plurals>
-    <string name="updates_all_downloaded">모두 다운로드됨</string>
+    <string name="updates_clear_title">업데이트를 지울까요?</string>
+    <string name="updates_clear">업데이트 지우기</string>
     <string name="updates_unlocked">잠금 해제됨</string>
-    <plurals name="updates_count_unlocked"><item quantity="other">%1$d개 잠금 해제됨</item></plurals>
 
     <!-- History -->
     <string name="history_title">기록</string>
@@ -256,25 +253,29 @@
     <string name="history_browsing">탐색</string>
     <string name="history_clear_reading">읽기 기록 지우기</string>
     <string name="history_clear_browsing">탐색 기록 지우기</string>
-    <string name="history_reading_empty">아직 읽기 기록이 없어요.\n뷰어에서 연 챕터가 여기에 표시돼요.</string>
-    <string name="history_browsing_empty">아직 탐색 기록이 없어요.\n탐색에서 열어 본 소설(서재에 추가하지 않은 소설)이 여기에 표시돼요.</string>
+    <string name="history_reading_empty">읽기 기록 없음</string>
+    <string name="history_browsing_empty">탐색 기록 없음</string>
     <string name="history_clear_reading_title">읽기 기록을 지울까요?</string>
     <string name="history_clear_browsing_title">탐색 기록을 지울까요?</string>
-    <string name="history_clear_reading_message">읽기 기록의 모든 항목이 영구적으로 삭제돼요. 서재와 챕터에는 영향이 없어요.</string>
-    <string name="history_clear_browsing_message">탐색 기록의 모든 항목이 영구적으로 삭제돼요. 서재에는 영향이 없어요.</string>
     <plurals name="history_chapter_count"><item quantity="other">챕터 %1$d개</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">업데이트 경고</string>
-    <string name="update_issues_empty">문제가 없어요.\n새로고침에 실패한 소설이 여기에 표시돼요.</string>
-    <string name="update_issue_source_missing">소스가 설치되지 않아 건너뜀</string>
-    <string name="update_issue_no_chapters">소스에서 챕터를 반환하지 않아 기존 목록을 유지함</string>
-    <string name="update_issue_chapter_list_changed">소스의 챕터 목록이 너무 많이 바뀌어 기존 목록을 유지함</string>
-    <string name="update_issue_incomplete_data">소스에서 불완전한 데이터를 반환해 이전 제목/표지를 유지함</string>
+    <string name="update_issues_title">업데이트 문제</string>
+    <string name="update_issues_empty">업데이트 문제 없음</string>
+    <string name="update_issue_source_missing">소스가 설치되지 않음</string>
+    <string name="update_issue_no_chapters">소스에 챕터가 없어 기존 목록을 유지했어요.</string>
+    <string name="update_issue_chapter_list_changed">소스에서 많은 챕터가 사라져 기존 목록을 유지했어요.</string>
+    <string name="update_issue_incomplete_data">소스에 제목이나 표지가 없어 기존 정보를 유지했어요.</string>
+    <string name="update_issue_many_chapters">한 번에 너무 많은 챕터가 나타나 업데이트에 표시하지 않았어요</string>
+    <string name="update_issue_no_connection">인터넷에 연결되지 않음</string>
+    <string name="update_issue_blocked">웹사이트에서 확인이 필요해요. 열어서 계속하세요.</string>
+    <string name="update_issue_not_responding">소스가 응답하지 않음</string>
+    <string name="update_issue_unreadable">소스에서 이 소설을 읽을 수 없어요</string>
     <string name="update_issues_retry_all">모두 다시 시도</string>
     <string name="update_issues_dismiss_all">모두 닫기</string>
     <string name="update_issue_dismiss">닫기</string>
     <string name="update_issue_install_source">소스 설치</string>
+    <string name="update_issue_open_website">웹사이트 열기</string>
 
     <!-- Crash report -->
     <string name="crash_title">앱이 비정상 종료됨</string>

@@ -5,10 +5,8 @@ import io.grimoire.ui.icon.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,8 +16,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.data.download.ChapterDownloadStatus
@@ -97,8 +92,8 @@ fun ChapterItem(
 
 /**
  * Trailing affordance for a chapter row — lock badge, download button, queued
- * cancel, in-flight progress, downloaded checkmark, or failed retry/cancel
- * pair. Non-interactive in selection mode so the row's tap handles selection.
+ * cancel, in-flight progress, downloaded checkmark, or a failed download with
+ * its actions in a menu. Non-interactive in selection mode so the row's tap handles selection.
  */
 @Composable
 fun ChapterStatusTrailing(
@@ -143,16 +138,15 @@ fun ChapterStatusTrailing(
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 LinearProgressIndicator(modifier = Modifier.width(24.dp))
             }
-        dlStatus == ChapterDownloadStatus.DOWNLOADED -> DownloadedRowAction(
+        dlStatus == ChapterDownloadStatus.DOWNLOADED -> StatusMenuButton(
             description = stringResource(R.string.status_downloaded),
-            badge = null,
             selectionMode = selectionMode,
             menuActions = listOf(
                 stringResource(R.string.downloads_redownload) to onRedownload,
                 stringResource(R.string.downloads_delete_download) to onDeleteDownload,
             ),
         )
-        dlStatus == ChapterDownloadStatus.REDOWNLOAD_QUEUED -> DownloadedRowAction(
+        dlStatus == ChapterDownloadStatus.REDOWNLOAD_QUEUED -> StatusMenuButton(
             description = stringResource(R.string.chapter_downloaded_refresh_queued),
             badge = { RefreshBadgeDot(color = MaterialTheme.colorScheme.onSurfaceVariant) },
             selectionMode = selectionMode,
@@ -161,13 +155,13 @@ fun ChapterStatusTrailing(
                 stringResource(R.string.downloads_delete_download) to onDeleteDownload,
             ),
         )
-        dlStatus == ChapterDownloadStatus.REDOWNLOADING -> DownloadedRowAction(
+        dlStatus == ChapterDownloadStatus.REDOWNLOADING -> StatusMenuButton(
             description = stringResource(R.string.chapter_downloaded_refreshing),
             badge = { RefreshBadgeSpinner() },
             selectionMode = selectionMode,
             menuActions = null, // non-interactive, matches plain DOWNLOADING
         )
-        dlStatus == ChapterDownloadStatus.REDOWNLOAD_ERROR -> DownloadedRowAction(
+        dlStatus == ChapterDownloadStatus.REDOWNLOAD_ERROR -> StatusMenuButton(
             description = stringResource(R.string.chapter_downloaded_refresh_failed),
             badge = { RefreshBadgeDot(color = MaterialTheme.colorScheme.error) },
             selectionMode = selectionMode,
@@ -176,24 +170,16 @@ fun ChapterStatusTrailing(
                 stringResource(R.string.downloads_delete_download) to onDeleteDownload,
             ),
         )
-        else -> Row(verticalAlignment = Alignment.CenterVertically) {
-            ChapterTrailingIcon(
-                icon = AppIcons.Close,
-                description = stringResource(R.string.action_cancel),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                onClick = if (selectionMode) null else onDeleteDownload,
-                buttonSize = 40.dp,
-                iconSize = 20.dp,
-            )
-            ChapterTrailingIcon(
-                icon = AppIcons.Refresh,
-                description = stringResource(R.string.action_retry),
-                tint = MaterialTheme.colorScheme.error,
-                onClick = if (selectionMode) null else onDownload,
-                buttonSize = 40.dp,
-                iconSize = 20.dp,
-            )
-        }
+        else -> StatusMenuButton(
+            icon = AppIcons.ErrorOutline,
+            tint = MaterialTheme.colorScheme.error,
+            description = stringResource(R.string.chapter_download_failed),
+            selectionMode = selectionMode,
+            menuActions = listOf(
+                stringResource(R.string.action_retry) to onDownload,
+                stringResource(R.string.chapter_remove_failed_download) to onDeleteDownload,
+            ),
+        )
     }
 }
 
@@ -221,16 +207,18 @@ fun ChapterTrailingIcon(
 }
 
 /**
- * Trailing affordance shared by all the "row has saved content" states (DOWNLOADED and the three
- * REDOWNLOAD_* mid-refresh states). Renders the green DownloadDone icon as the base, optionally
- * overlays a small corner [badge], and opens a dropdown menu when tapped if [menuActions] is set.
+ * Trailing button for the states with more than one possible action: saved content (DOWNLOADED
+ * and the three REDOWNLOAD_* mid-refresh states) and a failed download. Optionally overlays a
+ * small corner [badge], and opens a menu when tapped if [menuActions] is set.
  */
 @Composable
-private fun DownloadedRowAction(
+private fun StatusMenuButton(
     description: String,
-    badge: (@Composable BoxScope.() -> Unit)?,
     selectionMode: Boolean,
     menuActions: List<Pair<String, () -> Unit>>?,
+    icon: ImageVector = AppIcons.DownloadDone,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    badge: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val tapHandler: (() -> Unit)? = when {
@@ -240,9 +228,9 @@ private fun DownloadedRowAction(
     }
     Box {
         ChapterTrailingIcon(
-            icon = AppIcons.DownloadDone,
+            icon = icon,
             description = description,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = tint,
             onClick = tapHandler,
         )
         if (badge != null) badge()

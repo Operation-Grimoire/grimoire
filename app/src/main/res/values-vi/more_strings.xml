@@ -6,6 +6,7 @@
     <string name="action_pause">Tạm dừng</string>
     <string name="action_resume">Tiếp tục</string>
     <string name="action_expand">Mở rộng</string>
+    <string name="action_show_more">Xem thêm</string>
     <string name="action_collapse">Thu gọn</string>
     <string name="action_clear_log">Xóa nhật ký</string>
     <string name="action_set">Đặt</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">Đang chờ</string>
     <string name="status_downloaded">Đã tải</string>
     <string name="chapter_cancel_download">Hủy tải xuống</string>
-    <string name="chapter_downloaded_refresh_queued">Đã tải · đang chờ làm mới</string>
+    <string name="chapter_remove_failed_download">Gỡ bản tải xuống bị lỗi</string>
+    <string name="chapter_download_failed">Tải xuống thất bại</string>
+    <string name="chapter_downloaded_refresh_queued">Đã tải, đang chờ làm mới</string>
     <string name="chapter_cancel_refresh">Hủy làm mới</string>
-    <string name="chapter_downloaded_refreshing">Đã tải · đang làm mới</string>
-    <string name="chapter_downloaded_refresh_failed">Đã tải · làm mới thất bại</string>
+    <string name="chapter_downloaded_refreshing">Đã tải, đang làm mới</string>
+    <string name="chapter_downloaded_refresh_failed">Đã tải, làm mới thất bại</string>
 
     <!-- More -->
     <string name="more_title">Thêm</string>
     <string name="more_incognito">Ẩn danh</string>
     <string name="more_incognito_enabled">Không ghi lịch sử trong phiên này</string>
     <string name="more_incognito_disabled">Tạm dừng lịch sử đọc &amp; duyệt</string>
-    <string name="incognito_banner">Ẩn danh · đã tạm dừng lịch sử</string>
+    <string name="incognito_banner">Lịch sử đang tạm dừng</string>
     <string name="more_updates">Cập nhật</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="other">%1$d chương mới từ các truyện đã theo dõi</item>
@@ -229,26 +232,20 @@
     <plurals name="tasks_error_count"><item quantity="other">%1$d lỗi</item></plurals>
     <string name="tasks_sync_failed">Đồng bộ thư viện thất bại · %1$s</string>
     <string name="library_update_downloading_new">Đang tải chương mới</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d đang chờ</string>
+    <string name="library_update_unexpected_error">Đã xảy ra lỗi</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d chương bị khóa mới</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d bị khóa</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d bị khóa</string>
 
     <!-- Library updates -->
     <string name="updates_title">Cập nhật</string>
     <string name="updates_open_novel">Mở truyện</string>
     <string name="updates_delete_from_log">Xóa khỏi nhật ký</string>
-    <string name="updates_empty">Chưa có cập nhật nào.\nChương mới được tìm thấy khi làm mới thư viện sẽ hiện ở đây.</string>
-    <string name="updates_tab_subscribed">Đang theo dõi</string>
+    <string name="updates_empty">Không có chương mới</string>
+    <string name="updates_tab_subscribed">Bật thông báo</string>
     <string name="updates_tab_all">Tất cả</string>
-    <string name="updates_subscribed_empty">Chưa có cập nhật nào từ các truyện đang theo dõi.</string>
-    <string name="updates_clear_title">Xóa nhật ký cập nhật?</string>
-    <string name="updates_clear_message">Thao tác này sẽ xóa vĩnh viễn mọi mục trong nhật ký cập nhật. Thư viện và các chương của bạn không bị ảnh hưởng.</string>
-    <plurals name="updates_count_new"><item quantity="other">%1$d mới</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="other">%1$d bị khóa</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="other">%1$d đã tải</item></plurals>
-    <string name="updates_all_downloaded">Đã tải hết</string>
+    <string name="updates_clear_title">Xóa danh sách cập nhật?</string>
+    <string name="updates_clear">Xóa danh sách cập nhật</string>
     <string name="updates_unlocked">Đã mở khóa</string>
-    <plurals name="updates_count_unlocked"><item quantity="other">%1$d đã mở khóa</item></plurals>
 
     <!-- History -->
     <string name="history_title">Lịch sử</string>
@@ -256,25 +253,29 @@
     <string name="history_browsing">Duyệt</string>
     <string name="history_clear_reading">Xóa lịch sử đọc</string>
     <string name="history_clear_browsing">Xóa lịch sử duyệt</string>
-    <string name="history_reading_empty">Chưa có lịch sử đọc.\nCác chương bạn mở trong trình đọc sẽ hiện ở đây.</string>
-    <string name="history_browsing_empty">Chưa có lịch sử duyệt.\nCác truyện bạn mở trong Duyệt (và chưa thêm vào thư viện) sẽ hiện ở đây.</string>
+    <string name="history_reading_empty">Chưa có lịch sử đọc</string>
+    <string name="history_browsing_empty">Chưa có lịch sử duyệt</string>
     <string name="history_clear_reading_title">Xóa lịch sử đọc?</string>
     <string name="history_clear_browsing_title">Xóa lịch sử duyệt?</string>
-    <string name="history_clear_reading_message">Thao tác này sẽ xóa vĩnh viễn mọi mục trong lịch sử đọc. Thư viện và các chương của bạn không bị ảnh hưởng.</string>
-    <string name="history_clear_browsing_message">Thao tác này sẽ xóa vĩnh viễn mọi mục trong lịch sử duyệt. Thư viện của bạn không bị ảnh hưởng.</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d chương</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Cảnh báo cập nhật</string>
-    <string name="update_issues_empty">Không có lỗi.\nCác truyện làm mới thất bại sẽ hiện ở đây.</string>
-    <string name="update_issue_source_missing">Chưa cài nguồn — đã bỏ qua</string>
-    <string name="update_issue_no_chapters">Nguồn không trả về chương nào — đã giữ danh sách hiện có</string>
-    <string name="update_issue_chapter_list_changed">Danh sách chương của nguồn thay đổi quá nhiều — đã giữ danh sách hiện có</string>
-    <string name="update_issue_incomplete_data">Nguồn trả về dữ liệu không đầy đủ — đã giữ tiêu đề/ảnh bìa trước đó</string>
+    <string name="update_issues_title">Sự cố cập nhật</string>
+    <string name="update_issues_empty">Không có sự cố cập nhật</string>
+    <string name="update_issue_source_missing">Chưa cài nguồn</string>
+    <string name="update_issue_no_chapters">Nguồn không trả về chương nào. Danh sách của bạn được giữ nguyên.</string>
+    <string name="update_issue_chapter_list_changed">Nhiều chương đã biến mất khỏi nguồn. Danh sách của bạn được giữ nguyên.</string>
+    <string name="update_issue_incomplete_data">Nguồn thiếu tiêu đề hoặc ảnh bìa. Thông tin của bạn được giữ nguyên.</string>
+    <string name="update_issue_many_chapters">Quá nhiều chương xuất hiện cùng lúc nên không hiện trong Cập nhật</string>
+    <string name="update_issue_no_connection">Không có kết nối internet</string>
+    <string name="update_issue_blocked">Trang web cần xác minh. Mở trang để tiếp tục.</string>
+    <string name="update_issue_not_responding">Nguồn không phản hồi</string>
+    <string name="update_issue_unreadable">Không thể đọc truyện này từ nguồn</string>
     <string name="update_issues_retry_all">Thử lại tất cả</string>
     <string name="update_issues_dismiss_all">Bỏ qua tất cả</string>
     <string name="update_issue_dismiss">Bỏ qua</string>
     <string name="update_issue_install_source">Cài nguồn</string>
+    <string name="update_issue_open_website">Mở trang web</string>
 
     <!-- Crash report -->
     <string name="crash_title">Ứng dụng gặp sự cố</string>

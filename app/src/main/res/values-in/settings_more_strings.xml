@@ -267,10 +267,10 @@
     <string name="update_available">Pembaruan tersedia</string>
     <string name="update_unknown_error">Error tidak diketahui</string>
     <string name="action_update">Perbarui</string>
-    <string name="update_download_complete">Unduhan selesai — ketuk Pasang untuk menyelesaikan pembaruan.</string>
     <string name="update_skip_version">Lewati versi ini</string>
-    <string name="update_downloading_background">Mengunduh di latar belakang — Anda bisa menutup aplikasi.</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%1$s dari %2$s MB</string>
+    <string name="update_hide">Sembunyikan</string>
+    <string name="update_download_failed">Tidak dapat mengunduh pembaruan</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

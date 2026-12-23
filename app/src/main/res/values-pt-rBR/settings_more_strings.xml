@@ -267,10 +267,10 @@
     <string name="update_available">Atualização disponível</string>
     <string name="update_unknown_error">Erro desconhecido</string>
     <string name="action_update">Atualizar</string>
-    <string name="update_download_complete">Download concluído — toque em Instalar para terminar a atualização.</string>
     <string name="update_skip_version">Pular esta versão</string>
-    <string name="update_downloading_background">Baixando em segundo plano — você pode fechar o app.</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%1$s de %2$s MB</string>
+    <string name="update_hide">Ocultar</string>
+    <string name="update_download_failed">Não foi possível baixar a atualização</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

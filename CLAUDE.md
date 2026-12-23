@@ -66,7 +66,7 @@ util/                  ContentLanguages, LanguageLabels
 
 When `XScreen.kt` crosses ~800 LOC, lift each file-private composable into its own file in the same package and mark it `internal`. The convention used through `library/`, `browse/`, `reader/` is:
 
-- One sheet per file (`FilterSortSheet.kt`, `RefreshSummaryDialog.kt`, `ReaderSettingsSheet.kt`, `ManageCategoriesSheet.kt`)
+- One sheet per file (`FilterSortSheet.kt`, `RefreshSummaryDialog.kt`, `ReaderSettingsSheet.kt`)
 - One row / card per file when they have non-trivial state (`NovelCard.kt`, `NovelRow.kt`, `NovelStatsRow.kt`)
 - Pure projection functions go alongside as `internal fun ...` with their own `*Test` (see `LibraryFilterTest`, `ChapterProjectionTest`).
 
@@ -78,7 +78,7 @@ Keep the same package — the screen's main composable still calls the moved hel
 
 | Extension | Routes covered |
 |-----------|----------------|
-| `libraryDestination` | Library tab (consumes EPUB/TXT import intents) |
+| `libraryDestination` | Library tab (consumes EPUB/TXT import intents), Manage categories |
 | `browseGraph` | Browse home, global search, NovelUpdates browser / search / series |
 | `moreDestinations` | More, Downloads, Statistics, Tasks, Library updates, Update issues, About |
 | `settingsGraph` | 15 settings sub-screens, all sharing the `SettingsViewModel` via `getBackStackEntry(SETTINGS_GRAPH_ROUTE)` |
@@ -164,6 +164,10 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Top-level navigation | `ui/AppNavigation.kt`, `ui/AppNavGraphs.kt`, `ui/AppRoutes.kt` |
 | Library projection (pure) | `ui/screen/library/LibraryFilter.kt` + `LibraryFilterTest` |
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
+| Updates + History rows (cover, day header, collapsible group, "Show more") | `ui/component/NovelLogRow.kt`, `ui/component/NovelCover.kt` |
+| Why a library update failed (stored code → localized text) | `data/libraryupdate/UpdateFailure.kt`, `ui/screen/updates/UpdateIssueKind.kt` |
+| More tab dot (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
+| Selection bar (three labeled actions + overflow) | `SelectionActionBar` in `shared-ui`'s `component/SelectionBars.kt` |
 | Room schema | `data/local/AppDatabase.kt`, `data/local/entity/*` |
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |

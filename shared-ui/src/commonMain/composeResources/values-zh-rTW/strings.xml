@@ -15,11 +15,14 @@
     <string name="color_theme_midnight">午夜</string>
     <string name="action_clear_selection">清除選取</string>
     <string name="action_select_all">全選</string>
-    <string name="filter_all">全部</string>
+    <string name="action_deselect_all">取消全選</string>
+    <string name="action_more">更多</string>
+    <string name="filter_any">不限</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">已選取 %1$d 項</item>
     </plurals>
-    <string name="filter_included_excluded">包含 %1$d 項 · 排除 %2$d 項</string>
+    <string name="filter_included_count">包含 %1$d 項</string>
+    <string name="filter_excluded_count">排除 %1$d 項</string>
     <string name="action_decrease">減少</string>
     <string name="action_increase">增加</string>
     <plurals name="selection_count">
@@ -80,10 +83,9 @@
     <string name="reader_next">下一個</string>
     <string name="reader_next_chapter">下一章 →</string>
     <string name="reader_end_of_book">全書完</string>
-    <string name="library_auto_download_enabled">已啟用自動下載</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">鎖定章節</string>
-    <string name="library_notifications_enabled">已啟用通知</string>
+    <string name="library_unread_count">未讀：%1$d</string>
     <string name="novel_your_rating">你的評分</string>
     <string name="action_show_less">顯示較少</string>
     <string name="action_show_more">顯示更多</string>

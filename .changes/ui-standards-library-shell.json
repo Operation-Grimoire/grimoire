@@ -1,0 +1,13 @@
+{
+  "android": [
+    {"category": "feature", "text": "Categories have their own page: rename them in place, and undo deleting one that has novels in it."},
+    {"category": "feature", "text": "Updates and History show one compact line per novel. Open it to see the chapters."},
+    {"category": "feature", "text": "Covers show the number of unread chapters by default. Read, download, locked, rating and EPUB badges are off unless you turned them on yourself."},
+    {"category": "feature", "text": "Selection bars in Library and Updates name their actions, and actions keep their place."},
+    {"category": "feature", "text": "The dot on the More tab clears once you open Updates, and chapters you have read no longer count."},
+    {"category": "feature", "text": "Tap the tab you are on to scroll to the top."},
+    {"category": "fix", "text": "Failed updates and imports say what went wrong in plain words."},
+    {"category": "fix", "text": "Library, Updates and History no longer look empty for a moment while they load."}
+  ],
+  "desktop": []
+}

@@ -1,9 +1,7 @@
 package io.grimoire.ui.library
 
-import io.grimoire.ui.library.*
 import io.grimoire.ui.icon.*
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,14 +34,13 @@ fun NovelCoverCard(
     cover: @Composable (Modifier) -> Unit,
     stats: ChapterCounts?,
     includeLockedInTotals: Boolean,
+    showUnreadBadge: Boolean,
     showReadBadge: Boolean,
     showDownloadedBadge: Boolean,
     showLockedBadge: Boolean,
     showRatingBadge: Boolean,
     showEpubBadge: Boolean,
     isEpub: Boolean,
-    notify: Boolean,
-    autoDownload: Boolean,
     userRating: Int?,
     selected: Boolean,
     onClick: () -> Unit,
@@ -68,14 +65,6 @@ fun NovelCoverCard(
                             ) else Modifier
                         ),
                 )
-                if (selected) {
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    )
-                }
                 val visibility = resolveBadgeVisibility(
                     stats = stats,
                     includeLockedInTotals = includeLockedInTotals,
@@ -91,21 +80,17 @@ fun NovelCoverCard(
                             .align(Alignment.BottomStart)
                             .padding(4.dp),
                     )
-                }
-                // EPUB novels can't have notification / auto-download flags, so the
-                // EPUB badge and the status badge never compete for the top-left corner.
-                if (showEpubBadge && isEpub) {
-                    NovelEpubBadgeOverlay(
+                } else if (showUnreadBadge && stats != null) {
+                    // The read fraction above already says what is left.
+                    NovelUnreadBadge(
+                        count = stats.unreadCount(includeLockedInTotals),
                         modifier = Modifier
-                            .align(Alignment.TopStart)
+                            .align(Alignment.BottomStart)
                             .padding(4.dp),
                     )
                 }
-                val showNotifyBadge = notify
-                if (showNotifyBadge || autoDownload) {
-                    NovelStatusBadgeOverlay(
-                        showNotify = showNotifyBadge,
-                        showAutoDownload = autoDownload,
+                if (showEpubBadge && isEpub) {
+                    NovelEpubBadgeOverlay(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(4.dp),

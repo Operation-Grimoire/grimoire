@@ -332,10 +332,10 @@
     <string name="update_available">Dostępna aktualizacja</string>
     <string name="update_unknown_error">Nieznany błąd</string>
     <string name="action_update">Aktualizuj</string>
-    <string name="update_download_complete">Pobieranie zakończone — dotknij Zainstaluj, aby dokończyć aktualizację.</string>
     <string name="update_skip_version">Pomiń tę wersję</string>
-    <string name="update_downloading_background">Pobieranie w tle — możesz zamknąć aplikację.</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%1$s z %2$s MB</string>
+    <string name="update_hide">Ukryj</string>
+    <string name="update_download_failed">Nie udało się pobrać aktualizacji</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

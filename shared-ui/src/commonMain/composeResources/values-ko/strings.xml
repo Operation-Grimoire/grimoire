@@ -15,11 +15,14 @@
     <string name="color_theme_midnight">한밤</string>
     <string name="action_clear_selection">선택 해제</string>
     <string name="action_select_all">모두 선택</string>
-    <string name="filter_all">전체</string>
+    <string name="action_deselect_all">모두 선택 해제</string>
+    <string name="action_more">더보기</string>
+    <string name="filter_any">전체</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">%1$d개 선택됨</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d개 포함 · %2$d개 제외</string>
+    <string name="filter_included_count">%1$d개 포함</string>
+    <string name="filter_excluded_count">%1$d개 제외</string>
     <string name="action_decrease">줄이기</string>
     <string name="action_increase">늘리기</string>
     <plurals name="selection_count">
@@ -80,10 +83,9 @@
     <string name="reader_next">다음</string>
     <string name="reader_next_chapter">다음 챕터 →</string>
     <string name="reader_end_of_book">책의 끝</string>
-    <string name="library_auto_download_enabled">자동 다운로드 사용 중</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">잠긴 챕터</string>
-    <string name="library_notifications_enabled">알림 사용 중</string>
+    <string name="library_unread_count">안 읽음: %1$d</string>
     <string name="novel_your_rating">내 평점</string>
     <string name="action_show_less">간략히 보기</string>
     <string name="action_show_more">더 보기</string>

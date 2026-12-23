@@ -15,11 +15,14 @@
     <string name="color_theme_midnight">เที่ยงคืน</string>
     <string name="action_clear_selection">ล้างการเลือก</string>
     <string name="action_select_all">เลือกทั้งหมด</string>
-    <string name="filter_all">ทั้งหมด</string>
+    <string name="action_deselect_all">ยกเลิกการเลือกทั้งหมด</string>
+    <string name="action_more">เพิ่มเติม</string>
+    <string name="filter_any">ทั้งหมด</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">เลือกแล้ว %1$d รายการ</item>
     </plurals>
-    <string name="filter_included_excluded">รวม %1$d · ไม่รวม %2$d</string>
+    <string name="filter_included_count">รวม %1$d</string>
+    <string name="filter_excluded_count">ไม่รวม %1$d</string>
     <string name="action_decrease">ลด</string>
     <string name="action_increase">เพิ่ม</string>
     <plurals name="selection_count">
@@ -80,10 +83,9 @@
     <string name="reader_next">ถัดไป</string>
     <string name="reader_next_chapter">ตอนถัดไป →</string>
     <string name="reader_end_of_book">จบเล่ม</string>
-    <string name="library_auto_download_enabled">เปิดดาวน์โหลดอัตโนมัติแล้ว</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">ตอนที่ถูกล็อก</string>
-    <string name="library_notifications_enabled">เปิดการแจ้งเตือนแล้ว</string>
+    <string name="library_unread_count">ยังไม่อ่าน: %1$d</string>
     <string name="novel_your_rating">คะแนนของคุณ</string>
     <string name="action_show_less">แสดงน้อยลง</string>
     <string name="action_show_more">แสดงเพิ่มเติม</string>

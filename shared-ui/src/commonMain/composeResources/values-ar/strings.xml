@@ -15,7 +15,9 @@
     <string name="color_theme_midnight">منتصف الليل</string>
     <string name="action_clear_selection">مسح التحديد</string>
     <string name="action_select_all">تحديد الكل</string>
-    <string name="filter_all">الكل</string>
+    <string name="action_deselect_all">إلغاء تحديد الكل</string>
+    <string name="action_more">المزيد</string>
+    <string name="filter_any">الكل</string>
     <plurals name="source_filter_selected_count">
         <item quantity="zero">المحدد: %1$d</item>
         <item quantity="one">المحدد: %1$d</item>
@@ -24,7 +26,8 @@
         <item quantity="many">المحدد: %1$d</item>
         <item quantity="other">المحدد: %1$d</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d مضمّن · %2$d مستبعد</string>
+    <string name="filter_included_count">%1$d مضمّن</string>
+    <string name="filter_excluded_count">%1$d مستبعد</string>
     <string name="action_decrease">تقليل</string>
     <string name="action_increase">زيادة</string>
     <plurals name="selection_count">
@@ -95,10 +98,9 @@
     <string name="reader_next">التالي</string>
     <string name="reader_next_chapter">الفصل التالي ←</string>
     <string name="reader_end_of_book">نهاية الكتاب</string>
-    <string name="library_auto_download_enabled">التنزيل التلقائي مفعّل</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">فصول مقفلة</string>
-    <string name="library_notifications_enabled">الإشعارات مفعّلة</string>
+    <string name="library_unread_count">غير مقروء: %1$d</string>
     <string name="novel_your_rating">تقييمك</string>
     <string name="action_show_less">عرض أقل</string>
     <string name="action_show_more">عرض المزيد</string>

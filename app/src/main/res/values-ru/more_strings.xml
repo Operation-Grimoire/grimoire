@@ -6,6 +6,7 @@
     <string name="action_pause">Пауза</string>
     <string name="action_resume">Продолжить</string>
     <string name="action_expand">Развернуть</string>
+    <string name="action_show_more">Показать больше</string>
     <string name="action_collapse">Свернуть</string>
     <string name="action_clear_log">Очистить журнал</string>
     <string name="action_set">Установить</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">В очереди</string>
     <string name="status_downloaded">Скачано</string>
     <string name="chapter_cancel_download">Отменить загрузку</string>
-    <string name="chapter_downloaded_refresh_queued">Скачано · обновление в очереди</string>
+    <string name="chapter_remove_failed_download">Убрать неудачную загрузку</string>
+    <string name="chapter_download_failed">Ошибка загрузки</string>
+    <string name="chapter_downloaded_refresh_queued">Скачано, обновление в очереди</string>
     <string name="chapter_cancel_refresh">Отменить обновление</string>
-    <string name="chapter_downloaded_refreshing">Скачано · обновляется</string>
-    <string name="chapter_downloaded_refresh_failed">Скачано · не удалось обновить</string>
+    <string name="chapter_downloaded_refreshing">Скачано, обновляется</string>
+    <string name="chapter_downloaded_refresh_failed">Скачано, не удалось обновить</string>
 
     <!-- More -->
     <string name="more_title">Ещё</string>
     <string name="more_incognito">Инкогнито</string>
     <string name="more_incognito_enabled">История в этом сеансе не записывается</string>
     <string name="more_incognito_disabled">Приостановить историю чтения и обзора</string>
-    <string name="incognito_banner">Инкогнито · история приостановлена</string>
+    <string name="incognito_banner">История приостановлена</string>
     <string name="more_updates">Обновления</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d новая глава в отслеживаемых новеллах</item>
@@ -244,26 +247,20 @@
     <plurals name="tasks_error_count"><item quantity="one">%1$d ошибка</item><item quantity="few">%1$d ошибки</item><item quantity="many">%1$d ошибок</item><item quantity="other">%1$d ошибки</item></plurals>
     <string name="tasks_sync_failed">Не удалось синхронизировать библиотеку · %1$s</string>
     <string name="library_update_downloading_new">Загрузка новых глав</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d в очереди</string>
+    <string name="library_update_unexpected_error">Что-то пошло не так</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d новая закрытая глава</item><item quantity="few">%1$d новые закрытые главы</item><item quantity="many">%1$d новых закрытых глав</item><item quantity="other">%1$d новой закрытой главы</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · закрытых: %2$d</string>
+    <string name="library_update_new_with_locked">%1$s, закрытых: %2$d</string>
 
     <!-- Library updates -->
     <string name="updates_title">Обновления</string>
     <string name="updates_open_novel">Открыть новеллу</string>
     <string name="updates_delete_from_log">Удалить из журнала</string>
-    <string name="updates_empty">Обновлений пока нет.\nЗдесь появятся новые главы, найденные при обновлении библиотеки.</string>
-    <string name="updates_tab_subscribed">Отслеживаемые</string>
+    <string name="updates_empty">Нет новых глав</string>
+    <string name="updates_tab_subscribed">Уведомления включены</string>
     <string name="updates_tab_all">Все</string>
-    <string name="updates_subscribed_empty">Обновлений отслеживаемых новелл пока нет.</string>
-    <string name="updates_clear_title">Очистить журнал обновлений?</string>
-    <string name="updates_clear_message">Все записи журнала обновлений будут удалены без возможности восстановления. Библиотека и главы не затрагиваются.</string>
-    <plurals name="updates_count_new"><item quantity="one">Новых: %1$d</item><item quantity="few">Новых: %1$d</item><item quantity="many">Новых: %1$d</item><item quantity="other">Новых: %1$d</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="one">Закрытых: %1$d</item><item quantity="few">Закрытых: %1$d</item><item quantity="many">Закрытых: %1$d</item><item quantity="other">Закрытых: %1$d</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="one">Скачано: %1$d</item><item quantity="few">Скачано: %1$d</item><item quantity="many">Скачано: %1$d</item><item quantity="other">Скачано: %1$d</item></plurals>
-    <string name="updates_all_downloaded">Всё скачано</string>
+    <string name="updates_clear_title">Очистить обновления?</string>
+    <string name="updates_clear">Очистить обновления</string>
     <string name="updates_unlocked">Открыто</string>
-    <plurals name="updates_count_unlocked"><item quantity="one">Открыто: %1$d</item><item quantity="few">Открыто: %1$d</item><item quantity="many">Открыто: %1$d</item><item quantity="other">Открыто: %1$d</item></plurals>
 
     <!-- History -->
     <string name="history_title">История</string>
@@ -271,25 +268,29 @@
     <string name="history_browsing">Обзор</string>
     <string name="history_clear_reading">Очистить историю чтения</string>
     <string name="history_clear_browsing">Очистить историю обзора</string>
-    <string name="history_reading_empty">История чтения пуста.\nЗдесь появятся главы, открытые в читалке.</string>
-    <string name="history_browsing_empty">История обзора пуста.\nЗдесь появятся новеллы, открытые в Обзоре (и не добавленные в библиотеку).</string>
+    <string name="history_reading_empty">История чтения пуста</string>
+    <string name="history_browsing_empty">История обзора пуста</string>
     <string name="history_clear_reading_title">Очистить историю чтения?</string>
     <string name="history_clear_browsing_title">Очистить историю обзора?</string>
-    <string name="history_clear_reading_message">Все записи истории чтения будут удалены без возможности восстановления. Библиотека и главы не затрагиваются.</string>
-    <string name="history_clear_browsing_message">Все записи истории обзора будут удалены без возможности восстановления. Библиотека не затрагивается.</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d глава</item><item quantity="few">%1$d главы</item><item quantity="many">%1$d глав</item><item quantity="other">%1$d главы</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Предупреждения обновлений</string>
-    <string name="update_issues_empty">Проблем нет.\nЗдесь появятся новеллы, которые не удалось обновить.</string>
-    <string name="update_issue_source_missing">Источник не установлен — пропущено</string>
-    <string name="update_issue_no_chapters">Источник не вернул глав — оставлен прежний список</string>
-    <string name="update_issue_chapter_list_changed">Список глав источника изменился слишком сильно — оставлен прежний список</string>
-    <string name="update_issue_incomplete_data">Источник вернул неполные данные — оставлены прежние название и обложка</string>
+    <string name="update_issues_title">Проблемы обновления</string>
+    <string name="update_issues_empty">Проблем обновления нет</string>
+    <string name="update_issue_source_missing">Источник не установлен</string>
+    <string name="update_issue_no_chapters">Источник не вернул глав. Ваш список сохранён.</string>
+    <string name="update_issue_chapter_list_changed">Из источника пропало много глав. Ваш список сохранён.</string>
+    <string name="update_issue_incomplete_data">В источнике нет названия или обложки. Ваши сохранены.</string>
+    <string name="update_issue_many_chapters">Появилось слишком много глав сразу, поэтому их нет в обновлениях</string>
+    <string name="update_issue_no_connection">Нет подключения к интернету</string>
+    <string name="update_issue_blocked">Сайт требует проверки. Откройте его, чтобы продолжить.</string>
+    <string name="update_issue_not_responding">Источник не отвечает</string>
+    <string name="update_issue_unreadable">Не удалось прочитать эту новеллу из источника</string>
     <string name="update_issues_retry_all">Повторить все</string>
     <string name="update_issues_dismiss_all">Скрыть все</string>
     <string name="update_issue_dismiss">Скрыть</string>
     <string name="update_issue_install_source">Установить источник</string>
+    <string name="update_issue_open_website">Открыть сайт</string>
 
     <!-- Crash report -->
     <string name="crash_title">Сбой приложения</string>

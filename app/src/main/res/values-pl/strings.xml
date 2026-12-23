@@ -109,33 +109,28 @@
     <string name="library_close_search">Zamknij wyszukiwanie</string>
     <string name="library_lock_hidden_categories">Zablokuj ukryte kategorie</string>
     <string name="library_filter_and_sort">Filtruj i sortuj</string>
-    <string name="library_refresh">Odśwież bibliotekę</string>
     <string name="library_more_actions">Więcej działań</string>
-    <string name="library_importing_epub">Importowanie EPUB/TXT…</string>
-    <string name="library_import_epub">Importuj EPUB/TXT</string>
+    <string name="library_importing_epub">Otwieranie książki…</string>
+    <string name="library_import_epub">Importuj książkę</string>
     <string name="library_manage_categories">Zarządzaj kategoriami</string>
-    <string name="library_move">Przenieś</string>
     <string name="library_mark_read">Oznacz jako przeczytane</string>
     <string name="library_mark_unread">Oznacz jako nieprzeczytane</string>
     <string name="library_download">Pobierz</string>
-    <string name="library_remove">Usuń</string>
     <plurals name="library_downloads_queued">
         <item quantity="one">Dodano do kolejki pobieranie %1$d powieści</item>
         <item quantity="few">Dodano do kolejki pobieranie %1$d powieści</item>
         <item quantity="many">Dodano do kolejki pobieranie %1$d powieści</item>
         <item quantity="other">Dodano do kolejki pobieranie %1$d powieści</item>
     </plurals>
-    <string name="library_extension_not_installed">Rozszerzenie nie jest zainstalowane</string>
     <string name="library_no_matches">Brak wyników</string>
+    <string name="library_clear_filters">Wyczyść filtry</string>
     <string name="library_empty_title">Twoja biblioteka jest pusta</string>
-    <string name="library_empty_description">Dodaj powieści ze źródła lub zaimportuj plik EPUB/TXT z urządzenia.</string>
+    <string name="library_category_empty">Brak powieści w tej kategorii</string>
+    <string name="library_nothing_to_show">Brak powieści do wyświetlenia</string>
     <string name="library_browse_sources">Przeglądaj źródła</string>
     <string name="library_update">Aktualizuj bibliotekę</string>
-    <string name="library_update_all_description">Pobierz nowe rozdziały ze wszystkich kategorii</string>
-    <string name="library_update_queued">Aktualizacja biblioteki dodana do kolejki</string>
     <string name="library_update_category">Aktualizuj „%1$s”</string>
-    <string name="library_update_category_description">Pobierz nowe rozdziały powieści z tej kategorii</string>
-    <string name="library_category_update_queued">Aktualizacja kategorii dodana do kolejki</string>
+    <string name="library_updating_category">Aktualizowanie „%1$s”</string>
     <string name="library_remove_from_library">Usuń z biblioteki</string>
     <plurals name="library_remove_confirmation">
         <item quantity="one">Usunąć %1$d powieść z biblioteki? Pobrane rozdziały i postęp czytania zostaną zachowane.</item>
@@ -151,14 +146,14 @@
         <item quantity="many">Wybrano: %1$d</item>
         <item quantity="other">Wybrano: %1$d</item>
     </plurals>
-    <string name="action_select_all">Zaznacz wszystko</string>
-    <string name="move_to_category_title">Przenieś do kategorii</string>
     <plurals name="novel_count">
         <item quantity="one">%1$d powieść</item>
         <item quantity="few">%1$d powieści</item>
         <item quantity="many">%1$d powieści</item>
         <item quantity="other">%1$d powieści</item>
     </plurals>
+    <string name="action_select_all">Zaznacz wszystko</string>
+    <string name="move_to_category_title">Przenieś do kategorii</string>
     <string name="current_category">Bieżąca kategoria</string>
     <string name="unlock_hidden_categories">Odblokuj ukryte kategorie</string>
 
@@ -169,6 +164,8 @@
     <string name="library_filter_source">Źródło</string>
     <string name="library_filter_type">Typ</string>
     <string name="library_filter_adult">Treści 18+</string>
+    <string name="library_filter_adult_only">Tylko</string>
+    <string name="library_filter_adult_hide">Ukryj</string>
     <string name="library_status_ongoing">W trakcie</string>
     <string name="library_status_completed">Zakończona</string>
     <string name="library_status_hiatus">Wstrzymana</string>
@@ -177,15 +174,10 @@
     <string name="library_type_epub">EPUB</string>
     <string name="library_type_txt">TXT</string>
     <string name="library_type_web">Sieć</string>
-    <string name="library_filter_unread_only">Tylko nieprzeczytane</string>
-    <string name="library_filter_unread_only_description">Ukryj w pełni przeczytane powieści</string>
-    <string name="library_filter_has_downloads">Z pobranymi</string>
-    <string name="library_filter_has_downloads_description">Pokaż tylko powieści z pobranymi rozdziałami</string>
+    <string name="library_filter_unread_only">Nieprzeczytane</string>
+    <string name="library_filter_has_downloads">Pobrane</string>
     <string name="library_filter_notifications_on">Powiadomienia włączone</string>
-    <string name="library_filter_notifications_on_description">Pokaż tylko powieści z powiadomieniami o nowych rozdziałach</string>
     <string name="library_filter_auto_download_on">Automatyczne pobieranie włączone</string>
-    <string name="library_filter_auto_download_on_description">Pokaż tylko powieści z automatycznym pobieraniem nowych rozdziałów</string>
-    <string name="library_filter_rating_range">Zakres ocen</string>
     <string name="library_filter_rating_any">Dowolna</string>
     <string name="library_sort_last_read">Ostatnio czytane</string>
     <string name="library_sort_title">Tytuł</string>
@@ -193,27 +185,28 @@
     <string name="library_sort_unread_chapters">Nieprzeczytane rozdziały</string>
     <string name="library_sort_total_chapters">Liczba rozdziałów</string>
     <string name="library_sort_your_rating">Twoja ocena</string>
-    <string name="library_sort_ascending_description">Rosnąco, dotknij, aby odwrócić</string>
-    <string name="library_sort_descending_description">Malejąco, dotknij, aby odwrócić</string>
+    <string name="library_sort_newest">Od najnowszych</string>
+    <string name="library_sort_oldest">Od najstarszych</string>
+    <string name="library_sort_a_to_z">Od A do Z</string>
+    <string name="library_sort_z_to_a">Od Z do A</string>
+    <string name="library_sort_most">Od największej liczby</string>
+    <string name="library_sort_fewest">Od najmniejszej liczby</string>
+    <string name="library_sort_highest">Od najwyższej</string>
+    <string name="library_sort_lowest">Od najniższej</string>
 
     <!-- Library category management and unlocking -->
-    <string name="library_manage_categories_title">Zarządzaj kategoriami</string>
-    <string name="library_unlock_to_manage_hidden">Odblokuj, aby zarządzać ukrytymi kategoriami</string>
     <string name="library_drag_to_reorder">Przeciągnij, aby zmienić kolejność</string>
     <string name="library_unhide_category">Odkryj</string>
     <string name="library_hide_category">Ukryj</string>
-    <string name="library_rename_category">Zmień nazwę</string>
-    <string name="library_delete_category">Usuń</string>
-    <string name="library_add_category">Dodaj kategorię</string>
+    <string name="library_rename_category">Zmień nazwę kategorii</string>
+    <string name="library_delete_category">Usuń kategorię</string>
+    <string name="library_add_category">Utwórz kategorię</string>
+    <string name="library_category_deleted">Usunięto „%1$s”</string>
     <string name="library_category_name">Nazwa</string>
-    <string name="library_save_category">Zapisz</string>
-    <string name="library_enter_pin">Wpisz PIN</string>
     <string name="library_pin">PIN</string>
-    <string name="library_use_biometric">Użyj biometrii</string>
+    <string name="library_use_biometric">Użyj odcisku palca lub twarzy</string>
     <string name="library_incorrect_pin">Nieprawidłowy PIN</string>
     <string name="library_unlock">Odblokuj</string>
-    <string name="library_biometric_unlock_title">Odblokuj ukryte kategorie</string>
-    <string name="library_biometric_unlock_subtitle">Użyj biometrii, aby pokazać ukryte kategorie</string>
 
     <!-- Library book import and novel badges -->
     <plurals name="library_chapter_count">
@@ -224,8 +217,10 @@
     </plurals>
     <string name="library_genre_separator">, </string>
     <string name="library_add_to_library">Dodaj do biblioteki</string>
-    <string name="library_import_failed">Import nie powiódł się: %1$s</string>
-    <string name="library_unknown_error">nieznany błąd</string>
+    <string name="library_import_cannot_open">Nie udało się otworzyć tego pliku</string>
+    <string name="library_import_unsupported">Wybierz plik EPUB lub TXT</string>
+    <string name="library_import_unreadable">Nie udało się odczytać tej książki</string>
+    <string name="library_import_not_added">Nie udało się dodać tej książki</string>
     <string name="library_import_added">Dodano „%1$s” do biblioteki</string>
     <string name="library_local_source">Lokalne</string>
     <string name="library_unknown_source">Źródło %1$d</string>
@@ -289,6 +284,8 @@
     <string name="action_save">Zapisz</string>
     <string name="action_search">Szukaj</string>
     <string name="action_share">Udostępnij</string>
+    <string name="action_undo">Cofnij</string>
+    <string name="action_cannot_be_undone">Tej operacji nie można cofnąć.</string>
     <string name="share_copy_link">Kopiuj link</string>
     <string name="share_link_copied">Skopiowano link</string>
     <string name="share_preview_content_description">Podgląd karty do udostępnienia</string>
@@ -312,7 +309,6 @@
     <string name="content_description_locked">Zablokowane</string>
     <string name="content_description_rating">Ocena</string>
     <string name="content_description_language">Język</string>
-    <string name="content_description_selected">Zaznaczone</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">Zapisano w Pictures/Grimoire</string>
@@ -347,9 +343,9 @@
     <string name="source_filters_load">Wczytaj filtry</string>
     <string name="source_filters_loading">Wczytywanie filtrów…</string>
     <string name="source_filters_load_failed">Nie udało się wczytać filtrów: %1$s</string>
-    <string name="source_filter_include">uwzględnij</string>
-    <string name="source_filter_exclude">wyklucz</string>
-    <string name="source_filter_any">dowolne</string>
+    <string name="source_filter_include">Uwzględnij</string>
+    <string name="source_filter_exclude">Wyklucz</string>
+    <string name="source_filter_any">Dowolne</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">Wybrano: %1$d</item>
         <item quantity="few">Wybrano: %1$d</item>

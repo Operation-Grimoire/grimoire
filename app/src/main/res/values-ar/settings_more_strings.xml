@@ -358,10 +358,10 @@
     <string name="update_available">يتوفر تحديث</string>
     <string name="update_unknown_error">خطأ غير معروف</string>
     <string name="action_update">تحديث</string>
-    <string name="update_download_complete">اكتمل التنزيل — انقر «تثبيت» لإنهاء التحديث.</string>
     <string name="update_skip_version">تخطي هذا الإصدار</string>
-    <string name="update_downloading_background">جارٍ التنزيل في الخلفية — يمكنك إغلاق التطبيق.</string>
-    <string name="update_download_progress">%1$s / %2$s ميغابايت · %3$d%%</string>
+    <string name="update_download_progress">%1$s من %2$s ميغابايت</string>
+    <string name="update_hide">إخفاء</string>
+    <string name="update_download_failed">تعذّر تنزيل التحديث</string>
     <string name="update_download_size">%1$s ميغابايت</string>
 
     <!-- Shared language picker -->

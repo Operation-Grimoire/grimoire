@@ -6,6 +6,7 @@
     <string name="action_pause">Pausar</string>
     <string name="action_resume">Retomar</string>
     <string name="action_expand">Expandir</string>
+    <string name="action_show_more">Mostrar mais</string>
     <string name="action_collapse">Recolher</string>
     <string name="action_clear_log">Limpar registro</string>
     <string name="action_set">Definir</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">Na fila</string>
     <string name="status_downloaded">Baixado</string>
     <string name="chapter_cancel_download">Cancelar download</string>
-    <string name="chapter_downloaded_refresh_queued">Baixado · atualização na fila</string>
+    <string name="chapter_remove_failed_download">Remover download com falha</string>
+    <string name="chapter_download_failed">Falha no download</string>
+    <string name="chapter_downloaded_refresh_queued">Baixado, atualização na fila</string>
     <string name="chapter_cancel_refresh">Cancelar atualização</string>
-    <string name="chapter_downloaded_refreshing">Baixado · atualizando</string>
-    <string name="chapter_downloaded_refresh_failed">Baixado · falha na atualização</string>
+    <string name="chapter_downloaded_refreshing">Baixado, atualizando</string>
+    <string name="chapter_downloaded_refresh_failed">Baixado, falha na atualização</string>
 
     <!-- More -->
     <string name="more_title">Mais</string>
     <string name="more_incognito">Modo anônimo</string>
     <string name="more_incognito_enabled">O histórico não está sendo registrado nesta sessão</string>
     <string name="more_incognito_disabled">Pausar o histórico de leitura e navegação</string>
-    <string name="incognito_banner">Modo anônimo · histórico pausado</string>
+    <string name="incognito_banner">O histórico está pausado</string>
     <string name="more_updates">Atualizações</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d novo capítulo de novels acompanhadas</item>
@@ -239,26 +242,20 @@
     <plurals name="tasks_error_count"><item quantity="one">%1$d erro</item><item quantity="many">%1$d erros</item><item quantity="other">%1$d erros</item></plurals>
     <string name="tasks_sync_failed">Falha na sincronização da biblioteca · %1$s</string>
     <string name="library_update_downloading_new">Baixando novos capítulos</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d na fila</string>
+    <string name="library_update_unexpected_error">Algo deu errado</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d novo capítulo bloqueado</item><item quantity="many">%1$d novos capítulos bloqueados</item><item quantity="other">%1$d novos capítulos bloqueados</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d bloqueados</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d bloqueados</string>
 
     <!-- Library updates -->
     <string name="updates_title">Atualizações</string>
     <string name="updates_open_novel">Abrir novel</string>
     <string name="updates_delete_from_log">Excluir do registro</string>
-    <string name="updates_empty">Nenhuma atualização ainda.\nOs novos capítulos encontrados ao atualizar a biblioteca aparecem aqui.</string>
-    <string name="updates_tab_subscribed">Acompanhadas</string>
+    <string name="updates_empty">Nenhum capítulo novo</string>
+    <string name="updates_tab_subscribed">Notificações ativadas</string>
     <string name="updates_tab_all">Todas</string>
-    <string name="updates_subscribed_empty">Nenhuma atualização das novels acompanhadas ainda.</string>
-    <string name="updates_clear_title">Limpar registro de atualizações?</string>
-    <string name="updates_clear_message">Isto remove permanentemente todas as entradas do registro de atualizações. Sua biblioteca e seus capítulos não são afetados.</string>
-    <plurals name="updates_count_new"><item quantity="one">%1$d novo</item><item quantity="many">%1$d novos</item><item quantity="other">%1$d novos</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="one">%1$d bloqueado</item><item quantity="many">%1$d bloqueados</item><item quantity="other">%1$d bloqueados</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="one">%1$d baixado</item><item quantity="many">%1$d baixados</item><item quantity="other">%1$d baixados</item></plurals>
-    <string name="updates_all_downloaded">Todos baixados</string>
+    <string name="updates_clear_title">Limpar atualizações?</string>
+    <string name="updates_clear">Limpar atualizações</string>
     <string name="updates_unlocked">Desbloqueado</string>
-    <plurals name="updates_count_unlocked"><item quantity="one">%1$d desbloqueado</item><item quantity="many">%1$d desbloqueados</item><item quantity="other">%1$d desbloqueados</item></plurals>
 
     <!-- History -->
     <string name="history_title">Histórico</string>
@@ -266,25 +263,29 @@
     <string name="history_browsing">Navegação</string>
     <string name="history_clear_reading">Limpar histórico de leitura</string>
     <string name="history_clear_browsing">Limpar histórico de navegação</string>
-    <string name="history_reading_empty">Nenhum histórico de leitura ainda.\nOs capítulos que você abre no leitor aparecem aqui.</string>
-    <string name="history_browsing_empty">Nenhum histórico de navegação ainda.\nAs novels que você abre em Explorar (e que não adicionou à biblioteca) aparecem aqui.</string>
+    <string name="history_reading_empty">Nenhum histórico de leitura</string>
+    <string name="history_browsing_empty">Nenhum histórico de navegação</string>
     <string name="history_clear_reading_title">Limpar histórico de leitura?</string>
     <string name="history_clear_browsing_title">Limpar histórico de navegação?</string>
-    <string name="history_clear_reading_message">Isto remove permanentemente todas as entradas do seu histórico de leitura. Sua biblioteca e seus capítulos não são afetados.</string>
-    <string name="history_clear_browsing_message">Isto remove permanentemente todas as entradas do seu histórico de navegação. Sua biblioteca não é afetada.</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d capítulo</item><item quantity="many">%1$d capítulos</item><item quantity="other">%1$d capítulos</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Avisos de atualização</string>
-    <string name="update_issues_empty">Nenhum problema.\nAs novels que não conseguirem ser atualizadas aparecem aqui.</string>
-    <string name="update_issue_source_missing">Fonte não instalada — ignorada</string>
-    <string name="update_issue_no_chapters">A fonte não retornou capítulos — a lista existente foi mantida</string>
-    <string name="update_issue_chapter_list_changed">A lista de capítulos da fonte mudou demais — a lista existente foi mantida</string>
-    <string name="update_issue_incomplete_data">A fonte retornou dados incompletos — o título/capa anterior foi mantido</string>
+    <string name="update_issues_title">Problemas de atualização</string>
+    <string name="update_issues_empty">Nenhum problema de atualização</string>
+    <string name="update_issue_source_missing">Fonte não instalada</string>
+    <string name="update_issue_no_chapters">A fonte não retornou capítulos. Sua lista foi mantida.</string>
+    <string name="update_issue_chapter_list_changed">Muitos capítulos sumiram da fonte. Sua lista foi mantida.</string>
+    <string name="update_issue_incomplete_data">O título ou a capa não está na fonte. Os seus foram mantidos.</string>
+    <string name="update_issue_many_chapters">Muitos capítulos apareceram de uma vez para listar em Atualizações</string>
+    <string name="update_issue_no_connection">Sem conexão com a internet</string>
+    <string name="update_issue_blocked">O site exige uma verificação. Abra-o para continuar.</string>
+    <string name="update_issue_not_responding">A fonte não responde</string>
+    <string name="update_issue_unreadable">Não foi possível ler esta novel da fonte</string>
     <string name="update_issues_retry_all">Tentar todas novamente</string>
     <string name="update_issues_dismiss_all">Dispensar todos</string>
     <string name="update_issue_dismiss">Dispensar</string>
     <string name="update_issue_install_source">Instalar fonte</string>
+    <string name="update_issue_open_website">Abrir site</string>
 
     <!-- Crash report -->
     <string name="crash_title">O app travou</string>

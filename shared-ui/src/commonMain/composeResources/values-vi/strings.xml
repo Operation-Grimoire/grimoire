@@ -15,11 +15,14 @@
     <string name="color_theme_midnight">Nửa đêm</string>
     <string name="action_clear_selection">Bỏ chọn</string>
     <string name="action_select_all">Chọn tất cả</string>
-    <string name="filter_all">Tất cả</string>
+    <string name="action_deselect_all">Bỏ chọn tất cả</string>
+    <string name="action_more">Thêm</string>
+    <string name="filter_any">Bất kỳ</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">Đã chọn %1$d</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d bao gồm · %2$d loại trừ</string>
+    <string name="filter_included_count">Bao gồm %1$d</string>
+    <string name="filter_excluded_count">Loại trừ %1$d</string>
     <string name="action_decrease">Giảm</string>
     <string name="action_increase">Tăng</string>
     <plurals name="selection_count">
@@ -80,10 +83,9 @@
     <string name="reader_next">Tiếp</string>
     <string name="reader_next_chapter">Chương tiếp theo →</string>
     <string name="reader_end_of_book">Hết truyện</string>
-    <string name="library_auto_download_enabled">Đã bật tự động tải</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">Chương bị khóa</string>
-    <string name="library_notifications_enabled">Đã bật thông báo</string>
+    <string name="library_unread_count">Chưa đọc: %1$d</string>
     <string name="novel_your_rating">Đánh giá của bạn</string>
     <string name="action_show_less">Thu gọn</string>
     <string name="action_show_more">Xem thêm</string>

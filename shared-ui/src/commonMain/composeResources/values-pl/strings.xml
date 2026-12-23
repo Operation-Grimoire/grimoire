@@ -15,14 +15,17 @@
     <string name="color_theme_midnight">Północ</string>
     <string name="action_clear_selection">Wyczyść zaznaczenie</string>
     <string name="action_select_all">Zaznacz wszystko</string>
-    <string name="filter_all">Wszystkie</string>
+    <string name="action_deselect_all">Odznacz wszystko</string>
+    <string name="action_more">Więcej</string>
+    <string name="filter_any">Dowolne</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">Wybrano: %1$d</item>
         <item quantity="few">Wybrano: %1$d</item>
         <item quantity="many">Wybrano: %1$d</item>
         <item quantity="other">Wybrano: %1$d</item>
     </plurals>
-    <string name="filter_included_excluded">Uwzględnione: %1$d · wykluczone: %2$d</string>
+    <string name="filter_included_count">Uwzględnione: %1$d</string>
+    <string name="filter_excluded_count">Wykluczone: %1$d</string>
     <string name="action_decrease">Zmniejsz</string>
     <string name="action_increase">Zwiększ</string>
     <plurals name="selection_count">
@@ -89,10 +92,9 @@
     <string name="reader_next">Następny</string>
     <string name="reader_next_chapter">Następny rozdział →</string>
     <string name="reader_end_of_book">Koniec książki</string>
-    <string name="library_auto_download_enabled">Automatyczne pobieranie włączone</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">Zablokowane rozdziały</string>
-    <string name="library_notifications_enabled">Powiadomienia włączone</string>
+    <string name="library_unread_count">Nieprzeczytane: %1$d</string>
     <string name="novel_your_rating">Twoja ocena</string>
     <string name="action_show_less">Pokaż mniej</string>
     <string name="action_show_more">Pokaż więcej</string>

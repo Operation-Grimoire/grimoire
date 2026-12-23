@@ -266,10 +266,10 @@
     <string name="update_available">มีอัปเดต</string>
     <string name="update_unknown_error">ข้อผิดพลาดที่ไม่รู้จัก</string>
     <string name="action_update">อัปเดต</string>
-    <string name="update_download_complete">ดาวน์โหลดเสร็จแล้ว — แตะติดตั้งเพื่ออัปเดตให้เสร็จ</string>
     <string name="update_skip_version">ข้ามเวอร์ชันนี้</string>
-    <string name="update_downloading_background">กำลังดาวน์โหลดในเบื้องหลัง — คุณปิดแอปได้</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%1$s จาก %2$s MB</string>
+    <string name="update_hide">ซ่อน</string>
+    <string name="update_download_failed">ดาวน์โหลดอัปเดตไม่ได้</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

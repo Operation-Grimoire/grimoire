@@ -15,11 +15,14 @@
     <string name="color_theme_midnight">ミッドナイト</string>
     <string name="action_clear_selection">選択を解除</string>
     <string name="action_select_all">すべて選択</string>
-    <string name="filter_all">すべて</string>
+    <string name="action_deselect_all">すべて選択解除</string>
+    <string name="action_more">その他</string>
+    <string name="filter_any">指定なし</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">%1$d件選択中</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d件を含む · %2$d件を除外</string>
+    <string name="filter_included_count">%1$d件を含む</string>
+    <string name="filter_excluded_count">%1$d件を除外</string>
     <string name="action_decrease">減らす</string>
     <string name="action_increase">増やす</string>
     <plurals name="selection_count">
@@ -80,10 +83,9 @@
     <string name="reader_next">次へ</string>
     <string name="reader_next_chapter">次の章 →</string>
     <string name="reader_end_of_book">本の終わり</string>
-    <string name="library_auto_download_enabled">自動ダウンロードオン</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">ロックされた章</string>
-    <string name="library_notifications_enabled">通知オン</string>
+    <string name="library_unread_count">未読: %1$d</string>
     <string name="novel_your_rating">自分の評価</string>
     <string name="action_show_less">折りたたむ</string>
     <string name="action_show_more">もっと見る</string>

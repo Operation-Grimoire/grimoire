@@ -15,14 +15,17 @@
     <string name="color_theme_midnight">Північ</string>
     <string name="action_clear_selection">Скасувати вибір</string>
     <string name="action_select_all">Вибрати все</string>
-    <string name="filter_all">Усі</string>
+    <string name="action_deselect_all">Скасувати вибір усіх</string>
+    <string name="action_more">Більше</string>
+    <string name="filter_any">Будь-які</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">Вибрано: %1$d</item>
         <item quantity="few">Вибрано: %1$d</item>
         <item quantity="many">Вибрано: %1$d</item>
         <item quantity="other">Вибрано: %1$d</item>
     </plurals>
-    <string name="filter_included_excluded">Включено: %1$d · виключено: %2$d</string>
+    <string name="filter_included_count">Включено: %1$d</string>
+    <string name="filter_excluded_count">Виключено: %1$d</string>
     <string name="action_decrease">Зменшити</string>
     <string name="action_increase">Збільшити</string>
     <plurals name="selection_count">
@@ -89,10 +92,9 @@
     <string name="reader_next">Наступний</string>
     <string name="reader_next_chapter">Наступний розділ →</string>
     <string name="reader_end_of_book">Кінець книги</string>
-    <string name="library_auto_download_enabled">Автозавантаження ввімкнено</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">Заблоковані розділи</string>
-    <string name="library_notifications_enabled">Сповіщення ввімкнено</string>
+    <string name="library_unread_count">Не прочитано: %1$d</string>
     <string name="novel_your_rating">Ваша оцінка</string>
     <string name="action_show_less">Показати менше</string>
     <string name="action_show_more">Показати більше</string>

@@ -134,20 +134,26 @@ class LibraryPreferences @Inject constructor(store: PreferenceStore) {
     val includeLockedInTotals = store.getBoolean("library_include_locked_in_totals", false)
 
     // Cover-badge visibility toggles. Each badge still only renders when its
-    // underlying count is greater than zero.
-    val showReadBadge = store.getBoolean("library_show_read_badge", true)
-    val showDownloadedBadge = store.getBoolean("library_show_downloaded_badge", true)
-    val showLockedBadge = store.getBoolean("library_show_locked_badge", true)
-    val showRatingBadge = store.getBoolean("library_show_rating_badge", true)
+    // underlying count is greater than zero. Only the unread count is on by default:
+    // it is the one number that tells a reader which novel has something new.
+    val showUnreadBadge = store.getBoolean("library_show_unread_badge", true)
+    val showReadBadge = store.getBoolean("library_show_read_badge", false)
+    val showDownloadedBadge = store.getBoolean("library_show_downloaded_badge", false)
+    val showLockedBadge = store.getBoolean("library_show_locked_badge", false)
+    val showRatingBadge = store.getBoolean("library_show_rating_badge", false)
 
     // Flags EPUB novels with a badge so local files and EPUB-source extensions
     // are distinguishable from web novels at a glance.
-    val showEpubBadge = store.getBoolean("library_show_epub_badge", true)
+    val showEpubBadge = store.getBoolean("library_show_epub_badge", false)
 
     // Persists the library category the user last viewed. Stores a category id, or
     // ALL_TAB_CATEGORY_ID for the "All" tab, so the restore survives reordering and
     // resolves to a safe tab when the remembered category is hidden on reopen.
     val selectedCategoryId = store.getLong("library_selected_category_id", ALL_TAB_CATEGORY_ID)
+
+    // When the Updates screen was last open. Chapters found after this and still
+    // unread are what the dot on the More tab stands for.
+    val updatesLastSeenAt = store.getLong("library_updates_last_seen_at", 0L)
 }
 
 /**

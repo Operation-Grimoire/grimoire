@@ -5,6 +5,7 @@
     <string name="action_pause">Pausieren</string>
     <string name="action_resume">Fortsetzen</string>
     <string name="action_expand">Ausklappen</string>
+    <string name="action_show_more">Mehr anzeigen</string>
     <string name="action_collapse">Einklappen</string>
     <string name="action_clear_log">Protokoll leeren</string>
     <string name="action_set">Festlegen</string>
@@ -21,17 +22,19 @@
     <string name="status_queued">Eingereiht</string>
     <string name="status_downloaded">Heruntergeladen</string>
     <string name="chapter_cancel_download">Download abbrechen</string>
-    <string name="chapter_downloaded_refresh_queued">Heruntergeladen · Aktualisierung eingereiht</string>
+    <string name="chapter_remove_failed_download">Fehlgeschlagenen Download entfernen</string>
+    <string name="chapter_download_failed">Download fehlgeschlagen</string>
+    <string name="chapter_downloaded_refresh_queued">Heruntergeladen, Aktualisierung eingereiht</string>
     <string name="chapter_cancel_refresh">Aktualisierung abbrechen</string>
-    <string name="chapter_downloaded_refreshing">Heruntergeladen · wird aktualisiert</string>
-    <string name="chapter_downloaded_refresh_failed">Heruntergeladen · Aktualisierung fehlgeschlagen</string>
+    <string name="chapter_downloaded_refreshing">Heruntergeladen, wird aktualisiert</string>
+    <string name="chapter_downloaded_refresh_failed">Heruntergeladen, Aktualisierung fehlgeschlagen</string>
 
     <!-- More -->
     <string name="more_title">Mehr</string>
     <string name="more_incognito">Inkognito</string>
     <string name="more_incognito_enabled">In dieser Sitzung wird kein Verlauf gespeichert</string>
     <string name="more_incognito_disabled">Lese- &amp; Entdecken-Verlauf pausieren</string>
-    <string name="incognito_banner">Inkognito · Verlauf pausiert</string>
+    <string name="incognito_banner">Verlauf ist pausiert</string>
     <string name="more_updates">Updates</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d neues Kapitel aus abonnierten Romanen</item>
@@ -233,26 +236,20 @@
     <plurals name="tasks_error_count"><item quantity="one">%1$d Fehler</item><item quantity="other">%1$d Fehler</item></plurals>
     <string name="tasks_sync_failed">Bibliotheks-Sync fehlgeschlagen · %1$s</string>
     <string name="library_update_downloading_new">Neue Kapitel werden heruntergeladen</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d eingereiht</string>
+    <string name="library_update_unexpected_error">Etwas ist schiefgelaufen</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d neues gesperrtes Kapitel</item><item quantity="other">%1$d neue gesperrte Kapitel</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d gesperrt</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d gesperrt</string>
 
     <!-- Library updates -->
     <string name="updates_title">Updates</string>
     <string name="updates_open_novel">Roman öffnen</string>
     <string name="updates_delete_from_log">Aus Protokoll löschen</string>
-    <string name="updates_empty">Noch keine Updates.\nNeue Kapitel, die beim Aktualisieren der Bibliothek gefunden werden, erscheinen hier.</string>
-    <string name="updates_tab_subscribed">Abonniert</string>
+    <string name="updates_empty">Keine neuen Kapitel</string>
+    <string name="updates_tab_subscribed">Benachrichtigungen an</string>
     <string name="updates_tab_all">Alle</string>
-    <string name="updates_subscribed_empty">Noch keine Updates von abonnierten Romanen.</string>
-    <string name="updates_clear_title">Update-Protokoll leeren?</string>
-    <string name="updates_clear_message">Dadurch werden alle Einträge dauerhaft aus dem Update-Protokoll entfernt. Deine Bibliothek und Kapitel sind nicht betroffen.</string>
-    <plurals name="updates_count_new"><item quantity="one">%1$d neu</item><item quantity="other">%1$d neu</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="one">%1$d gesperrt</item><item quantity="other">%1$d gesperrt</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="one">%1$d heruntergeladen</item><item quantity="other">%1$d heruntergeladen</item></plurals>
-    <string name="updates_all_downloaded">Alle heruntergeladen</string>
+    <string name="updates_clear_title">Updates leeren?</string>
+    <string name="updates_clear">Updates leeren</string>
     <string name="updates_unlocked">Freigeschaltet</string>
-    <plurals name="updates_count_unlocked"><item quantity="one">%1$d freigeschaltet</item><item quantity="other">%1$d freigeschaltet</item></plurals>
 
     <!-- History -->
     <string name="history_title">Verlauf</string>
@@ -260,25 +257,29 @@
     <string name="history_browsing">Entdecken</string>
     <string name="history_clear_reading">Leseverlauf löschen</string>
     <string name="history_clear_browsing">Entdecken-Verlauf löschen</string>
-    <string name="history_reading_empty">Noch kein Leseverlauf.\nKapitel, die du in der Leseansicht öffnest, erscheinen hier.</string>
-    <string name="history_browsing_empty">Noch kein Entdecken-Verlauf.\nRomane, die du unter Entdecken öffnest (und nicht zur Bibliothek hinzugefügt hast), erscheinen hier.</string>
+    <string name="history_reading_empty">Kein Leseverlauf</string>
+    <string name="history_browsing_empty">Kein Entdecken-Verlauf</string>
     <string name="history_clear_reading_title">Leseverlauf löschen?</string>
     <string name="history_clear_browsing_title">Entdecken-Verlauf löschen?</string>
-    <string name="history_clear_reading_message">Dadurch werden alle Einträge dauerhaft aus deinem Leseverlauf entfernt. Deine Bibliothek und Kapitel sind nicht betroffen.</string>
-    <string name="history_clear_browsing_message">Dadurch werden alle Einträge dauerhaft aus deinem Entdecken-Verlauf entfernt. Deine Bibliothek ist nicht betroffen.</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d Kapitel</item><item quantity="other">%1$d Kapitel</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Update-Warnungen</string>
-    <string name="update_issues_empty">Keine Probleme.\nRomane, die sich nicht aktualisieren lassen, erscheinen hier.</string>
-    <string name="update_issue_source_missing">Quelle nicht installiert – übersprungen</string>
-    <string name="update_issue_no_chapters">Quelle lieferte keine Kapitel – bisherige Liste behalten</string>
-    <string name="update_issue_chapter_list_changed">Kapitelliste der Quelle hat sich zu stark geändert – bisherige Liste behalten</string>
-    <string name="update_issue_incomplete_data">Quelle lieferte unvollständige Daten – bisheriger Titel/bisheriges Cover behalten</string>
+    <string name="update_issues_title">Update-Probleme</string>
+    <string name="update_issues_empty">Keine Update-Probleme</string>
+    <string name="update_issue_source_missing">Quelle nicht installiert</string>
+    <string name="update_issue_no_chapters">Die Quelle lieferte keine Kapitel. Deine Liste wurde behalten.</string>
+    <string name="update_issue_chapter_list_changed">Viele Kapitel fehlen in der Quelle. Deine Liste wurde behalten.</string>
+    <string name="update_issue_incomplete_data">Titel oder Cover fehlt in der Quelle. Deine Daten wurden behalten.</string>
+    <string name="update_issue_many_chapters">Zu viele Kapitel auf einmal, um sie unter Updates zu zeigen</string>
+    <string name="update_issue_no_connection">Keine Internetverbindung</string>
+    <string name="update_issue_blocked">Die Website verlangt eine Prüfung. Öffne sie, um fortzufahren.</string>
+    <string name="update_issue_not_responding">Die Quelle antwortet nicht</string>
+    <string name="update_issue_unreadable">Dieser Roman konnte nicht aus der Quelle gelesen werden</string>
     <string name="update_issues_retry_all">Alle wiederholen</string>
     <string name="update_issues_dismiss_all">Alle verwerfen</string>
     <string name="update_issue_dismiss">Verwerfen</string>
     <string name="update_issue_install_source">Quelle installieren</string>
+    <string name="update_issue_open_website">Website öffnen</string>
 
     <!-- Crash report -->
     <string name="crash_title">App abgestürzt</string>

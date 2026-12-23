@@ -267,10 +267,10 @@
     <string name="update_available">Güncelleme mevcut</string>
     <string name="update_unknown_error">Bilinmeyen hata</string>
     <string name="action_update">Güncelle</string>
-    <string name="update_download_complete">İndirme tamamlandı — güncellemeyi bitirmek için Yükle’ye dokunun.</string>
     <string name="update_skip_version">Bu sürümü atla</string>
-    <string name="update_downloading_background">Arka planda indiriliyor — uygulamayı kapatabilirsiniz.</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %%%3$d</string>
+    <string name="update_download_progress">%1$s / %2$s MB</string>
+    <string name="update_hide">Gizle</string>
+    <string name="update_download_failed">Güncelleme indirilemedi</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

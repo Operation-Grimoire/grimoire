@@ -106,30 +106,25 @@
     <string name="library_close_search">검색 닫기</string>
     <string name="library_lock_hidden_categories">숨긴 카테고리 잠그기</string>
     <string name="library_filter_and_sort">필터 및 정렬</string>
-    <string name="library_refresh">서재 새로고침</string>
     <string name="library_more_actions">추가 작업</string>
-    <string name="library_importing_epub">EPUB/TXT 가져오는 중…</string>
-    <string name="library_import_epub">EPUB/TXT 가져오기</string>
+    <string name="library_importing_epub">책 여는 중…</string>
+    <string name="library_import_epub">책 가져오기</string>
     <string name="library_manage_categories">카테고리 관리</string>
-    <string name="library_move">이동</string>
     <string name="library_mark_read">읽음으로 표시</string>
     <string name="library_mark_unread">안 읽음으로 표시</string>
     <string name="library_download">다운로드</string>
-    <string name="library_remove">삭제</string>
     <plurals name="library_downloads_queued">
         <item quantity="other">소설 %1$d편의 다운로드를 대기열에 추가했어요</item>
     </plurals>
-    <string name="library_extension_not_installed">확장 기능이 설치되지 않음</string>
     <string name="library_no_matches">일치하는 항목이 없어요</string>
+    <string name="library_clear_filters">필터 지우기</string>
     <string name="library_empty_title">서재가 비어 있어요</string>
-    <string name="library_empty_description">소스에서 소설을 추가하거나 기기에서 EPUB/TXT 파일을 가져오세요.</string>
+    <string name="library_category_empty">이 카테고리에 소설이 없어요</string>
+    <string name="library_nothing_to_show">표시할 소설이 없어요</string>
     <string name="library_browse_sources">소스 탐색</string>
     <string name="library_update">서재 업데이트</string>
-    <string name="library_update_all_description">모든 카테고리에서 새 챕터 가져오기</string>
-    <string name="library_update_queued">서재 업데이트가 대기열에 추가됐어요</string>
     <string name="library_update_category">“%1$s” 업데이트</string>
-    <string name="library_update_category_description">이 카테고리에 있는 소설의 새 챕터 가져오기</string>
-    <string name="library_category_update_queued">카테고리 업데이트가 대기열에 추가됐어요</string>
+    <string name="library_updating_category">“%1$s” 업데이트 중</string>
     <string name="library_remove_from_library">서재에서 삭제</string>
     <plurals name="library_remove_confirmation">
         <item quantity="other">서재에서 소설 %1$d편을 삭제할까요? 다운로드한 챕터와 읽은 기록은 유지돼요.</item>
@@ -139,11 +134,11 @@
     <plurals name="selection_count">
         <item quantity="other">%1$d개 선택됨</item>
     </plurals>
-    <string name="action_select_all">모두 선택</string>
-    <string name="move_to_category_title">카테고리로 이동</string>
     <plurals name="novel_count">
         <item quantity="other">소설 %1$d편</item>
     </plurals>
+    <string name="action_select_all">모두 선택</string>
+    <string name="move_to_category_title">카테고리로 이동</string>
     <string name="current_category">현재 카테고리</string>
     <string name="unlock_hidden_categories">숨긴 카테고리 잠금 해제</string>
 
@@ -154,6 +149,8 @@
     <string name="library_filter_source">소스</string>
     <string name="library_filter_type">유형</string>
     <string name="library_filter_adult">18+ 콘텐츠</string>
+    <string name="library_filter_adult_only">만 보기</string>
+    <string name="library_filter_adult_hide">숨기기</string>
     <string name="library_status_ongoing">연재 중</string>
     <string name="library_status_completed">완결</string>
     <string name="library_status_hiatus">휴재</string>
@@ -162,15 +159,10 @@
     <string name="library_type_epub">EPUB</string>
     <string name="library_type_txt">TXT</string>
     <string name="library_type_web">웹</string>
-    <string name="library_filter_unread_only">안 읽은 소설만</string>
-    <string name="library_filter_unread_only_description">다 읽은 소설 숨기기</string>
-    <string name="library_filter_has_downloads">다운로드 있음</string>
-    <string name="library_filter_has_downloads_description">다운로드한 챕터가 있는 소설만 표시</string>
+    <string name="library_filter_unread_only">안 읽음</string>
+    <string name="library_filter_has_downloads">다운로드됨</string>
     <string name="library_filter_notifications_on">알림 켜짐</string>
-    <string name="library_filter_notifications_on_description">새 챕터 알림이 설정된 소설만 표시</string>
     <string name="library_filter_auto_download_on">자동 다운로드 켜짐</string>
-    <string name="library_filter_auto_download_on_description">새 챕터 자동 다운로드가 설정된 소설만 표시</string>
-    <string name="library_filter_rating_range">평점 범위</string>
     <string name="library_filter_rating_any">전체</string>
     <string name="library_sort_last_read">최근 읽음</string>
     <string name="library_sort_title">제목</string>
@@ -178,27 +170,28 @@
     <string name="library_sort_unread_chapters">안 읽은 챕터</string>
     <string name="library_sort_total_chapters">전체 챕터</string>
     <string name="library_sort_your_rating">내 평점</string>
-    <string name="library_sort_ascending_description">오름차순, 탭하여 바꾸기</string>
-    <string name="library_sort_descending_description">내림차순, 탭하여 바꾸기</string>
+    <string name="library_sort_newest">최신순</string>
+    <string name="library_sort_oldest">오래된순</string>
+    <string name="library_sort_a_to_z">가나다순</string>
+    <string name="library_sort_z_to_a">가나다 역순</string>
+    <string name="library_sort_most">많은순</string>
+    <string name="library_sort_fewest">적은순</string>
+    <string name="library_sort_highest">높은순</string>
+    <string name="library_sort_lowest">낮은순</string>
 
     <!-- Library category management and unlocking -->
-    <string name="library_manage_categories_title">카테고리 관리</string>
-    <string name="library_unlock_to_manage_hidden">숨긴 카테고리를 관리하려면 잠금 해제하세요</string>
     <string name="library_drag_to_reorder">드래그하여 순서 변경</string>
     <string name="library_unhide_category">숨기기 해제</string>
     <string name="library_hide_category">숨기기</string>
-    <string name="library_rename_category">이름 변경</string>
-    <string name="library_delete_category">삭제</string>
-    <string name="library_add_category">카테고리 추가</string>
+    <string name="library_rename_category">카테고리 이름 변경</string>
+    <string name="library_delete_category">카테고리 삭제</string>
+    <string name="library_add_category">카테고리 만들기</string>
+    <string name="library_category_deleted">“%1$s” 삭제됨</string>
     <string name="library_category_name">이름</string>
-    <string name="library_save_category">저장</string>
-    <string name="library_enter_pin">PIN 입력</string>
     <string name="library_pin">PIN</string>
-    <string name="library_use_biometric">생체 인증 사용</string>
+    <string name="library_use_biometric">지문 또는 얼굴 사용</string>
     <string name="library_incorrect_pin">PIN이 올바르지 않아요</string>
     <string name="library_unlock">잠금 해제</string>
-    <string name="library_biometric_unlock_title">숨긴 카테고리 잠금 해제</string>
-    <string name="library_biometric_unlock_subtitle">생체 인증으로 숨긴 카테고리를 표시하세요</string>
 
     <!-- Library book import and novel badges -->
     <plurals name="library_chapter_count">
@@ -206,8 +199,10 @@
     </plurals>
     <string name="library_genre_separator">, </string>
     <string name="library_add_to_library">서재에 추가</string>
-    <string name="library_import_failed">가져오기 실패: %1$s</string>
-    <string name="library_unknown_error">알 수 없는 오류</string>
+    <string name="library_import_cannot_open">이 파일을 열 수 없어요</string>
+    <string name="library_import_unsupported">EPUB 또는 TXT 파일을 선택하세요</string>
+    <string name="library_import_unreadable">이 책을 읽을 수 없어요</string>
+    <string name="library_import_not_added">이 책을 추가할 수 없어요</string>
     <string name="library_import_added">“%1$s”을(를) 서재에 추가했어요</string>
     <string name="library_local_source">로컬</string>
     <string name="library_unknown_source">소스 %1$d</string>
@@ -265,6 +260,8 @@
     <string name="action_save">저장</string>
     <string name="action_search">검색</string>
     <string name="action_share">공유</string>
+    <string name="action_undo">실행 취소</string>
+    <string name="action_cannot_be_undone">되돌릴 수 없어요.</string>
     <string name="share_copy_link">링크 복사</string>
     <string name="share_link_copied">링크를 복사했어요</string>
     <string name="share_preview_content_description">공유 카드 미리보기</string>
@@ -288,7 +285,6 @@
     <string name="content_description_locked">잠김</string>
     <string name="content_description_rating">평점</string>
     <string name="content_description_language">언어</string>
-    <string name="content_description_selected">선택됨</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">Pictures/Grimoire에 저장했어요</string>

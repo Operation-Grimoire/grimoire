@@ -267,10 +267,10 @@
     <string name="update_available">アップデートがあります</string>
     <string name="update_unknown_error">不明なエラー</string>
     <string name="action_update">アップデート</string>
-    <string name="update_download_complete">ダウンロードが完了しました — 「インストール」をタップしてアップデートを完了してください。</string>
     <string name="update_skip_version">このバージョンをスキップ</string>
-    <string name="update_downloading_background">バックグラウンドでダウンロード中です — アプリを閉じても問題ありません。</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%2$s MB 中 %1$s MB</string>
+    <string name="update_hide">非表示</string>
+    <string name="update_download_failed">アップデートをダウンロードできませんでした</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

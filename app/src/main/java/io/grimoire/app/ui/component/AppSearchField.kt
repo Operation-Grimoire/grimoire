@@ -37,7 +37,7 @@ fun AppSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth(),
-    placeholder: String = "Search…",
+    placeholder: String = stringResource(R.string.action_search),
     onSearch: () -> Unit = {},
     showLeadingIcon: Boolean = true,
 ) {

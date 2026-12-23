@@ -6,6 +6,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -13,21 +14,141 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import io.grimoire.app.R
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+/** What a surface needs to unlock hidden categories: the PIN check and the biometric shortcut. */
+class HiddenCategoriesUnlock(
+    val biometricEnabled: Boolean,
+    val onVerifyPin: suspend (String) -> Boolean,
+    val onUnlockedByBiometric: () -> Unit,
+)
+
+/** The PIN being typed, shared by the unlock dialog and by dialogs that unlock in place. */
+@Stable
+internal class HiddenCategoriesUnlockState(
+    private val scope: CoroutineScope,
+    private val incorrectPinMessage: String,
+    private val unlock: () -> HiddenCategoriesUnlock,
+    private val onUnlocked: () -> Unit,
+) {
+    var pin by mutableStateOf("")
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    private var checking by mutableStateOf(false)
+
+    val canSubmit: Boolean get() = pin.isNotBlank() && !checking
+
+    fun onPinChange(value: String) {
+        pin = value.filter(Char::isDigit)
+        error = null
+    }
+
+    fun submit() {
+        if (!canSubmit) return
+        checking = true
+        scope.launch {
+            val ok = unlock().onVerifyPin(pin)
+            checking = false
+            if (ok) {
+                onUnlocked()
+            } else {
+                error = incorrectPinMessage
+                pin = ""
+            }
+        }
+    }
+
+    fun promptBiometric(activity: FragmentActivity, title: String, showError: Boolean) {
+        promptBiometric(
+            activity = activity,
+            title = title,
+            onSuccess = {
+                unlock().onUnlockedByBiometric()
+                onUnlocked()
+            },
+            onError = { message -> if (showError && message != null) error = message },
+        )
+    }
+}
+
+@Composable
+internal fun rememberHiddenCategoriesUnlockState(
+    unlock: HiddenCategoriesUnlock,
+    onUnlocked: () -> Unit,
+): HiddenCategoriesUnlockState {
+    val scope = rememberCoroutineScope()
+    val currentUnlock by rememberUpdatedState(unlock)
+    val currentOnUnlocked by rememberUpdatedState(onUnlocked)
+    val incorrectPinMessage = stringResource(R.string.library_incorrect_pin)
+    return remember(scope, incorrectPinMessage) {
+        HiddenCategoriesUnlockState(scope, incorrectPinMessage, { currentUnlock }, { currentOnUnlocked() })
+    }
+}
+
+/** PIN field, with fingerprint or face offered first when the user turned that on. */
+@Composable
+internal fun HiddenCategoriesUnlockForm(state: HiddenCategoriesUnlockState, biometricEnabled: Boolean) {
+    val context = LocalContext.current
+    val canUseBiometric = biometricEnabled && remember(context) { context.canAuthenticateBiometric() }
+    val title = stringResource(R.string.unlock_hidden_categories)
+    var biometricAttempted by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(canUseBiometric) {
+        if (canUseBiometric && !biometricAttempted) {
+            biometricAttempted = true
+            // A dismissed prompt falls through to the PIN field.
+            context.findFragmentActivity()?.let { state.promptBiometric(it, title, showError = false) }
+        }
+    }
+
+    Column {
+        val error = state.error
+        OutlinedTextField(
+            value = state.pin,
+            onValueChange = state::onPinChange,
+            label = { Text(stringResource(R.string.library_pin)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { state.submit() }),
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+        )
+        if (canUseBiometric) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = {
+                context.findFragmentActivity()?.let { state.promptBiometric(it, title, showError = true) }
+            }) { Text(stringResource(R.string.library_use_biometric)) }
+        }
+    }
+}
+
+@Composable
+internal fun HiddenCategoriesUnlockButton(state: HiddenCategoriesUnlockState) {
+    TextButton(enabled = state.canSubmit, onClick = state::submit) {
+        Text(stringResource(R.string.library_unlock))
+    }
+}
 
 @Composable
 fun HiddenCategoriesUnlockDialog(
@@ -36,87 +157,15 @@ fun HiddenCategoriesUnlockDialog(
     onUnlockedByBiometric: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    var biometricAttempted by remember { mutableStateOf(false) }
-    val biometricTitle = stringResource(R.string.library_biometric_unlock_title)
-    val biometricSubtitle = stringResource(R.string.library_biometric_unlock_subtitle)
-    val incorrectPinMessage = stringResource(R.string.library_incorrect_pin)
-
-    LaunchedEffect(biometricEnabled) {
-        if (!biometricAttempted && biometricEnabled && context.canAuthenticateBiometric()) {
-            biometricAttempted = true
-            val activity = context.findFragmentActivity() ?: return@LaunchedEffect
-            promptBiometric(
-                activity = activity,
-                title = biometricTitle,
-                subtitle = biometricSubtitle,
-                onSuccess = {
-                    onUnlockedByBiometric()
-                    onDismiss()
-                },
-                onError = { /* fall through to PIN entry */ },
-            )
-        }
-    }
-
+    val state = rememberHiddenCategoriesUnlockState(
+        unlock = HiddenCategoriesUnlock(biometricEnabled, onVerifyPin, onUnlockedByBiometric),
+        onUnlocked = onDismiss,
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.library_enter_pin)) },
-        text = {
-            Column {
-                val errorMessage = error
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { pin = it.filter(Char::isDigit); error = null },
-                    label = { Text(stringResource(R.string.library_pin)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    isError = errorMessage != null,
-                    supportingText = if (errorMessage != null) {
-                        { Text(errorMessage) }
-                    } else null,
-                )
-                if (biometricEnabled && context.canAuthenticateBiometric()) {
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = {
-                        val activity = context.findFragmentActivity() ?: return@TextButton
-                        promptBiometric(
-                            activity = activity,
-                            title = biometricTitle,
-                            subtitle = biometricSubtitle,
-                            onSuccess = {
-                                onUnlockedByBiometric()
-                                onDismiss()
-                            },
-                            onError = { msg ->
-                                if (msg != null) error = msg
-                            },
-                        )
-                    }) { Text(stringResource(R.string.library_use_biometric)) }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = pin.isNotBlank() && !checking,
-                onClick = {
-                    checking = true
-                    scope.launch {
-                        val ok = onVerifyPin(pin)
-                        checking = false
-                        if (ok) onDismiss() else {
-                            error = incorrectPinMessage
-                            pin = ""
-                        }
-                    }
-                },
-            ) { Text(stringResource(R.string.library_unlock)) }
-        },
+        title = { Text(stringResource(R.string.unlock_hidden_categories)) },
+        text = { HiddenCategoriesUnlockForm(state, biometricEnabled) },
+        confirmButton = { HiddenCategoriesUnlockButton(state) },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
@@ -142,7 +191,6 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
 private fun promptBiometric(
     activity: FragmentActivity,
     title: String,
-    subtitle: String,
     onSuccess: () -> Unit,
     onError: (String?) -> Unit,
 ) {
@@ -162,7 +210,6 @@ private fun promptBiometric(
     })
     val info = BiometricPrompt.PromptInfo.Builder()
         .setTitle(title)
-        .setSubtitle(subtitle)
         .setAllowedAuthenticators(
             BiometricManager.Authenticators.BIOMETRIC_WEAK or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL

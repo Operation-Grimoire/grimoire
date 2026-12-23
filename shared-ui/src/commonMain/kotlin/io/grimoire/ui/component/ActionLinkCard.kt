@@ -1,6 +1,5 @@
 package io.grimoire.ui.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,7 @@ import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.OpenInNew
 
 /**
- * Compact outlined action card with a leading icon, title, optional subtitle,
+ * Compact tonal action card with a leading icon, title, optional subtitle,
  * and optional trailing affordance icon (defaults to [AppIcons.OpenInNew]).
  */
 @Composable
@@ -38,7 +37,6 @@ fun ActionLinkCard(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(

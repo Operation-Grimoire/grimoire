@@ -15,11 +15,14 @@
     <string name="color_theme_midnight">Tengah Malam</string>
     <string name="action_clear_selection">Hapus pilihan</string>
     <string name="action_select_all">Pilih semua</string>
-    <string name="filter_all">Semua</string>
+    <string name="action_deselect_all">Batal pilih semua</string>
+    <string name="action_more">Lainnya</string>
+    <string name="filter_any">Apa saja</string>
     <plurals name="source_filter_selected_count">
         <item quantity="other">%1$d dipilih</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d disertakan · %2$d dikecualikan</string>
+    <string name="filter_included_count">%1$d disertakan</string>
+    <string name="filter_excluded_count">%1$d dikecualikan</string>
     <string name="action_decrease">Kurangi</string>
     <string name="action_increase">Tambah</string>
     <plurals name="selection_count">
@@ -80,10 +83,9 @@
     <string name="reader_next">Berikutnya</string>
     <string name="reader_next_chapter">Bab berikutnya →</string>
     <string name="reader_end_of_book">Akhir buku</string>
-    <string name="library_auto_download_enabled">Unduh otomatis diaktifkan</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">Bab terkunci</string>
-    <string name="library_notifications_enabled">Notifikasi diaktifkan</string>
+    <string name="library_unread_count">Belum dibaca: %1$d</string>
     <string name="novel_your_rating">Rating Anda</string>
     <string name="action_show_less">Tampilkan lebih sedikit</string>
     <string name="action_show_more">Tampilkan lebih banyak</string>

@@ -332,10 +332,10 @@
     <string name="update_available">Доступне оновлення</string>
     <string name="update_unknown_error">Невідома помилка</string>
     <string name="action_update">Оновити</string>
-    <string name="update_download_complete">Завантаження завершено — торкніться «Установити», щоб завершити оновлення.</string>
     <string name="update_skip_version">Пропустити цю версію</string>
-    <string name="update_downloading_background">Завантаження у фоновому режимі — застосунок можна закрити.</string>
-    <string name="update_download_progress">%1$s / %2$s МБ · %3$d%%</string>
+    <string name="update_download_progress">%1$s із %2$s МБ</string>
+    <string name="update_hide">Приховати</string>
+    <string name="update_download_failed">Не вдалося завантажити оновлення</string>
     <string name="update_download_size">%1$s МБ</string>
 
     <!-- Shared language picker -->

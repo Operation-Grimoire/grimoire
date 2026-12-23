@@ -103,10 +103,8 @@ class ReaderIntegrationTest {
             bindings.analytics().crashReportsEnabled.set(false)
             bindings.analytics().usageAnalyticsEnabled.set(false)
             db.clearAllTables()
-            // Keep auto-download enabled on the baseline favorite so the post-suite
-            // uninstrumented cold launch always renders NovelStatusBadgeOverlay regardless
-            // of which ReaderIntegrationTest method executes last, without toggling
-            // LibraryUpdatesScreen into its Subscribed-only tab.
+            // Auto-download, unlike notifications, does not give LibraryUpdatesScreen its
+            // second tab.
             db.novelDao().upsert(
                 NovelEntity(
                     id = 1,
@@ -491,6 +489,8 @@ class ReaderIntegrationTest {
 
         io { sqlite.execSQL("DROP TRIGGER integration_write_fault") }
         selectPair()
+        compose.onNode(hasText(context.getString(R.string.nav_more)) and hasClickAction()).performClick()
+        waitText(context.getString(R.string.library_mark_unread))
         compose.onNodeWithText(context.getString(R.string.library_mark_unread)).performClick()
         compose.waitUntil(10_000) { io { (chapterDao.getChaptersOnce(1) + chapterDao.getChaptersOnce(2)).none { it.read } } }
         assertEquals(firstCommitted.map { it.copy(read = false) }, io { chapterDao.getChaptersOnce(1) })
@@ -732,6 +732,7 @@ class ReaderIntegrationTest {
 
         select(selectedLabel, begin = true)
         select(otherLabel)
+        markSelection(context.getString(R.string.nav_more))
         markSelection(markUnread)
         compose.waitUntil(10_000) { !first().read && !secondNovelChapter().read }
         assertEquals(at, first().firstReadAt)
@@ -785,10 +786,10 @@ class ReaderIntegrationTest {
         val releaseOpen = CompletableDeferred<ChapterEntity>()
         val queued = history.open(LOCAL_PKG, false, accepted.openedAt + 1) { releaseOpen.await() }!!
         try {
-            compose.onNodeWithContentDescription(context.getString(R.string.action_more_actions)).performClick()
-            compose.onNodeWithText(context.getString(R.string.history_clear_reading)).performClick()
+            val clear = context.getString(R.string.history_clear_reading)
+            compose.onNodeWithContentDescription(clear).performClick()
             waitText(context.getString(R.string.history_clear_reading_title))
-            compose.onNodeWithText(context.getString(R.string.action_clear)).performClick()
+            compose.onNodeWithText(clear).performClick()
             compose.waitForIdle()
         } finally {
             releaseOpen.complete(rejectedBody)

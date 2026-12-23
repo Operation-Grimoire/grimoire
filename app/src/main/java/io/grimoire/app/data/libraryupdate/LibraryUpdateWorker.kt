@@ -99,7 +99,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
             if (summary.newChapters > 0) {
                 runCatching {
                     downloadManager.processQueue { chapterName, remaining ->
-                        updateForegroundText(downloadingText(chapterName, remaining))
+                        updateDownloadNotification(chapterName, remaining)
                     }
                 }.onFailure {
                     if (it is CancellationException) throw it
@@ -117,13 +117,14 @@ class LibraryUpdateWorker @AssistedInject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val message = "${e::class.simpleName}: ${e.message ?: "(no message)"}"
-            CrashContext.drop("library sync failed · $message")
+            CrashContext.drop("library sync failed · ${e::class.simpleName}: ${e.message}")
             Log.e(TAG, "Library sync failed", e)
+            val message = localizedContext.getString(R.string.library_update_unexpected_error)
             runCatching {
                 preferences.lastRunAt.set(System.currentTimeMillis().toString())
                 preferences.lastRunSuccess.set(false)
                 preferences.lastRunMessage.set(message)
+                // The Tasks history reads this prefix back to localize the row.
                 recordHistory(success = false, summary = "Library sync failed · $message")
             }.onFailure {
                 if (it is CancellationException) throw it
@@ -155,18 +156,6 @@ class LibraryUpdateWorker @AssistedInject constructor(
             if (it is CancellationException) throw it
             Log.w(TAG, "Could not record sync history", it)
         }
-    }
-
-    private fun downloadingText(chapterName: String, remaining: Int): String = when {
-        chapterName.isBlank() && remaining > 0 ->
-            localizedContext.getString(R.string.download_notification_queued, remaining)
-        chapterName.isBlank() -> localizedContext.getString(R.string.tasks_starting)
-        remaining > 0 -> localizedContext.getString(
-            R.string.library_update_chapter_queued,
-            chapterName,
-            remaining,
-        )
-        else -> chapterName
     }
 
     private fun summaryLine(s: UpdateSummary): String {
@@ -204,8 +193,8 @@ class LibraryUpdateWorker @AssistedInject constructor(
     /** Updates WorkManager's registered foreground notification. */
     private suspend fun updateProgress(done: Int, total: Int, title: String) {
         if (total <= 0 || done >= total) return
-        val text = if (title.isBlank()) "${done + 1}/$total" else "${done + 1}/$total · $title"
-        runCatching { setForeground(foregroundInfo(buildProgressNotification(text, total, done))) }
+        val notification = buildProgressNotification(title, total, done, count = "${done + 1}/$total")
+        runCatching { setForeground(foregroundInfo(notification)) }
             .onFailure {
                 if (it is CancellationException) throw it
                 Log.w(TAG, "Could not update sync notification", it)
@@ -217,11 +206,13 @@ class LibraryUpdateWorker @AssistedInject constructor(
         total: Int,
         done: Int,
         title: String = localizedContext.getString(R.string.tasks_updating_library),
+        count: String? = null,
     ): Notification =
         NotificationCompat.Builder(applicationContext, GrimoireApp.LIBRARY_UPDATE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle(title)
             .setContentText(text)
+            .setSubText(count)
             .setProgress(total.coerceAtLeast(1), done, total <= 0)
             .setContentIntent(tapIntent())
             .setOngoing(true)
@@ -234,16 +225,18 @@ class LibraryUpdateWorker @AssistedInject constructor(
      * fire-and-forget [setForegroundAsync] to keep the notification owned by the
      * foreground service (see [updateProgress]).
      */
-    private fun updateForegroundText(text: String) {
+    private fun updateDownloadNotification(chapterName: String, remaining: Int) {
         if (!progressThrottle.shouldPublish(SystemClock.elapsedRealtime())) return
         runCatching {
             setForegroundAsync(
                 foregroundInfo(
                     buildProgressNotification(
-                        text,
+                        chapterName.ifBlank { localizedContext.getString(R.string.tasks_starting) },
                         total = 0,
                         done = 0,
                         title = localizedContext.getString(R.string.library_update_downloading_new),
+                        count = remaining.takeIf { it > 0 }
+                            ?.let { localizedContext.getString(R.string.download_notification_queued, it) },
                     ),
                 ),
             )

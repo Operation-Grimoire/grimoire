@@ -5,6 +5,7 @@
     <string name="action_pause">Pause</string>
     <string name="action_resume">Resume</string>
     <string name="action_expand">Expand</string>
+    <string name="action_show_more">Show more</string>
     <string name="action_collapse">Collapse</string>
     <string name="action_clear_log">Clear log</string>
     <string name="action_set">Set</string>
@@ -21,17 +22,19 @@
     <string name="status_queued">Queued</string>
     <string name="status_downloaded">Downloaded</string>
     <string name="chapter_cancel_download">Cancel download</string>
-    <string name="chapter_downloaded_refresh_queued">Downloaded · refresh queued</string>
+    <string name="chapter_remove_failed_download">Remove failed download</string>
+    <string name="chapter_download_failed">Download failed</string>
+    <string name="chapter_downloaded_refresh_queued">Downloaded, refresh queued</string>
     <string name="chapter_cancel_refresh">Cancel refresh</string>
-    <string name="chapter_downloaded_refreshing">Downloaded · refreshing</string>
-    <string name="chapter_downloaded_refresh_failed">Downloaded · refresh failed</string>
+    <string name="chapter_downloaded_refreshing">Downloaded, refreshing</string>
+    <string name="chapter_downloaded_refresh_failed">Downloaded, refresh failed</string>
 
     <!-- More -->
     <string name="more_title">More</string>
     <string name="more_incognito">Incognito</string>
     <string name="more_incognito_enabled">Not recording history this session</string>
     <string name="more_incognito_disabled">Pause reading &amp; browsing history</string>
-    <string name="incognito_banner">Incognito · history paused</string>
+    <string name="incognito_banner">History is paused</string>
     <string name="more_updates">Updates</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d new chapter from subscribed novels</item>
@@ -233,26 +236,20 @@
     <plurals name="tasks_error_count"><item quantity="one">%1$d error</item><item quantity="other">%1$d errors</item></plurals>
     <string name="tasks_sync_failed">Library sync failed · %1$s</string>
     <string name="library_update_downloading_new">Downloading new chapters</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d queued</string>
+    <string name="library_update_unexpected_error">Something went wrong</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d new locked chapter</item><item quantity="other">%1$d new locked chapters</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d locked</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d locked</string>
 
     <!-- Library updates -->
     <string name="updates_title">Updates</string>
     <string name="updates_open_novel">Open novel</string>
     <string name="updates_delete_from_log">Delete from log</string>
-    <string name="updates_empty">No updates yet.\nNew chapters found by a library refresh appear here.</string>
-    <string name="updates_tab_subscribed">Subscribed</string>
+    <string name="updates_empty">No new chapters</string>
+    <string name="updates_tab_subscribed">Notifications on</string>
     <string name="updates_tab_all">All</string>
-    <string name="updates_subscribed_empty">No updates from subscribed novels yet.</string>
-    <string name="updates_clear_title">Clear updates log?</string>
-    <string name="updates_clear_message">This permanently removes every entry from the updates log. Your library and chapters are not affected.</string>
-    <plurals name="updates_count_new"><item quantity="one">%1$d new</item><item quantity="other">%1$d new</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="one">%1$d locked</item><item quantity="other">%1$d locked</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="one">%1$d downloaded</item><item quantity="other">%1$d downloaded</item></plurals>
-    <string name="updates_all_downloaded">All downloaded</string>
+    <string name="updates_clear_title">Clear updates?</string>
+    <string name="updates_clear">Clear updates</string>
     <string name="updates_unlocked">Unlocked</string>
-    <plurals name="updates_count_unlocked"><item quantity="one">%1$d unlocked</item><item quantity="other">%1$d unlocked</item></plurals>
 
     <!-- History -->
     <string name="history_title">History</string>
@@ -260,25 +257,29 @@
     <string name="history_browsing">Browsing</string>
     <string name="history_clear_reading">Clear reading history</string>
     <string name="history_clear_browsing">Clear browsing history</string>
-    <string name="history_reading_empty">No reading history yet.\nChapters you open in the reader appear here.</string>
-    <string name="history_browsing_empty">No browsing history yet.\nNovels you open in Browse (and haven’t added to your library) appear here.</string>
+    <string name="history_reading_empty">No reading history</string>
+    <string name="history_browsing_empty">No browsing history</string>
     <string name="history_clear_reading_title">Clear reading history?</string>
     <string name="history_clear_browsing_title">Clear browsing history?</string>
-    <string name="history_clear_reading_message">This permanently removes every entry from your reading history. Your library and chapters are not affected.</string>
-    <string name="history_clear_browsing_message">This permanently removes every entry from your browsing history. Your library is not affected.</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d chapter</item><item quantity="other">%1$d chapters</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Update warnings</string>
-    <string name="update_issues_empty">No problems.\nNovels that fail to refresh show up here.</string>
-    <string name="update_issue_source_missing">Source not installed — skipped</string>
-    <string name="update_issue_no_chapters">Source returned no chapters — kept the existing list</string>
-    <string name="update_issue_chapter_list_changed">Source\'s chapter list changed too much — kept the existing list</string>
-    <string name="update_issue_incomplete_data">Source returned incomplete data — kept the previous title/cover</string>
+    <string name="update_issues_title">Update problems</string>
+    <string name="update_issues_empty">No update problems</string>
+    <string name="update_issue_source_missing">Source not installed</string>
+    <string name="update_issue_no_chapters">The source returned no chapters. Your list was kept.</string>
+    <string name="update_issue_chapter_list_changed">Many chapters are gone from the source. Your list was kept.</string>
+    <string name="update_issue_incomplete_data">The title or cover is missing from the source. Yours was kept.</string>
+    <string name="update_issue_many_chapters">Too many chapters appeared at once to list in Updates</string>
+    <string name="update_issue_no_connection">No internet connection</string>
+    <string name="update_issue_blocked">The website needs a check. Open it to continue.</string>
+    <string name="update_issue_not_responding">The source isn’t responding</string>
+    <string name="update_issue_unreadable">Couldn’t read this novel from the source</string>
     <string name="update_issues_retry_all">Retry all</string>
     <string name="update_issues_dismiss_all">Dismiss all</string>
     <string name="update_issue_dismiss">Dismiss</string>
     <string name="update_issue_install_source">Install source</string>
+    <string name="update_issue_open_website">Open website</string>
 
     <!-- Crash report -->
     <string name="crash_title">App crashed</string>

@@ -267,10 +267,10 @@
     <string name="update_available">Доступно обновление</string>
     <string name="update_unknown_error">Неизвестная ошибка</string>
     <string name="action_update">Обновить</string>
-    <string name="update_download_complete">Загрузка завершена — нажмите «Установить», чтобы закончить обновление.</string>
     <string name="update_skip_version">Пропустить эту версию</string>
-    <string name="update_downloading_background">Загрузка идёт в фоне — приложение можно закрыть.</string>
-    <string name="update_download_progress">%1$s / %2$s МБ · %3$d%%</string>
+    <string name="update_download_progress">%1$s из %2$s МБ</string>
+    <string name="update_hide">Скрыть</string>
+    <string name="update_download_failed">Не удалось скачать обновление</string>
     <string name="update_download_size">%1$s МБ</string>
 
     <!-- Shared language picker -->

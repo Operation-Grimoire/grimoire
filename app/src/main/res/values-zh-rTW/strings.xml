@@ -106,30 +106,25 @@
     <string name="library_close_search">關閉搜尋</string>
     <string name="library_lock_hidden_categories">鎖定隱藏分類</string>
     <string name="library_filter_and_sort">篩選與排序</string>
-    <string name="library_refresh">重新整理書櫃</string>
     <string name="library_more_actions">更多動作</string>
-    <string name="library_importing_epub">正在匯入 EPUB/TXT…</string>
-    <string name="library_import_epub">匯入 EPUB/TXT</string>
+    <string name="library_importing_epub">正在開啟書籍…</string>
+    <string name="library_import_epub">匯入書籍</string>
     <string name="library_manage_categories">管理分類</string>
-    <string name="library_move">移動</string>
     <string name="library_mark_read">標為已讀</string>
     <string name="library_mark_unread">標為未讀</string>
     <string name="library_download">下載</string>
-    <string name="library_remove">移除</string>
     <plurals name="library_downloads_queued">
         <item quantity="other">已將 %1$d 本小說加入下載佇列</item>
     </plurals>
-    <string name="library_extension_not_installed">未安裝擴充功能</string>
     <string name="library_no_matches">找不到符合的項目</string>
+    <string name="library_clear_filters">清除篩選</string>
     <string name="library_empty_title">你的書櫃是空的</string>
-    <string name="library_empty_description">從來源加入小說，或從裝置匯入 EPUB/TXT。</string>
+    <string name="library_category_empty">此分類中沒有小說</string>
+    <string name="library_nothing_to_show">沒有可顯示的小說</string>
     <string name="library_browse_sources">瀏覽來源</string>
     <string name="library_update">更新書櫃</string>
-    <string name="library_update_all_description">抓取所有分類的新章節</string>
-    <string name="library_update_queued">已排入書櫃更新</string>
     <string name="library_update_category">更新「%1$s」</string>
-    <string name="library_update_category_description">抓取此分類中小說的新章節</string>
-    <string name="library_category_update_queued">已排入分類更新</string>
+    <string name="library_updating_category">正在更新「%1$s」</string>
     <string name="library_remove_from_library">從書櫃移除</string>
     <plurals name="library_remove_confirmation">
         <item quantity="other">要從書櫃移除 %1$d 本小說嗎？已下載的章節和閱讀進度會保留。</item>
@@ -139,11 +134,11 @@
     <plurals name="selection_count">
         <item quantity="other">已選取 %1$d 項</item>
     </plurals>
-    <string name="action_select_all">全選</string>
-    <string name="move_to_category_title">移至分類</string>
     <plurals name="novel_count">
         <item quantity="other">%1$d 本小說</item>
     </plurals>
+    <string name="action_select_all">全選</string>
+    <string name="move_to_category_title">移至分類</string>
     <string name="current_category">目前分類</string>
     <string name="unlock_hidden_categories">解鎖隱藏分類</string>
 
@@ -154,6 +149,8 @@
     <string name="library_filter_source">來源</string>
     <string name="library_filter_type">類型</string>
     <string name="library_filter_adult">18+ 內容</string>
+    <string name="library_filter_adult_only">僅顯示</string>
+    <string name="library_filter_adult_hide">隱藏</string>
     <string name="library_status_ongoing">連載中</string>
     <string name="library_status_completed">已完結</string>
     <string name="library_status_hiatus">暫停連載</string>
@@ -162,15 +159,10 @@
     <string name="library_type_epub">EPUB</string>
     <string name="library_type_txt">TXT</string>
     <string name="library_type_web">網路</string>
-    <string name="library_filter_unread_only">僅顯示未讀</string>
-    <string name="library_filter_unread_only_description">隱藏已全部讀完的小說</string>
-    <string name="library_filter_has_downloads">有下載內容</string>
-    <string name="library_filter_has_downloads_description">只顯示有已下載章節的小說</string>
+    <string name="library_filter_unread_only">未讀</string>
+    <string name="library_filter_has_downloads">已下載</string>
     <string name="library_filter_notifications_on">通知已開啟</string>
-    <string name="library_filter_notifications_on_description">只顯示設為有新章節時通知的小說</string>
     <string name="library_filter_auto_download_on">自動下載已開啟</string>
-    <string name="library_filter_auto_download_on_description">只顯示設為自動下載新章節的小說</string>
-    <string name="library_filter_rating_range">評分範圍</string>
     <string name="library_filter_rating_any">不限</string>
     <string name="library_sort_last_read">最後閱讀</string>
     <string name="library_sort_title">標題</string>
@@ -178,27 +170,28 @@
     <string name="library_sort_unread_chapters">未讀章節</string>
     <string name="library_sort_total_chapters">章節總數</string>
     <string name="library_sort_your_rating">你的評分</string>
-    <string name="library_sort_ascending_description">遞增，輕觸以反轉</string>
-    <string name="library_sort_descending_description">遞減，輕觸以反轉</string>
+    <string name="library_sort_newest">由新到舊</string>
+    <string name="library_sort_oldest">由舊到新</string>
+    <string name="library_sort_a_to_z">A 到 Z</string>
+    <string name="library_sort_z_to_a">Z 到 A</string>
+    <string name="library_sort_most">由多到少</string>
+    <string name="library_sort_fewest">由少到多</string>
+    <string name="library_sort_highest">由高到低</string>
+    <string name="library_sort_lowest">由低到高</string>
 
     <!-- Library category management and unlocking -->
-    <string name="library_manage_categories_title">管理分類</string>
-    <string name="library_unlock_to_manage_hidden">解鎖以管理隱藏分類</string>
     <string name="library_drag_to_reorder">拖曳以重新排序</string>
     <string name="library_unhide_category">取消隱藏</string>
     <string name="library_hide_category">隱藏</string>
-    <string name="library_rename_category">重新命名</string>
-    <string name="library_delete_category">刪除</string>
-    <string name="library_add_category">新增分類</string>
+    <string name="library_rename_category">重新命名分類</string>
+    <string name="library_delete_category">刪除分類</string>
+    <string name="library_add_category">建立分類</string>
+    <string name="library_category_deleted">已刪除「%1$s」</string>
     <string name="library_category_name">名稱</string>
-    <string name="library_save_category">儲存</string>
-    <string name="library_enter_pin">輸入 PIN 碼</string>
     <string name="library_pin">PIN 碼</string>
-    <string name="library_use_biometric">使用生物辨識</string>
+    <string name="library_use_biometric">使用指紋或臉部</string>
     <string name="library_incorrect_pin">PIN 碼錯誤</string>
     <string name="library_unlock">解鎖</string>
-    <string name="library_biometric_unlock_title">解鎖隱藏分類</string>
-    <string name="library_biometric_unlock_subtitle">使用生物辨識來顯示隱藏分類</string>
 
     <!-- Library book import and novel badges -->
     <plurals name="library_chapter_count">
@@ -206,8 +199,10 @@
     </plurals>
     <string name="library_genre_separator">、</string>
     <string name="library_add_to_library">加入書櫃</string>
-    <string name="library_import_failed">匯入失敗：%1$s</string>
-    <string name="library_unknown_error">未知錯誤</string>
+    <string name="library_import_cannot_open">無法開啟此檔案</string>
+    <string name="library_import_unsupported">請選擇 EPUB 或 TXT 檔案</string>
+    <string name="library_import_unreadable">無法讀取此書籍</string>
+    <string name="library_import_not_added">無法新增此書籍</string>
     <string name="library_import_added">已將「%1$s」加入書櫃</string>
     <string name="library_local_source">本機</string>
     <string name="library_unknown_source">來源 %1$d</string>
@@ -265,6 +260,8 @@
     <string name="action_save">儲存</string>
     <string name="action_search">搜尋</string>
     <string name="action_share">分享</string>
+    <string name="action_undo">復原</string>
+    <string name="action_cannot_be_undone">此操作無法復原。</string>
     <string name="share_copy_link">複製連結</string>
     <string name="share_link_copied">已複製連結</string>
     <string name="share_preview_content_description">分享卡片預覽</string>
@@ -288,7 +285,6 @@
     <string name="content_description_locked">已鎖定</string>
     <string name="content_description_rating">評分</string>
     <string name="content_description_language">語言</string>
-    <string name="content_description_selected">已選取</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">已儲存至 Pictures/Grimoire</string>

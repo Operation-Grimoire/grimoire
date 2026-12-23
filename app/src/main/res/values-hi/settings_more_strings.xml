@@ -267,10 +267,10 @@
     <string name="update_available">अपडेट उपलब्ध है</string>
     <string name="update_unknown_error">अज्ञात त्रुटि</string>
     <string name="action_update">अपडेट करें</string>
-    <string name="update_download_complete">डाउनलोड पूरा हुआ — अपडेट पूरा करने के लिए इंस्टॉल करें पर टैप करें।</string>
     <string name="update_skip_version">यह वर्शन छोड़ें</string>
-    <string name="update_downloading_background">बैकग्राउंड में डाउनलोड हो रहा है — आप ऐप बंद कर सकते हैं।</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%2$s में से %1$s MB</string>
+    <string name="update_hide">छिपाएँ</string>
+    <string name="update_download_failed">अपडेट डाउनलोड नहीं हो सका</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

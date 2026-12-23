@@ -6,6 +6,7 @@
     <string name="action_pause">Wstrzymaj</string>
     <string name="action_resume">Wznów</string>
     <string name="action_expand">Rozwiń</string>
+    <string name="action_show_more">Pokaż więcej</string>
     <string name="action_collapse">Zwiń</string>
     <string name="action_clear_log">Wyczyść dziennik</string>
     <string name="action_set">Ustaw</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">W kolejce</string>
     <string name="status_downloaded">Pobrano</string>
     <string name="chapter_cancel_download">Anuluj pobieranie</string>
-    <string name="chapter_downloaded_refresh_queued">Pobrano · odświeżanie w kolejce</string>
+    <string name="chapter_remove_failed_download">Usuń nieudane pobieranie</string>
+    <string name="chapter_download_failed">Pobieranie nie powiodło się</string>
+    <string name="chapter_downloaded_refresh_queued">Pobrano, odświeżanie w kolejce</string>
     <string name="chapter_cancel_refresh">Anuluj odświeżanie</string>
-    <string name="chapter_downloaded_refreshing">Pobrano · odświeżanie</string>
-    <string name="chapter_downloaded_refresh_failed">Pobrano · odświeżanie nieudane</string>
+    <string name="chapter_downloaded_refreshing">Pobrano, odświeżanie</string>
+    <string name="chapter_downloaded_refresh_failed">Pobrano, odświeżanie nieudane</string>
 
     <!-- More -->
     <string name="more_title">Więcej</string>
     <string name="more_incognito">Tryb incognito</string>
     <string name="more_incognito_enabled">Historia nie jest zapisywana w tej sesji</string>
     <string name="more_incognito_disabled">Wstrzymaj historię czytania i przeglądania</string>
-    <string name="incognito_banner">Incognito · historia wstrzymana</string>
+    <string name="incognito_banner">Historia jest wstrzymana</string>
     <string name="more_updates">Aktualizacje</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d nowy rozdział z subskrybowanych powieści</item>
@@ -304,51 +307,25 @@
     </plurals>
     <string name="tasks_sync_failed">Synchronizacja biblioteki nie powiodła się · %1$s</string>
     <string name="library_update_downloading_new">Pobieranie nowych rozdziałów</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d w kolejce</string>
+    <string name="library_update_unexpected_error">Coś poszło nie tak</string>
     <plurals name="library_update_new_locked_chapters">
         <item quantity="one">%1$d nowy zablokowany rozdział</item>
         <item quantity="few">%1$d nowe zablokowane rozdziały</item>
         <item quantity="many">%1$d nowych zablokowanych rozdziałów</item>
         <item quantity="other">%1$d nowego zablokowanego rozdziału</item>
     </plurals>
-    <string name="library_update_new_with_locked">%1$s · zablokowane: %2$d</string>
+    <string name="library_update_new_with_locked">%1$s, zablokowane: %2$d</string>
 
     <!-- Library updates -->
     <string name="updates_title">Aktualizacje</string>
     <string name="updates_open_novel">Otwórz powieść</string>
     <string name="updates_delete_from_log">Usuń z dziennika</string>
-    <string name="updates_empty">Brak aktualizacji.\nTutaj pojawią się nowe rozdziały znalezione podczas odświeżania biblioteki.</string>
-    <string name="updates_tab_subscribed">Subskrybowane</string>
+    <string name="updates_empty">Brak nowych rozdziałów</string>
+    <string name="updates_tab_subscribed">Powiadomienia włączone</string>
     <string name="updates_tab_all">Wszystkie</string>
-    <string name="updates_subscribed_empty">Brak aktualizacji z subskrybowanych powieści.</string>
-    <string name="updates_clear_title">Wyczyścić dziennik aktualizacji?</string>
-    <string name="updates_clear_message">Spowoduje to trwałe usunięcie wszystkich wpisów z dziennika aktualizacji. Nie wpływa to na bibliotekę ani rozdziały.</string>
-    <plurals name="updates_count_new">
-        <item quantity="one">Nowe: %1$d</item>
-        <item quantity="few">Nowe: %1$d</item>
-        <item quantity="many">Nowe: %1$d</item>
-        <item quantity="other">Nowe: %1$d</item>
-    </plurals>
-    <plurals name="updates_count_locked">
-        <item quantity="one">Zablokowane: %1$d</item>
-        <item quantity="few">Zablokowane: %1$d</item>
-        <item quantity="many">Zablokowane: %1$d</item>
-        <item quantity="other">Zablokowane: %1$d</item>
-    </plurals>
-    <plurals name="updates_count_downloaded">
-        <item quantity="one">Pobrane: %1$d</item>
-        <item quantity="few">Pobrane: %1$d</item>
-        <item quantity="many">Pobrane: %1$d</item>
-        <item quantity="other">Pobrane: %1$d</item>
-    </plurals>
-    <string name="updates_all_downloaded">Wszystkie pobrane</string>
+    <string name="updates_clear_title">Wyczyścić aktualizacje?</string>
+    <string name="updates_clear">Wyczyść aktualizacje</string>
     <string name="updates_unlocked">Odblokowane</string>
-    <plurals name="updates_count_unlocked">
-        <item quantity="one">Odblokowane: %1$d</item>
-        <item quantity="few">Odblokowane: %1$d</item>
-        <item quantity="many">Odblokowane: %1$d</item>
-        <item quantity="other">Odblokowane: %1$d</item>
-    </plurals>
 
     <!-- History -->
     <string name="history_title">Historia</string>
@@ -356,12 +333,10 @@
     <string name="history_browsing">Przeglądanie</string>
     <string name="history_clear_reading">Wyczyść historię czytania</string>
     <string name="history_clear_browsing">Wyczyść historię przeglądania</string>
-    <string name="history_reading_empty">Brak historii czytania.\nTutaj pojawią się rozdziały otwarte w czytniku.</string>
-    <string name="history_browsing_empty">Brak historii przeglądania.\nTutaj pojawią się powieści otwarte w Przeglądaj (i niedodane do biblioteki).</string>
+    <string name="history_reading_empty">Brak historii czytania</string>
+    <string name="history_browsing_empty">Brak historii przeglądania</string>
     <string name="history_clear_reading_title">Wyczyścić historię czytania?</string>
     <string name="history_clear_browsing_title">Wyczyścić historię przeglądania?</string>
-    <string name="history_clear_reading_message">Spowoduje to trwałe usunięcie wszystkich wpisów z historii czytania. Nie wpływa to na bibliotekę ani rozdziały.</string>
-    <string name="history_clear_browsing_message">Spowoduje to trwałe usunięcie wszystkich wpisów z historii przeglądania. Nie wpływa to na bibliotekę.</string>
     <plurals name="history_chapter_count">
         <item quantity="one">%1$d rozdział</item>
         <item quantity="few">%1$d rozdziały</item>
@@ -370,16 +345,22 @@
     </plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Ostrzeżenia aktualizacji</string>
-    <string name="update_issues_empty">Brak problemów.\nTutaj pojawią się powieści, których nie udało się odświeżyć.</string>
-    <string name="update_issue_source_missing">Źródło nie jest zainstalowane — pominięto</string>
-    <string name="update_issue_no_chapters">Źródło nie zwróciło rozdziałów — zachowano istniejącą listę</string>
-    <string name="update_issue_chapter_list_changed">Lista rozdziałów źródła zmieniła się zbyt mocno — zachowano istniejącą listę</string>
-    <string name="update_issue_incomplete_data">Źródło zwróciło niepełne dane — zachowano poprzedni tytuł/okładkę</string>
+    <string name="update_issues_title">Problemy z aktualizacją</string>
+    <string name="update_issues_empty">Brak problemów z aktualizacją</string>
+    <string name="update_issue_source_missing">Źródło nie jest zainstalowane</string>
+    <string name="update_issue_no_chapters">Źródło nie zwróciło rozdziałów. Zachowano Twoją listę.</string>
+    <string name="update_issue_chapter_list_changed">Wiele rozdziałów zniknęło ze źródła. Zachowano Twoją listę.</string>
+    <string name="update_issue_incomplete_data">W źródle brakuje tytułu lub okładki. Zachowano Twoje.</string>
+    <string name="update_issue_many_chapters">Pojawiło się zbyt wiele rozdziałów naraz, aby pokazać je w aktualizacjach</string>
+    <string name="update_issue_no_connection">Brak połączenia z internetem</string>
+    <string name="update_issue_blocked">Strona wymaga weryfikacji. Otwórz ją, aby kontynuować.</string>
+    <string name="update_issue_not_responding">Źródło nie odpowiada</string>
+    <string name="update_issue_unreadable">Nie udało się odczytać tej powieści ze źródła</string>
     <string name="update_issues_retry_all">Ponów wszystkie</string>
     <string name="update_issues_dismiss_all">Odrzuć wszystkie</string>
     <string name="update_issue_dismiss">Odrzuć</string>
     <string name="update_issue_install_source">Zainstaluj źródło</string>
+    <string name="update_issue_open_website">Otwórz stronę</string>
 
     <!-- Crash report -->
     <string name="crash_title">Aplikacja uległa awarii</string>

@@ -15,13 +15,16 @@
     <string name="color_theme_midnight">Mezzanotte</string>
     <string name="action_clear_selection">Annulla selezione</string>
     <string name="action_select_all">Seleziona tutto</string>
-    <string name="filter_all">Tutte</string>
+    <string name="action_deselect_all">Deseleziona tutto</string>
+    <string name="action_more">Altro</string>
+    <string name="filter_any">Qualsiasi</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">%1$d selezionato</item>
         <item quantity="many">%1$d selezionati</item>
         <item quantity="other">%1$d selezionati</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d inclusi · %2$d esclusi</string>
+    <string name="filter_included_count">%1$d inclusi</string>
+    <string name="filter_excluded_count">%1$d esclusi</string>
     <string name="action_decrease">Diminuisci</string>
     <string name="action_increase">Aumenta</string>
     <plurals name="selection_count">
@@ -86,10 +89,9 @@
     <string name="reader_next">Successivo</string>
     <string name="reader_next_chapter">Capitolo successivo →</string>
     <string name="reader_end_of_book">Fine del libro</string>
-    <string name="library_auto_download_enabled">Download automatico attivato</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">Capitoli bloccati</string>
-    <string name="library_notifications_enabled">Notifiche attivate</string>
+    <string name="library_unread_count">Non letti: %1$d</string>
     <string name="novel_your_rating">La tua valutazione</string>
     <string name="action_show_less">Mostra meno</string>
     <string name="action_show_more">Mostra di più</string>

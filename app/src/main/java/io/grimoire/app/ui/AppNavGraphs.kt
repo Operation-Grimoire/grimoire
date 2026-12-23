@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -24,6 +25,7 @@ import io.grimoire.app.ui.screen.crash.CrashReportScreen
 import io.grimoire.app.ui.screen.downloads.DownloadsScreen
 import io.grimoire.app.ui.screen.extensions.ExtensionsScreen
 import io.grimoire.app.ui.screen.library.LibraryScreen
+import io.grimoire.app.ui.screen.library.ManageCategoriesScreen
 import io.grimoire.app.ui.screen.migrate.MigrateScreen
 import io.grimoire.app.ui.screen.more.MoreScreen
 import io.grimoire.app.ui.screen.tours.ToursScreen
@@ -70,6 +72,7 @@ internal fun NavGraphBuilder.libraryDestination(
     onSelectionActiveChange: (Boolean) -> Unit,
     pendingBookUri: StateFlow<Uri?>,
     onBookUriHandled: () -> Unit,
+    scrollToTopSignal: () -> Int,
 ) {
     composable(route = TopLevelDestination.Library.route) {
         LibraryScreen(
@@ -90,13 +93,19 @@ internal fun NavGraphBuilder.libraryDestination(
             onSelectionActiveChange = onSelectionActiveChange,
             pendingBookUri = pendingBookUri,
             onBookUriHandled = onBookUriHandled,
+            onManageCategories = { navController.navigate(ROUTE_MANAGE_CATEGORIES) },
+            scrollToTopSignal = scrollToTopSignal(),
         )
+    }
+    composable(route = ROUTE_MANAGE_CATEGORIES) {
+        ManageCategoriesScreen(onNavigateBack = { navController.popBackStack() })
     }
 }
 
 internal fun NavGraphBuilder.browseGraph(
     navController: NavHostController,
     onSelectionActiveChange: (Boolean) -> Unit = {},
+    scrollToTopSignal: () -> Int,
 ) {
     navigation(
         startDestination = ROUTE_BROWSE_HOME,
@@ -107,26 +116,29 @@ internal fun NavGraphBuilder.browseGraph(
                 navController.getBackStackEntry(TopLevelDestination.Browse.route)
             }
             val vm: BrowseViewModel = hiltViewModel(graphEntry)
-            BrowseScreen(
-                onNavigateToManage = { navController.navigate("extensions") },
-                onNavigateToSource = { pkg -> navController.navigate("browse/$pkg") },
-                onNavigateToGlobalSearch = { navController.navigate(ROUTE_GLOBAL_SEARCH) },
-                onNavigateToNovelUpdatesSearch = { navController.navigate(ROUTE_NU_SEARCH) },
-                onNavigateToNovelUpdatesRankings = {
-                    navController.navigate("nu_browser?mode=RANKINGS")
-                },
-                onNavigateToNovelUpdatesLatest = {
-                    navController.navigate("nu_browser?mode=LATEST")
-                },
-                onNavigateToNovelUpdatesBookmarks = {
-                    navController.navigate(ROUTE_NU_BOOKMARKS)
-                },
-                onOpenSourceSettings = { pkg ->
-                    navController.navigate("settings/source/${Uri.encode(pkg)}")
-                },
-                onSelectionActiveChange = onSelectionActiveChange,
-                viewModel = vm,
-            )
+            // A new key starts the screen's scroll over; the ViewModel stays.
+            key(scrollToTopSignal()) {
+                BrowseScreen(
+                    onNavigateToManage = { navController.navigate("extensions") },
+                    onNavigateToSource = { pkg -> navController.navigate("browse/$pkg") },
+                    onNavigateToGlobalSearch = { navController.navigate(ROUTE_GLOBAL_SEARCH) },
+                    onNavigateToNovelUpdatesSearch = { navController.navigate(ROUTE_NU_SEARCH) },
+                    onNavigateToNovelUpdatesRankings = {
+                        navController.navigate("nu_browser?mode=RANKINGS")
+                    },
+                    onNavigateToNovelUpdatesLatest = {
+                        navController.navigate("nu_browser?mode=LATEST")
+                    },
+                    onNavigateToNovelUpdatesBookmarks = {
+                        navController.navigate(ROUTE_NU_BOOKMARKS)
+                    },
+                    onOpenSourceSettings = { pkg ->
+                        navController.navigate("settings/source/${Uri.encode(pkg)}")
+                    },
+                    onSelectionActiveChange = onSelectionActiveChange,
+                    viewModel = vm,
+                )
+            }
         }
         composable(
             route = ROUTE_GLOBAL_SEARCH_ARG,
@@ -227,19 +239,21 @@ internal fun NavGraphBuilder.browseGraph(
     }
 }
 
-internal fun NavGraphBuilder.moreDestinations(navController: NavHostController) {
+internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, scrollToTopSignal: () -> Int) {
     composable(route = TopLevelDestination.More.route) {
-        MoreScreen(
-            onNavigateToTasks = { navController.navigate(ROUTE_TASKS) },
-            onNavigateToUpdates = { navController.navigate(ROUTE_UPDATES) },
-            onNavigateToHistory = { navController.navigate(ROUTE_HISTORY) },
-            onNavigateToWarnings = { navController.navigate(ROUTE_UPDATE_ISSUES) },
-            onNavigateToDownloads = { navController.navigate(ROUTE_DOWNLOADS) },
-            onNavigateToStatistics = { navController.navigate(ROUTE_STATISTICS) },
-            onNavigateToSettings = { navController.navigate(ROUTE_SETTINGS_ROOT) },
-            onNavigateToTours = { navController.navigate(ROUTE_TOURS) },
-            onNavigateToAbout = { navController.navigate(ROUTE_ABOUT) },
-        )
+        key(scrollToTopSignal()) {
+            MoreScreen(
+                onNavigateToTasks = { navController.navigate(ROUTE_TASKS) },
+                onNavigateToUpdates = { navController.navigate(ROUTE_UPDATES) },
+                onNavigateToHistory = { navController.navigate(ROUTE_HISTORY) },
+                onNavigateToWarnings = { navController.navigate(ROUTE_UPDATE_ISSUES) },
+                onNavigateToDownloads = { navController.navigate(ROUTE_DOWNLOADS) },
+                onNavigateToStatistics = { navController.navigate(ROUTE_STATISTICS) },
+                onNavigateToSettings = { navController.navigate(ROUTE_SETTINGS_ROOT) },
+                onNavigateToTours = { navController.navigate(ROUTE_TOURS) },
+                onNavigateToAbout = { navController.navigate(ROUTE_ABOUT) },
+            )
+        }
     }
     composable(route = ROUTE_TOURS) {
         ToursScreen(onNavigateBack = { navController.popBackStack() })

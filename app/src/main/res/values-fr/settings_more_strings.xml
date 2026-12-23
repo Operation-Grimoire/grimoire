@@ -267,10 +267,10 @@
     <string name="update_available">Mise à jour disponible</string>
     <string name="update_unknown_error">Erreur inconnue</string>
     <string name="action_update">Mettre à jour</string>
-    <string name="update_download_complete">Téléchargement terminé — appuyez sur Installer pour finaliser la mise à jour.</string>
     <string name="update_skip_version">Ignorer cette version</string>
-    <string name="update_downloading_background">Téléchargement en arrière-plan — vous pouvez fermer l’application.</string>
-    <string name="update_download_progress">%1$s / %2$s Mo · %3$d %%</string>
+    <string name="update_download_progress">%1$s sur %2$s Mo</string>
+    <string name="update_hide">Masquer</string>
+    <string name="update_download_failed">Impossible de télécharger la mise à jour</string>
     <string name="update_download_size">%1$s Mo</string>
 
     <!-- Shared language picker -->

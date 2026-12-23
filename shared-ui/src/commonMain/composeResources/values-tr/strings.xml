@@ -15,12 +15,15 @@
     <string name="color_theme_midnight">Gece yarısı</string>
     <string name="action_clear_selection">Seçimi temizle</string>
     <string name="action_select_all">Tümünü seç</string>
-    <string name="filter_all">Tümü</string>
+    <string name="action_deselect_all">Tüm seçimi kaldır</string>
+    <string name="action_more">Diğer</string>
+    <string name="filter_any">Herhangi</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">%1$d seçildi</item>
         <item quantity="other">%1$d seçildi</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d dahil · %2$d hariç</string>
+    <string name="filter_included_count">%1$d dahil</string>
+    <string name="filter_excluded_count">%1$d hariç</string>
     <string name="action_decrease">Azalt</string>
     <string name="action_increase">Artır</string>
     <plurals name="selection_count">
@@ -83,10 +86,9 @@
     <string name="reader_next">Sonraki</string>
     <string name="reader_next_chapter">Sonraki bölüm →</string>
     <string name="reader_end_of_book">Kitabın sonu</string>
-    <string name="library_auto_download_enabled">Otomatik indirme etkin</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">Kilitli bölümler</string>
-    <string name="library_notifications_enabled">Bildirimler etkin</string>
+    <string name="library_unread_count">Okunmamış: %1$d</string>
     <string name="novel_your_rating">Puanınız</string>
     <string name="action_show_less">Daha az göster</string>
     <string name="action_show_more">Daha fazla göster</string>

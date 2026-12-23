@@ -6,6 +6,7 @@
     <string name="action_pause">一時停止</string>
     <string name="action_resume">再開</string>
     <string name="action_expand">展開</string>
+    <string name="action_show_more">もっと見る</string>
     <string name="action_collapse">折りたたむ</string>
     <string name="action_clear_log">ログを消去</string>
     <string name="action_set">設定</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">待機中</string>
     <string name="status_downloaded">ダウンロード済み</string>
     <string name="chapter_cancel_download">ダウンロードをキャンセル</string>
-    <string name="chapter_downloaded_refresh_queued">ダウンロード済み · 再取得待ち</string>
+    <string name="chapter_remove_failed_download">失敗したダウンロードを削除</string>
+    <string name="chapter_download_failed">ダウンロードに失敗しました</string>
+    <string name="chapter_downloaded_refresh_queued">ダウンロード済み、再取得待ち</string>
     <string name="chapter_cancel_refresh">再取得をキャンセル</string>
-    <string name="chapter_downloaded_refreshing">ダウンロード済み · 再取得中</string>
-    <string name="chapter_downloaded_refresh_failed">ダウンロード済み · 再取得に失敗</string>
+    <string name="chapter_downloaded_refreshing">ダウンロード済み、再取得中</string>
+    <string name="chapter_downloaded_refresh_failed">ダウンロード済み、再取得に失敗</string>
 
     <!-- More -->
     <string name="more_title">その他</string>
     <string name="more_incognito">シークレット</string>
     <string name="more_incognito_enabled">このセッションでは履歴を記録しません</string>
     <string name="more_incognito_disabled">読書と閲覧の履歴を一時停止</string>
-    <string name="incognito_banner">シークレット · 履歴を一時停止中</string>
+    <string name="incognito_banner">履歴は一時停止中です</string>
     <string name="more_updates">更新</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="other">購読中の小説に新しい章が%1$d件</item>
@@ -229,26 +232,20 @@
     <plurals name="tasks_error_count"><item quantity="other">エラー %1$d件</item></plurals>
     <string name="tasks_sync_failed">ライブラリの同期に失敗しました · %1$s</string>
     <string name="library_update_downloading_new">新しい章をダウンロード中</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d件待機中</string>
+    <string name="library_update_unexpected_error">問題が発生しました</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ロックされた新しい章 %1$d件</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · ロック %2$d件</string>
+    <string name="library_update_new_with_locked">%1$s、ロック %2$d件</string>
 
     <!-- Library updates -->
     <string name="updates_title">更新</string>
     <string name="updates_open_novel">小説を開く</string>
     <string name="updates_delete_from_log">ログから削除</string>
-    <string name="updates_empty">更新はまだありません。\nライブラリの更新で見つかった新しい章がここに表示されます。</string>
-    <string name="updates_tab_subscribed">購読中</string>
+    <string name="updates_empty">新しい章はありません</string>
+    <string name="updates_tab_subscribed">通知オン</string>
     <string name="updates_tab_all">すべて</string>
-    <string name="updates_subscribed_empty">購読中の小説の更新はまだありません。</string>
-    <string name="updates_clear_title">更新ログを消去しますか？</string>
-    <string name="updates_clear_message">更新ログのすべての項目を完全に削除します。ライブラリと章には影響しません。</string>
-    <plurals name="updates_count_new"><item quantity="other">新着 %1$d件</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="other">ロック %1$d件</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="other">%1$d件ダウンロード済み</item></plurals>
-    <string name="updates_all_downloaded">すべてダウンロード済み</string>
+    <string name="updates_clear_title">更新を消去しますか？</string>
+    <string name="updates_clear">更新を消去</string>
     <string name="updates_unlocked">ロック解除済み</string>
-    <plurals name="updates_count_unlocked"><item quantity="other">%1$d件ロック解除済み</item></plurals>
 
     <!-- History -->
     <string name="history_title">履歴</string>
@@ -256,25 +253,29 @@
     <string name="history_browsing">閲覧</string>
     <string name="history_clear_reading">読書履歴を消去</string>
     <string name="history_clear_browsing">閲覧履歴を消去</string>
-    <string name="history_reading_empty">読書履歴はまだありません。\nリーダーで開いた章がここに表示されます。</string>
-    <string name="history_browsing_empty">閲覧履歴はまだありません。\nブラウズで開いた小説（ライブラリに追加していないもの）がここに表示されます。</string>
+    <string name="history_reading_empty">読書履歴はありません</string>
+    <string name="history_browsing_empty">閲覧履歴はありません</string>
     <string name="history_clear_reading_title">読書履歴を消去しますか？</string>
     <string name="history_clear_browsing_title">閲覧履歴を消去しますか？</string>
-    <string name="history_clear_reading_message">読書履歴のすべての項目を完全に削除します。ライブラリと章には影響しません。</string>
-    <string name="history_clear_browsing_message">閲覧履歴のすべての項目を完全に削除します。ライブラリには影響しません。</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d章</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">更新の警告</string>
-    <string name="update_issues_empty">問題はありません。\n更新に失敗した小説がここに表示されます。</string>
-    <string name="update_issue_source_missing">ソースがインストールされていません — スキップしました</string>
-    <string name="update_issue_no_chapters">ソースから章が返されませんでした — 既存のリストを保持しました</string>
-    <string name="update_issue_chapter_list_changed">ソースの章リストの変更が大きすぎます — 既存のリストを保持しました</string>
-    <string name="update_issue_incomplete_data">ソースから不完全なデータが返されました — 以前のタイトルと表紙を保持しました</string>
+    <string name="update_issues_title">更新の問題</string>
+    <string name="update_issues_empty">更新の問題はありません</string>
+    <string name="update_issue_source_missing">ソースがインストールされていません</string>
+    <string name="update_issue_no_chapters">ソースから章が返されませんでした。今のリストを保持しました。</string>
+    <string name="update_issue_chapter_list_changed">ソースから多くの章がなくなりました。今のリストを保持しました。</string>
+    <string name="update_issue_incomplete_data">ソースにタイトルまたは表紙がありません。今のものを保持しました。</string>
+    <string name="update_issue_many_chapters">一度に多くの章が見つかったため、更新には表示していません</string>
+    <string name="update_issue_no_connection">インターネットに接続していません</string>
+    <string name="update_issue_blocked">ウェブサイトで確認が必要です。開いて続けてください。</string>
+    <string name="update_issue_not_responding">ソースが応答しません</string>
+    <string name="update_issue_unreadable">ソースからこの小説を読み込めませんでした</string>
     <string name="update_issues_retry_all">すべて再試行</string>
     <string name="update_issues_dismiss_all">すべて閉じる</string>
     <string name="update_issue_dismiss">閉じる</string>
     <string name="update_issue_install_source">ソースをインストール</string>
+    <string name="update_issue_open_website">ウェブサイトを開く</string>
 
     <!-- Crash report -->
     <string name="crash_title">アプリがクラッシュしました</string>

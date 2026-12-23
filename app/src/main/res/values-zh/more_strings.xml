@@ -5,6 +5,7 @@
     <string name="action_pause">暂停</string>
     <string name="action_resume">继续</string>
     <string name="action_expand">展开</string>
+    <string name="action_show_more">展开</string>
     <string name="action_collapse">收起</string>
     <string name="action_clear_log">清除记录</string>
     <string name="action_set">设置</string>
@@ -21,17 +22,19 @@
     <string name="status_queued">已排队</string>
     <string name="status_downloaded">已下载</string>
     <string name="chapter_cancel_download">取消下载</string>
-    <string name="chapter_downloaded_refresh_queued">已下载 · 已加入刷新队列</string>
+    <string name="chapter_remove_failed_download">移除失败的下载</string>
+    <string name="chapter_download_failed">下载失败</string>
+    <string name="chapter_downloaded_refresh_queued">已下载，已加入刷新队列</string>
     <string name="chapter_cancel_refresh">取消刷新</string>
-    <string name="chapter_downloaded_refreshing">已下载 · 正在刷新</string>
-    <string name="chapter_downloaded_refresh_failed">已下载 · 刷新失败</string>
+    <string name="chapter_downloaded_refreshing">已下载，正在刷新</string>
+    <string name="chapter_downloaded_refresh_failed">已下载，刷新失败</string>
 
     <!-- 更多 -->
     <string name="more_title">更多</string>
     <string name="more_incognito">无痕模式</string>
     <string name="more_incognito_enabled">本次使用期间不会记录历史</string>
     <string name="more_incognito_disabled">暂停记录阅读与浏览历史</string>
-    <string name="incognito_banner">无痕模式 · 已暂停历史记录</string>
+    <string name="incognito_banner">历史记录已暂停</string>
     <string name="more_updates">更新</string>
     <plurals name="more_subscribed_updates_summary"><item quantity="other">已订阅小说有 %1$d 个新章节</item></plurals>
     <plurals name="more_updates_summary"><item quantity="other">书库中共有 %1$d 个新章节</item></plurals>
@@ -218,26 +221,20 @@
     <plurals name="tasks_error_count"><item quantity="other">%1$d 个错误</item></plurals>
     <string name="tasks_sync_failed">书库同步失败 · %1$s</string>
     <string name="library_update_downloading_new">正在下载新章节</string>
-    <string name="library_update_chapter_queued">%1$s · 还有 %2$d 个排队中</string>
+    <string name="library_update_unexpected_error">出了点问题</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d 个新的锁定章节</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d 章锁定</string>
+    <string name="library_update_new_with_locked">%1$s，%2$d 章锁定</string>
 
     <!-- 书库更新 -->
     <string name="updates_title">更新</string>
     <string name="updates_open_novel">打开小说</string>
     <string name="updates_delete_from_log">从记录中删除</string>
-    <string name="updates_empty">暂无更新。\n书库刷新发现的新章节会显示在这里。</string>
-    <string name="updates_tab_subscribed">已订阅</string>
+    <string name="updates_empty">没有新章节</string>
+    <string name="updates_tab_subscribed">已开启通知</string>
     <string name="updates_tab_all">全部</string>
-    <string name="updates_subscribed_empty">已订阅的小说暂无更新。</string>
-    <string name="updates_clear_title">清除更新记录？</string>
-    <string name="updates_clear_message">这将永久删除更新记录中的所有条目，不会影响书库和章节。</string>
-    <plurals name="updates_count_new"><item quantity="other">%1$d 个新章节</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="other">%1$d 个已锁定</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="other">%1$d 个已下载</item></plurals>
-    <string name="updates_all_downloaded">已全部下载</string>
+    <string name="updates_clear_title">清除更新？</string>
+    <string name="updates_clear">清除更新</string>
     <string name="updates_unlocked">已解锁</string>
-    <plurals name="updates_count_unlocked"><item quantity="other">%1$d 个已解锁</item></plurals>
 
     <!-- 历史记录 -->
     <string name="history_title">历史记录</string>
@@ -245,25 +242,29 @@
     <string name="history_browsing">浏览</string>
     <string name="history_clear_reading">清除阅读历史</string>
     <string name="history_clear_browsing">清除浏览历史</string>
-    <string name="history_reading_empty">暂无阅读历史。\n在阅读器中打开的章节会显示在这里。</string>
-    <string name="history_browsing_empty">暂无浏览历史。\n从“浏览”中打开且未加入书库的小说会显示在这里。</string>
+    <string name="history_reading_empty">暂无阅读历史</string>
+    <string name="history_browsing_empty">暂无浏览历史</string>
     <string name="history_clear_reading_title">清除阅读历史？</string>
     <string name="history_clear_browsing_title">清除浏览历史？</string>
-    <string name="history_clear_reading_message">这将永久删除所有阅读历史，不会影响书库和章节。</string>
-    <string name="history_clear_browsing_message">这将永久删除所有浏览历史，不会影响书库。</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d 个章节</item></plurals>
 
     <!-- 更新警告 -->
-    <string name="update_issues_title">更新警告</string>
-    <string name="update_issues_empty">没有问题。\n刷新失败的小说会显示在这里。</string>
-    <string name="update_issue_source_missing">未安装对应书源 — 已跳过</string>
-    <string name="update_issue_no_chapters">书源未返回章节 — 已保留现有列表</string>
-    <string name="update_issue_chapter_list_changed">书源的章节列表变化过大 — 已保留现有列表</string>
-    <string name="update_issue_incomplete_data">书源返回的数据不完整 — 已保留原有标题和封面</string>
+    <string name="update_issues_title">更新问题</string>
+    <string name="update_issues_empty">没有更新问题</string>
+    <string name="update_issue_source_missing">未安装对应书源</string>
+    <string name="update_issue_no_chapters">书源未返回章节，已保留你的列表。</string>
+    <string name="update_issue_chapter_list_changed">书源中少了许多章节，已保留你的列表。</string>
+    <string name="update_issue_incomplete_data">书源缺少标题或封面，已保留原有内容。</string>
+    <string name="update_issue_many_chapters">一次出现的章节过多，未列入更新</string>
+    <string name="update_issue_no_connection">无网络连接</string>
+    <string name="update_issue_blocked">网站需要验证，请打开网站继续。</string>
+    <string name="update_issue_not_responding">书源没有响应</string>
+    <string name="update_issue_unreadable">无法从书源读取此小说</string>
     <string name="update_issues_retry_all">全部重试</string>
     <string name="update_issues_dismiss_all">全部忽略</string>
     <string name="update_issue_dismiss">忽略</string>
     <string name="update_issue_install_source">安装书源</string>
+    <string name="update_issue_open_website">打开网站</string>
 
     <!-- 崩溃报告 -->
     <string name="crash_title">应用崩溃</string>

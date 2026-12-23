@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.ui.theme.premiumGold
@@ -57,11 +59,10 @@ fun NovelStatsRowInline(
     ) {
         if (stats != null && visibility.showRead) {
             val displayedTotal = stats.effectiveTotal(includeLockedInTotals)
-            val percent = stats.readPercent(includeLockedInTotals)
             InlineBadge(
                 icon = AppIcons.CheckCircle,
                 contentDescription = null,
-                text = "${stats.readCount}/$displayedTotal ($percent%)",
+                text = "${stats.readCount}/$displayedTotal",
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -120,7 +121,6 @@ fun NovelReadBadgeOverlay(
     modifier: Modifier = Modifier,
 ) {
     val displayedTotal = stats.effectiveTotal(includeLockedInTotals)
-    val percent = stats.readPercent(includeLockedInTotals)
     Row(
         modifier = modifier
             .background(
@@ -136,17 +136,23 @@ fun NovelReadBadgeOverlay(
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
         )
-        Text(
-            text = "·",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.5f),
-        )
-        Text(
-            text = "$percent%",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.8f),
-        )
     }
+}
+
+/** How many chapters are left to read. Shows nothing once the novel is fully read. */
+@Composable
+fun NovelUnreadBadge(count: Int, modifier: Modifier = Modifier) {
+    if (count <= 0) return
+    val description = stringResource(Res.string.library_unread_count, count)
+    Text(
+        text = "$count",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onPrimary,
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 6.dp, vertical = 1.dp)
+            .semantics { contentDescription = description },
+    )
 }
 
 @Composable
@@ -244,47 +250,5 @@ fun NovelEpubBadgeOverlay(
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
         )
-    }
-}
-
-/**
- * Cover overlay that flags the per-novel "new chapter" settings — a bell when
- * notifications are on, an auto-download glyph when auto-download is on. Distinct
- * from [NovelCountBadgeOverlay] (which counts chapters) so the static download
- * count and the auto-download flag never read as the same thing. Callers should
- * only render this when at least one flag is set.
- */
-@Composable
-fun NovelStatusBadgeOverlay(
-    showNotify: Boolean,
-    showAutoDownload: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .background(
-                MaterialTheme.colorScheme.scrim.copy(alpha = 0.7f),
-                MaterialTheme.shapes.extraSmall,
-            )
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        if (showNotify) {
-            Icon(
-                AppIcons.Notifications,
-                contentDescription = stringResource(Res.string.library_notifications_enabled),
-                tint = Color.White,
-                modifier = Modifier.size(11.dp),
-            )
-        }
-        if (showAutoDownload) {
-            Icon(
-                AppIcons.CloudDownload,
-                contentDescription = stringResource(Res.string.library_auto_download_enabled),
-                tint = Color.White,
-                modifier = Modifier.size(11.dp),
-            )
-        }
     }
 }

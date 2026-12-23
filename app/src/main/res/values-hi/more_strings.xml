@@ -6,6 +6,7 @@
     <string name="action_pause">रोकें</string>
     <string name="action_resume">फिर शुरू करें</string>
     <string name="action_expand">फैलाएँ</string>
+    <string name="action_show_more">और दिखाएँ</string>
     <string name="action_collapse">समेटें</string>
     <string name="action_clear_log">लॉग साफ़ करें</string>
     <string name="action_set">सेट करें</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">कतार में</string>
     <string name="status_downloaded">डाउनलोड हो गया</string>
     <string name="chapter_cancel_download">डाउनलोड रद्द करें</string>
-    <string name="chapter_downloaded_refresh_queued">डाउनलोड हो गया · रीफ़्रेश कतार में</string>
+    <string name="chapter_remove_failed_download">विफल डाउनलोड हटाएँ</string>
+    <string name="chapter_download_failed">डाउनलोड विफल</string>
+    <string name="chapter_downloaded_refresh_queued">डाउनलोड हो गया, रीफ़्रेश कतार में</string>
     <string name="chapter_cancel_refresh">रीफ़्रेश रद्द करें</string>
-    <string name="chapter_downloaded_refreshing">डाउनलोड हो गया · रीफ़्रेश हो रहा है</string>
-    <string name="chapter_downloaded_refresh_failed">डाउनलोड हो गया · रीफ़्रेश विफल</string>
+    <string name="chapter_downloaded_refreshing">डाउनलोड हो गया, रीफ़्रेश हो रहा है</string>
+    <string name="chapter_downloaded_refresh_failed">डाउनलोड हो गया, रीफ़्रेश विफल</string>
 
     <!-- More -->
     <string name="more_title">और</string>
     <string name="more_incognito">इनकॉग्निटो</string>
     <string name="more_incognito_enabled">इस सत्र में इतिहास सेव नहीं हो रहा</string>
     <string name="more_incognito_disabled">पढ़ने और ब्राउज़िंग का इतिहास रोकें</string>
-    <string name="incognito_banner">इनकॉग्निटो · इतिहास रुका है</string>
+    <string name="incognito_banner">इतिहास रुका है</string>
     <string name="more_updates">अपडेट</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">सब्सक्राइब किए गए उपन्यासों से %1$d नया अध्याय</item>
@@ -234,26 +237,20 @@
     <plurals name="tasks_error_count"><item quantity="one">%1$d त्रुटि</item><item quantity="other">%1$d त्रुटियाँ</item></plurals>
     <string name="tasks_sync_failed">लाइब्रेरी सिंक विफल · %1$s</string>
     <string name="library_update_downloading_new">नए अध्याय डाउनलोड हो रहे हैं</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d कतार में</string>
+    <string name="library_update_unexpected_error">कुछ गड़बड़ हो गई</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d नया लॉक अध्याय</item><item quantity="other">%1$d नए लॉक अध्याय</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d लॉक</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d लॉक</string>
 
     <!-- Library updates -->
     <string name="updates_title">अपडेट</string>
     <string name="updates_open_novel">उपन्यास खोलें</string>
     <string name="updates_delete_from_log">लॉग से मिटाएँ</string>
-    <string name="updates_empty">अभी तक कोई अपडेट नहीं।\nलाइब्रेरी रीफ़्रेश में मिले नए अध्याय यहाँ दिखते हैं।</string>
-    <string name="updates_tab_subscribed">सब्सक्राइब किए गए</string>
+    <string name="updates_empty">कोई नया अध्याय नहीं</string>
+    <string name="updates_tab_subscribed">सूचनाएँ चालू</string>
     <string name="updates_tab_all">सभी</string>
-    <string name="updates_subscribed_empty">सब्सक्राइब किए गए उपन्यासों से अभी तक कोई अपडेट नहीं।</string>
-    <string name="updates_clear_title">अपडेट लॉग साफ़ करें?</string>
-    <string name="updates_clear_message">इससे अपडेट लॉग की हर एंट्री हमेशा के लिए हट जाएगी। आपकी लाइब्रेरी और अध्यायों पर कोई असर नहीं पड़ेगा।</string>
-    <plurals name="updates_count_new"><item quantity="one">%1$d नया</item><item quantity="other">%1$d नए</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="one">%1$d लॉक</item><item quantity="other">%1$d लॉक</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="one">%1$d डाउनलोड हुआ</item><item quantity="other">%1$d डाउनलोड हुए</item></plurals>
-    <string name="updates_all_downloaded">सभी डाउनलोड हो गए</string>
+    <string name="updates_clear_title">अपडेट साफ़ करें?</string>
+    <string name="updates_clear">अपडेट साफ़ करें</string>
     <string name="updates_unlocked">अनलॉक हुआ</string>
-    <plurals name="updates_count_unlocked"><item quantity="one">%1$d अनलॉक हुआ</item><item quantity="other">%1$d अनलॉक हुए</item></plurals>
 
     <!-- History -->
     <string name="history_title">इतिहास</string>
@@ -261,25 +258,29 @@
     <string name="history_browsing">ब्राउज़िंग</string>
     <string name="history_clear_reading">पढ़ने का इतिहास साफ़ करें</string>
     <string name="history_clear_browsing">ब्राउज़िंग इतिहास साफ़ करें</string>
-    <string name="history_reading_empty">अभी तक पढ़ने का कोई इतिहास नहीं।\nरीडर में खोले गए अध्याय यहाँ दिखते हैं।</string>
-    <string name="history_browsing_empty">अभी तक ब्राउज़िंग का कोई इतिहास नहीं।\nब्राउज़ में खोले गए उपन्यास (जिन्हें आपने लाइब्रेरी में नहीं जोड़ा) यहाँ दिखते हैं।</string>
+    <string name="history_reading_empty">पढ़ने का कोई इतिहास नहीं</string>
+    <string name="history_browsing_empty">ब्राउज़िंग का कोई इतिहास नहीं</string>
     <string name="history_clear_reading_title">पढ़ने का इतिहास साफ़ करें?</string>
     <string name="history_clear_browsing_title">ब्राउज़िंग इतिहास साफ़ करें?</string>
-    <string name="history_clear_reading_message">इससे आपके पढ़ने के इतिहास की हर एंट्री हमेशा के लिए हट जाएगी। आपकी लाइब्रेरी और अध्यायों पर कोई असर नहीं पड़ेगा।</string>
-    <string name="history_clear_browsing_message">इससे आपके ब्राउज़िंग इतिहास की हर एंट्री हमेशा के लिए हट जाएगी। आपकी लाइब्रेरी पर कोई असर नहीं पड़ेगा।</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d अध्याय</item><item quantity="other">%1$d अध्याय</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">अपडेट चेतावनियाँ</string>
-    <string name="update_issues_empty">कोई समस्या नहीं।\nजो उपन्यास रीफ़्रेश नहीं हो पाते, वे यहाँ दिखते हैं।</string>
-    <string name="update_issue_source_missing">स्रोत इंस्टॉल नहीं है — छोड़ दिया गया</string>
-    <string name="update_issue_no_chapters">स्रोत ने कोई अध्याय नहीं लौटाया — मौजूदा सूची रखी गई</string>
-    <string name="update_issue_chapter_list_changed">स्रोत की अध्याय सूची बहुत अधिक बदल गई — मौजूदा सूची रखी गई</string>
-    <string name="update_issue_incomplete_data">स्रोत ने अधूरा डेटा लौटाया — पिछला शीर्षक/कवर रखा गया</string>
+    <string name="update_issues_title">अपडेट की समस्याएँ</string>
+    <string name="update_issues_empty">अपडेट की कोई समस्या नहीं</string>
+    <string name="update_issue_source_missing">स्रोत इंस्टॉल नहीं है</string>
+    <string name="update_issue_no_chapters">स्रोत ने कोई अध्याय नहीं दिया। आपकी सूची रखी गई।</string>
+    <string name="update_issue_chapter_list_changed">स्रोत से कई अध्याय हट गए हैं। आपकी सूची रखी गई।</string>
+    <string name="update_issue_incomplete_data">स्रोत में शीर्षक या कवर नहीं है। आपका रखा गया।</string>
+    <string name="update_issue_many_chapters">एक साथ बहुत सारे अध्याय आए, इसलिए अपडेट में नहीं दिखाए गए</string>
+    <string name="update_issue_no_connection">इंटरनेट कनेक्शन नहीं है</string>
+    <string name="update_issue_blocked">वेबसाइट को जाँच चाहिए। जारी रखने के लिए इसे खोलें।</string>
+    <string name="update_issue_not_responding">स्रोत जवाब नहीं दे रहा</string>
+    <string name="update_issue_unreadable">स्रोत से यह उपन्यास पढ़ा नहीं जा सका</string>
     <string name="update_issues_retry_all">सभी फिर से आज़माएँ</string>
     <string name="update_issues_dismiss_all">सभी ख़ारिज करें</string>
     <string name="update_issue_dismiss">ख़ारिज करें</string>
     <string name="update_issue_install_source">स्रोत इंस्टॉल करें</string>
+    <string name="update_issue_open_website">वेबसाइट खोलें</string>
 
     <!-- Crash report -->
     <string name="crash_title">ऐप क्रैश हो गया</string>

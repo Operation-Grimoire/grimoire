@@ -6,6 +6,7 @@
     <string name="action_pause">إيقاف مؤقت</string>
     <string name="action_resume">استئناف</string>
     <string name="action_expand">توسيع</string>
+    <string name="action_show_more">عرض المزيد</string>
     <string name="action_collapse">طي</string>
     <string name="action_clear_log">مسح السجل</string>
     <string name="action_set">تعيين</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">في الانتظار</string>
     <string name="status_downloaded">منزّل</string>
     <string name="chapter_cancel_download">إلغاء التنزيل</string>
-    <string name="chapter_downloaded_refresh_queued">منزّل · التحديث في الانتظار</string>
+    <string name="chapter_remove_failed_download">إزالة التنزيل الفاشل</string>
+    <string name="chapter_download_failed">فشل التنزيل</string>
+    <string name="chapter_downloaded_refresh_queued">منزّل، التحديث في الانتظار</string>
     <string name="chapter_cancel_refresh">إلغاء التحديث</string>
-    <string name="chapter_downloaded_refreshing">منزّل · جارٍ التحديث</string>
-    <string name="chapter_downloaded_refresh_failed">منزّل · فشل التحديث</string>
+    <string name="chapter_downloaded_refreshing">منزّل، جارٍ التحديث</string>
+    <string name="chapter_downloaded_refresh_failed">منزّل، فشل التحديث</string>
 
     <!-- More -->
     <string name="more_title">المزيد</string>
     <string name="more_incognito">التصفّح المتخفي</string>
     <string name="more_incognito_enabled">لا يُسجَّل السجل في هذه الجلسة</string>
     <string name="more_incognito_disabled">إيقاف سجل القراءة والتصفّح مؤقتًا</string>
-    <string name="incognito_banner">التصفّح المتخفي · السجل متوقف مؤقتًا</string>
+    <string name="incognito_banner">السجل متوقف مؤقتًا</string>
     <string name="more_updates">التحديثات</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="zero">%1$d فصل جديد من الروايات المشترك فيها</item>
@@ -338,7 +341,7 @@
     </plurals>
     <string name="tasks_sync_failed">فشلت مزامنة المكتبة · %1$s</string>
     <string name="library_update_downloading_new">جارٍ تنزيل الفصول الجديدة</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d في الانتظار</string>
+    <string name="library_update_unexpected_error">حدث خطأ ما</string>
     <plurals name="library_update_new_locked_chapters">
         <item quantity="zero">%1$d فصل مقفل جديد</item>
         <item quantity="one">%1$d فصل مقفل جديد</item>
@@ -347,52 +350,18 @@
         <item quantity="many">%1$d فصلًا مقفلًا جديدًا</item>
         <item quantity="other">%1$d فصل مقفل جديد</item>
     </plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d مقفل</string>
+    <string name="library_update_new_with_locked">%1$s، %2$d مقفل</string>
 
     <!-- Library updates -->
     <string name="updates_title">التحديثات</string>
     <string name="updates_open_novel">فتح الرواية</string>
     <string name="updates_delete_from_log">حذف من السجل</string>
-    <string name="updates_empty">لا توجد تحديثات بعد.\nتظهر هنا الفصول الجديدة التي يعثر عليها تحديث المكتبة.</string>
-    <string name="updates_tab_subscribed">المشترك فيها</string>
+    <string name="updates_empty">لا توجد فصول جديدة</string>
+    <string name="updates_tab_subscribed">الإشعارات مفعّلة</string>
     <string name="updates_tab_all">الكل</string>
-    <string name="updates_subscribed_empty">لا توجد تحديثات من الروايات المشترك فيها بعد.</string>
-    <string name="updates_clear_title">هل تريد مسح سجل التحديثات؟</string>
-    <string name="updates_clear_message">سيؤدي هذا إلى إزالة كل الإدخالات من سجل التحديثات نهائيًا. لن تتأثر مكتبتك وفصولك.</string>
-    <plurals name="updates_count_new">
-        <item quantity="zero">الجديدة: %1$d</item>
-        <item quantity="one">الجديدة: %1$d</item>
-        <item quantity="two">الجديدة: %1$d</item>
-        <item quantity="few">الجديدة: %1$d</item>
-        <item quantity="many">الجديدة: %1$d</item>
-        <item quantity="other">الجديدة: %1$d</item>
-    </plurals>
-    <plurals name="updates_count_locked">
-        <item quantity="zero">المقفلة: %1$d</item>
-        <item quantity="one">المقفلة: %1$d</item>
-        <item quantity="two">المقفلة: %1$d</item>
-        <item quantity="few">المقفلة: %1$d</item>
-        <item quantity="many">المقفلة: %1$d</item>
-        <item quantity="other">المقفلة: %1$d</item>
-    </plurals>
-    <plurals name="updates_count_downloaded">
-        <item quantity="zero">المنزّلة: %1$d</item>
-        <item quantity="one">المنزّلة: %1$d</item>
-        <item quantity="two">المنزّلة: %1$d</item>
-        <item quantity="few">المنزّلة: %1$d</item>
-        <item quantity="many">المنزّلة: %1$d</item>
-        <item quantity="other">المنزّلة: %1$d</item>
-    </plurals>
-    <string name="updates_all_downloaded">تم تنزيل الكل</string>
+    <string name="updates_clear_title">هل تريد مسح التحديثات؟</string>
+    <string name="updates_clear">مسح التحديثات</string>
     <string name="updates_unlocked">تم فتح القفل</string>
-    <plurals name="updates_count_unlocked">
-        <item quantity="zero">المفتوحة: %1$d</item>
-        <item quantity="one">المفتوحة: %1$d</item>
-        <item quantity="two">المفتوحة: %1$d</item>
-        <item quantity="few">المفتوحة: %1$d</item>
-        <item quantity="many">المفتوحة: %1$d</item>
-        <item quantity="other">المفتوحة: %1$d</item>
-    </plurals>
 
     <!-- History -->
     <string name="history_title">السجل</string>
@@ -400,12 +369,10 @@
     <string name="history_browsing">التصفّح</string>
     <string name="history_clear_reading">مسح سجل القراءة</string>
     <string name="history_clear_browsing">مسح سجل التصفّح</string>
-    <string name="history_reading_empty">لا يوجد سجل قراءة بعد.\nتظهر هنا الفصول التي تفتحها في القارئ.</string>
-    <string name="history_browsing_empty">لا يوجد سجل تصفّح بعد.\nتظهر هنا الروايات التي تفتحها في «تصفّح» (ولم تضفها إلى مكتبتك).</string>
+    <string name="history_reading_empty">لا يوجد سجل قراءة</string>
+    <string name="history_browsing_empty">لا يوجد سجل تصفّح</string>
     <string name="history_clear_reading_title">هل تريد مسح سجل القراءة؟</string>
     <string name="history_clear_browsing_title">هل تريد مسح سجل التصفّح؟</string>
-    <string name="history_clear_reading_message">سيؤدي هذا إلى إزالة كل الإدخالات من سجل القراءة نهائيًا. لن تتأثر مكتبتك وفصولك.</string>
-    <string name="history_clear_browsing_message">سيؤدي هذا إلى إزالة كل الإدخالات من سجل التصفّح نهائيًا. لن تتأثر مكتبتك.</string>
     <plurals name="history_chapter_count">
         <item quantity="zero">%1$d فصل</item>
         <item quantity="one">%1$d فصل</item>
@@ -416,16 +383,22 @@
     </plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">تحذيرات التحديث</string>
-    <string name="update_issues_empty">لا توجد مشكلات.\nتظهر هنا الروايات التي يفشل تحديثها.</string>
-    <string name="update_issue_source_missing">المصدر غير مثبّت — تم التخطي</string>
-    <string name="update_issue_no_chapters">لم يُرجع المصدر أي فصول — أُبقيت القائمة الحالية</string>
-    <string name="update_issue_chapter_list_changed">تغيّرت قائمة فصول المصدر كثيرًا — أُبقيت القائمة الحالية</string>
-    <string name="update_issue_incomplete_data">أرجع المصدر بيانات ناقصة — أُبقي العنوان/الغلاف السابق</string>
+    <string name="update_issues_title">مشكلات التحديث</string>
+    <string name="update_issues_empty">لا توجد مشكلات في التحديث</string>
+    <string name="update_issue_source_missing">المصدر غير مثبّت</string>
+    <string name="update_issue_no_chapters">لم يُرجع المصدر أي فصول. أُبقيت قائمتك.</string>
+    <string name="update_issue_chapter_list_changed">اختفت فصول كثيرة من المصدر. أُبقيت قائمتك.</string>
+    <string name="update_issue_incomplete_data">العنوان أو الغلاف غير موجود في المصدر. أُبقي ما لديك.</string>
+    <string name="update_issue_many_chapters">ظهرت فصول كثيرة دفعة واحدة ولم تُدرج في التحديثات</string>
+    <string name="update_issue_no_connection">لا يوجد اتصال بالإنترنت</string>
+    <string name="update_issue_blocked">يتطلب الموقع تحققًا. افتحه للمتابعة.</string>
+    <string name="update_issue_not_responding">المصدر لا يستجيب</string>
+    <string name="update_issue_unreadable">تعذّرت قراءة هذه الرواية من المصدر</string>
     <string name="update_issues_retry_all">إعادة محاولة الكل</string>
     <string name="update_issues_dismiss_all">تجاهل الكل</string>
     <string name="update_issue_dismiss">تجاهل</string>
     <string name="update_issue_install_source">تثبيت المصدر</string>
+    <string name="update_issue_open_website">فتح الموقع</string>
 
     <!-- Crash report -->
     <string name="crash_title">تعطّل التطبيق</string>

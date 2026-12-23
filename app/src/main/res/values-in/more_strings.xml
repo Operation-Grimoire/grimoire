@@ -6,6 +6,7 @@
     <string name="action_pause">Jeda</string>
     <string name="action_resume">Lanjutkan</string>
     <string name="action_expand">Luaskan</string>
+    <string name="action_show_more">Tampilkan lebih banyak</string>
     <string name="action_collapse">Ciutkan</string>
     <string name="action_clear_log">Hapus log</string>
     <string name="action_set">Setel</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">Dalam antrean</string>
     <string name="status_downloaded">Diunduh</string>
     <string name="chapter_cancel_download">Batalkan unduhan</string>
-    <string name="chapter_downloaded_refresh_queued">Diunduh · penyegaran diantrekan</string>
+    <string name="chapter_remove_failed_download">Hapus unduhan yang gagal</string>
+    <string name="chapter_download_failed">Unduhan gagal</string>
+    <string name="chapter_downloaded_refresh_queued">Diunduh, penyegaran diantrekan</string>
     <string name="chapter_cancel_refresh">Batalkan penyegaran</string>
-    <string name="chapter_downloaded_refreshing">Diunduh · menyegarkan</string>
-    <string name="chapter_downloaded_refresh_failed">Diunduh · penyegaran gagal</string>
+    <string name="chapter_downloaded_refreshing">Diunduh, menyegarkan</string>
+    <string name="chapter_downloaded_refresh_failed">Diunduh, penyegaran gagal</string>
 
     <!-- More -->
     <string name="more_title">Lainnya</string>
     <string name="more_incognito">Penyamaran</string>
     <string name="more_incognito_enabled">Riwayat tidak dicatat di sesi ini</string>
     <string name="more_incognito_disabled">Jeda riwayat baca &amp; jelajah</string>
-    <string name="incognito_banner">Penyamaran · riwayat dijeda</string>
+    <string name="incognito_banner">Riwayat dijeda</string>
     <string name="more_updates">Pembaruan</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="other">%1$d bab baru dari novel yang diikuti</item>
@@ -229,26 +232,20 @@
     <plurals name="tasks_error_count"><item quantity="other">%1$d error</item></plurals>
     <string name="tasks_sync_failed">Sinkronisasi pustaka gagal · %1$s</string>
     <string name="library_update_downloading_new">Mengunduh bab baru</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d dalam antrean</string>
+    <string name="library_update_unexpected_error">Terjadi kesalahan</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d bab terkunci baru</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d terkunci</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d terkunci</string>
 
     <!-- Library updates -->
     <string name="updates_title">Pembaruan</string>
     <string name="updates_open_novel">Buka novel</string>
     <string name="updates_delete_from_log">Hapus dari log</string>
-    <string name="updates_empty">Belum ada pembaruan.\nBab baru yang ditemukan saat penyegaran pustaka muncul di sini.</string>
-    <string name="updates_tab_subscribed">Diikuti</string>
+    <string name="updates_empty">Tidak ada bab baru</string>
+    <string name="updates_tab_subscribed">Notifikasi aktif</string>
     <string name="updates_tab_all">Semua</string>
-    <string name="updates_subscribed_empty">Belum ada pembaruan dari novel yang diikuti.</string>
-    <string name="updates_clear_title">Hapus log pembaruan?</string>
-    <string name="updates_clear_message">Tindakan ini menghapus permanen semua entri dari log pembaruan. Pustaka dan bab Anda tidak terpengaruh.</string>
-    <plurals name="updates_count_new"><item quantity="other">%1$d baru</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="other">%1$d terkunci</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="other">%1$d diunduh</item></plurals>
-    <string name="updates_all_downloaded">Semua diunduh</string>
+    <string name="updates_clear_title">Hapus pembaruan?</string>
+    <string name="updates_clear">Hapus pembaruan</string>
     <string name="updates_unlocked">Terbuka</string>
-    <plurals name="updates_count_unlocked"><item quantity="other">%1$d terbuka</item></plurals>
 
     <!-- History -->
     <string name="history_title">Riwayat</string>
@@ -256,25 +253,29 @@
     <string name="history_browsing">Jelajah</string>
     <string name="history_clear_reading">Hapus riwayat baca</string>
     <string name="history_clear_browsing">Hapus riwayat jelajah</string>
-    <string name="history_reading_empty">Belum ada riwayat baca.\nBab yang Anda buka di pembaca muncul di sini.</string>
-    <string name="history_browsing_empty">Belum ada riwayat jelajah.\nNovel yang Anda buka di Jelajahi (dan belum ditambahkan ke pustaka) muncul di sini.</string>
+    <string name="history_reading_empty">Belum ada riwayat baca</string>
+    <string name="history_browsing_empty">Belum ada riwayat jelajah</string>
     <string name="history_clear_reading_title">Hapus riwayat baca?</string>
     <string name="history_clear_browsing_title">Hapus riwayat jelajah?</string>
-    <string name="history_clear_reading_message">Tindakan ini menghapus permanen semua entri dari riwayat baca Anda. Pustaka dan bab Anda tidak terpengaruh.</string>
-    <string name="history_clear_browsing_message">Tindakan ini menghapus permanen semua entri dari riwayat jelajah Anda. Pustaka Anda tidak terpengaruh.</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d bab</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Peringatan pembaruan</string>
-    <string name="update_issues_empty">Tidak ada masalah.\nNovel yang gagal disegarkan muncul di sini.</string>
-    <string name="update_issue_source_missing">Sumber tidak terpasang — dilewati</string>
-    <string name="update_issue_no_chapters">Sumber tidak mengembalikan bab — daftar lama dipertahankan</string>
-    <string name="update_issue_chapter_list_changed">Daftar bab sumber terlalu banyak berubah — daftar lama dipertahankan</string>
-    <string name="update_issue_incomplete_data">Sumber mengembalikan data tidak lengkap — judul/sampul sebelumnya dipertahankan</string>
+    <string name="update_issues_title">Masalah pembaruan</string>
+    <string name="update_issues_empty">Tidak ada masalah pembaruan</string>
+    <string name="update_issue_source_missing">Sumber tidak terpasang</string>
+    <string name="update_issue_no_chapters">Sumber tidak memberikan bab. Daftar Anda dipertahankan.</string>
+    <string name="update_issue_chapter_list_changed">Banyak bab hilang dari sumber. Daftar Anda dipertahankan.</string>
+    <string name="update_issue_incomplete_data">Judul atau sampul tidak ada di sumber. Milik Anda dipertahankan.</string>
+    <string name="update_issue_many_chapters">Terlalu banyak bab muncul sekaligus untuk ditampilkan di Pembaruan</string>
+    <string name="update_issue_no_connection">Tidak ada koneksi internet</string>
+    <string name="update_issue_blocked">Situs web memerlukan pemeriksaan. Buka untuk melanjutkan.</string>
+    <string name="update_issue_not_responding">Sumber tidak merespons</string>
+    <string name="update_issue_unreadable">Tidak dapat membaca novel ini dari sumber</string>
     <string name="update_issues_retry_all">Coba lagi semua</string>
     <string name="update_issues_dismiss_all">Tutup semua</string>
     <string name="update_issue_dismiss">Tutup</string>
     <string name="update_issue_install_source">Pasang sumber</string>
+    <string name="update_issue_open_website">Buka situs web</string>
 
     <!-- Crash report -->
     <string name="crash_title">Aplikasi crash</string>

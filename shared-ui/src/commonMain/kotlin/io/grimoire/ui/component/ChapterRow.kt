@@ -2,6 +2,8 @@ package io.grimoire.ui.component
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -11,9 +13,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import io.grimoire.ui.theme.premiumGold
 import java.text.DateFormat
 import java.util.Date
+
+private const val READ_CONTENT_ALPHA = 0.38f
+
+/**
+ * Title color of a chapter in any list. Read chapters dim to signal "done"; locked chapters
+ * use a gold accent instead, so the two states stay distinct.
+ */
+@Composable
+fun chapterTitleColor(read: Boolean, locked: Boolean): Color = when {
+    locked -> MaterialTheme.colorScheme.premiumGold
+    read -> MaterialTheme.colorScheme.onSurface.copy(alpha = READ_CONTENT_ALPHA)
+    else -> MaterialTheme.colorScheme.onSurface
+}
 
 /**
  * Chapter list row: title, upload date and read progress, and a platform [trailing] control
@@ -35,34 +51,31 @@ fun ChapterRow(
     enabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
 ) {
-    // Read chapters dim to signal "done"; locked chapters instead use a gold
-    // accent to signal "premium", so the two states stay visually distinct.
-    val contentAlpha = if (read && !locked) 0.38f else 1f
-    val headlineColor = if (locked) {
-        MaterialTheme.colorScheme.premiumGold
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)
-    }
+    val contentAlpha = if (read && !locked) READ_CONTENT_ALPHA else 1f
     val dateText = remember(uploadDate) {
         if (uploadDate > 0L) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(uploadDate)) else null
     }
     val progressText = if (!read && readProgress > 0f) "${(readProgress * 100).toInt()}%" else null
-    val subText = listOfNotNull(dateText, progressText).joinToString(" · ").takeIf { it.isNotEmpty() }
+    val details = listOfNotNull(dateText, progressText)
 
     ListItem(
         colors = if (selected) {
-            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+            ListItemDefaults.colors(containerColor = selectedRowColor())
         } else {
             ListItemDefaults.colors(containerColor = containerColor)
         },
         headlineContent = {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = headlineColor,
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = chapterTitleColor(read, locked),
                 style = MaterialTheme.typography.bodyMedium)
         },
-        supportingContent = if (subText != null) {
+        supportingContent = if (details.isNotEmpty()) {
             {
-                Text(subText, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-                    style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    details.forEach { detail ->
+                        Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         } else null,
         trailingContent = trailing,

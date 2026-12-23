@@ -267,10 +267,10 @@
     <string name="update_available">Có bản cập nhật</string>
     <string name="update_unknown_error">Lỗi không xác định</string>
     <string name="action_update">Cập nhật</string>
-    <string name="update_download_complete">Đã tải xong — chạm Cài đặt để hoàn tất cập nhật.</string>
     <string name="update_skip_version">Bỏ qua phiên bản này</string>
-    <string name="update_downloading_background">Đang tải trong nền — bạn có thể đóng ứng dụng.</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%1$s trên %2$s MB</string>
+    <string name="update_hide">Ẩn</string>
+    <string name="update_download_failed">Không thể tải bản cập nhật</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

@@ -34,12 +34,13 @@ internal class SourceSyncGate(private val failureLimit: Int = 3) {
 // Extensions report HTTP failures as messages; the API has no typed HTTP exception.
 private val httpStatus = Regex("""\bHTTP\s+([1-5]\d{2})\b""", RegexOption.IGNORE_CASE)
 
+internal fun httpStatusIn(message: String): Int? =
+    httpStatus.find(message)?.groupValues?.get(1)?.toIntOrNull()
+
 internal fun isRetryableSourceFailure(error: Throwable): Boolean {
     val causes = generateSequence(error) { it.cause }.take(8).toList()
     if (causes.any { it is CancellationException || it is CloudflareException }) return false
-    val status = causes.firstNotNullOfOrNull { cause ->
-        httpStatus.find(cause.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
-    }
+    val status = causes.firstNotNullOfOrNull { httpStatusIn(it.message.orEmpty()) }
     return if (status != null) {
         status == 408 || status == 429 || status >= 500
     } else {

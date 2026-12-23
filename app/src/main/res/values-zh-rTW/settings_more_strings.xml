@@ -267,10 +267,10 @@
     <string name="update_available">有可用的更新</string>
     <string name="update_unknown_error">未知錯誤</string>
     <string name="action_update">更新</string>
-    <string name="update_download_complete">下載完成，輕觸「安裝」即可完成更新。</string>
     <string name="update_skip_version">略過此版本</string>
-    <string name="update_downloading_background">正在背景下載，你可以關閉應用程式。</string>
-    <string name="update_download_progress">%1$s / %2$s MB · %3$d%%</string>
+    <string name="update_download_progress">%1$s MB，共 %2$s MB</string>
+    <string name="update_hide">隱藏</string>
+    <string name="update_download_failed">無法下載更新</string>
     <string name="update_download_size">%1$s MB</string>
 
     <!-- Shared language picker -->

@@ -111,16 +111,13 @@
     <string name="library_close_search">إغلاق البحث</string>
     <string name="library_lock_hidden_categories">قفل الفئات المخفية</string>
     <string name="library_filter_and_sort">التصفية والترتيب</string>
-    <string name="library_refresh">تحديث المكتبة</string>
     <string name="library_more_actions">إجراءات إضافية</string>
-    <string name="library_importing_epub">جارٍ استيراد EPUB/TXT…</string>
-    <string name="library_import_epub">استيراد EPUB/TXT</string>
+    <string name="library_importing_epub">جارٍ فتح الكتاب…</string>
+    <string name="library_import_epub">استيراد كتاب</string>
     <string name="library_manage_categories">إدارة الفئات</string>
-    <string name="library_move">نقل</string>
     <string name="library_mark_read">تعليم كمقروء</string>
     <string name="library_mark_unread">تعليم كغير مقروء</string>
     <string name="library_download">تنزيل</string>
-    <string name="library_remove">إزالة</string>
     <plurals name="library_downloads_queued">
         <item quantity="zero">أُضيفت تنزيلات %1$d رواية إلى قائمة الانتظار</item>
         <item quantity="one">أُضيفت تنزيلات %1$d رواية إلى قائمة الانتظار</item>
@@ -129,17 +126,15 @@
         <item quantity="many">أُضيفت تنزيلات %1$d روايةً إلى قائمة الانتظار</item>
         <item quantity="other">أُضيفت تنزيلات %1$d رواية إلى قائمة الانتظار</item>
     </plurals>
-    <string name="library_extension_not_installed">الإضافة غير مثبّتة</string>
     <string name="library_no_matches">لم يُعثر على نتائج مطابقة</string>
+    <string name="library_clear_filters">مسح الفلاتر</string>
     <string name="library_empty_title">مكتبتك فارغة</string>
-    <string name="library_empty_description">أضف روايات من أحد المصادر، أو استورد ملف EPUB/TXT من جهازك.</string>
+    <string name="library_category_empty">لا توجد روايات في هذه الفئة</string>
+    <string name="library_nothing_to_show">لا توجد روايات لعرضها</string>
     <string name="library_browse_sources">تصفّح المصادر</string>
     <string name="library_update">تحديث المكتبة</string>
-    <string name="library_update_all_description">جلب الفصول الجديدة في جميع الفئات</string>
-    <string name="library_update_queued">أُضيف تحديث المكتبة إلى قائمة الانتظار</string>
     <string name="library_update_category">تحديث «%1$s»</string>
-    <string name="library_update_category_description">جلب الفصول الجديدة لروايات هذه الفئة</string>
-    <string name="library_category_update_queued">أُضيف تحديث الفئة إلى قائمة الانتظار</string>
+    <string name="library_updating_category">جارٍ تحديث «%1$s»</string>
     <string name="library_remove_from_library">إزالة من المكتبة</string>
     <plurals name="library_remove_confirmation">
         <item quantity="zero">هل تريد إزالة %1$d رواية من مكتبتك؟ ستبقى الفصول المنزّلة وتقدّم القراءة محفوظة.</item>
@@ -159,8 +154,6 @@
         <item quantity="many">المحدد: %1$d</item>
         <item quantity="other">المحدد: %1$d</item>
     </plurals>
-    <string name="action_select_all">تحديد الكل</string>
-    <string name="move_to_category_title">نقل إلى فئة</string>
     <plurals name="novel_count">
         <item quantity="zero">%1$d رواية</item>
         <item quantity="one">%1$d رواية</item>
@@ -169,6 +162,8 @@
         <item quantity="many">%1$d روايةً</item>
         <item quantity="other">%1$d رواية</item>
     </plurals>
+    <string name="action_select_all">تحديد الكل</string>
+    <string name="move_to_category_title">نقل إلى فئة</string>
     <string name="current_category">الفئة الحالية</string>
     <string name="unlock_hidden_categories">فتح قفل الفئات المخفية</string>
 
@@ -179,6 +174,8 @@
     <string name="library_filter_source">المصدر</string>
     <string name="library_filter_type">النوع</string>
     <string name="library_filter_adult">محتوى +18</string>
+    <string name="library_filter_adult_only">فقط</string>
+    <string name="library_filter_adult_hide">إخفاء</string>
     <string name="library_status_ongoing">مستمرة</string>
     <string name="library_status_completed">مكتملة</string>
     <string name="library_status_hiatus">متوقفة مؤقتًا</string>
@@ -187,15 +184,10 @@
     <string name="library_type_epub">EPUB</string>
     <string name="library_type_txt">TXT</string>
     <string name="library_type_web">ويب</string>
-    <string name="library_filter_unread_only">غير المقروءة فقط</string>
-    <string name="library_filter_unread_only_description">إخفاء الروايات المقروءة بالكامل</string>
-    <string name="library_filter_has_downloads">بها تنزيلات</string>
-    <string name="library_filter_has_downloads_description">إظهار الروايات التي لها فصول منزّلة فقط</string>
+    <string name="library_filter_unread_only">غير المقروءة</string>
+    <string name="library_filter_has_downloads">المنزّلة</string>
     <string name="library_filter_notifications_on">الإشعارات مفعّلة</string>
-    <string name="library_filter_notifications_on_description">إظهار الروايات المضبوطة على الإشعار بالفصول الجديدة فقط</string>
     <string name="library_filter_auto_download_on">التنزيل التلقائي مفعّل</string>
-    <string name="library_filter_auto_download_on_description">إظهار الروايات المضبوطة على التنزيل التلقائي للفصول الجديدة فقط</string>
-    <string name="library_filter_rating_range">نطاق التقييم</string>
     <string name="library_filter_rating_any">أي تقييم</string>
     <string name="library_sort_last_read">آخر قراءة</string>
     <string name="library_sort_title">العنوان</string>
@@ -203,27 +195,28 @@
     <string name="library_sort_unread_chapters">الفصول غير المقروءة</string>
     <string name="library_sort_total_chapters">إجمالي الفصول</string>
     <string name="library_sort_your_rating">تقييمك</string>
-    <string name="library_sort_ascending_description">تصاعدي، انقر للعكس</string>
-    <string name="library_sort_descending_description">تنازلي، انقر للعكس</string>
+    <string name="library_sort_newest">الأحدث أولاً</string>
+    <string name="library_sort_oldest">الأقدم أولاً</string>
+    <string name="library_sort_a_to_z">من أ إلى ي</string>
+    <string name="library_sort_z_to_a">من ي إلى أ</string>
+    <string name="library_sort_most">الأكثر أولاً</string>
+    <string name="library_sort_fewest">الأقل أولاً</string>
+    <string name="library_sort_highest">الأعلى أولاً</string>
+    <string name="library_sort_lowest">الأدنى أولاً</string>
 
     <!-- Library category management and unlocking -->
-    <string name="library_manage_categories_title">إدارة الفئات</string>
-    <string name="library_unlock_to_manage_hidden">افتح القفل لإدارة الفئات المخفية</string>
     <string name="library_drag_to_reorder">اسحب لإعادة الترتيب</string>
     <string name="library_unhide_category">إظهار</string>
     <string name="library_hide_category">إخفاء</string>
-    <string name="library_rename_category">إعادة تسمية</string>
-    <string name="library_delete_category">حذف</string>
-    <string name="library_add_category">إضافة فئة</string>
+    <string name="library_rename_category">إعادة تسمية الفئة</string>
+    <string name="library_delete_category">حذف الفئة</string>
+    <string name="library_add_category">إنشاء فئة</string>
+    <string name="library_category_deleted">تم حذف «%1$s»</string>
     <string name="library_category_name">الاسم</string>
-    <string name="library_save_category">حفظ</string>
-    <string name="library_enter_pin">أدخل رمز PIN</string>
     <string name="library_pin">رمز PIN</string>
-    <string name="library_use_biometric">استخدام المقاييس الحيوية</string>
+    <string name="library_use_biometric">استخدام بصمة الإصبع أو الوجه</string>
     <string name="library_incorrect_pin">رمز PIN غير صحيح</string>
     <string name="library_unlock">فتح القفل</string>
-    <string name="library_biometric_unlock_title">فتح قفل الفئات المخفية</string>
-    <string name="library_biometric_unlock_subtitle">استخدم المقاييس الحيوية لإظهار الفئات المخفية</string>
 
     <!-- Library book import and novel badges -->
     <plurals name="library_chapter_count">
@@ -236,8 +229,10 @@
     </plurals>
     <string name="library_genre_separator">، </string>
     <string name="library_add_to_library">إضافة إلى المكتبة</string>
-    <string name="library_import_failed">فشل الاستيراد: %1$s</string>
-    <string name="library_unknown_error">خطأ غير معروف</string>
+    <string name="library_import_cannot_open">تعذّر فتح هذا الملف</string>
+    <string name="library_import_unsupported">اختر ملف EPUB أو TXT</string>
+    <string name="library_import_unreadable">تعذّرت قراءة هذا الكتاب</string>
+    <string name="library_import_not_added">تعذّرت إضافة هذا الكتاب</string>
     <string name="library_import_added">أُضيفت «%1$s» إلى المكتبة</string>
     <string name="library_local_source">محلي</string>
     <string name="library_unknown_source">المصدر %1$d</string>
@@ -305,6 +300,8 @@
     <string name="action_save">حفظ</string>
     <string name="action_search">بحث</string>
     <string name="action_share">مشاركة</string>
+    <string name="action_undo">تراجع</string>
+    <string name="action_cannot_be_undone">لا يمكن التراجع عن هذا.</string>
     <string name="share_copy_link">نسخ الرابط</string>
     <string name="share_link_copied">تم نسخ الرابط</string>
     <string name="share_preview_content_description">معاينة بطاقة المشاركة</string>
@@ -328,7 +325,6 @@
     <string name="content_description_locked">مقفل</string>
     <string name="content_description_rating">التقييم</string>
     <string name="content_description_language">اللغة</string>
-    <string name="content_description_selected">محدد</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">حُفظت في Pictures/Grimoire</string>

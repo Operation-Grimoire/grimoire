@@ -106,30 +106,25 @@
     <string name="library_close_search">検索を閉じる</string>
     <string name="library_lock_hidden_categories">非表示カテゴリをロック</string>
     <string name="library_filter_and_sort">フィルタと並べ替え</string>
-    <string name="library_refresh">ライブラリを更新</string>
     <string name="library_more_actions">その他の操作</string>
-    <string name="library_importing_epub">EPUB/TXT をインポート中…</string>
-    <string name="library_import_epub">EPUB/TXT をインポート</string>
+    <string name="library_importing_epub">本を開いています…</string>
+    <string name="library_import_epub">本をインポート</string>
     <string name="library_manage_categories">カテゴリを管理</string>
-    <string name="library_move">移動</string>
     <string name="library_mark_read">既読にする</string>
     <string name="library_mark_unread">未読にする</string>
     <string name="library_download">ダウンロード</string>
-    <string name="library_remove">削除</string>
     <plurals name="library_downloads_queued">
         <item quantity="other">%1$d作品のダウンロードをキューに追加しました</item>
     </plurals>
-    <string name="library_extension_not_installed">拡張機能がインストールされていません</string>
     <string name="library_no_matches">一致する項目がありません</string>
+    <string name="library_clear_filters">フィルターを解除</string>
     <string name="library_empty_title">ライブラリは空です</string>
-    <string name="library_empty_description">ソースから小説を追加するか、端末から EPUB/TXT をインポートしてください。</string>
+    <string name="library_category_empty">このカテゴリに小説はありません</string>
+    <string name="library_nothing_to_show">表示する小説はありません</string>
     <string name="library_browse_sources">ソースをブラウズ</string>
     <string name="library_update">ライブラリを更新</string>
-    <string name="library_update_all_description">すべてのカテゴリの新しい章を取得します</string>
-    <string name="library_update_queued">ライブラリの更新をキューに追加しました</string>
     <string name="library_update_category">「%1$s」を更新</string>
-    <string name="library_update_category_description">このカテゴリの小説の新しい章を取得します</string>
-    <string name="library_category_update_queued">カテゴリの更新をキューに追加しました</string>
+    <string name="library_updating_category">「%1$s」を更新中</string>
     <string name="library_remove_from_library">ライブラリから削除</string>
     <plurals name="library_remove_confirmation">
         <item quantity="other">%1$d作品をライブラリから削除しますか？ダウンロード済みの章と読書の進捗は保持されます。</item>
@@ -139,11 +134,11 @@
     <plurals name="selection_count">
         <item quantity="other">%1$d件選択中</item>
     </plurals>
-    <string name="action_select_all">すべて選択</string>
-    <string name="move_to_category_title">カテゴリに移動</string>
     <plurals name="novel_count">
         <item quantity="other">%1$d作品</item>
     </plurals>
+    <string name="action_select_all">すべて選択</string>
+    <string name="move_to_category_title">カテゴリに移動</string>
     <string name="current_category">現在のカテゴリ</string>
     <string name="unlock_hidden_categories">非表示カテゴリのロックを解除</string>
 
@@ -154,6 +149,8 @@
     <string name="library_filter_source">ソース</string>
     <string name="library_filter_type">種類</string>
     <string name="library_filter_adult">18+ コンテンツ</string>
+    <string name="library_filter_adult_only">のみ</string>
+    <string name="library_filter_adult_hide">非表示</string>
     <string name="library_status_ongoing">連載中</string>
     <string name="library_status_completed">完結</string>
     <string name="library_status_hiatus">休載中</string>
@@ -162,15 +159,10 @@
     <string name="library_type_epub">EPUB</string>
     <string name="library_type_txt">TXT</string>
     <string name="library_type_web">Web</string>
-    <string name="library_filter_unread_only">未読のみ</string>
-    <string name="library_filter_unread_only_description">読了した小説を非表示</string>
-    <string name="library_filter_has_downloads">ダウンロード済みあり</string>
-    <string name="library_filter_has_downloads_description">ダウンロード済みの章がある小説のみ表示</string>
+    <string name="library_filter_unread_only">未読</string>
+    <string name="library_filter_has_downloads">ダウンロード済み</string>
     <string name="library_filter_notifications_on">通知オン</string>
-    <string name="library_filter_notifications_on_description">新しい章の通知がオンの小説のみ表示</string>
     <string name="library_filter_auto_download_on">自動ダウンロードオン</string>
-    <string name="library_filter_auto_download_on_description">新しい章の自動ダウンロードがオンの小説のみ表示</string>
-    <string name="library_filter_rating_range">評価の範囲</string>
     <string name="library_filter_rating_any">指定なし</string>
     <string name="library_sort_last_read">最後に読んだ日時</string>
     <string name="library_sort_title">タイトル</string>
@@ -178,27 +170,28 @@
     <string name="library_sort_unread_chapters">未読の章数</string>
     <string name="library_sort_total_chapters">総章数</string>
     <string name="library_sort_your_rating">自分の評価</string>
-    <string name="library_sort_ascending_description">昇順（タップで切り替え）</string>
-    <string name="library_sort_descending_description">降順（タップで切り替え）</string>
+    <string name="library_sort_newest">新しい順</string>
+    <string name="library_sort_oldest">古い順</string>
+    <string name="library_sort_a_to_z">A～Z</string>
+    <string name="library_sort_z_to_a">Z～A</string>
+    <string name="library_sort_most">多い順</string>
+    <string name="library_sort_fewest">少ない順</string>
+    <string name="library_sort_highest">高い順</string>
+    <string name="library_sort_lowest">低い順</string>
 
     <!-- Library category management and unlocking -->
-    <string name="library_manage_categories_title">カテゴリの管理</string>
-    <string name="library_unlock_to_manage_hidden">非表示カテゴリを管理するにはロックを解除してください</string>
     <string name="library_drag_to_reorder">ドラッグで並べ替え</string>
     <string name="library_unhide_category">再表示</string>
     <string name="library_hide_category">非表示</string>
-    <string name="library_rename_category">名前を変更</string>
-    <string name="library_delete_category">削除</string>
-    <string name="library_add_category">カテゴリを追加</string>
+    <string name="library_rename_category">カテゴリ名を変更</string>
+    <string name="library_delete_category">カテゴリを削除</string>
+    <string name="library_add_category">カテゴリを作成</string>
+    <string name="library_category_deleted">「%1$s」を削除しました</string>
     <string name="library_category_name">名前</string>
-    <string name="library_save_category">保存</string>
-    <string name="library_enter_pin">PIN を入力</string>
     <string name="library_pin">PIN</string>
-    <string name="library_use_biometric">生体認証を使用</string>
+    <string name="library_use_biometric">指紋または顔を使用</string>
     <string name="library_incorrect_pin">PIN が正しくありません</string>
     <string name="library_unlock">ロック解除</string>
-    <string name="library_biometric_unlock_title">非表示カテゴリのロックを解除</string>
-    <string name="library_biometric_unlock_subtitle">生体認証で非表示カテゴリを表示します</string>
 
     <!-- Library book import and novel badges -->
     <plurals name="library_chapter_count">
@@ -206,8 +199,10 @@
     </plurals>
     <string name="library_genre_separator">、</string>
     <string name="library_add_to_library">ライブラリに追加</string>
-    <string name="library_import_failed">インポートに失敗しました: %1$s</string>
-    <string name="library_unknown_error">不明なエラー</string>
+    <string name="library_import_cannot_open">このファイルを開けませんでした</string>
+    <string name="library_import_unsupported">EPUB または TXT ファイルを選択してください</string>
+    <string name="library_import_unreadable">この本を読み込めませんでした</string>
+    <string name="library_import_not_added">この本を追加できませんでした</string>
     <string name="library_import_added">「%1$s」をライブラリに追加しました</string>
     <string name="library_local_source">ローカル</string>
     <string name="library_unknown_source">ソース %1$d</string>
@@ -265,6 +260,8 @@
     <string name="action_save">保存</string>
     <string name="action_search">検索</string>
     <string name="action_share">共有</string>
+    <string name="action_undo">元に戻す</string>
+    <string name="action_cannot_be_undone">この操作は元に戻せません。</string>
     <string name="share_copy_link">リンクをコピー</string>
     <string name="share_link_copied">リンクをコピーしました</string>
     <string name="share_preview_content_description">共有カードのプレビュー</string>
@@ -288,7 +285,6 @@
     <string name="content_description_locked">ロック中</string>
     <string name="content_description_rating">評価</string>
     <string name="content_description_language">言語</string>
-    <string name="content_description_selected">選択済み</string>
 
     <!-- Full-screen image viewer and privacy-blurred covers -->
     <string name="image_saved">Pictures/Grimoire に保存しました</string>

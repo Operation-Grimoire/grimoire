@@ -5,6 +5,7 @@
     <string name="action_pause">หยุดชั่วคราว</string>
     <string name="action_resume">ดำเนินการต่อ</string>
     <string name="action_expand">ขยาย</string>
+    <string name="action_show_more">แสดงเพิ่มเติม</string>
     <string name="action_collapse">ยุบ</string>
     <string name="action_clear_log">ล้างบันทึก</string>
     <string name="action_set">ตั้งค่า</string>
@@ -21,17 +22,19 @@
     <string name="status_queued">อยู่ในคิว</string>
     <string name="status_downloaded">ดาวน์โหลดแล้ว</string>
     <string name="chapter_cancel_download">ยกเลิกการดาวน์โหลด</string>
-    <string name="chapter_downloaded_refresh_queued">ดาวน์โหลดแล้ว · รอรีเฟรช</string>
+    <string name="chapter_remove_failed_download">นำการดาวน์โหลดที่ล้มเหลวออก</string>
+    <string name="chapter_download_failed">ดาวน์โหลดไม่สำเร็จ</string>
+    <string name="chapter_downloaded_refresh_queued">ดาวน์โหลดแล้ว, รอรีเฟรช</string>
     <string name="chapter_cancel_refresh">ยกเลิกการรีเฟรช</string>
-    <string name="chapter_downloaded_refreshing">ดาวน์โหลดแล้ว · กำลังรีเฟรช</string>
-    <string name="chapter_downloaded_refresh_failed">ดาวน์โหลดแล้ว · รีเฟรชไม่สำเร็จ</string>
+    <string name="chapter_downloaded_refreshing">ดาวน์โหลดแล้ว, กำลังรีเฟรช</string>
+    <string name="chapter_downloaded_refresh_failed">ดาวน์โหลดแล้ว, รีเฟรชไม่สำเร็จ</string>
 
     <!-- More -->
     <string name="more_title">เพิ่มเติม</string>
     <string name="more_incognito">โหมดไม่ระบุตัวตน</string>
     <string name="more_incognito_enabled">ไม่บันทึกประวัติในเซสชันนี้</string>
     <string name="more_incognito_disabled">หยุดบันทึกประวัติการอ่านและการเรียกดูชั่วคราว</string>
-    <string name="incognito_banner">โหมดไม่ระบุตัวตน · หยุดบันทึกประวัติ</string>
+    <string name="incognito_banner">หยุดบันทึกประวัติชั่วคราว</string>
     <string name="more_updates">อัปเดต</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="other">ตอนใหม่ %1$d ตอนจากนิยายที่ติดตาม</item>
@@ -228,26 +231,20 @@
     <plurals name="tasks_error_count"><item quantity="other">ข้อผิดพลาด %1$d รายการ</item></plurals>
     <string name="tasks_sync_failed">ซิงค์คลังไม่สำเร็จ · %1$s</string>
     <string name="library_update_downloading_new">กำลังดาวน์โหลดตอนใหม่</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d อยู่ในคิว</string>
+    <string name="library_update_unexpected_error">เกิดข้อผิดพลาดบางอย่าง</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ตอนใหม่ที่ถูกล็อก %1$d ตอน</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · ถูกล็อก %2$d</string>
+    <string name="library_update_new_with_locked">%1$s, ถูกล็อก %2$d</string>
 
     <!-- Library updates -->
     <string name="updates_title">อัปเดต</string>
     <string name="updates_open_novel">เปิดนิยาย</string>
     <string name="updates_delete_from_log">ลบออกจากบันทึก</string>
-    <string name="updates_empty">ยังไม่มีอัปเดต\nตอนใหม่ที่พบจากการรีเฟรชคลังจะแสดงที่นี่</string>
-    <string name="updates_tab_subscribed">ที่ติดตาม</string>
+    <string name="updates_empty">ไม่มีตอนใหม่</string>
+    <string name="updates_tab_subscribed">เปิดการแจ้งเตือน</string>
     <string name="updates_tab_all">ทั้งหมด</string>
-    <string name="updates_subscribed_empty">ยังไม่มีอัปเดตจากนิยายที่ติดตาม</string>
-    <string name="updates_clear_title">ล้างบันทึกอัปเดตไหม?</string>
-    <string name="updates_clear_message">การดำเนินการนี้จะลบทุกรายการในบันทึกอัปเดตอย่างถาวร คลังและตอนของคุณจะไม่ได้รับผลกระทบ</string>
-    <plurals name="updates_count_new"><item quantity="other">ใหม่ %1$d</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="other">ถูกล็อก %1$d</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="other">ดาวน์โหลดแล้ว %1$d</item></plurals>
-    <string name="updates_all_downloaded">ดาวน์โหลดครบแล้ว</string>
+    <string name="updates_clear_title">ล้างรายการอัปเดตไหม?</string>
+    <string name="updates_clear">ล้างรายการอัปเดต</string>
     <string name="updates_unlocked">ปลดล็อกแล้ว</string>
-    <plurals name="updates_count_unlocked"><item quantity="other">ปลดล็อกแล้ว %1$d</item></plurals>
 
     <!-- History -->
     <string name="history_title">ประวัติ</string>
@@ -255,25 +252,29 @@
     <string name="history_browsing">การเรียกดู</string>
     <string name="history_clear_reading">ล้างประวัติการอ่าน</string>
     <string name="history_clear_browsing">ล้างประวัติการเรียกดู</string>
-    <string name="history_reading_empty">ยังไม่มีประวัติการอ่าน\nตอนที่คุณเปิดในตัวอ่านจะแสดงที่นี่</string>
-    <string name="history_browsing_empty">ยังไม่มีประวัติการเรียกดู\nนิยายที่คุณเปิดในหน้าเรียกดู (และยังไม่ได้เพิ่มลงคลัง) จะแสดงที่นี่</string>
+    <string name="history_reading_empty">ไม่มีประวัติการอ่าน</string>
+    <string name="history_browsing_empty">ไม่มีประวัติการเรียกดู</string>
     <string name="history_clear_reading_title">ล้างประวัติการอ่านไหม?</string>
     <string name="history_clear_browsing_title">ล้างประวัติการเรียกดูไหม?</string>
-    <string name="history_clear_reading_message">การดำเนินการนี้จะลบทุกรายการในประวัติการอ่านอย่างถาวร คลังและตอนของคุณจะไม่ได้รับผลกระทบ</string>
-    <string name="history_clear_browsing_message">การดำเนินการนี้จะลบทุกรายการในประวัติการเรียกดูอย่างถาวร คลังของคุณจะไม่ได้รับผลกระทบ</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d ตอน</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">คำเตือนการอัปเดต</string>
-    <string name="update_issues_empty">ไม่มีปัญหา\nนิยายที่รีเฟรชไม่สำเร็จจะแสดงที่นี่</string>
-    <string name="update_issue_source_missing">ไม่ได้ติดตั้งแหล่งที่มา — ข้ามไป</string>
-    <string name="update_issue_no_chapters">แหล่งที่มาไม่ส่งตอนกลับมา — คงรายการเดิมไว้</string>
-    <string name="update_issue_chapter_list_changed">รายการตอนของแหล่งที่มาเปลี่ยนแปลงมากเกินไป — คงรายการเดิมไว้</string>
-    <string name="update_issue_incomplete_data">แหล่งที่มาส่งข้อมูลไม่ครบ — คงชื่อเรื่อง/ปกเดิมไว้</string>
+    <string name="update_issues_title">ปัญหาการอัปเดต</string>
+    <string name="update_issues_empty">ไม่มีปัญหาการอัปเดต</string>
+    <string name="update_issue_source_missing">ไม่ได้ติดตั้งแหล่งที่มา</string>
+    <string name="update_issue_no_chapters">แหล่งที่มาไม่ส่งตอนกลับมา เก็บรายการเดิมของคุณไว้แล้ว</string>
+    <string name="update_issue_chapter_list_changed">หลายตอนหายไปจากแหล่งที่มา เก็บรายการเดิมของคุณไว้แล้ว</string>
+    <string name="update_issue_incomplete_data">ไม่มีชื่อเรื่องหรือปกในแหล่งที่มา เก็บของเดิมไว้แล้ว</string>
+    <string name="update_issue_many_chapters">มีตอนปรากฏพร้อมกันมากเกินไปจึงไม่แสดงในรายการอัปเดต</string>
+    <string name="update_issue_no_connection">ไม่มีการเชื่อมต่ออินเทอร์เน็ต</string>
+    <string name="update_issue_blocked">เว็บไซต์ต้องมีการตรวจสอบ เปิดเพื่อดำเนินการต่อ</string>
+    <string name="update_issue_not_responding">แหล่งที่มาไม่ตอบสนอง</string>
+    <string name="update_issue_unreadable">อ่านนิยายเรื่องนี้จากแหล่งที่มาไม่ได้</string>
     <string name="update_issues_retry_all">ลองใหม่ทั้งหมด</string>
     <string name="update_issues_dismiss_all">ปิดทั้งหมด</string>
     <string name="update_issue_dismiss">ปิด</string>
     <string name="update_issue_install_source">ติดตั้งแหล่งที่มา</string>
+    <string name="update_issue_open_website">เปิดเว็บไซต์</string>
 
     <!-- Crash report -->
     <string name="crash_title">แอปขัดข้อง</string>

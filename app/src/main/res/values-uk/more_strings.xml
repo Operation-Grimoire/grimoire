@@ -6,6 +6,7 @@
     <string name="action_pause">Призупинити</string>
     <string name="action_resume">Відновити</string>
     <string name="action_expand">Розгорнути</string>
+    <string name="action_show_more">Показати більше</string>
     <string name="action_collapse">Згорнути</string>
     <string name="action_clear_log">Очистити журнал</string>
     <string name="action_set">Задати</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">У черзі</string>
     <string name="status_downloaded">Завантажено</string>
     <string name="chapter_cancel_download">Скасувати завантаження</string>
-    <string name="chapter_downloaded_refresh_queued">Завантажено · оновлення в черзі</string>
+    <string name="chapter_remove_failed_download">Прибрати невдале завантаження</string>
+    <string name="chapter_download_failed">Помилка завантаження</string>
+    <string name="chapter_downloaded_refresh_queued">Завантажено, оновлення в черзі</string>
     <string name="chapter_cancel_refresh">Скасувати оновлення</string>
-    <string name="chapter_downloaded_refreshing">Завантажено · оновлюється</string>
-    <string name="chapter_downloaded_refresh_failed">Завантажено · не вдалося оновити</string>
+    <string name="chapter_downloaded_refreshing">Завантажено, оновлюється</string>
+    <string name="chapter_downloaded_refresh_failed">Завантажено, не вдалося оновити</string>
 
     <!-- More -->
     <string name="more_title">Більше</string>
     <string name="more_incognito">Інкогніто</string>
     <string name="more_incognito_enabled">Історія цього сеансу не записується</string>
     <string name="more_incognito_disabled">Призупинити історію читання й перегляду</string>
-    <string name="incognito_banner">Інкогніто · історію призупинено</string>
+    <string name="incognito_banner">Історію призупинено</string>
     <string name="more_updates">Оновлення</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d новий розділ у новелах із підпискою</item>
@@ -304,51 +307,25 @@
     </plurals>
     <string name="tasks_sync_failed">Не вдалося синхронізувати бібліотеку · %1$s</string>
     <string name="library_update_downloading_new">Завантаження нових розділів</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d у черзі</string>
+    <string name="library_update_unexpected_error">Щось пішло не так</string>
     <plurals name="library_update_new_locked_chapters">
         <item quantity="one">%1$d новий заблокований розділ</item>
         <item quantity="few">%1$d нові заблоковані розділи</item>
         <item quantity="many">%1$d нових заблокованих розділів</item>
         <item quantity="other">%1$d нового заблокованого розділу</item>
     </plurals>
-    <string name="library_update_new_with_locked">%1$s · заблоковано: %2$d</string>
+    <string name="library_update_new_with_locked">%1$s, заблоковано: %2$d</string>
 
     <!-- Library updates -->
     <string name="updates_title">Оновлення</string>
     <string name="updates_open_novel">Відкрити новелу</string>
     <string name="updates_delete_from_log">Видалити з журналу</string>
-    <string name="updates_empty">Оновлень поки немає.\nТут з’являтимуться нові розділи, знайдені під час оновлення бібліотеки.</string>
-    <string name="updates_tab_subscribed">Підписки</string>
+    <string name="updates_empty">Немає нових розділів</string>
+    <string name="updates_tab_subscribed">Сповіщення ввімкнено</string>
     <string name="updates_tab_all">Усі</string>
-    <string name="updates_subscribed_empty">Поки немає оновлень у новелах із підпискою.</string>
-    <string name="updates_clear_title">Очистити журнал оновлень?</string>
-    <string name="updates_clear_message">Усі записи журналу оновлень буде видалено назавжди. Бібліотека й розділи не зачіпаються.</string>
-    <plurals name="updates_count_new">
-        <item quantity="one">Нових: %1$d</item>
-        <item quantity="few">Нових: %1$d</item>
-        <item quantity="many">Нових: %1$d</item>
-        <item quantity="other">Нових: %1$d</item>
-    </plurals>
-    <plurals name="updates_count_locked">
-        <item quantity="one">Заблоковано: %1$d</item>
-        <item quantity="few">Заблоковано: %1$d</item>
-        <item quantity="many">Заблоковано: %1$d</item>
-        <item quantity="other">Заблоковано: %1$d</item>
-    </plurals>
-    <plurals name="updates_count_downloaded">
-        <item quantity="one">Завантажено: %1$d</item>
-        <item quantity="few">Завантажено: %1$d</item>
-        <item quantity="many">Завантажено: %1$d</item>
-        <item quantity="other">Завантажено: %1$d</item>
-    </plurals>
-    <string name="updates_all_downloaded">Усе завантажено</string>
+    <string name="updates_clear_title">Очистити оновлення?</string>
+    <string name="updates_clear">Очистити оновлення</string>
     <string name="updates_unlocked">Розблоковано</string>
-    <plurals name="updates_count_unlocked">
-        <item quantity="one">Розблоковано: %1$d</item>
-        <item quantity="few">Розблоковано: %1$d</item>
-        <item quantity="many">Розблоковано: %1$d</item>
-        <item quantity="other">Розблоковано: %1$d</item>
-    </plurals>
 
     <!-- History -->
     <string name="history_title">Історія</string>
@@ -356,12 +333,10 @@
     <string name="history_browsing">Перегляд</string>
     <string name="history_clear_reading">Очистити історію читання</string>
     <string name="history_clear_browsing">Очистити історію перегляду</string>
-    <string name="history_reading_empty">Історії читання поки немає.\nТут з’являтимуться розділи, які ви відкриваєте в читалці.</string>
-    <string name="history_browsing_empty">Історії перегляду поки немає.\nТут з’являтимуться новели, які ви відкриваєте в Огляді (і ще не додали до бібліотеки).</string>
+    <string name="history_reading_empty">Історія читання порожня</string>
+    <string name="history_browsing_empty">Історія перегляду порожня</string>
     <string name="history_clear_reading_title">Очистити історію читання?</string>
     <string name="history_clear_browsing_title">Очистити історію перегляду?</string>
-    <string name="history_clear_reading_message">Усі записи історії читання буде видалено назавжди. Бібліотека й розділи не зачіпаються.</string>
-    <string name="history_clear_browsing_message">Усі записи історії перегляду буде видалено назавжди. Бібліотека не зачіпається.</string>
     <plurals name="history_chapter_count">
         <item quantity="one">%1$d розділ</item>
         <item quantity="few">%1$d розділи</item>
@@ -370,16 +345,22 @@
     </plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Попередження оновлень</string>
-    <string name="update_issues_empty">Проблем немає.\nТут з’являтимуться новели, які не вдалося оновити.</string>
-    <string name="update_issue_source_missing">Джерело не встановлено — пропущено</string>
-    <string name="update_issue_no_chapters">Джерело не повернуло розділів — збережено наявний список</string>
-    <string name="update_issue_chapter_list_changed">Список розділів джерела змінився надто сильно — збережено наявний список</string>
-    <string name="update_issue_incomplete_data">Джерело повернуло неповні дані — збережено попередні назву й обкладинку</string>
+    <string name="update_issues_title">Проблеми оновлення</string>
+    <string name="update_issues_empty">Проблем оновлення немає</string>
+    <string name="update_issue_source_missing">Джерело не встановлено</string>
+    <string name="update_issue_no_chapters">Джерело не повернуло розділів. Ваш список збережено.</string>
+    <string name="update_issue_chapter_list_changed">Із джерела зникло багато розділів. Ваш список збережено.</string>
+    <string name="update_issue_incomplete_data">У джерелі немає назви або обкладинки. Ваші збережено.</string>
+    <string name="update_issue_many_chapters">З’явилося забагато розділів одразу, тому їх немає в оновленнях</string>
+    <string name="update_issue_no_connection">Немає підключення до інтернету</string>
+    <string name="update_issue_blocked">Сайт вимагає перевірки. Відкрийте його, щоб продовжити.</string>
+    <string name="update_issue_not_responding">Джерело не відповідає</string>
+    <string name="update_issue_unreadable">Не вдалося прочитати цю новелу з джерела</string>
     <string name="update_issues_retry_all">Повторити всі</string>
     <string name="update_issues_dismiss_all">Закрити всі</string>
     <string name="update_issue_dismiss">Закрити</string>
     <string name="update_issue_install_source">Установити джерело</string>
+    <string name="update_issue_open_website">Відкрити сайт</string>
 
     <!-- Crash report -->
     <string name="crash_title">Збій застосунку</string>

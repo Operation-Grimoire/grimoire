@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import android.net.Uri
+import android.util.Log
 import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.book.LOCAL_PKG
@@ -30,6 +31,7 @@ import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.data.reading.BulkReadingCompletion
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.ui.component.sheet.FilterTriState
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -44,14 +46,42 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.FileNotFoundException
 import javax.inject.Inject
 
+private const val TAG = "LibraryViewModel"
 private const val KEY_SEARCH_QUERY = "library_search_query"
 
 internal sealed interface LibraryImportMessage {
     data class Added(val title: String) : LibraryImportMessage
-    data class Failed(val detail: String?) : LibraryImportMessage
+    data class Failed(val reason: LibraryImportFailure) : LibraryImportMessage
 }
+
+/** Why a book could not be imported. The raw error only goes to the log. */
+internal enum class LibraryImportFailure { CANNOT_OPEN, UNSUPPORTED, UNREADABLE, NOT_ADDED }
+
+internal fun importFailureFor(error: Throwable): LibraryImportFailure {
+    // BookImporter reports these two as plain exceptions; only the message tells them apart
+    // from a parser's own checks. Anything new falls back to "couldn't read this book".
+    val message = error.message.orEmpty()
+    return when {
+        message.startsWith("Unsupported book format") -> LibraryImportFailure.UNSUPPORTED
+        error is FileNotFoundException || error is SecurityException ||
+            message.startsWith("Unable to open") -> LibraryImportFailure.CANNOT_OPEN
+        else -> LibraryImportFailure.UNREADABLE
+    }
+}
+
+/** Which badges covers and rows carry, and how their counts treat locked chapters. */
+internal data class LibraryBadges(
+    val unread: Boolean = true,
+    val read: Boolean = false,
+    val downloaded: Boolean = false,
+    val locked: Boolean = false,
+    val rating: Boolean = false,
+    val epub: Boolean = false,
+    val includeLockedInTotals: Boolean = false,
+)
 
 internal data class LibrarySourceOption(
     val id: Long,
@@ -93,19 +123,35 @@ class LibraryViewModel @Inject constructor(
     private val _importMessage = MutableStateFlow<LibraryImportMessage?>(null)
     internal val importMessage: StateFlow<LibraryImportMessage?> = _importMessage.asStateFlow()
 
+    /** The latest [stageBook] call; an older one that finishes late is discarded. */
+    private var stagingToken = 0
+
     /** Parse the picked book and surface its metadata for confirmation. */
     fun stageBook(uri: Uri) {
         if (_staging.value || _pendingImport.value != null) return
         _staging.value = true
+        val token = ++stagingToken
         viewModelScope.launch {
-            bookImporter.stage(uri).fold(
+            val result = bookImporter.stage(uri)
+            if (token != stagingToken) {
+                result.getOrNull()?.let(bookImporter::discard)
+                return@launch
+            }
+            result.fold(
                 onSuccess = { _pendingImport.value = it },
                 onFailure = { e ->
-                    _importMessage.value = LibraryImportMessage.Failed(e.message)
+                    Log.w(TAG, "Could not open the picked book", e)
+                    _importMessage.value = LibraryImportMessage.Failed(importFailureFor(e))
                 },
             )
             _staging.value = false
         }
+    }
+
+    /** Stops waiting for the picked book. Parsing can't be interrupted, so its result is dropped. */
+    fun cancelStaging() {
+        stagingToken++
+        _staging.value = false
     }
 
     /** Discard the staged book without adding it to the library. */
@@ -126,7 +172,10 @@ class LibraryViewModel @Inject constructor(
             val result = bookImporter.commit(staged)
             _importMessage.value = result.fold(
                 onSuccess = { LibraryImportMessage.Added(it.title) },
-                onFailure = { e -> LibraryImportMessage.Failed(e.message) },
+                onFailure = { e ->
+                    Log.w(TAG, "Could not add the book", e)
+                    LibraryImportMessage.Failed(LibraryImportFailure.NOT_ADDED)
+                },
             )
             _pendingImport.value = null
             _importing.value = false
@@ -177,9 +226,8 @@ class LibraryViewModel @Inject constructor(
     val novels: StateFlow<List<NovelEntity>?> = libraryFavorites.favorites
 
     // null until the first database emission. The list renders as soon as `novels` is
-    // ready; stat-derived badges (unread / downloaded / locked) and the unread/downloaded
-    // filters fill in a frame later when this emits, rather than gating the whole screen
-    // behind the chapter-stats aggregation. Scoped to favorites so the GROUP BY cost
+    // ready; stat-derived badges (unread / downloaded / locked) fill in a frame later when
+    // this emits, rather than gating the whole screen behind the chapter-stats aggregation. Scoped to favorites so the GROUP BY cost
     // tracks the library, not every browsed chapter.
     private val chapterStatsOrNull: StateFlow<Map<Long, NovelChapterStats>?> = chapterDao.getFavoriteStats()
         .distinctUntilChanged()
@@ -249,12 +297,20 @@ class LibraryViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val includeHiddenInAll: StateFlow<Boolean> = libraryPreferences.includeHiddenInAll.stateIn(viewModelScope)
-    val includeLockedInTotals: StateFlow<Boolean> = libraryPreferences.includeLockedInTotals.stateIn(viewModelScope)
-    val showReadBadge: StateFlow<Boolean> = libraryPreferences.showReadBadge.stateIn(viewModelScope)
-    val showDownloadedBadge: StateFlow<Boolean> = libraryPreferences.showDownloadedBadge.stateIn(viewModelScope)
-    val showLockedBadge: StateFlow<Boolean> = libraryPreferences.showLockedBadge.stateIn(viewModelScope)
-    val showRatingBadge: StateFlow<Boolean> = libraryPreferences.showRatingBadge.stateIn(viewModelScope)
-    val showEpubBadge: StateFlow<Boolean> = libraryPreferences.showEpubBadge.stateIn(viewModelScope)
+    private val includeLockedInTotals: StateFlow<Boolean> =
+        libraryPreferences.includeLockedInTotals.stateIn(viewModelScope)
+
+    internal val badges: StateFlow<LibraryBadges> = combine(
+        listOf(
+            libraryPreferences.showUnreadBadge,
+            libraryPreferences.showReadBadge,
+            libraryPreferences.showDownloadedBadge,
+            libraryPreferences.showLockedBadge,
+            libraryPreferences.showRatingBadge,
+            libraryPreferences.showEpubBadge,
+            libraryPreferences.includeLockedInTotals,
+        ).map { it.changes() },
+    ) { LibraryBadges(it[0], it[1], it[2], it[3], it[4], it[5], it[6]) }.stateIn(viewModelScope, SharingStarted.Eagerly, LibraryBadges())
 
     // null until the persisted value is read from disk, so the restore can wait for
     // the real id instead of acting on the default and locking in the wrong tab.
@@ -312,15 +368,12 @@ class LibraryViewModel @Inject constructor(
         ),
     ) { values ->
         @Suppress("UNCHECKED_CAST")
-        val stats = values[2] as Map<Long, NovelChapterStats>?
-        @Suppress("UNCHECKED_CAST")
         LibraryFilterInputs(
-            // Render the list as soon as novels load — don't gate it on the chapter-stats
-            // aggregation. While stats are null, chapterStats is empty: badge counts read 0
-            // and the unread/downloaded filters match nothing until stats emit a frame later.
+            // The list renders as soon as novels load. It only waits for the chapter-stats
+            // aggregation when a filter or the sort reads it.
             novels = values[0] as List<NovelEntity>?,
             categories = values[1] as List<CategoryEntity>,
-            chapterStats = stats.orEmpty(),
+            chapterStats = values[2] as Map<Long, NovelChapterStats>?,
             showAllTab = values[3] as Boolean,
             sortField = values[4] as SortField,
             sortDirection = values[5] as SortDirection,
@@ -354,42 +407,6 @@ class LibraryViewModel @Inject constructor(
         else extensionManager.extensions.value
             .firstOrNull { it.id == novel.sourceId }
             ?.info?.packageName ?: ""
-
-    fun addCategory(name: String) = viewModelScope.launch {
-        // Order from the unfiltered table, not `categories` — that flow excludes
-        // hidden categories while locked, so its size collides with their orders.
-        val nextOrder = (categoryDao.getAllOnce().maxOfOrNull { it.order } ?: -1) + 1
-        categoryDao.upsert(CategoryEntity(name = name.trim(), order = nextOrder))
-    }
-
-    fun renameCategory(category: CategoryEntity, name: String) = viewModelScope.launch {
-        categoryDao.upsert(category.copy(name = name.trim()))
-    }
-
-    fun deleteCategory(category: CategoryEntity) = viewModelScope.launch {
-        novelDao.clearCategory(category.id)
-        categoryDao.delete(category)
-    }
-
-    fun moveCategory(ordered: List<CategoryEntity>, fromIndex: Int, toIndex: Int) = viewModelScope.launch {
-        if (fromIndex == toIndex ||
-            fromIndex !in ordered.indices ||
-            toIndex !in ordered.indices
-        ) return@launch
-        val list = ordered.toMutableList()
-        list.add(toIndex, list.removeAt(fromIndex))
-        list.forEachIndexed { index, cat ->
-            if (cat.order != index) categoryDao.upsert(cat.copy(order = index))
-        }
-    }
-
-    fun moveNovel(novel: NovelEntity, categoryId: Long?) = viewModelScope.launch {
-        novelDao.updateCategory(novel.id, categoryId)
-    }
-
-    fun removeFromLibrary(novel: NovelEntity) = viewModelScope.launch {
-        novelDao.upsert(novel.copy(favorite = false))
-    }
 
     fun moveNovels(ids: Set<Long>, categoryId: Long?) = viewModelScope.launch {
         ids.forEach { novelDao.updateCategory(it, categoryId) }
@@ -430,14 +447,6 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun setDisplayMode(mode: LibraryDisplayMode) = viewModelScope.launch {
-        libraryPreferences.displayMode.set(mode)
-    }
-
-    fun setGridColumns(count: Int) = viewModelScope.launch {
-        libraryPreferences.gridColumns.set(count.coerceIn(2, 5))
-    }
-
     fun setSortField(field: SortField) = viewModelScope.launch {
         libraryPreferences.sortField.set(field)
     }
@@ -448,7 +457,6 @@ class LibraryViewModel @Inject constructor(
         libraryPreferences.sortDirection.set(next)
     }
 
-    /** Toggles [status] in the active filter set, or clears the set entirely when null. */
     /**
      * Tri-state status filter: INCLUDE/EXCLUDE membership per status ordinal.
      *
@@ -458,29 +466,39 @@ class LibraryViewModel @Inject constructor(
      * INCLUDE instead of flickering through ANY. The other transitions only
      * touch one set (untouched sets are never rewritten).
      */
-    fun setFilterStatusState(status: Int, state: io.grimoire.app.ui.component.sheet.FilterTriState) =
+    fun setFilterStatusState(status: Int, state: FilterTriState) =
         viewModelScope.launch {
             val inc = filterStatuses.value
             val exc = filterStatusesExclude.value
             when (state) {
-                io.grimoire.app.ui.component.sheet.FilterTriState.INCLUDE -> {
+                FilterTriState.INCLUDE -> {
                     libraryPreferences.filterStatuses.set(inc + status)
                     if (status in exc) libraryPreferences.filterStatusesExclude.set(exc - status)
                 }
-                io.grimoire.app.ui.component.sheet.FilterTriState.EXCLUDE -> {
+                FilterTriState.EXCLUDE -> {
                     libraryPreferences.filterStatusesExclude.set(exc + status)
                     if (status in inc) libraryPreferences.filterStatuses.set(inc - status)
                 }
-                io.grimoire.app.ui.component.sheet.FilterTriState.ANY -> {
+                FilterTriState.ANY -> {
                     if (status in inc) libraryPreferences.filterStatuses.set(inc - status)
                     if (status in exc) libraryPreferences.filterStatusesExclude.set(exc - status)
                 }
             }
         }
 
-    fun clearFilterStatuses() = viewModelScope.launch {
-        libraryPreferences.filterStatuses.set(emptySet())
-        libraryPreferences.filterStatusesExclude.set(emptySet())
+    /** Turns every filter off. Sorting stays as it is. */
+    fun clearFilters() = viewModelScope.launch {
+        with(libraryPreferences) {
+            filterStatuses.set(emptySet())
+            filterStatusesExclude.set(emptySet())
+            filterSourceIds.set(emptySet())
+            listOf(filterUnreadOnly, filterDownloadedOnly, filterNotifyEnabled, filterAutoDownloadEnabled)
+                .forEach { it.set(false) }
+            filterMinUserRating.set(1)
+            filterMaxUserRating.set(10)
+            filterType.set(NovelTypeFilter.ALL)
+            filterAdult.set(AdultFilter.ANY)
+        }
     }
 
     fun setFilterUnreadOnly(value: Boolean) = viewModelScope.launch {
@@ -524,10 +542,6 @@ class LibraryViewModel @Inject constructor(
             else -> current + sourceId
         }
         libraryPreferences.filterSourceIds.set(next)
-    }
-
-    fun setCategoryHidden(category: CategoryEntity, hidden: Boolean) = viewModelScope.launch {
-        categoryDao.upsert(category.copy(isHidden = hidden))
     }
 
     /** Requests a library refresh, keeping any unfinished manual refresh. */

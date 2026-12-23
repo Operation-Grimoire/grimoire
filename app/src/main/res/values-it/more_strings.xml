@@ -6,6 +6,7 @@
     <string name="action_pause">Pausa</string>
     <string name="action_resume">Riprendi</string>
     <string name="action_expand">Espandi</string>
+    <string name="action_show_more">Mostra di più</string>
     <string name="action_collapse">Comprimi</string>
     <string name="action_clear_log">Cancella registro</string>
     <string name="action_set">Imposta</string>
@@ -22,17 +23,19 @@
     <string name="status_queued">In coda</string>
     <string name="status_downloaded">Scaricato</string>
     <string name="chapter_cancel_download">Annulla download</string>
-    <string name="chapter_downloaded_refresh_queued">Scaricato · aggiornamento in coda</string>
+    <string name="chapter_remove_failed_download">Rimuovi download non riuscito</string>
+    <string name="chapter_download_failed">Download non riuscito</string>
+    <string name="chapter_downloaded_refresh_queued">Scaricato, aggiornamento in coda</string>
     <string name="chapter_cancel_refresh">Annulla aggiornamento</string>
-    <string name="chapter_downloaded_refreshing">Scaricato · aggiornamento in corso</string>
-    <string name="chapter_downloaded_refresh_failed">Scaricato · aggiornamento non riuscito</string>
+    <string name="chapter_downloaded_refreshing">Scaricato, aggiornamento in corso</string>
+    <string name="chapter_downloaded_refresh_failed">Scaricato, aggiornamento non riuscito</string>
 
     <!-- More -->
     <string name="more_title">Altro</string>
     <string name="more_incognito">Modalità incognito</string>
     <string name="more_incognito_enabled">Cronologia non registrata in questa sessione</string>
     <string name="more_incognito_disabled">Sospendi la cronologia di lettura ed esplorazione</string>
-    <string name="incognito_banner">Incognito · cronologia sospesa</string>
+    <string name="incognito_banner">La cronologia è sospesa</string>
     <string name="more_updates">Aggiornamenti</string>
     <plurals name="more_subscribed_updates_summary">
         <item quantity="one">%1$d nuovo capitolo dai romanzi seguiti</item>
@@ -239,26 +242,20 @@
     <plurals name="tasks_error_count"><item quantity="one">%1$d errore</item><item quantity="many">%1$d errori</item><item quantity="other">%1$d errori</item></plurals>
     <string name="tasks_sync_failed">Sincronizzazione della libreria non riuscita · %1$s</string>
     <string name="library_update_downloading_new">Download dei nuovi capitoli</string>
-    <string name="library_update_chapter_queued">%1$s · +%2$d in coda</string>
+    <string name="library_update_unexpected_error">Si è verificato un problema</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d nuovo capitolo bloccato</item><item quantity="many">%1$d nuovi capitoli bloccati</item><item quantity="other">%1$d nuovi capitoli bloccati</item></plurals>
-    <string name="library_update_new_with_locked">%1$s · %2$d bloccati</string>
+    <string name="library_update_new_with_locked">%1$s, %2$d bloccati</string>
 
     <!-- Library updates -->
     <string name="updates_title">Aggiornamenti</string>
     <string name="updates_open_novel">Apri romanzo</string>
     <string name="updates_delete_from_log">Elimina dal registro</string>
-    <string name="updates_empty">Ancora nessun aggiornamento.\nI nuovi capitoli trovati aggiornando la libreria compaiono qui.</string>
-    <string name="updates_tab_subscribed">Seguiti</string>
+    <string name="updates_empty">Nessun nuovo capitolo</string>
+    <string name="updates_tab_subscribed">Notifiche attive</string>
     <string name="updates_tab_all">Tutti</string>
-    <string name="updates_subscribed_empty">Ancora nessun aggiornamento dai romanzi seguiti.</string>
-    <string name="updates_clear_title">Cancellare il registro aggiornamenti?</string>
-    <string name="updates_clear_message">Rimuove definitivamente ogni voce dal registro aggiornamenti. La libreria e i capitoli non vengono interessati.</string>
-    <plurals name="updates_count_new"><item quantity="one">%1$d nuovo</item><item quantity="many">%1$d nuovi</item><item quantity="other">%1$d nuovi</item></plurals>
-    <plurals name="updates_count_locked"><item quantity="one">%1$d bloccato</item><item quantity="many">%1$d bloccati</item><item quantity="other">%1$d bloccati</item></plurals>
-    <plurals name="updates_count_downloaded"><item quantity="one">%1$d scaricato</item><item quantity="many">%1$d scaricati</item><item quantity="other">%1$d scaricati</item></plurals>
-    <string name="updates_all_downloaded">Tutti scaricati</string>
+    <string name="updates_clear_title">Cancellare gli aggiornamenti?</string>
+    <string name="updates_clear">Cancella aggiornamenti</string>
     <string name="updates_unlocked">Sbloccato</string>
-    <plurals name="updates_count_unlocked"><item quantity="one">%1$d sbloccato</item><item quantity="many">%1$d sbloccati</item><item quantity="other">%1$d sbloccati</item></plurals>
 
     <!-- History -->
     <string name="history_title">Cronologia</string>
@@ -266,25 +263,29 @@
     <string name="history_browsing">Esplorazione</string>
     <string name="history_clear_reading">Cancella cronologia di lettura</string>
     <string name="history_clear_browsing">Cancella cronologia di esplorazione</string>
-    <string name="history_reading_empty">Ancora nessuna cronologia di lettura.\nI capitoli che apri nel lettore compaiono qui.</string>
-    <string name="history_browsing_empty">Ancora nessuna cronologia di esplorazione.\nI romanzi che apri in Esplora (e che non hai aggiunto alla libreria) compaiono qui.</string>
+    <string name="history_reading_empty">Nessuna cronologia di lettura</string>
+    <string name="history_browsing_empty">Nessuna cronologia di esplorazione</string>
     <string name="history_clear_reading_title">Cancellare la cronologia di lettura?</string>
     <string name="history_clear_browsing_title">Cancellare la cronologia di esplorazione?</string>
-    <string name="history_clear_reading_message">Rimuove definitivamente ogni voce dalla cronologia di lettura. La libreria e i capitoli non vengono interessati.</string>
-    <string name="history_clear_browsing_message">Rimuove definitivamente ogni voce dalla cronologia di esplorazione. La libreria non viene interessata.</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d capitolo</item><item quantity="many">%1$d capitoli</item><item quantity="other">%1$d capitoli</item></plurals>
 
     <!-- Update warnings -->
-    <string name="update_issues_title">Avvisi di aggiornamento</string>
-    <string name="update_issues_empty">Nessun problema.\nI romanzi che non si aggiornano compaiono qui.</string>
-    <string name="update_issue_source_missing">Fonte non installata: saltato</string>
-    <string name="update_issue_no_chapters">La fonte non ha restituito capitoli: elenco esistente mantenuto</string>
-    <string name="update_issue_chapter_list_changed">L\'elenco dei capitoli della fonte è cambiato troppo: elenco esistente mantenuto</string>
-    <string name="update_issue_incomplete_data">La fonte ha restituito dati incompleti: titolo/copertina precedenti mantenuti</string>
+    <string name="update_issues_title">Problemi di aggiornamento</string>
+    <string name="update_issues_empty">Nessun problema di aggiornamento</string>
+    <string name="update_issue_source_missing">Fonte non installata</string>
+    <string name="update_issue_no_chapters">La fonte non ha restituito capitoli. Il tuo elenco è stato mantenuto.</string>
+    <string name="update_issue_chapter_list_changed">Molti capitoli non sono più nella fonte. Il tuo elenco è stato mantenuto.</string>
+    <string name="update_issue_incomplete_data">Titolo o copertina mancano nella fonte. I tuoi sono stati mantenuti.</string>
+    <string name="update_issue_many_chapters">Troppi capitoli apparsi insieme per elencarli negli Aggiornamenti</string>
+    <string name="update_issue_no_connection">Nessuna connessione a Internet</string>
+    <string name="update_issue_blocked">Il sito web richiede una verifica. Aprilo per continuare.</string>
+    <string name="update_issue_not_responding">La fonte non risponde</string>
+    <string name="update_issue_unreadable">Impossibile leggere questo romanzo dalla fonte</string>
     <string name="update_issues_retry_all">Riprova tutti</string>
     <string name="update_issues_dismiss_all">Ignora tutti</string>
     <string name="update_issue_dismiss">Ignora</string>
     <string name="update_issue_install_source">Installa fonte</string>
+    <string name="update_issue_open_website">Apri sito web</string>
 
     <!-- Crash report -->
     <string name="crash_title">L’app si è arrestata</string>

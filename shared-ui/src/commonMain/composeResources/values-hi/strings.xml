@@ -15,12 +15,15 @@
     <string name="color_theme_midnight">आधी रात</string>
     <string name="action_clear_selection">चयन हटाएँ</string>
     <string name="action_select_all">सभी चुनें</string>
-    <string name="filter_all">सभी</string>
+    <string name="action_deselect_all">सभी का चयन हटाएँ</string>
+    <string name="action_more">और</string>
+    <string name="filter_any">कोई भी</string>
     <plurals name="source_filter_selected_count">
         <item quantity="one">%1$d चुना गया</item>
         <item quantity="other">%1$d चुने गए</item>
     </plurals>
-    <string name="filter_included_excluded">%1$d शामिल · %2$d बाहर</string>
+    <string name="filter_included_count">%1$d शामिल</string>
+    <string name="filter_excluded_count">%1$d बाहर</string>
     <string name="action_decrease">घटाएँ</string>
     <string name="action_increase">बढ़ाएँ</string>
     <plurals name="selection_count">
@@ -83,10 +86,9 @@
     <string name="reader_next">अगला</string>
     <string name="reader_next_chapter">अगला अध्याय →</string>
     <string name="reader_end_of_book">किताब समाप्त</string>
-    <string name="library_auto_download_enabled">ऑटो-डाउनलोड चालू है</string>
     <string name="library_epub_badge">EPUB</string>
     <string name="library_locked_chapters">लॉक किए गए अध्याय</string>
-    <string name="library_notifications_enabled">सूचनाएँ चालू हैं</string>
+    <string name="library_unread_count">अनपढ़े: %1$d</string>
     <string name="novel_your_rating">आपकी रेटिंग</string>
     <string name="action_show_less">कम दिखाएँ</string>
     <string name="action_show_more">और दिखाएँ</string>
