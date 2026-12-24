@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">アカウントと同期</string>
-    <string name="settings_account_subtitle">ログインしてライブラリをデバイス間で同期</string>
-    <string name="settings_account_sync_failed">前回の同期に失敗しました</string>
     <string name="settings_account_expired">同期するには再度サインインしてください</string>
     <string name="account_intro_title">ライブラリを同期</string>
     <string name="account_intro_body">ログインすると、ライブラリ、カテゴリ、評価、既読の章をすべてのデバイスでそろえられます。</string>

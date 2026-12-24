@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">시스템</string>
     <string name="appearance_theme_light">밝게</string>
     <string name="appearance_theme_dark">어둡게</string>
-    <string name="appearance_color_palette">색상 팔레트</string>
-    <string name="appearance_color_palette_summary">앱 전체에 사용할 강조 색상 팔레트를 선택하세요.</string>
-    <string name="appearance_color_palette_disabled">사용자 지정 팔레트를 선택하려면 동적 색상을 끄세요.</string>
+    <string name="appearance_color_theme_summary">앱의 색상 테마를 선택하세요.</string>
+    <string name="appearance_color_theme_disabled">색상 테마를 선택하려면 동적 색상을 끄세요.</string>
     <string name="color_theme_default">기본</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">바다</string>
@@ -77,4 +76,6 @@
     <string name="novel_rating_out_of_five">5점 만점에 %1$s점</string>
     <string name="novel_rating_out_of_five_on">%2$s에서 5점 만점에 %1$s점</string>
     <string name="novel_action_rated">평점 %1$d/10</string>
+    <string name="novel_read_progress">%2$d개 중 %1$d개 읽음</string>
+    <string name="library_all_read">모든 챕터 읽음</string>
 </resources>

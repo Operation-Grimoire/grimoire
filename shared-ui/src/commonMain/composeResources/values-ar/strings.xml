@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">النظام</string>
     <string name="appearance_theme_light">فاتحة</string>
     <string name="appearance_theme_dark">داكنة</string>
-    <string name="appearance_color_palette">لوحة الألوان</string>
-    <string name="appearance_color_palette_summary">اختر لوحة الألوان المميزة المستخدمة في التطبيق.</string>
-    <string name="appearance_color_palette_disabled">أوقف الألوان الديناميكية لاختيار لوحة مخصصة.</string>
+    <string name="appearance_color_theme_summary">اختر سمة ألوان التطبيق.</string>
+    <string name="appearance_color_theme_disabled">أوقف الألوان الديناميكية لاختيار سمة ألوان.</string>
     <string name="color_theme_default">الافتراضية</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">المحيط</string>
@@ -87,4 +86,6 @@
     <string name="novel_rating_out_of_five">%1$s من 5</string>
     <string name="novel_rating_out_of_five_on">%1$s من 5 على %2$s</string>
     <string name="novel_action_rated">التقييم %1$d/10</string>
+    <string name="novel_read_progress">قُرئ %1$d من %2$d</string>
+    <string name="library_all_read">قُرئت كل الفصول</string>
 </resources>

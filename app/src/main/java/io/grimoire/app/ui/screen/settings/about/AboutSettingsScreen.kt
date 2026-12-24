@@ -1,7 +1,15 @@
 package io.grimoire.app.ui.screen.settings.about
 
-import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.SettingsNavRow
+import io.grimoire.app.ui.settings.SettingsSwitchRow
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import io.grimoire.ui.icon.*
 import android.app.Activity
 import android.content.Context
@@ -14,19 +22,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,15 +48,14 @@ import io.grimoire.app.BuildConfig
 import io.grimoire.app.R
 import io.grimoire.app.data.preferences.UpdateChannel
 import io.grimoire.app.data.update.releaseChangelogUrl
-import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.app.ui.update.AppUpdateViewModel
 import io.grimoire.app.ui.update.CheckState
 import io.grimoire.app.ui.update.openGitHubReleasePage
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutSettingsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToTours: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AboutSettingsViewModel = hiltViewModel(),
 ) {
@@ -87,148 +88,110 @@ fun AboutSettingsScreen(
     val channel by viewModel.channel.collectAsState()
     val autoPopupEnabled by viewModel.autoPopupEnabled.collectAsState()
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                title = { Text(stringResource(R.string.about_title)) },
+    SettingsPageScaffold(stringResource(R.string.about_title), onNavigateBack, modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AsyncImage(
+                model = R.mipmap.ic_launcher,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(16.dp)),
             )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    AsyncImage(
-                        model = R.mipmap.ic_launcher,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(16.dp)),
-                    )
-                    Spacer(Modifier.size(12.dp))
-                    Text("Grimoire", style = MaterialTheme.typography.headlineSmall)
-                }
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_version)) },
-                    supportingContent = { Text(version ?: "–") },
+            Spacer(Modifier.size(12.dp))
+            Text("Grimoire", style = MaterialTheme.typography.headlineSmall)
+        }
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.about_version)) },
+            supportingContent = { Text(version ?: "–") },
+        )
+        UpdateCheckRow(checkState, onClick = updateViewModel::checkForUpdates)
+        ListItem(
+            headlineContent = { Text(SettingEntry.Changelog.titleText) },
+            trailingContent = {
+                Icon(
+                    AppIcons.OpenInNew,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
+            },
+            modifier = Modifier.settingAnchor(SettingEntry.Changelog).clickable {
+                openGitHubReleasePage(context, uriHandler, releaseChangelogUrl(version))
+            },
+        )
 
-            item {
-                val checking = checkState is CheckState.Checking
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_check_updates)) },
-                    supportingContent = when (checkState) {
-                        CheckState.Idle -> null
-                        CheckState.Checking -> R.string.about_checking
-                        CheckState.UpToDate -> R.string.about_latest_version
-                        CheckState.Error -> R.string.about_check_failed
-                    }?.let { status ->
-                        {
-                            Text(
-                                stringResource(status),
-                                color = if (checkState is CheckState.Error) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    trailingContent = {
-                        when (checkState) {
-                            CheckState.Checking -> CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            CheckState.UpToDate -> Icon(
-                                AppIcons.CheckCircle,
-                                contentDescription = stringResource(R.string.about_up_to_date),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            CheckState.Error -> Icon(
-                                AppIcons.Refresh,
-                                contentDescription = stringResource(R.string.action_retry),
-                            )
-                            CheckState.Idle -> Icon(
-                                AppIcons.Refresh,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    modifier = Modifier.clickable(enabled = !checking) {
-                        updateViewModel.checkForUpdates()
-                    },
-                )
-            }
-
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_show_changelog)) },
-                    trailingContent = {
-                        Icon(
-                            AppIcons.OpenInNew,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        openGitHubReleasePage(context, uriHandler, releaseChangelogUrl(version))
-                    },
-                )
-            }
-
-            item { SettingsSectionHeader(stringResource(R.string.about_updates_section)) }
-            items(UpdateChannel.entries.toList()) { entry ->
+        Column(Modifier.settingAnchor(SettingEntry.UpdateChannel).selectableGroup()) {
+            SettingsSectionHeader(SettingEntry.UpdateChannel.titleText)
+            UpdateChannel.entries.forEach { entry ->
                 val selected = channel == entry
                 ListItem(
-                    leadingContent = {
-                        RadioButton(selected = selected, onClick = {
-                            viewModel.setChannel(entry)
-                            updateViewModel.resetCheckState()
-                        })
-                    },
+                    leadingContent = { RadioButton(selected = selected, onClick = null) },
                     headlineContent = { Text(entry.localizedDisplayName()) },
                     supportingContent = { Text(entry.localizedDescription()) },
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.selectable(selected = selected, role = Role.RadioButton) {
                         viewModel.setChannel(entry)
                         updateViewModel.resetCheckState()
                     },
                 )
             }
-
-            item {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.about_update_popups),
-                    checked = autoPopupEnabled,
-                    onCheckedChange = { viewModel.setAutoPopupEnabled(it) },
-                )
-            }
-
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.about_build_details)) },
-                    trailingContent = {
-                        Icon(AppIcons.ContentCopy, contentDescription = null)
-                    },
-                    modifier = Modifier.clickable {
-                        clipboard.setText(AnnotatedString(versionDetails))
-                        Toast.makeText(context, buildCopiedMessage, Toast.LENGTH_SHORT).show()
-                    },
-                )
-            }
         }
+        SettingsSwitchRow(SettingEntry.UpdatePopups, autoPopupEnabled, { viewModel.setAutoPopupEnabled(it) })
+
+        ListItem(
+            headlineContent = { Text(SettingEntry.BuildDetails.titleText) },
+            trailingContent = { Icon(AppIcons.ContentCopy, contentDescription = null) },
+            modifier = Modifier.settingAnchor(SettingEntry.BuildDetails).clickable {
+                clipboard.setText(AnnotatedString(versionDetails))
+                Toast.makeText(context, buildCopiedMessage, Toast.LENGTH_SHORT).show()
+            },
+        )
+        SettingsNavRow(SettingEntry.Tours, onNavigateToTours)
     }
+}
+
+/** Asks for a new version, and says below its name how that went. */
+@Composable
+private fun UpdateCheckRow(state: CheckState, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(SettingEntry.UpdateCheck.titleText) },
+        supportingContent = when (state) {
+            CheckState.Idle -> null
+            CheckState.Checking -> R.string.about_checking
+            CheckState.UpToDate -> R.string.about_latest_version
+            CheckState.Error -> R.string.about_check_failed
+        }?.let { status ->
+            {
+                Text(
+                    stringResource(status),
+                    color = if (state is CheckState.Error) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        trailingContent = {
+            when (state) {
+                CheckState.Checking -> CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+                CheckState.UpToDate -> Icon(
+                    AppIcons.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                CheckState.Error, CheckState.Idle -> Icon(
+                    AppIcons.Refresh,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        modifier = Modifier.settingAnchor(SettingEntry.UpdateCheck).clickable(enabled = state !is CheckState.Checking, onClick = onClick),
+    )
 }
 
 private fun Context.findActivity(): Activity? {

@@ -8,14 +8,12 @@
     <string name="action_expand">توسيع</string>
     <string name="action_show_more">عرض المزيد</string>
     <string name="action_collapse">طي</string>
-    <string name="action_clear_log">مسح السجل</string>
     <string name="action_set">تعيين الوقت</string>
     <string name="action_disconnect">قطع الاتصال</string>
     <string name="action_dismiss">تجاهل</string>
     <string name="action_skip">تخطٍّ</string>
     <string name="action_next">التالي</string>
     <string name="status_error">خطأ</string>
-    <string name="status_warning">تحذير</string>
     <string name="status_completed">مكتمل</string>
     <string name="status_queued">في الانتظار</string>
     <string name="status_downloaded">منزّل</string>
@@ -32,14 +30,6 @@
     <string name="more_incognito">التصفّح المتخفي</string>
     <string name="incognito_banner">السجل متوقف مؤقتًا</string>
     <string name="more_updates">التحديثات</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="zero">%1$d فصل جديد من الروايات المشترك فيها</item>
-        <item quantity="one">%1$d فصل جديد من الروايات المشترك فيها</item>
-        <item quantity="two">%1$d فصلان جديدان من الروايات المشترك فيها</item>
-        <item quantity="few">%1$d فصول جديدة من الروايات المشترك فيها</item>
-        <item quantity="many">%1$d فصلًا جديدًا من الروايات المشترك فيها</item>
-        <item quantity="other">%1$d فصل جديد من الروايات المشترك فيها</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="zero">%1$d فصل جديد في مكتبتك</item>
         <item quantity="one">%1$d فصل جديد في مكتبتك</item>
@@ -50,23 +40,6 @@
     </plurals>
     <string name="more_history">السجل</string>
     <string name="more_downloads">التنزيلات</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="zero">قيد التنفيذ: %1$d</item>
-        <item quantity="one">قيد التنفيذ: %1$d</item>
-        <item quantity="two">قيد التنفيذ: %1$d</item>
-        <item quantity="few">قيد التنفيذ: %1$d</item>
-        <item quantity="many">قيد التنفيذ: %1$d</item>
-        <item quantity="other">قيد التنفيذ: %1$d</item>
-    </plurals>
-    <string name="more_tasks">المهام</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="zero">%1$d رواية تحتاج إلى انتباه</item>
-        <item quantity="one">%1$d رواية تحتاج إلى انتباه</item>
-        <item quantity="two">%1$d روايتان تحتاجان إلى انتباه</item>
-        <item quantity="few">%1$d روايات تحتاج إلى انتباه</item>
-        <item quantity="many">%1$d روايةً تحتاج إلى انتباه</item>
-        <item quantity="other">%1$d رواية تحتاج إلى انتباه</item>
-    </plurals>
     <string name="more_statistics">الإحصاءات</string>
     <string name="more_tours">الجولات</string>
     <string name="more_about">حول</string>
@@ -90,7 +63,7 @@
     <string name="tour_step_more_title">المزيد</string>
     <string name="tour_step_more_body">التنزيلات والإحصاءات والنسخ الاحتياطية والإعدادات موجودة ضمن «المزيد».</string>
     <string name="tour_step_done_title">اكتملت الجولة</string>
-    <string name="tour_step_done_body">يمكنك إعادة أي جولة من قسم الجولات ضمن المزيد.</string>
+    <string name="tour_step_done_body">يمكنك إعادة أي جولة من قسم الجولات ضمن «حول».</string>
     <string name="tour_library_title">جولة المكتبة</string>
     <string name="tour_library_description">البحث والتصفية والفئات والإجراءات الجماعية.</string>
     <string name="tour_step_library_find_title">البحث والتصفية</string>
@@ -123,7 +96,7 @@
     <string name="tour_step_novel_downloads_title">القراءة دون اتصال</string>
     <string name="tour_step_novel_downloads_body">نزّل الفصول لقراءتها دون اتصال بالإنترنت.</string>
     <string name="tour_step_novel_chapters_title">أدوات الفصول</string>
-    <string name="tour_step_novel_chapters_body">ابحث في قائمة الفصول ورتّبها. انقر على عدد الفصول للانتقال إلى فصل، أو اضغط مطولًا على الفصول لتحديد عدة فصول.</string>
+    <string name="tour_step_novel_chapters_body">ابحث في قائمة الفصول ورتّبها. انقر على «انتقال» للذهاب إلى فصل، أو اضغط مطولًا على الفصول لتحديد عدة فصول.</string>
     <string name="tour_step_novel_read_title">ابدأ القراءة</string>
     <string name="tour_step_novel_read_body">ابدأ من الفصل الأول، أو تابع من حيث توقفت.</string>
     <string name="tour_reader_title">جولة القارئ</string>
@@ -188,7 +161,6 @@
     <string name="downloads_cancel_failed">مسح التنزيلات الفاشلة</string>
     <string name="downloads_redownload">التنزيل مجددًا</string>
     <string name="downloads_delete_download">حذف التنزيل</string>
-    <string name="downloads_delete_options">خيارات التنزيل</string>
     <string name="downloads_empty">لا توجد تنزيلات</string>
     <string name="downloads_filter_downloading">قيد التنزيل</string>
     <string name="downloads_filter_queued">في الانتظار</string>
@@ -233,7 +205,6 @@
     <string name="statistics_words_read">الكلمات المقروءة</string>
     <string name="statistics_novels_completed">الروايات المكتملة</string>
     <string name="statistics_novels_started">الروايات التي بدأتها</string>
-    <string name="statistics_last_read">آخر قراءة</string>
     <string name="statistics_library">المكتبة</string>
     <string name="statistics_library_novels">الروايات</string>
     <string name="statistics_library_chapters">الفصول</string>
@@ -241,21 +212,13 @@
     <string name="statistics_downloaded">الفصول المنزّلة</string>
     <string name="statistics_empty_hint">اقرأ بعض الفصول لبدء تتبّع الإحصاءات.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">المهام</string>
-    <string name="tasks_empty">لا توجد مهام بعد.\nتظهر التنزيلات وتحديثات المكتبة هنا.</string>
-    <string name="tasks_running">قيد التشغيل</string>
-    <string name="tasks_history">السجل</string>
-    <string name="tasks_clear_title">هل تريد مسح سجل المهام؟</string>
-    <string name="tasks_clear_message">يزيل التنزيلات وتحديثات المكتبة المنتهية من هذه القائمة. لا تتأثر المهام الجارية.</string>
-    <string name="tasks_cancel_named">إلغاء %1$s</string>
-    <string name="tasks_finished_with_errors">انتهت مع أخطاء</string>
-    <string name="tasks_error_unknown">حدث خطأ ما. حاول لاحقًا.</string>
-    <string name="tasks_error_timed_out">انتهت مهلة الاتصال</string>
-    <string name="tasks_error_offline">لا يوجد اتصال بالإنترنت</string>
-    <string name="tasks_updating_library">جارٍ تحديث المكتبة</string>
-    <string name="tasks_starting">جارٍ البدء…</string>
-    <plurals name="tasks_novels_progress">
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">حدث خطأ ما. حاول لاحقًا.</string>
+    <string name="library_update_error_timed_out">انتهت مهلة الاتصال</string>
+    <string name="library_update_error_offline">لا يوجد اتصال بالإنترنت</string>
+    <string name="library_update_running">جارٍ تحديث المكتبة</string>
+    <string name="library_update_starting">جارٍ البدء…</string>
+    <plurals name="library_update_novels_progress">
         <item quantity="zero">%1$d / %2$d رواية</item>
         <item quantity="one">%1$d / %2$d رواية</item>
         <item quantity="two">%1$d / %2$d روايتين</item>
@@ -263,34 +226,7 @@
         <item quantity="many">%1$d / %2$d روايةً</item>
         <item quantity="other">%1$d / %2$d رواية</item>
     </plurals>
-    <string name="tasks_downloading_chapters">جارٍ تنزيل الفصول</string>
-    <plurals name="tasks_chapters_remaining">
-        <item quantity="zero">المتبقي: %1$d فصل</item>
-        <item quantity="one">المتبقي: %1$d فصل</item>
-        <item quantity="two">المتبقي: %1$d فصلان</item>
-        <item quantity="few">المتبقي: %1$d فصول</item>
-        <item quantity="many">المتبقي: %1$d فصلًا</item>
-        <item quantity="other">المتبقي: %1$d فصل</item>
-    </plurals>
-    <string name="tasks_downloads">التنزيلات</string>
-    <string name="tasks_library_sync">تحديثات المكتبة</string>
-    <plurals name="tasks_downloaded_summary">
-        <item quantity="zero">تم تنزيل %1$d فصل</item>
-        <item quantity="one">تم تنزيل %1$d فصل</item>
-        <item quantity="two">تم تنزيل %1$d فصلين</item>
-        <item quantity="few">تم تنزيل %1$d فصول</item>
-        <item quantity="many">تم تنزيل %1$d فصلًا</item>
-        <item quantity="other">تم تنزيل %1$d فصل</item>
-    </plurals>
-    <plurals name="tasks_failed_count">
-        <item quantity="zero">الفاشلة: %1$d</item>
-        <item quantity="one">الفاشلة: %1$d</item>
-        <item quantity="two">الفاشلة: %1$d</item>
-        <item quantity="few">الفاشلة: %1$d</item>
-        <item quantity="many">الفاشلة: %1$d</item>
-        <item quantity="other">الفاشلة: %1$d</item>
-    </plurals>
-    <plurals name="tasks_new_chapters">
+    <plurals name="library_update_new_chapters">
         <item quantity="zero">%1$d فصل جديد</item>
         <item quantity="one">%1$d فصل جديد</item>
         <item quantity="two">%1$d فصلان جديدان</item>
@@ -298,7 +234,7 @@
         <item quantity="many">%1$d فصلًا جديدًا</item>
         <item quantity="other">%1$d فصل جديد</item>
     </plurals>
-    <plurals name="tasks_warning_count">
+    <plurals name="library_update_warning_count">
         <item quantity="zero">%1$d تحذير</item>
         <item quantity="one">%1$d تحذير</item>
         <item quantity="two">%1$d تحذيران</item>
@@ -306,7 +242,7 @@
         <item quantity="many">%1$d تحذيرًا</item>
         <item quantity="other">%1$d تحذير</item>
     </plurals>
-    <plurals name="tasks_error_count">
+    <plurals name="library_update_error_count">
         <item quantity="zero">%1$d خطأ</item>
         <item quantity="one">%1$d خطأ</item>
         <item quantity="two">%1$d خطآن</item>
@@ -344,6 +280,7 @@
     <string name="history_reading_empty">لا يوجد سجل قراءة</string>
     <string name="history_browsing_empty">لا يوجد سجل تصفّح</string>
     <string name="history_clear_reading_title">هل تريد مسح سجل القراءة؟</string>
+    <string name="history_clear_reading_chart">سيُمسح أيضًا الرسم البياني الأسبوعي في الإحصاءات.</string>
     <string name="history_clear_browsing_title">هل تريد مسح سجل التصفّح؟</string>
     <plurals name="history_chapter_count">
         <item quantity="zero">%1$d فصل</item>
@@ -400,4 +337,15 @@
     <string name="tts_error_no_readable_text">لا يحتوي هذا الفصل على نص قابل للقراءة</string>
     <string name="extension_download_failed_http">فشل التنزيل: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">المصدر غير متاح. نزّل الفصل للاستماع إليه دون اتصال</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">يوقف تسجيل السجل مؤقتًا</string>
+    <plurals name="more_updates_new"><item quantity="zero">%1$d جديد</item><item quantity="one">%1$d جديد</item><item quantity="two">%1$d جديدان</item><item quantity="few">%1$d جديدة</item><item quantity="many">%1$d جديدًا</item><item quantity="other">%1$d جديد</item></plurals>
+    <string name="more_history_today">قرأت اليوم</string>
+    <string name="more_history_yesterday">قرأت أمس</string>
+    <string name="more_history_on">آخر قراءة: %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="zero">%1$d هذا الأسبوع</item><item quantity="one">%1$d هذا الأسبوع</item><item quantity="two">%1$d هذا الأسبوع</item><item quantity="few">%1$d هذا الأسبوع</item><item quantity="many">%1$d هذا الأسبوع</item><item quantity="other">%1$d هذا الأسبوع</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="zero">%1$d رواية لا تتحدّث</item><item quantity="one">%1$d رواية لا تتحدّث</item><item quantity="two">%1$d روايتان لا تتحدّثان</item><item quantity="few">%1$d روايات لا تتحدّث</item><item quantity="many">%1$d رواية لا تتحدّث</item><item quantity="other">%1$d رواية لا تتحدّث</item></plurals>
+    <string name="statistics_this_week">هذا الأسبوع</string>
+    <string name="statistics_weekly_description">الفصول المقروءة كل أسبوع، آخر 12 أسبوعًا</string>
 </resources>

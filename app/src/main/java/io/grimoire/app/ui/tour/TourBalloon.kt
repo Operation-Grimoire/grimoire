@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -169,18 +170,24 @@ private fun BalloonContent(
         Text(stringResource(step.titleRes), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(step.bodyRes), style = MaterialTheme.typography.bodyMedium)
 
+        // The balloon has the reversed colors, so its buttons have theirs too.
+        val textColor = MaterialTheme.colorScheme.inversePrimary
         step.actions.forEach { action ->
-            OutlinedButton(onClick = { onAction(action) }) { Text(stringResource(action.labelRes)) }
+            OutlinedButton(onClick = { onAction(action) }, colors = ButtonDefaults.outlinedButtonColors(contentColor = textColor)) { Text(stringResource(action.labelRes)) }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tour_progress, index + 1, stepCount), style = MaterialTheme.typography.labelMedium)
             if (!last) {
                 Spacer(Modifier.size(8.dp))
-                TextButton(onClick = onSkip) { Text(stringResource(R.string.action_skip)) }
+                TextButton(onClick = onSkip, colors = ButtonDefaults.textButtonColors(contentColor = textColor)) { Text(stringResource(R.string.action_skip)) }
             }
             Spacer(Modifier.weight(1f))
-            if (index > 0) TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
+            if (index > 0) {
+                TextButton(onClick = onBack, colors = ButtonDefaults.textButtonColors(contentColor = textColor)) {
+                    Text(stringResource(R.string.action_back))
+                }
+            }
             Button(onClick = onNext) {
                 Text(stringResource(if (last) R.string.action_done else R.string.action_next))
             }

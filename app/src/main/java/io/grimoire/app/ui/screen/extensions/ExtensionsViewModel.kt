@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.auth.github.GitHubAuthStore
 import io.grimoire.app.data.local.entity.RepoEntity
+import io.grimoire.app.data.preferences.AppLanguagePreferences
 import io.grimoire.app.extension.ExtensionInstallCoordinator
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.InstallState
@@ -39,6 +40,7 @@ class ExtensionsViewModel @Inject constructor(
     private val repository: ExtensionRepository,
     private val coordinator: ExtensionInstallCoordinator,
     private val extensionManager: ExtensionManager,
+    appLanguages: AppLanguagePreferences,
     githubAuthStore: GitHubAuthStore,
 ) : ViewModel() {
 
@@ -79,9 +81,18 @@ class ExtensionsViewModel @Inject constructor(
     private val _nameFilter = MutableStateFlow("")
     val nameFilter: StateFlow<String> = _nameFilter.asStateFlow()
 
-    /** Language codes this list is narrowed to. Empty = every language. */
-    private val _languageFilter = MutableStateFlow<Set<String>>(emptySet())
-    val languageFilter: StateFlow<Set<String>> = _languageFilter.asStateFlow()
+    private val contentLanguages = appLanguages.enabled.changes()
+        .map { languages -> languages.mapTo(mutableSetOf()) { languageKey(it.code) } as Set<String> }
+
+    /** The languages chosen on this page. It lasts one visit and never changes the setting; null = follow it. */
+    private val chosenLanguages = MutableStateFlow<Set<String>?>(null)
+    val languagesChosen: StateFlow<Boolean> = chosenLanguages.map { it != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Languages the available extensions are narrowed to: the content languages unless others are chosen here. Empty = every language. */
+    private val languages = combine(chosenLanguages, contentLanguages) { chosen, content -> chosen ?: content }
+    val languageFilter: StateFlow<Set<String>> = languages
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _adultFilter = MutableStateFlow(AdultFilter.ALL)
     val adultFilter: StateFlow<AdultFilter> = _adultFilter.asStateFlow()
@@ -93,12 +104,15 @@ class ExtensionsViewModel @Inject constructor(
     fun setAdultFilter(value: AdultFilter) { _adultFilter.value = value }
     fun setSection(value: ExtensionSection) { _section.value = value }
 
-    fun toggleLanguage(code: String) = _languageFilter.update { if (code in it) it - code else it + code }
-    fun clearLanguageFilter() { _languageFilter.value = emptySet() }
+    fun toggleLanguage(code: String) {
+        val current = languageFilter.value
+        chosenLanguages.value = if (code in current) current - code else current + code
+    }
+    fun showAllLanguages() { chosenLanguages.value = emptySet() }
 
     fun clearFilters() {
         _nameFilter.value = ""
-        _languageFilter.value = emptySet()
+        chosenLanguages.value = null
         _adultFilter.value = AdultFilter.ALL
         _section.value = ExtensionSection.ALL
     }
@@ -108,7 +122,8 @@ class ExtensionsViewModel @Inject constructor(
     val ui: StateFlow<ExtensionsUi?> = combine(
         combine(repository.loaded, items) { loaded, items -> items.takeIf { loaded } },
         _nameFilter.debounce(120L),
-        _languageFilter,
+        // Not languageFilter, which starts empty: the list waits for the setting instead of changing after it.
+        languages,
         _adultFilter,
     ) { items, query, languages, adult ->
         items?.let { projectExtensions(it, query, languages, adult) }

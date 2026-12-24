@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,9 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.grimoire.api.source.feature.ConfigurableSource
 import io.grimoire.api.source.feature.MultiHostSource
 import io.grimoire.api.source.feature.MultiLanguageSource
@@ -99,26 +102,26 @@ internal fun ExtensionRow(
                 { OutlinedButton(onClick = onInstallOrUpdate) { Text(stringResource(R.string.extensions_update)) } }
             }
             item is ExtensionItem.Available -> {
-                {
-                    val label = stringResource(R.string.action_install)
-                    PlainTooltipIconButton(onClick = onInstallOrUpdate, tooltip = label) {
-                        Icon(AppIcons.Download, contentDescription = label)
-                    }
-                }
+                { OutlinedButton(onClick = onInstallOrUpdate) { Text(stringResource(R.string.action_install)) } }
             }
             else -> null
         },
     )
 }
 
+/**
+ * One line of one height in every script. A language's own name can be in a taller script than the
+ * version next to it, and a list row takes two texts on different baselines for two lines.
+ */
 @Composable
 private fun LanguageAndVersion(item: ExtensionItem) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val lineHeight = with(LocalDensity.current) { LINE_HEIGHT.toDp() }
+    Row(Modifier.height(lineHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             languageLabel(item.lang),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
         )
         Text(
             if (item is ExtensionItem.Installed && item.hasUpdate) {
@@ -127,9 +130,13 @@ private fun LanguageAndVersion(item: ExtensionItem) {
                 item.versionName
             },
             maxLines = 1,
+            modifier = Modifier.alignByBaseline(),
         )
     }
 }
+
+/** The line height of a list row's second line. */
+private val LINE_HEIGHT = 20.sp
 
 @Composable
 private fun InstallProgress(state: InstallState) {

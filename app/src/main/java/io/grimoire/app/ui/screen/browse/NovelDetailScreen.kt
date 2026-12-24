@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.launchPicker
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -9,9 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -75,7 +80,6 @@ import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.ui.component.ExpandableText
-import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.ui.icon.*
 import io.grimoire.ui.novel.NovelActionRow
@@ -107,6 +111,7 @@ fun NovelDetailScreen(
     val bookFile by bookLocker.view.collectAsState()
     val showBookLocker = bookFile?.let(::bookLockerCardVisible) == true
     val chapters by viewModel.chapters.collectAsState()
+    val chaptersRead by viewModel.chaptersRead.collectAsState()
     val isLoadingNovel by viewModel.isLoadingNovel.collectAsState()
     val isLoadingChapters by viewModel.isLoadingChapters.collectAsState()
     val novelError by viewModel.novelError.collectAsState()
@@ -276,8 +281,6 @@ fun NovelDetailScreen(
     val showChapterSkeleton = rememberDelayedVisibility(isLoadingChapters && chapters.isEmpty())
     val updatingChapters = rememberDelayedVisibility(isLoadingChapters && chapters.isNotEmpty())
     val coroutineScope = rememberCoroutineScope()
-
-    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex < 2 } }
 
     val scrollToChapter: (Int) -> Boolean = { index ->
         if (index >= 0) coroutineScope.launch { listState.scrollToItem(detailItems.size + index) }
@@ -497,28 +500,33 @@ fun NovelDetailScreen(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            if (continueChapter != null && !viewModel.isMigrationTarget && !selectionMode) {
-                val continueLabel = stringResource(if (showContinueLabel) R.string.novel_continue else R.string.novel_start)
+            val chapter = continueChapter
+            if (chapter != null && !viewModel.isMigrationTarget && !selectionMode) {
+                val label = readButtonLabel(chapter, continuing = showContinueLabel, fromBook = viewModel.isLocal)
                 ExtendedFloatingActionButton(
-                    onClick = {
-                        onChapterClick(viewModel.pkg, viewModel.novelUrl, continueChapter!!.url, continueChapter!!.novelId)
-                    },
-                    icon = { Icon(AppIcons.PlayArrow, contentDescription = continueLabel) },
-                    text = { Text(continueLabel) },
-                    expanded = fabExpanded,
-                    modifier = Modifier.tourTarget(TourKey.NovelRead),
-                )
+                    onClick = { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
+                    // The same margin on both sides, however long the chapter's name is.
+                    modifier = Modifier.padding(start = 32.dp).tourTarget(TourKey.NovelRead),
+                ) {
+                    Icon(AppIcons.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        if (label.chapter == null) stringResource(label.text) else stringResource(label.text, label.chapter),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
         topBar = {
             if (selectionMode) {
+                val displayedIds = displayedChapters.mapTo(mutableSetOf()) { it.id }
+                val allSelected = selectedIds.containsAll(displayedIds)
                 SelectionTopBar(
                     count = selectedIds.size,
                     onClear = clearSelection,
-                    onSelectAll = {
-                        val ids = displayedChapters.map { it.id }.toSet()
-                        selectedIds = if (selectedIds.containsAll(ids)) emptySet() else ids
-                    },
+                    onSelectAll = { selectedIds = if (allSelected) emptySet() else displayedIds },
+                    allSelected = allSelected,
                 )
             } else if (searchActive) {
                 ChapterSearchTopBar(
@@ -534,68 +542,63 @@ fun NovelDetailScreen(
                     showTitle = showBarTitle,
                     onNavigateBack = onNavigateBack,
                 ) {
-                    if (novel.title.isNotBlank()) {
-                        val share = stringResource(R.string.action_share)
-                        PlainTooltipIconButton(onClick = { showShareSheet = true }, tooltip = share) {
-                            Icon(AppIcons.Share, contentDescription = share)
-                        }
-                    }
                     // EPUB novels (local imports and EPUB-source extensions like
                     // Z-Library) have no scraped chapter list, so "notify / auto-download
                     // new chapters" can never fire — hide it for both.
-                    if (isFavorite && novelId > 0L && !viewModel.isLocal && !viewModel.isEpubSource && !sourceMissing) {
-                        NewChaptersButton(
-                            notificationsOn = notifyOnNewChapters || notifyOnNewLockedChapters,
-                            autoDownloadOn = autoDownloadNewChapters,
-                            onClick = { showNotifSheet = true },
-                        )
-                    }
-                    if (!viewModel.isLocal && !sourceMissing) {
-                        DownloadsButton(
-                            downloading = chapters.any { it.downloadStatus in ChapterDownloadStatus.DOWNLOADING_ORDINALS },
-                            onClick = { showDownloadsSheet = true },
-                        )
-                    }
-                    NovelOverflowMenu(
-                        readStateItems = buildList {
-                            if (chapters.any { !it.read }) {
-                                add(OverflowItem(stringResource(R.string.novel_mark_all_read), !bulkSaving) { viewModel.markAllRead(true) })
-                            }
-                            if (chapters.any { it.read }) {
-                                add(OverflowItem(stringResource(R.string.novel_mark_all_unread), !bulkSaving) { viewModel.markAllRead(false) })
-                            }
-                        },
-                        otherItems = buildList {
-                            if (novelId > 0L) {
-                                add(OverflowItem(stringResource(R.string.novel_edit_details)) { showEditDetails = true })
-                            }
-                            if (isFavorite && novelId > 0L) {
-                                add(OverflowItem(stringResource(R.string.novel_migrate_action)) { onMigrate(novelId) })
-                            }
-                            if (viewModel.hasSourceSettings) {
-                                add(OverflowItem(stringResource(R.string.novel_source_settings)) { onOpenSourceSettings(viewModel.pkg) })
-                            }
-                            // Exporting reads chapter text straight from the local download
-                            // store, so it's offered whenever at least one chapter is saved
-                            // on-device — including books that were themselves imported.
-                            if (novelId > 0L && chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }) {
-                                add(
-                                    OverflowItem(stringResource(R.string.novel_export_epub), !isExporting) {
-                                        epubExportLauncher.launchPicker(viewModel.suggestedExportFileName()) {
-                                            coroutineScope.launch { snackbarHostState.showSnackbar(pickerMissingMessage) }
-                                        }
-                                    },
-                                )
-                            }
-                            bookFile?.let { file ->
-                                if (canUploadToBookLocker(file)) {
-                                    add(OverflowItem(stringResource(R.string.book_locker_upload), onClick = bookLocker::uploadAgain))
+                    val newChapters = isFavorite && novelId > 0L && !viewModel.isLocal && !viewModel.isEpubSource && !sourceMissing
+                    val newChaptersLabel = newChaptersLabel(
+                        notificationsOn = notifyOnNewChapters || notifyOnNewLockedChapters,
+                        autoDownloadOn = autoDownloadNewChapters,
+                    )
+                    ActionsMenu(
+                        modifier = if (newChapters) Modifier.tourTarget(TourKey.NovelNotifications) else Modifier,
+                        groups = listOf(
+                            buildList {
+                                if (chapters.any { !it.read }) {
+                                    add(MenuAction(stringResource(R.string.novel_mark_all_read), !bulkSaving) { viewModel.markAllRead(true) })
                                 }
-                                if (canRemoveFromBookLocker(file)) {
-                                    add(OverflowItem(stringResource(R.string.book_locker_remove)) { showRemoveFromLocker = true })
+                                if (chapters.any { it.read }) {
+                                    add(MenuAction(stringResource(R.string.novel_mark_all_unread), !bulkSaving) { viewModel.markAllRead(false) })
                                 }
-                            }
-                        },
+                            },
+                            buildList {
+                                if (newChapters) {
+                                    add(MenuAction(stringResource(newChaptersLabel)) { showNotifSheet = true })
+                                }
+                                if (novel.title.isNotBlank()) {
+                                    add(MenuAction(stringResource(R.string.action_share)) { showShareSheet = true })
+                                }
+                                if (novelId > 0L) {
+                                    add(MenuAction(stringResource(R.string.novel_edit_details)) { showEditDetails = true })
+                                }
+                                if (isFavorite && novelId > 0L) {
+                                    add(MenuAction(stringResource(R.string.novel_migrate_action)) { onMigrate(novelId) })
+                                }
+                                // Exporting reads chapter text straight from the local download
+                                // store, so it's offered whenever at least one chapter is saved
+                                // on-device — including books that were themselves imported.
+                                if (novelId > 0L && chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }) {
+                                    add(
+                                        MenuAction(stringResource(R.string.novel_export_epub), !isExporting) {
+                                            epubExportLauncher.launchPicker(viewModel.suggestedExportFileName()) {
+                                                coroutineScope.launch { snackbarHostState.showSnackbar(pickerMissingMessage) }
+                                            }
+                                        },
+                                    )
+                                }
+                                bookFile?.let { file ->
+                                    if (canUploadToBookLocker(file)) {
+                                        add(MenuAction(stringResource(R.string.book_locker_upload), onClick = bookLocker::uploadAgain))
+                                    }
+                                    if (canRemoveFromBookLocker(file)) {
+                                        add(MenuAction(stringResource(R.string.book_locker_remove)) { showRemoveFromLocker = true })
+                                    }
+                                }
+                                if (viewModel.hasSourceSettings) {
+                                    add(MenuAction(stringResource(R.string.novel_source_settings)) { onOpenSourceSettings(viewModel.pkg) })
+                                }
+                            },
+                        ),
                     )
                 }
             }
@@ -783,19 +786,19 @@ fun NovelDetailScreen(
                                         readProgress(chapters, includeLockedInTotals)
                                     }
                                     val pages = chapterPageTotal
+                                    // Only worth counting when there is more than one page to wait for.
+                                    val countsPages = isLoadingChapters && chapterPage > 0 && (chapterPage > 1 || (pages ?: 1) > 1)
                                     ChapterControls(
                                         summary = when {
-                                            // Only worth counting when there is more than one page to wait for.
-                                            isLoadingChapters && chapterPage > 0 && pages != null && pages > 1 ->
+                                            countsPages && pages != null && pages > 1 ->
                                                 stringResource(R.string.novel_loading_page_of, chapterPage, pages)
-                                            isLoadingChapters && chapterPage > 1 ->
-                                                stringResource(R.string.novel_loading_page, chapterPage)
+                                            countsPages -> stringResource(R.string.novel_loading_page, chapterPage)
                                             searchQuery.isNotBlank() -> stringResource(
                                                 R.string.novel_chapter_filtered_count,
                                                 displayedChapters.size,
                                                 chapters.size,
                                             )
-                                            chapters.isEmpty() && (isLoadingChapters || chaptersError != null) ->
+                                            chapters.isEmpty() && (!chaptersRead || isLoadingChapters || chaptersError != null) ->
                                                 stringResource(R.string.novel_chapters_title)
                                             total > 0 -> stringResource(R.string.novel_read_progress, read, total)
                                             else -> pluralStringResource(
@@ -804,7 +807,13 @@ fun NovelDetailScreen(
                                                 chapters.size,
                                             )
                                         },
-                                        showTools = chapters.isNotEmpty(),
+                                        readFraction = if (total > 0 && !countsPages && searchQuery.isBlank()) read.toFloat() / total else null,
+                                        // An imported book is on the device as a whole.
+                                        downloads = if (viewModel.isLocal || chapters.isEmpty()) null
+                                        else remember(chapters) { downloadSummary(chapters) },
+                                        onDownloads = if (sourceMissing) null else ({ showDownloadsSheet = true }),
+                                        showTools = chapters.isNotEmpty() || isLoadingChapters,
+                                        toolsEnabled = chapters.isNotEmpty(),
                                         sort = chapterSort,
                                         hasUploadDates = hasUploadDates,
                                         onJump = { showJumpDialog = true },

@@ -8,14 +8,12 @@
     <string name="action_expand">Genişlet</string>
     <string name="action_show_more">Daha fazla göster</string>
     <string name="action_collapse">Daralt</string>
-    <string name="action_clear_log">Günlüğü temizle</string>
     <string name="action_set">Saati ayarla</string>
     <string name="action_disconnect">Bağlantıyı kes</string>
     <string name="action_dismiss">Kapat</string>
     <string name="action_skip">Atla</string>
     <string name="action_next">İleri</string>
     <string name="status_error">Hata</string>
-    <string name="status_warning">Uyarı</string>
     <string name="status_completed">Tamamlandı</string>
     <string name="status_queued">Sırada</string>
     <string name="status_downloaded">İndirildi</string>
@@ -32,25 +30,12 @@
     <string name="more_incognito">Gizli mod</string>
     <string name="incognito_banner">Geçmiş duraklatıldı</string>
     <string name="more_updates">Güncellemeler</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">Abone olunan romanlardan %1$d yeni bölüm</item>
-        <item quantity="other">Abone olunan romanlardan %1$d yeni bölüm</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">Kitaplığınızda %1$d yeni bölüm</item>
         <item quantity="other">Kitaplığınızda %1$d yeni bölüm</item>
     </plurals>
     <string name="more_history">Geçmiş</string>
     <string name="more_downloads">İndirmeler</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d devam ediyor</item>
-        <item quantity="other">%1$d devam ediyor</item>
-    </plurals>
-    <string name="more_tasks">Görevler</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d roman ilgi bekliyor</item>
-        <item quantity="other">%1$d roman ilgi bekliyor</item>
-    </plurals>
     <string name="more_statistics">İstatistikler</string>
     <string name="more_tours">Turlar</string>
     <string name="more_about">Hakkında</string>
@@ -74,7 +59,7 @@
     <string name="tour_step_more_title">Daha fazla</string>
     <string name="tour_step_more_body">İndirmeler, istatistikler, yedekler ve ayarlar Daha fazla altında.</string>
     <string name="tour_step_done_title">Tur tamamlandı</string>
-    <string name="tour_step_done_body">Tüm turları Daha fazla sekmesinden yeniden izleyebilirsiniz.</string>
+    <string name="tour_step_done_body">Tüm turları Hakkında sayfasındaki Turlar bölümünden yeniden izleyebilirsiniz.</string>
     <string name="tour_library_title">Kitaplık turu</string>
     <string name="tour_library_description">Arama, filtreleme, kategoriler ve toplu işlemler.</string>
     <string name="tour_step_library_find_title">Bul ve filtrele</string>
@@ -107,7 +92,7 @@
     <string name="tour_step_novel_downloads_title">Çevrimdışı oku</string>
     <string name="tour_step_novel_downloads_body">Bağlantı olmadan okumak için bölümleri indirin.</string>
     <string name="tour_step_novel_chapters_title">Bölüm araçları</string>
-    <string name="tour_step_novel_chapters_body">Bölüm listesinde arayın ve sıralayın. Bir bölüme atlamak için bölüm sayısına dokunun ya da birkaçını seçmek için bölümlere uzun basın.</string>
+    <string name="tour_step_novel_chapters_body">Bölüm listesinde arayın ve sıralayın. Bir bölüme atlamak için “Git” düğmesine dokunun ya da birkaçını seçmek için bölümlere uzun basın.</string>
     <string name="tour_step_novel_read_title">Okumaya başla</string>
     <string name="tour_step_novel_read_body">İlk bölümden başlayın ya da kaldığınız yerden devam edin.</string>
     <string name="tour_reader_title">Okuyucu turu</string>
@@ -168,7 +153,6 @@
     <string name="downloads_cancel_failed">Başarısız indirmeleri temizle</string>
     <string name="downloads_redownload">Yeniden indir</string>
     <string name="downloads_delete_download">İndirmeyi sil</string>
-    <string name="downloads_delete_options">İndirme seçenekleri</string>
     <string name="downloads_empty">İndirme yok</string>
     <string name="downloads_filter_downloading">İndiriliyor</string>
     <string name="downloads_filter_queued">Sırada</string>
@@ -185,7 +169,6 @@
     <string name="statistics_words_read">Okunan kelimeler</string>
     <string name="statistics_novels_completed">Bitirilen romanlar</string>
     <string name="statistics_novels_started">Başlanan romanlar</string>
-    <string name="statistics_last_read">Son okuma</string>
     <string name="statistics_library">Kitaplık</string>
     <string name="statistics_library_novels">Romanlar</string>
     <string name="statistics_library_chapters">Bölümler</string>
@@ -193,30 +176,16 @@
     <string name="statistics_downloaded">İndirilen bölümler</string>
     <string name="statistics_empty_hint">İstatistikleri izlemeye başlamak için birkaç bölüm okuyun.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Görevler</string>
-    <string name="tasks_empty">Henüz görev yok.\nİndirmeler ve kitaplık güncellemeleri burada görünür.</string>
-    <string name="tasks_running">Çalışıyor</string>
-    <string name="tasks_history">Geçmiş</string>
-    <string name="tasks_clear_title">Görev günlüğü temizlensin mi?</string>
-    <string name="tasks_clear_message">Tamamlanan indirmeleri ve kitaplık güncellemelerini bu listeden kaldırır. Süren görevler etkilenmez.</string>
-    <string name="tasks_cancel_named">İptal et: %1$s</string>
-    <string name="tasks_finished_with_errors">Hatalarla tamamlandı</string>
-    <string name="tasks_error_unknown">Bir sorun oluştu. Daha sonra tekrar deneyin.</string>
-    <string name="tasks_error_timed_out">Bağlantı zaman aşımına uğradı</string>
-    <string name="tasks_error_offline">İnternet bağlantısı yok</string>
-    <string name="tasks_updating_library">Kitaplık güncelleniyor</string>
-    <string name="tasks_starting">Başlatılıyor…</string>
-    <plurals name="tasks_novels_progress"><item quantity="one">%1$d / %2$d roman</item><item quantity="other">%1$d / %2$d roman</item></plurals>
-    <string name="tasks_downloading_chapters">Bölümler indiriliyor</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="one">%1$d bölüm kaldı</item><item quantity="other">%1$d bölüm kaldı</item></plurals>
-    <string name="tasks_downloads">İndirmeler</string>
-    <string name="tasks_library_sync">Kitaplık güncellemeleri</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d bölüm indirildi</item><item quantity="other">%1$d bölüm indirildi</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="one">%1$d başarısız</item><item quantity="other">%1$d başarısız</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="one">%1$d yeni bölüm</item><item quantity="other">%1$d yeni bölüm</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="one">%1$d uyarı</item><item quantity="other">%1$d uyarı</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="one">%1$d hata</item><item quantity="other">%1$d hata</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Bir sorun oluştu. Daha sonra tekrar deneyin.</string>
+    <string name="library_update_error_timed_out">Bağlantı zaman aşımına uğradı</string>
+    <string name="library_update_error_offline">İnternet bağlantısı yok</string>
+    <string name="library_update_running">Kitaplık güncelleniyor</string>
+    <string name="library_update_starting">Başlatılıyor…</string>
+    <plurals name="library_update_novels_progress"><item quantity="one">%1$d / %2$d roman</item><item quantity="other">%1$d / %2$d roman</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="one">%1$d yeni bölüm</item><item quantity="other">%1$d yeni bölüm</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="one">%1$d uyarı</item><item quantity="other">%1$d uyarı</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="one">%1$d hata</item><item quantity="other">%1$d hata</item></plurals>
     <string name="library_update_downloading_new">Yeni bölümler indiriliyor</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d yeni kilitli bölüm</item><item quantity="other">%1$d yeni kilitli bölüm</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d kilitli</string>
@@ -240,6 +209,7 @@
     <string name="history_reading_empty">Okuma geçmişi yok</string>
     <string name="history_browsing_empty">Göz atma geçmişi yok</string>
     <string name="history_clear_reading_title">Okuma geçmişi temizlensin mi?</string>
+    <string name="history_clear_reading_chart">İstatistiklerdeki haftalık grafik de temizlenir.</string>
     <string name="history_clear_browsing_title">Göz atma geçmişi temizlensin mi?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d bölüm</item><item quantity="other">%1$d bölüm</item></plurals>
 
@@ -289,4 +259,15 @@
     <string name="tts_error_no_readable_text">Bu bölümde okunabilir metin yok</string>
     <string name="extension_download_failed_http">İndirme başarısız: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Kaynak kullanılamıyor. Çevrimdışı dinlemek için bölümü indirin</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Geçmişinizi duraklatır</string>
+    <plurals name="more_updates_new"><item quantity="one">%1$d yeni</item><item quantity="other">%1$d yeni</item></plurals>
+    <string name="more_history_today">Bugün okundu</string>
+    <string name="more_history_yesterday">Dün okundu</string>
+    <string name="more_history_on">Okundu: %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="one">Bu hafta %1$d</item><item quantity="other">Bu hafta %1$d</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="one">%1$d roman güncellenmiyor</item><item quantity="other">%1$d roman güncellenmiyor</item></plurals>
+    <string name="statistics_this_week">Bu hafta</string>
+    <string name="statistics_weekly_description">Haftalık okunan bölümler, son 12 hafta</string>
 </resources>

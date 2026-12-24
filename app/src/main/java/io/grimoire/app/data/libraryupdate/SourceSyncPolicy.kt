@@ -8,24 +8,42 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
 
-internal enum class SourceSyncOutcome { SUCCESS, FAILURE, SKIPPED }
+internal sealed interface SourceSyncOutcome {
+    data object Success : SourceSyncOutcome
+    data class Failure(val reason: UpdateFailure) : SourceSyncOutcome
+    data object Skipped : SourceSyncOutcome
+}
 
-// Reuse the existing localized source-unavailable message in Update Issues.
+/** Older versions stored this for every novel skipped with its source. Reads as "The source isn't responding". */
 internal const val ISSUE_SOURCE_PAUSED = "Source not available"
+
+/**
+ * What is stored for a novel skipped because its source kept failing: what the source last failed
+ * with, so all its novels name the same reason and one that warns at once does so for each.
+ */
+internal fun skippedNovelIssue(lastFailure: UpdateFailure?): String = lastFailure?.code ?: ISSUE_SOURCE_PAUSED
 
 /** One novel at a time per source; a failing source is paused for the rest of this run. */
 internal class SourceSyncGate(private val failureLimit: Int = 3) {
     private val semaphore = Semaphore(1)
     private var consecutiveFailures = 0
 
+    /** Final once [run] has returned null. */
+    @Volatile
+    var lastFailure: UpdateFailure? = null
+        private set
+
     suspend fun <T> run(outcome: (T) -> SourceSyncOutcome, block: suspend () -> T): T? =
         semaphore.withPermit {
             if (consecutiveFailures >= failureLimit) return@withPermit null
             val result = block()
-            when (outcome(result)) {
-                SourceSyncOutcome.SUCCESS -> consecutiveFailures = 0
-                SourceSyncOutcome.FAILURE -> consecutiveFailures++
-                SourceSyncOutcome.SKIPPED -> Unit
+            when (val end = outcome(result)) {
+                SourceSyncOutcome.Success -> consecutiveFailures = 0
+                is SourceSyncOutcome.Failure -> {
+                    consecutiveFailures++
+                    lastFailure = end.reason
+                }
+                SourceSyncOutcome.Skipped -> Unit
             }
             result
         }

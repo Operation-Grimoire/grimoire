@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.component
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import io.grimoire.ui.component.*
 import io.grimoire.app.R
 import io.grimoire.ui.icon.*
@@ -19,8 +21,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -52,20 +51,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 5f
 
-/** An extra action shown in the zoom viewer's overflow menu (e.g. cover-specific). */
-data class ImageAction(
-    val icon: ImageVector,
-    val label: String,
-    val onClick: () -> Unit,
-)
-
 @Composable
 fun ZoomableImageDialog(
     model: Any?,
     contentDescription: String?,
     onDismiss: () -> Unit,
     saveBaseName: String = "image",
-    extraActions: List<ImageAction> = emptyList(),
+    extraActions: List<MenuAction> = emptyList(),
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -78,7 +70,6 @@ fun ZoomableImageDialog(
         var offsetX by remember { mutableFloatStateOf(0f) }
         var offsetY by remember { mutableFloatStateOf(0f) }
         var containerSize by remember { mutableStateOf(IntSize.Zero) }
-        var overflowOpen by remember { mutableStateOf(false) }
 
         // The scrim is dark in every theme, so the buttons take whichever of the pair is light.
         val scheme = MaterialTheme.colorScheme
@@ -200,42 +191,12 @@ fun ZoomableImageDialog(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlainTooltipIconButton(onClick = ::onDownload, tooltip = stringResource(R.string.action_download)) {
-                    Icon(
-                        AppIcons.Download,
-                        contentDescription = stringResource(R.string.action_download),
-                        tint = onScrim,
+                CompositionLocalProvider(LocalContentColor provides onScrim) {
+                    ActionsMenu(
+                        MenuAction(stringResource(R.string.action_download), onClick = ::onDownload),
+                        MenuAction(stringResource(R.string.action_share), onClick = ::onShare),
+                        *extraActions.toTypedArray(),
                     )
-                }
-                PlainTooltipIconButton(onClick = ::onShare, tooltip = stringResource(R.string.action_share)) {
-                    Icon(
-                        AppIcons.Share,
-                        contentDescription = stringResource(R.string.action_share),
-                        tint = onScrim,
-                    )
-                }
-                if (extraActions.isNotEmpty()) {
-                    Box {
-                        PlainTooltipIconButton(onClick = { overflowOpen = true }, tooltip = stringResource(R.string.action_edit)) {
-                            Icon(
-                                AppIcons.Edit,
-                                contentDescription = stringResource(R.string.action_edit),
-                                tint = onScrim,
-                            )
-                        }
-                        DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
-                            extraActions.forEach { action ->
-                                DropdownMenuItem(
-                                    text = { androidx.compose.material3.Text(action.label) },
-                                    onClick = {
-                                        overflowOpen = false
-                                        action.onClick()
-                                    },
-                                    leadingIcon = { Icon(action.icon, contentDescription = null) },
-                                )
-                            }
-                        }
-                    }
                 }
                 PlainTooltipIconButton(onClick = onDismiss, tooltip = stringResource(R.string.action_close)) {
                     Icon(

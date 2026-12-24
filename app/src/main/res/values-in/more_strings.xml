@@ -8,14 +8,12 @@
     <string name="action_expand">Luaskan</string>
     <string name="action_show_more">Tampilkan lebih banyak</string>
     <string name="action_collapse">Ciutkan</string>
-    <string name="action_clear_log">Hapus log</string>
     <string name="action_set">Setel waktu</string>
     <string name="action_disconnect">Putuskan</string>
     <string name="action_dismiss">Tutup</string>
     <string name="action_skip">Lewati</string>
     <string name="action_next">Berikutnya</string>
     <string name="status_error">Error</string>
-    <string name="status_warning">Peringatan</string>
     <string name="status_completed">Selesai</string>
     <string name="status_queued">Dalam antrean</string>
     <string name="status_downloaded">Diunduh</string>
@@ -32,21 +30,11 @@
     <string name="more_incognito">Penyamaran</string>
     <string name="incognito_banner">Riwayat dijeda</string>
     <string name="more_updates">Pembaruan</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="other">%1$d bab baru dari novel yang diikuti</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d bab baru di seluruh pustaka Anda</item>
     </plurals>
     <string name="more_history">Riwayat</string>
     <string name="more_downloads">Unduhan</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="other">%1$d sedang berjalan</item>
-    </plurals>
-    <string name="more_tasks">Tugas</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="other">%1$d novel perlu diperhatikan</item>
-    </plurals>
     <string name="more_statistics">Statistik</string>
     <string name="more_tours">Tur</string>
     <string name="more_about">Tentang</string>
@@ -70,7 +58,7 @@
     <string name="tour_step_more_title">Lainnya</string>
     <string name="tour_step_more_body">Unduhan, statistik, cadangan, dan setelan ada di Lainnya.</string>
     <string name="tour_step_done_title">Tur selesai</string>
-    <string name="tour_step_done_body">Anda dapat memutar ulang tur apa pun dari tab Lainnya.</string>
+    <string name="tour_step_done_body">Anda dapat memutar ulang tur apa pun dari Tur di Tentang.</string>
     <string name="tour_library_title">Tur pustaka</string>
     <string name="tour_library_description">Pencarian, filter, kategori, dan tindakan massal.</string>
     <string name="tour_step_library_find_title">Cari dan filter</string>
@@ -103,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">Baca offline</string>
     <string name="tour_step_novel_downloads_body">Unduh bab untuk dibaca tanpa koneksi.</string>
     <string name="tour_step_novel_chapters_title">Alat bab</string>
-    <string name="tour_step_novel_chapters_body">Cari dan urutkan daftar bab. Ketuk jumlah bab untuk melompat ke salah satunya, atau tekan lama bab untuk memilih beberapa.</string>
+    <string name="tour_step_novel_chapters_body">Cari dan urutkan daftar bab. Ketuk Lompat untuk menuju sebuah bab, atau tekan lama bab untuk memilih beberapa.</string>
     <string name="tour_step_novel_read_title">Mulai membaca</string>
     <string name="tour_step_novel_read_body">Mulai dari bab pertama, atau lanjutkan dari posisi terakhir.</string>
     <string name="tour_reader_title">Tur pembaca</string>
@@ -163,7 +151,6 @@
     <string name="downloads_cancel_failed">Hapus unduhan yang gagal</string>
     <string name="downloads_redownload">Unduh lagi</string>
     <string name="downloads_delete_download">Hapus unduhan</string>
-    <string name="downloads_delete_options">Opsi unduhan</string>
     <string name="downloads_empty">Tidak ada unduhan</string>
     <string name="downloads_filter_downloading">Mengunduh</string>
     <string name="downloads_filter_queued">Dalam antrean</string>
@@ -180,7 +167,6 @@
     <string name="statistics_words_read">Kata dibaca</string>
     <string name="statistics_novels_completed">Novel selesai</string>
     <string name="statistics_novels_started">Novel dimulai</string>
-    <string name="statistics_last_read">Terakhir dibaca</string>
     <string name="statistics_library">Pustaka</string>
     <string name="statistics_library_novels">Novel</string>
     <string name="statistics_library_chapters">Bab</string>
@@ -188,30 +174,16 @@
     <string name="statistics_downloaded">Bab yang diunduh</string>
     <string name="statistics_empty_hint">Baca beberapa bab untuk mulai mencatat statistik.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Tugas</string>
-    <string name="tasks_empty">Belum ada tugas.\nUnduhan dan pembaruan pustaka muncul di sini.</string>
-    <string name="tasks_running">Berjalan</string>
-    <string name="tasks_history">Riwayat</string>
-    <string name="tasks_clear_title">Hapus log tugas?</string>
-    <string name="tasks_clear_message">Menghapus unduhan dan pembaruan pustaka yang selesai dari daftar ini. Tugas yang berjalan tidak terpengaruh.</string>
-    <string name="tasks_cancel_named">Batalkan %1$s</string>
-    <string name="tasks_finished_with_errors">Selesai dengan error</string>
-    <string name="tasks_error_unknown">Terjadi kesalahan. Coba lagi nanti.</string>
-    <string name="tasks_error_timed_out">Waktu koneksi habis</string>
-    <string name="tasks_error_offline">Tidak ada koneksi internet</string>
-    <string name="tasks_updating_library">Memperbarui pustaka</string>
-    <string name="tasks_starting">Memulai…</string>
-    <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d novel</item></plurals>
-    <string name="tasks_downloading_chapters">Mengunduh bab</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="other">%1$d bab tersisa</item></plurals>
-    <string name="tasks_downloads">Unduhan</string>
-    <string name="tasks_library_sync">Pembaruan pustaka</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="other">%1$d bab diunduh</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="other">%1$d gagal</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="other">%1$d bab baru</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="other">%1$d peringatan</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="other">%1$d error</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Terjadi kesalahan. Coba lagi nanti.</string>
+    <string name="library_update_error_timed_out">Waktu koneksi habis</string>
+    <string name="library_update_error_offline">Tidak ada koneksi internet</string>
+    <string name="library_update_running">Memperbarui pustaka</string>
+    <string name="library_update_starting">Memulai…</string>
+    <plurals name="library_update_novels_progress"><item quantity="other">%1$d / %2$d novel</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="other">%1$d bab baru</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="other">%1$d peringatan</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="other">%1$d error</item></plurals>
     <string name="library_update_downloading_new">Mengunduh bab baru</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d bab terkunci baru</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d terkunci</string>
@@ -235,6 +207,7 @@
     <string name="history_reading_empty">Belum ada riwayat baca</string>
     <string name="history_browsing_empty">Belum ada riwayat jelajah</string>
     <string name="history_clear_reading_title">Hapus riwayat baca?</string>
+    <string name="history_clear_reading_chart">Grafik mingguan di Statistik juga dihapus.</string>
     <string name="history_clear_browsing_title">Hapus riwayat jelajah?</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d bab</item></plurals>
 
@@ -284,4 +257,15 @@
     <string name="tts_error_no_readable_text">Bab ini tidak memiliki teks yang bisa dibaca</string>
     <string name="extension_download_failed_http">Unduhan gagal: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Sumber tidak tersedia. Unduh bab untuk mendengarkan secara offline</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Menjeda riwayat Anda</string>
+    <plurals name="more_updates_new"><item quantity="other">%1$d baru</item></plurals>
+    <string name="more_history_today">Dibaca hari ini</string>
+    <string name="more_history_yesterday">Dibaca kemarin</string>
+    <string name="more_history_on">Dibaca %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="other">%1$d minggu ini</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="other">%1$d novel tidak diperbarui</item></plurals>
+    <string name="statistics_this_week">Minggu ini</string>
+    <string name="statistics_weekly_description">Bab dibaca setiap minggu, 12 minggu terakhir</string>
 </resources>

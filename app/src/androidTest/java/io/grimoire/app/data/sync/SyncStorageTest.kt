@@ -7,9 +7,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
+import io.grimoire.app.data.local.MIGRATION_40_41
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.local.entity.UpdateIssueEntity
 import io.grimoire.reading.sync.EditResult
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.Membership
@@ -54,7 +56,7 @@ class SyncStorageTest {
 
     /** The app's database as the app builds it, with the migrations a version 36 file needs. */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40)
+        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
         .addCallback(DOWNLOAD_SCHEMA_CALLBACK)
         .addCallback(SYNC_SCHEMA_CALLBACK)
         .build()
@@ -67,6 +69,22 @@ class SyncStorageTest {
     @After fun cleanup() {
         database?.close()
         context.deleteDatabase(NAME)
+    }
+
+    /** Puts back the tables that version 41 changed. */
+    private fun SQLiteDatabase.beforeVersion41() {
+        execSQL("DROP TABLE update_issues")
+        execSQL(
+            "CREATE TABLE update_issues (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, novelId INTEGER NOT NULL, " +
+                "sourcePackage TEXT NOT NULL, novelUrl TEXT NOT NULL, novelTitle TEXT NOT NULL, severity INTEGER NOT NULL, " +
+                "message TEXT NOT NULL, occurredAt INTEGER NOT NULL, " +
+                "FOREIGN KEY(novelId) REFERENCES novels(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        execSQL("CREATE UNIQUE INDEX index_update_issues_novelId ON update_issues (novelId)")
+        execSQL(
+            "CREATE TABLE task_log (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, type INTEGER NOT NULL, " +
+                "completedAt INTEGER NOT NULL, success INTEGER NOT NULL, summary TEXT NOT NULL)",
+        )
     }
 
     private fun AppDatabase.schema(prefix: String): List<String> =
@@ -104,12 +122,13 @@ class SyncStorageTest {
         // The file as the version before sync left it: its version number, and no table of sync's.
         SQLiteDatabase.openDatabase(context.getDatabasePath(NAME).path, null, SQLiteDatabase.OPEN_READWRITE).use { old ->
             for (table in TABLES) old.execSQL("DROP TABLE $table")
+            old.beforeVersion41()
             old.version = 36
         }
 
         db = open()
         assertEquals(library, db.library())
-        assertEquals(40, db.openHelper.readableDatabase.version)
+        assertEquals(41, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         for (table in TABLES) assertEquals(table, 0L, db.count(table))
         // Nothing notes a change until sync is set up.
@@ -134,15 +153,42 @@ class SyncStorageTest {
             )
             old.execSQL("INSERT INTO sync_chapter_states VALUES ('chp_1', 'nvl_1', '/c/1', 1, $T, NULL, NULL, 3, '$T:0:dev_a', 1)")
             old.execSQL("INSERT INTO sync_outbox (kind, record, edit, hlc) VALUES ('NOVEL', 'nvl_1', '{}', '$T:0:dev_a')")
+            old.beforeVersion41()
             old.version = 37
         }
 
         db = open()
-        assertEquals(40, db.openHelper.readableDatabase.version)
+        assertEquals(41, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         assertEquals(1L, db.count("sync_outbox"))
         assertEquals(1L, db.count("sync_chapter_states WHERE read = 1 AND firstReadAt = $T AND chapterTitle IS NULL AND chapterNumber IS NULL"))
         assertEquals(0L, db.count("sync_resumes"))
+    }
+
+    @Test fun updateProblemsFromTheVersionBeforeCountsStay() = runBlocking {
+        var db = open()
+        val novel = db.novelDao().upsert(NovelEntity(sourceId = SOURCE, url = "/n/1", title = "One", favorite = true))
+        db.close()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(NAME).path, null, SQLiteDatabase.OPEN_READWRITE).use { old ->
+            old.beforeVersion41()
+            old.execSQL(
+                "INSERT INTO update_issues (novelId, sourcePackage, novelUrl, novelTitle, severity, message, occurredAt) " +
+                    "VALUES ($novel, 'pkg', '/n/1', 'One', 1, 'timed_out', $T)",
+            )
+            old.version = 40
+        }
+
+        db = open()
+        assertEquals(41, db.openHelper.readableDatabase.version)
+        val issue = db.updateIssueDao().getAll(excludeHidden = false).first().single()
+        assertEquals(
+            UpdateIssueEntity(
+                id = issue.id, novelId = novel, sourcePackage = "pkg", novelUrl = "/n/1", novelTitle = "One",
+                severity = 1, message = "timed_out", occurredAt = T, failures = 1, dismissed = false,
+            ),
+            issue,
+        )
+        assertEquals(emptyList<String>(), db.schema("task_log"))
     }
 
     @Test fun aSyncTransactionIsARoomTransaction() = runBlocking {

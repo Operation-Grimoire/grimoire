@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">Kilitli bölümleri toplama dahil et</string>
     <string name="library_settings_section_badges">Kapak rozetleri</string>
     <string name="library_settings_unread_badge">Okunmamış bölümler rozetini göster</string>
-    <string name="library_settings_read_badge">Okuma ilerlemesi rozetini göster</string>
+    <string name="library_settings_read_badge">Okuma ilerlemesini göster</string>
     <string name="library_settings_downloaded_badge">İndirildi rozetini göster</string>
     <string name="library_settings_locked_badge">Kilitli bölümler rozetini göster</string>
     <string name="library_settings_rating_badge">Puan rozetini göster</string>
@@ -184,9 +184,7 @@
     <string name="about_checking">Denetleniyor…</string>
     <string name="about_check_failed">Güncellemeler denetlenemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="about_latest_version">En son sürümü kullanıyorsunuz</string>
-    <string name="about_up_to_date">Güncel</string>
     <string name="about_show_changelog">Değişiklik günlüğünü göster</string>
-    <string name="about_updates_section">Güncellemeler</string>
     <string name="about_update_popups">Otomatik güncelleme açılır pencereleri</string>
     <string name="about_build_details">Derleme ayrıntıları</string>
     <string name="about_build_copied">Derleme bilgisi kopyalandı</string>
@@ -213,4 +211,18 @@
     <string name="github_error_access_denied">Erişim izni verilmedi</string>
     <string name="github_error_expired">Kodun süresi doldu. Tekrar deneyin.</string>
     <string name="github_error_cancelled">İptal edildi</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">Güncelleme kanalı</string>
+    <string name="settings_value_on">Açık</string>
+    <string name="settings_value_off">Kapalı</string>
+    <string name="settings_value_signed_out">Oturum kapalı</string>
+    <string name="settings_value_sync_failed">Eşitleme başarısız</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">Kullanılan alan: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">Yazı boyutu</string>
+    <string name="reader_line_height">Satır yüksekliği</string>
+    <string name="reader_paragraph_spacing">Paragraf aralığı</string>
 </resources>

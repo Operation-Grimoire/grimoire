@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">Sistema</string>
     <string name="appearance_theme_light">Chiaro</string>
     <string name="appearance_theme_dark">Scuro</string>
-    <string name="appearance_color_palette">Tavolozza colori</string>
-    <string name="appearance_color_palette_summary">Scegli la tavolozza dei colori d’accento usata nell’app.</string>
-    <string name="appearance_color_palette_disabled">Disattiva Colori dinamici per scegliere una tavolozza personalizzata.</string>
+    <string name="appearance_color_theme_summary">Scegli il tema colori dell’app.</string>
+    <string name="appearance_color_theme_disabled">Disattiva Colori dinamici per scegliere un tema colori.</string>
     <string name="color_theme_default">Predefinito</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">Oceano</string>
@@ -81,4 +80,6 @@
     <string name="novel_rating_out_of_five">%1$s su 5</string>
     <string name="novel_rating_out_of_five_on">%1$s su 5 su %2$s</string>
     <string name="novel_action_rated">Voto: %1$d/10</string>
+    <string name="novel_read_progress">%1$d di %2$d letti</string>
+    <string name="library_all_read">Tutti i capitoli letti</string>
 </resources>

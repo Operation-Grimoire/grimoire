@@ -1,12 +1,14 @@
 package io.grimoire.app.ui
 
 import android.net.Uri
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -28,6 +30,7 @@ import io.grimoire.app.ui.screen.library.LibraryScreen
 import io.grimoire.app.ui.screen.library.ManageCategoriesScreen
 import io.grimoire.app.ui.screen.migrate.MigrateScreen
 import io.grimoire.app.ui.screen.more.MoreScreen
+import io.grimoire.app.ui.screen.search.SettingsSearchScreen
 import io.grimoire.app.ui.screen.tours.ToursScreen
 import io.grimoire.app.ui.screen.more.statistics.StatisticsScreen
 import io.grimoire.app.ui.screen.novelupdates.NovelUpdatesBookmarksScreen
@@ -57,13 +60,14 @@ import io.grimoire.app.ui.screen.settings.source.SourceLanguagesScreen
 import io.grimoire.app.ui.screen.settings.source.SourceSettingsScreen
 import io.grimoire.app.ui.screen.settings.tts.TtsSettingsScreen
 import io.grimoire.app.ui.screen.settings.tts.TtsVoicePickerScreen
-import io.grimoire.app.ui.screen.tasks.TasksScreen
 import io.grimoire.app.ui.screen.history.HistoryScreen
 import io.grimoire.app.ui.screen.updates.LibraryUpdatesScreen
 import io.grimoire.app.ui.screen.updates.UpdateIssuesScreen
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.ui.screen.webview.SourceLoginScreen
 import io.grimoire.app.ui.screen.webview.WebViewScreen
+import io.grimoire.app.ui.settings.SettingHighlightHost
+import io.grimoire.app.ui.settings.openSetting
 
 internal fun NavGraphBuilder.libraryDestination(
     navController: NavHostController,
@@ -238,25 +242,23 @@ internal fun NavGraphBuilder.browseGraph(
 }
 
 internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, scrollToTopSignal: () -> Int) {
-    composable(route = TopLevelDestination.More.route) {
+    settingsPage(route = TopLevelDestination.More.route) {
         key(scrollToTopSignal()) {
             MoreScreen(
-                onNavigateToTasks = { navController.navigate(ROUTE_TASKS) },
                 onNavigateToUpdates = { navController.navigate(ROUTE_UPDATES) },
                 onNavigateToHistory = { navController.navigate(ROUTE_HISTORY) },
-                onNavigateToWarnings = { navController.navigate(ROUTE_UPDATE_ISSUES) },
                 onNavigateToDownloads = { navController.navigate(ROUTE_DOWNLOADS) },
                 onNavigateToStatistics = { navController.navigate(ROUTE_STATISTICS) },
                 onNavigateToSettings = { navController.navigate(ROUTE_SETTINGS_ROOT) },
-                onNavigateToTours = { navController.navigate(ROUTE_TOURS) },
                 onNavigateToAbout = { navController.navigate(ROUTE_ABOUT) },
+                onSearch = { navController.navigate(ROUTE_SETTINGS_SEARCH) },
             )
         }
     }
     composable(route = ROUTE_TOURS) {
         ToursScreen(onNavigateBack = { navController.popBackStack() })
     }
-    composable(route = ROUTE_DOWNLOADS) {
+    settingsPage(route = ROUTE_DOWNLOADS) {
         DownloadsScreen(
             onNavigateBack = { navController.popBackStack() },
             onOpenReader = { navController.navigate(it) },
@@ -265,10 +267,7 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     composable(route = ROUTE_STATISTICS) {
         StatisticsScreen(onNavigateBack = { navController.popBackStack() })
     }
-    composable(route = ROUTE_TASKS) {
-        TasksScreen(onNavigateBack = { navController.popBackStack() })
-    }
-    composable(route = ROUTE_UPDATES) {
+    settingsPage(route = ROUTE_UPDATES) {
         LibraryUpdatesScreen(
             onNavigateBack = { navController.popBackStack() },
             onOpenReader = { pkg, novelUrl, chapterUrl, novelId ->
@@ -281,6 +280,8 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
                     "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novelUrl)}"
                 )
             },
+            onOpenProblems = { navController.navigate(ROUTE_UPDATE_ISSUES) },
+            onOpenUpdateSettings = { navController.navigate(ROUTE_SETTINGS_LIBRARY_UPDATE) },
         )
     }
     composable(route = ROUTE_HISTORY) {
@@ -301,23 +302,37 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     composable(route = ROUTE_UPDATE_ISSUES) {
         UpdateIssuesScreen(
             onNavigateBack = { navController.popBackStack() },
-            onOpenNovel = { pkg, novelUrl ->
+            onOpenNovel = { pkg, novelUrl, sourceId ->
                 navController.navigate(
-                    "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novelUrl)}"
+                    "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novelUrl)}&sourceId=$sourceId"
                 )
             },
-            onOpenExtensions = { navController.navigate(extensionManageRoute()) },
+            onOpenExtensions = { navController.navigate(extensionManageRoute(it)) },
             onOpenWebView = { url ->
                 navController.navigate("webview?url=${Uri.encode(url)}")
             },
         )
     }
-    composable(route = ROUTE_ABOUT) {
-        AboutSettingsScreen(onNavigateBack = { navController.popBackStack() })
+    settingsPage(route = ROUTE_ABOUT) {
+        AboutSettingsScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToTours = { navController.navigate(ROUTE_TOURS) },
+        )
+    }
+    composable(route = ROUTE_SETTINGS_SEARCH) {
+        SettingsSearchScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onOpen = navController::openSetting,
+        )
     }
     composable(route = ROUTE_CRASH_REPORT) {
         CrashReportScreen(onNavigateBack = { navController.popBackStack() })
     }
+}
+
+/** A page whose rows search can open and highlight. */
+private fun NavGraphBuilder.settingsPage(route: String, content: @Composable (NavBackStackEntry) -> Unit) {
+    composable(route = route) { entry -> SettingHighlightHost(entry) { content(entry) } }
 }
 
 internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
@@ -325,7 +340,7 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
         startDestination = ROUTE_SETTINGS_ROOT,
         route = SETTINGS_GRAPH_ROUTE,
     ) {
-        composable(route = ROUTE_SETTINGS_ROOT) { entry ->
+        settingsPage(route = ROUTE_SETTINGS_ROOT) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             val accountVm: AccountSettingsViewModel = hiltViewModel()
@@ -345,26 +360,27 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 onNavigateToData = { navController.navigate(ROUTE_SETTINGS_DATA) },
                 onNavigateToPrivacy = { navController.navigate(ROUTE_SETTINGS_PRIVACY) },
                 onNavigateToConnections = { navController.navigate(ROUTE_SETTINGS_CONNECTIONS) },
+                onSearch = { navController.navigate(ROUTE_SETTINGS_SEARCH) },
             )
         }
-        composable(route = ROUTE_SETTINGS_ACCOUNT) {
+        settingsPage(route = ROUTE_SETTINGS_ACCOUNT) {
             AccountSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_CONNECTIONS) {
+        settingsPage(route = ROUTE_SETTINGS_CONNECTIONS) {
             ConnectionsSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToGitHub = { navController.navigate(ROUTE_SETTINGS_GITHUB) },
             )
         }
-        composable(route = ROUTE_SETTINGS_GITHUB) {
+        settingsPage(route = ROUTE_SETTINGS_GITHUB) {
             GitHubAuthScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_APPEARANCE) { entry ->
+        settingsPage(route = ROUTE_SETTINGS_APPEARANCE) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             AppearanceSettingsScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_LIBRARY) { entry ->
+        settingsPage(route = ROUTE_SETTINGS_LIBRARY) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             LibrarySettingsScreen(
@@ -373,10 +389,10 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 onNavigateToHiddenCategories = { navController.navigate(ROUTE_SETTINGS_HIDDEN) },
             )
         }
-        composable(route = ROUTE_SETTINGS_HIDDEN) {
+        settingsPage(route = ROUTE_SETTINGS_HIDDEN) {
             HiddenCategoriesSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_BROWSE) { entry ->
+        settingsPage(route = ROUTE_SETTINGS_BROWSE) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             BrowseSettingsScreen(
@@ -384,7 +400,7 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 onNavigateBack = { navController.popBackStack() },
             )
         }
-        composable(route = ROUTE_SETTINGS_LANGUAGES) {
+        settingsPage(route = ROUTE_SETTINGS_LANGUAGES) {
             LanguagesSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToSourceLanguages = {
@@ -392,15 +408,15 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
                 },
             )
         }
-        composable(route = ROUTE_SETTINGS_CONTENT_LANGUAGES) {
+        settingsPage(route = ROUTE_SETTINGS_CONTENT_LANGUAGES) {
             BrowseLanguagesScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_READER) { entry ->
+        settingsPage(route = ROUTE_SETTINGS_READER) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             ReaderSettingsScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_TTS) {
+        settingsPage(route = ROUTE_SETTINGS_TTS) {
             TtsSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToVoice = { lang ->
@@ -414,16 +430,16 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
         ) {
             TtsVoicePickerScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_BACKUP) {
+        settingsPage(route = ROUTE_SETTINGS_BACKUP) {
             BackupSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_DATA) {
+        settingsPage(route = ROUTE_SETTINGS_DATA) {
             DataSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_PRIVACY) {
+        settingsPage(route = ROUTE_SETTINGS_PRIVACY) {
             PrivacySettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
-        composable(route = ROUTE_SETTINGS_LIBRARY_UPDATE) {
+        settingsPage(route = ROUTE_SETTINGS_LIBRARY_UPDATE) {
             LibraryUpdateSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
     }

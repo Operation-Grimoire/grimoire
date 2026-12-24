@@ -4,6 +4,7 @@ import io.grimoire.ui.component.sheet.StepperRow
 import androidx.compose.material3.ListItem
 import androidx.compose.foundation.clickable
 import android.text.format.DateUtils
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,7 +43,7 @@ internal fun IntervalSelector(
     onCountChange: (Int) -> Unit,
     onUnitChange: (ScheduleUnit) -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.padding(vertical = 8.dp)) {
         StepperRow(
             label = stringResource(R.string.schedule_every),
             value = count.toString(),
@@ -50,8 +51,9 @@ internal fun IntervalSelector(
             onIncrement = { onCountChange(count + 1) },
             decrementEnabled = count > SCHEDULE_MIN_COUNT,
             incrementEnabled = count < SCHEDULE_MAX_COUNT,
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp),
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             ScheduleUnit.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
                     selected = unit == entry,
@@ -65,17 +67,17 @@ internal fun IntervalSelector(
     }
 }
 
-/** "3 hours" / "hour" — singular noun when [count] is 1. */
+/** "3 hours" / "1 hour". */
 @Composable
-internal fun intervalSummary(count: Int, unit: ScheduleUnit): String = pluralStringResource(
-    when (unit) {
+internal fun intervalSummary(count: Int, unit: ScheduleUnit): String = pluralStringResource(unit.plural, count, count)
+
+@get:PluralsRes
+internal val ScheduleUnit.plural: Int
+    get() = when (this) {
         ScheduleUnit.HOURS -> R.plurals.schedule_hours
         ScheduleUnit.DAYS -> R.plurals.schedule_days
         ScheduleUnit.WEEKS -> R.plurals.schedule_weeks
-    },
-    count,
-    count,
-)
+    }
 
 /** Segmented-button label: the unit in its plural form. */
 @Composable

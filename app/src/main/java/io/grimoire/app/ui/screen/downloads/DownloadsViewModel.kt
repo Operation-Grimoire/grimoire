@@ -41,6 +41,10 @@ internal data class DownloadsUiState(
     val statusCounts: Map<DownloadStatusFilter, Int>,
 ) {
     val hasAnyDownloads: Boolean get() = statusCounts.values.any { it > 0 }
+
+    /** There is something to pause: a chapter is downloading or waits for its turn. */
+    val isRunning: Boolean
+        get() = listOf(DownloadStatusFilter.DOWNLOADING, DownloadStatusFilter.QUEUED).any { statusCounts.getOrDefault(it, 0) > 0 }
 }
 
 @HiltViewModel

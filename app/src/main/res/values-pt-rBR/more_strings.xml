@@ -8,14 +8,12 @@
     <string name="action_expand">Expandir</string>
     <string name="action_show_more">Mostrar mais</string>
     <string name="action_collapse">Recolher</string>
-    <string name="action_clear_log">Limpar registro</string>
     <string name="action_set">Definir horário</string>
     <string name="action_disconnect">Desconectar</string>
     <string name="action_dismiss">Dispensar</string>
     <string name="action_skip">Pular</string>
     <string name="action_next">Próximo</string>
     <string name="status_error">Erro</string>
-    <string name="status_warning">Aviso</string>
     <string name="status_completed">Concluído</string>
     <string name="status_queued">Na fila</string>
     <string name="status_downloaded">Baixado</string>
@@ -32,11 +30,6 @@
     <string name="more_incognito">Modo anônimo</string>
     <string name="incognito_banner">O histórico está pausado</string>
     <string name="more_updates">Atualizações</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d novo capítulo de novels acompanhadas</item>
-        <item quantity="many">%1$d novos capítulos de novels acompanhadas</item>
-        <item quantity="other">%1$d novos capítulos de novels acompanhadas</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d novo capítulo na sua biblioteca</item>
         <item quantity="many">%1$d novos capítulos na sua biblioteca</item>
@@ -44,17 +37,6 @@
     </plurals>
     <string name="more_history">Histórico</string>
     <string name="more_downloads">Downloads</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d em andamento</item>
-        <item quantity="many">%1$d em andamento</item>
-        <item quantity="other">%1$d em andamento</item>
-    </plurals>
-    <string name="more_tasks">Tarefas</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d novel precisa de atenção</item>
-        <item quantity="many">%1$d novels precisam de atenção</item>
-        <item quantity="other">%1$d novels precisam de atenção</item>
-    </plurals>
     <string name="more_statistics">Estatísticas</string>
     <string name="more_tours">Tours guiados</string>
     <string name="more_about">Sobre</string>
@@ -78,7 +60,7 @@
     <string name="tour_step_more_title">Mais</string>
     <string name="tour_step_more_body">Downloads, estatísticas, backups e configurações ficam em Mais.</string>
     <string name="tour_step_done_title">Tour concluído</string>
-    <string name="tour_step_done_body">Você pode rever qualquer tour na aba Mais.</string>
+    <string name="tour_step_done_body">Você pode rever qualquer tour em Tours guiados, na página Sobre.</string>
     <string name="tour_library_title">Tour da biblioteca</string>
     <string name="tour_library_description">Pesquisa, filtros, categorias e ações em massa.</string>
     <string name="tour_step_library_find_title">Encontre e filtre</string>
@@ -111,7 +93,7 @@
     <string name="tour_step_novel_downloads_title">Leia offline</string>
     <string name="tour_step_novel_downloads_body">Baixe capítulos para ler sem conexão.</string>
     <string name="tour_step_novel_chapters_title">Ferramentas de capítulos</string>
-    <string name="tour_step_novel_chapters_body">Pesquise e ordene a lista de capítulos. Toque na contagem de capítulos para ir até um, ou toque e segure capítulos para selecionar vários.</string>
+    <string name="tour_step_novel_chapters_body">Pesquise e ordene a lista de capítulos. Toque em “Ir” para ir até um capítulo, ou toque e segure capítulos para selecionar vários.</string>
     <string name="tour_step_novel_read_title">Comece a ler</string>
     <string name="tour_step_novel_read_body">Comece pelo primeiro capítulo ou continue de onde parou.</string>
     <string name="tour_reader_title">Tour do leitor</string>
@@ -173,7 +155,6 @@
     <string name="downloads_cancel_failed">Limpar downloads com falha</string>
     <string name="downloads_redownload">Baixar de novo</string>
     <string name="downloads_delete_download">Excluir download</string>
-    <string name="downloads_delete_options">Opções de download</string>
     <string name="downloads_empty">Nenhum download</string>
     <string name="downloads_filter_downloading">Baixando</string>
     <string name="downloads_filter_queued">Na fila</string>
@@ -190,7 +171,6 @@
     <string name="statistics_words_read">Palavras lidas</string>
     <string name="statistics_novels_completed">Novels concluídas</string>
     <string name="statistics_novels_started">Novels iniciadas</string>
-    <string name="statistics_last_read">Última leitura</string>
     <string name="statistics_library">Biblioteca</string>
     <string name="statistics_library_novels">Novels</string>
     <string name="statistics_library_chapters">Capítulos</string>
@@ -198,30 +178,16 @@
     <string name="statistics_downloaded">Capítulos baixados</string>
     <string name="statistics_empty_hint">Leia alguns capítulos para começar a registrar estatísticas.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Tarefas</string>
-    <string name="tasks_empty">Nenhuma tarefa ainda.\nDownloads e atualizações da biblioteca aparecem aqui.</string>
-    <string name="tasks_running">Em execução</string>
-    <string name="tasks_history">Histórico</string>
-    <string name="tasks_clear_title">Limpar registro de tarefas?</string>
-    <string name="tasks_clear_message">Remove desta lista os downloads e atualizações da biblioteca concluídos. As tarefas em andamento não são afetadas.</string>
-    <string name="tasks_cancel_named">Cancelar %1$s</string>
-    <string name="tasks_finished_with_errors">Concluído com erros</string>
-    <string name="tasks_error_unknown">Algo deu errado. Tente novamente mais tarde.</string>
-    <string name="tasks_error_timed_out">A conexão expirou</string>
-    <string name="tasks_error_offline">Sem conexão com a internet</string>
-    <string name="tasks_updating_library">Atualizando biblioteca</string>
-    <string name="tasks_starting">Iniciando…</string>
-    <plurals name="tasks_novels_progress"><item quantity="one">%1$d / %2$d novel</item><item quantity="many">%1$d / %2$d novels</item><item quantity="other">%1$d / %2$d novels</item></plurals>
-    <string name="tasks_downloading_chapters">Baixando capítulos</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="one">%1$d capítulo restante</item><item quantity="many">%1$d capítulos restantes</item><item quantity="other">%1$d capítulos restantes</item></plurals>
-    <string name="tasks_downloads">Downloads</string>
-    <string name="tasks_library_sync">Atualizações da biblioteca</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d capítulo baixado</item><item quantity="many">%1$d capítulos baixados</item><item quantity="other">%1$d capítulos baixados</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="one">%1$d com falha</item><item quantity="many">%1$d com falha</item><item quantity="other">%1$d com falha</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="one">%1$d novo capítulo</item><item quantity="many">%1$d novos capítulos</item><item quantity="other">%1$d novos capítulos</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="one">%1$d aviso</item><item quantity="many">%1$d avisos</item><item quantity="other">%1$d avisos</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="one">%1$d erro</item><item quantity="many">%1$d erros</item><item quantity="other">%1$d erros</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Algo deu errado. Tente novamente mais tarde.</string>
+    <string name="library_update_error_timed_out">A conexão expirou</string>
+    <string name="library_update_error_offline">Sem conexão com a internet</string>
+    <string name="library_update_running">Atualizando biblioteca</string>
+    <string name="library_update_starting">Iniciando…</string>
+    <plurals name="library_update_novels_progress"><item quantity="one">%1$d / %2$d novel</item><item quantity="many">%1$d / %2$d novels</item><item quantity="other">%1$d / %2$d novels</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="one">%1$d novo capítulo</item><item quantity="many">%1$d novos capítulos</item><item quantity="other">%1$d novos capítulos</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="one">%1$d aviso</item><item quantity="many">%1$d avisos</item><item quantity="other">%1$d avisos</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="one">%1$d erro</item><item quantity="many">%1$d erros</item><item quantity="other">%1$d erros</item></plurals>
     <string name="library_update_downloading_new">Baixando novos capítulos</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d novo capítulo bloqueado</item><item quantity="many">%1$d novos capítulos bloqueados</item><item quantity="other">%1$d novos capítulos bloqueados</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d bloqueados</string>
@@ -245,6 +211,7 @@
     <string name="history_reading_empty">Nenhum histórico de leitura</string>
     <string name="history_browsing_empty">Nenhum histórico de navegação</string>
     <string name="history_clear_reading_title">Limpar histórico de leitura?</string>
+    <string name="history_clear_reading_chart">O gráfico semanal em Estatísticas também será limpo.</string>
     <string name="history_clear_browsing_title">Limpar histórico de navegação?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d capítulo</item><item quantity="many">%1$d capítulos</item><item quantity="other">%1$d capítulos</item></plurals>
 
@@ -294,4 +261,15 @@
     <string name="tts_error_no_readable_text">Este capítulo não tem texto legível</string>
     <string name="extension_download_failed_http">Falha no download: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Fonte indisponível. Baixe o capítulo para ouvir offline</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Pausa seu histórico</string>
+    <plurals name="more_updates_new"><item quantity="one">%1$d novo</item><item quantity="many">%1$d novos</item><item quantity="other">%1$d novos</item></plurals>
+    <string name="more_history_today">Lido hoje</string>
+    <string name="more_history_yesterday">Lido ontem</string>
+    <string name="more_history_on">Lido: %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="one">%1$d esta semana</item><item quantity="many">%1$d esta semana</item><item quantity="other">%1$d esta semana</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="one">%1$d novel não está atualizando</item><item quantity="many">%1$d novels não estão atualizando</item><item quantity="other">%1$d novels não estão atualizando</item></plurals>
+    <string name="statistics_this_week">Esta semana</string>
+    <string name="statistics_weekly_description">Capítulos lidos por semana, últimas 12 semanas</string>
 </resources>

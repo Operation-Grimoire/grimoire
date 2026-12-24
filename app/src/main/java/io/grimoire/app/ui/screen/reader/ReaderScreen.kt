@@ -1,17 +1,22 @@
 package io.grimoire.app.ui.screen.reader
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.ui.reader.*
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.ui.icon.*
 import android.app.Activity
-import io.grimoire.ui.component.PlainTooltipIconButton
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import io.grimoire.reading.state.AndroidViewportV1
+import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.component.LabeledActionButton
+import io.grimoire.ui.component.LabeledBottomBarHeight
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -34,7 +40,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,10 +62,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -77,7 +85,6 @@ import io.grimoire.app.util.isSeparator
 import io.grimoire.app.util.text
 import io.grimoire.app.data.tts.TtsPlaybackState
 import io.grimoire.app.ui.component.PrivacyImage
-import io.grimoire.ui.component.TooltipIconButton
 import io.grimoire.app.ui.component.ZoomableInlineImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -172,6 +179,7 @@ fun ReaderScreen(
         ttsState != TtsPlaybackState.IDLE && ttsState != TtsPlaybackState.ERROR
     val ttsStarting = ttsActiveForChapter && ttsState == TtsPlaybackState.LOADING
     val ttsPlayingThisChapter = ttsActiveForChapter && ttsState == TtsPlaybackState.PLAYING
+    val ttsCanStop = ttsActiveForChapter && canStopReadAloud(ttsState)
 
     val textAlign by viewModel.textAlign.collectAsStateWithLifecycle()
     val novelLanguage by viewModel.novelLanguage.collectAsStateWithLifecycle()
@@ -353,6 +361,9 @@ fun ReaderScreen(
         }
     }
 
+    val density = LocalDensity.current
+    // Higher than this once it is measured with a large text size.
+    var bottomBarHeight by remember { mutableStateOf(LabeledBottomBarHeight) }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -383,7 +394,8 @@ fun ReaderScreen(
                 else -> SelectionContainer {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+                    // The end of the chapter stays clear of the bar, whether it shows or not.
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomBarHeight),
                     modifier = Modifier.fillMaxSize().nestedScroll(positionInput),
                 ) {
                     item(key = "${pageKeyPrefix}title") {
@@ -446,57 +458,30 @@ fun ReaderScreen(
             chapterPercent = if (showChapterProgressPercent) ((currentChapter?.readProgress ?: 0f) * 100).toInt() else null,
             novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
-            val chapterImageUrls = visiblePages.mapNotNull { it.imageUrl }
-            if (hideInlineImages && chapterImageUrls.isNotEmpty()) {
-                val allRevealed = chapterImageUrls.all { it in revealedImageUrls }
-                PlainTooltipIconButton(
-                    onClick = {
-                        if (allRevealed) viewModel.hideAllImagesInCurrentChapter()
-                        else viewModel.revealAllImagesInCurrentChapter()
-                    }, tooltip = stringResource(
-                        if (allRevealed) R.string.reader_hide_images
-                        else R.string.reader_reveal_images,
-                    )) {
-                    Icon(
-                        if (allRevealed) AppIcons.HideImage else AppIcons.ImageOutlined,
-                        contentDescription = stringResource(
-                            if (allRevealed) R.string.reader_hide_images
-                            else R.string.reader_reveal_images,
-                        ),
-                        tint = colors.foreground,
-                    )
-                }
-            }
-            chapterWebUrl?.let { url ->
-                PlainTooltipIconButton(
-                    onClick = { onOpenWebView(url) },
-                    tooltip = stringResource(R.string.action_open_in_webview),
-                    modifier = Modifier.tourTarget(TourKey.ReaderWebView),
-                ) {
-                    Icon(
-                        AppIcons.Language,
-                        contentDescription = stringResource(R.string.action_open_in_webview),
-                        tint = colors.foreground,
-                    )
-                }
-            }
+            val read = currentChapter?.read == true
+            val markLabel = stringResource(if (read) R.string.reader_mark_unread else R.string.reader_mark_read)
+            // Used in every chapter, so it is not in the menu.
             PlainTooltipIconButton(
                 onClick = viewModel::toggleRead,
+                tooltip = markLabel,
                 modifier = Modifier.tourTarget(TourKey.ReaderMarkRead),
-                tooltip = stringResource(
-                    if (currentChapter?.read == true) R.string.reader_mark_unread
-                    else R.string.reader_mark_read,
-                ),
             ) {
-                Icon(
-                    if (currentChapter?.read == true) AppIcons.CheckCircle else AppIcons.CheckCircleOutlined,
-                    contentDescription = stringResource(
-                        if (currentChapter?.read == true) R.string.reader_mark_unread
-                        else R.string.reader_mark_read,
-                    ),
-                    tint = colors.foreground,
-                )
+                Icon(if (read) AppIcons.CheckCircle else AppIcons.CheckCircleOutlined, contentDescription = markLabel)
             }
+            val chapterImageUrls = visiblePages.mapNotNull { it.imageUrl }
+            val imagesShown = chapterImageUrls.all { it in revealedImageUrls }
+            ActionsMenu(
+                if (hideInlineImages && chapterImageUrls.isNotEmpty()) {
+                    MenuAction(
+                        stringResource(if (imagesShown) R.string.reader_hide_images else R.string.reader_reveal_images),
+                        onClick = if (imagesShown) viewModel::hideAllImagesInCurrentChapter else viewModel::revealAllImagesInCurrentChapter,
+                    )
+                } else {
+                    null
+                },
+                chapterWebUrl?.let { url -> MenuAction(stringResource(R.string.action_open_in_webview)) { onOpenWebView(url) } },
+                modifier = if (chapterWebUrl != null) Modifier.tourTarget(TourKey.ReaderWebView) else Modifier,
+            )
         }
 
         // Notices and the bottom bar lie over the page, so neither ever moves the text.
@@ -515,6 +500,7 @@ fun ReaderScreen(
                 onPrevious = viewModel::navigatePrev,
                 onSettings = { showSettings = true },
                 onNext = viewModel::navigateNext,
+                barModifier = Modifier.onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } },
                 settingsModifier = Modifier.tourTarget(TourKey.ReaderSettings),
                 nextModifier = Modifier.tourTarget(TourKey.ReaderNextChapter),
             ) {
@@ -523,24 +509,20 @@ fun ReaderScreen(
                     colors = colors,
                     onClick = viewModel::toggleTts,
                     modifier = Modifier.tourTarget(TourKey.ReaderReadAloud),
-                ) else TooltipIconButton(
-                    visible = ttsEnabled,
+                ) else if (ttsEnabled) LabeledActionButton(
                     icon = if (ttsPlayingThisChapter) AppIcons.Pause else AppIcons.PlayArrow,
                     label = stringResource(
                         if (ttsPlayingThisChapter) R.string.reader_pause else R.string.reader_read_aloud,
                     ),
                     onClick = viewModel::toggleTts,
-                    // Hidden buttons stay in the row at zero width; don't point at one.
-                    modifier = if (ttsEnabled) Modifier.tourTarget(TourKey.ReaderReadAloud) else Modifier,
+                    modifier = Modifier.tourTarget(TourKey.ReaderReadAloud),
                 )
-                // Always in the bar with read aloud, so starting it never moves the other buttons.
-                TooltipIconButton(
-                    visible = ttsEnabled,
-                    enabled = ttsActiveForChapter,
+                // Its place stays free while it is hidden, so the other buttons never move.
+                if (ttsCanStop) LabeledActionButton(
                     icon = AppIcons.Stop,
-                    label = stringResource(R.string.reader_stop),
+                    label = stringResource(R.string.action_stop),
                     onClick = viewModel::stopTts,
-                )
+                ) else if (ttsEnabled) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -585,6 +567,10 @@ fun ReaderScreen(
         )
     }
 }
+
+/** Stop is there while speech is playing or paused. While it starts, its own button cancels it. */
+internal fun canStopReadAloud(state: TtsPlaybackState): Boolean =
+    state == TtsPlaybackState.PLAYING || state == TtsPlaybackState.PAUSED
 
 @Composable
 private fun ReaderSystemBarAppearance(lightReader: Boolean) {

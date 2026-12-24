@@ -19,7 +19,6 @@
     <string name="settings_group_novels">الروايات</string>
     <string name="settings_group_general">عام</string>
     <string name="settings_appearance_title">المظهر</string>
-    <string name="settings_behavior_title">السلوك</string>
     <string name="settings_library_title">المكتبة</string>
     <string name="settings_browse_title">التصفّح</string>
     <string name="settings_languages_title">اللغات</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">الاتصالات</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">اللغات</string>
     <string name="languages_app_language_title">لغة التطبيق</string>
     <string name="language_picker_title">لغة التطبيق</string>
     <string name="language_option_system">الإعداد الافتراضي للنظام</string>
@@ -79,7 +77,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">ثبّت الإضافات للعثور على روايات الويب ومتابعتها.</string>
     <string name="onboarding_quickstart_import_subtitle">افتح ملفات EPUB أو TXT المحلية مباشرة من جهازك.</string>
     <string name="onboarding_tour_card_title">هل تريد جولة تفاعلية سريعة؟</string>
-    <string name="onboarding_tour_card_subtitle">تستغرق نحو 20 ثانية. يمكنك إعادتها لاحقًا من المزيد.</string>
+    <string name="onboarding_tour_card_subtitle">تستغرق نحو 20 ثانية. يمكنك إعادتها لاحقًا من «حول».</string>
     <string name="onboarding_tour_start">بدء الجولة التفاعلية</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="zero">تم تحديد %1$d</item>
@@ -94,11 +92,9 @@
     <string name="library_title">المكتبة</string>
     <string name="library_all">الكل</string>
     <string name="library_search_placeholder">ابحث في المكتبة…</string>
-    <string name="library_search">البحث في المكتبة</string>
     <string name="library_close_search">إغلاق البحث</string>
     <string name="library_lock_hidden_categories">قفل الفئات المخفية</string>
     <string name="library_filter_and_sort">التصفية والترتيب</string>
-    <string name="library_more_actions">إجراءات إضافية</string>
     <string name="library_import_epub">استيراد كتاب</string>
     <string name="library_manage_categories">إدارة الفئات</string>
     <string name="library_mark_read">تعليم كمقروء</string>
@@ -323,7 +319,6 @@
     <string name="source_browse_type_to_search">اكتب للبحث في %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">إعادة تحميل عوامل التصفية</string>
     <string name="source_filters_loading">جارٍ تحميل عوامل التصفية…</string>
     <string name="source_filter_include">تضمين</string>
     <string name="source_filter_exclude">استبعاد</string>
@@ -426,7 +421,6 @@
     </plurals>
     <string name="novel_close_search">إغلاق البحث</string>
     <string name="novel_search_chapters">البحث في الفصول</string>
-    <string name="novel_sort_options">خيارات الترتيب</string>
     <string name="novel_sort_number_asc">الرقم (تصاعدي)</string>
     <string name="novel_sort_number_desc">الرقم (تنازلي)</string>
     <string name="novel_sort_date_oldest">التاريخ (الأقدم)</string>
@@ -581,7 +575,6 @@
     <string name="reader_mark_read">تعليم كمقروء</string>
     <string name="reader_pause">إيقاف مؤقت</string>
     <string name="reader_read_aloud">القراءة بصوت عالٍ</string>
-    <string name="reader_stop">إيقاف القراءة بصوت عالٍ</string>
     <string name="reader_font">الخط</string>
     <string name="reader_mark_at">التعليم عند</string>
     <string name="reader_mark_percent">نسبة مئوية</string>
@@ -604,7 +597,6 @@
     <string name="extensions_adult_content">محتوى للبالغين</string>
     <string name="extensions_add_repository">إضافة مستودع</string>
     <string name="extensions_no_repositories">لا توجد مستودعات</string>
-    <string name="extensions_options">الخيارات</string>
     <string name="extensions_rate_limit_title">تم بلوغ حد طلبات GitHub</string>
     <string name="extensions_rate_limit_anonymous">اربط حسابك للمتابعة، أو حاول مجددًا بعد ساعة.</string>
     <string name="extensions_rate_limit_connected">حاول مجددًا بعد ساعة.</string>
@@ -708,7 +700,6 @@
     <string name="browse_extensions_need_attention">إضافاتك تحتاج إلى انتباهك</string>
     <string name="browse_no_sources_match">لا توجد مصادر مطابقة</string>
     <string name="action_clear_filters">مسح عوامل التصفية</string>
-    <string name="browse_search_novels">البحث في كل المصادر</string>
     <string name="extensions_repo_load_failed">تعذّر تحميل %1$s</string>
     <string name="extensions_none_match">لا توجد إضافات مطابقة</string>
     <string name="extensions_old_app_copies">بعض الإضافات مثبّتة أيضًا كتطبيقات Android. تحتاج فقط إلى النسخة الموجودة في Grimoire.</string>
@@ -732,4 +723,11 @@
     <string name="novel_read_progress">قُرئ %1$d من %2$d</string>
     <string name="novel_quick_open">فتح الرواية</string>
     <string name="file_picker_missing">لا يوجد على هذا الجهاز تطبيق لاختيار الملفات.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">تم تنزيل الكل</string>
+    <string name="novel_continue_chapter">متابعة الفصل %1$s</string>
+    <string name="novel_start_chapter">بدء الفصل %1$s</string>
+    <string name="novel_continue_named">متابعة %1$s</string>
+    <string name="novel_start_named">بدء %1$s</string>
 </resources>

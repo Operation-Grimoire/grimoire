@@ -11,15 +11,21 @@ import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
 import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.BuildConfig
 import io.grimoire.app.MainActivity
@@ -152,6 +158,9 @@ class ReaderIntegrationTest {
             File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .use { it.readBytes().decodeToString().trim() }
     private fun journey(name: String, action: () -> Unit) {
         try { action() }
         catch (failure: Throwable) { snapshot("$name-failure"); throw failure }
@@ -279,13 +288,10 @@ class ReaderIntegrationTest {
         assertFalse(first().read)
 
         openDetail()
-        // Unfinished chapter with synced progress shows "Continue" on the FAB instead of "Start",
-        // and Material 3 ExtendedFloatingActionButton exposes the label via its icon contentDescription.
-        val continueLabel = context.getString(R.string.novel_continue)
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithContentDescription(continueLabel).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithContentDescription(continueLabel).performClick()
+        // An unfinished chapter with synced progress is continued, not started.
+        val continueLabel = context.getString(R.string.novel_continue_named, firstName)
+        waitText(continueLabel)
+        compose.onNodeWithText(continueLabel).performClick()
         // 40 paragraphs + title + end = 42 items; round(0.6 * 41) = 25 -> paragraphs[24].
         val expectedParagraph = paragraphs[24].trim()
         waitText(expectedParagraph)
@@ -343,7 +349,8 @@ class ReaderIntegrationTest {
         assertEquals(0, receipts())
 
         fun approachEnd() {
-            list.performScrollToIndex(pages.size - 3)
+            // Far enough from the end that a tall screen has not reached it already.
+            list.performScrollToIndex(pages.size - 6)
             repeat(5) {
                 if (!first().read && compose.onAllNodesWithText(error).fetchSemanticsNodes().isEmpty()) swipe()
             }
@@ -554,7 +561,7 @@ class ReaderIntegrationTest {
         val expected = before.map { if (it.id == 2L) it.copy(read = false) else it }
 
         compose.onNodeWithText(firstName).performScrollTo().performTouchInput { longClick() }
-        compose.onNodeWithContentDescription(context.getString(R.string.action_select_all)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.action_select_all)).assertExists()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
         compose.onNodeWithText(secondName).performClick()
         val sql = db.openHelper.writableDatabase
@@ -754,6 +761,70 @@ class ReaderIntegrationTest {
         snapshot("updates-selected-completion-passed")
     }
 
+    @Test fun searchedSettingIsTintedUntilItsPageHasShownIt() = journey("search-highlight") {
+        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        val more = context.getString(R.string.nav_more)
+        waitText(more)
+        compose.onNode(hasText(more) and hasClickAction()).performClick()
+        val search = context.getString(R.string.settings_search)
+        waitText(search)
+        compose.onNodeWithText(search).performClick()
+        // The last row of a long page, which has to scroll there.
+        val wanted = context.getString(R.string.reader_settings_hide_images)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput(wanted)
+        val result = hasText(wanted) and hasClickAction() and !hasSetTextAction()
+        compose.waitUntil(10_000) { compose.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(result).performClick()
+
+        val neighbor = context.getString(R.string.reader_settings_novel_progress)
+        waitText(neighbor)
+        fun edge(row: String) = compose.onNodeWithText(row).captureToImage().run { toPixelMap()[2, height / 2] }
+        fun tinted() = runCatching { edge(wanted) != edge(neighbor) }.getOrDefault(false)
+        compose.waitUntil(10_000) { tinted() }
+        compose.onNodeWithText(wanted).assertIsDisplayed()
+        compose.waitUntil(10_000) { !tinted() }
+        compose.onNodeWithText(wanted).assertIsDisplayed()
+        assertEquals(edge(neighbor), edge(wanted))
+
+        requireNotNull(activity).onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction() and hasText(wanted)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(result).assertIsDisplayed()
+        snapshot("search-highlight-passed")
+    }
+
+    @Test fun nextChapterAtTheEndIsClearOfTheBarAtLargeText() = journey("next-chapter-clear") {
+        val scale = shell("settings get system font_scale").takeIf { it.toFloatOrNull() != null } ?: "1.0"
+        shell("settings put system font_scale 2.0")
+        try {
+            openFirst()
+            val next = context.getString(R.string.reader_next_chapter)
+            val onPage = hasAnyAncestor(hasScrollToIndexAction())
+            val button = hasText(next) and hasClickAction()
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(button)
+            repeat(3) { compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 300) } }
+            if (compose.onAllNodes(button and !onPage).fetchSemanticsNodes().isEmpty()) {
+                compose.onNodeWithText(paragraphs.last().trim()).performTouchInput { click(center) }
+            }
+            compose.waitUntil(10_000) { compose.onAllNodes(button and !onPage).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            val end = compose.onNode(button and onPage).fetchSemanticsNode().boundsInRoot
+            val bar = compose.onNode(button and !onPage).fetchSemanticsNode().boundsInRoot
+            assertTrue("The button ends at ${end.bottom}, the bar starts at ${bar.top}", end.bottom <= bar.top)
+            // Its label is whole too: no word is cut or broken in two.
+            val label = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasText(next) and !onPage and !hasClickAction(), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(label) }
+            assertFalse(label.single().hasVisualOverflow)
+            assertEquals(next.split(" ").size, label.single().lineCount)
+            snapshot("next-chapter-clear-passed")
+            compose.onNode(button and onPage).performClick()
+            waitText("Second chapter saved offline.")
+        } finally {
+            shell("settings put system font_scale $scale")
+        }
+    }
+
     @Test fun privateAndFailedOpensRespectOrderedHistoryClear() = journey("opened-history") {
         val incognito = bindings.incognito()
         val history = bindings.openedHistory()
@@ -764,18 +835,21 @@ class ReaderIntegrationTest {
             openFirst()
             // A no-op delete is an ordering barrier for any prior accepted write.
             io { history.delete(listOf(-1L))!!.await().getOrThrow() }
-            assertTrue(io { history.entries.first().isEmpty() })
+            assertTrue(io { history.entries(excludeHidden = false).first().isEmpty() })
             back()
         } finally {
             incognito.set(false)
         }
 
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
+        // On a small screen the row is now under the main button, which opens the first chapter.
+        // The list has room for it below its last row.
+        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
         compose.onNodeWithText(secondName).performClick()
         waitText(context.getString(R.string.error_source_not_available))
         val accepted = io {
             history.delete(listOf(-1L))!!.await().getOrThrow()
-            history.entries.first().single()
+            history.entries(excludeHidden = false).first().single()
         }
         assertEquals(secondUrl, accepted.chapterUrl)
         assertEquals(secondName, accepted.chapterName)
@@ -783,33 +857,109 @@ class ReaderIntegrationTest {
         val oldChapter = first()
         back()
         activity!!.close()
-        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
-        val more = context.getString(R.string.nav_more)
-        waitText(more)
-        compose.onNode(hasText(more) and hasClickAction()).performClick()
-        val historyLabel = context.getString(R.string.more_history)
-        waitText(historyLabel)
-        compose.onNode(hasText(historyLabel) and hasClickAction()).performClick()
+        openHistory()
         waitText(secondName)
 
         val rejectedBody = io { requireNotNull(db.chapterDao().getByUrl(1, secondUrl)) }
         val releaseOpen = CompletableDeferred<ChapterEntity>()
         val queued = history.open(LOCAL_PKG, false, accepted.openedAt + 1) { releaseOpen.await() }!!
         try {
-            val clear = context.getString(R.string.history_clear_reading)
-            compose.onNodeWithContentDescription(clear).performClick()
-            waitText(context.getString(R.string.history_clear_reading_title))
-            compose.onNodeWithText(clear).performClick()
-            compose.waitForIdle()
+            clearHistory(R.string.history_clear_reading, R.string.history_clear_reading_title)
         } finally {
             releaseOpen.complete(rejectedBody)
         }
         io { queued.await().getOrThrow() }
         waitText(context.getString(R.string.history_reading_empty))
-        assertTrue(io { history.entries.first().isEmpty() })
+        assertTrue(io { history.entries(excludeHidden = false).first().isEmpty() })
         assertEquals(oldChapter, first())
         assertEquals(rejectedBody, io { db.chapterDao().getByUrl(1, secondUrl) })
         snapshot("opened-history-passed")
+    }
+
+    private fun openHistory() {
+        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        for (label in listOf(R.string.nav_more, R.string.more_history)) {
+            val text = context.getString(label)
+            waitText(text)
+            compose.onNode(hasText(text) and hasClickAction()).performClick()
+        }
+        waitText(context.getString(R.string.history_browsing))
+    }
+    private fun clearHistory(@StringRes action: Int, @StringRes question: Int) {
+        val clear = context.getString(action)
+        compose.onNodeWithContentDescription(context.getString(R.string.action_more_actions)).performClick()
+        waitText(clear)
+        compose.onNodeWithText(clear).assertIsEnabled().performClick()
+        waitText(context.getString(question))
+        // The menu closes first, so that only the button of the dialog has this text.
+        compose.waitForIdle()
+        compose.onNodeWithText(clear).performClick()
+        compose.waitForIdle()
+    }
+    private fun waitGone(text: String) =
+        compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
+    @Test fun historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem() = journey("hidden-history") {
+        val hidden = bindings.hiddenCategories()
+        val secretUrl = "https://hidden.example/novel"
+        io {
+            db.openHelper.writableDatabase.execSQL("INSERT INTO categories (id, name, `order`, isDefault, isHidden) VALUES (7, 'Private', 7, 0, 1)")
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = 5, url = secretUrl, title = "Secret novel", favorite = true, categoryId = 7))
+            db.readingHistoryDao().upsert(ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = 1, novelUrl = novelUrl, novelTitle = "Integration book", chapterUrl = key.url, chapterName = firstName, chapterNumber = 1f, openedAt = System.currentTimeMillis()))
+            db.readingHistoryDao().upsert(ReadingHistoryEntity(sourcePackage = "a.source", novelId = 2, novelUrl = secretUrl, novelTitle = "Secret novel", chapterUrl = "/secret", chapterName = "Secret chapter", chapterNumber = 1f, openedAt = System.currentTimeMillis()))
+            db.browsingHistoryDao().upsert(BrowsingHistoryEntity(sourcePackage = "b.source", novelId = null, novelUrl = secretUrl, novelTitle = "Secret novel", openedAt = System.currentTimeMillis()))
+        }
+        hidden.lock()
+        try {
+            openHistory()
+            waitText("Integration book")
+            compose.onNodeWithText("Secret novel").assertDoesNotExist()
+
+            hidden.unlock()
+            waitText("Secret novel")
+            compose.onNodeWithText("Secret novel").performTouchInput { longClick() }
+            val selected = context.getString(R.string.action_delete)
+            waitText(selected)
+            hidden.lock()
+            waitGone("Secret novel")
+            // What was selected left the page, and the selection with it.
+            waitGone(selected)
+            waitText("Integration book")
+
+            compose.onNodeWithText(context.getString(R.string.history_browsing)).performClick()
+            waitText(context.getString(R.string.history_browsing_empty))
+            clearHistory(R.string.history_clear_browsing, R.string.history_clear_browsing_title)
+            compose.onNodeWithText(context.getString(R.string.history_reading)).performClick()
+            waitText("Integration book")
+            clearHistory(R.string.history_clear_reading, R.string.history_clear_reading_title)
+            waitText(context.getString(R.string.history_reading_empty))
+            compose.waitUntil(10_000) {
+                io { db.readingHistoryDao().getAll(excludeHidden = false).first() + db.browsingHistoryDao().getAll(excludeHidden = false).first() }.isEmpty()
+            }
+            hidden.unlock()
+            compose.waitForIdle()
+            compose.onNodeWithText("Secret novel").assertDoesNotExist()
+        } finally {
+            hidden.lock()
+        }
+        snapshot("hidden-history-passed")
+    }
+
+    @Test fun onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels() = journey("update-problems") {
+        val issues = db.updateIssueDao()
+        val updater = bindings.libraryUpdater()
+        io {
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = 5, url = "/lost", title = "Source is gone", favorite = true))
+            db.novelDao().upsert(NovelEntity(id = 3, sourceId = 5, url = "/done", title = "Finished", favorite = true, status = NovelStatus.COMPLETED.ordinal))
+            issues.recordFailure(UpdateIssueEntity(novelId = 3, sourcePackage = "", novelUrl = "/done", novelTitle = "Finished", severity = 1, message = "NoConnection", occurredAt = 1))
+            repeat(3) { run ->
+                assertEquals(1, updater.updateLibrary(categoryId = null).warnings)
+                assertEquals(run + 1, issues.getForNovel(2)?.failures)
+            }
+            assertNull(issues.getForNovel(3))
+            updater.updateNovel(2)
+            assertEquals(3, issues.getForNovel(2)?.failures)
+        }
     }
 
     @Test fun failedCheckpointSaveCanBeDismissedAndRetriedWithoutLosingInput() = journey("retry") {

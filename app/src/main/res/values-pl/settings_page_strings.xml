@@ -1,0 +1,8 @@
+<resources>
+    <!-- The account row: something about the account or its sync waits for the person -->
+    <string name="settings_value_needs_attention">Wymaga uwagi</string>
+    <!-- The backup folder was moved, deleted or can no longer be opened -->
+    <string name="backup_folder_unavailable">Niedostępny</string>
+    <!-- Spoken: what a value is of, then the value, such as "Theme: Dark" -->
+    <string name="settings_value_named">%1$s: %2$s</string>
+</resources>

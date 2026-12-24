@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">Sistema</string>
     <string name="appearance_theme_light">Claro</string>
     <string name="appearance_theme_dark">Oscuro</string>
-    <string name="appearance_color_palette">Paleta de colores</string>
-    <string name="appearance_color_palette_summary">Elige la paleta de acento que se usa en toda la app.</string>
-    <string name="appearance_color_palette_disabled">Desactiva Color dinámico para elegir una paleta personalizada.</string>
+    <string name="appearance_color_theme_summary">Elige el tema de color de la app.</string>
+    <string name="appearance_color_theme_disabled">Desactiva Color dinámico para elegir un tema de color.</string>
     <string name="color_theme_default">Predeterminado</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">Océano</string>
@@ -81,4 +80,6 @@
     <string name="novel_rating_out_of_five">%1$s de 5</string>
     <string name="novel_rating_out_of_five_on">%1$s de 5 en %2$s</string>
     <string name="novel_action_rated">Calificada con %1$d/10</string>
+    <string name="novel_read_progress">%1$d de %2$d leídos</string>
+    <string name="library_all_read">Todos los capítulos leídos</string>
 </resources>

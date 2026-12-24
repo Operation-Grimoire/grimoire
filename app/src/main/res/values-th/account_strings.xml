@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">บัญชีและการซิงค์</string>
-    <string name="settings_account_subtitle">ลงชื่อเข้าใช้เพื่อซิงค์คลังหนังสือของคุณข้ามอุปกรณ์</string>
-    <string name="settings_account_sync_failed">การซิงค์ล่าสุดล้มเหลว</string>
     <string name="settings_account_expired">ลงชื่อเข้าใช้อีกครั้งเพื่อซิงค์</string>
     <string name="account_intro_title">ซิงค์คลังหนังสือของคุณ</string>
     <string name="account_intro_body">ลงชื่อเข้าใช้เพื่อให้คลังหนังสือ หมวดหมู่ คะแนน และตอนที่อ่านแล้วตรงกันในทุกอุปกรณ์</string>

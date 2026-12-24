@@ -1,0 +1,4 @@
+<resources>
+    <!-- Next to a title, author or status that the user changed -->
+    <string name="novel_edited">Edited</string>
+</resources>

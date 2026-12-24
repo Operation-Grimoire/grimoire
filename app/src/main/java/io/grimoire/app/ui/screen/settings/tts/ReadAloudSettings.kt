@@ -23,6 +23,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.data.tts.TtsEngineType
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
 import io.grimoire.ui.component.sheet.SheetSectionLabel
 import io.grimoire.ui.component.sheet.SheetSwitchRow
 import io.grimoire.ui.component.sheet.SingleChoiceSegmented
@@ -58,40 +61,43 @@ internal fun ReadAloudSettings(
     engineDetails: @Composable () -> Unit = {},
 ) {
     Column(modifier) {
-        SheetSwitchRow(stringResource(R.string.tts_enable), enabled, onEnabled)
+        SheetSwitchRow(SettingEntry.ReadAloudSwitch.titleText, enabled, onEnabled, Modifier.settingAnchor(SettingEntry.ReadAloudSwitch))
         if (!enabled) return@Column
 
-        SheetSectionLabel(stringResource(R.string.tts_speech_engine))
-        SingleChoiceSegmented(
-            options = TtsEngineType.entries,
-            selected = engine,
-            onSelect = onEngine,
-            showSelectedIcon = false,
-            label = { value ->
-                stringResource(
-                    when (value) {
-                        TtsEngineType.DEVICE -> R.string.tts_on_device
-                        TtsEngineType.ELEVENLABS -> R.string.tts_elevenlabs
-                    },
-                )
-            },
-        )
+        Column(Modifier.settingAnchor(SettingEntry.SpeechEngine)) {
+            SheetSectionLabel(SettingEntry.SpeechEngine.titleText)
+            SingleChoiceSegmented(
+                options = TtsEngineType.entries,
+                selected = engine,
+                onSelect = onEngine,
+                showSelectedIcon = false,
+                label = { value ->
+                    stringResource(
+                        when (value) {
+                            TtsEngineType.DEVICE -> R.string.tts_on_device
+                            TtsEngineType.ELEVENLABS -> R.string.tts_elevenlabs
+                        },
+                    )
+                },
+            )
+        }
         engineDetails()
 
-        PercentSlider(stringResource(R.string.tts_speech_rate), speechRate, engine.speeds, onSpeechRate)
-        if (engine == TtsEngineType.DEVICE) PercentSlider(stringResource(R.string.tts_pitch), pitch, PITCHES, onPitch)
+        PercentSlider(SettingEntry.SpeechSpeed, speechRate, engine.speeds, onSpeechRate)
+        if (engine == TtsEngineType.DEVICE) PercentSlider(SettingEntry.SpeechPitch, pitch, PITCHES, onPitch)
 
-        SheetSwitchRow(stringResource(R.string.tts_auto_advance), autoAdvance, onAutoAdvance)
+        SheetSwitchRow(SettingEntry.AutoAdvance.titleText, autoAdvance, onAutoAdvance, Modifier.settingAnchor(SettingEntry.AutoAdvance))
     }
 }
 
 /** A multiplier in steps of 0.1, stored as [percent]. The choice is saved when the thumb is let go. */
 @Composable
-private fun PercentSlider(label: String, percent: Int, range: IntRange, onChange: (Int) -> Unit) {
+private fun PercentSlider(entry: SettingEntry, percent: Int, range: IntRange, onChange: (Int) -> Unit) {
+    val label = entry.titleText
     val saved = percent.coerceIn(range) / 10f
     var position by remember(saved, range) { mutableFloatStateOf(saved) }
     val value = "%.1f×".format(position.roundToInt() / 10f)
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+    Column(Modifier.settingAnchor(entry).padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

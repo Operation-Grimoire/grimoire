@@ -18,7 +18,6 @@
     <string name="settings_group_novels">นิยาย</string>
     <string name="settings_group_general">ทั่วไป</string>
     <string name="settings_appearance_title">รูปลักษณ์</string>
-    <string name="settings_behavior_title">การทำงาน</string>
     <string name="settings_library_title">คลัง</string>
     <string name="settings_browse_title">เรียกดู</string>
     <string name="settings_languages_title">ภาษา</string>
@@ -32,7 +31,6 @@
     <string name="settings_connections_title">การเชื่อมต่อ</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">ภาษา</string>
     <string name="languages_app_language_title">ภาษาแอป</string>
     <string name="language_picker_title">ภาษาแอป</string>
     <string name="language_option_system">ค่าเริ่มต้นของระบบ</string>
@@ -78,7 +76,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">ติดตั้งส่วนขยายเพื่อค้นหาและติดตามนิยายบนเว็บ</string>
     <string name="onboarding_quickstart_import_subtitle">เปิดไฟล์ EPUB หรือ TXT ในเครื่องโดยตรง</string>
     <string name="onboarding_tour_card_title">ต้องการทัวร์แนะนำแบบโต้ตอบสั้น ๆ หรือไม่?</string>
-    <string name="onboarding_tour_card_subtitle">ใช้เวลาประมาณ 20 วินาที ดูอีกครั้งภายหลังได้จากเพิ่มเติม</string>
+    <string name="onboarding_tour_card_subtitle">ใช้เวลาประมาณ 20 วินาที ดูอีกครั้งภายหลังได้จากเกี่ยวกับ</string>
     <string name="onboarding_tour_start">เริ่มทัวร์แนะนำ</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">เลือก %1$d ภาษา</item>
@@ -88,11 +86,9 @@
     <string name="library_title">คลัง</string>
     <string name="library_all">ทั้งหมด</string>
     <string name="library_search_placeholder">ค้นหาในคลัง…</string>
-    <string name="library_search">ค้นหาในคลัง</string>
     <string name="library_close_search">ปิดการค้นหา</string>
     <string name="library_lock_hidden_categories">ล็อกหมวดหมู่ที่ซ่อน</string>
     <string name="library_filter_and_sort">กรองและเรียงลำดับ</string>
-    <string name="library_more_actions">การทำงานเพิ่มเติม</string>
     <string name="library_import_epub">นำเข้าหนังสือ</string>
     <string name="library_manage_categories">จัดการหมวดหมู่</string>
     <string name="library_mark_read">ทำเครื่องหมายว่าอ่านแล้ว</string>
@@ -282,7 +278,6 @@
     <string name="source_browse_type_to_search">พิมพ์เพื่อค้นหาใน %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">โหลดตัวกรองใหม่</string>
     <string name="source_filters_loading">กำลังโหลดตัวกรอง…</string>
     <string name="source_filter_include">รวม</string>
     <string name="source_filter_exclude">ไม่รวม</string>
@@ -370,7 +365,6 @@
     </plurals>
     <string name="novel_close_search">ปิดการค้นหา</string>
     <string name="novel_search_chapters">ค้นหาตอน</string>
-    <string name="novel_sort_options">ตัวเลือกการเรียงลำดับ</string>
     <string name="novel_sort_number_asc">หมายเลข (น้อยไปมาก)</string>
     <string name="novel_sort_number_desc">หมายเลข (มากไปน้อย)</string>
     <string name="novel_sort_date_oldest">วันที่ (เก่าสุด)</string>
@@ -515,7 +509,6 @@
     <string name="reader_mark_read">ทำเครื่องหมายว่าอ่านแล้ว</string>
     <string name="reader_pause">หยุดชั่วคราว</string>
     <string name="reader_read_aloud">อ่านออกเสียง</string>
-    <string name="reader_stop">หยุดอ่านออกเสียง</string>
     <string name="reader_font">ฟอนต์</string>
     <string name="reader_mark_at">ทำเครื่องหมายเมื่อ</string>
     <string name="reader_mark_percent">เปอร์เซ็นต์</string>
@@ -538,7 +531,6 @@
     <string name="extensions_adult_content">เนื้อหาสำหรับผู้ใหญ่</string>
     <string name="extensions_add_repository">เพิ่มรีโพสิทอรี</string>
     <string name="extensions_no_repositories">ไม่มีรีโพสิทอรี</string>
-    <string name="extensions_options">ตัวเลือก</string>
     <string name="extensions_rate_limit_title">ถึงขีดจำกัดคำขอของ GitHub แล้ว</string>
     <string name="extensions_rate_limit_anonymous">เชื่อมต่อบัญชีของคุณเพื่อดำเนินการต่อ หรือลองอีกครั้งในหนึ่งชั่วโมง</string>
     <string name="extensions_rate_limit_connected">ลองอีกครั้งในหนึ่งชั่วโมง</string>
@@ -635,7 +627,6 @@
     <string name="browse_extensions_need_attention">ส่วนขยายของคุณต้องได้รับการดูแล</string>
     <string name="browse_no_sources_match">ไม่มีแหล่งที่มาที่ตรงกัน</string>
     <string name="action_clear_filters">ล้างตัวกรอง</string>
-    <string name="browse_search_novels">ค้นหาในทุกแหล่งที่มา</string>
     <string name="extensions_repo_load_failed">โหลด %1$s ไม่ได้</string>
     <string name="extensions_none_match">ไม่มีส่วนขยายที่ตรงกัน</string>
     <string name="extensions_old_app_copies">ส่วนขยายบางรายการติดตั้งเป็นแอป Android ด้วย คุณใช้แค่สำเนาใน Grimoire ก็พอ</string>
@@ -659,4 +650,11 @@
     <string name="novel_read_progress">อ่านแล้ว %1$d จาก %2$d</string>
     <string name="novel_quick_open">เปิดนิยาย</string>
     <string name="file_picker_missing">อุปกรณ์นี้ไม่มีแอปสำหรับเลือกไฟล์</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">ดาวน์โหลดครบแล้ว</string>
+    <string name="novel_continue_chapter">อ่านต่อตอนที่ %1$s</string>
+    <string name="novel_start_chapter">เริ่มอ่านตอนที่ %1$s</string>
+    <string name="novel_continue_named">อ่านต่อ %1$s</string>
+    <string name="novel_start_named">เริ่มอ่าน %1$s</string>
 </resources>

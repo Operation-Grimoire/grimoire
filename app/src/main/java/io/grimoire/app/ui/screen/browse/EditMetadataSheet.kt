@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.annotation.StringRes
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.api.model.novel.NovelStatus
@@ -226,9 +227,11 @@ private fun GenreListEditor(genres: SnapshotStateList<String>) {
                                     .padding(8.dp),
                             )
                             Text(genre, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { genres.remove(genre) }) {
-                                Icon(AppIcons.Close, contentDescription = stringResource(R.string.novel_edit_remove_genre, genre))
-                            }
+                            val remove = stringResource(R.string.novel_edit_remove_genre, genre)
+                            TextButton(
+                                onClick = { genres.remove(genre) },
+                                modifier = Modifier.semantics { contentDescription = remove },
+                            ) { Text(stringResource(R.string.action_remove)) }
                         }
                     }
                 }
@@ -245,9 +248,7 @@ private fun GenreListEditor(genres: SnapshotStateList<String>) {
                 keyboardActions = KeyboardActions(onDone = { addGenres() }),
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { addGenres() }) {
-                Icon(AppIcons.Add, contentDescription = stringResource(R.string.novel_edit_add_genre))
-            }
+            TextButton(onClick = { addGenres() }, enabled = newGenre.isNotBlank()) { Text(stringResource(R.string.action_add)) }
         }
     }
 }

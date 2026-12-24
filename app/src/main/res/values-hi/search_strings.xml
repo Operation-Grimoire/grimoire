@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">सेटिंग्स खोजें</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">हाल का, पिछली बार पढ़ा</string>
+    <string name="search_words_incognito">निजी, इतिहास रोकें</string>
+    <string name="search_words_update_problems">चेतावनी, त्रुटि, विफल</string>
+    <string name="search_words_parallel_downloads">एक साथ, समानांतर, गति</string>
+    <string name="search_words_update_check">नया वर्शन, अपग्रेड</string>
+    <string name="search_words_changelog">रिलीज़ नोट्स, नया क्या है</string>
+    <string name="search_words_update_channel">बीटा, स्टेबल</string>
+    <string name="search_words_tours">मदद, गाइड, ट्यूटोरियल</string>
+    <string name="search_words_account">साइन इन, लॉग इन, सिंक, क्लाउड</string>
+    <string name="search_words_library_updates">शेड्यूल, रीफ़्रेश, नए अध्याय</string>
+    <string name="search_words_read_aloud">टेक्स्ट टू स्पीच, TTS, सुनें, ऑडियो, वाचक</string>
+    <string name="search_words_backup">एक्सपोर्ट, इंपोर्ट, रीस्टोर</string>
+    <string name="search_words_storage">डेटा प्रबंधन, कैश, साफ़ करें, जगह</string>
+    <string name="search_words_privacy">ट्रैकिंग, डायग्नोस्टिक्स</string>
+    <string name="search_words_github">कनेक्शन, निजी रिपॉज़िटरी</string>
+    <string name="search_words_sign_out">लॉग आउट</string>
+    <string name="search_words_theme">डार्क मोड, लाइट मोड, रात</string>
+    <string name="search_words_dynamic_color">वॉलपेपर, Material You</string>
+    <string name="search_words_haptics">वाइब्रेशन, कंपन</string>
+    <string name="search_words_content_languages">स्रोत की भाषा</string>
+    <string name="search_words_layout">लेआउट, ग्रिड, सूची</string>
+    <string name="search_words_columns">ग्रिड का साइज़, कवर का साइज़</string>
+    <string name="search_words_hidden_categories">पिन, लॉक, निजी</string>
+    <string name="search_words_biometric">फ़िंगरप्रिंट, चेहरा</string>
+    <string name="search_words_schedule">शेड्यूल, अंतराल, कितनी बार</string>
+    <string name="search_words_update_concurrency">समानांतर, एक साथ, गति</string>
+    <string name="search_words_update_now">रीफ़्रेश, नए अध्याय जाँचें</string>
+    <string name="search_words_private_extensions">APK, इंस्टॉलर</string>
+    <string name="search_words_reader_theme">बैकग्राउंड, डार्क, लाइट, सीपिया</string>
+    <string name="search_words_font">टाइपफ़ेस, सेरिफ़, सैन्स</string>
+    <string name="search_words_font_size">टेक्स्ट साइज़, बड़ा, छोटा</string>
+    <string name="search_words_line_height">लाइन स्पेसिंग</string>
+    <string name="search_words_auto_mark">पूरा, समाप्त</string>
+    <string name="search_words_rotation">ओरिएंटेशन, लैंडस्केप, पोर्ट्रेट</string>
+    <string name="search_words_status_bar">फ़ुलस्क्रीन, नोटिफ़िकेशन बार</string>
+    <string name="search_words_hide_images">तस्वीरें, चित्र</string>
+    <string name="search_words_speech_speed">रफ़्तार, तेज़, धीमा</string>
+    <string name="search_words_restore">इंपोर्ट, वापस लाएँ</string>
+</resources>

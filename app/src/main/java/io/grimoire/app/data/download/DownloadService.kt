@@ -11,9 +11,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.grimoire.app.GrimoireApp
 import io.grimoire.app.R
 import io.grimoire.app.MainActivity
-import io.grimoire.app.data.local.dao.TaskLogDao
-import io.grimoire.app.data.local.entity.TaskLogEntity
-import io.grimoire.app.data.local.entity.TaskLogType
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +24,6 @@ import javax.inject.Inject
 class DownloadService : Service() {
 
     @Inject lateinit var downloadManager: DownloadManager
-    @Inject lateinit var taskLogDao: TaskLogDao
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -67,7 +63,6 @@ class DownloadService : Service() {
                     if (!downloadManager.isPaused.value && result.downloaded > 0) {
                         showCompletionNotification(result.downloaded)
                     }
-                    recordHistory(result.downloaded, result.failed)
                 } while (latestStartId != drainingStartId)
             } finally {
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -75,23 +70,6 @@ class DownloadService : Service() {
             }
         }
         return START_NOT_STICKY
-    }
-
-    /** Logs a finished batch to the Tasks history; a no-op drain (nothing done) isn't recorded. */
-    private suspend fun recordHistory(downloaded: Int, failed: Int) {
-        if (downloaded == 0 && failed == 0) return
-        val summary = buildString {
-            append("$downloaded chapter${if (downloaded == 1) "" else "s"} downloaded")
-            if (failed > 0) append(", $failed failed")
-        }
-        taskLogDao.record(
-            TaskLogEntity(
-                type = TaskLogType.DOWNLOAD.ordinal,
-                completedAt = System.currentTimeMillis(),
-                success = failed == 0,
-                summary = summary,
-            ),
-        )
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {

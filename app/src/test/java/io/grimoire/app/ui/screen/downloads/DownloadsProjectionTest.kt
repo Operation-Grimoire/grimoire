@@ -6,6 +6,7 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DownloadsProjectionTest {
@@ -166,12 +167,26 @@ class DownloadsProjectionTest {
     }
 
     @Test
-    fun `filter chips with no chapters are hidden unless they are on`() {
-        val counts = mapOf(DownloadStatusFilter.QUEUED to 3, DownloadStatusFilter.FAILED to 0)
-        assertEquals(listOf(DownloadStatusFilter.QUEUED), visibleStatusFilters(counts, emptySet()))
+    fun `filter chips show only when there is a choice or one is on`() {
+        val one = mapOf(DownloadStatusFilter.QUEUED to 3, DownloadStatusFilter.FAILED to 0)
+        assertEquals(emptyList<DownloadStatusFilter>(), visibleStatusFilters(one, emptySet()))
         assertEquals(
             listOf(DownloadStatusFilter.QUEUED, DownloadStatusFilter.FAILED),
-            visibleStatusFilters(counts, setOf(DownloadStatusFilter.FAILED)),
+            visibleStatusFilters(one, setOf(DownloadStatusFilter.FAILED)),
         )
+        assertEquals(listOf(DownloadStatusFilter.QUEUED), visibleStatusFilters(one, setOf(DownloadStatusFilter.QUEUED)))
+        assertEquals(
+            listOf(DownloadStatusFilter.QUEUED, DownloadStatusFilter.FAILED),
+            visibleStatusFilters(mapOf(DownloadStatusFilter.QUEUED to 3, DownloadStatusFilter.FAILED to 1), emptySet()),
+        )
+    }
+
+    @Test
+    fun `there is something to pause only while a chapter downloads or waits`() {
+        fun running(vararg counts: Pair<DownloadStatusFilter, Int>) = DownloadsUiState(emptyList(), mapOf(*counts)).isRunning
+        assertFalse(running())
+        assertFalse(running(DownloadStatusFilter.DONE to 4, DownloadStatusFilter.FAILED to 1, DownloadStatusFilter.QUEUED to 0))
+        assertTrue(running(DownloadStatusFilter.DONE to 4, DownloadStatusFilter.QUEUED to 1))
+        assertTrue(running(DownloadStatusFilter.DOWNLOADING to 1))
     }
 }

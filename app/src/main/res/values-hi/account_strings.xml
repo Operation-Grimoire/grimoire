@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">खाता और सिंक</string>
-    <string name="settings_account_subtitle">अपनी लाइब्रेरी को सभी डिवाइस पर सिंक करने के लिए साइन इन करें</string>
-    <string name="settings_account_sync_failed">पिछला सिंक विफल रहा</string>
     <string name="settings_account_expired">सिंक करने के लिए फिर से साइन इन करें</string>
     <string name="account_intro_title">अपनी लाइब्रेरी सिंक करें</string>
     <string name="account_intro_body">साइन इन करें ताकि आपकी लाइब्रेरी, श्रेणियाँ, रेटिंग और पढ़े गए अध्याय हर डिवाइस पर एक जैसे रहें।</string>

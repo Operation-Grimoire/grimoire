@@ -19,7 +19,6 @@
     <string name="settings_group_novels">Новеллы</string>
     <string name="settings_group_general">Общие</string>
     <string name="settings_appearance_title">Оформление</string>
-    <string name="settings_behavior_title">Поведение</string>
     <string name="settings_library_title">Библиотека</string>
     <string name="settings_browse_title">Обзор</string>
     <string name="settings_languages_title">Языки</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">Подключения</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Языки</string>
     <string name="languages_app_language_title">Язык приложения</string>
     <string name="language_picker_title">Язык приложения</string>
     <string name="language_option_system">Как в системе</string>
@@ -79,7 +77,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Установите расширения, чтобы находить веб-новеллы и следить за ними.</string>
     <string name="onboarding_quickstart_import_subtitle">Откройте локальные файлы EPUB или TXT прямо с устройства.</string>
     <string name="onboarding_tour_card_title">Пройти быстрый интерактивный тур?</string>
-    <string name="onboarding_tour_card_subtitle">Займёт около 20 секунд. Позже его можно пройти снова на вкладке «Ещё».</string>
+    <string name="onboarding_tour_card_subtitle">Займёт около 20 секунд. Позже его можно пройти снова на странице «О приложении».</string>
     <string name="onboarding_tour_start">Начать тур</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">Выбрано: %1$d</item>
@@ -92,11 +90,9 @@
     <string name="library_title">Библиотека</string>
     <string name="library_all">Все</string>
     <string name="library_search_placeholder">Поиск в библиотеке…</string>
-    <string name="library_search">Поиск в библиотеке</string>
     <string name="library_close_search">Закрыть поиск</string>
     <string name="library_lock_hidden_categories">Заблокировать скрытые категории</string>
     <string name="library_filter_and_sort">Фильтр и сортировка</string>
-    <string name="library_more_actions">Другие действия</string>
     <string name="library_import_epub">Импортировать книгу</string>
     <string name="library_manage_categories">Управление категориями</string>
     <string name="library_mark_read">Прочитано</string>
@@ -307,7 +303,6 @@
     <string name="source_browse_type_to_search">Введите запрос для поиска: %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Перезагрузить фильтры</string>
     <string name="source_filters_loading">Загрузка фильтров…</string>
     <string name="source_filter_include">Включено</string>
     <string name="source_filter_exclude">Исключено</string>
@@ -404,7 +399,6 @@
     </plurals>
     <string name="novel_close_search">Закрыть поиск</string>
     <string name="novel_search_chapters">Поиск глав</string>
-    <string name="novel_sort_options">Параметры сортировки</string>
     <string name="novel_sort_number_asc">Номер (по возрастанию)</string>
     <string name="novel_sort_number_desc">Номер (по убыванию)</string>
     <string name="novel_sort_date_oldest">Дата (сначала старые)</string>
@@ -555,7 +549,6 @@
     <string name="reader_mark_read">Отметить как прочитанную</string>
     <string name="reader_pause">Пауза</string>
     <string name="reader_read_aloud">Читать вслух</string>
-    <string name="reader_stop">Остановить чтение вслух</string>
     <string name="reader_font">Шрифт</string>
     <string name="reader_mark_at">Отмечать</string>
     <string name="reader_mark_percent">Процент</string>
@@ -578,7 +571,6 @@
     <string name="extensions_adult_content">Контент для взрослых</string>
     <string name="extensions_add_repository">Добавить репозиторий</string>
     <string name="extensions_no_repositories">Нет репозиториев</string>
-    <string name="extensions_options">Параметры</string>
     <string name="extensions_rate_limit_title">Достигнут лимит запросов GitHub</string>
     <string name="extensions_rate_limit_anonymous">Подключите аккаунт, чтобы продолжить, или повторите попытку через час.</string>
     <string name="extensions_rate_limit_connected">Повторите попытку через час.</string>
@@ -675,7 +667,6 @@
     <string name="browse_extensions_need_attention">Ваши расширения требуют внимания</string>
     <string name="browse_no_sources_match">Нет подходящих источников</string>
     <string name="action_clear_filters">Сбросить фильтры</string>
-    <string name="browse_search_novels">Искать во всех источниках</string>
     <string name="extensions_repo_load_failed">Не удалось загрузить %1$s</string>
     <string name="extensions_none_match">Нет подходящих расширений</string>
     <string name="extensions_old_app_copies">Некоторые расширения также установлены как приложения Android. Нужна только копия в Grimoire.</string>
@@ -699,4 +690,11 @@
     <string name="novel_read_progress">Прочитано %1$d из %2$d</string>
     <string name="novel_quick_open">Открыть роман</string>
     <string name="file_picker_missing">На этом устройстве нет приложения для выбора файлов.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Всё скачано</string>
+    <string name="novel_continue_chapter">Продолжить главу %1$s</string>
+    <string name="novel_start_chapter">Начать главу %1$s</string>
+    <string name="novel_continue_named">Продолжить: %1$s</string>
+    <string name="novel_start_named">Начать: %1$s</string>
 </resources>

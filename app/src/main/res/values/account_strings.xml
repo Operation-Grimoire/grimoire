@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Account &amp; sync</string>
-    <string name="settings_account_subtitle">Sign in to sync your library across devices</string>
-    <string name="settings_account_sync_failed">Last sync failed</string>
     <string name="settings_account_expired">Sign in again to sync</string>
     <string name="account_intro_title">Sync your library</string>
     <string name="account_intro_body">Sign in to keep your library, categories, ratings and read chapters the same on every device.</string>

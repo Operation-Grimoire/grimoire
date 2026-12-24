@@ -105,9 +105,14 @@ internal fun applyStatusFilter(
     }
 }
 
-/** The filter chips to show: those that match something, and any that are on so they can be turned off. */
+/**
+ * The filter chips to show: those that match something, and any that are on so they can be turned
+ * off. With one state and no filter on there is nothing to choose, so there are none.
+ */
 internal fun visibleStatusFilters(
     counts: Map<DownloadStatusFilter, Int>,
     selected: Set<DownloadStatusFilter>,
 ): List<DownloadStatusFilter> =
     DownloadStatusFilter.entries.filter { (counts[it] ?: 0) > 0 || it in selected }
+        .takeIf { it.size > 1 || selected.isNotEmpty() }
+        .orEmpty()

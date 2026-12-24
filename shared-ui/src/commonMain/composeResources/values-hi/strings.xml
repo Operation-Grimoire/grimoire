@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">सिस्टम</string>
     <string name="appearance_theme_light">हल्की</string>
     <string name="appearance_theme_dark">गहरी</string>
-    <string name="appearance_color_palette">रंग पैलेट</string>
-    <string name="appearance_color_palette_summary">पूरे ऐप में इस्तेमाल होने वाला एक्सेंट पैलेट चुनें।</string>
-    <string name="appearance_color_palette_disabled">अपना पैलेट चुनने के लिए डायनैमिक कलर बंद करें।</string>
+    <string name="appearance_color_theme_summary">ऐप की रंग थीम चुनें।</string>
+    <string name="appearance_color_theme_disabled">रंग थीम चुनने के लिए डायनैमिक कलर बंद करें।</string>
     <string name="color_theme_default">डिफ़ॉल्ट</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">सागर</string>
@@ -79,4 +78,6 @@
     <string name="novel_rating_out_of_five">5 में से %1$s</string>
     <string name="novel_rating_out_of_five_on">%2$s पर 5 में से %1$s</string>
     <string name="novel_action_rated">रेटिंग %1$d/10</string>
+    <string name="novel_read_progress">%2$d में से %1$d पढ़े</string>
+    <string name="library_all_read">सभी अध्याय पढ़े</string>
 </resources>

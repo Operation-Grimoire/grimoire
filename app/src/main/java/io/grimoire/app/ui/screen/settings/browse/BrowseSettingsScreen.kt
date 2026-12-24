@@ -1,34 +1,24 @@
 package io.grimoire.app.ui.screen.settings.browse
 
-import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
-import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
-import io.grimoire.ui.icon.*
 import androidx.compose.animation.AnimatedVisibility
-import io.grimoire.ui.component.PlainTooltipIconButton
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.grimoire.app.R
 import io.grimoire.app.data.preferences.BrowseDisplayMode
 import io.grimoire.app.data.preferences.ExtensionInstallerMode
 import io.grimoire.app.ui.screen.settings.SettingsViewModel
-import io.grimoire.app.R
+import io.grimoire.app.ui.screen.settings.common.SettingsControlRow
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
+import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.SettingsSwitchRow
+import io.grimoire.ui.component.sheet.SingleChoiceSegmented
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -41,113 +31,57 @@ fun BrowseSettingsScreen(
     val showNovelUpdatesDetails by viewModel.novelUpdatesEnabled.collectAsState()
     val duplicatePinned by viewModel.browseDuplicatePinned.collectAsState()
     val extensionInstallerMode by viewModel.extensionInstallerMode.collectAsState()
-    val installPrivately = extensionInstallerMode == ExtensionInstallerMode.PRIVATE
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                title = { Text(stringResource(R.string.settings_browse_title)) },
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_display_mode)) },
-                    supportingContent = {
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                        ) {
-                            BrowseDisplayMode.entries.forEachIndexed { index, mode ->
-                                SegmentedButton(
-                                    selected = displayMode == mode,
-                                    onClick = { viewModel.setBrowseDisplayMode(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index, BrowseDisplayMode.entries.size),
-                                    label = { Text(mode.localizedDisplayName()) },
-                                )
-                            }
-                        }
-                    },
-                )
-            }
-
-            item {
-                AnimatedVisibility(visible = displayMode == BrowseDisplayMode.GRID) {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_columns)) },
-                        supportingContent = {
-                            SingleChoiceSegmentedButtonRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                            ) {
-                                listOf(2, 3, 4).forEachIndexed { index, count ->
-                                    SegmentedButton(
-                                        selected = gridColumns == count,
-                                        onClick = { viewModel.setBrowseGridColumns(count) },
-                                        shape = SegmentedButtonDefaults.itemShape(index, 3),
-                                        label = { Text("$count") },
-                                    )
-                                }
-                            }
+    SettingsPageScaffold(stringResource(R.string.settings_browse_title), onNavigateBack, modifier) {
+        SettingsControlRow(SettingEntry.BrowseLayout) {
+            SingleChoiceSegmented(
+                options = BrowseDisplayMode.entries,
+                selected = displayMode,
+                onSelect = { viewModel.setBrowseDisplayMode(it) },
+                label = { mode ->
+                    stringResource(
+                        when (mode) {
+                            BrowseDisplayMode.GRID -> R.string.settings_display_grid
+                            BrowseDisplayMode.LIST -> R.string.settings_display_list
                         },
                     )
-                }
-            }
-
-            item {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.browse_settings_pinned_groups),
-                    checked = duplicatePinned,
-                    onCheckedChange = { viewModel.setBrowseDuplicatePinned(it) },
-                )
-            }
-            item {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.browse_settings_private_extensions),
-                    subtitle = stringResource(R.string.browse_settings_private_extensions_summary),
-                    checked = installPrivately,
-                    onCheckedChange = { enabled ->
-                        viewModel.setExtensionInstallerMode(
-                            if (enabled) ExtensionInstallerMode.PRIVATE else ExtensionInstallerMode.SYSTEM,
-                        )
-                    },
-                )
-            }
-
-            item { SettingsSectionHeader(stringResource(R.string.settings_novelupdates_title)) }
-            item {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.browse_settings_nu_shortcuts),
-                    checked = showNovelUpdates,
-                    onCheckedChange = { viewModel.setBrowseShowNovelUpdates(it) },
-                )
-            }
-            item {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.nu_settings_show_section),
-                    subtitle = stringResource(R.string.nu_settings_show_section_summary),
-                    checked = showNovelUpdatesDetails,
-                    onCheckedChange = { viewModel.setNovelUpdatesEnabled(it) },
+                },
+                showSelectedIcon = true,
+                contentPadding = PaddingValues(0.dp),
+            )
+        }
+        AnimatedVisibility(visible = displayMode == BrowseDisplayMode.GRID) {
+            SettingsControlRow(SettingEntry.BrowseColumns) {
+                SingleChoiceSegmented(
+                    options = listOf(2, 3, 4),
+                    selected = gridColumns,
+                    onSelect = { viewModel.setBrowseGridColumns(it) },
+                    label = { "$it" },
+                    showSelectedIcon = true,
+                    contentPadding = PaddingValues(0.dp),
                 )
             }
         }
+
+        SettingsSwitchRow(SettingEntry.PinnedInGroups, duplicatePinned, { viewModel.setBrowseDuplicatePinned(it) })
+        SettingsSwitchRow(
+            SettingEntry.PrivateExtensions,
+            subtitle = stringResource(R.string.browse_settings_private_extensions_summary),
+            checked = extensionInstallerMode == ExtensionInstallerMode.PRIVATE,
+            onCheckedChange = { enabled ->
+                viewModel.setExtensionInstallerMode(
+                    if (enabled) ExtensionInstallerMode.PRIVATE else ExtensionInstallerMode.SYSTEM,
+                )
+            },
+        )
+
+        SettingsSectionHeader(stringResource(R.string.settings_novelupdates_title))
+        SettingsSwitchRow(SettingEntry.NovelUpdatesOnBrowse, showNovelUpdates, { viewModel.setBrowseShowNovelUpdates(it) })
+        SettingsSwitchRow(
+            SettingEntry.NovelUpdatesOnNovels,
+            subtitle = stringResource(R.string.nu_settings_show_section_summary),
+            checked = showNovelUpdatesDetails,
+            onCheckedChange = { viewModel.setNovelUpdatesEnabled(it) },
+        )
     }
 }
-
-@Composable
-private fun BrowseDisplayMode.localizedDisplayName(): String = stringResource(
-    when (this) {
-        BrowseDisplayMode.GRID -> R.string.settings_display_grid
-        BrowseDisplayMode.LIST -> R.string.settings_display_list
-    },
-)

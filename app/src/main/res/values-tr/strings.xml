@@ -17,7 +17,6 @@
     <string name="settings_group_novels">Romanlar</string>
     <string name="settings_group_general">Genel</string>
     <string name="settings_appearance_title">Görünüm</string>
-    <string name="settings_behavior_title">Davranış</string>
     <string name="settings_library_title">Kitaplık</string>
     <string name="settings_browse_title">Göz at</string>
     <string name="settings_languages_title">Diller</string>
@@ -31,7 +30,6 @@
     <string name="settings_connections_title">Bağlantılar</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Diller</string>
     <string name="languages_app_language_title">Uygulama dili</string>
     <string name="language_picker_title">Uygulama dili</string>
     <string name="language_option_system">Sistem varsayılanı</string>
@@ -77,7 +75,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Web romanlarını bulup takip etmek için uzantı yükleyin.</string>
     <string name="onboarding_quickstart_import_subtitle">Cihazınızdaki yerel EPUB veya TXT dosyalarını doğrudan açın.</string>
     <string name="onboarding_tour_card_title">Hızlı bir etkileşimli tur ister misiniz?</string>
-    <string name="onboarding_tour_card_subtitle">Yaklaşık 20 saniye sürer. Daha sonra Daha fazla’dan yeniden izleyebilirsiniz.</string>
+    <string name="onboarding_tour_card_subtitle">Yaklaşık 20 saniye sürer. Daha sonra Hakkında sayfasından yeniden izleyebilirsiniz.</string>
     <string name="onboarding_tour_start">Etkileşimli turu başlat</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d seçildi</item>
@@ -88,11 +86,9 @@
     <string name="library_title">Kitaplık</string>
     <string name="library_all">Tümü</string>
     <string name="library_search_placeholder">Kitaplıkta ara…</string>
-    <string name="library_search">Kitaplıkta ara</string>
     <string name="library_close_search">Aramayı kapat</string>
     <string name="library_lock_hidden_categories">Gizli kategorileri kilitle</string>
     <string name="library_filter_and_sort">Filtrele ve sırala</string>
-    <string name="library_more_actions">Diğer işlemler</string>
     <string name="library_import_epub">Kitap içe aktar</string>
     <string name="library_manage_categories">Kategorileri yönet</string>
     <string name="library_mark_read">Okundu işaretle</string>
@@ -289,7 +285,6 @@
     <string name="source_browse_type_to_search">%1$s içinde aramak için yazın</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Filtreleri yeniden yükle</string>
     <string name="source_filters_loading">Filtreler yükleniyor…</string>
     <string name="source_filter_include">Dahil et</string>
     <string name="source_filter_exclude">Hariç tut</string>
@@ -380,7 +375,6 @@
     </plurals>
     <string name="novel_close_search">Aramayı kapat</string>
     <string name="novel_search_chapters">Bölümlerde ara</string>
-    <string name="novel_sort_options">Sıralama seçenekleri</string>
     <string name="novel_sort_number_asc">Numara (artan)</string>
     <string name="novel_sort_number_desc">Numara (azalan)</string>
     <string name="novel_sort_date_oldest">Tarih (en eski)</string>
@@ -527,7 +521,6 @@
     <string name="reader_mark_read">Okundu olarak işaretle</string>
     <string name="reader_pause">Duraklat</string>
     <string name="reader_read_aloud">Sesli oku</string>
-    <string name="reader_stop">Sesli okumayı durdur</string>
     <string name="reader_font">Yazı tipi</string>
     <string name="reader_mark_at">İşaretleme noktası</string>
     <string name="reader_mark_percent">Yüzde</string>
@@ -550,7 +543,6 @@
     <string name="extensions_adult_content">Yetişkin içerik</string>
     <string name="extensions_add_repository">Depo ekle</string>
     <string name="extensions_no_repositories">Depo yok</string>
-    <string name="extensions_options">Seçenekler</string>
     <string name="extensions_rate_limit_title">GitHub istek sınırına ulaşıldı</string>
     <string name="extensions_rate_limit_anonymous">Devam etmek için hesabınızı bağlayın veya bir saat sonra tekrar deneyin.</string>
     <string name="extensions_rate_limit_connected">Bir saat sonra tekrar deneyin.</string>
@@ -647,7 +639,6 @@
     <string name="browse_extensions_need_attention">Uzantılarınız ilgilenmenizi bekliyor</string>
     <string name="browse_no_sources_match">Eşleşen kaynak yok</string>
     <string name="action_clear_filters">Filtreleri temizle</string>
-    <string name="browse_search_novels">Tüm kaynaklarda ara</string>
     <string name="extensions_repo_load_failed">%1$s yüklenemedi</string>
     <string name="extensions_none_match">Eşleşen uzantı yok</string>
     <string name="extensions_old_app_copies">Bazı uzantılar Android uygulaması olarak da yüklü. Yalnızca Grimoire’daki kopyaya ihtiyacınız var.</string>
@@ -671,4 +662,11 @@
     <string name="novel_read_progress">%2$d bölümden %1$d okundu</string>
     <string name="novel_quick_open">Romanı aç</string>
     <string name="file_picker_missing">Bu cihazda dosya seçmek için bir uygulama yok.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Tümü indirildi</string>
+    <string name="novel_continue_chapter">Bölüm %1$s ile devam et</string>
+    <string name="novel_start_chapter">Bölüm %1$s ile başla</string>
+    <string name="novel_continue_named">Devam et: %1$s</string>
+    <string name="novel_start_named">Başla: %1$s</string>
 </resources>

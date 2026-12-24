@@ -66,18 +66,19 @@ fun ColorThemePicker(
     modifier: Modifier = Modifier,
     headerPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
     rowContentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    title: String = stringResource(Res.string.reader_color_theme),
 ) {
     Column(modifier = modifier.padding(vertical = 8.dp)) {
         Column(Modifier.padding(headerPadding)) {
             Text(
-                text = stringResource(Res.string.appearance_color_palette),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             val supporting = if (enabled) {
-                stringResource(Res.string.appearance_color_palette_summary)
+                stringResource(Res.string.appearance_color_theme_summary)
             } else {
-                stringResource(Res.string.appearance_color_palette_disabled)
+                stringResource(Res.string.appearance_color_theme_disabled)
             }
             Text(
                 text = supporting,

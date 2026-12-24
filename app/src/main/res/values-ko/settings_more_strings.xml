@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">잠긴 챕터를 합계에 포함</string>
     <string name="library_settings_section_badges">표지 배지</string>
     <string name="library_settings_unread_badge">읽지 않은 챕터 배지 표시</string>
-    <string name="library_settings_read_badge">읽기 진행도 배지 표시</string>
+    <string name="library_settings_read_badge">읽기 진행도 표시</string>
     <string name="library_settings_downloaded_badge">다운로드 배지 표시</string>
     <string name="library_settings_locked_badge">잠긴 챕터 배지 표시</string>
     <string name="library_settings_rating_badge">평점 배지 표시</string>
@@ -184,9 +184,7 @@
     <string name="about_checking">확인 중…</string>
     <string name="about_check_failed">업데이트를 확인하지 못했어요. 연결을 확인하고 다시 시도하세요.</string>
     <string name="about_latest_version">최신 버전을 사용 중이에요</string>
-    <string name="about_up_to_date">최신 상태</string>
     <string name="about_show_changelog">변경 사항 보기</string>
-    <string name="about_updates_section">업데이트</string>
     <string name="about_update_popups">자동 업데이트 팝업</string>
     <string name="about_build_details">빌드 정보</string>
     <string name="about_build_copied">빌드 정보를 복사했어요</string>
@@ -213,4 +211,18 @@
     <string name="github_error_access_denied">액세스가 허용되지 않았어요</string>
     <string name="github_error_expired">코드가 만료됐어요. 다시 시도하세요.</string>
     <string name="github_error_cancelled">취소됨</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">업데이트 채널</string>
+    <string name="settings_value_on">켜짐</string>
+    <string name="settings_value_off">꺼짐</string>
+    <string name="settings_value_signed_out">로그아웃됨</string>
+    <string name="settings_value_sync_failed">동기화 실패</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">사용 중인 저장공간: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">글꼴 크기</string>
+    <string name="reader_line_height">줄 간격</string>
+    <string name="reader_paragraph_spacing">문단 간격</string>
 </resources>

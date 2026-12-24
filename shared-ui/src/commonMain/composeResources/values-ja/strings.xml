@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">システム</string>
     <string name="appearance_theme_light">ライト</string>
     <string name="appearance_theme_dark">ダーク</string>
-    <string name="appearance_color_palette">カラーパレット</string>
-    <string name="appearance_color_palette_summary">アプリ全体で使うアクセントカラーのパレットを選択します。</string>
-    <string name="appearance_color_palette_disabled">カスタムパレットを選ぶには、ダイナミックカラーをオフにしてください。</string>
+    <string name="appearance_color_theme_summary">アプリのカラーテーマを選択します。</string>
+    <string name="appearance_color_theme_disabled">カラーテーマを選ぶには、ダイナミックカラーをオフにしてください。</string>
     <string name="color_theme_default">デフォルト</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">オーシャン</string>
@@ -77,4 +76,6 @@
     <string name="novel_rating_out_of_five">5点中%1$s点</string>
     <string name="novel_rating_out_of_five_on">%2$s で5点中%1$s点</string>
     <string name="novel_action_rated">評価 %1$d/10</string>
+    <string name="novel_read_progress">%2$d章中%1$d章を読了</string>
+    <string name="library_all_read">すべての章を読了</string>
 </resources>

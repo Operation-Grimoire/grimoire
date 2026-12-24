@@ -1,0 +1,6 @@
+<resources>
+    <!-- Next to a text field: adds what is typed to the list above it -->
+    <string name="action_add">Add</string>
+    <!-- Under the name of a category that is hidden behind the PIN -->
+    <string name="library_category_hidden">Hidden</string>
+</resources>

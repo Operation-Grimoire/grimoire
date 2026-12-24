@@ -19,7 +19,6 @@
     <string name="settings_group_novels">उपन्यास</string>
     <string name="settings_group_general">सामान्य</string>
     <string name="settings_appearance_title">दिखावट</string>
-    <string name="settings_behavior_title">व्यवहार</string>
     <string name="settings_library_title">लाइब्रेरी</string>
     <string name="settings_browse_title">ब्राउज़</string>
     <string name="settings_languages_title">भाषाएँ</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">कनेक्शन</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">भाषाएँ</string>
     <string name="languages_app_language_title">ऐप की भाषा</string>
     <string name="language_picker_title">ऐप की भाषा</string>
     <string name="language_option_system">सिस्टम डिफ़ॉल्ट</string>
@@ -79,7 +77,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">वेब उपन्यास खोजने और फ़ॉलो करने के लिए एक्सटेंशन इंस्टॉल करें।</string>
     <string name="onboarding_quickstart_import_subtitle">अपने डिवाइस से सीधे स्थानीय EPUB या TXT फ़ाइलें खोलें।</string>
     <string name="onboarding_tour_card_title">त्वरित इंटरैक्टिव टूर लें?</string>
-    <string name="onboarding_tour_card_subtitle">करीब 20 सेकंड लगते हैं। बाद में इसे “और” से फिर देख सकते हैं।</string>
+    <string name="onboarding_tour_card_subtitle">करीब 20 सेकंड लगते हैं। बाद में इसे “जानकारी” से फिर देख सकते हैं।</string>
     <string name="onboarding_tour_start">इंटरैक्टिव टूर शुरू करें</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d चयनित</item>
@@ -90,11 +88,9 @@
     <string name="library_title">लाइब्रेरी</string>
     <string name="library_all">सभी</string>
     <string name="library_search_placeholder">लाइब्रेरी में खोजें…</string>
-    <string name="library_search">लाइब्रेरी में खोजें</string>
     <string name="library_close_search">खोज बंद करें</string>
     <string name="library_lock_hidden_categories">छिपी श्रेणियाँ लॉक करें</string>
     <string name="library_filter_and_sort">फ़िल्टर और क्रम</string>
-    <string name="library_more_actions">और विकल्प</string>
     <string name="library_import_epub">किताब इंपोर्ट करें</string>
     <string name="library_manage_categories">श्रेणियाँ प्रबंधित करें</string>
     <string name="library_mark_read">पढ़ा हुआ मार्क करें</string>
@@ -291,7 +287,6 @@
     <string name="source_browse_type_to_search">%1$s में खोजने के लिए टाइप करें</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">फ़िल्टर फिर से लोड करें</string>
     <string name="source_filters_loading">फ़िल्टर लोड हो रहे हैं…</string>
     <string name="source_filter_include">शामिल</string>
     <string name="source_filter_exclude">बाहर</string>
@@ -382,7 +377,6 @@
     </plurals>
     <string name="novel_close_search">खोज बंद करें</string>
     <string name="novel_search_chapters">अध्याय खोजें</string>
-    <string name="novel_sort_options">क्रम विकल्प</string>
     <string name="novel_sort_number_asc">संख्या (बढ़ते क्रम में)</string>
     <string name="novel_sort_number_desc">संख्या (घटते क्रम में)</string>
     <string name="novel_sort_date_oldest">तारीख़ (सबसे पुराने)</string>
@@ -529,7 +523,6 @@
     <string name="reader_mark_read">पढ़ा हुआ मार्क करें</string>
     <string name="reader_pause">रोकें</string>
     <string name="reader_read_aloud">पढ़कर सुनाएँ</string>
-    <string name="reader_stop">पढ़कर सुनाना बंद करें</string>
     <string name="reader_font">फ़ॉन्ट</string>
     <string name="reader_mark_at">कब मार्क करें</string>
     <string name="reader_mark_percent">प्रतिशत</string>
@@ -552,7 +545,6 @@
     <string name="extensions_adult_content">वयस्क सामग्री</string>
     <string name="extensions_add_repository">रिपॉज़िटरी जोड़ें</string>
     <string name="extensions_no_repositories">कोई रिपॉज़िटरी नहीं</string>
-    <string name="extensions_options">विकल्प</string>
     <string name="extensions_rate_limit_title">GitHub रेट लिमिट पूरी हो गई</string>
     <string name="extensions_rate_limit_anonymous">जारी रखने के लिए अपना खाता कनेक्ट करें या एक घंटे बाद फिर से कोशिश करें।</string>
     <string name="extensions_rate_limit_connected">एक घंटे बाद फिर से कोशिश करें।</string>
@@ -649,7 +641,6 @@
     <string name="browse_extensions_need_attention">आपके एक्सटेंशन पर ध्यान देने की ज़रूरत है</string>
     <string name="browse_no_sources_match">कोई मेल खाता स्रोत नहीं</string>
     <string name="action_clear_filters">फ़िल्टर हटाएँ</string>
-    <string name="browse_search_novels">सभी स्रोतों में खोजें</string>
     <string name="extensions_repo_load_failed">%1$s लोड नहीं हो सका</string>
     <string name="extensions_none_match">कोई मेल खाता एक्सटेंशन नहीं</string>
     <string name="extensions_old_app_copies">कुछ एक्सटेंशन Android ऐप के रूप में भी इंस्टॉल हैं। आपको केवल Grimoire वाली कॉपी चाहिए।</string>
@@ -673,4 +664,11 @@
     <string name="novel_read_progress">%2$d में से %1$d पढ़े</string>
     <string name="novel_quick_open">उपन्यास खोलें</string>
     <string name="file_picker_missing">इस डिवाइस पर फ़ाइलें चुनने के लिए कोई ऐप नहीं है।</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">सब डाउनलोड हुए</string>
+    <string name="novel_continue_chapter">अध्याय %1$s जारी रखें</string>
+    <string name="novel_start_chapter">अध्याय %1$s शुरू करें</string>
+    <string name="novel_continue_named">%1$s जारी रखें</string>
+    <string name="novel_start_named">%1$s शुरू करें</string>
 </resources>

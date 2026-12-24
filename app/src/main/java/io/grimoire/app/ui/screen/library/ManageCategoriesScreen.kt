@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
@@ -28,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -104,6 +108,8 @@ fun ManageCategoriesScreen(
             )
         },
     ) { padding ->
+        // Room answers within a frame or two, so there is nothing to draw in its place.
+        val loaded = categories ?: return@Scaffold
         // ReorderableColumn is not lazy, so the page scrolls as a whole. Dragging still
         // works: the handle starts the reorder, not the scroll.
         Column(
@@ -114,7 +120,7 @@ fun ManageCategoriesScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             ReorderableColumn(
-                list = categories,
+                list = loaded,
                 onSettle = { from, to -> viewModel.move(from, to) },
                 modifier = Modifier.fillMaxWidth(),
             ) { _, category, isDragging ->
@@ -123,7 +129,7 @@ fun ManageCategoriesScreen(
                         if (editingId == category.id) {
                             CategoryNameField(
                                 initial = category.name,
-                                saveLabel = stringResource(R.string.library_rename_category),
+                                saveLabel = stringResource(R.string.action_save),
                                 onSave = { name ->
                                     if (name != category.name) viewModel.rename(category, name)
                                     editingId = null
@@ -162,12 +168,14 @@ fun ManageCategoriesScreen(
             } else {
                 ActionRow(
                     label = stringResource(R.string.library_add_category),
+                    icon = AppIcons.Add,
                     onClick = { editingId = NEW_CATEGORY_ID },
                 )
             }
             if (canUnlockHidden) {
                 ActionRow(
                     label = stringResource(R.string.unlock_hidden_categories),
+                    icon = AppIcons.LockOpen,
                     onClick = { showUnlock = true },
                 )
             }
@@ -206,35 +214,33 @@ private fun CategoryRow(
                     .padding(8.dp),
             )
         },
-        trailingContent = {
-            Row {
-                if (canHide) {
-                    val label = stringResource(
-                        if (category.isHidden) R.string.library_unhide_category else R.string.library_hide_category,
-                    )
-                    PlainTooltipIconButton(onClick = onToggleHidden, tooltip = label) {
-                        Icon(
-                            if (category.isHidden) AppIcons.VisibilityOff else AppIcons.Visibility,
-                            contentDescription = label,
-                        )
-                    }
-                }
-                val renameLabel = stringResource(R.string.library_rename_category)
-                PlainTooltipIconButton(onClick = onRename, tooltip = renameLabel) {
-                    Icon(AppIcons.Edit, contentDescription = renameLabel)
-                }
-                if (!category.isDefault) {
-                    val deleteLabel = stringResource(R.string.library_delete_category)
-                    PlainTooltipIconButton(onClick = onDelete, tooltip = deleteLabel) {
-                        Icon(
-                            AppIcons.Delete,
-                            contentDescription = deleteLabel,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
+        // Only an exception is worth a word: most categories are not hidden.
+        supportingContent = if (category.isHidden) {
+            { Text(stringResource(R.string.library_category_hidden)) }
+        } else {
+            null
         },
+        trailingContent = { CategoryMenu(category, canHide, onToggleHidden, onRename, onDelete) },
+    )
+}
+
+@Composable
+private fun CategoryMenu(
+    category: CategoryEntity,
+    canHide: Boolean,
+    onToggleHidden: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    ActionsMenu(
+        MenuAction(stringResource(R.string.library_rename_category), onClick = onRename),
+        if (canHide) {
+            val label = if (category.isHidden) R.string.library_unhide_category else R.string.library_hide_category
+            MenuAction(stringResource(label), onClick = onToggleHidden)
+        } else {
+            null
+        },
+        if (category.isDefault) null else MenuAction(stringResource(R.string.library_delete_category), onClick = onDelete),
     )
 }
 
@@ -252,13 +258,7 @@ private fun CategoryNameField(
     val name = value.text.trim()
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    val cancelLabel = stringResource(R.string.action_cancel)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         OutlinedTextField(
             value = value,
             onValueChange = { value = it },
@@ -270,22 +270,26 @@ private fun CategoryNameField(
             ),
             keyboardActions = KeyboardActions(onDone = { if (name.isNotEmpty()) onSave(name) }),
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
                 .focusRequester(focusRequester),
         )
-        PlainTooltipIconButton(onClick = onCancel, tooltip = cancelLabel) {
-            Icon(AppIcons.Close, contentDescription = cancelLabel)
-        }
-        PlainTooltipIconButton(onClick = { onSave(name) }, tooltip = saveLabel, enabled = name.isNotEmpty()) {
-            Icon(AppIcons.Check, contentDescription = saveLabel)
+        Row(Modifier.align(Alignment.End)) {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = { onSave(name) }, enabled = name.isNotEmpty()) { Text(saveLabel) }
         }
     }
 }
 
 @Composable
-private fun ActionRow(label: String, onClick: () -> Unit) {
+private fun ActionRow(label: String, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(label, color = MaterialTheme.colorScheme.primary) },
+        colors = ListItemDefaults.colors(
+            headlineColor = MaterialTheme.colorScheme.primary,
+            leadingIconColor = MaterialTheme.colorScheme.primary,
+        ),
+        // As wide as the drag handles above it, so the names line up.
+        leadingContent = { Icon(icon, contentDescription = null, modifier = Modifier.size(40.dp).padding(8.dp)) },
+        headlineContent = { Text(label) },
         modifier = Modifier.clickable(onClick = onClick),
     )
 }

@@ -23,23 +23,26 @@ class LibraryBadgeDefaultsTest {
     ))
 
     @Test
-    fun `a cover shows only its unread count until more is asked for`() = runBlocking {
+    fun `a cover shows how far a novel is read until more is asked for`() = runBlocking {
         val prefs = preferences(emptyPreferences())
         assertTrue(prefs.showUnreadBadge.changes().first())
+        assertTrue(prefs.showReadBadge.changes().first())
         val others = listOf(
-            prefs.showReadBadge, prefs.showDownloadedBadge, prefs.showLockedBadge,
+            prefs.showDownloadedBadge, prefs.showLockedBadge,
             prefs.showRatingBadge, prefs.showEpubBadge,
         )
-        assertEquals(List(5) { false }, others.map { it.changes().first() })
+        assertEquals(List(4) { false }, others.map { it.changes().first() })
     }
 
     @Test
     fun `badges the user chose stay`() = runBlocking {
         val prefs = preferences(mutablePreferencesOf(
             booleanPreferencesKey("library_show_unread_badge") to false,
-            booleanPreferencesKey("library_show_read_badge") to true,
+            booleanPreferencesKey("library_show_read_badge") to false,
+            booleanPreferencesKey("library_show_downloaded_badge") to true,
         ))
         assertFalse(prefs.showUnreadBadge.changes().first())
-        assertTrue(prefs.showReadBadge.changes().first())
+        assertFalse(prefs.showReadBadge.changes().first())
+        assertTrue(prefs.showDownloadedBadge.changes().first())
     }
 }

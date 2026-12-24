@@ -25,17 +25,17 @@ class SourceSyncPolicyTest {
         val release = CompletableDeferred<Unit>()
         val secondEntered = CompletableDeferred<Unit>()
         val first = launch {
-            gate.run({ SourceSyncOutcome.SUCCESS }) {
+            gate.run({ SourceSyncOutcome.Success }) {
                 entered.complete(Unit)
                 release.await()
             }
         }
         entered.await()
         val second = launch(start = CoroutineStart.UNDISPATCHED) {
-            gate.run({ SourceSyncOutcome.SUCCESS }) { secondEntered.complete(Unit) }
+            gate.run({ SourceSyncOutcome.Success }) { secondEntered.complete(Unit) }
         }
         assertFalse(secondEntered.isCompleted)
-        assertEquals("other", SourceSyncGate().run({ SourceSyncOutcome.SUCCESS }) { "other" })
+        assertEquals("other", SourceSyncGate().run({ SourceSyncOutcome.Success }) { "other" })
         release.complete(Unit)
         joinAll(first, second)
         assertTrue(secondEntered.isCompleted)
@@ -46,33 +46,45 @@ class SourceSyncPolicyTest {
         val gate = SourceSyncGate()
         var calls = 0
         repeat(3) {
-            gate.run({ SourceSyncOutcome.FAILURE }) { calls++; false }
+            gate.run({ SourceSyncOutcome.Failure(UpdateFailure.NOT_RESPONDING) }) { calls++; false }
         }
-        assertNull(gate.run({ SourceSyncOutcome.SUCCESS }) { calls++; true })
+        assertNull(gate.run({ SourceSyncOutcome.Success }) { calls++; true })
         assertEquals(3, calls)
-        assertEquals(true, SourceSyncGate().run({ SourceSyncOutcome.SUCCESS }) { true })
+        assertEquals(true, SourceSyncGate().run({ SourceSyncOutcome.Success }) { true })
     }
 
     @Test
     fun `success resets failures but skipped novels do not`() = runBlocking {
         val gate = SourceSyncGate()
-        repeat(2) { gate.run({ SourceSyncOutcome.FAILURE }) { false } }
-        gate.run({ SourceSyncOutcome.SUCCESS }) { true }
-        repeat(2) { gate.run({ SourceSyncOutcome.FAILURE }) { false } }
-        gate.run({ SourceSyncOutcome.SKIPPED }) { false }
-        assertEquals(false, gate.run({ SourceSyncOutcome.FAILURE }) { false })
-        assertNull(gate.run({ SourceSyncOutcome.SUCCESS }) { true })
+        repeat(2) { gate.run({ SourceSyncOutcome.Failure(UpdateFailure.NOT_RESPONDING) }) { false } }
+        gate.run({ SourceSyncOutcome.Success }) { true }
+        repeat(2) { gate.run({ SourceSyncOutcome.Failure(UpdateFailure.NOT_RESPONDING) }) { false } }
+        gate.run({ SourceSyncOutcome.Skipped }) { false }
+        assertEquals(false, gate.run({ SourceSyncOutcome.Failure(UpdateFailure.NOT_RESPONDING) }) { false })
+        assertNull(gate.run({ SourceSyncOutcome.Success }) { true })
+    }
+
+    @Test
+    fun `novels skipped with their source name what it last failed with`() = runBlocking {
+        for (reason in UpdateFailure.entries) {
+            val gate = SourceSyncGate()
+            gate.run({ SourceSyncOutcome.Failure(UpdateFailure.UNREADABLE) }) { false }
+            repeat(2) { gate.run({ SourceSyncOutcome.Failure(reason) }) { false } }
+            assertNull(gate.run({ SourceSyncOutcome.Success }) { true })
+            assertEquals(reason.code, skippedNovelIssue(gate.lastFailure))
+        }
+        assertEquals(ISSUE_SOURCE_PAUSED, skippedNovelIssue(null))
     }
 
     @Test
     fun `cancellation releases the source without counting a failure`() = runBlocking {
         val gate = SourceSyncGate(failureLimit = 1)
         try {
-            gate.run<Unit>({ SourceSyncOutcome.FAILURE }) { throw CancellationException() }
+            gate.run<Unit>({ SourceSyncOutcome.Failure(UpdateFailure.NOT_RESPONDING) }) { throw CancellationException() }
         } catch (_: CancellationException) {
             // The next call must still be allowed.
         }
-        assertEquals(true, gate.run({ SourceSyncOutcome.SUCCESS }) { true })
+        assertEquals(true, gate.run({ SourceSyncOutcome.Success }) { true })
     }
 
     @Test
@@ -80,11 +92,11 @@ class SourceSyncPolicyTest {
         val gate = SourceSyncGate(failureLimit = 1)
         assertThrows(IOException::class.java) {
             runBlocking {
-                gate.run<Unit>({ SourceSyncOutcome.FAILURE }) { throw IOException("disk full") }
+                gate.run<Unit>({ SourceSyncOutcome.Failure(UpdateFailure.NOT_RESPONDING) }) { throw IOException("disk full") }
             }
         }
         runBlocking {
-            assertEquals(true, gate.run({ SourceSyncOutcome.SUCCESS }) { true })
+            assertEquals(true, gate.run({ SourceSyncOutcome.Success }) { true })
         }
     }
 

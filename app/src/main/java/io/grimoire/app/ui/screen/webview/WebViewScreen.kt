@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.webview
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.ui.icon.*
 import android.annotation.SuppressLint
 import io.grimoire.ui.component.PlainTooltipIconButton
@@ -15,8 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -62,7 +62,6 @@ fun WebViewScreen(
     var isLoading by remember { mutableStateOf(true) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
-    var menuExpanded by remember { mutableStateOf(false) }
 
     BackHandler(enabled = canGoBack) {
         webView?.goBack()
@@ -80,66 +79,35 @@ fun WebViewScreen(
                 },
                 title = { Text(webPageTitle(currentUrl), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
-                    PlainTooltipIconButton(onClick = { webView?.reload() }, tooltip = stringResource(R.string.action_refresh)) {
-                        Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
-                    Box {
-                        PlainTooltipIconButton(onClick = { menuExpanded = true }, tooltip = stringResource(R.string.action_more_actions)) {
-                            Icon(AppIcons.MoreVert, contentDescription = stringResource(R.string.action_more_actions))
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            if (isLoading) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_stop_loading)) },
-                                leadingIcon = { Icon(AppIcons.Stop, null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    webView?.stopLoading()
-                                    isLoading = false
-                                },
-                            )
-                            if (canGoForward) DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_forward)) },
-                                leadingIcon = { Icon(AppIcons.ArrowForward, null) },
-                                onClick = { menuExpanded = false; webView?.goForward() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.share_copy_link)) },
-                                leadingIcon = { Icon(AppIcons.ContentCopy, null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("URL", currentUrl))
-                                    scope.launch { snackbarHostState.showSnackbar(copiedUrlMessage) }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_share)) },
-                                leadingIcon = { Icon(AppIcons.Share, null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, currentUrl)
-                                    }
-                                    context.startActivity(Intent.createChooser(send, null))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_open_in_browser)) },
-                                leadingIcon = { Icon(AppIcons.OpenInBrowser, null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    val view = Intent(Intent.ACTION_VIEW, currentUrl.toUri()).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(view)
-                                },
-                            )
-                        }
-                    }
+                    ActionsMenu(
+                        if (isLoading) {
+                            MenuAction(stringResource(R.string.action_stop_loading)) {
+                                webView?.stopLoading()
+                                isLoading = false
+                            }
+                        } else {
+                            MenuAction(stringResource(R.string.action_refresh)) { webView?.reload() }
+                        },
+                        if (canGoForward) MenuAction(stringResource(R.string.action_forward)) { webView?.goForward() } else null,
+                        MenuAction(stringResource(R.string.share_copy_link)) {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("URL", currentUrl))
+                            scope.launch { snackbarHostState.showSnackbar(copiedUrlMessage) }
+                        },
+                        MenuAction(stringResource(R.string.action_share)) {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, currentUrl)
+                            }
+                            context.startActivity(Intent.createChooser(send, null))
+                        },
+                        MenuAction(stringResource(R.string.action_open_in_browser)) {
+                            val view = Intent(Intent.ACTION_VIEW, currentUrl.toUri()).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(view)
+                        },
+                    )
                 },
             )
         },

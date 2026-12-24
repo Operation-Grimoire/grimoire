@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.BottomAppBar
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -23,29 +25,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The one color of a selected row, on every list. */
 @Composable
 fun selectedRowColor(): Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-
-/** True while the hosting [TooltipBottomBar] is visible; lets buttons freeze weight during exit. */
-val LocalActionBarVisible = staticCompositionLocalOf { true }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +64,7 @@ fun SelectionTopBar(
     TopAppBar(
         modifier = modifier,
         title = {
-            Text(pluralStringResource(Res.plurals.selection_count, count, count))
+            FittingText(pluralStringResource(Res.plurals.selection_count, count, count), maxLines = 1)
         },
         navigationIcon = {
             PlainTooltipIconButton(onClick = onClear, tooltip = clearSelectionLabel) {
@@ -72,29 +72,32 @@ fun SelectionTopBar(
             }
         },
         actions = {
-            PlainTooltipIconButton(onClick = onSelectAll, tooltip = selectAllLabel) {
-                Icon(if (allSelected) AppIcons.Deselect else AppIcons.SelectAll, contentDescription = selectAllLabel)
-            }
+            TextButton(onClick = onSelectAll) { Text(selectAllLabel, maxLines = 1) }
         },
     )
 }
 
+/** The height of [LabeledBottomBar] while its labels fit, which is that of Material's bottom bar. */
+val LabeledBottomBarHeight = 80.dp
+
 /**
- * Bottom action bar that hosts [TooltipIconButton]s in a full-width row, so each
- * action can grow on long-press while siblings make room. Visibility animates
+ * Bottom action bar that hosts [LabeledActionButton]s in a full-width row. Visibility animates
  * via [enter]/[exit] (callers can override to give each screen a distinct
  * slide), and [containerColor]/[contentColor] let the bar adopt non-default
- * theming (e.g. the reader's themed background).
+ * theming (e.g. the reader's themed background). It is as high as Material's
+ * bottom bar, and higher when the labels need it at a large text size.
+ * [rowModifier] is for the bar without the system bar under it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TooltipBottomBar(
+fun LabeledBottomBar(
     visible: Boolean,
     modifier: Modifier = Modifier,
     enter: EnterTransition = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
     exit: ExitTransition = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
     containerColor: Color = BottomAppBarDefaults.containerColor,
     contentColor: Color = contentColorFor(containerColor),
+    rowModifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     AnimatedVisibility(
@@ -103,16 +106,18 @@ fun TooltipBottomBar(
         exit = exit,
         modifier = modifier,
     ) {
-        BottomAppBar(
-            containerColor = containerColor,
-            contentColor = contentColor,
-        ) {
-            CompositionLocalProvider(LocalActionBarVisible provides visible) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = content,
-                )
+        Surface(color = containerColor, contentColor = contentColor) {
+            Box(
+                modifier = Modifier
+                    .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                    .then(rowModifier)
+                    .fillMaxWidth()
+                    .heightIn(min = LabeledBottomBarHeight)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // The icons stay on one line when only some labels need two.
+                Row(content = content)
             }
         }
     }
@@ -142,7 +147,7 @@ fun SelectionActionBar(
     enter: EnterTransition = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
     exit: ExitTransition = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
 ) {
-    TooltipBottomBar(visible = visible, modifier = modifier, enter = enter, exit = exit) {
+    LabeledBottomBar(visible = visible, modifier = modifier, enter = enter, exit = exit) {
         actions.forEach { action ->
             LabeledActionButton(
                 icon = requireNotNull(action.icon) { "An action in the bar needs an icon" },

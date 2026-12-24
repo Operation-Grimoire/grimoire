@@ -72,6 +72,29 @@ class ExtensionsProjectionTest {
     }
 
     @Test
+    fun `a language leaves installed extensions, updates and search results alone`() {
+        val ui = projectExtensions(all, "", setOf("fr"), AdultFilter.ALL)
+        assertEquals(listOf("Current", "Old"), ui.installed.names())
+        assertEquals(listOf("Old"), ui.updates.names())
+        assertEquals(2, ui.hiddenByLanguage)
+
+        val searched = projectExtensions(all, "zeta", setOf("fr"), AdultFilter.ALL)
+        assertEquals(listOf("Zeta"), searched.available.names())
+        assertEquals(0, searched.hiddenByLanguage)
+
+        // What another filter already leaves out is not blamed on the language.
+        assertEquals(1, projectExtensions(all, "", setOf("fr"), AdultFilter.HIDE).hiddenByLanguage)
+    }
+
+    @Test
+    fun `one language written in two ways is one choice`() {
+        assertEquals(languageKey("pt-br"), languageKey("pt-BR"))
+        val ui = projectExtensions(listOf(available("A", "pt-BR"), available("B", "pt-br")), "", setOf(languageKey("pt-BR")), AdultFilter.ALL)
+        assertEquals(1, ui.languages.size)
+        assertEquals(listOf("A", "B"), ui.available.names())
+    }
+
+    @Test
     fun `search and the adult filter narrow the list`() {
         assertEquals(listOf("Zeta"), projectExtensions(all, " zeT ", emptySet(), AdultFilter.ALL).available.names())
         assertEquals(listOf("Night"), projectExtensions(all, "", emptySet(), AdultFilter.ONLY).available.names())
@@ -85,7 +108,8 @@ class ExtensionsProjectionTest {
         section: ExtensionSection = ExtensionSection.ALL,
         hasRepositories: Boolean = true,
         loadFailed: Boolean = false,
-    ) = extensionsEmptyReason(hasAny, narrowed, section, hasRepositories, loadFailed)
+        hiddenByLanguage: Boolean = false,
+    ) = extensionsEmptyReason(hasAny, narrowed, section, hasRepositories, loadFailed, hiddenByLanguage)
 
     @Test
     fun `an empty list says why`() {
@@ -97,5 +121,7 @@ class ExtensionsProjectionTest {
         assertEquals(ExtensionsEmpty.UP_TO_DATE, reason(section = ExtensionSection.UPDATES))
         assertEquals(ExtensionsEmpty.NO_MATCHES, reason(section = ExtensionSection.UPDATES, narrowed = true))
         assertEquals(ExtensionsEmpty.NO_MATCHES, reason(narrowed = true))
+        assertEquals(ExtensionsEmpty.OTHER_LANGUAGES, reason(section = ExtensionSection.AVAILABLE, hiddenByLanguage = true))
+        assertEquals(ExtensionsEmpty.NONE_INSTALLED, reason(section = ExtensionSection.INSTALLED, hiddenByLanguage = true))
     }
 }

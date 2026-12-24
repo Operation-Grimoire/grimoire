@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">跟随系统</string>
     <string name="appearance_theme_light">浅色</string>
     <string name="appearance_theme_dark">深色</string>
-    <string name="appearance_color_palette">配色方案</string>
-    <string name="appearance_color_palette_summary">选择应用使用的强调色方案。</string>
-    <string name="appearance_color_palette_disabled">关闭动态取色后可选择自定义配色。</string>
+    <string name="appearance_color_theme_summary">选择应用的配色主题。</string>
+    <string name="appearance_color_theme_disabled">关闭动态取色后可选择配色主题。</string>
     <string name="color_theme_default">默认</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">海洋</string>
@@ -77,4 +76,6 @@
     <string name="novel_rating_out_of_five">%1$s 分（满分 5 分）</string>
     <string name="novel_rating_out_of_five_on">%2$s 评分 %1$s（满分 5 分）</string>
     <string name="novel_action_rated">已评 %1$d/10</string>
+    <string name="novel_read_progress">已读 %1$d/%2$d</string>
+    <string name="library_all_read">所有章节已读</string>
 </resources>

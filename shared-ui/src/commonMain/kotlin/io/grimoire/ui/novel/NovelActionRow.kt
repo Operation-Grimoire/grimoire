@@ -78,7 +78,8 @@ fun NovelActionRow(
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // At the top, so the icons stay on one line when a label needs two.
+        verticalAlignment = Alignment.Top,
     ) {
         if (showCategory && inLibraryWeight > 0.001f) {
             NovelActionButton(
@@ -171,7 +172,7 @@ private fun NovelActionButton(
                 text = current,
                 style = MaterialTheme.typography.labelMedium,
                 color = tint,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),

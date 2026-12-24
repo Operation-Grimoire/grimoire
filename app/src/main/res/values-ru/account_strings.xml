@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Аккаунт и синхронизация</string>
-    <string name="settings_account_subtitle">Войдите, чтобы синхронизировать библиотеку между устройствами</string>
-    <string name="settings_account_sync_failed">Последняя синхронизация не удалась</string>
     <string name="settings_account_expired">Войдите снова, чтобы синхронизировать</string>
     <string name="account_intro_title">Синхронизируйте библиотеку</string>
     <string name="account_intro_body">Войдите, чтобы библиотека, категории, оценки и прочитанные главы были одинаковыми на всех устройствах.</string>

@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Cuenta y sincronización</string>
-    <string name="settings_account_subtitle">Inicia sesión para sincronizar tu biblioteca entre dispositivos</string>
-    <string name="settings_account_sync_failed">Falló la última sincronización</string>
     <string name="settings_account_expired">Vuelve a iniciar sesión para sincronizar</string>
     <string name="account_intro_title">Sincroniza tu biblioteca</string>
     <string name="account_intro_body">Inicia sesión para que tu biblioteca, categorías, valoraciones y capítulos leídos sean iguales en todos tus dispositivos.</string>

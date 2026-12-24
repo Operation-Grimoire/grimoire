@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">搜尋設定</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">最近, 上次閱讀</string>
+    <string name="search_words_incognito">隱私, 暫停歷史紀錄</string>
+    <string name="search_words_update_problems">警告, 錯誤, 失敗</string>
+    <string name="search_words_parallel_downloads">同時, 平行, 速度</string>
+    <string name="search_words_update_check">新版本, 升級</string>
+    <string name="search_words_changelog">版本資訊, 新功能</string>
+    <string name="search_words_update_channel">測試版, 穩定版</string>
+    <string name="search_words_tours">說明, 指南, 教學</string>
+    <string name="search_words_account">登入, 同步, 雲端</string>
+    <string name="search_words_library_updates">排程, 重新整理, 新章節</string>
+    <string name="search_words_read_aloud">文字轉語音, TTS, 聽書, 音訊, 旁白</string>
+    <string name="search_words_backup">匯出, 匯入, 還原</string>
+    <string name="search_words_storage">資料管理, 快取, 清除, 空間</string>
+    <string name="search_words_privacy">追蹤, 診斷</string>
+    <string name="search_words_github">連線, 私人儲存庫</string>
+    <string name="search_words_sign_out">登出</string>
+    <string name="search_words_theme">深色模式, 淺色模式, 夜間</string>
+    <string name="search_words_dynamic_color">桌布, Material You</string>
+    <string name="search_words_haptics">震動</string>
+    <string name="search_words_content_languages">來源語言</string>
+    <string name="search_words_layout">版面配置, 格狀, 清單</string>
+    <string name="search_words_columns">格狀大小, 封面大小</string>
+    <string name="search_words_hidden_categories">PIN, 鎖定, 私密</string>
+    <string name="search_words_biometric">指紋, 臉部</string>
+    <string name="search_words_schedule">排程, 間隔, 頻率</string>
+    <string name="search_words_update_concurrency">平行, 同時, 速度</string>
+    <string name="search_words_update_now">重新整理, 檢查新章節</string>
+    <string name="search_words_private_extensions">APK, 安裝程式</string>
+    <string name="search_words_reader_theme">背景, 深色, 淺色, 護眼</string>
+    <string name="search_words_font">字體, 襯線, 無襯線</string>
+    <string name="search_words_font_size">文字大小, 更大, 更小</string>
+    <string name="search_words_line_height">行距, 行間距</string>
+    <string name="search_words_auto_mark">完成, 讀完</string>
+    <string name="search_words_rotation">方向, 橫向, 直向</string>
+    <string name="search_words_status_bar">全螢幕, 通知列</string>
+    <string name="search_words_hide_images">相片, 插圖</string>
+    <string name="search_words_speech_speed">語速, 更快, 更慢</string>
+    <string name="search_words_restore">匯入, 找回</string>
+</resources>

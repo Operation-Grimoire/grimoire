@@ -19,7 +19,6 @@
     <string name="settings_group_novels">Novel</string>
     <string name="settings_group_general">Umum</string>
     <string name="settings_appearance_title">Tampilan</string>
-    <string name="settings_behavior_title">Perilaku</string>
     <string name="settings_library_title">Pustaka</string>
     <string name="settings_browse_title">Jelajahi</string>
     <string name="settings_languages_title">Bahasa</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">Koneksi</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Bahasa</string>
     <string name="languages_app_language_title">Bahasa aplikasi</string>
     <string name="language_picker_title">Bahasa aplikasi</string>
     <string name="language_option_system">Default sistem</string>
@@ -79,7 +77,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Pasang ekstensi untuk menemukan dan mengikuti novel web.</string>
     <string name="onboarding_quickstart_import_subtitle">Buka file EPUB atau TXT lokal langsung dari perangkat Anda.</string>
     <string name="onboarding_tour_card_title">Ikuti tur interaktif singkat?</string>
-    <string name="onboarding_tour_card_subtitle">Memakan waktu sekitar 20 detik. Bisa diputar ulang nanti dari Lainnya.</string>
+    <string name="onboarding_tour_card_subtitle">Memakan waktu sekitar 20 detik. Bisa diputar ulang nanti dari Tentang.</string>
     <string name="onboarding_tour_start">Mulai tur interaktif</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">%1$d dipilih</item>
@@ -89,11 +87,9 @@
     <string name="library_title">Pustaka</string>
     <string name="library_all">Semua</string>
     <string name="library_search_placeholder">Cari di pustaka…</string>
-    <string name="library_search">Cari di pustaka</string>
     <string name="library_close_search">Tutup pencarian</string>
     <string name="library_lock_hidden_categories">Kunci kategori tersembunyi</string>
     <string name="library_filter_and_sort">Filter &amp; urutkan</string>
-    <string name="library_more_actions">Tindakan lainnya</string>
     <string name="library_import_epub">Impor buku</string>
     <string name="library_manage_categories">Kelola kategori</string>
     <string name="library_mark_read">Tandai dibaca</string>
@@ -283,7 +279,6 @@
     <string name="source_browse_type_to_search">Ketik untuk mencari di %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Muat ulang filter</string>
     <string name="source_filters_loading">Memuat filter…</string>
     <string name="source_filter_include">Sertakan</string>
     <string name="source_filter_exclude">Kecualikan</string>
@@ -371,7 +366,6 @@
     </plurals>
     <string name="novel_close_search">Tutup pencarian</string>
     <string name="novel_search_chapters">Cari bab</string>
-    <string name="novel_sort_options">Opsi urutan</string>
     <string name="novel_sort_number_asc">Nomor (naik)</string>
     <string name="novel_sort_number_desc">Nomor (turun)</string>
     <string name="novel_sort_date_oldest">Tanggal (terlama)</string>
@@ -516,7 +510,6 @@
     <string name="reader_mark_read">Tandai sudah dibaca</string>
     <string name="reader_pause">Jeda</string>
     <string name="reader_read_aloud">Bacakan</string>
-    <string name="reader_stop">Berhenti membacakan</string>
     <string name="reader_font">Font</string>
     <string name="reader_mark_at">Tandai pada</string>
     <string name="reader_mark_percent">Persen</string>
@@ -539,7 +532,6 @@
     <string name="extensions_adult_content">Konten dewasa</string>
     <string name="extensions_add_repository">Tambah repositori</string>
     <string name="extensions_no_repositories">Tidak ada repositori</string>
-    <string name="extensions_options">Opsi</string>
     <string name="extensions_rate_limit_title">Batas permintaan GitHub tercapai</string>
     <string name="extensions_rate_limit_anonymous">Hubungkan akun Anda untuk melanjutkan, atau coba lagi satu jam lagi.</string>
     <string name="extensions_rate_limit_connected">Coba lagi satu jam lagi.</string>
@@ -636,7 +628,6 @@
     <string name="browse_extensions_need_attention">Ekstensi Anda perlu diperiksa</string>
     <string name="browse_no_sources_match">Tidak ada sumber yang cocok</string>
     <string name="action_clear_filters">Hapus filter</string>
-    <string name="browse_search_novels">Cari di semua sumber</string>
     <string name="extensions_repo_load_failed">Tidak dapat memuat %1$s</string>
     <string name="extensions_none_match">Tidak ada ekstensi yang cocok</string>
     <string name="extensions_old_app_copies">Beberapa ekstensi juga terpasang sebagai aplikasi Android. Anda hanya perlu salinan di Grimoire.</string>
@@ -660,4 +651,11 @@
     <string name="novel_read_progress">%1$d dari %2$d dibaca</string>
     <string name="novel_quick_open">Buka novel</string>
     <string name="file_picker_missing">Perangkat ini tidak memiliki aplikasi untuk memilih file.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Semua diunduh</string>
+    <string name="novel_continue_chapter">Lanjutkan bab %1$s</string>
+    <string name="novel_start_chapter">Mulai bab %1$s</string>
+    <string name="novel_continue_named">Lanjutkan %1$s</string>
+    <string name="novel_start_named">Mulai %1$s</string>
 </resources>

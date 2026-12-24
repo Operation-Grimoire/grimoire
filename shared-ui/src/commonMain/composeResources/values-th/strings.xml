@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">ตามระบบ</string>
     <string name="appearance_theme_light">สว่าง</string>
     <string name="appearance_theme_dark">มืด</string>
-    <string name="appearance_color_palette">ชุดสี</string>
-    <string name="appearance_color_palette_summary">เลือกชุดสีเน้นที่ใช้ทั่วทั้งแอป</string>
-    <string name="appearance_color_palette_disabled">ปิดสีไดนามิกเพื่อเลือกชุดสีเอง</string>
+    <string name="appearance_color_theme_summary">เลือกธีมสีของแอป</string>
+    <string name="appearance_color_theme_disabled">ปิดสีไดนามิกเพื่อเลือกธีมสี</string>
     <string name="color_theme_default">ค่าเริ่มต้น</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">มหาสมุทร</string>
@@ -77,4 +76,6 @@
     <string name="novel_rating_out_of_five">%1$s จาก 5</string>
     <string name="novel_rating_out_of_five_on">%1$s จาก 5 บน %2$s</string>
     <string name="novel_action_rated">ให้คะแนน %1$d/10</string>
+    <string name="novel_read_progress">อ่านแล้ว %1$d จาก %2$d</string>
+    <string name="library_all_read">อ่านครบทุกตอนแล้ว</string>
 </resources>

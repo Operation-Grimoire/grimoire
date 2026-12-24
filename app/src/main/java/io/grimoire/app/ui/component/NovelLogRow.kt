@@ -25,7 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 
@@ -78,8 +81,8 @@ internal fun DayHeader(timestamp: Long) {
     Text(
         text = dayLabel(timestamp),
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
     )
 }
 
@@ -114,7 +117,10 @@ internal fun NovelLogRow(
     )
 }
 
-/** Header of several log entries of one novel. [summary] says how many; [time] is optional. */
+/**
+ * Header of several log entries of one novel. [summary] says how many, [details] follow it on the
+ * same line and [time] is at the end of the row.
+ */
 @Composable
 internal fun NovelLogGroupHeader(
     coverUrl: String?,
@@ -126,7 +132,7 @@ internal fun NovelLogGroupHeader(
     onLongClick: () -> Unit,
     onToggleExpanded: () -> Unit,
     time: String? = null,
-    tag: (@Composable () -> Unit)? = null,
+    details: (@Composable () -> Unit)? = null,
 ) {
     NovelLogRow(
         coverUrl = coverUrl,
@@ -139,8 +145,8 @@ internal fun NovelLogGroupHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LogSupportingText(summary)
-                tag?.invoke()
+                LogSupportingText(summary, Modifier.weight(1f, fill = false))
+                details?.invoke()
             }
         },
         trailing = {
@@ -186,7 +192,7 @@ internal fun LogTime(text: String) {
 
 /** Last row of an open group that has more entries than it shows. */
 @Composable
-internal fun ShowMoreRow(onClick: () -> Unit) {
+internal fun ShowMoreRow(onClick: () -> Unit, indent: Dp = LogChildIndent) {
     ListItem(
         headlineContent = {
             Text(
@@ -196,7 +202,7 @@ internal fun ShowMoreRow(onClick: () -> Unit) {
             )
         },
         modifier = Modifier
-            .padding(start = LogChildIndent)
+            .padding(start = indent)
             .clickable(onClick = onClick),
     )
 }

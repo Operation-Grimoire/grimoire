@@ -140,6 +140,19 @@ kotlin {
     }
 }
 
+/** Where Room writes the database schema of each version, which is checked in. */
+class RoomSchemas(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val directory: File,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("room.schemaLocation=${directory.path}")
+}
+
+ksp {
+    arg(RoomSchemas(layout.projectDirectory.dir("schemas").asFile.apply { mkdirs() }))
+}
+
 dependencies {
     implementation(project(":reading-core"))
     implementation(project(":shared-ui"))

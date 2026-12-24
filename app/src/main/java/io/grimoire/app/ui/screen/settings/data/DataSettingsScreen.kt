@@ -1,25 +1,21 @@
 package io.grimoire.app.ui.screen.settings.data
 
-import io.grimoire.ui.icon.*
+import io.grimoire.ui.icon.AppIcons
+import io.grimoire.ui.icon.Refresh
+import io.grimoire.ui.component.PlainTooltipIconButton
 import android.text.format.Formatter
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,12 +28,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
 import io.grimoire.app.R
 
 private enum class ConfirmTarget { COVER_CACHE, BROWSE_DATA, INSTALLERS }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DataSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -71,80 +72,63 @@ fun DataSettingsScreen(
         }
     }
 
-    Scaffold(
+    SettingsPageScaffold(
+        title = stringResource(R.string.settings_data_title),
+        onNavigateBack = onNavigateBack,
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHost) },
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                title = { Text(stringResource(R.string.settings_data_title)) },
-                actions = {
-                    PlainTooltipIconButton(onClick = viewModel::refresh, enabled = !state.busy, tooltip = stringResource(R.string.action_refresh)) {
-                        Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
-                },
-            )
+        actions = {
+            val label = stringResource(R.string.action_refresh)
+            PlainTooltipIconButton(onClick = viewModel::refresh, enabled = !state.busy, tooltip = label) {
+                Icon(AppIcons.Refresh, contentDescription = label)
+            }
         },
-    ) { padding ->
+        overlay = { if (state.loading || state.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) },
+    ) {
         val b = state.breakdown
-        Box(Modifier.padding(padding)) {
-            if (state.loading || state.busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            LazyColumn {
-                item {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            // Blank until measured, at the height the number will take.
-                            text = b?.let { bytes(it.appTotalBytes) } ?: " ",
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        Text(
-                            text = b?.let { stringResource(R.string.data_storage_summary, bytes(it.deviceFreeBytes)) } ?: " ",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                item { SettingsSectionHeader(stringResource(R.string.data_clearable)) }
-                item {
-                    ClearableRow(
-                        title = stringResource(R.string.data_cover_cache),
-                        detail = b?.let { bytes(it.coverCacheBytes) },
-                        enabled = b != null && b.coverCacheBytes > 0 && !state.busy,
-                        onClear = { confirm = ConfirmTarget.COVER_CACHE },
-                    )
-                }
-                item {
-                    ClearableRow(
-                        title = stringResource(R.string.data_browse),
-                        detail = b?.let { pluralStringResource(R.plurals.data_browse_count, it.browseNovels, it.browseNovels) },
-                        enabled = b != null && b.browseNovels > 0 && !state.busy,
-                        onClear = { confirm = ConfirmTarget.BROWSE_DATA },
-                    )
-                }
-                item {
-                    ClearableRow(
-                        title = stringResource(R.string.data_installer_files),
-                        detail = b?.let { bytes(it.installerBytes) },
-                        enabled = b != null && b.installerCount > 0 && !state.busy,
-                        onClear = { confirm = ConfirmTarget.INSTALLERS },
-                    )
-                }
-
-                item { SettingsSectionHeader(stringResource(R.string.data_in_use)) }
-                item { StorageRow(stringResource(R.string.data_chapter_text), b?.let { bytes(it.downloadedTextBytes) }) }
-                item { StorageRow(stringResource(R.string.data_chapter_images), b?.let { bytes(it.downloadedImageBytes) }) }
-                item { StorageRow(stringResource(R.string.data_book_files), b?.let { bytes(it.bookFileBytes) }) }
-                item { StorageRow(stringResource(R.string.data_extensions), b?.let { bytes(it.privateExtensionsBytes) }) }
-                item { StorageRow(stringResource(R.string.data_database), b?.let { bytes(it.databaseBytes) }) }
-            }
+        val used = b?.let { bytes(it.files.usedBytes) }
+        val usedDescription = used?.let { stringResource(R.string.data_usage_description, it) }
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                // Blank until measured, at the height the number will take.
+                text = used ?: " ",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { if (usedDescription != null) contentDescription = usedDescription },
+            )
+            Text(
+                text = b?.let { stringResource(R.string.data_storage_summary, bytes(it.deviceFreeBytes)) } ?: " ",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            StorageUsageBar(b, ::bytes, Modifier.padding(top = 16.dp))
         }
+
+        SettingsSectionHeader(stringResource(R.string.data_clearable))
+        ClearableRow(
+            SettingEntry.CoverCache,
+            detail = b?.let { bytes(it.files.coverCacheBytes) },
+            enabled = b != null && b.files.coverCacheBytes > 0 && !state.busy,
+            onClear = { confirm = ConfirmTarget.COVER_CACHE },
+        )
+        ClearableRow(
+            SettingEntry.BrowseData,
+            detail = b?.let { pluralStringResource(R.plurals.data_browse_count, it.browseNovels, it.browseNovels) },
+            enabled = b != null && b.browseNovels > 0 && !state.busy,
+            onClear = { confirm = ConfirmTarget.BROWSE_DATA },
+        )
+        ClearableRow(
+            SettingEntry.InstallerFiles,
+            detail = b?.let { bytes(it.files.installerBytes) },
+            enabled = b != null && b.installerCount > 0 && !state.busy,
+            onClear = { confirm = ConfirmTarget.INSTALLERS },
+        )
+
+        SettingsSectionHeader(stringResource(R.string.data_in_use))
+        StorageRow(stringResource(R.string.data_chapter_text), b?.let { bytes(it.downloadedTextBytes) })
+        StorageRow(stringResource(R.string.data_chapter_images), b?.let { bytes(it.files.chapterImageBytes) })
+        StorageRow(stringResource(R.string.data_book_files), b?.let { bytes(it.files.bookFileBytes) })
+        StorageRow(stringResource(R.string.data_extensions), b?.let { bytes(it.files.privateExtensionsBytes) })
+        StorageRow(stringResource(R.string.data_database), b?.let { bytes(it.libraryDataBytes) })
     }
 
     confirm?.let { target ->
@@ -191,13 +175,14 @@ fun DataSettingsScreen(
 
 /** Something the user can clear. A null [detail] means it is still being measured. */
 @Composable
-private fun ClearableRow(title: String, detail: String?, enabled: Boolean, onClear: () -> Unit) {
+private fun ClearableRow(entry: SettingEntry, detail: String?, enabled: Boolean, onClear: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = { Text(entry.titleText) },
         supportingContent = { Text(detail ?: " ") },
         trailingContent = {
             TextButton(onClick = onClear, enabled = enabled) { Text(stringResource(R.string.action_clear)) }
         },
+        modifier = Modifier.settingAnchor(entry),
     )
 }
 

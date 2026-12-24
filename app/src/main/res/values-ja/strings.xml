@@ -19,7 +19,6 @@
     <string name="settings_group_novels">小説</string>
     <string name="settings_group_general">全般</string>
     <string name="settings_appearance_title">外観</string>
-    <string name="settings_behavior_title">動作</string>
     <string name="settings_library_title">ライブラリ</string>
     <string name="settings_browse_title">ブラウズ</string>
     <string name="settings_languages_title">言語</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">連携</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">言語</string>
     <string name="languages_app_language_title">アプリの言語</string>
     <string name="language_picker_title">アプリの言語</string>
     <string name="language_option_system">システムのデフォルト</string>
@@ -79,7 +77,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">拡張機能をインストールして Web 小説を探し、フォローできます。</string>
     <string name="onboarding_quickstart_import_subtitle">端末内の EPUB や TXT ファイルを直接読み込みます。</string>
     <string name="onboarding_tour_card_title">簡単なガイドツアーを始めますか？</string>
-    <string name="onboarding_tour_card_subtitle">約 20 秒です。あとで「その他」から見直せます。</string>
+    <string name="onboarding_tour_card_subtitle">約 20 秒です。あとで「このアプリについて」から見直せます。</string>
     <string name="onboarding_tour_start">ガイドツアーを開始</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">%1$d件選択中</item>
@@ -89,11 +87,9 @@
     <string name="library_title">ライブラリ</string>
     <string name="library_all">すべて</string>
     <string name="library_search_placeholder">ライブラリを検索…</string>
-    <string name="library_search">ライブラリを検索</string>
     <string name="library_close_search">検索を閉じる</string>
     <string name="library_lock_hidden_categories">非表示カテゴリをロック</string>
     <string name="library_filter_and_sort">フィルタと並べ替え</string>
-    <string name="library_more_actions">その他の操作</string>
     <string name="library_import_epub">本をインポート</string>
     <string name="library_manage_categories">カテゴリを管理</string>
     <string name="library_mark_read">既読にする</string>
@@ -283,7 +279,6 @@
     <string name="source_browse_type_to_search">入力して %1$s を検索</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">フィルタを再読み込み</string>
     <string name="source_filters_loading">フィルタを読み込み中…</string>
     <string name="source_filter_include">含む</string>
     <string name="source_filter_exclude">除外</string>
@@ -371,7 +366,6 @@
     </plurals>
     <string name="novel_close_search">検索を閉じる</string>
     <string name="novel_search_chapters">章を検索</string>
-    <string name="novel_sort_options">並べ替えオプション</string>
     <string name="novel_sort_number_asc">番号（昇順）</string>
     <string name="novel_sort_number_desc">番号（降順）</string>
     <string name="novel_sort_date_oldest">日付（古い順）</string>
@@ -516,7 +510,6 @@
     <string name="reader_mark_read">既読にする</string>
     <string name="reader_pause">一時停止</string>
     <string name="reader_read_aloud">読み上げ</string>
-    <string name="reader_stop">読み上げを停止</string>
     <string name="reader_font">フォント</string>
     <string name="reader_mark_at">既読にするタイミング</string>
     <string name="reader_mark_percent">パーセント</string>
@@ -539,7 +532,6 @@
     <string name="extensions_adult_content">成人向けコンテンツ</string>
     <string name="extensions_add_repository">リポジトリを追加</string>
     <string name="extensions_no_repositories">リポジトリがありません</string>
-    <string name="extensions_options">オプション</string>
     <string name="extensions_rate_limit_title">GitHub のレート制限に達しました</string>
     <string name="extensions_rate_limit_anonymous">続けるにはアカウントを接続するか、1時間後にもう一度お試しください。</string>
     <string name="extensions_rate_limit_connected">1時間後にもう一度お試しください。</string>
@@ -636,7 +628,6 @@
     <string name="browse_extensions_need_attention">確認が必要な拡張機能があります</string>
     <string name="browse_no_sources_match">一致するソースがありません</string>
     <string name="action_clear_filters">フィルターをクリア</string>
-    <string name="browse_search_novels">すべてのソースを検索</string>
     <string name="extensions_repo_load_failed">%1$s を読み込めませんでした</string>
     <string name="extensions_none_match">一致する拡張機能がありません</string>
     <string name="extensions_old_app_copies">一部の拡張機能は Android アプリとしてもインストールされています。必要なのは Grimoire 内のコピーだけです。</string>
@@ -660,4 +651,11 @@
     <string name="novel_read_progress">%2$d章中%1$d章を読了</string>
     <string name="novel_quick_open">小説を開く</string>
     <string name="file_picker_missing">この端末にはファイルを選択できるアプリがありません。</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">すべてダウンロード済み</string>
+    <string name="novel_continue_chapter">第%1$s章の続きを読む</string>
+    <string name="novel_start_chapter">第%1$s章を読み始める</string>
+    <string name="novel_continue_named">%1$sの続きを読む</string>
+    <string name="novel_start_named">%1$sを読み始める</string>
 </resources>

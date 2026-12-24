@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">Incluir capítulos bloqueados nos totais</string>
     <string name="library_settings_section_badges">Selos da capa</string>
     <string name="library_settings_unread_badge">Mostrar selo de capítulos não lidos</string>
-    <string name="library_settings_read_badge">Mostrar selo de progresso de leitura</string>
+    <string name="library_settings_read_badge">Mostrar progresso de leitura</string>
     <string name="library_settings_downloaded_badge">Mostrar selo de baixados</string>
     <string name="library_settings_locked_badge">Mostrar selo de capítulos bloqueados</string>
     <string name="library_settings_rating_badge">Mostrar selo de avaliação</string>
@@ -184,9 +184,7 @@
     <string name="about_checking">Verificando…</string>
     <string name="about_check_failed">Não foi possível buscar atualizações. Verifique sua conexão e tente novamente.</string>
     <string name="about_latest_version">Você está na versão mais recente</string>
-    <string name="about_up_to_date">Atualizado</string>
     <string name="about_show_changelog">Mostrar registro de alterações</string>
-    <string name="about_updates_section">Atualizações</string>
     <string name="about_update_popups">Pop-ups automáticos de atualização</string>
     <string name="about_build_details">Detalhes da compilação</string>
     <string name="about_build_copied">Informações da compilação copiadas</string>
@@ -213,4 +211,18 @@
     <string name="github_error_access_denied">O acesso não foi concedido</string>
     <string name="github_error_expired">O código expirou. Tente novamente.</string>
     <string name="github_error_cancelled">Cancelado</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">Canal de atualização</string>
+    <string name="settings_value_on">Ativado</string>
+    <string name="settings_value_off">Desativado</string>
+    <string name="settings_value_signed_out">Desconectado</string>
+    <string name="settings_value_sync_failed">Falha na sincronização</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">Espaço usado: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">Tamanho do texto</string>
+    <string name="reader_line_height">Altura da linha</string>
+    <string name="reader_paragraph_spacing">Espaçamento entre parágrafos</string>
 </resources>

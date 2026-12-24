@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">Uwzględniaj zablokowane rozdziały w sumach</string>
     <string name="library_settings_section_badges">Plakietki na okładkach</string>
     <string name="library_settings_unread_badge">Pokaż plakietkę nieprzeczytanych</string>
-    <string name="library_settings_read_badge">Pokaż plakietkę postępu</string>
+    <string name="library_settings_read_badge">Pokaż postęp czytania</string>
     <string name="library_settings_downloaded_badge">Pokaż plakietkę pobranych</string>
     <string name="library_settings_locked_badge">Pokaż plakietkę zablokowanych</string>
     <string name="library_settings_rating_badge">Pokaż plakietkę oceny</string>
@@ -229,9 +229,7 @@
     <string name="about_checking">Sprawdzanie…</string>
     <string name="about_check_failed">Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="about_latest_version">Masz najnowszą wersję</string>
-    <string name="about_up_to_date">Aktualna</string>
     <string name="about_show_changelog">Pokaż listę zmian</string>
-    <string name="about_updates_section">Aktualizacje</string>
     <string name="about_update_popups">Automatyczne powiadomienia o aktualizacjach</string>
     <string name="about_build_details">Szczegóły kompilacji</string>
     <string name="about_build_copied">Skopiowano informacje o kompilacji</string>
@@ -258,4 +256,18 @@
     <string name="github_error_access_denied">Nie udzielono dostępu</string>
     <string name="github_error_expired">Kod wygasł. Spróbuj ponownie.</string>
     <string name="github_error_cancelled">Anulowano</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">Kanał aktualizacji</string>
+    <string name="settings_value_on">Wł.</string>
+    <string name="settings_value_off">Wył.</string>
+    <string name="settings_value_signed_out">Wylogowano</string>
+    <string name="settings_value_sync_failed">Błąd synchronizacji</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">Zajęte miejsce: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">Rozmiar czcionki</string>
+    <string name="reader_line_height">Wysokość linii</string>
+    <string name="reader_paragraph_spacing">Odstęp między akapitami</string>
 </resources>

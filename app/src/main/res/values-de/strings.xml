@@ -18,7 +18,6 @@
     <string name="settings_group_novels">Romane</string>
     <string name="settings_group_general">Allgemein</string>
     <string name="settings_appearance_title">Darstellung</string>
-    <string name="settings_behavior_title">Verhalten</string>
     <string name="settings_library_title">Bibliothek</string>
     <string name="settings_browse_title">Entdecken</string>
     <string name="settings_languages_title">Sprachen</string>
@@ -32,7 +31,6 @@
     <string name="settings_connections_title">Verbindungen</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Sprachen</string>
     <string name="languages_app_language_title">App-Sprache</string>
     <string name="language_picker_title">App-Sprache</string>
     <string name="language_option_system">Systemstandard</string>
@@ -78,7 +76,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Installiere Erweiterungen, um Webromane zu finden und zu verfolgen.</string>
     <string name="onboarding_quickstart_import_subtitle">Öffne lokale EPUB- oder TXT-Dateien direkt von deinem Gerät.</string>
     <string name="onboarding_tour_card_title">Kurze interaktive Tour starten?</string>
-    <string name="onboarding_tour_card_subtitle">Dauert etwa 20 Sekunden. Du kannst sie später unter „Mehr“ wiederholen.</string>
+    <string name="onboarding_tour_card_subtitle">Dauert etwa 20 Sekunden. Du kannst sie später unter „Über“ wiederholen.</string>
     <string name="onboarding_tour_start">Interaktive Tour starten</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d ausgewählt</item>
@@ -89,11 +87,9 @@
     <string name="library_title">Bibliothek</string>
     <string name="library_all">Alle</string>
     <string name="library_search_placeholder">Bibliothek durchsuchen…</string>
-    <string name="library_search">Bibliothek durchsuchen</string>
     <string name="library_close_search">Suche schließen</string>
     <string name="library_lock_hidden_categories">Versteckte Kategorien sperren</string>
     <string name="library_filter_and_sort">Filtern &amp; sortieren</string>
-    <string name="library_more_actions">Weitere Aktionen</string>
     <string name="library_import_epub">Buch importieren</string>
     <string name="library_manage_categories">Kategorien verwalten</string>
     <string name="library_mark_read">Als gelesen markieren</string>
@@ -290,7 +286,6 @@
     <string name="source_browse_type_to_search">Tippe, um %1$s zu durchsuchen</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Filter neu laden</string>
     <string name="source_filters_loading">Filter werden geladen…</string>
     <string name="source_filter_include">Einschließen</string>
     <string name="source_filter_exclude">Ausschließen</string>
@@ -381,7 +376,6 @@
     </plurals>
     <string name="novel_close_search">Suche schließen</string>
     <string name="novel_search_chapters">Kapitel durchsuchen</string>
-    <string name="novel_sort_options">Sortieroptionen</string>
     <string name="novel_sort_number_asc">Nummer (aufsteigend)</string>
     <string name="novel_sort_number_desc">Nummer (absteigend)</string>
     <string name="novel_sort_date_oldest">Datum (älteste)</string>
@@ -528,7 +522,6 @@
     <string name="reader_mark_read">Als gelesen markieren</string>
     <string name="reader_pause">Pause</string>
     <string name="reader_read_aloud">Vorlesen</string>
-    <string name="reader_stop">Vorlesen beenden</string>
     <string name="reader_font">Schriftart</string>
     <string name="reader_mark_at">Markieren bei</string>
     <string name="reader_mark_percent">Prozent</string>
@@ -551,7 +544,6 @@
     <string name="extensions_adult_content">Inhalte ab 18</string>
     <string name="extensions_add_repository">Repository hinzufügen</string>
     <string name="extensions_no_repositories">Keine Repositorys</string>
-    <string name="extensions_options">Optionen</string>
     <string name="extensions_rate_limit_title">GitHub-Anfragelimit erreicht</string>
     <string name="extensions_rate_limit_anonymous">Verbinde dein Konto, um fortzufahren, oder versuche es in einer Stunde erneut.</string>
     <string name="extensions_rate_limit_connected">Versuche es in einer Stunde erneut.</string>
@@ -648,7 +640,6 @@
     <string name="browse_extensions_need_attention">Deine Erweiterungen brauchen Aufmerksamkeit</string>
     <string name="browse_no_sources_match">Keine passenden Quellen</string>
     <string name="action_clear_filters">Filter löschen</string>
-    <string name="browse_search_novels">Alle Quellen durchsuchen</string>
     <string name="extensions_repo_load_failed">%1$s konnte nicht geladen werden</string>
     <string name="extensions_none_match">Keine passenden Erweiterungen</string>
     <string name="extensions_old_app_copies">Einige Erweiterungen sind auch als Android-Apps installiert. Du brauchst nur die Kopie in Grimoire.</string>
@@ -672,4 +663,11 @@
     <string name="novel_read_progress">%1$d von %2$d gelesen</string>
     <string name="novel_quick_open">Roman öffnen</string>
     <string name="file_picker_missing">Auf diesem Gerät gibt es keine App zum Auswählen von Dateien.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Alles heruntergeladen</string>
+    <string name="novel_continue_chapter">Kapitel %1$s weiterlesen</string>
+    <string name="novel_start_chapter">Kapitel %1$s starten</string>
+    <string name="novel_continue_named">%1$s weiterlesen</string>
+    <string name="novel_start_named">%1$s starten</string>
 </resources>

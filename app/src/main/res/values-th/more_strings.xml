@@ -7,14 +7,12 @@
     <string name="action_expand">ขยาย</string>
     <string name="action_show_more">แสดงเพิ่มเติม</string>
     <string name="action_collapse">ยุบ</string>
-    <string name="action_clear_log">ล้างบันทึก</string>
     <string name="action_set">ตั้งเวลา</string>
     <string name="action_disconnect">ยกเลิกการเชื่อมต่อ</string>
     <string name="action_dismiss">ปิด</string>
     <string name="action_skip">ข้าม</string>
     <string name="action_next">ถัดไป</string>
     <string name="status_error">ข้อผิดพลาด</string>
-    <string name="status_warning">คำเตือน</string>
     <string name="status_completed">เสร็จสมบูรณ์</string>
     <string name="status_queued">อยู่ในคิว</string>
     <string name="status_downloaded">ดาวน์โหลดแล้ว</string>
@@ -31,21 +29,11 @@
     <string name="more_incognito">โหมดไม่ระบุตัวตน</string>
     <string name="incognito_banner">หยุดบันทึกประวัติชั่วคราว</string>
     <string name="more_updates">อัปเดต</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="other">ตอนใหม่ %1$d ตอนจากนิยายที่ติดตาม</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="other">ตอนใหม่ %1$d ตอนในคลังของคุณ</item>
     </plurals>
     <string name="more_history">ประวัติ</string>
     <string name="more_downloads">ดาวน์โหลด</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="other">กำลังดำเนินการ %1$d รายการ</item>
-    </plurals>
-    <string name="more_tasks">งาน</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="other">นิยาย %1$d เรื่องต้องตรวจสอบ</item>
-    </plurals>
     <string name="more_statistics">สถิติ</string>
     <string name="more_tours">ทัวร์แนะนำ</string>
     <string name="more_about">เกี่ยวกับ</string>
@@ -69,7 +57,7 @@
     <string name="tour_step_more_title">เพิ่มเติม</string>
     <string name="tour_step_more_body">การดาวน์โหลด, สถิติ, การสำรองข้อมูล และการตั้งค่าอยู่ในเมนูเพิ่มเติม</string>
     <string name="tour_step_done_title">ทัวร์เสร็จสิ้น</string>
-    <string name="tour_step_done_body">คุณดูทัวร์ใดก็ได้อีกครั้งจากแท็บเพิ่มเติม</string>
+    <string name="tour_step_done_body">คุณดูทัวร์ใดก็ได้อีกครั้งจากทัวร์แนะนำในเกี่ยวกับ</string>
     <string name="tour_library_title">ทัวร์คลัง</string>
     <string name="tour_library_description">การค้นหา, การกรอง, หมวดหมู่ และการจัดการหลายรายการพร้อมกัน</string>
     <string name="tour_step_library_find_title">ค้นหาและกรอง</string>
@@ -102,7 +90,7 @@
     <string name="tour_step_novel_downloads_title">อ่านแบบออฟไลน์</string>
     <string name="tour_step_novel_downloads_body">ดาวน์โหลดตอนไว้อ่านโดยไม่ต้องเชื่อมต่ออินเทอร์เน็ต</string>
     <string name="tour_step_novel_chapters_title">เครื่องมือจัดการตอน</string>
-    <string name="tour_step_novel_chapters_body">ค้นหาและเรียงลำดับรายการตอน แตะจำนวนตอนเพื่อข้ามไปยังตอนที่ต้องการ หรือกดค้างที่ตอนเพื่อเลือกหลายตอน</string>
+    <string name="tour_step_novel_chapters_body">ค้นหาและเรียงลำดับรายการตอน แตะ “ไป” เพื่อข้ามไปยังตอนที่ต้องการ หรือกดค้างที่ตอนเพื่อเลือกหลายตอน</string>
     <string name="tour_step_novel_read_title">เริ่มอ่าน</string>
     <string name="tour_step_novel_read_body">เริ่มจากบทแรก หรืออ่านต่อจากที่ค้างไว้</string>
     <string name="tour_reader_title">ทัวร์ตัวอ่าน</string>
@@ -162,7 +150,6 @@
     <string name="downloads_cancel_failed">ล้างการดาวน์โหลดที่ล้มเหลว</string>
     <string name="downloads_redownload">ดาวน์โหลดอีกครั้ง</string>
     <string name="downloads_delete_download">ลบการดาวน์โหลด</string>
-    <string name="downloads_delete_options">ตัวเลือกการดาวน์โหลด</string>
     <string name="downloads_empty">ไม่มีการดาวน์โหลด</string>
     <string name="downloads_filter_downloading">กำลังดาวน์โหลด</string>
     <string name="downloads_filter_queued">อยู่ในคิว</string>
@@ -179,7 +166,6 @@
     <string name="statistics_words_read">คำที่อ่านแล้ว</string>
     <string name="statistics_novels_completed">นิยายที่อ่านจบ</string>
     <string name="statistics_novels_started">นิยายที่เริ่มอ่าน</string>
-    <string name="statistics_last_read">อ่านล่าสุด</string>
     <string name="statistics_library">คลัง</string>
     <string name="statistics_library_novels">นิยาย</string>
     <string name="statistics_library_chapters">บท</string>
@@ -187,30 +173,16 @@
     <string name="statistics_downloaded">บทที่ดาวน์โหลดแล้ว</string>
     <string name="statistics_empty_hint">อ่านสักสองสามตอนเพื่อเริ่มเก็บสถิติ</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">งาน</string>
-    <string name="tasks_empty">ยังไม่มีงาน\nการดาวน์โหลดและการอัปเดตคลังจะแสดงที่นี่</string>
-    <string name="tasks_running">กำลังทำงาน</string>
-    <string name="tasks_history">ประวัติ</string>
-    <string name="tasks_clear_title">ล้างบันทึกงานไหม?</string>
-    <string name="tasks_clear_message">ลบการดาวน์โหลดและการอัปเดตคลังที่เสร็จแล้วออกจากรายการนี้ งานที่กำลังทำงานจะไม่ได้รับผลกระทบ</string>
-    <string name="tasks_cancel_named">ยกเลิก %1$s</string>
-    <string name="tasks_finished_with_errors">เสร็จสิ้นแต่มีข้อผิดพลาด</string>
-    <string name="tasks_error_unknown">เกิดข้อผิดพลาด ลองอีกครั้งภายหลัง</string>
-    <string name="tasks_error_timed_out">หมดเวลาการเชื่อมต่อ</string>
-    <string name="tasks_error_offline">ไม่มีการเชื่อมต่ออินเทอร์เน็ต</string>
-    <string name="tasks_updating_library">กำลังอัปเดตคลัง</string>
-    <string name="tasks_starting">กำลังเริ่ม…</string>
-    <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d เรื่อง</item></plurals>
-    <string name="tasks_downloading_chapters">กำลังดาวน์โหลดตอน</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="other">เหลืออีก %1$d ตอน</item></plurals>
-    <string name="tasks_downloads">ดาวน์โหลด</string>
-    <string name="tasks_library_sync">การอัปเดตคลัง</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="other">ดาวน์โหลดแล้ว %1$d ตอน</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="other">ล้มเหลว %1$d</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="other">ตอนใหม่ %1$d ตอน</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="other">คำเตือน %1$d รายการ</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="other">ข้อผิดพลาด %1$d รายการ</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">เกิดข้อผิดพลาด ลองอีกครั้งภายหลัง</string>
+    <string name="library_update_error_timed_out">หมดเวลาการเชื่อมต่อ</string>
+    <string name="library_update_error_offline">ไม่มีการเชื่อมต่ออินเทอร์เน็ต</string>
+    <string name="library_update_running">กำลังอัปเดตคลัง</string>
+    <string name="library_update_starting">กำลังเริ่ม…</string>
+    <plurals name="library_update_novels_progress"><item quantity="other">%1$d / %2$d เรื่อง</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="other">ตอนใหม่ %1$d ตอน</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="other">คำเตือน %1$d รายการ</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="other">ข้อผิดพลาด %1$d รายการ</item></plurals>
     <string name="library_update_downloading_new">กำลังดาวน์โหลดตอนใหม่</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ตอนใหม่ที่ถูกล็อก %1$d ตอน</item></plurals>
     <string name="library_update_new_with_locked">%1$s, ถูกล็อก %2$d</string>
@@ -234,6 +206,7 @@
     <string name="history_reading_empty">ไม่มีประวัติการอ่าน</string>
     <string name="history_browsing_empty">ไม่มีประวัติการเรียกดู</string>
     <string name="history_clear_reading_title">ล้างประวัติการอ่านไหม?</string>
+    <string name="history_clear_reading_chart">กราฟรายสัปดาห์ในสถิติจะถูกล้างด้วย</string>
     <string name="history_clear_browsing_title">ล้างประวัติการเรียกดูไหม?</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d ตอน</item></plurals>
 
@@ -283,4 +256,15 @@
     <string name="tts_error_no_readable_text">ตอนนี้ไม่มีข้อความที่อ่านได้</string>
     <string name="extension_download_failed_http">ดาวน์โหลดไม่สำเร็จ: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">ใช้งานแหล่งที่มาไม่ได้ ดาวน์โหลดตอนเพื่อฟังแบบออฟไลน์</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">หยุดบันทึกประวัติชั่วคราว</string>
+    <plurals name="more_updates_new"><item quantity="other">ใหม่ %1$d</item></plurals>
+    <string name="more_history_today">อ่านวันนี้</string>
+    <string name="more_history_yesterday">อ่านเมื่อวาน</string>
+    <string name="more_history_on">อ่านเมื่อ %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="other">สัปดาห์นี้ %1$d</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="other">นิยาย %1$d เรื่องไม่อัปเดต</item></plurals>
+    <string name="statistics_this_week">สัปดาห์นี้</string>
+    <string name="statistics_weekly_description">ตอนที่อ่านแต่ละสัปดาห์ 12 สัปดาห์ล่าสุด</string>
 </resources>

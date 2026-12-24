@@ -26,7 +26,7 @@ fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A row that opens another page. [subtitle] is for state the reader needs, not a description of the page. */
+/** A row of one source that opens another page. [subtitle] is for state the reader needs, not a description of the page. */
 @Composable
 internal fun SettingsNavRow(
     title: String,
@@ -34,29 +34,20 @@ internal fun SettingsNavRow(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     subtitle: String? = null,
-    subtitleIsError: Boolean = false,
 ) {
     ListItem(
         leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
         headlineContent = { Text(title) },
-        supportingContent = subtitle?.let {
-            {
-                Text(
-                    it,
-                    color = if (subtitleIsError) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        },
+        supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Icon(AppIcons.KeyboardArrowRight, contentDescription = null) },
         modifier = modifier.clickable(onClick = onClick),
     )
 }
 
-/** An on/off setting. The whole row toggles it. */
+/**
+ * An on/off row named by the user or by a source. A setting of the app is a
+ * [io.grimoire.app.ui.settings.SettingEntry] and uses the row in that package, so search finds it.
+ */
 @Composable
 internal fun SettingsSwitchRow(
     title: String,
@@ -64,25 +55,11 @@ internal fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    subtitleIsError: Boolean = false,
-    icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
     ListItem(
-        leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
         headlineContent = { Text(title) },
-        supportingContent = subtitle?.let {
-            {
-                Text(
-                    it,
-                    color = if (subtitleIsError) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        },
+        supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         modifier = modifier.toggleable(
             value = checked,

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Spoken by a screen reader for “21 this week” on the Statistics tile. -->
+    <plurals name="more_statistics_week_spoken"><item quantity="one">%1$d chapter read this week</item><item quantity="other">%1$d chapters read this week</item></plurals>
+</resources>

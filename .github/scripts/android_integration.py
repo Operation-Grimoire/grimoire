@@ -27,7 +27,11 @@ TESTS = (
     "detailSelectedChaptersUseGuardedCompletion",
     "librarySelectedNovelsUseGuardedCompletion",
     "updatesSelectedEntriesUseGuardedCompletion",
+    "searchedSettingIsTintedUntilItsPageHasShownIt",
+    "nextChapterAtTheEndIsClearOfTheBarAtLargeText",
     "privateAndFailedOpensRespectOrderedHistoryClear",
+    "historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem",
+    "onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels",
 )
 PACKAGE = "io.grimoire.app"
 # Sync's tables and store on the device's SQLite, through Room: an upgrade and the two directions.
@@ -35,6 +39,7 @@ SYNC_CLASS = "io.grimoire.app.data.sync.SyncStorageTest"
 SYNC_TESTS = (
     "theUpgradeFromTheVersionBeforeSyncKeepsTheLibrary",
     "labelsAndResumesComeToADatabaseThatSyncsWithoutThem",
+    "updateProblemsFromTheVersionBeforeCountsStay",
     "aSyncTransactionIsARoomTransaction",
     "whatTheAppWritesIsQueuedAndWhatTheServiceSendsIsShown",
     "signingOutKeepsTheLibraryAndForgetsTheRest",

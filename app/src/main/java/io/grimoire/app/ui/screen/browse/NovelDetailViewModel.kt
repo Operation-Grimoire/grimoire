@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
@@ -280,10 +281,17 @@ class NovelDetailViewModel @Inject constructor(
     /** Database id of the saved novel, or <= 0 before it has been persisted. */
     val novelId: StateFlow<Long> = _liveNovelId.asStateFlow()
 
+    private val _chaptersRead = MutableStateFlow(false)
+
+    /** False while [chapters] is empty only because the saved list has not been read yet. */
+    val chaptersRead: StateFlow<Boolean> = _chaptersRead.asStateFlow()
+
     @OptIn(FlowPreview::class)
     val chapters: StateFlow<List<ChapterEntity>> = _liveNovelId
-        .flatMapLatest { id -> if (id > 0L) chapterDao.getChapters(id) else flowOf(emptyList()) }
+        .flatMapLatest { id -> if (id > 0L) chapterDao.getChapters(id) else flowOf(null) }
         .debounce(50)
+        .onEach { if (it != null) _chaptersRead.value = true }
+        .map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -961,7 +969,8 @@ class NovelDetailViewModel @Inject constructor(
                     // A successful network fetch clears any stale library-update
                     // warning/failure recorded for this novel.
                     updateIssueDao.clearForNovel(cachedNovelId)
-                } else {
+                } else if (_isFavorite.value) {
+                    // Updates only watches the library, so a novel outside it has nothing to report.
                     updateIssueDao.setIssue(
                         UpdateIssueEntity(
                             novelId = cachedNovelId,

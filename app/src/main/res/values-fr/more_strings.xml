@@ -8,14 +8,12 @@
     <string name="action_expand">Développer</string>
     <string name="action_show_more">Afficher plus</string>
     <string name="action_collapse">Réduire</string>
-    <string name="action_clear_log">Effacer le journal</string>
     <string name="action_set">Définir l’heure</string>
     <string name="action_disconnect">Déconnecter</string>
     <string name="action_dismiss">Ignorer</string>
     <string name="action_skip">Passer</string>
     <string name="action_next">Suivant</string>
     <string name="status_error">Erreur</string>
-    <string name="status_warning">Avertissement</string>
     <string name="status_completed">Terminé</string>
     <string name="status_queued">En attente</string>
     <string name="status_downloaded">Téléchargé</string>
@@ -32,11 +30,6 @@
     <string name="more_incognito">Mode incognito</string>
     <string name="incognito_banner">L’historique est en pause</string>
     <string name="more_updates">Mises à jour</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d nouveau chapitre dans les romans suivis</item>
-        <item quantity="many">%1$d nouveaux chapitres dans les romans suivis</item>
-        <item quantity="other">%1$d nouveaux chapitres dans les romans suivis</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d nouveau chapitre dans votre bibliothèque</item>
         <item quantity="many">%1$d nouveaux chapitres dans votre bibliothèque</item>
@@ -44,17 +37,6 @@
     </plurals>
     <string name="more_history">Historique</string>
     <string name="more_downloads">Téléchargements</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d en cours</item>
-        <item quantity="many">%1$d en cours</item>
-        <item quantity="other">%1$d en cours</item>
-    </plurals>
-    <string name="more_tasks">Tâches</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d roman nécessite votre attention</item>
-        <item quantity="many">%1$d romans nécessitent votre attention</item>
-        <item quantity="other">%1$d romans nécessitent votre attention</item>
-    </plurals>
     <string name="more_statistics">Statistiques</string>
     <string name="more_tours">Visites guidées</string>
     <string name="more_about">À propos</string>
@@ -78,7 +60,7 @@
     <string name="tour_step_more_title">Plus</string>
     <string name="tour_step_more_body">Les téléchargements, statistiques, sauvegardes et paramètres se trouvent dans Plus.</string>
     <string name="tour_step_done_title">Visite terminée</string>
-    <string name="tour_step_done_body">Vous pouvez revoir chaque visite depuis l’onglet Plus.</string>
+    <string name="tour_step_done_body">Vous pouvez revoir chaque visite depuis Visites guidées, dans À propos.</string>
     <string name="tour_library_title">Visite de la bibliothèque</string>
     <string name="tour_library_description">Recherche, filtres, catégories et actions groupées.</string>
     <string name="tour_step_library_find_title">Rechercher et filtrer</string>
@@ -111,7 +93,7 @@
     <string name="tour_step_novel_downloads_title">Lire hors ligne</string>
     <string name="tour_step_novel_downloads_body">Téléchargez des chapitres pour les lire sans connexion.</string>
     <string name="tour_step_novel_chapters_title">Outils de chapitres</string>
-    <string name="tour_step_novel_chapters_body">Recherchez et triez la liste des chapitres. Appuyez sur le nombre de chapitres pour aller à l’un d’eux, ou appuyez longuement sur des chapitres pour en sélectionner plusieurs.</string>
+    <string name="tour_step_novel_chapters_body">Recherchez et triez la liste des chapitres. Appuyez sur « Aller » pour ouvrir un chapitre précis, ou appuyez longuement sur des chapitres pour en sélectionner plusieurs.</string>
     <string name="tour_step_novel_read_title">Commencer la lecture</string>
     <string name="tour_step_novel_read_body">Commencez au premier chapitre ou reprenez là où vous en étiez.</string>
     <string name="tour_reader_title">Visite du lecteur</string>
@@ -173,7 +155,6 @@
     <string name="downloads_cancel_failed">Effacer les téléchargements échoués</string>
     <string name="downloads_redownload">Télécharger à nouveau</string>
     <string name="downloads_delete_download">Supprimer le téléchargement</string>
-    <string name="downloads_delete_options">Options de téléchargement</string>
     <string name="downloads_empty">Aucun téléchargement</string>
     <string name="downloads_filter_downloading">En cours</string>
     <string name="downloads_filter_queued">En attente</string>
@@ -190,7 +171,6 @@
     <string name="statistics_words_read">Mots lus</string>
     <string name="statistics_novels_completed">Romans terminés</string>
     <string name="statistics_novels_started">Romans commencés</string>
-    <string name="statistics_last_read">Dernière lecture</string>
     <string name="statistics_library">Bibliothèque</string>
     <string name="statistics_library_novels">Romans</string>
     <string name="statistics_library_chapters">Chapitres</string>
@@ -198,30 +178,16 @@
     <string name="statistics_downloaded">Chapitres téléchargés</string>
     <string name="statistics_empty_hint">Lisez quelques chapitres pour commencer à suivre vos statistiques.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Tâches</string>
-    <string name="tasks_empty">Aucune tâche pour l’instant.\nLes téléchargements et les mises à jour de la bibliothèque apparaissent ici.</string>
-    <string name="tasks_running">En cours</string>
-    <string name="tasks_history">Historique</string>
-    <string name="tasks_clear_title">Effacer le journal des tâches ?</string>
-    <string name="tasks_clear_message">Retire de cette liste les téléchargements et mises à jour de la bibliothèque terminés. Les tâches en cours ne sont pas affectées.</string>
-    <string name="tasks_cancel_named">Annuler %1$s</string>
-    <string name="tasks_finished_with_errors">Terminé avec des erreurs</string>
-    <string name="tasks_error_unknown">Une erreur s’est produite. Réessayez plus tard.</string>
-    <string name="tasks_error_timed_out">La connexion a expiré</string>
-    <string name="tasks_error_offline">Pas de connexion Internet</string>
-    <string name="tasks_updating_library">Mise à jour de la bibliothèque</string>
-    <string name="tasks_starting">Démarrage…</string>
-    <plurals name="tasks_novels_progress"><item quantity="one">%1$d / %2$d roman</item><item quantity="many">%1$d / %2$d romans</item><item quantity="other">%1$d / %2$d romans</item></plurals>
-    <string name="tasks_downloading_chapters">Téléchargement des chapitres</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="one">%1$d chapitre restant</item><item quantity="many">%1$d chapitres restants</item><item quantity="other">%1$d chapitres restants</item></plurals>
-    <string name="tasks_downloads">Téléchargements</string>
-    <string name="tasks_library_sync">Mises à jour de la bibliothèque</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d chapitre téléchargé</item><item quantity="many">%1$d chapitres téléchargés</item><item quantity="other">%1$d chapitres téléchargés</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="one">%1$d en échec</item><item quantity="many">%1$d en échec</item><item quantity="other">%1$d en échec</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="one">%1$d nouveau chapitre</item><item quantity="many">%1$d nouveaux chapitres</item><item quantity="other">%1$d nouveaux chapitres</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="one">%1$d avertissement</item><item quantity="many">%1$d avertissements</item><item quantity="other">%1$d avertissements</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="one">%1$d erreur</item><item quantity="many">%1$d erreurs</item><item quantity="other">%1$d erreurs</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Une erreur s’est produite. Réessayez plus tard.</string>
+    <string name="library_update_error_timed_out">La connexion a expiré</string>
+    <string name="library_update_error_offline">Pas de connexion Internet</string>
+    <string name="library_update_running">Mise à jour de la bibliothèque</string>
+    <string name="library_update_starting">Démarrage…</string>
+    <plurals name="library_update_novels_progress"><item quantity="one">%1$d / %2$d roman</item><item quantity="many">%1$d / %2$d romans</item><item quantity="other">%1$d / %2$d romans</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="one">%1$d nouveau chapitre</item><item quantity="many">%1$d nouveaux chapitres</item><item quantity="other">%1$d nouveaux chapitres</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="one">%1$d avertissement</item><item quantity="many">%1$d avertissements</item><item quantity="other">%1$d avertissements</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="one">%1$d erreur</item><item quantity="many">%1$d erreurs</item><item quantity="other">%1$d erreurs</item></plurals>
     <string name="library_update_downloading_new">Téléchargement des nouveaux chapitres</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d nouveau chapitre verrouillé</item><item quantity="many">%1$d nouveaux chapitres verrouillés</item><item quantity="other">%1$d nouveaux chapitres verrouillés</item></plurals>
     <string name="library_update_new_with_locked">%1$s, verrouillés : %2$d</string>
@@ -245,6 +211,7 @@
     <string name="history_reading_empty">Aucun historique de lecture</string>
     <string name="history_browsing_empty">Aucun historique de navigation</string>
     <string name="history_clear_reading_title">Effacer l’historique de lecture ?</string>
+    <string name="history_clear_reading_chart">Le graphique hebdomadaire des statistiques est aussi effacé.</string>
     <string name="history_clear_browsing_title">Effacer l’historique de navigation ?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d chapitre</item><item quantity="many">%1$d chapitres</item><item quantity="other">%1$d chapitres</item></plurals>
 
@@ -294,4 +261,15 @@
     <string name="tts_error_no_readable_text">Ce chapitre n’a aucun texte lisible</string>
     <string name="extension_download_failed_http">Échec du téléchargement : HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Source indisponible. Téléchargez le chapitre pour l’écouter hors ligne</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Met votre historique en pause</string>
+    <plurals name="more_updates_new"><item quantity="one">%1$d nouveau</item><item quantity="many">%1$d nouveaux</item><item quantity="other">%1$d nouveaux</item></plurals>
+    <string name="more_history_today">Lu aujourd’hui</string>
+    <string name="more_history_yesterday">Lu hier</string>
+    <string name="more_history_on">Lu : %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="one">%1$d cette semaine</item><item quantity="many">%1$d cette semaine</item><item quantity="other">%1$d cette semaine</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="one">%1$d roman n’est plus mis à jour</item><item quantity="many">%1$d romans ne sont plus mis à jour</item><item quantity="other">%1$d romans ne sont plus mis à jour</item></plurals>
+    <string name="statistics_this_week">Cette semaine</string>
+    <string name="statistics_weekly_description">Chapitres lus chaque semaine, 12 dernières semaines</string>
 </resources>

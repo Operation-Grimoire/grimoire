@@ -5,19 +5,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,16 +32,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
 import io.grimoire.app.data.tts.TtsEngineType
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
 import io.grimoire.app.util.ContentLanguages
-import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.AppIcons
-import io.grimoire.ui.icon.ArrowBack
 import io.grimoire.ui.icon.KeyboardArrowRight
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TtsSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -70,58 +66,42 @@ fun TtsSettingsScreen(
         if (engine == TtsEngineType.ELEVENLABS) viewModel.loadUsage()
     }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                title = { Text(stringResource(R.string.settings_tts_title)) },
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-            item(key = "settings") {
-                ReadAloudSettings(
-                    enabled = enabled,
-                    engine = engine,
-                    speechRate = speechRate,
-                    pitch = pitch,
-                    autoAdvance = autoAdvance,
-                    onEnabled = viewModel::setEnabled,
-                    onEngine = viewModel::setEngine,
-                    onSpeechRate = viewModel::setSpeechRate,
-                    onPitch = viewModel::setPitch,
-                    onAutoAdvance = viewModel::setAutoAdvance,
-                ) {
-                    if (engine == TtsEngineType.ELEVENLABS) {
-                        ApiKeyField(apiKey, viewModel::setApiKey, onEntered = viewModel::loadUsage)
-                        ElevenLabsUsageLine(usageState, onRetry = viewModel::loadUsage)
-                    }
-                }
+    SettingsPageScaffold(stringResource(R.string.settings_tts_title), onNavigateBack, modifier) {
+        ReadAloudSettings(
+            enabled = enabled,
+            engine = engine,
+            speechRate = speechRate,
+            pitch = pitch,
+            autoAdvance = autoAdvance,
+            onEnabled = viewModel::setEnabled,
+            onEngine = viewModel::setEngine,
+            onSpeechRate = viewModel::setSpeechRate,
+            onPitch = viewModel::setPitch,
+            onAutoAdvance = viewModel::setAutoAdvance,
+        ) {
+            if (engine == TtsEngineType.ELEVENLABS) {
+                ApiKeyField(apiKey, viewModel::setApiKey, onEntered = viewModel::loadUsage)
+                ElevenLabsUsageLine(usageState, onRetry = viewModel::loadUsage)
             }
-            if (!enabled) return@LazyColumn
+        }
+        if (!enabled) return@SettingsPageScaffold
 
-            item(key = "voices") { SettingsSectionHeader(stringResource(R.string.tts_voices)) }
-            items(if (allLanguages) allVoiceLanguages(languages) else languages, key = { "language:$it" }) { language ->
-                val voice = chosenVoices[ContentLanguages.voiceKey(language)]
-                ListItem(
-                    headlineContent = { Text(language) },
-                    // Only a choice that was made is worth a line.
-                    supportingContent = voice?.let { id ->
-                        { Text(voiceNames[id] ?: stringResource(R.string.tts_custom_voice)) }
-                    },
-                    trailingContent = { Icon(AppIcons.KeyboardArrowRight, contentDescription = null) },
-                    modifier = Modifier.clickable { onNavigateToVoice(language) },
-                )
-            }
-            if (!allLanguages) item(key = "all") {
-                TextButton(onClick = { allLanguages = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(stringResource(R.string.tts_show_all_languages))
-                }
+        SettingsSectionHeader(SettingEntry.Voices.titleText, Modifier.settingAnchor(SettingEntry.Voices).fillMaxWidth())
+        for (language in if (allLanguages) allVoiceLanguages(languages) else languages) {
+            val voice = chosenVoices[ContentLanguages.voiceKey(language)]
+            ListItem(
+                headlineContent = { Text(language) },
+                // Only a choice that was made is worth a line.
+                supportingContent = voice?.let { id ->
+                    { Text(voiceNames[id] ?: stringResource(R.string.tts_custom_voice)) }
+                },
+                trailingContent = { Icon(AppIcons.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable { onNavigateToVoice(language) },
+            )
+        }
+        if (!allLanguages) {
+            TextButton(onClick = { allLanguages = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(stringResource(R.string.tts_show_all_languages))
             }
         }
     }
@@ -138,7 +118,7 @@ private fun ApiKeyField(apiKey: String, onChange: (String) -> Unit, onEntered: (
     OutlinedTextField(
         value = draft,
         onValueChange = { draft = it; onChange(it) },
-        label = { Text(stringResource(R.string.tts_api_key)) },
+        label = { Text(SettingEntry.SpeechApiKey.titleText) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             autoCorrectEnabled = false,
@@ -147,6 +127,7 @@ private fun ApiKeyField(apiKey: String, onChange: (String) -> Unit, onEntered: (
         ),
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         modifier = Modifier
+            .settingAnchor(SettingEntry.SpeechApiKey)
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 12.dp)
             .onFocusChanged {

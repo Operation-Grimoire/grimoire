@@ -185,7 +185,7 @@ class DownloadManager @Inject constructor(
         onProgress: (chapterName: String, remaining: Int) -> Unit,
     ): DownloadBatchResult = serviceRequests.run(queueWrites::await) {
         processQueue(waitForTurn = true, onProgress = onProgress)
-    } ?: DownloadBatchResult(downloaded = 0, failed = 0)
+    } ?: DownloadBatchResult(downloaded = 0)
 
     suspend fun processQueue(
         waitForTurn: Boolean = false,
@@ -202,7 +202,6 @@ class DownloadManager @Inject constructor(
             // whose first value is the default until the DataStore read lands.
             val n = downloadPreferences.concurrency.changes().first().coerceIn(1, 5)
             val downloaded = AtomicInteger(0)
-            val failed = AtomicInteger(0)
             val networkInterrupted = AtomicBoolean(false)
             val mutex = Mutex()
             val progress = DownloadProgressThrottle()
@@ -261,15 +260,13 @@ class DownloadManager @Inject constructor(
                                     if (downloads.fail(attempt, DownloadFailure.CONNECTIVITY)) networkInterrupted.set(true)
                                     return@onFailure
                                 }
-                                if (downloads.fail(attempt, DownloadFailure.ERROR)) {
-                                    failed.incrementAndGet()
-                                }
+                                downloads.fail(attempt, DownloadFailure.ERROR)
                             }
                         }
                     }
                 }
             }
-            DownloadBatchResult(downloaded = downloaded.get(), failed = failed.get())
+            DownloadBatchResult(downloaded = downloaded.get())
         } ?: DownloadBatchResult.SKIPPED
     }
 }
@@ -281,11 +278,10 @@ class DownloadManager @Inject constructor(
  */
 data class DownloadBatchResult(
     val downloaded: Int,
-    val failed: Int,
     val skipped: Boolean = false,
 ) {
     companion object {
-        val SKIPPED = DownloadBatchResult(downloaded = 0, failed = 0, skipped = true)
+        val SKIPPED = DownloadBatchResult(downloaded = 0, skipped = true)
     }
 }
 

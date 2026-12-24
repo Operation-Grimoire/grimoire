@@ -8,14 +8,12 @@
     <string name="action_expand">Развернуть</string>
     <string name="action_show_more">Показать больше</string>
     <string name="action_collapse">Свернуть</string>
-    <string name="action_clear_log">Очистить журнал</string>
     <string name="action_set">Задать время</string>
     <string name="action_disconnect">Отключить</string>
     <string name="action_dismiss">Скрыть</string>
     <string name="action_skip">Пропустить</string>
     <string name="action_next">Далее</string>
     <string name="status_error">Ошибка</string>
-    <string name="status_warning">Предупреждение</string>
     <string name="status_completed">Завершено</string>
     <string name="status_queued">В очереди</string>
     <string name="status_downloaded">Скачано</string>
@@ -32,12 +30,6 @@
     <string name="more_incognito">Инкогнито</string>
     <string name="incognito_banner">История приостановлена</string>
     <string name="more_updates">Обновления</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d новая глава в отслеживаемых новеллах</item>
-        <item quantity="few">%1$d новые главы в отслеживаемых новеллах</item>
-        <item quantity="many">%1$d новых глав в отслеживаемых новеллах</item>
-        <item quantity="other">%1$d новой главы в отслеживаемых новеллах</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d новая глава в вашей библиотеке</item>
         <item quantity="few">%1$d новые главы в вашей библиотеке</item>
@@ -46,19 +38,6 @@
     </plurals>
     <string name="more_history">История</string>
     <string name="more_downloads">Загрузки</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">В процессе: %1$d</item>
-        <item quantity="few">В процессе: %1$d</item>
-        <item quantity="many">В процессе: %1$d</item>
-        <item quantity="other">В процессе: %1$d</item>
-    </plurals>
-    <string name="more_tasks">Задачи</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d новелла требует внимания</item>
-        <item quantity="few">%1$d новеллы требуют внимания</item>
-        <item quantity="many">%1$d новелл требуют внимания</item>
-        <item quantity="other">%1$d новеллы требуют внимания</item>
-    </plurals>
     <string name="more_statistics">Статистика</string>
     <string name="more_tours">Обучение</string>
     <string name="more_about">О приложении</string>
@@ -82,7 +61,7 @@
     <string name="tour_step_more_title">Ещё</string>
     <string name="tour_step_more_body">Загрузки, статистика, резервные копии и настройки находятся в разделе «Ещё».</string>
     <string name="tour_step_done_title">Тур завершён</string>
-    <string name="tour_step_done_body">Любой тур можно пройти снова на вкладке «Ещё».</string>
+    <string name="tour_step_done_body">Любой тур можно пройти снова в разделе «Обучение» на странице «О приложении».</string>
     <string name="tour_library_title">Тур по библиотеке</string>
     <string name="tour_library_description">Поиск, фильтры, категории и массовые действия.</string>
     <string name="tour_step_library_find_title">Поиск и фильтры</string>
@@ -115,7 +94,7 @@
     <string name="tour_step_novel_downloads_title">Чтение офлайн</string>
     <string name="tour_step_novel_downloads_body">Скачайте главы, чтобы читать без интернета.</string>
     <string name="tour_step_novel_chapters_title">Инструменты глав</string>
-    <string name="tour_step_novel_chapters_body">Ищите и сортируйте список глав. Нажмите на число глав, чтобы перейти к нужной, или удерживайте главы, чтобы выбрать несколько.</string>
+    <string name="tour_step_novel_chapters_body">Ищите и сортируйте список глав. Нажмите «Перейти», чтобы открыть нужную главу, или удерживайте главы, чтобы выбрать несколько.</string>
     <string name="tour_step_novel_read_title">Начать чтение</string>
     <string name="tour_step_novel_read_body">Начните с первой главы или продолжите с места остановки.</string>
     <string name="tour_reader_title">Тур по читалке</string>
@@ -178,7 +157,6 @@
     <string name="downloads_cancel_failed">Убрать неудачные загрузки</string>
     <string name="downloads_redownload">Скачать снова</string>
     <string name="downloads_delete_download">Удалить загрузку</string>
-    <string name="downloads_delete_options">Параметры загрузки</string>
     <string name="downloads_empty">Нет загрузок</string>
     <string name="downloads_filter_downloading">Загружаются</string>
     <string name="downloads_filter_queued">В очереди</string>
@@ -195,7 +173,6 @@
     <string name="statistics_words_read">Прочитано слов</string>
     <string name="statistics_novels_completed">Дочитано новелл</string>
     <string name="statistics_novels_started">Начато новелл</string>
-    <string name="statistics_last_read">Последнее чтение</string>
     <string name="statistics_library">Библиотека</string>
     <string name="statistics_library_novels">Новеллы</string>
     <string name="statistics_library_chapters">Главы</string>
@@ -203,30 +180,16 @@
     <string name="statistics_downloaded">Загруженные главы</string>
     <string name="statistics_empty_hint">Прочитайте несколько глав, чтобы начать собирать статистику.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Задачи</string>
-    <string name="tasks_empty">Задач пока нет.\nЗдесь появляются загрузки и обновления библиотеки.</string>
-    <string name="tasks_running">Выполняются</string>
-    <string name="tasks_history">История</string>
-    <string name="tasks_clear_title">Очистить журнал задач?</string>
-    <string name="tasks_clear_message">Удаляет из списка завершённые загрузки и обновления библиотеки. Текущие задачи не затрагиваются.</string>
-    <string name="tasks_cancel_named">Отменить %1$s</string>
-    <string name="tasks_finished_with_errors">Завершено с ошибками</string>
-    <string name="tasks_error_unknown">Что-то пошло не так. Повторите попытку позже.</string>
-    <string name="tasks_error_timed_out">Время ожидания соединения истекло</string>
-    <string name="tasks_error_offline">Нет подключения к интернету</string>
-    <string name="tasks_updating_library">Обновление библиотеки</string>
-    <string name="tasks_starting">Запуск…</string>
-    <plurals name="tasks_novels_progress"><item quantity="one">Новеллы: %1$d / %2$d</item><item quantity="few">Новеллы: %1$d / %2$d</item><item quantity="many">Новеллы: %1$d / %2$d</item><item quantity="other">Новеллы: %1$d / %2$d</item></plurals>
-    <string name="tasks_downloading_chapters">Загрузка глав</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="one">Осталась %1$d глава</item><item quantity="few">Осталось %1$d главы</item><item quantity="many">Осталось %1$d глав</item><item quantity="other">Осталось %1$d главы</item></plurals>
-    <string name="tasks_downloads">Загрузки</string>
-    <string name="tasks_library_sync">Обновления библиотеки</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d глава скачана</item><item quantity="few">%1$d главы скачаны</item><item quantity="many">%1$d глав скачано</item><item quantity="other">%1$d главы скачано</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="one">С ошибкой: %1$d</item><item quantity="few">С ошибкой: %1$d</item><item quantity="many">С ошибкой: %1$d</item><item quantity="other">С ошибкой: %1$d</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="one">%1$d новая глава</item><item quantity="few">%1$d новые главы</item><item quantity="many">%1$d новых глав</item><item quantity="other">%1$d новой главы</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="one">%1$d предупреждение</item><item quantity="few">%1$d предупреждения</item><item quantity="many">%1$d предупреждений</item><item quantity="other">%1$d предупреждения</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="one">%1$d ошибка</item><item quantity="few">%1$d ошибки</item><item quantity="many">%1$d ошибок</item><item quantity="other">%1$d ошибки</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Что-то пошло не так. Повторите попытку позже.</string>
+    <string name="library_update_error_timed_out">Время ожидания соединения истекло</string>
+    <string name="library_update_error_offline">Нет подключения к интернету</string>
+    <string name="library_update_running">Обновление библиотеки</string>
+    <string name="library_update_starting">Запуск…</string>
+    <plurals name="library_update_novels_progress"><item quantity="one">Новеллы: %1$d / %2$d</item><item quantity="few">Новеллы: %1$d / %2$d</item><item quantity="many">Новеллы: %1$d / %2$d</item><item quantity="other">Новеллы: %1$d / %2$d</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="one">%1$d новая глава</item><item quantity="few">%1$d новые главы</item><item quantity="many">%1$d новых глав</item><item quantity="other">%1$d новой главы</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="one">%1$d предупреждение</item><item quantity="few">%1$d предупреждения</item><item quantity="many">%1$d предупреждений</item><item quantity="other">%1$d предупреждения</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="one">%1$d ошибка</item><item quantity="few">%1$d ошибки</item><item quantity="many">%1$d ошибок</item><item quantity="other">%1$d ошибки</item></plurals>
     <string name="library_update_downloading_new">Загрузка новых глав</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d новая закрытая глава</item><item quantity="few">%1$d новые закрытые главы</item><item quantity="many">%1$d новых закрытых глав</item><item quantity="other">%1$d новой закрытой главы</item></plurals>
     <string name="library_update_new_with_locked">%1$s, закрытых: %2$d</string>
@@ -250,6 +213,7 @@
     <string name="history_reading_empty">История чтения пуста</string>
     <string name="history_browsing_empty">История обзора пуста</string>
     <string name="history_clear_reading_title">Очистить историю чтения?</string>
+    <string name="history_clear_reading_chart">Недельный график в статистике тоже будет очищен.</string>
     <string name="history_clear_browsing_title">Очистить историю обзора?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d глава</item><item quantity="few">%1$d главы</item><item quantity="many">%1$d глав</item><item quantity="other">%1$d главы</item></plurals>
 
@@ -299,4 +263,15 @@
     <string name="tts_error_no_readable_text">В этой главе нет текста для чтения</string>
     <string name="extension_download_failed_http">Ошибка загрузки: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Источник недоступен. Скачайте главу, чтобы слушать офлайн</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Приостанавливает историю</string>
+    <plurals name="more_updates_new"><item quantity="one">%1$d новая</item><item quantity="few">%1$d новые</item><item quantity="many">%1$d новых</item><item quantity="other">%1$d новой</item></plurals>
+    <string name="more_history_today">Читали сегодня</string>
+    <string name="more_history_yesterday">Читали вчера</string>
+    <string name="more_history_on">Читали: %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="one">%1$d на этой неделе</item><item quantity="few">%1$d на этой неделе</item><item quantity="many">%1$d на этой неделе</item><item quantity="other">%1$d на этой неделе</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="one">%1$d новелла не обновляется</item><item quantity="few">%1$d новеллы не обновляются</item><item quantity="many">%1$d новелл не обновляются</item><item quantity="other">%1$d новеллы не обновляется</item></plurals>
+    <string name="statistics_this_week">На этой неделе</string>
+    <string name="statistics_weekly_description">Прочитано глав по неделям, последние 12 недель</string>
 </resources>

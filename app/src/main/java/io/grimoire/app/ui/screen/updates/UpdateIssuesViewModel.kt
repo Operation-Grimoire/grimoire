@@ -4,17 +4,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.api.source.SourceInfo
+import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.libraryupdate.LibraryUpdater
 import io.grimoire.app.data.local.dao.UpdateIssueDao
-import io.grimoire.app.data.local.entity.UpdateIssueEntity
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.extension.LoadedExtension
+import io.grimoire.app.extension.repo.ExtensionItem
+import io.grimoire.app.extension.repo.ExtensionRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -26,80 +32,71 @@ class UpdateIssuesViewModel @Inject constructor(
     private val updateIssueDao: UpdateIssueDao,
     private val updater: LibraryUpdater,
     private val extensionManager: ExtensionManager,
+    extensionRepository: ExtensionRepository,
     authManager: HiddenCategoriesAuthManager,
 ) : ViewModel() {
 
     /** Null until loaded, so the screen doesn't call the list empty too early. */
-    val issues: StateFlow<List<UpdateIssueEntity>?> = authManager.isUnlocked
-        .map { !it }.distinctUntilChanged()
-        .flatMapLatest { updateIssueDao.getAll(it) }
-        .stateIn<List<UpdateIssueEntity>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    internal val sources: StateFlow<List<SourceProblems>?> = combine(
+        authManager.isUnlocked.map { !it }.distinctUntilChanged().flatMapLatest(updateIssueDao::getAllWithSource),
+        combine(extensionManager.extensions, extensionRepository.items, ::sourceDetails).distinctUntilChanged(),
+        ::groupBySource,
+    )
+        .flowOn(Dispatchers.Default)
+        .stateIn<List<SourceProblems>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Novel ids with a single-novel refresh in flight — rows show a spinner. */
+    /** Novel ids that wait for a retry or have one in flight. Their rows show a spinner. */
     private val _retrying = MutableStateFlow<Set<Long>>(emptySet())
     val retrying: StateFlow<Set<Long>> = _retrying.asStateFlow()
 
-    /** Re-runs the failed refresh; a clean run deletes the row via the Flow. */
-    fun retry(issue: UpdateIssueEntity) {
-        if (issue.novelId in _retrying.value) return
-        viewModelScope.launch { retryOne(issue.novelId) }
-    }
-
-    /** Sequential sweep over everything listed, so one bad source can't starve the rest. */
-    fun retryAll() {
-        val targets = issues.value.orEmpty().map { it.novelId } - _retrying.value
+    /** Updates the novels one by one. A clean update removes the row. */
+    fun retry(novelIds: List<Long>) {
+        val targets = novelIds - _retrying.value
         if (targets.isEmpty()) return
-        viewModelScope.launch { targets.forEach { retryOne(it) } }
-    }
-
-    /**
-     * Retries just the Cloudflare-blocked rows — fired when the user comes
-     * back from the WebView, where they presumably solved the challenge.
-     */
-    fun retryCloudflareIssues() {
-        val targets = issues.value.orEmpty()
-            .filter { issueKindFor(it.message) == UpdateIssueKind.CLOUDFLARE }
-            .map { it.novelId } - _retrying.value
-        if (targets.isEmpty()) return
-        viewModelScope.launch { targets.forEach { retryOne(it) } }
-    }
-
-    private suspend fun retryOne(novelId: Long) {
-        _retrying.update { it + novelId }
-        try {
-            updater.updateNovel(novelId)
-        } finally {
-            _retrying.update { it - novelId }
+        _retrying.update { it + targets }
+        viewModelScope.launch {
+            for (id in targets) {
+                try {
+                    updater.updateNovel(id)
+                } finally {
+                    _retrying.update { it - id }
+                }
+            }
         }
     }
 
-    /** Clears the row; it returns on the next sync if the problem persists. */
-    fun dismiss(issue: UpdateIssueEntity) {
-        viewModelScope.launch { updateIssueDao.clearForNovel(issue.novelId) }
+    fun retryAll() = retry(sources.value.orEmpty().flatMap { it.novelIds })
+
+    /** The source whose website or extension page the user has open. */
+    private var leftToFix: SourceProblems? = null
+
+    internal fun leaveToFix(source: SourceProblems) { leftToFix = source }
+
+    /** Back on the list: updates the novels of the source the user went to fix. */
+    fun onShown() {
+        val source = leftToFix ?: return
+        leftToFix = null
+        val stillMissing = source.fix == SourceFix.Install &&
+            extensionManager.extensions.value.none { it.id == source.sourceId && it.source != null }
+        if (!stillMissing) retry(source.novelIds)
     }
 
-    fun dismissAll() {
-        val all = issues.value.orEmpty()
-        viewModelScope.launch { all.forEach { updateIssueDao.clearForNovel(it.novelId) } }
+    /** Hides the problems until the novels update cleanly or have different ones. */
+    fun dismiss(novelIds: List<Long>) {
+        viewModelScope.launch { updateIssueDao.dismissAll(novelIds) }
     }
 
-    /** True while any listed issue is a Cloudflare block — arms the WebView-return auto-retry. */
-    fun hasCloudflareIssues(): Boolean =
-        issues.value.orEmpty().any { issueKindFor(it.message) == UpdateIssueKind.CLOUDFLARE }
-
-    /**
-     * Web address of the issue's novel, or null when there is none to open: the stored URL is
-     * relative for most extensions, so without the installed source there is no site to add.
-     */
-    fun webUrlFor(issue: UpdateIssueEntity): String? {
-        val baseUrl = extensionManager.extensions.value
-            .firstOrNull { it.info.packageName == issue.sourcePackage }
-            ?.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl
-        return issueWebUrl(issue.novelUrl, baseUrl)
-    }
+    fun dismissAll() = dismiss(sources.value.orEmpty().flatMap { it.novelIds })
 }
 
-internal fun issueWebUrl(novelUrl: String, sourceBaseUrl: String?): String? {
-    fun String.isWeb() = startsWith("http://") || startsWith("https://")
-    return if (novelUrl.isWeb()) novelUrl else sourceBaseUrl?.plus(novelUrl)?.takeIf { it.isWeb() }
-}
+/** Repositories also list sources that are not installed, which is where those get their names. */
+private fun sourceDetails(installed: List<LoadedExtension>, listed: List<ExtensionItem>): Map<Long, SourceDetails> =
+    listed.associate { sourceIdFor(it.packageName) to SourceDetails(it.packageName, it.name) } +
+        installed.associate { extension ->
+            extension.id to SourceDetails(
+                packageName = extension.info.packageName,
+                name = extension.info.label,
+                baseUrl = extension.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl,
+                installed = extension.source != null,
+            )
+        }

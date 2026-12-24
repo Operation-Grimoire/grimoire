@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">الحساب والمزامنة</string>
-    <string name="settings_account_subtitle">سجّل الدخول لمزامنة مكتبتك بين الأجهزة</string>
-    <string name="settings_account_sync_failed">فشلت آخر مزامنة</string>
     <string name="settings_account_expired">سجّل الدخول مجددًا للمزامنة</string>
     <string name="account_intro_title">زامن مكتبتك</string>
     <string name="account_intro_body">سجّل الدخول لتبقى مكتبتك وفئاتك وتقييماتك والفصول المقروءة متطابقة على كل جهاز.</string>

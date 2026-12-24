@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">Системна</string>
     <string name="appearance_theme_light">Світла</string>
     <string name="appearance_theme_dark">Темна</string>
-    <string name="appearance_color_palette">Колірна палітра</string>
-    <string name="appearance_color_palette_summary">Виберіть акцентну палітру для всього застосунку.</string>
-    <string name="appearance_color_palette_disabled">Вимкніть динамічний колір, щоб вибрати власну палітру.</string>
+    <string name="appearance_color_theme_summary">Виберіть колірну тему застосунку.</string>
+    <string name="appearance_color_theme_disabled">Вимкніть динамічний колір, щоб вибрати колірну тему.</string>
     <string name="color_theme_default">Типова</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">Океан</string>
@@ -83,4 +82,6 @@
     <string name="novel_rating_out_of_five">%1$s із 5</string>
     <string name="novel_rating_out_of_five_on">%1$s із 5 на %2$s</string>
     <string name="novel_action_rated">Оцінка %1$d/10</string>
+    <string name="novel_read_progress">Прочитано %1$d з %2$d</string>
+    <string name="library_all_read">Усі розділи прочитано</string>
 </resources>

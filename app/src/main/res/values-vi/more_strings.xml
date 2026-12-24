@@ -8,14 +8,12 @@
     <string name="action_expand">Mở rộng</string>
     <string name="action_show_more">Xem thêm</string>
     <string name="action_collapse">Thu gọn</string>
-    <string name="action_clear_log">Xóa nhật ký</string>
     <string name="action_set">Đặt giờ</string>
     <string name="action_disconnect">Ngắt kết nối</string>
     <string name="action_dismiss">Bỏ qua</string>
     <string name="action_skip">Bỏ qua</string>
     <string name="action_next">Tiếp</string>
     <string name="status_error">Lỗi</string>
-    <string name="status_warning">Cảnh báo</string>
     <string name="status_completed">Hoàn thành</string>
     <string name="status_queued">Đang chờ</string>
     <string name="status_downloaded">Đã tải</string>
@@ -32,21 +30,11 @@
     <string name="more_incognito">Ẩn danh</string>
     <string name="incognito_banner">Lịch sử đang tạm dừng</string>
     <string name="more_updates">Cập nhật</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="other">%1$d chương mới từ các truyện đã theo dõi</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d chương mới trong thư viện của bạn</item>
     </plurals>
     <string name="more_history">Lịch sử</string>
     <string name="more_downloads">Tải xuống</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="other">%1$d đang tải</item>
-    </plurals>
-    <string name="more_tasks">Tác vụ</string>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="other">%1$d truyện cần chú ý</item>
-    </plurals>
     <string name="more_statistics">Thống kê</string>
     <string name="more_tours">Hướng dẫn</string>
     <string name="more_about">Giới thiệu</string>
@@ -70,7 +58,7 @@
     <string name="tour_step_more_title">Thêm</string>
     <string name="tour_step_more_body">Tải xuống, thống kê, sao lưu và cài đặt nằm trong mục Thêm.</string>
     <string name="tour_step_done_title">Đã xong phần hướng dẫn</string>
-    <string name="tour_step_done_body">Bạn có thể xem lại mọi phần hướng dẫn trong thẻ Thêm.</string>
+    <string name="tour_step_done_body">Bạn có thể xem lại mọi phần hướng dẫn từ mục Hướng dẫn trong Giới thiệu.</string>
     <string name="tour_library_title">Hướng dẫn thư viện</string>
     <string name="tour_library_description">Tìm kiếm, lọc, danh mục và thao tác hàng loạt.</string>
     <string name="tour_step_library_find_title">Tìm và lọc</string>
@@ -103,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">Đọc ngoại tuyến</string>
     <string name="tour_step_novel_downloads_body">Tải chương xuống để đọc khi không có kết nối.</string>
     <string name="tour_step_novel_chapters_title">Công cụ chương</string>
-    <string name="tour_step_novel_chapters_body">Tìm và sắp xếp danh sách chương. Chạm vào số chương để nhảy tới một chương, hoặc nhấn giữ để chọn nhiều chương.</string>
+    <string name="tour_step_novel_chapters_body">Tìm và sắp xếp danh sách chương. Chạm vào “Đến” để nhảy tới một chương, hoặc nhấn giữ để chọn nhiều chương.</string>
     <string name="tour_step_novel_read_title">Bắt đầu đọc</string>
     <string name="tour_step_novel_read_body">Bắt đầu từ chương đầu, hoặc đọc tiếp từ chỗ đã dừng.</string>
     <string name="tour_reader_title">Hướng dẫn trình đọc</string>
@@ -163,7 +151,6 @@
     <string name="downloads_cancel_failed">Xóa bản tải xuống lỗi</string>
     <string name="downloads_redownload">Tải xuống lại</string>
     <string name="downloads_delete_download">Xóa bản tải xuống</string>
-    <string name="downloads_delete_options">Tùy chọn tải xuống</string>
     <string name="downloads_empty">Không có bản tải xuống</string>
     <string name="downloads_filter_downloading">Đang tải</string>
     <string name="downloads_filter_queued">Đang chờ</string>
@@ -180,7 +167,6 @@
     <string name="statistics_words_read">Số từ đã đọc</string>
     <string name="statistics_novels_completed">Truyện đã đọc xong</string>
     <string name="statistics_novels_started">Truyện đã bắt đầu</string>
-    <string name="statistics_last_read">Đọc gần nhất</string>
     <string name="statistics_library">Thư viện</string>
     <string name="statistics_library_novels">Truyện</string>
     <string name="statistics_library_chapters">Chương</string>
@@ -188,30 +174,16 @@
     <string name="statistics_downloaded">Chương đã tải xuống</string>
     <string name="statistics_empty_hint">Hãy đọc vài chương để bắt đầu theo dõi thống kê.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Tác vụ</string>
-    <string name="tasks_empty">Chưa có tác vụ nào.\nLượt tải xuống và cập nhật thư viện sẽ hiện ở đây.</string>
-    <string name="tasks_running">Đang chạy</string>
-    <string name="tasks_history">Lịch sử</string>
-    <string name="tasks_clear_title">Xóa nhật ký tác vụ?</string>
-    <string name="tasks_clear_message">Xóa các lượt tải xuống và cập nhật thư viện đã xong khỏi danh sách này. Tác vụ đang chạy không bị ảnh hưởng.</string>
-    <string name="tasks_cancel_named">Hủy %1$s</string>
-    <string name="tasks_finished_with_errors">Đã xong nhưng có lỗi</string>
-    <string name="tasks_error_unknown">Đã xảy ra lỗi. Hãy thử lại sau.</string>
-    <string name="tasks_error_timed_out">Kết nối đã hết thời gian chờ</string>
-    <string name="tasks_error_offline">Không có kết nối internet</string>
-    <string name="tasks_updating_library">Đang cập nhật thư viện</string>
-    <string name="tasks_starting">Đang bắt đầu…</string>
-    <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d truyện</item></plurals>
-    <string name="tasks_downloading_chapters">Đang tải chương</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="other">Còn %1$d chương</item></plurals>
-    <string name="tasks_downloads">Tải xuống</string>
-    <string name="tasks_library_sync">Cập nhật thư viện</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="other">Đã tải %1$d chương</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="other">%1$d thất bại</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="other">%1$d chương mới</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="other">%1$d cảnh báo</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="other">%1$d lỗi</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Đã xảy ra lỗi. Hãy thử lại sau.</string>
+    <string name="library_update_error_timed_out">Kết nối đã hết thời gian chờ</string>
+    <string name="library_update_error_offline">Không có kết nối internet</string>
+    <string name="library_update_running">Đang cập nhật thư viện</string>
+    <string name="library_update_starting">Đang bắt đầu…</string>
+    <plurals name="library_update_novels_progress"><item quantity="other">%1$d / %2$d truyện</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="other">%1$d chương mới</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="other">%1$d cảnh báo</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="other">%1$d lỗi</item></plurals>
     <string name="library_update_downloading_new">Đang tải chương mới</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d chương bị khóa mới</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d bị khóa</string>
@@ -235,6 +207,7 @@
     <string name="history_reading_empty">Chưa có lịch sử đọc</string>
     <string name="history_browsing_empty">Chưa có lịch sử duyệt</string>
     <string name="history_clear_reading_title">Xóa lịch sử đọc?</string>
+    <string name="history_clear_reading_chart">Biểu đồ hằng tuần trong Thống kê cũng bị xóa.</string>
     <string name="history_clear_browsing_title">Xóa lịch sử duyệt?</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d chương</item></plurals>
 
@@ -284,4 +257,15 @@
     <string name="tts_error_no_readable_text">Chương này không có văn bản để đọc</string>
     <string name="extension_download_failed_http">Tải xuống thất bại: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Nguồn không khả dụng. Hãy tải chương xuống để nghe ngoại tuyến</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Tạm dừng lịch sử của bạn</string>
+    <plurals name="more_updates_new"><item quantity="other">%1$d mới</item></plurals>
+    <string name="more_history_today">Đã đọc hôm nay</string>
+    <string name="more_history_yesterday">Đã đọc hôm qua</string>
+    <string name="more_history_on">Đã đọc %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="other">%1$d tuần này</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="other">%1$d truyện không cập nhật được</item></plurals>
+    <string name="statistics_this_week">Tuần này</string>
+    <string name="statistics_weekly_description">Số chương đã đọc mỗi tuần, 12 tuần gần nhất</string>
 </resources>

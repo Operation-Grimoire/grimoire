@@ -4,34 +4,29 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.grimoire.app.data.backup.BackupError
 import io.grimoire.app.ui.screen.settings.TimeOfDayRow
 import io.grimoire.app.ui.screen.settings.LastRunRow
-import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
-import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
-import io.grimoire.ui.icon.*
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.SettingsSwitchRow
+import io.grimoire.app.ui.settings.SettingsValueRow
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
 import android.content.Intent
-import io.grimoire.ui.component.PlainTooltipIconButton
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,7 +50,6 @@ import io.grimoire.app.R
 import io.grimoire.app.ui.component.launchPicker
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -154,145 +148,105 @@ fun BackupSettingsScreen(
         }
     }
 
-    Scaffold(
+    SettingsPageScaffold(
+        title = stringResource(R.string.settings_backup_title),
+        onNavigateBack = onNavigateBack,
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) {
+        Text(
+            text = stringResource(R.string.backup_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+
+        val current = folder
+        val folderMissing = current != null && current.uri.isNotBlank() && !current.usable
+        SettingsValueRow(
+            SettingEntry.BackupFolder,
+            value = when {
+                current == null -> null
+                current.uri.isBlank() -> stringResource(R.string.backup_folder_not_selected)
+                folderMissing -> stringResource(R.string.backup_folder_unavailable)
+                else -> displayFolderName(current.uri)
+            },
+            valueDescription = if (folderMissing) stringResource(R.string.backup_folder_inaccessible) else null,
+            valueIsError = folderMissing,
+            onClick = { chooseFolder(FolderPickerMode.SELECT_ONLY) },
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Button(
+                onClick = {
+                    if (current?.usable == true) {
+                        viewModel.backupNow(current.uri.toUri())
+                    } else {
+                        chooseFolder(FolderPickerMode.BACKUP_NOW)
                     }
                 },
-                title = { Text(stringResource(R.string.settings_backup_title)) },
+                enabled = !uiState.running && current != null,
+                modifier = Modifier.weight(1f).settingAnchor(SettingEntry.BackUpNow),
+            ) { Text(SettingEntry.BackUpNow.titleText) }
+            OutlinedButton(
+                onClick = {
+                    filePicker.launchPicker(
+                        arrayOf("application/gzip", "application/json", "application/octet-stream", "*/*"),
+                        onMissing = showPickerMissing,
+                    )
+                },
+                enabled = !uiState.running,
+                modifier = Modifier.weight(1f).settingAnchor(SettingEntry.RestoreBackup),
+            ) { Text(SettingEntry.RestoreBackup.titleText) }
+        }
+
+        SettingsSectionHeader(stringResource(R.string.backup_scheduled))
+        val needsFolder = enabled && current?.usable == false
+        SettingsSwitchRow(
+            SettingEntry.AutomaticBackup,
+            subtitle = when {
+                needsFolder -> stringResource(R.string.backup_choose_folder)
+                enabled -> stringResource(R.string.schedule_runs_every, intervalSummary(intervalCount, intervalUnit))
+                else -> null
+            },
+            subtitleIsError = needsFolder,
+            checked = enabled,
+            onCheckedChange = { turnOn ->
+                if (turnOn && current?.usable != true) {
+                    chooseFolder(FolderPickerMode.ENABLE_AUTOMATIC)
+                } else {
+                    viewModel.setEnabled(turnOn)
+                }
+            },
+        )
+
+        if (enabled) {
+            IntervalSelector(
+                count = intervalCount,
+                unit = intervalUnit,
+                onCountChange = viewModel::setIntervalCount,
+                onUnitChange = viewModel::setIntervalUnit,
             )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-            item {
-                Text(
-                    text = stringResource(R.string.backup_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
+            TimeOfDayRow(minutes = preferredMinutes, onClick = { showTimePicker = true })
+            SettingsSwitchRow(SettingEntry.BackupOnWifi, onlyOnWifi, { viewModel.setOnlyOnWifi(it) })
+            SettingsSwitchRow(SettingEntry.BackupWhileCharging, requiresCharging, { viewModel.setRequiresCharging(it) })
+        }
 
-            item {
-                val current = folder
-                val missing = current != null && current.uri.isNotBlank() && !current.usable
-                SettingsNavRow(
-                    title = stringResource(R.string.backup_folder),
-                    subtitle = when {
-                        // Holds the line's height until the folder is known.
-                        current == null -> " "
-                        current.uri.isBlank() -> stringResource(R.string.backup_folder_not_selected)
-                        missing -> stringResource(R.string.backup_folder_inaccessible)
-                        else -> displayFolderName(current.uri)
-                    },
-                    subtitleIsError = missing,
-                    onClick = { chooseFolder(FolderPickerMode.SELECT_ONLY) },
-                )
-            }
-
-            item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Button(
-                        onClick = {
-                            val current = folder
-                            if (current?.usable == true) {
-                                viewModel.backupNow(current.uri.toUri())
-                            } else {
-                                chooseFolder(FolderPickerMode.BACKUP_NOW)
-                            }
-                        },
-                        enabled = !uiState.running && folder != null,
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.backup_now)) }
-                    OutlinedButton(
-                        onClick = {
-                            filePicker.launchPicker(
-                                arrayOf("application/gzip", "application/json", "application/octet-stream", "*/*"),
-                                onMissing = showPickerMissing,
-                            )
-                        },
-                        enabled = !uiState.running,
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.onboarding_restore_action)) }
-                }
-            }
-
-            item { SettingsSectionHeader(stringResource(R.string.backup_scheduled)) }
-
-            item {
-                val needsFolder = enabled && folder?.usable == false
-                SettingsSwitchRow(
-                    title = stringResource(R.string.backup_automatic),
-                    subtitle = when {
-                        needsFolder -> stringResource(R.string.backup_choose_folder)
-                        enabled -> stringResource(R.string.schedule_runs_every, intervalSummary(intervalCount, intervalUnit))
-                        else -> null
-                    },
-                    subtitleIsError = needsFolder,
-                    checked = enabled,
-                    onCheckedChange = { turnOn ->
-                        if (turnOn && folder?.usable != true) {
-                            chooseFolder(FolderPickerMode.ENABLE_AUTOMATIC)
-                        } else {
-                            viewModel.setEnabled(turnOn)
-                        }
-                    },
-                )
-            }
-
-            if (enabled) {
-                item {
-                    IntervalSelector(
-                        count = intervalCount,
-                        unit = intervalUnit,
-                        onCountChange = viewModel::setIntervalCount,
-                        onUnitChange = viewModel::setIntervalUnit,
-                    )
-                }
-                item {
-                    TimeOfDayRow(minutes = preferredMinutes, onClick = { showTimePicker = true })
-                }
-                item {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.backup_wifi_only),
-                        checked = onlyOnWifi,
-                        onCheckedChange = { viewModel.setOnlyOnWifi(it) },
-                    )
-                }
-                item {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.backup_charging_only),
-                        checked = requiresCharging,
-                        onCheckedChange = { viewModel.setRequiresCharging(it) },
-                    )
-                }
-            }
-
-            if (lastAutoBackupAt != 0L) {
-                item {
-                    LastRunRow(
-                        title = stringResource(R.string.backup_last_automatic),
-                        at = lastAutoBackupAt,
-                        failure = if (lastAutoBackupSuccess) {
-                            null
-                        } else {
-                            stringResource(BackupError.ofStored(lastAutoBackupMessage).messageRes)
-                        },
-                    )
-                }
-            }
-
-            item { Column(Modifier.padding(PaddingValues(bottom = 24.dp))) {} }
+        if (lastAutoBackupAt != 0L) {
+            LastRunRow(
+                title = stringResource(R.string.backup_last_automatic),
+                at = lastAutoBackupAt,
+                failure = if (lastAutoBackupSuccess) {
+                    null
+                } else {
+                    stringResource(BackupError.ofStored(lastAutoBackupMessage).messageRes)
+                },
+            )
         }
     }
 
@@ -307,7 +261,7 @@ fun BackupSettingsScreen(
                 Button(onClick = {
                     pendingRestoreUri = null
                     viewModel.restoreFrom(uri)
-                }) { Text(stringResource(R.string.onboarding_restore_action)) }
+                }) { Text(SettingEntry.RestoreBackup.titleText) }
             },
             dismissButton = {
                 OutlinedButton(onClick = { pendingRestoreUri = null }) { Text(stringResource(R.string.action_cancel)) }

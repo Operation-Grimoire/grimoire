@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">Tìm cài đặt</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">gần đây, đọc lần cuối</string>
+    <string name="search_words_incognito">riêng tư, tạm dừng lịch sử</string>
+    <string name="search_words_update_problems">cảnh báo, lỗi, thất bại</string>
+    <string name="search_words_parallel_downloads">đồng thời, cùng lúc, tốc độ</string>
+    <string name="search_words_update_check">phiên bản mới, nâng cấp</string>
+    <string name="search_words_changelog">ghi chú phát hành, có gì mới</string>
+    <string name="search_words_update_channel">beta, ổn định</string>
+    <string name="search_words_tours">trợ giúp, hướng dẫn, chỉ dẫn</string>
+    <string name="search_words_account">đăng nhập, đồng bộ, đám mây</string>
+    <string name="search_words_library_updates">lịch, làm mới, chương mới</string>
+    <string name="search_words_read_aloud">chuyển văn bản thành giọng nói, TTS, nghe, âm thanh, người đọc</string>
+    <string name="search_words_backup">xuất, nhập, khôi phục</string>
+    <string name="search_words_storage">quản lý dữ liệu, bộ nhớ đệm, xóa, dung lượng</string>
+    <string name="search_words_privacy">theo dõi, chẩn đoán</string>
+    <string name="search_words_github">kết nối, kho riêng tư</string>
+    <string name="search_words_sign_out">thoát</string>
+    <string name="search_words_theme">chế độ tối, chế độ sáng, ban đêm</string>
+    <string name="search_words_dynamic_color">hình nền, Material You</string>
+    <string name="search_words_haptics">rung</string>
+    <string name="search_words_content_languages">ngôn ngữ nguồn</string>
+    <string name="search_words_layout">bố cục, lưới, danh sách</string>
+    <string name="search_words_columns">cỡ lưới, cỡ bìa</string>
+    <string name="search_words_hidden_categories">PIN, khóa, riêng tư</string>
+    <string name="search_words_biometric">vân tay, khuôn mặt</string>
+    <string name="search_words_schedule">lịch, khoảng thời gian, tần suất</string>
+    <string name="search_words_update_concurrency">song song, đồng thời, tốc độ</string>
+    <string name="search_words_update_now">làm mới, kiểm tra chương mới</string>
+    <string name="search_words_private_extensions">APK, trình cài đặt</string>
+    <string name="search_words_reader_theme">nền, tối, sáng, sepia</string>
+    <string name="search_words_font">kiểu chữ, serif, sans</string>
+    <string name="search_words_font_size">kích thước chữ, lớn hơn, nhỏ hơn</string>
+    <string name="search_words_line_height">khoảng cách dòng</string>
+    <string name="search_words_auto_mark">hoàn thành, đã xong</string>
+    <string name="search_words_rotation">hướng màn hình, ngang, dọc</string>
+    <string name="search_words_status_bar">toàn màn hình, thanh thông báo</string>
+    <string name="search_words_hide_images">ảnh, minh họa</string>
+    <string name="search_words_speech_speed">nhịp độ, nhanh hơn, chậm hơn</string>
+    <string name="search_words_restore">nhập, lấy lại</string>
+</resources>

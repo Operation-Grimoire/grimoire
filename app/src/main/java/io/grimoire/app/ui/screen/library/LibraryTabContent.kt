@@ -39,7 +39,7 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.LibraryDisplayMode
 import kotlinx.coroutines.launch
 
-/** Leaves room for the floating search and filter pill under the last row. */
+/** Room for the floating search and filter pill, under the last row and the button to the top. */
 private val BottomToolbarSpace = 88.dp
 
 /**
@@ -91,7 +91,7 @@ internal fun LibraryNovels(
             ScrollToTopButton(
                 visible = showToTop,
                 onClick = { scope.launch { state.animateScrollToItem(0) } },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = BottomToolbarSpace),
             )
         }
     } else {
@@ -119,7 +119,7 @@ internal fun LibraryNovels(
             ScrollToTopButton(
                 visible = showToTop,
                 onClick = { scope.launch { state.animateScrollToItem(0) } },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = BottomToolbarSpace),
             )
         }
     }

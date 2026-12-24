@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.novelupdates
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,24 +13,22 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.ui.component.CatalogNovelCard
+import io.grimoire.app.ui.component.FiltersButton
 import io.grimoire.app.ui.component.ListEmptyState
 import io.grimoire.app.ui.screen.browse.LoadMoreFooter
-import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 
 /** Infinite-scroll cover grid + loading/error/empty states shared by the
@@ -97,19 +97,14 @@ internal fun NuResultsArea(
     }
 }
 
-/** "Open website" and "Filters", the top-bar actions of every NovelUpdates listing. */
+/** "Filters", and "Open website" in the menu: the top-bar actions of every NovelUpdates listing. */
 @Composable
 internal fun NuListingActions(filtersActive: Boolean, onOpenWebsite: () -> Unit, onFilters: () -> Unit) {
-    val website = stringResource(R.string.action_open_in_webview)
-    PlainTooltipIconButton(onClick = onOpenWebsite, tooltip = website) {
-        Icon(AppIcons.Language, contentDescription = website)
-    }
-    val filters = stringResource(R.string.source_browse_filters)
-    PlainTooltipIconButton(onClick = onFilters, tooltip = filters) {
-        Icon(
-            AppIcons.FilterList,
-            contentDescription = filters,
-            tint = if (filtersActive) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-        )
-    }
+    FiltersButton(active = filtersActive, onClick = onFilters)
+    NuOverflowMenu(onOpenWebsite)
 }
+
+/** The menu of a NovelUpdates page. */
+@Composable
+internal fun NuOverflowMenu(onOpenWebsite: () -> Unit) =
+    ActionsMenu(MenuAction(stringResource(R.string.action_open_in_webview), onClick = onOpenWebsite))
