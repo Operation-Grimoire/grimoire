@@ -1,7 +1,6 @@
 package io.grimoire.app.ui.screen.more.statistics
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import java.time.LocalDate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -10,6 +9,7 @@ import io.grimoire.app.data.local.entity.LibraryStats
 import io.grimoire.app.data.local.entity.ReadingStats
 import io.grimoire.app.data.reading.ReadingWeeks
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.util.currentDay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -31,8 +31,8 @@ class StatisticsViewModel @Inject constructor(
 
     /** Null until everything has been counted. Hidden categories only count while they are unlocked. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val statistics: StateFlow<Statistics?> = authManager.isUnlocked.flatMapLatest { unlocked ->
-        val calendar = ReadingWeeks(LocalDate.now())
+    val statistics: StateFlow<Statistics?> = combine(authManager.isUnlocked, currentDay(), ::Pair).flatMapLatest { (unlocked, today) ->
+        val calendar = ReadingWeeks(today)
         val firstWeek = calendar.start(STATISTICS_WEEKS)
         combine(
             chapterDao.getReadingStats(excludeHidden = !unlocked),

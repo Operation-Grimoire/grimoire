@@ -16,6 +16,7 @@ import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.reading.ReadingWeeks
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.repo.ExtensionRepository
+import io.grimoire.app.util.currentDay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -100,10 +101,8 @@ class MoreViewModel @Inject constructor(
      * tab, updates count from when Updates was last open.
      */
     internal val tiles: StateFlow<MoreTiles?> =
-        combine(excludeHidden, libraryPreferences.updatesLastSeenAt.changes(), ::Pair)
-            .flatMapLatest { (hidden, seenAt) ->
-                // Read again each time the page comes back, so "today" and "this week" stay true.
-                val today = LocalDate.now()
+        combine(excludeHidden, libraryPreferences.updatesLastSeenAt.changes(), currentDay(), ::Triple)
+            .flatMapLatest { (hidden, seenAt, today) ->
                 combine(
                     libraryUpdateDao.count(hidden, seenAt).map(::updatesStatus),
                     updateProblems.needingAttention(hidden),
