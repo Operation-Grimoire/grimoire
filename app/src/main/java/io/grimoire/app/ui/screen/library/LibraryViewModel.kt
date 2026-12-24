@@ -387,12 +387,6 @@ class LibraryViewModel @Inject constructor(
         ids.forEach { novelDao.updateCategory(it, categoryId) }
     }
 
-    fun removeNovelsFromLibrary(ids: Set<Long>) = viewModelScope.launch {
-        ids.forEach { id ->
-            novelDao.getById(id)?.let { novelDao.upsert(it.copy(favorite = false)) }
-        }
-    }
-
     fun setNovelsRead(ids: Set<Long>, read: Boolean) {
         if (ids.isEmpty() || bulkCompletion.saving.value || bulkCompletion.notice.value != null) return
         val hidden = includesHiddenNovel(ids)

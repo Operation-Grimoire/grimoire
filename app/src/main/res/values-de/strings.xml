@@ -109,9 +109,22 @@
     <string name="library_update_category">„%1$s“ aktualisieren</string>
     <string name="library_updating_category">„%1$s“ wird aktualisiert</string>
     <string name="library_remove_from_library">Aus Bibliothek entfernen</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="one">%1$d Roman aus deiner Bibliothek entfernen? Heruntergeladene Kapitel und Lesefortschritt bleiben erhalten.</item>
-        <item quantity="other">%1$d Romane aus deiner Bibliothek entfernen? Heruntergeladene Kapitel und Lesefortschritt bleiben erhalten.</item>
+    <string name="library_remove_title">%1$s entfernen?</string>
+    <string name="library_remove_everywhere">Das Buch wird auf allen deinen Geräten aus deiner Bibliothek entfernt.</string>
+    <string name="library_remove_here">Das Buch wird aus deiner Bibliothek entfernt.</string>
+    <string name="library_remove_keeps_file">Die Datei bleibt in deinem Book Locker.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="one">%1$d Roman aus der Bibliothek entfernen?</item>
+        <item quantity="other">%1$d Romane aus der Bibliothek entfernen?</item>
+    </plurals>
+    <string name="library_remove_imported">Importierte Bücher: %1$d.</string>
+    <string name="library_remove_novels_everywhere">Sie werden auf allen deinen Geräten aus deiner Bibliothek entfernt.</string>
+    <string name="library_remove_novels_here">Sie werden aus deiner Bibliothek entfernt.</string>
+    <string name="library_remove_keeps_files">Dateien in deinem Book Locker bleiben dort.</string>
+    <string name="library_removed">Aus Bibliothek entfernt</string>
+    <plurals name="library_removed_novels">
+        <item quantity="one">%1$d Roman entfernt</item>
+        <item quantity="other">%1$d Romane entfernt</item>
     </plurals>
 
     <!-- Library selection and category picker -->

@@ -9,6 +9,11 @@ import kotlinx.coroutines.flow.Flow
 
 data class FavoriteKey(val sourceId: Long, val url: String)
 
+/** Counts as opening the novel, so that pruning leaves the row alone while an undo may still come. */
+internal const val LEAVE_LIBRARY = "UPDATE novels SET favorite = 0, lastAccessedAt = :now WHERE favorite = 1 AND id IN (:ids)"
+
+internal const val RETURN_TO_LIBRARY = "UPDATE novels SET favorite = 1 WHERE id IN (:ids)"
+
 @Dao
 interface NovelDao {
     @Query("SELECT * FROM novels WHERE favorite = 1 ORDER BY title ASC")
@@ -74,6 +79,10 @@ interface NovelDao {
     @Query("SELECT * FROM novels WHERE id = :id")
     suspend fun getById(id: Long): NovelEntity?
 
+    /** The novel as it is stored, again whenever that changes. */
+    @Query("SELECT * FROM novels WHERE id = :id")
+    fun observe(id: Long): Flow<NovelEntity?>
+
     @Query("SELECT * FROM novels WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<Long>): List<NovelEntity>
 
@@ -97,6 +106,13 @@ interface NovelDao {
     /** Membership writes must not copy stale metadata or modify categories/progress. */
     @Query("UPDATE novels SET favorite = :inLibrary WHERE sourceId = :sourceId AND url = :url")
     suspend fun setLibraryMembership(sourceId: Long, url: String, inLibrary: Boolean): Int
+
+    /** See `LibraryRemoval`. Everything the user set stays on the row. */
+    @Query(LEAVE_LIBRARY)
+    suspend fun leaveLibrary(ids: List<Long>, now: Long)
+
+    @Query(RETURN_TO_LIBRARY)
+    suspend fun returnToLibrary(ids: List<Long>)
 
     @Upsert
     suspend fun upsert(novel: NovelEntity): Long

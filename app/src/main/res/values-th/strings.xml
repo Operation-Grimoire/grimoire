@@ -107,8 +107,20 @@
     <string name="library_update_category">อัปเดต “%1$s”</string>
     <string name="library_updating_category">กำลังอัปเดต “%1$s”</string>
     <string name="library_remove_from_library">นำออกจากคลัง</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="other">นำนิยาย %1$d เรื่องออกจากคลังของคุณไหม? ตอนที่ดาวน์โหลดไว้และความคืบหน้าการอ่านจะยังคงอยู่</item>
+    <string name="library_remove_title">นำ %1$s ออกไหม</string>
+    <string name="library_remove_everywhere">หนังสือจะถูกนำออกจากคลังในอุปกรณ์ทั้งหมดของคุณ</string>
+    <string name="library_remove_here">หนังสือจะถูกนำออกจากคลังของคุณ</string>
+    <string name="library_remove_keeps_file">ไฟล์ยังคงอยู่ใน Book Locker ของคุณ</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="other">นำนิยาย %1$d เรื่องออกจากคลังไหม</item>
+    </plurals>
+    <string name="library_remove_imported">หนังสือที่นำเข้า: %1$d เล่ม</string>
+    <string name="library_remove_novels_everywhere">ทั้งหมดจะถูกนำออกจากคลังในอุปกรณ์ทั้งหมดของคุณ</string>
+    <string name="library_remove_novels_here">ทั้งหมดจะถูกนำออกจากคลังของคุณ</string>
+    <string name="library_remove_keeps_files">ไฟล์ใน Book Locker ของคุณยังคงอยู่ที่นั่น</string>
+    <string name="library_removed">นำออกจากคลังแล้ว</string>
+    <plurals name="library_removed_novels">
+        <item quantity="other">นำออกแล้ว %1$d เรื่อง</item>
     </plurals>
 
     <!-- Library selection and category picker -->

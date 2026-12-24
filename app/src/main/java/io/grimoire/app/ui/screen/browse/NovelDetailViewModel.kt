@@ -501,6 +501,10 @@ class NovelDetailViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observe(id) else flowOf(null) }
+                .collect { row -> if (row != null) _isFavorite.value = row.favorite }
+        }
         // If the user installs the missing extension inline, clear the missing state and reload.
         viewModelScope.launch {
             extensionManager.extensions.collect {
@@ -1134,22 +1138,20 @@ class NovelDetailViewModel @Inject constructor(
         }
     }
 
-    fun toggleFavorite() {
-        if (!isLocal && source == null) return
+    /** Leaving the library goes through `LibraryRemoval`. */
+    fun addToLibrary() {
+        if (!isLocal && source == null && _liveNovelId.value <= 0L) return
         val sourceId = canonicalSourceId
-        val next = !_isFavorite.value
-        _isFavorite.value = next
-        if (next) {
-            analytics.trackSource(
-                io.grimoire.app.data.analytics.AnalyticsEvent.NOVEL_ADDED,
-                sourceId,
-                loaded?.info?.label ?: if (isLocal) "Local" else "Unknown",
-            )
-        }
+        _isFavorite.value = true
+        analytics.trackSource(
+            io.grimoire.app.data.analytics.AnalyticsEvent.NOVEL_ADDED,
+            sourceId,
+            loaded?.info?.label ?: if (isLocal) "Local" else "Unknown",
+        )
         viewModelScope.launch {
-            libraryRepository.setMembership(NovelKey(sourceId, novelUrl), next) ?: return@launch
+            libraryRepository.setMembership(NovelKey(sourceId, novelUrl), true) ?: return@launch
             // Browsing history is only for non-library novels: drop the row once added.
-            if (next) browsingHistoryDao.deleteByNovel(pkg, novelUrl)
+            browsingHistoryDao.deleteByNovel(pkg, novelUrl)
         }
     }
 

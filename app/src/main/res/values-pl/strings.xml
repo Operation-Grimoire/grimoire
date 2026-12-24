@@ -114,11 +114,26 @@
     <string name="library_update_category">Aktualizuj „%1$s”</string>
     <string name="library_updating_category">Aktualizowanie „%1$s”</string>
     <string name="library_remove_from_library">Usuń z biblioteki</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="one">Usunąć %1$d powieść z biblioteki? Pobrane rozdziały i postęp czytania zostaną zachowane.</item>
-        <item quantity="few">Usunąć %1$d powieści z biblioteki? Pobrane rozdziały i postęp czytania zostaną zachowane.</item>
-        <item quantity="many">Usunąć %1$d powieści z biblioteki? Pobrane rozdziały i postęp czytania zostaną zachowane.</item>
-        <item quantity="other">Usunąć %1$d powieści z biblioteki? Pobrane rozdziały i postęp czytania zostaną zachowane.</item>
+    <string name="library_remove_title">Usunąć %1$s?</string>
+    <string name="library_remove_everywhere">Książka zniknie z biblioteki na wszystkich Twoich urządzeniach.</string>
+    <string name="library_remove_here">Książka zniknie z Twojej biblioteki.</string>
+    <string name="library_remove_keeps_file">Jej plik pozostanie w Book Lockerze.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="one">Usunąć %1$d powieść z biblioteki?</item>
+        <item quantity="few">Usunąć %1$d powieści z biblioteki?</item>
+        <item quantity="many">Usunąć %1$d powieści z biblioteki?</item>
+        <item quantity="other">Usunąć %1$d powieści z biblioteki?</item>
+    </plurals>
+    <string name="library_remove_imported">Zaimportowane książki: %1$d.</string>
+    <string name="library_remove_novels_everywhere">Znikną z biblioteki na wszystkich Twoich urządzeniach.</string>
+    <string name="library_remove_novels_here">Znikną z Twojej biblioteki.</string>
+    <string name="library_remove_keeps_files">Pliki w Book Lockerze tam pozostaną.</string>
+    <string name="library_removed">Usunięto z biblioteki</string>
+    <plurals name="library_removed_novels">
+        <item quantity="one">Usunięto %1$d powieść</item>
+        <item quantity="few">Usunięto %1$d powieści</item>
+        <item quantity="many">Usunięto %1$d powieści</item>
+        <item quantity="other">Usunięto %1$d powieści</item>
     </plurals>
 
     <!-- Library selection and category picker -->

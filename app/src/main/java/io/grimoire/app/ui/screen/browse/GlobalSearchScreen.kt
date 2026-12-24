@@ -19,6 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,6 +44,7 @@ import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.R
 import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.app.ui.component.CatalogNovelCard
+import io.grimoire.app.ui.component.LibraryRemovalHost
 import io.grimoire.app.ui.component.NovelQuickViewSheet
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.SwipeTabRow
@@ -84,8 +87,13 @@ fun GlobalSearchScreen(
         if (tab != SearchTab.PINNED && submittedQuery != null) viewModel.extendSearchToAllSources()
     }
 
+    // The quick view shows its own messages. One it had no time for comes here.
+    val snackbarHostState = remember { SnackbarHostState() }
+    if (quickView == null) LibraryRemovalHost(snackbarHostState)
+
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 navigationIcon = {

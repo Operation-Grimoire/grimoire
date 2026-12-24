@@ -108,9 +108,22 @@
     <string name="library_update_category">“%1$s” kategorisini güncelle</string>
     <string name="library_updating_category">“%1$s” güncelleniyor</string>
     <string name="library_remove_from_library">Kitaplıktan kaldır</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="one">%1$d roman kitaplığınızdan kaldırılsın mı? İndirilen bölümler ve okuma ilerlemesi korunur.</item>
-        <item quantity="other">%1$d roman kitaplığınızdan kaldırılsın mı? İndirilen bölümler ve okuma ilerlemesi korunur.</item>
+    <string name="library_remove_title">%1$s kaldırılsın mı?</string>
+    <string name="library_remove_everywhere">Tüm cihazlarınızda kitaplığınızdan kaldırılacak.</string>
+    <string name="library_remove_here">Kitaplığınızdan kaldırılacak.</string>
+    <string name="library_remove_keeps_file">Dosyası Book Locker’ınızda kalır.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="one">%1$d roman kitaplıktan kaldırılsın mı?</item>
+        <item quantity="other">%1$d roman kitaplıktan kaldırılsın mı?</item>
+    </plurals>
+    <string name="library_remove_imported">İçe aktarılan kitaplar: %1$d.</string>
+    <string name="library_remove_novels_everywhere">Tüm cihazlarınızda kitaplığınızdan kaldırılacaklar.</string>
+    <string name="library_remove_novels_here">Kitaplığınızdan kaldırılacaklar.</string>
+    <string name="library_remove_keeps_files">Book Locker’ınızdaki dosyalar orada kalır.</string>
+    <string name="library_removed">Kitaplıktan kaldırıldı</string>
+    <plurals name="library_removed_novels">
+        <item quantity="one">%1$d roman kaldırıldı</item>
+        <item quantity="other">%1$d roman kaldırıldı</item>
     </plurals>
 
     <!-- Library selection and category picker -->

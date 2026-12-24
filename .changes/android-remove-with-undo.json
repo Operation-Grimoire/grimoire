@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Removing a novel from the library can be undone, and removing an imported book asks first"
+    }
+  ],
+  "desktop": []
+}
