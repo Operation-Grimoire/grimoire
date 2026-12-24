@@ -1,5 +1,6 @@
 package io.grimoire.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -38,4 +39,8 @@ data class UpdateIssueEntity(
     val severity: Int,
     val message: String,
     val occurredAt: Long,
+    /** How many updates in a row ended with this problem. */
+    @ColumnInfo(defaultValue = "1") val failures: Int = 1,
+    /** Hidden by the user until the novel updates cleanly or its problem changes. */
+    @ColumnInfo(defaultValue = "0") val dismissed: Boolean = false,
 )

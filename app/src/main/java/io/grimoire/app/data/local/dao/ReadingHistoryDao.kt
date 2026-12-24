@@ -16,6 +16,10 @@ interface ReadingHistoryDao {
     @Query("SELECT * FROM reading_history WHERE novelId = :novelId ORDER BY openedAt DESC, id DESC LIMIT 1")
     fun latestForNovel(novelId: Long): Flow<ReadingHistoryEntity?>
 
+    /** When the user last opened a chapter outside Incognito, or null if History is empty. */
+    @Query(LAST_OPENED_QUERY)
+    fun lastOpenedAt(excludeHidden: Boolean): Flow<Long?>
+
     @Query("SELECT id FROM reading_history WHERE sourcePackage=:source AND novelUrl=:novel AND chapterUrl=:chapter")
     suspend fun existingId(source: String, novel: String, chapter: String): Long?
 

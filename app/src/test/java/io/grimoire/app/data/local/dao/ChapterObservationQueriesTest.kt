@@ -41,7 +41,7 @@ class ChapterObservationQueriesTest {
                 for (novel in 1..3) for (status in ChapterDownloadStatus.entries.indices) {
                     sql.execute("INSERT INTO chapters VALUES ($novel,$status)")
                 }
-                val query = ACTIVE_DOWNLOAD_COUNT_QUERY.replace(
+                val query = DOWNLOAD_COUNT_QUERY.replace(
                     ":statuses", ChapterDownloadStatus.IN_FLIGHT_ORDINALS.joinToString(","),
                 )
                 db.prepareStatement(query).use { count ->
@@ -51,6 +51,45 @@ class ChapterObservationQueriesTest {
                     count.executeQuery().use { it.next(); assertEquals(8, it.getInt(1)) }
                     sql.execute("UPDATE chapters SET downloadStatus=3 WHERE downloadStatus IN (1,2,5,6)")
                     count.executeQuery().use { it.next(); assertEquals(0, it.getInt(1)) }
+                }
+            }
+        }
+    }
+
+    @Test fun readTimesLeaveOutHiddenNovelsAndWhatWasReadInIncognito() {
+        library { sql, query ->
+            sql("INSERT INTO chapters VALUES (1,'/a',500),(1,'/incognito',600),(1,'/old',10),(1,'/unread',NULL),(2,'/b',700),(3,'/c',800)")
+            sql("INSERT INTO reading_history VALUES (1,'/n1','/a',1),(1,'/n1','/old',1),(1,'/n1','/unread',1),(2,'/n2','/b',1),(NULL,'/n3','/c',1)")
+            val read = { hidden: Int -> query(CHAPTER_READ_TIMES_QUERY.replace(":since", "100").replace(":excludeHidden", "$hidden")) }
+            assertEquals(listOf(500L, 700L, 800L), read(0).sortedBy { it })
+            assertEquals(listOf(700L, 800L), read(1).sortedBy { it })
+        }
+    }
+
+    @Test fun theLastOpenedTimeNeverComesFromAHiddenNovel() {
+        library { sql, query ->
+            val last = { hidden: Int -> query(LAST_OPENED_QUERY.replace(":excludeHidden", "$hidden")).single() }
+            assertEquals(null, last(1))
+            sql("INSERT INTO reading_history VALUES (2,'/n2','/b',100),(99,'/gone','/x',200),(1,'/n1','/a',300),(NULL,'/n1','/a2',400)")
+            assertEquals(400L, last(0))
+            assertEquals(200L, last(1))
+        }
+    }
+
+    /** Novel 1 is in a hidden category, 2 in an open one and 3 in none. */
+    private fun library(test: (sql: (String) -> Unit, query: (String) -> List<Long?>) -> Unit) {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { statement ->
+                statement.execute("CREATE TABLE chapters (novelId INTEGER, url TEXT, firstReadAt INTEGER)")
+                statement.execute("CREATE TABLE novels (id INTEGER, url TEXT, categoryId INTEGER)")
+                statement.execute("CREATE TABLE categories (id INTEGER, isHidden INTEGER)")
+                statement.execute("CREATE TABLE reading_history (novelId INTEGER, novelUrl TEXT, chapterUrl TEXT, openedAt INTEGER)")
+                statement.execute("INSERT INTO categories VALUES (10,1),(20,0)")
+                statement.execute("INSERT INTO novels VALUES (1,'/n1',10),(2,'/n2',20),(3,'/n3',NULL)")
+                test({ statement.execute(it) }) { query ->
+                    statement.executeQuery(query).use { rows ->
+                        buildList { while (rows.next()) add(rows.getLong(1).takeUnless { rows.wasNull() }) }
+                    }
                 }
             }
         }

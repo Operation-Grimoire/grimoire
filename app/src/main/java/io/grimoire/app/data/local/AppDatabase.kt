@@ -17,7 +17,6 @@ import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.NuBookmarkDao
 import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.local.dao.RepoDao
-import io.grimoire.app.data.local.dao.TaskLogDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.local.entity.BrowsingHistoryEntity
 import io.grimoire.app.data.local.entity.CategoryEntity
@@ -28,7 +27,6 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.NuBookmarkEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import io.grimoire.app.data.local.entity.RepoEntity
-import io.grimoire.app.data.local.entity.TaskLogEntity
 import io.grimoire.app.data.local.entity.UpdateIssueEntity
 
 @Database(
@@ -44,15 +42,14 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
         CategoryEntity::class,
         LibraryUpdateEntity::class,
         UpdateIssueEntity::class,
-        TaskLogEntity::class,
         NuBookmarkEntity::class,
         ReadingHistoryEntity::class,
         BrowsingHistoryEntity::class,
     ],
     // 37 adds the sync tables, which are not entities: see LibrarySyncSchema. 39 adds the hidden-categories lock to them,
     // 40 the Book Locker files of imported books.
-    version = 40,
-    exportSchema = false,
+    // Every version from 40 on has its schema in app/schemas.
+    version = 41,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun readingStateStorageDao(): ReadingStateStorageDao
@@ -64,7 +61,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun libraryUpdateDao(): LibraryUpdateDao
     abstract fun updateIssueDao(): UpdateIssueDao
-    abstract fun taskLogDao(): TaskLogDao
     abstract fun nuBookmarkDao(): NuBookmarkDao
     abstract fun readingHistoryDao(): ReadingHistoryDao
     abstract fun browsingHistoryDao(): BrowsingHistoryDao

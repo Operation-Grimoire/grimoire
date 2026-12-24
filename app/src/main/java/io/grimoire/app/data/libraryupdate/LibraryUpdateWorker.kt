@@ -24,10 +24,7 @@ import io.grimoire.app.R
 import io.grimoire.app.data.crash.CrashContext
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.local.dao.CategoryDao
-import io.grimoire.app.data.local.dao.TaskLogDao
 import io.grimoire.app.data.local.entity.NovelEntity
-import io.grimoire.app.data.local.entity.TaskLogEntity
-import io.grimoire.app.data.local.entity.TaskLogType
 import io.grimoire.app.data.preferences.LibraryUpdatePreferences
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
@@ -52,7 +49,6 @@ class LibraryUpdateWorker @AssistedInject constructor(
     private val categoryDao: CategoryDao,
     private val authManager: HiddenCategoriesAuthManager,
     private val downloadManager: DownloadManager,
-    private val taskLogDao: TaskLogDao,
 ) : CoroutineWorker(applicationContext, params) {
 
     /** Notification text follows the in-app language override, like [io.grimoire.app.data.backup.BackupManager]. */
@@ -62,7 +58,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
     override suspend fun getForegroundInfo(): ForegroundInfo =
         foregroundInfo(
             buildProgressNotification(
-                localizedContext.getString(R.string.tasks_starting),
+                localizedContext.getString(R.string.library_update_starting),
                 total = 0,
                 done = 0,
             ),
@@ -111,7 +107,6 @@ class LibraryUpdateWorker @AssistedInject constructor(
             preferences.lastRunAt.set(System.currentTimeMillis().toString())
             preferences.lastRunSuccess.set(true)
             preferences.lastRunMessage.set(line)
-            recordHistory(success = true, summary = line)
             CrashContext.drop("library sync done · $line")
             return Result.success()
         } catch (e: CancellationException) {
@@ -119,13 +114,12 @@ class LibraryUpdateWorker @AssistedInject constructor(
         } catch (e: Exception) {
             CrashContext.drop("library sync failed · ${e::class.simpleName}: ${e.message}")
             Log.e(TAG, "Library sync failed", e)
-            // Settings and the Tasks history turn the code into text.
+            // Settings turns the code into text.
             val failure = updateFailureFor(e).code
             runCatching {
                 preferences.lastRunAt.set(System.currentTimeMillis().toString())
                 preferences.lastRunSuccess.set(false)
                 preferences.lastRunMessage.set(failure)
-                recordHistory(success = false, summary = failure)
             }.onFailure {
                 if (it is CancellationException) throw it
                 Log.e(TAG, "Could not record sync failure", it)
@@ -138,23 +132,6 @@ class LibraryUpdateWorker @AssistedInject constructor(
             // user can't swipe it away. A WorkManager stop cancels this coroutine,
             // which surfaces here as a CancellationException and still runs this block.
             runCatching { NotificationManagerCompat.from(applicationContext).cancel(PROGRESS_NOTIF_ID) }
-        }
-    }
-
-    /** Appends one library-sync row to the Tasks history log. */
-    private suspend fun recordHistory(success: Boolean, summary: String) {
-        runCatching {
-            taskLogDao.record(
-                TaskLogEntity(
-                    type = TaskLogType.LIBRARY_SYNC.ordinal,
-                    completedAt = System.currentTimeMillis(),
-                    success = success,
-                    summary = summary,
-                ),
-            )
-        }.onFailure {
-            if (it is CancellationException) throw it
-            Log.w(TAG, "Could not record sync history", it)
         }
     }
 
@@ -205,7 +182,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
         text: String,
         total: Int,
         done: Int,
-        title: String = localizedContext.getString(R.string.tasks_updating_library),
+        title: String = localizedContext.getString(R.string.library_update_running),
         count: String? = null,
     ): Notification =
         NotificationCompat.Builder(applicationContext, GrimoireApp.LIBRARY_UPDATE_CHANNEL_ID)
@@ -231,7 +208,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
             setForegroundAsync(
                 foregroundInfo(
                     buildProgressNotification(
-                        chapterName.ifBlank { localizedContext.getString(R.string.tasks_starting) },
+                        chapterName.ifBlank { localizedContext.getString(R.string.library_update_starting) },
                         total = 0,
                         done = 0,
                         title = localizedContext.getString(R.string.library_update_downloading_new),
@@ -260,7 +237,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
         }
 
         val newChapters = localizedContext.resources.getQuantityString(
-            R.plurals.tasks_new_chapters,
+            R.plurals.library_update_new_chapters,
             readablePart,
             readablePart,
         )
@@ -302,7 +279,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
         const val ONE_OFF_NAME = "grimoire-library-update-oneoff"
         const val KEY_CATEGORY_ID = "category_id"
 
-        /** Progress keys published via setProgress and read by the Tasks screen. */
+        /** Progress keys published via setProgress and read by [LibraryUpdateMonitor]. */
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
         const val KEY_TITLE = "title"

@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import io.grimoire.app.data.local.entity.ChapterContentEntity
+import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.LibraryStats
 import io.grimoire.app.data.local.entity.NovelChapterStats
@@ -370,8 +371,16 @@ interface ChapterDao {
     """)
     fun getAllDownloads(excludeHidden: Boolean): Flow<List<ChapterEntity>>
 
-    @Query(ACTIVE_DOWNLOAD_COUNT_QUERY)
+    @Query(DOWNLOAD_COUNT_QUERY)
     fun getActiveDownloadCount(excludeHidden: Boolean, statuses: List<Int>): Flow<Int>
+
+    /** Chapters saved on this device. */
+    fun getDownloadedCount(excludeHidden: Boolean): Flow<Int> =
+        getActiveDownloadCount(excludeHidden, ChapterDownloadStatus.HAS_CONTENT_ORDINALS.toList())
+
+    /** When chapters were finished, for `ReadingWeeks.count`. Excludes what was read in Incognito. */
+    @Query(CHAPTER_READ_TIMES_QUERY)
+    fun getChapterReadTimes(excludeHidden: Boolean, since: Long): Flow<List<Long>>
 
     /**
      * Live chapter rows for exactly the
