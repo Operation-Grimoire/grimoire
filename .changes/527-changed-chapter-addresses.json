@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Keep a novel's chapter list up to date when its website changes chapter addresses or titles, with your read marks, history and downloads"
+    }
+  ],
+  "desktop": []
+}

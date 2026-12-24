@@ -19,9 +19,8 @@ import javax.inject.Singleton
  * Persists chapter illustrations to internal storage so downloaded chapters render
  * offline instead of re-fetching them from the network.
  *
- * Files are keyed by novel id and chapter URL. Both survive the chapter-list refresh
- * that reassigns chapter row ids (ChapterDao.replaceChapters), so a re-fetched download
- * keeps pointing at images already on disk.
+ * Files are keyed by novel id and chapter URL. When a refresh gives a chapter another
+ * URL, they move with it ([moveChapters]).
  */
 @Singleton
 class ChapterImageStore @Inject constructor(
@@ -92,6 +91,14 @@ class ChapterImageStore @Inject constructor(
     /** The on-disk [File] for a saved illustration, or null when it was not downloaded. */
     fun localImageFile(novelId: Long, chapterUrl: String, index: Int, revision: String? = null): File? =
         File(chapterDir(novelId, chapterUrl, revision), index.toString()).takeIf { it.isFile }
+
+    /** Chapters that got another address, from old to new, keep their illustrations. */
+    suspend fun moveChapters(novelId: Long, moves: Map<String, String>) {
+        withContext(Dispatchers.IO) {
+            if (!File(rootDir, novelId.toString()).isDirectory) return@withContext
+            for ((from, to) in moves) moveImageFiles(chapterDir(novelId, from), chapterDir(novelId, to))
+        }
+    }
 
     /** Removes the saved illustrations for a single chapter. */
     suspend fun deleteChapter(novelId: Long, chapterUrl: String) {

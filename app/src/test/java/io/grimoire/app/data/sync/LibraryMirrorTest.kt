@@ -878,6 +878,115 @@ class LibraryMirrorTest {
         assertEquals(listOf("1|1|$T", "2|1|${T - 1}"), a.chapters())
     }
 
+    @Test fun aChapterReadUnderItsNewAddressOnAnotherDeviceIsReadHereToo() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        // Read once, and marked unread since.
+        a.save(chapter(novel, 1, read = false, firstReadAt = T))
+        a.sent()
+        a.pull(chapterRecord(1, 9, firstReadAt = T + 5))
+
+        a.exec("UPDATE chapters SET url = '/c/9' WHERE id = 1")
+        // The earlier first read is news, and the mark stays.
+        assertEquals(listOf(state(1, 9).copy(firstReadAt = T, chapterTitle = "Chapter 1")), a.sent())
+        assertEquals(listOf("1|1|$T"), a.chapters())
+        a.assertQuiet()
+
+        // Marked unread here after the move is what the user wants now.
+        a.exec("UPDATE chapters SET read = 0 WHERE id = 1")
+        assertEquals(listOf(state(1, 9).copy(read = ReadIntent(false, ReadCause.EXPLICIT), chapterTitle = "Chapter 1")), a.sent())
+        assertEquals(listOf("1|0|$T"), a.chapters())
+    }
+
+    private fun resumeAt(c: String, title: String) =
+        SyncEdit.PutResume(novelId(1), SyncIds.chapterId(novelId(1), c), chapterTitle = title)
+
+    @Test fun thePlaceToResumeFollowsItsChapterWithItsOwnTime() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c))
+        a.sent()
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 2), "", ++seq, STAMP, "Chapter 2", null))
+        val last = a.sync { state()!!.lastQueued!!.wallMillis }
+        Thread.sleep(20)
+
+        a.exec("UPDATE chapters SET url = '/new/' || id")
+        a.exec("UPDATE reading_history SET chapterUrl = '/new/2'")
+        val queued = a.queue()
+        assertEquals(listOf(resumeAt("/new/2", "Chapter 2")), queued.map { it.edit })
+        // As old as this device's stamps allow: a chapter opened since on another device still wins.
+        assertEquals(last, queued.single().hlc.wallMillis)
+        a.sent()
+        a.assertQuiet()
+        // In History the chapter keeps the time it was opened.
+        assertEquals(listOf("/new/2|${STAMP.wallMillis}"), a.database.sql.query("SELECT chapterUrl, openedAt FROM reading_history") {
+            "${it.text(0)}|${it.long(1)}"
+        })
+    }
+
+    @Test fun aChapterOpenedJustBeforeItMovedIsStillWhereToResume() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c))
+        a.sent()
+        a.open(novel, "/c/2", T)
+        a.exec("UPDATE chapters SET url = '/new/' || id")
+        a.exec("UPDATE chapters SET url = '/newer/' || id")
+        assertEquals(listOf(resumeAt("/newer/2", "Chapter 2")), a.sent())
+        a.assertQuiet()
+        // Another chapter's address now: the address alone does not say which one was opened.
+        a.open(novel, "/newer/3", T + 1)
+        a.exec("UPDATE chapters SET url = '/last/3' WHERE id = 3")
+        a.exec("UPDATE chapters SET url = '/newer/3' WHERE id = 1")
+        assertEquals(listOf(resumeAt("/newer/3", "Chapter 1")), a.sent())
+    }
+
+    @Test fun aSeedTakesTheMovedPlaceToResumeOnce() = runBlocking {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..5) a.save(chapter(novel, c, read = true, firstReadAt = T))
+        a.sent()
+        a.open(novel, "/c/4", T)
+        a.sent()
+        a.exec("UPDATE chapters SET url = '/new/' || id")
+        a.mirror.seed(a.store, chunkSize = 1)
+        val edits = a.edits()
+        assertEquals(listOf(resumeAt("/new/4", "Chapter 4")), edits.filterIsInstance<SyncEdit.PutResume>())
+        assertEquals((1..5).map { "/new/$it" }.toSet(), edits.filterIsInstance<SyncEdit.PutChapterState>().map { it.chapterUrl }.toSet())
+        assertTrue(edits.filterIsInstance<SyncEdit.PutChapterState>().all { it.read == read(ReadCause.BULK) && it.firstReadAt == T })
+    }
+
+    @Test fun aResumeSyncBroughtFollowsAChapterThatMoved() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..2) a.save(chapter(novel, c))
+        a.sent()
+        val resume = SyncRecord.Resume(novelId(1), chapterId(1, 2), "", ++seq, STAMP, "Chapter 2", null)
+        a.pull(resume)
+        a.exec("UPDATE chapters SET url = '/new/' || id")
+        a.exec("UPDATE reading_history SET chapterUrl = '/new/2'")
+        assertEquals("/new/2", a.text("SELECT chapterUrl FROM sync_mirrored_resumes"))
+        a.sent()
+        // Taken back by the service: its entry in History goes, under the new address too.
+        a.sync { remove(resume.ref) }
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+    }
+
+    @Test fun aLongNovelMovesQuickly() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3_000) a.save(chapter(novel, c, read = c <= 2_900, firstReadAt = T.takeIf { c <= 2_900 }))
+        a.open(novel, "/c/2900", T)
+        a.sent()
+        val start = System.nanoTime()
+        runBlocking { a.database.transaction { it.execute("UPDATE chapters SET url = '/new/' || id") } }
+        val edits = a.sent()
+        val took = (System.nanoTime() - start) / 1_000_000
+        assertEquals(2_901, edits.size)
+        assertEquals("/new/2900", edits.filterIsInstance<SyncEdit.PutChapterState>().single { it.chapterTitle == "Chapter 2900" }.chapterUrl)
+        assertTrue("Took $took ms", took < 15_000)
+    }
+
     @Test fun aFirstReadClearedHereComesBackFromTheService() {
         val a = Device()
         val novel = a.save(novel(1))

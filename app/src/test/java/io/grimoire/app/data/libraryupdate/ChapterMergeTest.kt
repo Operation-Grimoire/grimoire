@@ -265,16 +265,16 @@ class ChapterMergeTest {
 
     @Test
     fun `suspect truncation flags deleting most of an established list`() {
-        assertTrue(isSuspectTruncation(existingCount = 2000, deleteCount = 1100))
-        assertTrue(isSuspectTruncation(existingCount = 40, deleteCount = 21))
+        assertTrue(isSuspectTruncation(existingCount = 2000, fetchedCount = 900, deleteCount = 1100))
+        assertTrue(isSuspectTruncation(existingCount = 40, fetchedCount = 19, deleteCount = 21))
     }
 
     @Test
     fun `suspect truncation allows small lists and modest removals`() {
         // Short catalogs restructure legitimately.
-        assertFalse(isSuspectTruncation(existingCount = 19, deleteCount = 19))
+        assertFalse(isSuspectTruncation(existingCount = 19, fetchedCount = 1, deleteCount = 19))
         // Removing under half of a big list is a plausible real change.
-        assertFalse(isSuspectTruncation(existingCount = 2000, deleteCount = 1000))
-        assertFalse(isSuspectTruncation(existingCount = 100, deleteCount = 5))
+        assertFalse(isSuspectTruncation(existingCount = 2000, fetchedCount = 1000, deleteCount = 1000))
+        assertFalse(isSuspectTruncation(existingCount = 100, fetchedCount = 95, deleteCount = 5))
     }
 }

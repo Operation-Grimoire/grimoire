@@ -3,6 +3,7 @@ package io.grimoire.app.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import io.grimoire.app.data.local.entity.LibraryUpdateEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,18 @@ interface LibraryUpdateDao {
 
     @Insert
     suspend fun insertAll(entries: List<LibraryUpdateEntity>)
+
+    @Query(UPDATE_ADDRESSES_QUERY)
+    suspend fun chapterUrls(novelId: Long): List<String>
+
+    @Query(MOVE_UPDATES)
+    suspend fun moveChapter(novelId: Long, from: String, to: String)
+
+    /** Chapters that got another address keep their entries. */
+    @Transaction
+    suspend fun moveChapters(novelId: Long, moves: Map<String, String>) {
+        for (from in chapterUrls(novelId)) moveChapter(novelId, from, moves[from] ?: continue)
+    }
 
     @Query("DELETE FROM library_updates")
     suspend fun clearAll()
