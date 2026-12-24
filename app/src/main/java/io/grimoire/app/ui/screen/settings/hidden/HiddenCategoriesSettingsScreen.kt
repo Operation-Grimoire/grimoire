@@ -2,32 +2,27 @@ package io.grimoire.app.ui.screen.settings.hidden
 
 import androidx.compose.ui.focus.onFocusChanged
 import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
-import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
-import io.grimoire.ui.icon.*
-import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.SettingsNavRow
+import io.grimoire.app.ui.settings.SettingsSwitchRow
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,7 +42,6 @@ import io.grimoire.app.ui.screen.library.pinDigits
 import io.grimoire.app.ui.screen.library.canAuthenticateBiometric
 import io.grimoire.app.R
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HiddenCategoriesSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -66,107 +60,73 @@ fun HiddenCategoriesSettingsScreen(
     var showUnlock by remember { mutableStateOf(false) }
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-                title = { Text(stringResource(R.string.hidden_title)) },
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-            when {
-                hasPin == null -> Unit
+    SettingsPageScaffold(stringResource(R.string.hidden_title), onNavigateBack, modifier) {
+        when {
+            hasPin == null -> Unit
 
-                hasPin == false -> item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.hidden_setup_benefit)) },
-                        supportingContent = {
-                            Text(stringResource(R.string.hidden_setup_pin_summary))
-                        },
+            hasPin == false -> {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.hidden_setup_benefit)) },
+                    supportingContent = { Text(stringResource(R.string.hidden_setup_pin_summary)) },
+                )
+                Button(
+                    onClick = { showSetPin = true },
+                    modifier = Modifier.padding(horizontal = 16.dp).settingAnchor(SettingEntry.SetUpPin),
+                ) { Text(SettingEntry.SetUpPin.titleText) }
+            }
+
+            !isUnlocked -> {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.hidden_locked)) },
+                    supportingContent = { Text(stringResource(R.string.hidden_locked_summary)) },
+                )
+                Button(
+                    onClick = { showUnlock = true },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                ) { Text(stringResource(R.string.library_unlock)) }
+            }
+
+            else -> {
+                val biometricAvailable = context.canAuthenticateBiometric()
+                SettingsNavRow(SettingEntry.ChangePin, onClick = { showChangePin = true })
+                SettingsSwitchRow(
+                    SettingEntry.BiometricUnlock,
+                    subtitle = if (biometricAvailable) null else stringResource(R.string.hidden_biometric_unavailable),
+                    checked = biometricEnabled && biometricAvailable,
+                    enabled = biometricAvailable,
+                    onCheckedChange = { viewModel.setBiometricEnabled(it) },
+                )
+                SettingsSwitchRow(
+                    SettingEntry.HiddenInAllTab,
+                    subtitle = stringResource(R.string.hidden_show_in_all_summary),
+                    checked = includeHiddenInAll,
+                    onCheckedChange = { viewModel.setIncludeHiddenInAll(it) },
+                )
+                SettingsSectionHeader(stringResource(R.string.hidden_categories_section))
+                categories.forEach { category ->
+                    SettingsSwitchRow(
+                        title = category.name,
+                        subtitle = if (category.isDefault) stringResource(R.string.hidden_default_category) else null,
+                        checked = category.isHidden,
+                        enabled = !category.isDefault,
+                        onCheckedChange = { viewModel.setCategoryHidden(category, it) },
                     )
-                    Button(
-                        onClick = { showSetPin = true },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    ) { Text(stringResource(R.string.hidden_setup_pin_action)) }
                 }
-
-                !isUnlocked -> item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.hidden_locked)) },
-                        supportingContent = { Text(stringResource(R.string.hidden_locked_summary)) },
-                    )
-                    Button(
-                        onClick = { showUnlock = true },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    ) { Text(stringResource(R.string.library_unlock)) }
-                }
-
-                else -> {
-                    item {
-                        SettingsNavRow(
-                            title = stringResource(R.string.hidden_change_pin),
-                            onClick = { showChangePin = true },
-                        )
-                    }
-                    item {
-                        val biometricAvailable = context.canAuthenticateBiometric()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.hidden_biometric),
-                            subtitle = if (biometricAvailable) {
-                                null
-                            } else {
-                                stringResource(R.string.hidden_biometric_unavailable)
-                            },
-                            checked = biometricEnabled && biometricAvailable,
-                            enabled = biometricAvailable,
-                            onCheckedChange = { viewModel.setBiometricEnabled(it) },
-                        )
-                    }
-                    item {
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.hidden_show_in_all),
-                            subtitle = stringResource(R.string.hidden_show_in_all_summary),
-                            checked = includeHiddenInAll,
-                            onCheckedChange = { viewModel.setIncludeHiddenInAll(it) },
-                        )
-                    }
-                    item { SettingsSectionHeader(stringResource(R.string.hidden_categories_section)) }
-                    items(categories) { cat ->
-                        SettingsSwitchRow(
-                            title = cat.name,
-                            subtitle = if (cat.isDefault) stringResource(R.string.hidden_default_category) else null,
-                            checked = cat.isHidden,
-                            enabled = !cat.isDefault,
-                            onCheckedChange = { viewModel.setCategoryHidden(cat, it) },
-                        )
-                    }
-                    item {
-                        Spacer(Modifier.height(24.dp))
-                        OutlinedButton(
-                            onClick = { showRemoveConfirm = true },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                        ) { Text(stringResource(R.string.hidden_remove_pin_action)) }
-                        Spacer(Modifier.height(16.dp))
-                    }
-                }
+                OutlinedButton(
+                    onClick = { showRemoveConfirm = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 24.dp)
+                        .settingAnchor(SettingEntry.RemovePin)
+                        .fillMaxWidth(),
+                ) { Text(SettingEntry.RemovePin.titleText) }
             }
         }
     }
 
     if (showSetPin) {
         PinEntryDialog(
-            title = stringResource(R.string.hidden_setup_pin_action),
+            title = SettingEntry.SetUpPin.titleText,
             onConfirm = { pin ->
                 viewModel.setPin(pin)
                 showSetPin = false
@@ -177,7 +137,7 @@ fun HiddenCategoriesSettingsScreen(
 
     if (showChangePin) {
         PinEntryDialog(
-            title = stringResource(R.string.hidden_change_pin),
+            title = SettingEntry.ChangePin.titleText,
             onConfirm = { pin ->
                 viewModel.setPin(pin)
                 showChangePin = false
@@ -204,7 +164,7 @@ fun HiddenCategoriesSettingsScreen(
                 TextButton(onClick = {
                     viewModel.clearPin()
                     showRemoveConfirm = false
-                }) { Text(stringResource(R.string.hidden_remove_pin_action), color = MaterialTheme.colorScheme.error) }
+                }) { Text(SettingEntry.RemovePin.titleText, color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { showRemoveConfirm = false }) { Text(stringResource(R.string.action_cancel)) }

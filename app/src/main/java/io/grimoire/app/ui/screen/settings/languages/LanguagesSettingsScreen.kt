@@ -1,28 +1,18 @@
 package io.grimoire.app.ui.screen.settings.languages
 
-import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
-import io.grimoire.ui.icon.*
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.selectable
-import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,9 +24,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.ui.screen.settings.appLanguageName
+import io.grimoire.app.ui.screen.settings.asString
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.SettingsNavRow
+import io.grimoire.app.ui.settings.SettingsValueRow
 import io.grimoire.app.util.AppLocale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LanguagesSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -47,40 +42,13 @@ fun LanguagesSettingsScreen(
     var pickerOpen by remember { mutableStateOf(false) }
     val currentTag = remember { AppLocale.storedTag(context) }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    PlainTooltipIconButton(
-                        onClick = onNavigateBack,
-                        tooltip = stringResource(R.string.action_back),
-                    ) {
-                        Icon(
-                            AppIcons.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-                title = { Text(stringResource(R.string.languages_title)) },
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.languages_app_language_title)) },
-                    supportingContent = { Text(languageLabel(currentTag)) },
-                    modifier = Modifier.clickable { pickerOpen = true },
-                )
-            }
-            item {
-                SettingsNavRow(
-                    title = stringResource(R.string.content_languages_title),
-                    onClick = onNavigateToSourceLanguages,
-                )
-            }
-        }
+    SettingsPageScaffold(stringResource(R.string.settings_languages_title), onNavigateBack, modifier) {
+        SettingsValueRow(
+            SettingEntry.AppLanguage,
+            value = appLanguageName(currentTag).asString(),
+            onClick = { pickerOpen = true },
+        )
+        SettingsNavRow(SettingEntry.ContentLanguages, onNavigateToSourceLanguages)
     }
 
     if (pickerOpen) {
@@ -113,7 +81,7 @@ private fun AppLanguageDialog(
                 AppLocale.supported.forEach { tag ->
                     Row(
                         selected = tag == selectedTag,
-                        label = languageLabel(tag),
+                        label = appLanguageName(tag).asString(),
                         onClick = { onSelect(tag) },
                     )
                 }
@@ -140,13 +108,6 @@ private fun Row(selected: Boolean, label: String, onClick: () -> Unit) {
         RadioButton(selected = selected, onClick = onClick)
         Text(label)
     }
-}
-
-/** Human-readable label for a stored language tag ([AppLocale.SYSTEM] = follow system). */
-@Composable
-private fun languageLabel(tag: String): String = when (tag) {
-    AppLocale.SYSTEM -> stringResource(R.string.language_option_system)
-    else -> AppLocale.nativeName(tag) ?: tag
 }
 
 /** Walks the ContextWrapper chain to the hosting Activity so we can recreate it. */

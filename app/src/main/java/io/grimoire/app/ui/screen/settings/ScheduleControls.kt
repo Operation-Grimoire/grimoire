@@ -4,6 +4,7 @@ import io.grimoire.ui.component.sheet.StepperRow
 import androidx.compose.material3.ListItem
 import androidx.compose.foundation.clickable
 import android.text.format.DateUtils
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,17 +66,17 @@ internal fun IntervalSelector(
     }
 }
 
-/** "3 hours" / "hour" — singular noun when [count] is 1. */
+/** "3 hours" / "1 hour". */
 @Composable
-internal fun intervalSummary(count: Int, unit: ScheduleUnit): String = pluralStringResource(
-    when (unit) {
+internal fun intervalSummary(count: Int, unit: ScheduleUnit): String = pluralStringResource(unit.plural, count, count)
+
+@get:PluralsRes
+internal val ScheduleUnit.plural: Int
+    get() = when (this) {
         ScheduleUnit.HOURS -> R.plurals.schedule_hours
         ScheduleUnit.DAYS -> R.plurals.schedule_days
         ScheduleUnit.WEEKS -> R.plurals.schedule_weeks
-    },
-    count,
-    count,
-)
+    }
 
 /** Segmented-button label: the unit in its plural form. */
 @Composable

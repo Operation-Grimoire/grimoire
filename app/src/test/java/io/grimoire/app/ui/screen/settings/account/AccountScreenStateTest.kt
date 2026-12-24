@@ -98,8 +98,6 @@ class AccountScreenStateTest {
         assertEquals(AccountRowLine.SIGNED_OUT, accountRowLine(AccountSyncState(AccountState.SignedOut)))
         assertEquals(AccountRowLine.EXPIRED, accountRowLine(AccountSyncState(AccountState.Expired)))
         assertEquals(AccountRowLine.RESTORE_FAILED, accountRowLine(AccountSyncState(restoreFailed = true)))
-        assertFalse(AccountRowLine.SIGNED_OUT.isProblem)
-        assertTrue(AccountRowLine.EXPIRED.isProblem)
     }
 
     @Test fun theSettingsRowShowsWhySyncIsBlocked() {

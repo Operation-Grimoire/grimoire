@@ -3,20 +3,17 @@ package io.grimoire.app.ui.screen.settings.account
 import io.grimoire.ui.component.sheet.sheetListItemColors
 import io.grimoire.ui.component.sheet.SheetTitle
 import androidx.compose.material3.ModalBottomSheet
-import io.grimoire.app.ui.screen.settings.common.SettingsNavRow
+import androidx.compose.foundation.clickable
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,10 +24,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -51,11 +45,13 @@ import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
-import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
 import io.grimoire.ui.icon.AccountCircle
 import io.grimoire.ui.icon.AppIcons
-import io.grimoire.ui.icon.ArrowBack
 import io.grimoire.ui.icon.CheckCircle
 import io.grimoire.ui.icon.ErrorOutline
 import io.grimoire.ui.icon.Info
@@ -69,7 +65,6 @@ import java.text.DateFormat
  * The Grimoire account: sign in through the system browser (a Custom Tab on the portal), the account's sync status, "Sync now" and sign-out. Signing out keeps
  * the library on this device.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -79,26 +74,8 @@ fun AccountSettingsScreen(
     val state by viewModel.state.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_account_title)) },
-                navigationIcon = {
-                    PlainTooltipIconButton(onClick = onNavigateBack, tooltip = stringResource(R.string.action_back)) {
-                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 8.dp),
-        ) {
+    SettingsPageScaffold(stringResource(R.string.settings_account_title), onNavigateBack, modifier) {
+        Column(Modifier.padding(vertical = 8.dp)) {
             // The restore card says it already, with what to do.
             state.problem?.takeUnless { it == AccountProblem.CANCELLED || (state.restoreFailed && it == AccountProblem.RESTORE_FAILED) }?.let { problem ->
                 ProblemCard(problem, onDismiss = viewModel::dismissProblem)
@@ -148,7 +125,7 @@ fun AccountSettingsScreen(
                 TextButton(onClick = {
                     confirmSignOut = false
                     viewModel.signOut()
-                }) { Text(stringResource(R.string.account_sign_out)) }
+                }) { Text(SettingEntry.SignOut.titleText) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.action_cancel)) }
@@ -259,20 +236,26 @@ private fun SignedInBody(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val canSync = line != SyncLine.Syncing && !state.signOutPending && state.problem != AccountProblem.SYNC_NOT_STOPPED
+            val syncAnchor = Modifier.settingAnchor(SettingEntry.SyncNow)
             if (atLimit) {
-                OutlinedButton(onClick = onSyncNow, enabled = canSync) { Text(stringResource(R.string.account_sync_now)) }
+                OutlinedButton(onSyncNow, syncAnchor, enabled = canSync) { Text(SettingEntry.SyncNow.titleText) }
             } else {
-                Button(onClick = onSyncNow, enabled = canSync) { Text(stringResource(R.string.account_sync_now)) }
+                Button(onSyncNow, syncAnchor, enabled = canSync) { Text(SettingEntry.SyncNow.titleText) }
             }
-            OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.account_sign_out)) }
+            SignOutButton(onSignOut)
         }
     }
-    SettingsNavRow(
-        title = stringResource(R.string.account_what_syncs),
-        icon = AppIcons.Info,
-        onClick = { showWhatSyncs = true },
+    ListItem(
+        leadingContent = { Icon(AppIcons.Info, contentDescription = null) },
+        headlineContent = { Text(stringResource(R.string.account_what_syncs)) },
+        modifier = Modifier.clickable { showWhatSyncs = true },
     )
     if (showWhatSyncs) WhatSyncsSheet(onDismiss = { showWhatSyncs = false })
+}
+
+@Composable
+private fun SignOutButton(onClick: () -> Unit) {
+    OutlinedButton(onClick, Modifier.settingAnchor(SettingEntry.SignOut)) { Text(SettingEntry.SignOut.titleText) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -367,7 +350,7 @@ private fun LibraryChoiceCard(onTakeLibrary: () -> Unit, onSignOut: () -> Unit) 
             Text(stringResource(R.string.account_library_choice_body), style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onTakeLibrary) { Text(stringResource(R.string.account_library_choice_confirm)) }
-                OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.account_sign_out)) }
+                SignOutButton(onSignOut)
             }
         }
     }
@@ -413,32 +396,6 @@ private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
             }
         }
     }
-}
-
-/** The settings row that leads to the account screen: who is signed in, or what is wrong. */
-@Composable
-internal fun AccountSettingsRow(state: AccountSyncState, icon: ImageVector, onClick: () -> Unit) {
-    val account = (state.account as? AccountState.SignedIn)?.account
-    val line = accountRowLine(state)
-    SettingsNavRow(
-        icon = icon,
-        title = stringResource(R.string.settings_account_title),
-        subtitle = when (line) {
-            // Holds the line's height until the saved session is read.
-            AccountRowLine.LOADING -> " "
-            AccountRowLine.SIGNED_OUT -> stringResource(R.string.settings_account_subtitle)
-            AccountRowLine.SIGNED_IN -> account?.email ?: account?.displayName ?: stringResource(R.string.account_signed_in)
-            AccountRowLine.EXPIRED -> stringResource(R.string.settings_account_expired)
-            AccountRowLine.RESTORE_FAILED -> stringResource(R.string.account_restore_failed_title)
-            AccountRowLine.LIBRARY_CHOICE -> stringResource(R.string.account_library_choice_title)
-            AccountRowLine.LIMIT -> stringResource(quotaHeadline((syncLineOf(state.sync) as? SyncLine.Quota)?.code))
-            AccountRowLine.REJECTED ->
-                stringResource(R.string.sync_status_rejected, (syncLineOf(state.sync) as? SyncLine.Rejected)?.count ?: 0)
-            AccountRowLine.SYNC_FAILED -> stringResource(R.string.settings_account_sync_failed)
-        },
-        subtitleIsError = line.isProblem,
-        onClick = onClick,
-    )
 }
 
 internal fun manageAccount(open: (String) -> Unit) = open(AccountConfig.PORTAL)
