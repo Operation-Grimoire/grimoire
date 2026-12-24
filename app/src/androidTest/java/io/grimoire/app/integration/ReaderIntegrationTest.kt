@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
 import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.BuildConfig
 import io.grimoire.app.MainActivity
@@ -942,6 +943,23 @@ class ReaderIntegrationTest {
             hidden.lock()
         }
         snapshot("hidden-history-passed")
+    }
+
+    @Test fun onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels() = journey("update-problems") {
+        val issues = db.updateIssueDao()
+        val updater = bindings.libraryUpdater()
+        io {
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = 5, url = "/lost", title = "Source is gone", favorite = true))
+            db.novelDao().upsert(NovelEntity(id = 3, sourceId = 5, url = "/done", title = "Finished", favorite = true, status = NovelStatus.COMPLETED.ordinal))
+            issues.recordFailure(UpdateIssueEntity(novelId = 3, sourcePackage = "", novelUrl = "/done", novelTitle = "Finished", severity = 1, message = "NoConnection", occurredAt = 1))
+            repeat(3) { run ->
+                assertEquals(1, updater.updateLibrary(categoryId = null).warnings)
+                assertEquals(run + 1, issues.getForNovel(2)?.failures)
+            }
+            assertNull(issues.getForNovel(3))
+            updater.updateNovel(2)
+            assertEquals(3, issues.getForNovel(2)?.failures)
+        }
     }
 
     @Test fun failedCheckpointSaveCanBeDismissedAndRetriedWithoutLosingInput() = journey("retry") {

@@ -35,6 +35,8 @@ The maintained reader UI suite covers these behaviors.
 - Private and failed chapter opens respect the shared history queue and clear ordering.
 - History leaves out novels of hidden categories while they are locked, also when the lock
   changes with the page open and an entry selected. Clear stays available and erases them too.
+- Library updates count how often in a row a novel failed and drop the problems of finished
+  novels. Trying one novel again by hand does not count.
 
 Fixture setup uses a debug-only Hilt entry point to existing bindings. It does not
 replace providers or add a production test switch. The interface is in

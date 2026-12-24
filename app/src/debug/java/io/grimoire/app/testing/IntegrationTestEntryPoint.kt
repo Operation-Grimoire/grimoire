@@ -3,6 +3,7 @@ package io.grimoire.app.testing
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.grimoire.app.data.libraryupdate.LibraryUpdater
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.preferences.AnalyticsPreferences
 import io.grimoire.app.data.preferences.IncognitoManager
@@ -25,6 +26,7 @@ interface IntegrationTestEntryPoint {
     fun incognito(): IncognitoManager
     fun openedHistory(): AndroidOpenedHistory
     fun hiddenCategories(): HiddenCategoriesAuthManager
+    fun libraryUpdater(): LibraryUpdater
     fun extensionManager(): io.grimoire.app.extension.ExtensionManager
     fun privateExtensionInstaller(): io.grimoire.app.extension.privateext.PrivateExtensionInstaller
     fun privateExtensionStore(): io.grimoire.app.extension.privateext.PrivateExtensionStore
