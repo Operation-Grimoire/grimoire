@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -44,14 +45,10 @@ internal fun NovelRow(
     val counts = stats?.counts()
     val visibility = resolveBadgeVisibility(
         stats = counts,
-        includeLockedInTotals = badges.includeLockedInTotals,
-        showReadBadge = badges.read,
         showDownloadedBadge = badges.downloaded,
         showLockedBadge = badges.locked,
     )
-    // The read fraction in the supporting line already says what is left.
-    val unread = counts?.unreadCount(badges.includeLockedInTotals)
-        ?.takeIf { badges.unread && !visibility.showRead } ?: 0
+    val marks = readingMarks(counts, badges.includeLockedInTotals, badges.unread, badges.read)
     val rating = novel.userRating.takeIf { badges.rating }
     val notify = novel.notifyOnNewChapters || novel.notifyOnNewLockedChapters
     ListItem(
@@ -64,7 +61,6 @@ internal fun NovelRow(
                 {
                     NovelStatsRowInline(
                         stats = counts,
-                        includeLockedInTotals = badges.includeLockedInTotals,
                         visibility = visibility,
                         userRating = rating,
                     )
@@ -78,6 +74,7 @@ internal fun NovelRow(
         leadingContent = {
             Box {
                 NovelCoverThumbnail(novel.effectiveCoverModel(), width = 48.dp)
+                CoverProgressLine(marks, MaterialTheme.shapes.extraSmall)
                 if (badges.epub && isEpub) {
                     NovelEpubBadgeOverlay(
                         modifier = Modifier
@@ -87,7 +84,7 @@ internal fun NovelRow(
                 }
             }
         },
-        trailingContent = if (notify || novel.autoDownloadNewChapters || unread > 0) {
+        trailingContent = if (notify || novel.autoDownloadNewChapters || marks.hasBadge) {
             {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -99,7 +96,11 @@ internal fun NovelRow(
                     if (novel.autoDownloadNewChapters) {
                         StatusIcon(AppIcons.CloudDownload, stringResource(R.string.novel_auto_download_on))
                     }
-                    NovelUnreadBadge(unread)
+                    // Keeps its width without a badge, so the icons line up from row to row and stay
+                    // put when the counts arrive.
+                    Box(Modifier.widthIn(min = 36.dp), contentAlignment = Alignment.CenterEnd) {
+                        ReadingBadge(marks)
+                    }
                 }
             }
         } else null,

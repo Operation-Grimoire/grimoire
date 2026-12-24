@@ -428,7 +428,7 @@ fun LibraryScreen(
                     filterActive = isFilterActive,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                         .tourTarget(TourKey.LibraryToolbar),
                 )
             }

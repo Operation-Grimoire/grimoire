@@ -57,9 +57,13 @@ internal sealed interface LibraryImportMessage {
     data class Failed(val text: String) : LibraryImportMessage
 }
 
-/** Which badges covers and rows carry, and how their counts treat locked chapters. */
+/**
+ * Which badges covers and rows carry, and how their counts treat locked chapters. [read] is the
+ * progress line and the check of a finished novel. All off until the settings are read, so a
+ * badge the user turned off never flashes.
+ */
 internal data class LibraryBadges(
-    val unread: Boolean = true,
+    val unread: Boolean = false,
     val read: Boolean = false,
     val downloaded: Boolean = false,
     val locked: Boolean = false,
