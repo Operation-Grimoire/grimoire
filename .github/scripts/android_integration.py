@@ -27,6 +27,8 @@ TESTS = (
     "detailSelectedChaptersUseGuardedCompletion",
     "librarySelectedNovelsUseGuardedCompletion",
     "updatesSelectedEntriesUseGuardedCompletion",
+    "updatesRowOpensInPlaceAndDownloadsWhatIsMissing",
+    "downloadsShowsItsPartsAndWhyChaptersFailed",
     "searchedSettingIsTintedUntilItsPageHasShownIt",
     "nextChapterAtTheEndIsClearOfTheBarAtLargeText",
     "privateAndFailedOpensRespectOrderedHistoryClear",

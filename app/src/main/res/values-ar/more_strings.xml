@@ -5,15 +5,12 @@
     <string name="common_yesterday">أمس</string>
     <string name="action_pause">إيقاف مؤقت</string>
     <string name="action_resume">استئناف</string>
-    <string name="action_expand">توسيع</string>
     <string name="action_show_more">عرض المزيد</string>
-    <string name="action_collapse">طي</string>
     <string name="action_set">تعيين الوقت</string>
     <string name="action_disconnect">قطع الاتصال</string>
     <string name="action_dismiss">تجاهل</string>
     <string name="action_skip">تخطٍّ</string>
     <string name="action_next">التالي</string>
-    <string name="status_error">خطأ</string>
     <string name="status_completed">مكتمل</string>
     <string name="status_queued">في الانتظار</string>
     <string name="status_downloaded">منزّل</string>
@@ -153,8 +150,6 @@
     <!-- Downloads -->
     <string name="downloads_title">التنزيلات</string>
     <string name="downloads_settings">إعدادات التنزيل</string>
-    <string name="downloads_no_filter_matches">لا توجد تنزيلات تطابق عوامل التصفية المحددة.</string>
-    <string name="downloads_clear_filters">مسح عوامل التصفية</string>
     <string name="downloads_parallel">التنزيلات المتوازية</string>
     <string name="downloads_parallel_summary">عدد الفصول التي تُنزَّل في الوقت نفسه</string>
     <string name="downloads_move_to_top">نقل إلى الأعلى</string>
@@ -162,10 +157,8 @@
     <string name="downloads_redownload">التنزيل مجددًا</string>
     <string name="downloads_delete_download">حذف التنزيل</string>
     <string name="downloads_empty">لا توجد تنزيلات</string>
-    <string name="downloads_filter_downloading">قيد التنزيل</string>
-    <string name="downloads_filter_queued">في الانتظار</string>
-    <string name="downloads_filter_done">مكتملة</string>
-    <string name="downloads_filter_failed">فاشلة</string>
+    <string name="downloads_section_downloading">قيد التنزيل</string>
+    <string name="downloads_section_failed">فاشلة</string>
     <plurals name="downloads_count_downloaded">
         <item quantity="zero">المنزّلة: %1$d</item>
         <item quantity="one">المنزّلة: %1$d</item>
@@ -174,14 +167,6 @@
         <item quantity="many">المنزّلة: %1$d</item>
         <item quantity="other">المنزّلة: %1$d</item>
     </plurals>
-    <plurals name="downloads_count_queued">
-        <item quantity="zero">في الانتظار: %1$d</item>
-        <item quantity="one">في الانتظار: %1$d</item>
-        <item quantity="two">في الانتظار: %1$d</item>
-        <item quantity="few">في الانتظار: %1$d</item>
-        <item quantity="many">في الانتظار: %1$d</item>
-        <item quantity="other">في الانتظار: %1$d</item>
-    </plurals>
     <plurals name="downloads_count_downloading">
         <item quantity="zero">قيد التنزيل: %1$d</item>
         <item quantity="one">قيد التنزيل: %1$d</item>
@@ -189,14 +174,6 @@
         <item quantity="few">قيد التنزيل: %1$d</item>
         <item quantity="many">قيد التنزيل: %1$d</item>
         <item quantity="other">قيد التنزيل: %1$d</item>
-    </plurals>
-    <plurals name="downloads_count_failed">
-        <item quantity="zero">الفاشلة: %1$d</item>
-        <item quantity="one">الفاشلة: %1$d</item>
-        <item quantity="two">الفاشلة: %1$d</item>
-        <item quantity="few">الفاشلة: %1$d</item>
-        <item quantity="many">الفاشلة: %1$d</item>
-        <item quantity="other">الفاشلة: %1$d</item>
     </plurals>
 
     <!-- Statistics -->
@@ -272,6 +249,13 @@
     <string name="updates_unlocked">تم فتح القفل</string>
 
     <!-- History -->
+    <string name="log_chapter_range">الفصول من %1$s إلى %2$s</string>
+    <string name="log_two_chapters">الفصلان %1$s و%2$s</string>
+    <string name="log_progress">%1$d من %2$d</string>
+    <string name="log_unread">غير مقروء</string>
+    <string name="chapter_download_failed_retry">فشل التنزيل. إعادة المحاولة.</string>
+    <string name="download_problem_unreadable">تعذّرت قراءة هذا الفصل من المصدر</string>
+    <string name="downloads_section_downloaded">منزّلة</string>
     <string name="history_title">السجل</string>
     <string name="history_reading">القراءة</string>
     <string name="history_browsing">التصفّح</string>

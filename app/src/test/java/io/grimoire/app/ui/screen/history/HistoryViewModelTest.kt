@@ -14,6 +14,7 @@ import io.grimoire.app.data.preferences.PreferenceStore
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.sync.LibraryDatabase
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.ui.component.LogList
 import io.grimoire.reading.sync.SyncSqlRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,7 +49,7 @@ class HistoryViewModelTest {
     ) { throw it }
 
     private fun <T> rows(query: String, excludeHidden: Boolean, read: (SyncSqlRow) -> T): Flow<List<T>> {
-        val columns = query.replace("h.*", "h.id, h.novelUrl, h.novelTitle, h.openedAt")
+        val columns = query.replace("h.*", "h.id, h.novelUrl, h.novelTitle, h.openedAt, h.sourcePackage")
         return changes.map { db.sql.query(columns, listOf(if (excludeHidden) 1L else 0L), read) }
     }
 
@@ -59,27 +60,27 @@ class HistoryViewModelTest {
 
     private val reading = object : ReadingHistoryDao by unused() {
         override fun getAll(excludeHidden: Boolean) = rows(READING_HISTORY_QUERY, excludeHidden) {
-            ReadingHistoryEntity(it.long(0)!!, "source", null, it.text(1)!!, it.text(2)!!, null, "/1", "Chapter", 1f, it.long(3)!!)
+            ReadingHistoryEntity(it.long(0)!!, it.text(4)!!, null, it.text(1)!!, it.text(2)!!, null, "/1", "Chapter", 1f, it.long(3)!!)
         }
         override suspend fun clearAll() = erase("reading_history")
     }
     private val browsing = object : BrowsingHistoryDao by unused() {
         override fun getAll(excludeHidden: Boolean) = rows(BROWSING_HISTORY_QUERY, excludeHidden) {
-            BrowsingHistoryEntity(it.long(0)!!, "source", null, it.text(1)!!, it.text(2)!!, null, it.long(3)!!)
+            BrowsingHistoryEntity(it.long(0)!!, it.text(4)!!, null, it.text(1)!!, it.text(2)!!, null, it.long(3)!!)
         }
         override suspend fun clearAll() = erase("browsing_history")
     }
 
     /** What each tab shows; null while it loads. */
     private class Page(val viewModel: HistoryViewModel) {
-        val reading get() = viewModel.readingEntries.value?.map { it.novelTitle }
-        val browsing get() = viewModel.browsingEntries.value?.map { it.novelTitle }
+        val reading get() = viewModel.reading.value?.titles()
+        val browsing get() = viewModel.browsing.value?.log?.titles()
     }
 
     private fun TestScope.show(page: Page): Job {
         val open = backgroundScope.launch {
-            launch { page.viewModel.readingEntries.collect {} }
-            launch { page.viewModel.browsingEntries.collect {} }
+            launch { page.viewModel.reading.collect {} }
+            launch { page.viewModel.browsing.collect {} }
         }
         runCurrent()
         return open
@@ -87,7 +88,7 @@ class HistoryViewModelTest {
 
     private fun onPage(shown: Boolean = true, test: TestScope.(Page) -> Unit) = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        val page = Page(HistoryViewModel(AndroidOpenedHistory(reading, unused<NovelDao>(), backgroundScope), browsing, auth))
+        val page = Page(HistoryViewModel(AndroidOpenedHistory(reading, unused<NovelDao>(), backgroundScope), browsing, auth, UnconfinedTestDispatcher(testScheduler)))
         try {
             if (shown) show(page)
             test(page)
@@ -190,6 +191,8 @@ class HistoryViewModelTest {
     }
 
     private companion object {
+        fun LogList<*, *>.titles() = sections.flatMap { it.rows }.map { it.title }
+
         inline fun <reified T> unused(): T =
             Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error("Not used here: ${method.name}") } as T
     }

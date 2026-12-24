@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Constraints
  * so that nothing is cut and no word is broken in two.
  */
 @Composable
-internal fun FittingText(
+fun FittingText(
     text: String,
     maxLines: Int,
     modifier: Modifier = Modifier,

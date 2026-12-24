@@ -1,0 +1,10 @@
+{
+  "android": [
+    {"category": "feature", "text": "Updates, History and Downloads have one list design: one row for each novel and day, such as Chapters 39 to 42. Tap a row with several chapters to see each of them."},
+    {"category": "feature", "text": "Updates marks rows that have unread chapters with a dot, and one tap downloads every missing chapter of a row."},
+    {"category": "feature", "text": "Downloads is in three parts: downloading with its progress, failed with the reason, and downloaded."},
+    {"category": "feature", "text": "The switches between Notifications on and All, and between Reading and Browsing, are at the bottom of the page."},
+    {"category": "feature", "text": "Days of the past week are shown by their name, and older days without the year."}
+  ],
+  "desktop": []
+}

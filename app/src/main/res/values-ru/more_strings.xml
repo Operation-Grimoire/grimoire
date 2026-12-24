@@ -5,15 +5,12 @@
     <string name="common_yesterday">Вчера</string>
     <string name="action_pause">Пауза</string>
     <string name="action_resume">Продолжить</string>
-    <string name="action_expand">Развернуть</string>
     <string name="action_show_more">Показать больше</string>
-    <string name="action_collapse">Свернуть</string>
     <string name="action_set">Задать время</string>
     <string name="action_disconnect">Отключить</string>
     <string name="action_dismiss">Скрыть</string>
     <string name="action_skip">Пропустить</string>
     <string name="action_next">Далее</string>
-    <string name="status_error">Ошибка</string>
     <string name="status_completed">Завершено</string>
     <string name="status_queued">В очереди</string>
     <string name="status_downloaded">Скачано</string>
@@ -149,8 +146,6 @@
     <!-- Downloads -->
     <string name="downloads_title">Загрузки</string>
     <string name="downloads_settings">Настройки загрузок</string>
-    <string name="downloads_no_filter_matches">Нет загрузок, подходящих под выбранные фильтры.</string>
-    <string name="downloads_clear_filters">Сбросить фильтры</string>
     <string name="downloads_parallel">Параллельные загрузки</string>
     <string name="downloads_parallel_summary">Сколько глав скачивать одновременно</string>
     <string name="downloads_move_to_top">Переместить в начало</string>
@@ -158,14 +153,10 @@
     <string name="downloads_redownload">Скачать снова</string>
     <string name="downloads_delete_download">Удалить загрузку</string>
     <string name="downloads_empty">Нет загрузок</string>
-    <string name="downloads_filter_downloading">Загружаются</string>
-    <string name="downloads_filter_queued">В очереди</string>
-    <string name="downloads_filter_done">Готово</string>
-    <string name="downloads_filter_failed">С ошибкой</string>
+    <string name="downloads_section_downloading">Загружаются</string>
+    <string name="downloads_section_failed">С ошибкой</string>
     <plurals name="downloads_count_downloaded"><item quantity="one">Скачано: %1$d</item><item quantity="few">Скачано: %1$d</item><item quantity="many">Скачано: %1$d</item><item quantity="other">Скачано: %1$d</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="one">В очереди: %1$d</item><item quantity="few">В очереди: %1$d</item><item quantity="many">В очереди: %1$d</item><item quantity="other">В очереди: %1$d</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="one">Загружается: %1$d</item><item quantity="few">Загружается: %1$d</item><item quantity="many">Загружается: %1$d</item><item quantity="other">Загружается: %1$d</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="one">С ошибкой: %1$d</item><item quantity="few">С ошибкой: %1$d</item><item quantity="many">С ошибкой: %1$d</item><item quantity="other">С ошибкой: %1$d</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">Статистика</string>
@@ -205,6 +196,13 @@
     <string name="updates_unlocked">Открыто</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Главы с %1$s по %2$s</string>
+    <string name="log_two_chapters">Главы %1$s и %2$s</string>
+    <string name="log_progress">%1$d из %2$d</string>
+    <string name="log_unread">Не прочитано</string>
+    <string name="chapter_download_failed_retry">Ошибка загрузки. Повторить.</string>
+    <string name="download_problem_unreadable">Не удалось прочитать эту главу из источника</string>
+    <string name="downloads_section_downloaded">Скачанные</string>
     <string name="history_title">История</string>
     <string name="history_reading">Чтение</string>
     <string name="history_browsing">Обзор</string>

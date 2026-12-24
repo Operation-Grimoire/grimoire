@@ -3,39 +3,63 @@ package io.grimoire.app.ui.component
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.grimoire.app.R
 import io.grimoire.app.util.currentDay
 import java.text.DateFormat
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Calendar
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Date
+import java.util.Locale
 
-/** Midnight (local) of the day containing [timestamp], used to bucket entries by day. */
-internal fun dayKey(timestamp: Long): Long {
-    val cal = Calendar.getInstance().apply {
-        timeInMillis = timestamp
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-    return cal.timeInMillis
+/** How a heading names a day. */
+internal enum class DayName {
+    TODAY,
+    YESTERDAY,
+
+    /** The rest of the past week, in which no weekday comes twice. */
+    WEEKDAY,
+
+    /** This year, so the year goes without saying. */
+    DATE,
+    DATE_WITH_YEAR,
 }
 
-/** "Today" / "Yesterday" / a medium date for a day header. */
+internal fun dayName(day: LocalDate, today: LocalDate): DayName = when (ChronoUnit.DAYS.between(day, today)) {
+    0L -> DayName.TODAY
+    1L -> DayName.YESTERDAY
+    in 2L..6L -> DayName.WEEKDAY
+    else -> if (day.year == today.year) DayName.DATE else DayName.DATE_WITH_YEAR
+}
+
+/** The current day, for [dayLabel]. It moves on at midnight. */
 @Composable
-internal fun dayLabel(timestamp: Long): String {
+internal fun rememberToday(): LocalDate {
     val today by remember { currentDay() }.collectAsStateWithLifecycle(remember { LocalDate.now() })
-    return when (Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()) {
-        today -> stringResource(R.string.common_today)
-        today.minusDays(1) -> stringResource(R.string.common_yesterday)
-        else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(timestamp))
+    return today
+}
+
+/** "Today", "Yesterday", "Monday", "Dec 19" or "Dec 19, 2025". */
+@Composable
+internal fun dayLabel(day: LocalDate, today: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return when (dayName(day, today)) {
+        DayName.TODAY -> stringResource(R.string.common_today)
+        DayName.YESTERDAY -> stringResource(R.string.common_yesterday)
+        DayName.WEEKDAY -> remember(day, locale) { formatDay(day, "cccc", locale) }
+        DayName.DATE -> remember(day, locale) { formatDay(day, "MMMd", locale) }
+        DayName.DATE_WITH_YEAR -> remember(day, locale) { formatDay(day, "yMMMd", locale) }
     }
 }
+
+/** Some languages write a weekday small, but this one begins a heading. */
+private fun formatDay(day: LocalDate, skeleton: String, locale: Locale): String =
+    DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+        .format(day)
+        .replaceFirstChar { it.titlecase(locale) }
 
 /** Short clock time, e.g. "6:41 PM". */
 internal fun timeLabel(timestamp: Long): String =

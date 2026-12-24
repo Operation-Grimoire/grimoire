@@ -4,15 +4,12 @@
     <string name="common_yesterday">Yesterday</string>
     <string name="action_pause">Pause</string>
     <string name="action_resume">Resume</string>
-    <string name="action_expand">Expand</string>
     <string name="action_show_more">Show more</string>
-    <string name="action_collapse">Collapse</string>
     <string name="action_set">Set time</string>
     <string name="action_disconnect">Disconnect</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_skip">Skip</string>
     <string name="action_next">Next</string>
-    <string name="status_error">Error</string>
     <string name="status_completed">Completed</string>
     <string name="status_queued">Queued</string>
     <string name="status_downloaded">Downloaded</string>
@@ -144,8 +141,6 @@
     <!-- Downloads -->
     <string name="downloads_title">Downloads</string>
     <string name="downloads_settings">Download settings</string>
-    <string name="downloads_no_filter_matches">No downloads match the selected filters.</string>
-    <string name="downloads_clear_filters">Clear filters</string>
     <string name="downloads_parallel">Parallel downloads</string>
     <string name="downloads_parallel_summary">Number of chapters downloaded at once</string>
     <string name="downloads_move_to_top">Move to top</string>
@@ -153,14 +148,10 @@
     <string name="downloads_redownload">Download again</string>
     <string name="downloads_delete_download">Delete download</string>
     <string name="downloads_empty">No downloads</string>
-    <string name="downloads_filter_downloading">Downloading</string>
-    <string name="downloads_filter_queued">Queued</string>
-    <string name="downloads_filter_done">Done</string>
-    <string name="downloads_filter_failed">Failed</string>
+    <string name="downloads_section_downloading">Downloading</string>
+    <string name="downloads_section_failed">Failed</string>
     <plurals name="downloads_count_downloaded"><item quantity="one">%1$d downloaded</item><item quantity="other">%1$d downloaded</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="one">%1$d queued</item><item quantity="other">%1$d queued</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="one">%1$d downloading</item><item quantity="other">%1$d downloading</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="one">%1$d failed</item><item quantity="other">%1$d failed</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">Statistics</string>
@@ -200,6 +191,13 @@
     <string name="updates_unlocked">Unlocked</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Chapters %1$s to %2$s</string>
+    <string name="log_two_chapters">Chapters %1$s and %2$s</string>
+    <string name="log_progress">%1$d of %2$d</string>
+    <string name="log_unread">Unread</string>
+    <string name="chapter_download_failed_retry">Download failed. Retry.</string>
+    <string name="download_problem_unreadable">Couldn’t read this chapter from the source</string>
+    <string name="downloads_section_downloaded">Downloaded</string>
     <string name="history_title">History</string>
     <string name="history_reading">Reading</string>
     <string name="history_browsing">Browsing</string>

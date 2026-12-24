@@ -50,6 +50,8 @@ class DownloadManager @Inject constructor(
     private val downloadPreferences: DownloadPreferences,
     private val chapterImageStore: ChapterImageStore,
     private val authManager: HiddenCategoriesAuthManager,
+    private val runs: DownloadRuns,
+    private val problems: DownloadProblems,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val drain = DownloadDrain()
@@ -108,10 +110,15 @@ class DownloadManager @Inject constructor(
      * notification would just collide with the sync's own progress notification.
      */
     fun enqueue(chapters: List<ChapterEntity>, force: Boolean = false, startService: Boolean = true) {
-        queueWrites.submit { requestWriter.enqueue(chapters, force, startService) }
+        queueWrites.submit {
+            forgetFinishedRuns()
+            requestWriter.enqueue(chapters, force, startService)
+        }
         // Reserve the foreground slot now; the service awaits eligibility and writes.
         if (startService) requestServiceStart()
     }
+
+    private suspend fun forgetFinishedRuns() = runs.forgetFinished(chapterDao.getDownloadingNovelIds().toSet())
 
     fun cancel(chapter: ChapterEntity) = cancelDownloads(listOf(chapter))
 
@@ -154,12 +161,12 @@ class DownloadManager @Inject constructor(
     }
 
     fun retryChapter(chapter: ChapterEntity) {
-        queueWrites.submit { requestWriter.retryChapter(chapter) }
+        queueWrites.submit { forgetFinishedRuns(); requestWriter.retryChapter(chapter) }
         requestServiceStart()
     }
 
     fun retryAll(novelId: Long) {
-        queueWrites.submit { requestWriter.retryAll(novelId) }
+        queueWrites.submit { forgetFinishedRuns(); requestWriter.retryAll(novelId) }
         requestServiceStart()
     }
 
@@ -216,6 +223,7 @@ class DownloadManager @Inject constructor(
                             } ?: break
                             val chapter = picked.chapter
                             val attempt = picked.attempt
+                            runs.start(chapter.novelId, chapter.id)
                             // Look up the novel before starting the fetch so the progress
                             // notification can announce what's currently being downloaded —
                             // not just what just finished. With concurrent downloads the
@@ -237,7 +245,7 @@ class DownloadManager @Inject constructor(
                                 }
                                 val src = extensionManager.extensions.value
                                     .firstOrNull { it.id == attempt.key.novel.sourceId }?.source
-                                    ?: error("Source not available")
+                                    ?: throw SourceNotInstalledException()
                                 // Retry transient empty responses (the Royal Road blank-chapter
                                 // bug) before giving up; throws EmptyChapterContentException when
                                 // every attempt comes back empty, so the chapter fails instead of
@@ -260,7 +268,7 @@ class DownloadManager @Inject constructor(
                                     if (downloads.fail(attempt, DownloadFailure.CONNECTIVITY)) networkInterrupted.set(true)
                                     return@onFailure
                                 }
-                                downloads.fail(attempt, DownloadFailure.ERROR)
+                                if (downloads.fail(attempt, DownloadFailure.ERROR)) problems.record(chapter.id, it)
                             }
                         }
                     }

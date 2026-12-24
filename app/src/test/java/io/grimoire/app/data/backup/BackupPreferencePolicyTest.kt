@@ -11,7 +11,7 @@ import org.junit.Test
 class BackupPreferencePolicyTest {
     @Test fun `credentials never travel including unknown extension settings`() {
         listOf("tts_elevenlabs_api_key", "hidden_pin_hash", "hidden_pin_salt",
-            "hidden_biometric_enabled", "source.uninstalled.extension.password",
+            "hidden_biometric_enabled", "download_problems", "source.uninstalled.extension.password",
             "source.unknown.future_setting").forEach { assertFalse(it, shouldExportPreference(it)) }
     }
 

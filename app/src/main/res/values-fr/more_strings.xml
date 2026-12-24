@@ -5,15 +5,12 @@
     <string name="common_yesterday">Hier</string>
     <string name="action_pause">Pause</string>
     <string name="action_resume">Reprendre</string>
-    <string name="action_expand">Développer</string>
     <string name="action_show_more">Afficher plus</string>
-    <string name="action_collapse">Réduire</string>
     <string name="action_set">Définir l’heure</string>
     <string name="action_disconnect">Déconnecter</string>
     <string name="action_dismiss">Ignorer</string>
     <string name="action_skip">Passer</string>
     <string name="action_next">Suivant</string>
-    <string name="status_error">Erreur</string>
     <string name="status_completed">Terminé</string>
     <string name="status_queued">En attente</string>
     <string name="status_downloaded">Téléchargé</string>
@@ -147,8 +144,6 @@
     <!-- Downloads -->
     <string name="downloads_title">Téléchargements</string>
     <string name="downloads_settings">Paramètres de téléchargement</string>
-    <string name="downloads_no_filter_matches">Aucun téléchargement ne correspond aux filtres sélectionnés.</string>
-    <string name="downloads_clear_filters">Effacer les filtres</string>
     <string name="downloads_parallel">Téléchargements parallèles</string>
     <string name="downloads_parallel_summary">Nombre de chapitres téléchargés simultanément</string>
     <string name="downloads_move_to_top">Placer en tête</string>
@@ -156,14 +151,10 @@
     <string name="downloads_redownload">Télécharger à nouveau</string>
     <string name="downloads_delete_download">Supprimer le téléchargement</string>
     <string name="downloads_empty">Aucun téléchargement</string>
-    <string name="downloads_filter_downloading">En cours</string>
-    <string name="downloads_filter_queued">En attente</string>
-    <string name="downloads_filter_done">Terminés</string>
-    <string name="downloads_filter_failed">Échoués</string>
+    <string name="downloads_section_downloading">En cours</string>
+    <string name="downloads_section_failed">Échoués</string>
     <plurals name="downloads_count_downloaded"><item quantity="one">%1$d téléchargé</item><item quantity="many">%1$d téléchargés</item><item quantity="other">%1$d téléchargés</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="one">%1$d en attente</item><item quantity="many">%1$d en attente</item><item quantity="other">%1$d en attente</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="one">%1$d en cours</item><item quantity="many">%1$d en cours</item><item quantity="other">%1$d en cours</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="one">%1$d en échec</item><item quantity="many">%1$d en échec</item><item quantity="other">%1$d en échec</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">Statistiques</string>
@@ -203,6 +194,13 @@
     <string name="updates_unlocked">Débloqué</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Chapitres %1$s à %2$s</string>
+    <string name="log_two_chapters">Chapitres %1$s et %2$s</string>
+    <string name="log_progress">%1$d sur %2$d</string>
+    <string name="log_unread">Non lu</string>
+    <string name="chapter_download_failed_retry">Échec du téléchargement. Réessayer.</string>
+    <string name="download_problem_unreadable">Impossible de lire ce chapitre depuis la source</string>
+    <string name="downloads_section_downloaded">Téléchargés</string>
     <string name="history_title">Historique</string>
     <string name="history_reading">Lecture</string>
     <string name="history_browsing">Navigation</string>
