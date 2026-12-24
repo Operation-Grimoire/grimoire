@@ -841,6 +841,9 @@ class ReaderIntegrationTest {
         }
 
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
+        // On a small screen the row is now under the main button, which opens the first chapter.
+        // The list has room for it below its last row.
+        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
         compose.onNodeWithText(secondName).performClick()
         waitText(context.getString(R.string.error_source_not_available))
         val accepted = io {
