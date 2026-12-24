@@ -105,7 +105,10 @@
     <string name="tour_step_reader_read_aloud_body">章を読む代わりに聴けます。</string>
     <string name="tour_step_reader_chapters_title">次の章</string>
     <string name="tour_step_reader_chapters_body">ここで次の章へ進みます。反対側のボタンで前の章に戻れます。</string>
-    <string name="tour_step_reader_menu_body">この章を既読または未読にします。章が読み込めないときやサインインが必要なときは、ソースのウェブサイトで開けます。</string>
+    <string name="tour_step_reader_mark_read_title">既読にする</string>
+    <string name="tour_step_reader_mark_read_body">この章を既読または未読にします。</string>
+    <string name="tour_step_reader_webview_title">ウェブサイトを開く</string>
+    <string name="tour_step_reader_webview_body">章が読み込めないときやサインインが必要なときは、ソースのウェブサイトで開けます。</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">診断データは匿名で、個人データ、小説のタイトル、リンクは一切含まれません。</string>

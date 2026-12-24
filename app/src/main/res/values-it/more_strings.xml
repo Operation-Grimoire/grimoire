@@ -107,7 +107,10 @@
     <string name="tour_step_reader_read_aloud_body">Ascolta il capitolo invece di leggerlo.</string>
     <string name="tour_step_reader_chapters_title">Capitolo successivo</string>
     <string name="tour_step_reader_chapters_body">Passa al capitolo successivo da qui, o torna indietro con il pulsante all’altra estremità.</string>
-    <string name="tour_step_reader_menu_body">Segna questo capitolo come letto o non letto. Apri il capitolo sul sito della fonte se non si è caricato o se serve l’accesso.</string>
+    <string name="tour_step_reader_mark_read_title">Segna come letto</string>
+    <string name="tour_step_reader_mark_read_body">Segna questo capitolo come letto o non letto.</string>
+    <string name="tour_step_reader_webview_title">Apri sito web</string>
+    <string name="tour_step_reader_webview_body">Apri il capitolo sul sito della fonte se non si è caricato o se serve l’accesso.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">I dati diagnostici sono anonimi e non includono mai dati personali, titoli di romanzi o link.</string>

@@ -77,7 +77,7 @@ Keep the same package — the screen's main composable still calls the moved hel
 
 - **Every setting is a `SettingEntry`.** A page takes the row's name from the entry (`SettingsNavRow` / `SettingsSwitchRow` / `SettingsValueRow` in `ui/settings`, or `titleText` + `Modifier.settingAnchor`), so the settings search finds it and can point at it. The rows in `screen/settings/common` that take any title are only for names a user or a source gave. `SettingsListTest` checks both.
 - **State is a short value, never a sentence**, and never reveals a hidden category while it is locked or anything read in Incognito.
-- **An icon stands alone only when everybody knows it** (back, search, close, settings, overflow, refresh, filter, bookmark). Other actions get a label or go in `ActionsMenu`: the page's own actions first, then "Open website", then "Source settings". Keep labels out of a top bar whose title needs the room.
+- **An icon stands alone only when everybody knows it** (back, search, close, settings, overflow, refresh, filter, bookmark, the reader's mark-read check). Other actions get a label or go in `ActionsMenu`: the page's own actions first, then "Open website", then "Source settings". Keep labels out of a top bar whose title needs the room.
 - **Common controls sit at the bottom**, in the `FloatingToolbar` pill or the labeled bar of `SelectionBars.kt`.
 
 ## Navigation

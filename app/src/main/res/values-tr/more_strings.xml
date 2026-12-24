@@ -106,7 +106,10 @@
     <string name="tour_step_reader_read_aloud_body">Bölümü okumak yerine dinleyin.</string>
     <string name="tour_step_reader_chapters_title">Sonraki bölüm</string>
     <string name="tour_step_reader_chapters_body">Sonraki bölüme buradan geçin; geri dönmek için diğer uçtaki düğmeyi kullanın.</string>
-    <string name="tour_step_reader_menu_body">Bu bölümü okundu veya okunmadı olarak işaretleyin. Bölüm yüklenmediyse veya oturum açmanız gerekiyorsa kaynağın web sitesinde açın.</string>
+    <string name="tour_step_reader_mark_read_title">Okundu olarak işaretle</string>
+    <string name="tour_step_reader_mark_read_body">Bu bölümü okundu veya okunmadı olarak işaretleyin.</string>
+    <string name="tour_step_reader_webview_title">Web sitesini aç</string>
+    <string name="tour_step_reader_webview_body">Bölüm yüklenmediyse veya oturum açmanız gerekiyorsa kaynağın web sitesinde açın.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Tanılama verileri anonimdir; kişisel veri, roman başlığı veya bağlantı içermez.</string>

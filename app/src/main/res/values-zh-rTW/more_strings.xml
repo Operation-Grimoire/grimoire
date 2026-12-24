@@ -105,7 +105,10 @@
     <string name="tour_step_reader_read_aloud_body">收聽本章，不必閱讀。</string>
     <string name="tour_step_reader_chapters_title">下一章</string>
     <string name="tour_step_reader_chapters_body">在這裡前往下一章，或使用另一端的按鈕返回。</string>
-    <string name="tour_step_reader_menu_body">將本章標為已讀或未讀。如果章節未載入或需要登入，可在來源網站上開啟。</string>
+    <string name="tour_step_reader_mark_read_title">標為已讀</string>
+    <string name="tour_step_reader_mark_read_body">將本章標為已讀或未讀。</string>
+    <string name="tour_step_reader_webview_title">開啟網站</string>
+    <string name="tour_step_reader_webview_body">如果章節未載入或需要登入，可在來源網站上開啟。</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">診斷資料皆為匿名，絕不包含個人資料、小說標題或連結。</string>

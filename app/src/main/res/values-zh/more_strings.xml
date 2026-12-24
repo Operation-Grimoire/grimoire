@@ -102,7 +102,10 @@
     <string name="tour_step_reader_read_aloud_body">收听本章，无需阅读。</string>
     <string name="tour_step_reader_chapters_title">下一章</string>
     <string name="tour_step_reader_chapters_body">在这里前往下一章，或用另一端的按钮返回上一章。</string>
-    <string name="tour_step_reader_menu_body">将本章标为已读或未读。如果章节未加载或需要登录，可在书源网站上打开。</string>
+    <string name="tour_step_reader_mark_read_title">标为已读</string>
+    <string name="tour_step_reader_mark_read_body">将本章标为已读或未读。</string>
+    <string name="tour_step_reader_webview_title">打开网站</string>
+    <string name="tour_step_reader_webview_body">如果章节未加载或需要登录，可在书源网站上打开。</string>
 
     <!-- 隐私设置 -->
     <string name="privacy_diagnostics_note">诊断信息均为匿名，绝不包含个人数据、小说标题或链接。</string>

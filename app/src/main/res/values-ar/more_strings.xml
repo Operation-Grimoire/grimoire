@@ -110,7 +110,10 @@
     <string name="tour_step_reader_read_aloud_body">استمع إلى الفصل بدلًا من قراءته.</string>
     <string name="tour_step_reader_chapters_title">الفصل التالي</string>
     <string name="tour_step_reader_chapters_body">انتقل إلى الفصل التالي من هنا، أو ارجع بالزر الموجود في الطرف الآخر.</string>
-    <string name="tour_step_reader_menu_body">علّم هذا الفصل كمقروء أو غير مقروء. افتح الفصل على موقع المصدر إذا لم يُحمّل أو تطلّب تسجيل الدخول.</string>
+    <string name="tour_step_reader_mark_read_title">تعليم كمقروء</string>
+    <string name="tour_step_reader_mark_read_body">علّم هذا الفصل كمقروء أو غير مقروء.</string>
+    <string name="tour_step_reader_webview_title">فتح الموقع</string>
+    <string name="tour_step_reader_webview_body">افتح الفصل على موقع المصدر إذا لم يُحمّل أو تطلّب تسجيل الدخول.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">بيانات التشخيص مجهولة الهوية ولا تتضمن أبدًا بيانات شخصية أو عناوين روايات أو روابط.</string>

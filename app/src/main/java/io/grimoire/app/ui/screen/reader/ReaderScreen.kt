@@ -11,8 +11,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import io.grimoire.reading.state.AndroidViewportV1
+import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.LabeledActionButton
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
@@ -449,13 +451,19 @@ fun ReaderScreen(
             chapterPercent = if (showChapterProgressPercent) ((currentChapter?.readProgress ?: 0f) * 100).toInt() else null,
             novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
+            val read = currentChapter?.read == true
+            val markLabel = stringResource(if (read) R.string.reader_mark_unread else R.string.reader_mark_read)
+            // Used in every chapter, so it is not in the menu.
+            PlainTooltipIconButton(
+                onClick = viewModel::toggleRead,
+                tooltip = markLabel,
+                modifier = Modifier.tourTarget(TourKey.ReaderMarkRead),
+            ) {
+                Icon(if (read) AppIcons.CheckCircle else AppIcons.CheckCircleOutlined, contentDescription = markLabel)
+            }
             val chapterImageUrls = visiblePages.mapNotNull { it.imageUrl }
             val imagesShown = chapterImageUrls.all { it in revealedImageUrls }
             ActionsMenu(
-                MenuAction(
-                    stringResource(if (currentChapter?.read == true) R.string.reader_mark_unread else R.string.reader_mark_read),
-                    onClick = viewModel::toggleRead,
-                ),
                 if (hideInlineImages && chapterImageUrls.isNotEmpty()) {
                     MenuAction(
                         stringResource(if (imagesShown) R.string.reader_hide_images else R.string.reader_reveal_images),
@@ -465,7 +473,7 @@ fun ReaderScreen(
                     null
                 },
                 chapterWebUrl?.let { url -> MenuAction(stringResource(R.string.action_open_in_webview)) { onOpenWebView(url) } },
-                modifier = Modifier.tourTarget(TourKey.ReaderMenu),
+                modifier = if (chapterWebUrl != null) Modifier.tourTarget(TourKey.ReaderWebView) else Modifier,
             )
         }
 

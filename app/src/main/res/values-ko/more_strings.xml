@@ -105,7 +105,10 @@
     <string name="tour_step_reader_read_aloud_body">챕터를 읽는 대신 들어 보세요.</string>
     <string name="tour_step_reader_chapters_title">다음 챕터</string>
     <string name="tour_step_reader_chapters_body">여기서 다음 챕터로 이동하고, 반대쪽 버튼으로 이전 챕터로 돌아가요.</string>
-    <string name="tour_step_reader_menu_body">이 챕터를 읽음 또는 안 읽음으로 표시해요. 챕터가 로드되지 않거나 로그인이 필요하면 소스 웹사이트에서 여세요.</string>
+    <string name="tour_step_reader_mark_read_title">읽음으로 표시</string>
+    <string name="tour_step_reader_mark_read_body">이 챕터를 읽음 또는 안 읽음으로 표시해요.</string>
+    <string name="tour_step_reader_webview_title">웹사이트 열기</string>
+    <string name="tour_step_reader_webview_body">챕터가 로드되지 않거나 로그인이 필요하면 소스 웹사이트에서 여세요.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">진단 정보는 익명이며 개인 데이터, 소설 제목, 링크를 절대 포함하지 않아요.</string>

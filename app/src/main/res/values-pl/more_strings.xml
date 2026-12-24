@@ -108,7 +108,10 @@
     <string name="tour_step_reader_read_aloud_body">Słuchaj rozdziału zamiast go czytać.</string>
     <string name="tour_step_reader_chapters_title">Następny rozdział</string>
     <string name="tour_step_reader_chapters_body">Tutaj przejdziesz do następnego rozdziału, a przyciskiem po drugiej stronie wrócisz do poprzedniego.</string>
-    <string name="tour_step_reader_menu_body">Oznacz ten rozdział jako przeczytany lub nieprzeczytany. Otwórz rozdział na stronie źródła, jeśli się nie wczytał lub wymaga zalogowania.</string>
+    <string name="tour_step_reader_mark_read_title">Oznacz jako przeczytany</string>
+    <string name="tour_step_reader_mark_read_body">Oznacz ten rozdział jako przeczytany lub nieprzeczytany.</string>
+    <string name="tour_step_reader_webview_title">Otwórz stronę</string>
+    <string name="tour_step_reader_webview_body">Otwórz rozdział na stronie źródła, jeśli się nie wczytał lub wymaga zalogowania.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Dane diagnostyczne są anonimowe i nigdy nie zawierają danych osobowych, tytułów powieści ani linków.</string>

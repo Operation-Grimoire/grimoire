@@ -104,7 +104,10 @@
     <string name="tour_step_reader_read_aloud_body">ฟังตอนนี้แทนการอ่าน</string>
     <string name="tour_step_reader_chapters_title">ตอนถัดไป</string>
     <string name="tour_step_reader_chapters_body">ไปตอนถัดไปที่นี่ หรือย้อนกลับด้วยปุ่มที่อีกฝั่ง</string>
-    <string name="tour_step_reader_menu_body">ทำเครื่องหมายตอนนี้ว่าอ่านแล้วหรือยังไม่อ่าน เปิดบทในเว็บไซต์ของแหล่งที่มา หากโหลดไม่ได้หรือต้องลงชื่อเข้าใช้</string>
+    <string name="tour_step_reader_mark_read_title">ทำเครื่องหมายว่าอ่านแล้ว</string>
+    <string name="tour_step_reader_mark_read_body">ทำเครื่องหมายตอนนี้ว่าอ่านแล้วหรือยังไม่อ่าน</string>
+    <string name="tour_step_reader_webview_title">เปิดเว็บไซต์</string>
+    <string name="tour_step_reader_webview_body">เปิดบทในเว็บไซต์ของแหล่งที่มา หากโหลดไม่ได้หรือต้องลงชื่อเข้าใช้</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">ข้อมูลการวินิจฉัยเป็นแบบไม่ระบุตัวตน และไม่มีข้อมูลส่วนบุคคล ชื่อนิยาย หรือลิงก์</string>

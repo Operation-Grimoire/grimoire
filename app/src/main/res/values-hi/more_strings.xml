@@ -106,7 +106,10 @@
     <string name="tour_step_reader_read_aloud_body">अध्याय पढ़ने के बजाय सुनें।</string>
     <string name="tour_step_reader_chapters_title">अगला अध्याय</string>
     <string name="tour_step_reader_chapters_body">यहाँ से अगले अध्याय पर जाएँ, या दूसरे छोर के बटन से पीछे जाएँ।</string>
-    <string name="tour_step_reader_menu_body">इस अध्याय को पढ़ा या अनपढ़ा मार्क करें। अध्याय लोड न हो या साइन इन ज़रूरी हो, तो उसे स्रोत की वेबसाइट पर खोलें।</string>
+    <string name="tour_step_reader_mark_read_title">पढ़ा हुआ मार्क करें</string>
+    <string name="tour_step_reader_mark_read_body">इस अध्याय को पढ़ा या अनपढ़ा मार्क करें।</string>
+    <string name="tour_step_reader_webview_title">वेबसाइट खोलें</string>
+    <string name="tour_step_reader_webview_body">अध्याय लोड न हो या साइन इन ज़रूरी हो, तो उसे स्रोत की वेबसाइट पर खोलें।</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">डायग्नोस्टिक्स गुमनाम होते हैं और इनमें कभी भी निजी डेटा, उपन्यासों के शीर्षक या लिंक शामिल नहीं होते।</string>

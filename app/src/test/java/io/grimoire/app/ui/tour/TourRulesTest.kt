@@ -81,7 +81,7 @@ class TourRulesTest {
         // Stepping Back onto the step with the controls up shouldn't bounce forward.
         val watch = RevealWatch(TourKey.ReaderSettings)
         assertFalse(watch.update(setOf(TourKey.ReaderSettings)))
-        assertFalse(watch.update(setOf(TourKey.ReaderSettings, TourKey.ReaderMenu)))
+        assertFalse(watch.update(setOf(TourKey.ReaderSettings, TourKey.ReaderMarkRead)))
         assertFalse(watch.update(emptySet()))
         assertTrue(watch.update(setOf(TourKey.ReaderSettings)))
     }

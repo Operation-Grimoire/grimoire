@@ -108,7 +108,10 @@
     <string name="tour_step_reader_read_aloud_body">Слушайте главу, вместо того чтобы читать.</string>
     <string name="tour_step_reader_chapters_title">Следующая глава</string>
     <string name="tour_step_reader_chapters_body">Здесь можно перейти к следующей главе, а кнопкой на другом конце — вернуться назад.</string>
-    <string name="tour_step_reader_menu_body">Отметьте эту главу прочитанной или непрочитанной. Откройте главу на сайте источника, если она не загрузилась или нужен вход.</string>
+    <string name="tour_step_reader_mark_read_title">Отметить как прочитанную</string>
+    <string name="tour_step_reader_mark_read_body">Отметьте эту главу прочитанной или непрочитанной.</string>
+    <string name="tour_step_reader_webview_title">Открыть сайт</string>
+    <string name="tour_step_reader_webview_body">Откройте главу на сайте источника, если она не загрузилась или нужен вход.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Диагностика анонимна и никогда не включает личные данные, названия новелл или ссылки.</string>

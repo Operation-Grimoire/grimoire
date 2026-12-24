@@ -108,7 +108,10 @@
     <string name="tour_step_reader_read_aloud_body">Слухайте розділ замість читання.</string>
     <string name="tour_step_reader_chapters_title">Наступний розділ</string>
     <string name="tour_step_reader_chapters_body">Тут можна перейти до наступного розділу, а кнопкою з іншого боку — повернутися назад.</string>
-    <string name="tour_step_reader_menu_body">Позначте цей розділ прочитаним або непрочитаним. Відкрийте розділ на сайті джерела, якщо він не завантажився або потрібен вхід.</string>
+    <string name="tour_step_reader_mark_read_title">Позначити прочитаним</string>
+    <string name="tour_step_reader_mark_read_body">Позначте цей розділ прочитаним або непрочитаним.</string>
+    <string name="tour_step_reader_webview_title">Відкрити вебсайт</string>
+    <string name="tour_step_reader_webview_body">Відкрийте розділ на сайті джерела, якщо він не завантажився або потрібен вхід.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Діагностика анонімна й ніколи не містить особистих даних, назв новел чи посилань.</string>

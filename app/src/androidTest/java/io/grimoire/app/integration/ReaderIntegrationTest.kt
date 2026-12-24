@@ -79,21 +79,7 @@ class ReaderIntegrationTest {
     }
     private fun showReaderActions() {
         compose.onNodeWithText(paragraphs[0].trim()).performTouchInput { click(center) }
-        waitForReaderMenu()
-    }
-    private fun waitForReaderMenu() {
-        val menu = context.getString(R.string.action_more_actions)
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(menu).fetchSemanticsNodes().isNotEmpty() }
-    }
-    /** Fails when the menu offers the opposite, so it also checks what the reader thinks the state is. */
-    private fun chooseInReaderMenu(label: Int) {
-        openReaderMenuWith(label)
-        compose.onNodeWithText(context.getString(label)).performClick()
-    }
-    private fun openReaderMenuWith(label: Int) {
-        waitForReaderMenu()
-        compose.onNodeWithContentDescription(context.getString(R.string.action_more_actions)).performClick()
-        waitText(context.getString(label))
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(context.getString(R.string.reader_mark_read)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Before fun seedOwnedEmulator() {
@@ -366,7 +352,9 @@ class ReaderIntegrationTest {
         assertEquals(1, receipts())
 
         list.performTouchInput { click(center) }
-        chooseInReaderMenu(R.string.reader_mark_unread)
+        val markUnread = context.getString(R.string.reader_mark_unread)
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(markUnread).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(markUnread).performClick()
         compose.waitUntil(10_000) { !first().read && completionRecord().visual?.id?.let { it != firstWriter } == true }
         assertEquals(1L, completionRecord().intentRevision)
         list.performScrollToIndex(0)
@@ -407,7 +395,7 @@ class ReaderIntegrationTest {
     @Test fun manualReadFailureRetriesExactCommandAndUnreadSurvivesReopen() = journey("manual-retry") {
         openFirst(); showReaderActions()
         io { db.openHelper.writableDatabase.execSQL("CREATE TRIGGER integration_write_fault BEFORE UPDATE OF read ON chapters WHEN OLD.id=1 BEGIN SELECT RAISE(ABORT,'completion write failure'); END") }
-        chooseInReaderMenu(R.string.reader_mark_read)
+        compose.onNodeWithContentDescription(context.getString(R.string.reader_mark_read)).performClick()
         waitText(context.getString(R.string.reader_completion_save_error))
         assertFalse(first().read); assertNull(first().firstReadAt); assertEquals(0, receipts())
         assertEquals(0L, completionRecord().intentRevision)
@@ -417,7 +405,8 @@ class ReaderIntegrationTest {
         compose.waitUntil(10_000) { first().read }
         val firstReadAt = requireNotNull(first().firstReadAt)
         assertEquals(0L, firstReadAt % 1000); assertEquals(1L, completionRecord().intentRevision); assertEquals(1, receipts())
-        chooseInReaderMenu(R.string.reader_mark_unread)
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(context.getString(R.string.reader_mark_unread)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(context.getString(R.string.reader_mark_unread)).performClick()
         compose.waitUntil(10_000) { !first().read }
         assertEquals(firstReadAt, first().firstReadAt); assertEquals(2L, completionRecord().intentRevision); assertEquals(2, receipts())
         assertEquals(0f, first().readProgress, 0f); assertNull(checkpoint())
@@ -516,11 +505,12 @@ class ReaderIntegrationTest {
         }
         openFirst(); showReaderActions()
         io { db.openHelper.writableDatabase.execSQL("CREATE TRIGGER integration_write_fault BEFORE UPDATE OF wordCount ON chapters WHEN OLD.id=3 BEGIN SELECT RAISE(ABORT,'word count failure'); END") }
-        chooseInReaderMenu(R.string.reader_mark_read)
-        compose.waitUntil(10_000) { first().read }
+        compose.onNodeWithContentDescription(context.getString(R.string.reader_mark_read)).performClick()
+        val markUnread = context.getString(R.string.reader_mark_unread)
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(markUnread).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(first().read); val acceptedAt = first().firstReadAt
         assertEquals(1L, completionRecord().intentRevision); assertEquals(1, receipts())
-        chooseInReaderMenu(R.string.reader_mark_unread)
+        compose.onNodeWithContentDescription(markUnread).performClick()
         compose.waitUntil(10_000) { !first().read && receipts() == 2 }
         assertEquals(acceptedAt, first().firstReadAt); assertEquals(2L, completionRecord().intentRevision)
         compose.waitForIdle()
@@ -535,9 +525,9 @@ class ReaderIntegrationTest {
         compose.waitForIdle()
         assertFalse(first().read); assertEquals(acceptedAt, first().firstReadAt)
         assertEquals(2L, completionRecord().intentRevision); assertEquals(2, receipts())
+        compose.onNodeWithContentDescription(context.getString(R.string.reader_mark_read)).assertExists()
         assertEquals(0f, first().readProgress, 0f); assertNull(checkpoint())
-        snapshot("completion-partial-passed")
-        openReaderMenuWith(R.string.reader_mark_read); back()
+        snapshot("completion-partial-passed"); back()
     }
 
     @Test fun detailSelectedChaptersUseGuardedCompletion() = journey("detail-selected-chapters") {

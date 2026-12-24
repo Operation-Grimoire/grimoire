@@ -105,7 +105,10 @@
     <string name="tour_step_reader_read_aloud_body">Hör dir das Kapitel an, statt es zu lesen.</string>
     <string name="tour_step_reader_chapters_title">Nächstes Kapitel</string>
     <string name="tour_step_reader_chapters_body">Hier geht es zum nächsten Kapitel, mit der Schaltfläche am anderen Ende zurück.</string>
-    <string name="tour_step_reader_menu_body">Markiere dieses Kapitel als gelesen oder ungelesen. Öffne das Kapitel auf der Website der Quelle, wenn es nicht geladen wurde oder eine Anmeldung nötig ist.</string>
+    <string name="tour_step_reader_mark_read_title">Als gelesen markieren</string>
+    <string name="tour_step_reader_mark_read_body">Markiere dieses Kapitel als gelesen oder ungelesen.</string>
+    <string name="tour_step_reader_webview_title">Website öffnen</string>
+    <string name="tour_step_reader_webview_body">Öffne das Kapitel auf der Website der Quelle, wenn es nicht geladen wurde oder eine Anmeldung nötig ist.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Diagnosedaten sind anonym und enthalten nie persönliche Daten, Romantitel oder Links.</string>

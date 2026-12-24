@@ -10,7 +10,7 @@
     {"category": "feature", "text": "Statistics shows the chapters you read in each of the last 12 weeks."},
     {"category": "feature", "text": "The Tasks page is gone: Downloads and Updates show what is running."},
     {"category": "feature", "text": "Tours moved to About, and haptic feedback moved to Appearance."},
-    {"category": "feature", "text": "Buttons that were only an icon have a name, or are in a menu with names. In the reader, Mark read is in the menu, and Stop only shows while a chapter is read aloud or paused."},
+    {"category": "feature", "text": "Buttons that were only an icon have a name, or are in a menu with names. In the reader, Stop only shows while a chapter is read aloud or paused."},
     {"category": "fix", "text": "Extensions follows your content languages again. Show all languages is at the end of the list."},
     {"category": "fix", "text": "The storage total is smaller, because downloaded chapters are no longer counted twice. The Storage page has its bar back."},
     {"category": "fix", "text": "Statistics leaves out hidden categories while they are locked."},
