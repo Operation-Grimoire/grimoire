@@ -10,14 +10,15 @@ import javax.inject.Singleton
 /**
  * What kept a novel from updating.
  *
- * @property warnsAfter how many failed updates in a row it takes to warn the user, or null for a
- * problem that is only listed. Problems that only the user can fix warn at once.
+ * @property warnsAfter how many failed updates in a row it takes to warn the user, whatever made
+ * each of them fail. 0 warns at once, for what only the user can fix. Null is only listed: the
+ * novel did update.
  */
 internal enum class UpdateProblem(val warnsAfter: Int?) {
-    SOURCE_MISSING(1),
+    SOURCE_MISSING(0),
 
     /** The website wants a browser check. */
-    BLOCKED(1),
+    BLOCKED(0),
     NO_CONNECTION(3),
     NOT_RESPONDING(3),
     UNREADABLE(3),
@@ -38,8 +39,6 @@ internal fun updateProblemFor(message: String): UpdateProblem = when {
     message == ISSUE_NO_CHAPTERS -> UpdateProblem.NO_CHAPTERS
     message == ISSUE_CHAPTER_LIST_CHANGED -> UpdateProblem.CHAPTERS_GONE
     message == ISSUE_INCOMPLETE_DATA -> UpdateProblem.INCOMPLETE_DATA
-    // Paused because its source failed on other novels. Which novels of a source fail by
-    // themselves and which are skipped can differ between updates, so both are one problem.
     message == ISSUE_SOURCE_PAUSED -> UpdateProblem.NOT_RESPONDING
     isManyChaptersIssue(message) -> UpdateProblem.MANY_CHAPTERS
     else -> when (updateFailureFromStored(message)) {

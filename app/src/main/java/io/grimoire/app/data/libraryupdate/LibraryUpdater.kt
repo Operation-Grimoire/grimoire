@@ -124,12 +124,13 @@ class LibraryUpdater @Inject constructor(
                         try {
                             val current = novelDao.getById(novel.id) ?: continue
                             onProgress(done.get(), total, titleFor(current))
-                            val result = sourceGates.getValue(novel.sourceId).run(
+                            val gate = sourceGates.getValue(novel.sourceId)
+                            val result = gate.run(
                                 outcome = {
                                     when (it) {
-                                        NovelRefreshResult.Failed -> SourceSyncOutcome.FAILURE
-                                        NovelRefreshResult.Skipped -> SourceSyncOutcome.SKIPPED
-                                        else -> SourceSyncOutcome.SUCCESS
+                                        is NovelRefreshResult.Failed -> SourceSyncOutcome.Failure(it.reason)
+                                        NovelRefreshResult.Skipped -> SourceSyncOutcome.Skipped
+                                        else -> SourceSyncOutcome.Success
                                     }
                                 },
                             ) {
@@ -144,10 +145,10 @@ class LibraryUpdater @Inject constructor(
                                         extensions.firstOrNull { it.id == latest.sourceId }
                                             ?.info?.packageName.orEmpty(),
                                         UpdateIssueSeverity.ERROR,
-                                        ISSUE_SOURCE_PAUSED,
+                                        skippedNovelIssue(gate.lastFailure),
                                         inLibraryUpdate = true,
                                     )
-                                    NovelRefreshResult.Failed
+                                    NovelRefreshResult.SkippedWithSource
                                 }
                             }
                             when (result) {
@@ -158,7 +159,8 @@ class LibraryUpdater @Inject constructor(
                                     }
                                 }
                                 NovelRefreshResult.Warned -> warnings.incrementAndGet()
-                                NovelRefreshResult.Failed -> errors.incrementAndGet()
+                                is NovelRefreshResult.Failed, NovelRefreshResult.SkippedWithSource ->
+                                    errors.incrementAndGet()
                                 NovelRefreshResult.Skipped -> Unit
                             }
                         } catch (e: CancellationException) {
@@ -244,8 +246,7 @@ class LibraryUpdater @Inject constructor(
             retrySourceCall { src.getNovelDetails(Novel(url = novel.url, title = "", language = Language.UNKNOWN)) }
         }.getOrElse { e ->
             if (e is CancellationException) throw e
-            setFailure(novel, pkg, e, inLibraryUpdate)
-            return NovelRefreshResult.Failed
+            return setFailure(novel, pkg, e, inLibraryUpdate)
         }
 
         novel = novelDao.getById(novel.id) ?: return NovelRefreshResult.Skipped
@@ -255,8 +256,7 @@ class LibraryUpdater @Inject constructor(
             retrySourceCall { fetchAllChapters(src, fetched, window = 2) }
         }.getOrElse { e ->
             if (e is CancellationException) throw e
-            setFailure(novel, pkg, e, inLibraryUpdate)
-            return NovelRefreshResult.Failed
+            return setFailure(novel, pkg, e, inLibraryUpdate)
         }
 
         // Read and merge atomically after both network waits, so local edits cannot
@@ -408,9 +408,13 @@ class LibraryUpdater @Inject constructor(
     }
 
     /** Stores what went wrong in plain terms; the raw error only goes to the log. */
-    private suspend fun setFailure(novel: NovelEntity, pkg: String, e: Throwable, inLibraryUpdate: Boolean) {
+    private suspend fun setFailure(
+        novel: NovelEntity, pkg: String, e: Throwable, inLibraryUpdate: Boolean,
+    ): NovelRefreshResult.Failed {
         Log.w(TAG, "Refresh failed for novel ${novel.id}", e)
-        setIssue(novel, pkg, UpdateIssueSeverity.ERROR, updateFailureFor(e).code, inLibraryUpdate)
+        val reason = updateFailureFor(e)
+        setIssue(novel, pkg, UpdateIssueSeverity.ERROR, reason.code, inLibraryUpdate)
+        return NovelRefreshResult.Failed(reason)
     }
 
     private sealed interface NovelRefreshResult {
@@ -422,7 +426,10 @@ class LibraryUpdater @Inject constructor(
 
         /** Nothing was changed, and the problem was recorded. */
         data object Warned : NovelRefreshResult
-        data object Failed : NovelRefreshResult
+        data class Failed(val reason: UpdateFailure) : NovelRefreshResult
+
+        /** Not tried, because its source kept failing on other novels. Recorded like a failure. */
+        data object SkippedWithSource : NovelRefreshResult
         data object Skipped : NovelRefreshResult
     }
 

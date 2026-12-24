@@ -5,6 +5,7 @@ import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.counts
 import io.grimoire.app.data.local.entity.effectiveTotal
 import io.grimoire.app.data.local.entity.readPercent
+import io.grimoire.app.data.sync.LibraryDatabase
 import io.grimoire.ui.library.unreadCount
 import java.sql.DriverManager
 import org.junit.Assert.assertEquals
@@ -124,6 +125,36 @@ class ChapterObservationQueriesTest {
             assertEquals(400L, last(0))
             assertEquals(200L, last(1))
         }
+    }
+
+    /** On the app's own tables and indexes: these run again whenever a chapter or History changes. */
+    @Test fun historyAndNovelsAreNotScannedAgainForEachRow() {
+        val db = LibraryDatabase()
+        assertEquals(emptyList<String>(), db.repeatedScans(CHAPTER_READ_TIMES_QUERY))
+        assertEquals(emptyList<String>(), db.repeatedScans(LAST_OPENED_QUERY))
+
+        // What the queries were before: the check has to see it.
+        val byChapter = "SELECT 1 FROM chapters ch JOIN novels n ON n.id = ch.novelId WHERE EXISTS " +
+            "(SELECT 1 FROM reading_history h WHERE h.novelUrl = n.url AND h.chapterUrl = ch.url)"
+        val byHistory = "SELECT 1 FROM reading_history h WHERE NOT EXISTS " +
+            "(SELECT 1 FROM novels n WHERE n.id = h.novelId OR n.url = h.novelUrl)"
+        val joined = "SELECT 1 FROM chapters ch CROSS JOIN reading_history h WHERE h.chapterUrl > ch.url"
+        for (slow in listOf(byChapter, byHistory, joined)) assertEquals(slow, 1, db.repeatedScans(slow).size)
+    }
+
+    /** The tables [query] reads from start to end once for each row of another. */
+    private fun LibraryDatabase.repeatedScans(query: String): List<String> {
+        class Step(val id: Long, val parent: Long, val does: String)
+        val arguments = Regex(":\\w+").findAll(query).map { it.value }.distinct().map { 1L }.toList()
+        val steps = sql.query("EXPLAIN QUERY PLAN $query", arguments) { Step(it.long(0)!!, it.long(1)!!, it.text(3)!!) }
+        val byId = steps.associateBy { it.id }
+        fun Step.repeats(): Boolean {
+            val outer = byId[parent]
+            // A step after another one of the same query runs for each of its rows.
+            val inner = steps.any { it.parent == parent && it.id < id && (it.does.startsWith("SCAN") || it.does.startsWith("SEARCH")) }
+            return inner || (outer != null && outer.does.startsWith("CORRELATED"))
+        }
+        return steps.filter { it.does.startsWith("SCAN") && it.repeats() }.map { it.does }
     }
 
     @Test fun statisticsLeaveOutHiddenNovelsWhileTheyAreLocked() {

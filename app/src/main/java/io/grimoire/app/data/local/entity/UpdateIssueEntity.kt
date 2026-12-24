@@ -39,7 +39,7 @@ data class UpdateIssueEntity(
     val severity: Int,
     val message: String,
     val occurredAt: Long,
-    /** How many updates in a row ended with this problem. */
+    /** How many library updates in a row failed for this novel, for whatever reason. */
     @ColumnInfo(defaultValue = "1") val failures: Int = 1,
     /** Hidden by the user until the novel updates cleanly or its problem changes. */
     @ColumnInfo(defaultValue = "0") val dismissed: Boolean = false,
