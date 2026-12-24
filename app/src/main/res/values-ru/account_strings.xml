@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Не синхронизировано изменений: %1$d</string>
     <string name="sync_status_synced">Последняя синхронизация: %1$s</string>
     <string name="sync_status_retrying">Сейчас синхронизировать не удалось. Следующая попытка: %1$s</string>
+    <string name="sync_status_waiting">Изменения ждут отправки</string>
+    <string name="sync_status_waiting_body">Они сохранены на этом устройстве. Следующая попытка: %1$s</string>
     <string name="sync_status_not_accepted">Не удалось подтвердить вход. Синхронизируйте сейчас или выйдите и войдите снова.</string>
     <string name="sync_status_not_provisioned">Ваш аккаунт ещё настраивается. Нажмите «Синхронизировать» чуть позже.</string>
     <string name="sync_status_deleting">Этот аккаунт удаляется, поэтому больше не синхронизируется.</string>

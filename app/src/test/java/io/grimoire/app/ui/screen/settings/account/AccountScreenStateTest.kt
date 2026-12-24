@@ -38,6 +38,11 @@ class AccountScreenStateTest {
         assertEquals(SyncLine.Syncing, syncLineOf(SyncStatus.Syncing))
         assertEquals(SyncLine.Rejected(2), syncLineOf(SyncStatus.Synced(SyncReport(rejected = 2), at = 5, next = 10)))
         assertEquals(SyncLine.Synced(5), syncLineOf(SyncStatus.Synced(SyncReport(), at = 5, next = 10)))
+        // At the daily limit "Last synced" alone would hide that changes still wait.
+        val waiting = syncLineOf(SyncStatus.Synced(SyncReport(), at = 5, next = 10, sendsAt = 60))
+        assertEquals(SyncLine.Waiting(60), waiting)
+        assertFalse(waiting.isProblem)
+        assertFalse(waiting.showManageAccount)
     }
 
     @Test fun anOutageIsARetryNotAProblem() {

@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Eşitlenemeyen değişiklikler: %1$d</string>
     <string name="sync_status_synced">Son eşitleme: %1$s</string>
     <string name="sync_status_retrying">Şu anda eşitlenemedi. Sonraki deneme: %1$s</string>
+    <string name="sync_status_waiting">Gönderilmeyi bekleyen değişiklikler var</string>
+    <string name="sync_status_waiting_body">Bu cihazda kayıtlılar. Sonraki deneme: %1$s</string>
     <string name="sync_status_not_accepted">Oturumunuz doğrulanamadı. Şimdi eşitleyin ya da çıkış yapıp yeniden oturum açın.</string>
     <string name="sync_status_not_provisioned">Hesabın hâlâ kuruluyor. Birazdan Şimdi eşitle\'ye dokun.</string>
     <string name="sync_status_deleting">Bu hesap siliniyor, bu yüzden artık eşitlenmiyor.</string>

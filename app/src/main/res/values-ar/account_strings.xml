@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">تغييرات تعذّرت مزامنتها: %1$d</string>
     <string name="sync_status_synced">آخر مزامنة: %1$s</string>
     <string name="sync_status_retrying">تعذّرت المزامنة الآن. المحاولة التالية: %1$s</string>
+    <string name="sync_status_waiting">توجد تغييرات بانتظار الإرسال</string>
+    <string name="sync_status_waiting_body">هي محفوظة على هذا الجهاز. المحاولة التالية: %1$s</string>
     <string name="sync_status_not_accepted">تعذّر تأكيد تسجيل دخولك. زامن الآن، أو سجّل الخروج ثم الدخول مجددًا.</string>
     <string name="sync_status_not_provisioned">لا يزال حسابك قيد الإعداد. انقر على زامن الآن بعد قليل.</string>
     <string name="sync_status_deleting">يجري حذف هذا الحساب، لذا لم يعد يُزامن.</string>

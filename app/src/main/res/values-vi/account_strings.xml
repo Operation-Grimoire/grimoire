@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Thay đổi không đồng bộ được: %1$d</string>
     <string name="sync_status_synced">Đồng bộ lần cuối: %1$s</string>
     <string name="sync_status_retrying">Chưa thể đồng bộ lúc này. Lần thử tiếp theo: %1$s</string>
+    <string name="sync_status_waiting">Có thay đổi đang chờ gửi</string>
+    <string name="sync_status_waiting_body">Các thay đổi đã được lưu trên thiết bị này. Lần thử tiếp theo: %1$s</string>
     <string name="sync_status_not_accepted">Không thể xác nhận đăng nhập. Hãy đồng bộ ngay, hoặc đăng xuất rồi đăng nhập lại.</string>
     <string name="sync_status_not_provisioned">Tài khoản của bạn vẫn đang được thiết lập. Hãy nhấn Đồng bộ ngay sau giây lát.</string>
     <string name="sync_status_deleting">Tài khoản này đang bị xóa nên không còn đồng bộ.</string>

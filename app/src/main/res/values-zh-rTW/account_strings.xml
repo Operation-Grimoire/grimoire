@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">未能同步的變更：%1$d</string>
     <string name="sync_status_synced">上次同步：%1$s</string>
     <string name="sync_status_retrying">暫時無法同步。下次嘗試：%1$s</string>
+    <string name="sync_status_waiting">有變更正在等待傳送</string>
+    <string name="sync_status_waiting_body">變更已儲存在此裝置上。下次嘗試：%1$s</string>
     <string name="sync_status_not_accepted">無法確認你的登入狀態。請立即同步，或登出後重新登入。</string>
     <string name="sync_status_not_provisioned">你的帳號仍在設定中。請稍後輕觸「立即同步」。</string>
     <string name="sync_status_deleting">此帳號正在刪除，因此不再同步。</string>

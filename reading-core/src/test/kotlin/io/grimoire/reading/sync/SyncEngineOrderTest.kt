@@ -125,6 +125,25 @@ open class SyncEngineOrderTest {
         assertEquals(0.9, seen)
     }
 
+    @Test fun aPlaceThatWaitsIsReplacedByTheNextOne() = runBlocking {
+        val a = Device()
+        a.sync()
+        a.engine.queue(read(1))
+        for (place in listOf(0.1, 0.2, 0.3)) { now += 60_000; a.reads(place) }
+        a.engine.queue(SyncEdit.PutResume(NOVEL, ref(5).id))
+        a.engine.queue(SyncEdit.PutResume(NOVEL, ref(6).id))
+        assertEquals("The mark, one place and one resume", 3, a.store.outbox.size)
+
+        // One whose push went out unanswered stays as it was sent.
+        service.loseNextPushAnswer = true
+        a.syncFails()
+        now += 60_000; a.reads(0.4)
+        assertEquals(4, a.store.outbox.size)
+        a.sync()
+        assertEquals(0.4, a.progress()!!, 0.0)
+        assertEquals(0, a.store.outbox.size)
+    }
+
     @Test fun aLostAnswerIsSettledBeforeAnythingIsPulled() = runBlocking {
         val a = Device()
         val b = Device()

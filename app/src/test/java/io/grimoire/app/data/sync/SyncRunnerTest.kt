@@ -204,7 +204,7 @@ class SyncRunnerTest {
         install.save(ChapterEntity(novelId = addNovel(1), url = "/c/1", name = "Chapter 1"))
         val runner = runner()
         runner.start(connection)
-        advanceTimeBy(SyncRunner.SPACING)
+        advanceTimeBy(SyncRunner.READING)
         remote.calls.clear()
 
         // Reading on: each stop puts the sync off.
@@ -215,11 +215,29 @@ class SyncRunnerTest {
         assertEquals(emptyList<String>(), remote.calls)
         assertEquals(1L, count("sync_changes"))
         advanceTimeBy(2)
-        assertEquals(listOf("push 1", "pull"), remote.calls)
+        // Another device may have gone further: that comes first.
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
         assertEquals(ChapterProgress(0.5), (remote.sent.last().edit as SyncEdit.PutChapterState).progress)
         // The reader rests on: nothing more to send.
-        advanceTimeBy(SyncRunner.SPACING * 3)
-        assertEquals(1, remote.pulls())
+        advanceTimeBy(SyncRunner.READING * 2)
+        assertEquals(2, remote.pulls())
+    }
+
+    @Test fun aReaderWhoNeverRestsIsSentOnceAMinute() = runTest {
+        install.save(ChapterEntity(novelId = addNovel(1), url = "/c/1", name = "Chapter 1"))
+        val runner = runner()
+        runner.start(connection)
+        advanceTimeBy(SyncRunner.READING)
+        remote.calls.clear()
+
+        // Scrolling on every second, for five minutes.
+        for (n in 1..300) {
+            scrollTo(n / 400.0)
+            advanceTimeBy(1_000)
+        }
+        val pushes = remote.calls.count { it.startsWith("push") }
+        assertTrue("$pushes pushes", pushes in 4..5)
+        assertEquals(List(pushes) { listOf("pull", "push 1", "pull") }.flatten(), remote.calls)
     }
 
     @Test fun progressAloneKeepsItsDistanceFromTheLastSync() = runTest {
@@ -235,8 +253,8 @@ class SyncRunnerTest {
             advanceTimeBy(SETTLE + 1)
         }
         assertEquals(emptyList<String>(), remote.calls)
-        advanceTimeBy(SyncRunner.SPACING - testScheduler.currentTime + 1)
-        assertEquals(listOf("push 1", "pull"), remote.calls)
+        advanceTimeBy(SyncRunner.READING - testScheduler.currentTime + 1)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
 
         // Anything else goes as soon as it settles, and the progress with it.
         remote.calls.clear()
@@ -245,7 +263,7 @@ class SyncRunnerTest {
         exec("UPDATE chapters SET read = 1")
         changes.emit(Unit)
         advanceTimeBy(SETTLE + 1)
-        assertEquals(listOf("push 1", "pull"), remote.calls)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
     }
 
     @Test fun aRefreshSyncsOnceAndNotSoonAgain() = runTest {
@@ -305,7 +323,8 @@ class SyncRunnerTest {
         off -= 3_600_000
         scrollTo(0.5)
         advanceTimeBy(SETTLE + 1)
-        assertEquals(3, remote.pulls())
+        // The novel's own edit was the first push.
+        assertEquals(2, remote.calls.count { it == "push 1" })
     }
 
     @Test fun whatWaitedForAFullPullGoesInTheSyncAfterIt() = runTest {
@@ -316,11 +335,11 @@ class SyncRunnerTest {
         runner.start(connection)
         runCurrent()
         // The novel went first and was refused; the progress the pull left no gap for goes next.
-        assertEquals(listOf("register", "push 1", "pull", "push 1", "pull"), remote.calls)
+        assertEquals(listOf("register", "push 1", "pull", "pull", "push 1", "pull"), remote.calls)
         assertTrue((remote.sent.last().edit as SyncEdit.PutChapterState).progress != null)
         assertEquals(0L, count("sync_changes"))
         advanceTimeBy(INTERVAL - 1)
-        assertEquals(2, remote.pulls())
+        assertEquals(3, remote.pulls())
     }
 
     @Test fun aRefreshDoesNotCutABackoffShortOrEndAHalt() = runTest {

@@ -248,19 +248,26 @@ class SyncRunnerAccountTest {
         }
     }
 
-    @Test fun theWaitTheServiceAsksForIsKept() = runTest {
+    @Test fun theWaitTheServiceAsksForIsKeptUnlessAPersonAsks() = runTest {
         val runner = runner()
         remote.refusal = SyncRemoteException(RemoteFailure.UNAVAILABLE, "busy", retryAfterSeconds = 120)
         runner.start(connection)
         runCurrent()
         assertEquals(SyncStatus.Failed(RemoteFailure.UNAVAILABLE, "busy", 0, 120_000), runner.status.value)
 
-        // Longer than the runner's own first wait, and a person does not cut it short.
-        assertTrue(runner.syncNow())
+        // Longer than the runner's own first wait. Neither a change nor a nudge cuts it short.
+        remote.refusal = SyncRemoteException(RemoteFailure.UNAVAILABLE, "busy", retryAfterSeconds = 120)
+        runner.nudge()
+        runner.refresh()
         advanceTimeBy(120_000)
         assertEquals(1, remote.pulls())
         runCurrent()
         assertEquals(2, remote.pulls())
+
+        // A person is tried for once.
+        assertTrue(runner.syncNow())
+        runCurrent()
+        assertEquals(3, remote.pulls())
         assertTrue(runner.status.value is SyncStatus.Synced)
     }
 

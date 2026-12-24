@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">동기화하지 못한 변경사항: %1$d</string>
     <string name="sync_status_synced">마지막 동기화: %1$s</string>
     <string name="sync_status_retrying">지금은 동기화하지 못했습니다. 다음 시도: %1$s</string>
+    <string name="sync_status_waiting">전송 대기 중인 변경사항이 있습니다</string>
+    <string name="sync_status_waiting_body">변경사항은 이 기기에 저장되어 있습니다. 다음 시도: %1$s</string>
     <string name="sync_status_not_accepted">로그인을 확인하지 못했어요. 지금 동기화하거나 로그아웃한 후 다시 로그인하세요.</string>
     <string name="sync_status_not_provisioned">계정을 아직 준비하는 중입니다. 잠시 후 지금 동기화를 누르세요.</string>
     <string name="sync_status_deleting">이 계정은 삭제 중이므로 더 이상 동기화되지 않습니다.</string>

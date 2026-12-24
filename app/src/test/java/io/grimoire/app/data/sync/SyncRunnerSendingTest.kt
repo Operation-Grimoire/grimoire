@@ -1,0 +1,413 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SyncClock
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncRemoteException
+import io.grimoire.reading.sync.SyncSession
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Random
+
+/** What the runner does when the app is left, when a place is about to be shown, and at the account's daily limit. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SyncRunnerSendingTest {
+    private val remote = StandInRemote()
+    private val install = LibraryInstall(remote, Random(1), Random(2))
+    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+    private val connection = SyncConnection(SyncSession("owner", "http://127.0.0.1:1") { "token" }, INTERVAL)
+    private var enqueued = 0
+    private var incognito = false
+
+    private fun TestScope.runner() = SyncRunner(
+        database = install.database,
+        scope = backgroundScope,
+        device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+        remoteFor = { remote },
+        changes = changes,
+        clock = SyncClock.wallOnly { testScheduler.currentTime },
+        random = Random(1),
+    )
+
+    private fun TestScope.leaving(runner: SyncRunner) = SendOnLeave(runner, backgroundScope, { incognito }) { enqueued++ }
+
+    /** A runner that has just synced, with a chapter the reader can move in. */
+    private suspend fun TestScope.synced(): SyncRunner {
+        val novel = install.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel 1", favorite = true))
+        install.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1"))
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        remote.calls.clear()
+        return runner
+    }
+
+    private suspend fun scrollTo(progress: Double) {
+        install.exec("UPDATE chapters SET readProgress = ?", progress)
+        changes.emit(Unit)
+    }
+
+    private fun count(from: String): Long = install.database.sql.query("SELECT COUNT(*) FROM $from") { it.long(0)!! }.single()
+
+    /** The answer at the daily limit, as the client reads it: not an answer about the changes. */
+    private fun limit(seconds: Long?) = SyncRemoteException(
+        RemoteFailure.UNAVAILABLE, "Too many changes today", retryAfterSeconds = seconds, throttled = true,
+    )
+
+    private fun waiting() = count("sync_outbox WHERE rejection IS NULL") + count("sync_changes")
+
+    // Leaving the app
+
+    @Test fun leavingSendsThePlaceAtOnce() = runTest {
+        val runner = synced()
+        advanceTimeBy(1_000)
+        scrollTo(0.4)
+        runCurrent()
+        leaving(runner).left()
+        runCurrent()
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(1, enqueued)
+        // The work the system then runs finds nothing left to do.
+        remote.calls.clear()
+        assertEquals(SyncRunner.Sending.DONE, sendAfterLeaving(runner) { incognito })
+        assertEquals(emptyList<String>(), remote.calls)
+    }
+
+    @Test fun leavingWithNothingToSendAsksForNothing() = runTest {
+        val runner = synced()
+        advanceTimeBy(SyncRunner.SPACING * 2)
+        leaving(runner).left()
+        runCurrent()
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(0, enqueued)
+    }
+
+    @Test fun nothingIsSentFromIncognitoOrAfterSigningOut() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        incognito = true
+        leaving(runner).left()
+        runCurrent()
+        assertEquals(SyncRunner.Sending.STOPPED, sendAfterLeaving(runner) { incognito })
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(0, enqueued)
+
+        incognito = false
+        runner.leave()
+        leaving(runner).left()
+        val before = testScheduler.currentTime
+        assertEquals(SyncRunner.Sending.STOPPED, sendAfterLeaving(runner) { incognito })
+        assertEquals(START_TIMEOUT, testScheduler.currentTime - before)
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(0, enqueued)
+    }
+
+    @Test fun leavingOfflineLeavesItToTheSystem() = runTest {
+        val runner = synced()
+        remote.failures += RemoteFailure.UNAVAILABLE
+        scrollTo(0.4)
+        leaving(runner).left()
+        runCurrent()
+        assertEquals(1, remote.calls.size)
+        assertEquals(1, enqueued)
+        assertTrue((runner.status.value as SyncStatus.Failed).next != null)
+
+        // The network is back: the work does not sit out the runner's own wait.
+        remote.calls.clear()
+        assertEquals(SyncRunner.Sending.DONE, sendAfterLeaving(runner) { incognito })
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+    }
+
+    @Test fun theWorkWaitsForTheRunnerToStartAndNoLongerThanItsLimit() = runTest {
+        val runner = synced()
+        runner.stop()
+        scrollTo(0.4)
+        val sending = async { sendAfterLeaving(runner) { incognito } }
+        advanceTimeBy(START_TIMEOUT / 2)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncRunner.Sending.DONE, sending.await())
+
+        // A service that never answers does not keep the device awake.
+        scrollTo(0.5)
+        remote.hold = CompletableDeferred()
+        val before = testScheduler.currentTime
+        assertEquals(SyncRunner.Sending.LATER, sendAfterLeaving(runner) { incognito })
+        assertEquals(SEND_TIMEOUT, testScheduler.currentTime - before)
+    }
+
+    @Test fun theWorkStopsWhenOnlyAPersonCanHelp() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.failures += RemoteFailure.SIGNED_OUT
+        assertEquals(SyncRunner.Sending.STOPPED, sendAfterLeaving(runner) { incognito })
+        remote.calls.clear()
+        assertEquals(SyncRunner.Sending.STOPPED, sendAfterLeaving(runner) { incognito })
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(1L, waiting())
+    }
+
+    // Before a place is shown
+
+    @Test fun whatOthersChangedIsBroughtBeforeAPlaceIsShown() = runTest {
+        val runner = synced()
+        assertTrue(runner.canFetch)
+        advanceTimeBy(7_000)
+        assertEquals(7_000L, runner.sinceFetch)
+        scrollTo(0.4)
+        assertTrue(runner.latest())
+        // Only fetched: the place of this device goes at its own time.
+        assertEquals(listOf("pull"), remote.calls)
+        assertEquals(0L, runner.sinceFetch)
+        assertEquals(1L, waiting())
+    }
+
+    @Test fun aSlowAnswerIsNotWaitedForButStillArrives() = runTest {
+        val runner = synced()
+        val hold = CompletableDeferred<Unit>()
+        remote.hold = hold
+        assertNull(withTimeoutOrNull(1_500) { runner.latest() })
+        assertEquals(1_500L, testScheduler.currentTime)
+        hold.complete(Unit)
+        runCurrent()
+        assertEquals(0L, runner.sinceFetch)
+        assertEquals(listOf("pull"), remote.calls)
+    }
+
+    @Test fun nothingIsAskedWhileTheRunnerCannotAnswer() = runTest {
+        val off = runner()
+        assertFalse(off.canFetch)
+        assertFalse(off.latest())
+        assertNull(off.sinceFetch)
+
+        val runner = synced()
+        remote.failures += RemoteFailure.UNAVAILABLE
+        runner.syncNow()
+        runCurrent()
+        remote.calls.clear()
+        assertFalse(runner.canFetch)
+        assertFalse(runner.latest())
+        assertEquals(emptyList<String>(), remote.calls)
+    }
+
+    @Test fun someoneWhoWaitsIsNotLeftWaitingWhenSyncStops() = runTest {
+        val runner = synced()
+        remote.hold = CompletableDeferred()
+        val latest = async { runner.latest() }
+        runCurrent()
+        runner.stop()
+        assertFalse(latest.await())
+    }
+
+    // News
+
+    @Test fun aNudgeFetchesAndSendsNothing() = runTest {
+        val runner = synced()
+        advanceTimeBy(1_000)
+        scrollTo(0.4)
+        runner.nudge()
+        runCurrent()
+        assertEquals(listOf("pull"), remote.calls)
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(1_000L, (runner.status.value as SyncStatus.Synced).at)
+        // The place still goes at its time.
+        remote.calls.clear()
+        advanceTimeBy(SyncRunner.READING)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+    }
+
+    @Test fun aReadMarkIsNotHeldBackByAFetchThatCameFirst() = runTest {
+        val runner = synced()
+        advanceTimeBy(1_000)
+        install.exec("UPDATE chapters SET read = 1")
+        changes.emit(Unit)
+        runner.nudge()
+        runCurrent()
+        assertEquals(listOf("pull"), remote.calls)
+        advanceTimeBy(SyncRunner.SETTLE + 1)
+        assertEquals(1, remote.calls.count { it == "push 1" })
+    }
+
+    @Test fun fetchingEachMinuteDoesNotPutOffTheSyncAtTheInterval() = runTest {
+        val runner = synced()
+        while (testScheduler.currentTime < INTERVAL - 60_000) {
+            advanceTimeBy(60_000)
+            runner.nudge()
+        }
+        runCurrent()
+        val synced = runner.status.value as SyncStatus.Synced
+        assertEquals(INTERVAL, synced.next)
+    }
+
+    // Coming back
+
+    @Test fun comingBackCutsTheWaitAfterAFailureShortButEndsNoHalt() = runTest {
+        val runner = synced()
+        repeat(4) { remote.failures += RemoteFailure.UNAVAILABLE }
+        runner.syncNow()
+        // Three failures: the next wait is four times the first.
+        advanceTimeBy(SyncRunner.RETRY_BASE * 3 + 1)
+        assertEquals(3, remote.pulls())
+        // At once after the last try there is nothing new to learn.
+        runner.returned()
+        runCurrent()
+        assertEquals(3, remote.pulls())
+        advanceTimeBy(SyncRunner.SPACING)
+        runner.returned()
+        runCurrent()
+        assertEquals(4, remote.pulls())
+
+        advanceTimeBy(SyncRunner.SPACING)
+        runner.returned()
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+
+        remote.failures += RemoteFailure.SIGNED_OUT
+        runner.syncNow()
+        runCurrent()
+        remote.calls.clear()
+        advanceTimeBy(INTERVAL)
+        runner.returned()
+        runCurrent()
+        assertEquals(emptyList<String>(), remote.calls)
+    }
+
+    // The daily limit
+
+    @Test fun atTheDailyLimitNothingIsLostAndNewsStillArrives() = runTest {
+        val runner = synced()
+        // The stand-in refused the novel's own edit.
+        val refused = (runner.status.value as SyncStatus.Synced).rejected
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(1L, waiting())
+        val synced = runner.status.value as SyncStatus.Synced
+        assertEquals(SyncRunner.MAX_HELD, synced.sendsAt)
+        assertEquals(refused, synced.rejected)
+
+        // News is fetched at every interval and nudge, and nothing is pushed.
+        remote.calls.clear()
+        runner.nudge()
+        runCurrent()
+        assertEquals(listOf("pull"), remote.calls)
+        scrollTo(0.5)
+        advanceTimeBy(SyncRunner.MAX_HELD - testScheduler.currentTime - 1)
+        assertTrue("${remote.pulls()} pulls", remote.pulls() >= 4)
+        assertFalse(remote.calls.any { it.startsWith("push") })
+        assertEquals(SyncRunner.MAX_HELD, (runner.status.value as SyncStatus.Synced).sendsAt)
+        assertTrue(runner.canFetch)
+
+        // After an hour it is tried again, whatever the service said; the newest place goes.
+        remote.calls.clear()
+        advanceTimeBy(2)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(0L, waiting())
+        assertNull((runner.status.value as SyncStatus.Synced).sendsAt)
+    }
+
+    @Test fun aLimitThatHoldsIsAskedAboutOnceAnHour() = runTest {
+        val runner = synced()
+        repeat(100) { remote.pushRefusals += limit(20 * 3_600) }
+        scrollTo(0.4)
+        advanceTimeBy(8 * 3_600_000L)
+        val pushes = remote.calls.count { it.startsWith("push") }
+        assertTrue("$pushes pushes", pushes in 7..9)
+        assertEquals(1L, waiting())
+        assertTrue((runner.status.value as SyncStatus.Synced).sendsAt != null)
+    }
+
+    @Test fun aPersonIsAlwaysTriedForOnceAtTheLimit() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        repeat(2) { remote.pushRefusals += limit(20 * 3_600) }
+        runner.syncNow()
+        runCurrent()
+        remote.calls.clear()
+        runner.syncNow()
+        runCurrent()
+        assertEquals(1, remote.calls.count { it.startsWith("push") })
+        runner.syncNow()
+        runCurrent()
+        assertEquals(0L, waiting())
+    }
+
+    @Test fun openingTheAppTriesAgainAfterAWhile() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        runner.syncNow()
+        runCurrent()
+        remote.calls.clear()
+        advanceTimeBy(SyncRunner.SPACING)
+        runner.returned()
+        runCurrent()
+        assertFalse(remote.calls.any { it.startsWith("push") })
+        advanceTimeBy(SyncRunner.RETRY_ON_RETURN)
+        remote.calls.clear()
+        runner.returned()
+        runCurrent()
+        assertEquals(1, remote.calls.count { it.startsWith("push") })
+        assertEquals(0L, waiting())
+    }
+
+    @Test fun leavingAtTheLimitDoesNotPushAgainButIsNotForgotten() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        runner.syncNow()
+        runCurrent()
+        remote.calls.clear()
+        leaving(runner).left()
+        runCurrent()
+        assertEquals(1, enqueued)
+        assertEquals(SyncRunner.Sending.LATER, sendAfterLeaving(runner) { incognito })
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(1L, waiting())
+    }
+
+    @Test fun aShortLimitIsWaitedOutAndNoMore() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(null)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(SyncRunner.RETRY_BASE, (runner.status.value as SyncStatus.Synced).sendsAt)
+        advanceTimeBy(SyncRunner.RETRY_BASE + 1)
+        assertEquals(0L, waiting())
+    }
+
+    @Test fun atTheLimitWithNothingLeftToSendNobodyIsTold() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        runner.syncNow()
+        runCurrent()
+        install.exec("DELETE FROM sync_outbox")
+        install.exec("DELETE FROM sync_changes")
+        runner.nudge()
+        runCurrent()
+        assertNull((runner.status.value as SyncStatus.Synced).sendsAt)
+    }
+
+    private companion object {
+        const val INTERVAL = 15 * 60_000L
+    }
+}

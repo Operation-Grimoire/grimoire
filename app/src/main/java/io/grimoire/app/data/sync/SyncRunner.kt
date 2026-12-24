@@ -9,6 +9,7 @@ import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncEngine
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncLimits
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -104,6 +106,11 @@ sealed interface SyncStatus {
         val next: Long,
         /** Includes edits still set aside from earlier attempts. */
         val rejected: Int = report.rejected,
+        /**
+         * Changes of this device wait to be sent, and are tried again at this time: the
+         * service takes no more of them for now. What other devices changed still arrives.
+         */
+        val sendsAt: Long? = null,
     ) : SyncStatus
 
     /**
@@ -131,9 +138,13 @@ sealed interface SyncStatus {
  * [SyncEngine.sync]), so a failed sync is simply run again later:
  * - The service or the network failed ([RemoteFailure.UNAVAILABLE],
  *   [RemoteFailure.REQUEST_IN_FLIGHT]): again after [RETRY_BASE], doubling up to the
- *   interval. Only [syncNow] cuts that wait short; a change of the library does not.
- *   A wait the service asked for ([SyncRemoteException.retryAfterSeconds]) is kept in
- *   full, also by [syncNow], which then syncs when it is over.
+ *   interval. [syncNow] cuts that wait short, and so does coming back to the app
+ *   ([returned]); a change of the library does not. A wait the service asked for
+ *   ([SyncRemoteException.retryAfterSeconds]) is kept, but never trusted for longer than
+ *   [MAX_HELD], and a person who asks is always tried for once.
+ * - The service takes no more changes for now ([SyncRemoteException.throttled]), as at the
+ *   account's daily limit: nothing is lost, and the changes stay queued. Until they are
+ *   tried again, after the wait it asked for or [MAX_HELD], the runner only fetches.
  * - Nobody is signed in, the service refused the sign-in, or the account takes no sync
  *   ([HALTING]), or the store belongs to another account: no more syncs until
  *   [syncNow] or [start]. The queue stays as it is.
@@ -142,8 +153,12 @@ sealed interface SyncStatus {
  * [changes] emits when a table the library syncs may have changed. The runner then
  * waits [settleMillis] for the user to finish, and syncs if the mirror noted a change.
  * The reader saves its place at every stop, so that wait is also how long a reader has
- * to rest before the place is sent, and [SPACING] is the least time from the last sync to
- * one that has nothing else to send.
+ * to rest before the place is sent. Someone who never rests is not waited for longer than
+ * [READING], which is also the least time from the last sync that sent to one that has
+ * only a place to send. Leaving the app sends at once ([sendNow], [sendWaiting]).
+ *
+ * A sync that only has to bring news ([nudge], [latest]) sends nothing, so that news from
+ * one device does not make another send its place sooner.
  *
  * Nothing runs until [start]: an app that never starts it never touches the sync
  * tables and has no triggers.
@@ -204,6 +219,9 @@ class SyncRunner(
     /** The connection of the running session, or null when off. */
     val connection: SyncConnection? get() = session?.connection
 
+    /** The service takes no more changes, since [since] and until they are tried again at [until]. */
+    private class Full(val since: Long, val until: Long)
+
     private inner class Session(
         val connection: SyncConnection,
         val engine: SyncEngine,
@@ -212,22 +230,68 @@ class SyncRunner(
         private var first: Boolean,
     ) {
         val wake = Channel<Unit>(Channel.CONFLATED)
+
+        /** A person asked: whatever wait runs is over. */
         val asked = AtomicBoolean(false)
+
+        /** The app came back. */
+        val returned = AtomicBoolean(false)
+
+        /** Whoever woke the runner has something to send. Without it a wake only fetches. */
+        val sends = AtomicBoolean(false)
         lateinit var job: Job
 
-        /** When the last sync ended, finished or failed, by [elapsed]. Null before the first. */
+        /** When the last sync or fetch ended, finished or failed, by [elapsed]. Null before the first. */
         @Volatile var ended: Long? = null
 
-        /** What is left of [SPACING] since the last sync. */
-        fun spacing(): Long {
-            val since = elapsed() - (ended ?: return 0)
+        /** When the last sync that could send ended, by [elapsed]. */
+        @Volatile var sent: Long? = null
+
+        /** When the first change not sent yet was heard of, by [elapsed]. */
+        @Volatile var changed: Long? = null
+
+        /** A request would be answered now: the runner is not waiting out a failure, nor halted. */
+        @Volatile var ready = false
+
+        /** While the service takes no more changes: when it said so, and when they are tried again, by [elapsed]. */
+        @Volatile var full: Full? = null
+
+        /** How many syncs and fetches began, and the number of the last one that ended. */
+        @Volatile var began = 0L
+        val done = MutableStateFlow(0L)
+        val busy get() = began != done.value
+
+        /** What is left of [span] since [from]. */
+        fun left(span: Long, from: Long?): Long {
+            val since = elapsed() - (from ?: return 0)
             // A clock without a monotonic reading can be set back: that is no reason to wait longer.
-            return if (since in 0 until SPACING) SPACING - since else 0
+            return if (since in 0 until span) span - since else 0
         }
 
-        /** Waits for [syncNow], and lets changes of the library pass. */
-        suspend fun awaitRequest() {
-            do wake.receive() while (!asked.get())
+        fun request(send: Boolean) {
+            if (send) sends.set(true)
+            wake.trySend(Unit)
+        }
+
+        /** Something of this device waits to be sent. What only waits for the account's own records does not count. */
+        suspend fun waits(): Boolean = database.transaction { sql ->
+            sql.query(
+                "SELECT EXISTS (SELECT 1 FROM sync_changes WHERE field != '${LibraryMirror.BACKFILL}') " +
+                    "OR EXISTS (SELECT 1 FROM sync_outbox WHERE rejection IS NULL) " +
+                    "OR EXISTS (SELECT 1 FROM sync_hidden_lock_outbox WHERE rejection IS NULL)",
+            ) { it.long(0) == 1L }.single()
+        }
+
+        /**
+         * Waits for [syncNow], or for the app to come back once [untilReturn] has passed since
+         * the last try, and lets changes of the library pass. With null only a person is heard.
+         */
+        suspend fun awaitRequest(untilReturn: Long?) {
+            while (true) {
+                wake.receive()
+                if (asked.get()) return
+                if (untilReturn != null && returned.getAndSet(false) && left(untilReturn, ended) == 0L) return
+            }
         }
 
         private var offered = false
@@ -255,6 +319,23 @@ class SyncRunner(
                         }
                     }
                 }
+            }
+        }
+
+        /**
+         * Pulls and sends nothing. Null when it cannot: before the first sync, or while a push
+         * waits for its answer, which only a [sync] settles.
+         */
+        suspend fun fetch(): SyncReport? {
+            if (first) return null
+            reconcilePendingDeferred()
+            return try {
+                val report = engine.fetch() ?: return null
+                reconcilePendingDeferred()
+                books?.synced(report)
+                report
+            } finally {
+                anchors.save(engine.monotonicAnchor)
             }
         }
 
@@ -443,37 +524,128 @@ class SyncRunner(
     }
 
     /**
-     * Asks for a sync now, also after a failure that stopped the syncs. When the service
-     * asked for a wait, the sync comes at the end of it. False when sync is off.
+     * Asks for a sync now, also after a failure that stopped the syncs, and also while a
+     * wait the service asked for runs: a person who asks is tried for once. False when sync
+     * is off.
      */
     fun syncNow(): Boolean {
         val running = session ?: return false
         running.asked.set(true)
-        running.wake.trySend(Unit)
+        running.request(send = true)
         return true
     }
 
-    /**
-     * Asks for what other devices changed, because the app came to the foreground or a
-     * novel was opened. It may be called at any time and as often as that happens: it does
-     * nothing while a sync runs, for [SPACING] after one ended, or while the runner backs off
-     * or is halted.
-     */
-    fun refresh() {
-        val running = session ?: return
-        if (_status.value == SyncStatus.Syncing || running.ended == null || running.spacing() > 0) return
-        running.wake.trySend(Unit)
+    /** Asks for a sync because the app has something to send, or changed the service's records. */
+    fun changed() {
+        session?.request(send = true)
     }
 
     /**
-     * Asks for a sync because the service said another device changed something, or
-     * because a nudge socket opened. Unlike [refresh] it does not wait for [SPACING]; like
-     * it, it does nothing while the runner backs off or is halted, and one asked for
-     * during a sync runs after it.
+     * Asks for what other devices changed, because a novel was opened. It may be called at
+     * any time and as often as that happens: it does nothing while a sync runs, for
+     * [SPACING] after one ended, or while the runner backs off or is halted.
+     */
+    fun refresh() {
+        val running = session ?: return
+        if (running.busy || running.ended == null || running.left(SPACING, running.ended) > 0) return
+        running.request(send = true)
+    }
+
+    /**
+     * The app came to the foreground: as [refresh], and it cuts the wait after a failure
+     * short. The network may be back since, or may only have been closed to an app nobody
+     * looks at. A wait the service asked for is cut short only after [RETRY_ON_RETURN], and
+     * a halt not at all.
+     */
+    fun returned() {
+        val running = session ?: return
+        if (running.busy || running.ended == null || running.left(SPACING, running.ended) > 0) return
+        running.returned.set(true)
+        running.request(send = true)
+    }
+
+    /**
+     * Asks for what another device changed, because the service said it did, or because
+     * nudges may have been missed. Unlike [refresh] it does not wait for [SPACING], and it
+     * sends nothing; like it, it does nothing while the runner backs off or is halted, and
+     * one asked for during a sync runs after it.
      */
     fun nudge() {
-        session?.wake?.trySend(Unit)
+        session?.request(send = false)
     }
+
+    /** Whether [latest] would get an answer: sync is on, and neither waits out a failure nor is halted. */
+    val canFetch: Boolean get() = session?.ready == true
+
+    /** How many milliseconds ago the last sync or fetch ended, or null when none did. */
+    val sinceFetch: Long? get() = session?.let { running -> running.ended?.let { elapsed() - it } }
+
+    /**
+     * Brings what other devices changed until now, and returns once it is in the library:
+     * for something that is about to be shown. True when it worked. The caller sets the time
+     * limit; cancelled, the fetch goes on by itself.
+     */
+    suspend fun latest(): Boolean {
+        val running = session?.takeIf { it.ready } ?: return false
+        await(running) { request(send = false) }
+        return session === running && running.ready
+    }
+
+    /** Runs [ask], and waits for a sync or fetch that began after it. */
+    private suspend fun await(running: Session, ask: Session.() -> Unit) {
+        val next = running.began + 1
+        running.ask()
+        running.done.first { it >= next }
+    }
+
+    /**
+     * Sends at once what waits, without the usual rest, because the app is being left. True
+     * when something waits: the app may be stopped before it is sent, so the caller makes
+     * sure of it with [sendWaiting]. Nothing is asked while the runner waits out a failure.
+     */
+    suspend fun sendNow(): Boolean {
+        val running = session ?: return false
+        if (!running.waits()) return false
+        if (running.ready && running.full == null) running.request(send = true)
+        return true
+    }
+
+    /** What became of what waited to be sent. */
+    enum class Sending {
+        /** Nothing waits: it was sent, or there was nothing. */
+        DONE,
+
+        /** The network or the service failed, or takes no more for now: worth another try. */
+        LATER,
+
+        /** Sync is off, or halted until a person does something. */
+        STOPPED,
+    }
+
+    /**
+     * Sends what waits and says what became of it, for work the system runs once there is a
+     * network. A limit the service named is respected.
+     */
+    suspend fun sendWaiting(): Sending {
+        val running = session ?: return Sending.STOPPED
+        // A sync that was under way may have begun before the last change: one more covers it.
+        repeat(2) {
+            if (!running.waits()) return Sending.DONE
+            if (session !== running || running.halted) return Sending.STOPPED
+            running.full?.let { if (elapsed() < it.until) return Sending.LATER }
+            await(running) {
+                asked.set(true)
+                request(send = true)
+            }
+        }
+        return when {
+            !running.waits() -> Sending.DONE
+            running.halted -> Sending.STOPPED
+            else -> Sending.LATER
+        }
+    }
+
+    private val Session.halted get() = (_status.value as? SyncStatus.Failed)?.let { it.next == null } == true
 
     /**
      * What sync knows of the account's hidden-categories lock, or null when this device
@@ -542,7 +714,10 @@ class SyncRunner(
         val running = session ?: return@withContext
         session = null
         _live.value = null
+        running.ready = false
         running.job.cancelAndJoin()
+        // Nobody waits for a sync that will not come.
+        running.done.value = Long.MAX_VALUE
         _live.value = null
         _status.value = SyncStatus.Off
     }
@@ -559,19 +734,43 @@ class SyncRunner(
         // The part of the wait the service asked for: nothing cuts it short.
         var held = 0L
         while (true) {
-            delay(held)
-            when (val time = wait?.minus(held)) {
+            // A wait the service asked for is the person's to cut short, or that of someone who comes back much later.
+            val early = held > 0 && withTimeoutOrNull(held) { session.awaitRequest(RETRY_ON_RETURN) } != null
+            val woken = early || when (val time = wait?.minus(held)) {
                 // A halted runner hears only a person, for the same reason.
-                null -> session.awaitRequest()
-                0L -> Unit
-                else -> withTimeoutOrNull(time) { if (backingOff) session.awaitRequest() else session.wake.receive() }
+                null -> { session.awaitRequest(null); true }
+                0L -> false
+                else -> withTimeoutOrNull(time) {
+                    if (backingOff) session.awaitRequest(SPACING) else session.wake.receive()
+                } != null
             }
             // Whoever asked while the service's own wait ran is answered by this sync.
             session.wake.tryReceive()
-            session.asked.set(false)
-            _status.value = SyncStatus.Syncing
+            val asked = session.asked.getAndSet(false)
+            val returned = session.returned.getAndSet(false)
+            val sends = session.sends.getAndSet(false) || !woken
+            session.full?.let { full ->
+                val opened = returned && session.left(RETRY_ON_RETURN, full.since) == 0L
+                if (asked || opened || elapsed() >= full.until) session.full = null
+            }
+            val fetches = !asked && (!sends || session.full != null)
+            session.began++
+            // Fetching is no news to the person: only what it brings is.
+            if (!fetches) {
+                session.changed = null
+                _status.value = SyncStatus.Syncing
+            }
+            var sent = !fetches
             val outcome = try {
-                val report = session.sync()
+                val report = try {
+                    (if (fetches) session.fetch() else null) ?: run { sent = true; session.sync() }
+                } catch (limit: SyncRemoteException) {
+                    if (!limit.throttled) throw limit
+                    // The changes stay queued, and what other devices changed has been brought.
+                    val at = elapsed()
+                    session.full = Full(at, at + maxOf(heldFor(limit.retryAfterSeconds), RETRY_BASE))
+                    SyncReport()
+                }
                 val (rejected, waiting, deviceId) = database.transaction { sql ->
                     sql.query(
                         "SELECT (SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL), " +
@@ -580,24 +779,33 @@ class SyncRunner(
                     ) { Triple(it.long(0)!!, it.long(1) == 1L, it.text(2)) }.single()
                 }
                 // A full pull brought what the mirror waited for to fill the gaps: they go in one more sync.
-                if (report.fullResync && waiting) session.wake.trySend(Unit)
+                if (report.fullResync && waiting) session.request(send = true)
                 if (deviceId != null && this@SyncRunner.session === session) _live.value = LiveSync(session.connection.session, deviceId)
-                Result.success(report to rejected.toInt())
+                Result.success(Triple(report, rejected.toInt(), session.full != null && session.waits()))
             } catch (failure: Exception) {
                 // A cancellation that is not this session's, such as a timeout inside the remote, is a failure like any other.
                 currentCoroutineContext().ensureActive()
                 Result.failure(failure)
             }
             val now = clock.wallMillis()
-            session.ended = elapsed()
+            val ended = elapsed()
+            session.ended = ended
+            if (sent) session.sent = ended
             held = 0
             val synced = outcome.getOrNull()
             if (synced != null) {
-                val (report, rejected) = synced
+                val (report, rejected, sending) = synced
                 failures = 0
                 backingOff = false
-                wait = interval
-                _status.value = SyncStatus.Synced(report, now, now + interval, maxOf(report.rejected, rejected))
+                val untilSending = session.full?.let { (it.until - ended).coerceAtLeast(0) }
+                // Fetching does not put off the next sync that sends.
+                wait = untilSending?.let { minOf(interval, it) } ?: session.left(interval, session.sent)
+                _status.value = SyncStatus.Synced(
+                    report, now, now + wait, maxOf(report.rejected, rejected),
+                    sendsAt = untilSending?.takeIf { sending }?.let { now + it },
+                )
+                session.ready = true
+                session.done.value = session.began
                 _synced.tryEmit(Unit)
                 continue
             }
@@ -620,6 +828,8 @@ class SyncRunner(
             _status.value = SyncStatus.Failed(
                 remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it }, refusal?.quotaCode,
             )
+            session.ready = !backingOff && wait != null
+            session.done.value = session.began
         }
     }
 
@@ -648,23 +858,31 @@ class SyncRunner(
     /** Wakes the session when the mirror noted a change and the user has had time to finish. */
     private suspend fun watch(session: Session) {
         changes.collectLatest {
-            delay(settleMillis)
+            val first = session.changed ?: elapsed().also { session.changed = it }
+            // Each change starts the rest over, so someone who never rests is not waited for for ever.
+            delay(minOf(settleMillis, session.left(READING, first)))
             val (noted, beyondProgress) = try {
-                database.transaction { sql ->
+                val (notes, more) = database.transaction { sql ->
                     sql.query(
                         "SELECT EXISTS (SELECT 1 FROM sync_changes), " +
                             "EXISTS (SELECT 1 FROM sync_changes WHERE field != '${LibraryMirror.PROGRESS}')",
                     ) { (it.long(0) == 1L) to (it.long(1) == 1L) }
                 }.single()
+                // A fetch meanwhile made edits of the notes, and sent none.
+                val edits = SqlSyncStore(database).transaction { sendable(SOME_EDITS) }.map { it.edit }
+                (notes || edits.isNotEmpty()) to (more || edits.size == SOME_EDITS || edits.any { !it.isProgress() })
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 // The sync that follows reports what is wrong with the database.
                 true to true
             }
-            // The next change starts this over, so nobody waits here for long after the last one.
-            if (noted && !beyondProgress) delay(session.spacing())
-            if (noted) session.wake.trySend(Unit)
+            if (!noted) {
+                session.changed = null
+                return@collectLatest
+            }
+            if (!beyondProgress) delay(session.left(READING, session.sent))
+            session.request(send = true)
         }
     }
 
@@ -672,11 +890,23 @@ class SyncRunner(
         private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states", "sync_resumes")
         private val SAVED = BASELINES + "sync_state"
 
+        /** With this many edits waiting, one of them is surely more than a place. */
+        private const val SOME_EDITS = 20
+
+        /** An edit the reader makes by moving in a chapter. */
+        private fun SyncEdit.isProgress() = this is SyncEdit.PutChapterState && progress != null && read == null && firstReadAt == null
+
         /** How long a change settles before it is synced. */
         const val SETTLE = 5_000L
 
-        /** The least time from one sync to the next that a [refresh], or progress in a chapter, asks for. */
+        /** The least time from one sync to the next that a [refresh] asks for. */
         const val SPACING = 30_000L
+
+        /** The least time from one sync that sends to the next that has only a place in a chapter to send. */
+        const val READING = 60_000L
+
+        /** How soon after the service named a limit coming back to the app tries again. */
+        const val RETRY_ON_RETURN = 15 * 60_000L
 
         /** The first wait after the service or the network failed. */
         const val RETRY_BASE = 30_000L
@@ -684,8 +914,11 @@ class SyncRunner(
         internal fun retryAfter(failures: Int, interval: Long): Long =
             (RETRY_BASE shl failures.coerceAtMost(20)).coerceAtMost(interval)
 
-        /** The longest wait the service can ask for. A longer one is taken for a mistake. */
-        const val MAX_HELD = 24 * 60 * 60_000L
+        /**
+         * The longest wait the service can ask for. It names the end of its day at the daily
+         * limit, but a plan can change and a clock can be wrong: asking once an hour costs little.
+         */
+        const val MAX_HELD = 60 * 60_000L
 
         internal fun heldFor(seconds: Long?): Long = (seconds ?: 0).coerceIn(0, MAX_HELD / 1000) * 1000
 

@@ -44,6 +44,7 @@ class SyncNudgeClientTest {
     private var local: Long? = 10
     private var connectFailure: Exception? = null
     private val ticketFailures = ArrayDeque<Exception>()
+    private var fetches = 0
 
     private fun client(wsUrl: String? = "wss://ws.example") = SyncNudgeClient(
         ticket = {
@@ -60,6 +61,22 @@ class SyncNudgeClientTest {
         pull = { pulls++ },
         random = Random(7),
         timing = timing,
+    )
+
+    /** With the fetch that stands in for a missing socket. */
+    private fun TestScope.fetchingClient() = SyncNudgeClient(
+        ticket = { "ticket-${tickets.size + 1}".also { tickets += it }.let { WsTicket("wss://ws.example", it, null) } },
+        wsUrl = null,
+        connector = {
+            connectFailure?.let { throw it }
+            FakeSocket().also { sockets += it }
+        },
+        cursorSeq = { local },
+        pull = { pulls++ },
+        random = Random(7),
+        timing = timing,
+        fetch = { fetches++ },
+        elapsed = { testScheduler.currentTime },
     )
 
     private fun TestScope.started(client: SyncNudgeClient = client()) = backgroundScope.launch { client.run() }.also { runCurrent() }
@@ -240,5 +257,75 @@ class SyncNudgeClientTest {
         )
         started(client)
         assertEquals(listOf("wss://ws.example?ticket=t"), urls)
+    }
+
+    @Test fun aRefusedSocketIsAskedForAgainMuchLaterAndLater() = runTest {
+        connectFailure = NudgeRefusedException()
+        started(fetchingClient())
+        assertEquals(1, tickets.size)
+        val waits = ArrayList<Long>()
+        var last = testScheduler.currentTime
+        repeat(7) {
+            val before = tickets.size
+            while (tickets.size == before) advanceTimeBy(1_000)
+            waits += testScheduler.currentTime - last
+            last = testScheduler.currentTime
+        }
+        for ((attempt, wait) in waits.withIndex()) {
+            val ceiling = minOf(timing.refusedBase shl attempt, timing.refusedMax)
+            assertTrue("wait $attempt was $wait", wait in ceiling / 2..ceiling + 1_000)
+        }
+
+        // A slot is free: the socket opens, catches up, and a later refusal starts from the beginning.
+        connectFailure = null
+        advanceTimeBy(timing.refusedMax + 1)
+        assertEquals(1, sockets.size)
+        assertEquals(1, pulls)
+        connectFailure = NudgeRefusedException()
+        sockets.single().close()
+        advanceTimeBy(timing.backoffBase + 1)
+        val asked = tickets.size
+        connectFailure = null
+        advanceTimeBy(timing.refusedBase + 1)
+        assertEquals(asked + 1, tickets.size)
+        assertEquals(2, sockets.size)
+    }
+
+    /** The app goes to the back and comes again many times: that is no reason to ask sooner. */
+    @Test fun aRefusalIsRememberedWhenTheClientRunsAgain() = runTest {
+        connectFailure = NudgeRefusedException()
+        val client = fetchingClient()
+        repeat(20) {
+            val run = started(client)
+            advanceTimeBy(1_000)
+            run.cancel()
+            runCurrent()
+        }
+        assertEquals(1, tickets.size)
+        started(client)
+        advanceTimeBy(timing.refusedBase)
+        assertEquals(2, tickets.size)
+    }
+
+    @Test fun whileNoSocketIsOpenWhatWasMissedIsFetchedEachMinute() = runTest {
+        connectFailure = NudgeRefusedException()
+        started(fetchingClient())
+        advanceTimeBy(timing.fetch * 5 + 1)
+        assertEquals(5, fetches)
+        assertEquals(0, pulls)
+
+        // An open socket brings the news itself.
+        connectFailure = null
+        while (sockets.isEmpty()) advanceTimeBy(1_000)
+        fetches = 0
+        advanceTimeBy(timing.fetch * 3)
+        assertEquals(0, fetches)
+
+        // Lost again, for a reason of the network.
+        connectFailure = IOException("offline")
+        sockets.single().close()
+        runCurrent()
+        advanceTimeBy(timing.fetch * 3)
+        assertEquals(3, fetches)
     }
 }

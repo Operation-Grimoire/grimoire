@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Niezsynchronizowane zmiany: %1$d</string>
     <string name="sync_status_synced">Ostatnia synchronizacja: %1$s</string>
     <string name="sync_status_retrying">Nie udało się teraz zsynchronizować. Następna próba: %1$s</string>
+    <string name="sync_status_waiting">Zmiany czekają na wysłanie</string>
+    <string name="sync_status_waiting_body">Są zapisane na tym urządzeniu. Następna próba: %1$s</string>
     <string name="sync_status_not_accepted">Nie udało się potwierdzić logowania. Zsynchronizuj teraz albo wyloguj się i zaloguj ponownie.</string>
     <string name="sync_status_not_provisioned">Twoje konto jest jeszcze konfigurowane. Za chwilę stuknij Synchronizuj teraz.</string>
     <string name="sync_status_deleting">To konto jest usuwane, więc nie jest już synchronizowane.</string>

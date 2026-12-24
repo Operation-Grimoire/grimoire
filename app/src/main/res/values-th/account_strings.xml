@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">การเปลี่ยนแปลงที่ซิงค์ไม่ได้: %1$d</string>
     <string name="sync_status_synced">ซิงค์ล่าสุด: %1$s</string>
     <string name="sync_status_retrying">ยังซิงค์ไม่ได้ในขณะนี้ ลองครั้งถัดไป: %1$s</string>
+    <string name="sync_status_waiting">มีการเปลี่ยนแปลงที่รอส่ง</string>
+    <string name="sync_status_waiting_body">บันทึกไว้ในอุปกรณ์นี้แล้ว ลองครั้งถัดไป: %1$s</string>
     <string name="sync_status_not_accepted">ยืนยันการลงชื่อเข้าใช้ไม่ได้ ซิงค์ตอนนี้ หรือออกจากระบบแล้วลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="sync_status_not_provisioned">บัญชีของคุณยังตั้งค่าอยู่ แตะซิงค์ตอนนี้อีกสักครู่</string>
     <string name="sync_status_deleting">บัญชีนี้กำลังถูกลบ จึงไม่ซิงค์อีกต่อไป</string>

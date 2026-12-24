@@ -7,6 +7,7 @@ import io.grimoire.reading.sync.SyncTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,13 +23,15 @@ import kotlinx.coroutines.launch
  * (a debug build's local connection, or an account whose cell is not known yet) holds none.
  *
  * Leaving the foreground, signing out or a halt closes the socket at once. A socket or ticket
- * that fails changes nothing of [SyncRunner.status]: the pull cadence goes on as before.
+ * that fails changes nothing of [SyncRunner.status]. While there is none, the app asks for
+ * news once a minute instead ([SyncRunner.nudge], which sends nothing).
  */
 class SyncNudges(
     private val runner: SyncRunner,
     private val scope: CoroutineScope,
-    private val client: (LiveSync) -> SyncNudgeClient,
+    private val clientFor: (LiveSync) -> SyncNudgeClient,
 ) {
+    private var client: Pair<LiveSync, SyncNudgeClient>? = null
     private val foreground = MutableStateFlow(false)
     private var job: Job? = null
 
@@ -51,11 +54,24 @@ class SyncNudges(
         job = scope.launch {
             combine(foreground, runner.live) { shown, live -> live?.takeIf { shown && it.session.wsUrl != null } }
                 .distinctUntilChanged()
-                .collectLatest { live -> if (live != null) client(live).run() }
+                .collectLatest { live ->
+                    if (live == null) return@collectLatest
+                    // The same client for the same session: it remembers that the service refused a socket.
+                    val held = client?.takeIf { it.first == live }?.second ?: clientFor(live).also { client = live to it }
+                    held.run()
+                    // The account may hold no socket at all.
+                    while (true) {
+                        delay(FETCH)
+                        runner.nudge()
+                    }
+                }
         }
     }
 
     companion object {
+        /** How often an account that may hold no socket is asked for news. */
+        private const val FETCH = 60_000L
+
         /** The client of the app's runner: tickets from the session's cell, sockets from [connector]. */
         fun client(runner: SyncRunner, transport: SyncTransport, connector: NudgeConnector): (LiveSync) -> SyncNudgeClient = { live ->
             val cell = HttpCellRemote(live.session, transport)
@@ -65,6 +81,7 @@ class SyncNudges(
                 connector = connector,
                 cursorSeq = runner::cursorSeq,
                 pull = runner::nudge,
+                fetch = runner::nudge,
             )
         }
     }

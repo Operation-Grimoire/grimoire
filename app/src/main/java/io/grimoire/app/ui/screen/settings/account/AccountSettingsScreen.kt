@@ -295,6 +295,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
         SyncLine.Syncing -> AppIcons.Sync to stringResource(R.string.sync_status_syncing)
         is SyncLine.Rejected -> AppIcons.WarningAmber to stringResource(R.string.sync_status_rejected, line.count)
         is SyncLine.Synced -> AppIcons.CheckCircle to stringResource(R.string.sync_status_synced, time(line.at))
+        is SyncLine.Waiting -> AppIcons.Schedule to stringResource(R.string.sync_status_waiting)
         is SyncLine.Retrying -> AppIcons.Schedule to stringResource(R.string.sync_status_retrying, time(line.next))
         SyncLine.NotAccepted -> AppIcons.ErrorOutline to stringResource(R.string.sync_status_not_accepted)
         SyncLine.NotProvisioned -> AppIcons.Schedule to stringResource(R.string.sync_status_not_provisioned)
@@ -307,6 +308,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
             )
     }
     val detail = when {
+        line is SyncLine.Waiting -> stringResource(R.string.sync_status_waiting_body, time(line.next))
         line !is SyncLine.Quota -> null
         line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
         line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)

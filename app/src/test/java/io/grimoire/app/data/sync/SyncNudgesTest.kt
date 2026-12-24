@@ -1,5 +1,6 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.reading.sync.NudgeRefusedException
 import io.grimoire.reading.sync.NudgeSocket
 import io.grimoire.reading.sync.NudgeTiming
 import io.grimoire.reading.sync.RemoteFailure
@@ -80,6 +81,8 @@ class SyncNudgesTest {
                 pull = runner::nudge,
                 random = Random(5),
                 timing = timing,
+                fetch = runner::nudge,
+                elapsed = { testScheduler.currentTime },
             )
         }
         nudges.start()
@@ -222,6 +225,52 @@ class SyncNudgesTest {
         nudges.foreground()
         runCurrent()
         assertEquals(1, open().size)
+    }
+
+    /** The account holds as many sockets as it may: the service answers 429 to each new one. */
+    @Test fun withoutASocketTheAppAsksForNewsEachMinuteWhileItIsOpen() = runTest {
+        val (runner, nudges) = setUp()
+        connectFailure = NudgeRefusedException()
+        nudges.foreground()
+        runner.start(SyncConnection(session(), INTERVAL))
+        runCurrent()
+        val pulls = remote.pulls()
+        advanceTimeBy(5 * 60_000L + 1)
+        assertEquals(pulls + 5, remote.pulls())
+        assertTrue("${tickets.size} tries", tickets.size <= 5)
+        assertEquals(testScheduler.currentTime - 1, (runner.status.value as SyncStatus.Synced).at)
+
+        // Nobody looks at the app: nothing is asked.
+        nudges.background()
+        advanceTimeBy(60 * 60_000L)
+        assertEquals(pulls + 5, remote.pulls())
+    }
+
+    @Test fun switchingAppsDoesNotAskForARefusedSocketAgain() = runTest {
+        val (runner, nudges) = setUp()
+        connectFailure = NudgeRefusedException()
+        nudges.foreground()
+        runner.start(SyncConnection(session(), INTERVAL))
+        runCurrent()
+        repeat(20) {
+            nudges.background()
+            advanceTimeBy(500)
+            nudges.foreground()
+            advanceTimeBy(500)
+        }
+        assertEquals(1, tickets.size)
+    }
+
+    @Test fun anAccountThatMayHoldNoSocketIsStillAskedForNews() = runTest {
+        val (runner, nudges) = setUp()
+        ticketFailures += SyncRemoteException(RemoteFailure.QUOTA_EXCEEDED)
+        nudges.foreground()
+        runner.start(SyncConnection(session(), INTERVAL))
+        runCurrent()
+        val pulls = remote.pulls()
+        advanceTimeBy(3 * 60_000L + 1)
+        assertEquals(pulls + 3, remote.pulls())
+        assertEquals(0, sockets.size)
     }
 
     private companion object {

@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Modifications non synchronisées : %1$d</string>
     <string name="sync_status_synced">Dernière synchronisation : %1$s</string>
     <string name="sync_status_retrying">Synchronisation impossible pour l\'instant. Prochain essai : %1$s</string>
+    <string name="sync_status_waiting">Des modifications attendent d\'être envoyées</string>
+    <string name="sync_status_waiting_body">Elles sont enregistrées sur cet appareil. Prochain essai : %1$s</string>
     <string name="sync_status_not_accepted">Impossible de confirmer votre connexion. Synchronisez maintenant, ou déconnectez-vous puis reconnectez-vous.</string>
     <string name="sync_status_not_provisioned">Votre compte est encore en cours de création. Touchez Synchroniser maintenant dans un instant.</string>
     <string name="sync_status_deleting">Ce compte est en cours de suppression et n\'est donc plus synchronisé.</string>

@@ -21,6 +21,9 @@ internal class StandInRemote : SyncRemote {
     /** In place of the next of [failures], with more in it than its kind. */
     var refusal: SyncRemoteException? = null
 
+    /** Each push takes the next of these, and fails with it. */
+    val pushRefusals = ArrayDeque<SyncRemoteException>()
+
     /** Every edit sent, also one the service never answered. */
     val sent = ArrayList<StampedEdit>()
 
@@ -43,6 +46,7 @@ internal class StandInRemote : SyncRemote {
     override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
         sent += edits
         answer("push ${edits.size}")
+        pushRefusals.removeFirstOrNull()?.let { throw it }
         return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, 0)
     }
 

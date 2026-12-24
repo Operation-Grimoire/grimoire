@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Modifiche non sincronizzate: %1$d</string>
     <string name="sync_status_synced">Ultima sincronizzazione: %1$s</string>
     <string name="sync_status_retrying">Impossibile sincronizzare ora. Prossimo tentativo: %1$s</string>
+    <string name="sync_status_waiting">Alcune modifiche sono in attesa di invio</string>
+    <string name="sync_status_waiting_body">Sono salvate su questo dispositivo. Prossimo tentativo: %1$s</string>
     <string name="sync_status_not_accepted">Impossibile confermare l’accesso. Sincronizza ora, oppure esci e accedi di nuovo.</string>
     <string name="sync_status_not_provisioned">Il tuo account è ancora in fase di configurazione. Tocca Sincronizza ora tra un momento.</string>
     <string name="sync_status_deleting">Questo account è in fase di eliminazione, quindi non viene più sincronizzato.</string>

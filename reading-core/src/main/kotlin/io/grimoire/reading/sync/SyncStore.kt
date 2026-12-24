@@ -193,7 +193,16 @@ suspend fun SyncTransaction.queue(
     val state = state() ?: return null
     val stamp = Hlc.stamp(state.time(wallNow, monotonicNow, generation, anchor), state.deviceId, state.floor, state.lastQueued)
     saveState(state.copy(lastQueued = stamp))
+    // While nothing can be sent for a day, a chapter that is read on still waits as one edit.
+    dequeue(queuedFor(edit.target, 0).filter { it.batch == null && it.rejection == null && edit.replaces(it.edit) }.map { it.position })
     return enqueue(edit.notAfter(stamp), stamp, Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor))
+}
+
+/** Whether [older], which was never sent, says nothing that this edit does not say anew. */
+private fun SyncEdit.replaces(older: SyncEdit): Boolean = when (this) {
+    is SyncEdit.PutResume -> older is SyncEdit.PutResume
+    is SyncEdit.PutChapterState -> progress != null && older is SyncEdit.PutChapterState && older.copy(progress = progress) == this
+    else -> false
 }
 
 /** Default number of edits queued per transaction during chunked initial seeding. */

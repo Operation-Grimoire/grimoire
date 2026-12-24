@@ -13,6 +13,9 @@ internal sealed interface SyncLine {
     data class Rejected(val count: Int) : SyncLine
     data class Synced(val at: Long) : SyncLine
 
+    /** Changes wait to be sent, and are tried again at [next]: the service takes no more for now. News still arrives. */
+    data class Waiting(val next: Long) : SyncLine
+
     /** Retry at [next] after an outage, a requested wait or a push still in progress. */
     data class Retrying(val next: Long) : SyncLine
 
@@ -40,7 +43,7 @@ internal sealed interface SyncLine {
     /** Whether the line reads as a problem the person may act on. */
     val isProblem: Boolean
         get() = when (this) {
-            Off, Syncing, is Synced, is Retrying -> false
+            Off, Syncing, is Synced, is Waiting, is Retrying -> false
             else -> true
         }
 
@@ -51,10 +54,10 @@ internal sealed interface SyncLine {
 internal fun syncLineOf(status: SyncStatus): SyncLine = when (status) {
     SyncStatus.Off -> SyncLine.Off
     SyncStatus.Syncing -> SyncLine.Syncing
-    is SyncStatus.Synced -> if (status.rejected > 0) {
-        SyncLine.Rejected(status.rejected)
-    } else {
-        SyncLine.Synced(status.at)
+    is SyncStatus.Synced -> when {
+        status.sendsAt != null -> SyncLine.Waiting(status.sendsAt)
+        status.rejected > 0 -> SyncLine.Rejected(status.rejected)
+        else -> SyncLine.Synced(status.at)
     }
     is SyncStatus.Failed -> when (status.failure) {
         RemoteFailure.UNAVAILABLE, RemoteFailure.REQUEST_IN_FLIGHT ->
