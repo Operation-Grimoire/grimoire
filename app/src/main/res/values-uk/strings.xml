@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Встановіть розширення, щоб знаходити вебновели й стежити за ними.</string>
     <string name="onboarding_quickstart_import_subtitle">Відкривайте локальні файли EPUB або TXT прямо з пристрою.</string>
     <string name="onboarding_tour_card_title">Пройти короткий інтерактивний тур?</string>
-    <string name="onboarding_tour_card_subtitle">Триває близько 20 секунд. Пізніше його можна повторити на вкладці «Більше».</string>
+    <string name="onboarding_tour_card_subtitle">Триває близько 20 секунд. Пізніше його можна повторити на сторінці «Про застосунок».</string>
     <string name="onboarding_tour_start">Почати тур</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">Обрано %1$d</item>
@@ -704,4 +704,11 @@
     <string name="novel_read_progress">Прочитано %1$d з %2$d</string>
     <string name="novel_quick_open">Відкрити роман</string>
     <string name="file_picker_missing">На цьому пристрої немає застосунку для вибору файлів.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Усе завантажено</string>
+    <string name="novel_continue_chapter">Продовжити розділ %1$s</string>
+    <string name="novel_start_chapter">Почати розділ %1$s</string>
+    <string name="novel_continue_named">Продовжити: %1$s</string>
+    <string name="novel_start_named">Почати: %1$s</string>
 </resources>

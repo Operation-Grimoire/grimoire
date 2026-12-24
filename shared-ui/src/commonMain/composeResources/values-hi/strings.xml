@@ -79,4 +79,6 @@
     <string name="novel_rating_out_of_five">5 में से %1$s</string>
     <string name="novel_rating_out_of_five_on">%2$s पर 5 में से %1$s</string>
     <string name="novel_action_rated">रेटिंग %1$d/10</string>
+    <string name="novel_read_progress">%2$d में से %1$d पढ़े</string>
+    <string name="library_all_read">सभी अध्याय पढ़े</string>
 </resources>

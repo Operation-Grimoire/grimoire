@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">ثبّت الإضافات للعثور على روايات الويب ومتابعتها.</string>
     <string name="onboarding_quickstart_import_subtitle">افتح ملفات EPUB أو TXT المحلية مباشرة من جهازك.</string>
     <string name="onboarding_tour_card_title">هل تريد جولة تفاعلية سريعة؟</string>
-    <string name="onboarding_tour_card_subtitle">تستغرق نحو 20 ثانية. يمكنك إعادتها لاحقًا من المزيد.</string>
+    <string name="onboarding_tour_card_subtitle">تستغرق نحو 20 ثانية. يمكنك إعادتها لاحقًا من «حول».</string>
     <string name="onboarding_tour_start">بدء الجولة التفاعلية</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="zero">تم تحديد %1$d</item>
@@ -732,4 +732,11 @@
     <string name="novel_read_progress">قُرئ %1$d من %2$d</string>
     <string name="novel_quick_open">فتح الرواية</string>
     <string name="file_picker_missing">لا يوجد على هذا الجهاز تطبيق لاختيار الملفات.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">تم تنزيل الكل</string>
+    <string name="novel_continue_chapter">متابعة الفصل %1$s</string>
+    <string name="novel_start_chapter">بدء الفصل %1$s</string>
+    <string name="novel_continue_named">متابعة %1$s</string>
+    <string name="novel_start_named">بدء %1$s</string>
 </resources>

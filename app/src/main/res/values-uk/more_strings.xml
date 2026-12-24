@@ -8,7 +8,6 @@
     <string name="action_expand">Розгорнути</string>
     <string name="action_show_more">Показати більше</string>
     <string name="action_collapse">Згорнути</string>
-    <string name="action_clear_log">Очистити журнал</string>
     <string name="action_set">Установити час</string>
     <string name="action_disconnect">Від’єднати</string>
     <string name="action_dismiss">Закрити</string>
@@ -52,7 +51,6 @@
         <item quantity="many">Виконується: %1$d</item>
         <item quantity="other">Виконується: %1$d</item>
     </plurals>
-    <string name="more_tasks">Завдання</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d новела потребує уваги</item>
         <item quantity="few">%1$d новели потребують уваги</item>
@@ -82,7 +80,7 @@
     <string name="tour_step_more_title">Більше</string>
     <string name="tour_step_more_body">Завантаження, статистика, резервні копії й налаштування — у розділі «Більше».</string>
     <string name="tour_step_done_title">Тур завершено</string>
-    <string name="tour_step_done_body">Будь-який тур можна повторити на вкладці «Більше».</string>
+    <string name="tour_step_done_body">Будь-який тур можна повторити в розділі «Тури» на сторінці «Про застосунок».</string>
     <string name="tour_library_title">Тур бібліотекою</string>
     <string name="tour_library_description">Пошук, фільтри, категорії й групові дії.</string>
     <string name="tour_step_library_find_title">Пошук і фільтри</string>
@@ -223,60 +221,31 @@
     <string name="statistics_downloaded">Завантажені розділи</string>
     <string name="statistics_empty_hint">Прочитайте кілька розділів, щоб почати збирати статистику.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Завдання</string>
-    <string name="tasks_empty">Завдань ще немає.\nТут з’являються завантаження й оновлення бібліотеки.</string>
-    <string name="tasks_running">Виконуються</string>
-    <string name="tasks_history">Історія</string>
-    <string name="tasks_clear_title">Очистити журнал завдань?</string>
-    <string name="tasks_clear_message">Прибирає з цього списку завершені завантаження й оновлення бібліотеки. На поточні завдання це не впливає.</string>
-    <string name="tasks_cancel_named">Скасувати %1$s</string>
-    <string name="tasks_finished_with_errors">Завершено з помилками</string>
-    <string name="tasks_error_unknown">Щось пішло не так. Спробуйте пізніше.</string>
-    <string name="tasks_error_timed_out">Час очікування з’єднання минув</string>
-    <string name="tasks_error_offline">Немає з’єднання з інтернетом</string>
-    <string name="tasks_updating_library">Оновлення бібліотеки</string>
-    <string name="tasks_starting">Запуск…</string>
-    <plurals name="tasks_novels_progress">
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Щось пішло не так. Спробуйте пізніше.</string>
+    <string name="library_update_error_timed_out">Час очікування з’єднання минув</string>
+    <string name="library_update_error_offline">Немає з’єднання з інтернетом</string>
+    <string name="library_update_running">Оновлення бібліотеки</string>
+    <string name="library_update_starting">Запуск…</string>
+    <plurals name="library_update_novels_progress">
         <item quantity="one">Новели: %1$d / %2$d</item>
         <item quantity="few">Новели: %1$d / %2$d</item>
         <item quantity="many">Новели: %1$d / %2$d</item>
         <item quantity="other">Новели: %1$d / %2$d</item>
     </plurals>
-    <string name="tasks_downloading_chapters">Завантаження розділів</string>
-    <plurals name="tasks_chapters_remaining">
-        <item quantity="one">Залишився %1$d розділ</item>
-        <item quantity="few">Залишилося %1$d розділи</item>
-        <item quantity="many">Залишилося %1$d розділів</item>
-        <item quantity="other">Залишилося %1$d розділу</item>
-    </plurals>
-    <string name="tasks_downloads">Завантаження</string>
-    <string name="tasks_library_sync">Оновлення бібліотеки</string>
-    <plurals name="tasks_downloaded_summary">
-        <item quantity="one">Завантажено %1$d розділ</item>
-        <item quantity="few">Завантажено %1$d розділи</item>
-        <item quantity="many">Завантажено %1$d розділів</item>
-        <item quantity="other">Завантажено %1$d розділу</item>
-    </plurals>
-    <plurals name="tasks_failed_count">
-        <item quantity="one">Невдалих: %1$d</item>
-        <item quantity="few">Невдалих: %1$d</item>
-        <item quantity="many">Невдалих: %1$d</item>
-        <item quantity="other">Невдалих: %1$d</item>
-    </plurals>
-    <plurals name="tasks_new_chapters">
+    <plurals name="library_update_new_chapters">
         <item quantity="one">%1$d новий розділ</item>
         <item quantity="few">%1$d нові розділи</item>
         <item quantity="many">%1$d нових розділів</item>
         <item quantity="other">%1$d нового розділу</item>
     </plurals>
-    <plurals name="tasks_warning_count">
+    <plurals name="library_update_warning_count">
         <item quantity="one">%1$d попередження</item>
         <item quantity="few">%1$d попередження</item>
         <item quantity="many">%1$d попереджень</item>
         <item quantity="other">%1$d попередження</item>
     </plurals>
-    <plurals name="tasks_error_count">
+    <plurals name="library_update_error_count">
         <item quantity="one">%1$d помилка</item>
         <item quantity="few">%1$d помилки</item>
         <item quantity="many">%1$d помилок</item>
@@ -364,4 +333,15 @@
     <string name="tts_error_no_readable_text">У цьому розділі немає тексту для читання</string>
     <string name="extension_download_failed_http">Не вдалося завантажити: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Джерело недоступне. Завантажте розділ, щоб слухати офлайн</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Призупиняє історію</string>
+    <plurals name="more_updates_new"><item quantity="one">%1$d новий</item><item quantity="few">%1$d нові</item><item quantity="many">%1$d нових</item><item quantity="other">%1$d нового</item></plurals>
+    <string name="more_history_today">Читали сьогодні</string>
+    <string name="more_history_yesterday">Читали вчора</string>
+    <string name="more_history_on">Читали: %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="one">%1$d цього тижня</item><item quantity="few">%1$d цього тижня</item><item quantity="many">%1$d цього тижня</item><item quantity="other">%1$d цього тижня</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="one">%1$d новела не оновлюється</item><item quantity="few">%1$d новели не оновлюються</item><item quantity="many">%1$d новел не оновлюються</item><item quantity="other">%1$d новели не оновлюється</item></plurals>
+    <string name="statistics_this_week">Цього тижня</string>
+    <string name="statistics_weekly_description">Прочитані розділи за тижнями, останні 12 тижнів</string>
 </resources>

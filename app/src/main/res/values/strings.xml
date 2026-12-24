@@ -78,7 +78,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Install extensions to find and follow web novels.</string>
     <string name="onboarding_quickstart_import_subtitle">Open local EPUB or TXT files directly from your device.</string>
     <string name="onboarding_tour_card_title">Take a quick interactive tour?</string>
-    <string name="onboarding_tour_card_subtitle">Takes about 20 seconds. You can replay it later from More.</string>
+    <string name="onboarding_tour_card_subtitle">Takes about 20 seconds. You can replay it later from About.</string>
     <string name="onboarding_tour_start">Start interactive tour</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d selected</item>
@@ -672,4 +672,11 @@
     <string name="novel_read_progress">%1$d of %2$d read</string>
     <string name="novel_quick_open">Open novel</string>
     <string name="file_picker_missing">This device has no app for choosing files.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">All downloaded</string>
+    <string name="novel_continue_chapter">Continue chapter %1$s</string>
+    <string name="novel_start_chapter">Start chapter %1$s</string>
+    <string name="novel_continue_named">Continue %1$s</string>
+    <string name="novel_start_named">Start %1$s</string>
 </resources>

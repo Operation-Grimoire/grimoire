@@ -77,4 +77,6 @@
     <string name="novel_rating_out_of_five">%1$s 分（满分 5 分）</string>
     <string name="novel_rating_out_of_five_on">%2$s 评分 %1$s（满分 5 分）</string>
     <string name="novel_action_rated">已评 %1$d/10</string>
+    <string name="novel_read_progress">已读 %1$d/%2$d</string>
+    <string name="library_all_read">所有章节已读</string>
 </resources>

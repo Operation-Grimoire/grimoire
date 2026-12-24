@@ -8,7 +8,6 @@
     <string name="action_expand">펼치기</string>
     <string name="action_show_more">더 보기</string>
     <string name="action_collapse">접기</string>
-    <string name="action_clear_log">기록 지우기</string>
     <string name="action_set">시간 설정</string>
     <string name="action_disconnect">연결 해제</string>
     <string name="action_dismiss">닫기</string>
@@ -43,7 +42,6 @@
     <plurals name="more_downloads_in_progress">
         <item quantity="other">%1$d개 진행 중</item>
     </plurals>
-    <string name="more_tasks">작업</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">확인이 필요한 소설 %1$d편</item>
     </plurals>
@@ -70,7 +68,7 @@
     <string name="tour_step_more_title">더보기</string>
     <string name="tour_step_more_body">다운로드, 통계, 백업, 설정은 더보기에 있어요.</string>
     <string name="tour_step_done_title">둘러보기 완료</string>
-    <string name="tour_step_done_body">더보기 탭에서 언제든 둘러보기를 다시 볼 수 있어요.</string>
+    <string name="tour_step_done_body">정보의 둘러보기에서 언제든 다시 볼 수 있어요.</string>
     <string name="tour_library_title">서재 둘러보기</string>
     <string name="tour_library_description">검색, 필터, 카테고리, 일괄 작업</string>
     <string name="tour_step_library_find_title">찾기 및 필터</string>
@@ -188,30 +186,16 @@
     <string name="statistics_downloaded">다운로드한 챕터</string>
     <string name="statistics_empty_hint">챕터를 읽으면 통계가 기록되기 시작해요.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">작업</string>
-    <string name="tasks_empty">아직 작업이 없어요.\n다운로드와 서재 업데이트가 여기에 표시돼요.</string>
-    <string name="tasks_running">실행 중</string>
-    <string name="tasks_history">기록</string>
-    <string name="tasks_clear_title">작업 기록을 지울까요?</string>
-    <string name="tasks_clear_message">완료된 다운로드와 서재 업데이트를 이 목록에서 지워요. 실행 중인 작업에는 영향이 없어요.</string>
-    <string name="tasks_cancel_named">%1$s 취소</string>
-    <string name="tasks_finished_with_errors">오류와 함께 완료됨</string>
-    <string name="tasks_error_unknown">문제가 발생했어요. 나중에 다시 시도하세요.</string>
-    <string name="tasks_error_timed_out">연결 시간이 초과됐어요</string>
-    <string name="tasks_error_offline">인터넷에 연결되어 있지 않아요</string>
-    <string name="tasks_updating_library">서재 업데이트 중</string>
-    <string name="tasks_starting">시작하는 중…</string>
-    <plurals name="tasks_novels_progress"><item quantity="other">소설 %1$d / %2$d편</item></plurals>
-    <string name="tasks_downloading_chapters">챕터 다운로드 중</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="other">챕터 %1$d개 남음</item></plurals>
-    <string name="tasks_downloads">다운로드</string>
-    <string name="tasks_library_sync">서재 업데이트</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="other">챕터 %1$d개 다운로드됨</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="other">%1$d개 실패</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="other">새 챕터 %1$d개</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="other">경고 %1$d개</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="other">오류 %1$d개</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">문제가 발생했어요. 나중에 다시 시도하세요.</string>
+    <string name="library_update_error_timed_out">연결 시간이 초과됐어요</string>
+    <string name="library_update_error_offline">인터넷에 연결되어 있지 않아요</string>
+    <string name="library_update_running">서재 업데이트 중</string>
+    <string name="library_update_starting">시작하는 중…</string>
+    <plurals name="library_update_novels_progress"><item quantity="other">소설 %1$d / %2$d편</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="other">새 챕터 %1$d개</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="other">경고 %1$d개</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="other">오류 %1$d개</item></plurals>
     <string name="library_update_downloading_new">새 챕터 다운로드 중</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">새 잠긴 챕터 %1$d개</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d개 잠김</string>
@@ -284,4 +268,15 @@
     <string name="tts_error_no_readable_text">이 챕터에는 읽을 수 있는 텍스트가 없어요</string>
     <string name="extension_download_failed_http">다운로드 실패: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">소스를 사용할 수 없어요. 오프라인으로 들으려면 챕터를 다운로드하세요</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">기록을 일시정지해요</string>
+    <plurals name="more_updates_new"><item quantity="other">새 챕터 %1$d개</item></plurals>
+    <string name="more_history_today">오늘 읽음</string>
+    <string name="more_history_yesterday">어제 읽음</string>
+    <string name="more_history_on">%1$s에 읽음</string>
+    <plurals name="more_statistics_week"><item quantity="other">이번 주 %1$d개</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="other">소설 %1$d개가 업데이트되지 않음</item></plurals>
+    <string name="statistics_this_week">이번 주</string>
+    <string name="statistics_weekly_description">주별로 읽은 챕터, 최근 12주</string>
 </resources>

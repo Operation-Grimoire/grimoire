@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Zainstaluj rozszerzenia, aby znajdować i śledzić powieści internetowe.</string>
     <string name="onboarding_quickstart_import_subtitle">Otwieraj lokalne pliki EPUB lub TXT bezpośrednio z urządzenia.</string>
     <string name="onboarding_tour_card_title">Chcesz krótkiej wycieczki po aplikacji?</string>
-    <string name="onboarding_tour_card_subtitle">Trwa około 20 sekund. Możesz go potem powtórzyć w karcie Więcej.</string>
+    <string name="onboarding_tour_card_subtitle">Trwa około 20 sekund. Możesz go potem powtórzyć na stronie O aplikacji.</string>
     <string name="onboarding_tour_start">Rozpocznij przewodnik</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">Wybrano %1$d</item>
@@ -704,4 +704,11 @@
     <string name="novel_read_progress">Przeczytano %1$d z %2$d</string>
     <string name="novel_quick_open">Otwórz powieść</string>
     <string name="file_picker_missing">Na tym urządzeniu nie ma aplikacji do wybierania plików.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Wszystko pobrane</string>
+    <string name="novel_continue_chapter">Kontynuuj rozdział %1$s</string>
+    <string name="novel_start_chapter">Zacznij rozdział %1$s</string>
+    <string name="novel_continue_named">Kontynuuj: %1$s</string>
+    <string name="novel_start_named">Zacznij: %1$s</string>
 </resources>

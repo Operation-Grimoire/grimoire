@@ -8,7 +8,6 @@
     <string name="action_expand">Rozwiń</string>
     <string name="action_show_more">Pokaż więcej</string>
     <string name="action_collapse">Zwiń</string>
-    <string name="action_clear_log">Wyczyść dziennik</string>
     <string name="action_set">Ustaw godzinę</string>
     <string name="action_disconnect">Rozłącz</string>
     <string name="action_dismiss">Odrzuć</string>
@@ -52,7 +51,6 @@
         <item quantity="many">W toku: %1$d</item>
         <item quantity="other">W toku: %1$d</item>
     </plurals>
-    <string name="more_tasks">Zadania</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d powieść wymaga uwagi</item>
         <item quantity="few">%1$d powieści wymagają uwagi</item>
@@ -82,7 +80,7 @@
     <string name="tour_step_more_title">Więcej</string>
     <string name="tour_step_more_body">Pobrane, statystyki, kopie zapasowe i ustawienia znajdziesz w sekcji Więcej.</string>
     <string name="tour_step_done_title">Przewodnik ukończony</string>
-    <string name="tour_step_done_body">Każdy przewodnik możesz powtórzyć z karty Więcej.</string>
+    <string name="tour_step_done_body">Każdy przewodnik możesz powtórzyć w sekcji Przewodniki na stronie O aplikacji.</string>
     <string name="tour_library_title">Przewodnik po bibliotece</string>
     <string name="tour_library_description">Wyszukiwanie, filtrowanie, kategorie i działania zbiorcze.</string>
     <string name="tour_step_library_find_title">Szukaj i filtruj</string>
@@ -223,60 +221,31 @@
     <string name="statistics_downloaded">Pobrane rozdziały</string>
     <string name="statistics_empty_hint">Przeczytaj kilka rozdziałów, aby zacząć zbierać statystyki.</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">Zadania</string>
-    <string name="tasks_empty">Brak zadań.\nTutaj pojawiają się pobierania i aktualizacje biblioteki.</string>
-    <string name="tasks_running">W toku</string>
-    <string name="tasks_history">Historia</string>
-    <string name="tasks_clear_title">Wyczyścić dziennik zadań?</string>
-    <string name="tasks_clear_message">Usuwa z tej listy ukończone pobierania i aktualizacje biblioteki. Nie wpływa na trwające zadania.</string>
-    <string name="tasks_cancel_named">Anuluj: %1$s</string>
-    <string name="tasks_finished_with_errors">Zakończono z błędami</string>
-    <string name="tasks_error_unknown">Coś poszło nie tak. Spróbuj ponownie później.</string>
-    <string name="tasks_error_timed_out">Przekroczono czas połączenia</string>
-    <string name="tasks_error_offline">Brak połączenia z internetem</string>
-    <string name="tasks_updating_library">Aktualizowanie biblioteki</string>
-    <string name="tasks_starting">Rozpoczynanie…</string>
-    <plurals name="tasks_novels_progress">
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">Coś poszło nie tak. Spróbuj ponownie później.</string>
+    <string name="library_update_error_timed_out">Przekroczono czas połączenia</string>
+    <string name="library_update_error_offline">Brak połączenia z internetem</string>
+    <string name="library_update_running">Aktualizowanie biblioteki</string>
+    <string name="library_update_starting">Rozpoczynanie…</string>
+    <plurals name="library_update_novels_progress">
         <item quantity="one">%1$d / %2$d powieść</item>
         <item quantity="few">%1$d / %2$d powieści</item>
         <item quantity="many">%1$d / %2$d powieści</item>
         <item quantity="other">%1$d / %2$d powieści</item>
     </plurals>
-    <string name="tasks_downloading_chapters">Pobieranie rozdziałów</string>
-    <plurals name="tasks_chapters_remaining">
-        <item quantity="one">Pozostał %1$d rozdział</item>
-        <item quantity="few">Pozostały %1$d rozdziały</item>
-        <item quantity="many">Pozostało %1$d rozdziałów</item>
-        <item quantity="other">Pozostało %1$d rozdziału</item>
-    </plurals>
-    <string name="tasks_downloads">Pobieranie</string>
-    <string name="tasks_library_sync">Aktualizacje biblioteki</string>
-    <plurals name="tasks_downloaded_summary">
-        <item quantity="one">Pobrano %1$d rozdział</item>
-        <item quantity="few">Pobrano %1$d rozdziały</item>
-        <item quantity="many">Pobrano %1$d rozdziałów</item>
-        <item quantity="other">Pobrano %1$d rozdziału</item>
-    </plurals>
-    <plurals name="tasks_failed_count">
-        <item quantity="one">Nieudane: %1$d</item>
-        <item quantity="few">Nieudane: %1$d</item>
-        <item quantity="many">Nieudane: %1$d</item>
-        <item quantity="other">Nieudane: %1$d</item>
-    </plurals>
-    <plurals name="tasks_new_chapters">
+    <plurals name="library_update_new_chapters">
         <item quantity="one">%1$d nowy rozdział</item>
         <item quantity="few">%1$d nowe rozdziały</item>
         <item quantity="many">%1$d nowych rozdziałów</item>
         <item quantity="other">%1$d nowego rozdziału</item>
     </plurals>
-    <plurals name="tasks_warning_count">
+    <plurals name="library_update_warning_count">
         <item quantity="one">%1$d ostrzeżenie</item>
         <item quantity="few">%1$d ostrzeżenia</item>
         <item quantity="many">%1$d ostrzeżeń</item>
         <item quantity="other">%1$d ostrzeżenia</item>
     </plurals>
-    <plurals name="tasks_error_count">
+    <plurals name="library_update_error_count">
         <item quantity="one">%1$d błąd</item>
         <item quantity="few">%1$d błędy</item>
         <item quantity="many">%1$d błędów</item>
@@ -364,4 +333,15 @@
     <string name="tts_error_no_readable_text">Ten rozdział nie zawiera tekstu do przeczytania</string>
     <string name="extension_download_failed_http">Pobieranie nie powiodło się: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">Źródło niedostępne. Pobierz rozdział, aby słuchać offline</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">Wstrzymuje historię</string>
+    <plurals name="more_updates_new"><item quantity="one">%1$d nowy</item><item quantity="few">%1$d nowe</item><item quantity="many">%1$d nowych</item><item quantity="other">%1$d nowego</item></plurals>
+    <string name="more_history_today">Czytano dziś</string>
+    <string name="more_history_yesterday">Czytano wczoraj</string>
+    <string name="more_history_on">Czytano: %1$s</string>
+    <plurals name="more_statistics_week"><item quantity="one">%1$d w tym tygodniu</item><item quantity="few">%1$d w tym tygodniu</item><item quantity="many">%1$d w tym tygodniu</item><item quantity="other">%1$d w tym tygodniu</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="one">%1$d powieść się nie aktualizuje</item><item quantity="few">%1$d powieści się nie aktualizują</item><item quantity="many">%1$d powieści się nie aktualizuje</item><item quantity="other">%1$d powieści się nie aktualizuje</item></plurals>
+    <string name="statistics_this_week">W tym tygodniu</string>
+    <string name="statistics_weekly_description">Rozdziały przeczytane co tydzień, ostatnie 12 tygodni</string>
 </resources>

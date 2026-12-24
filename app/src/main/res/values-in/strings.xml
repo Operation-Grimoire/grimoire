@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Pasang ekstensi untuk menemukan dan mengikuti novel web.</string>
     <string name="onboarding_quickstart_import_subtitle">Buka file EPUB atau TXT lokal langsung dari perangkat Anda.</string>
     <string name="onboarding_tour_card_title">Ikuti tur interaktif singkat?</string>
-    <string name="onboarding_tour_card_subtitle">Memakan waktu sekitar 20 detik. Bisa diputar ulang nanti dari Lainnya.</string>
+    <string name="onboarding_tour_card_subtitle">Memakan waktu sekitar 20 detik. Bisa diputar ulang nanti dari Tentang.</string>
     <string name="onboarding_tour_start">Mulai tur interaktif</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">%1$d dipilih</item>
@@ -660,4 +660,11 @@
     <string name="novel_read_progress">%1$d dari %2$d dibaca</string>
     <string name="novel_quick_open">Buka novel</string>
     <string name="file_picker_missing">Perangkat ini tidak memiliki aplikasi untuk memilih file.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Semua diunduh</string>
+    <string name="novel_continue_chapter">Lanjutkan bab %1$s</string>
+    <string name="novel_start_chapter">Mulai bab %1$s</string>
+    <string name="novel_continue_named">Lanjutkan %1$s</string>
+    <string name="novel_start_named">Mulai %1$s</string>
 </resources>

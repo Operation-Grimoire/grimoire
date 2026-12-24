@@ -77,7 +77,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Installa estensioni per trovare e seguire romanzi web.</string>
     <string name="onboarding_quickstart_import_subtitle">Apri file EPUB o TXT locali direttamente dal dispositivo.</string>
     <string name="onboarding_tour_card_title">Vuoi fare un rapido tour interattivo?</string>
-    <string name="onboarding_tour_card_subtitle">Dura circa 20 secondi. Puoi rivederlo più tardi da Altro.</string>
+    <string name="onboarding_tour_card_subtitle">Dura circa 20 secondi. Puoi rivederlo più tardi da Informazioni.</string>
     <string name="onboarding_tour_start">Avvia tour interattivo</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d selezionata</item>
@@ -684,4 +684,11 @@
     <string name="novel_read_progress">%1$d di %2$d letti</string>
     <string name="novel_quick_open">Apri romanzo</string>
     <string name="file_picker_missing">Questo dispositivo non ha app per scegliere i file.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Tutto scaricato</string>
+    <string name="novel_continue_chapter">Continua il capitolo %1$s</string>
+    <string name="novel_start_chapter">Inizia il capitolo %1$s</string>
+    <string name="novel_continue_named">Continua %1$s</string>
+    <string name="novel_start_named">Inizia %1$s</string>
 </resources>

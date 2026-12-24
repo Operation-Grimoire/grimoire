@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">वेब उपन्यास खोजने और फ़ॉलो करने के लिए एक्सटेंशन इंस्टॉल करें।</string>
     <string name="onboarding_quickstart_import_subtitle">अपने डिवाइस से सीधे स्थानीय EPUB या TXT फ़ाइलें खोलें।</string>
     <string name="onboarding_tour_card_title">त्वरित इंटरैक्टिव टूर लें?</string>
-    <string name="onboarding_tour_card_subtitle">करीब 20 सेकंड लगते हैं। बाद में इसे “और” से फिर देख सकते हैं।</string>
+    <string name="onboarding_tour_card_subtitle">करीब 20 सेकंड लगते हैं। बाद में इसे “जानकारी” से फिर देख सकते हैं।</string>
     <string name="onboarding_tour_start">इंटरैक्टिव टूर शुरू करें</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d चयनित</item>
@@ -673,4 +673,11 @@
     <string name="novel_read_progress">%2$d में से %1$d पढ़े</string>
     <string name="novel_quick_open">उपन्यास खोलें</string>
     <string name="file_picker_missing">इस डिवाइस पर फ़ाइलें चुनने के लिए कोई ऐप नहीं है।</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">सब डाउनलोड हुए</string>
+    <string name="novel_continue_chapter">अध्याय %1$s जारी रखें</string>
+    <string name="novel_start_chapter">अध्याय %1$s शुरू करें</string>
+    <string name="novel_continue_named">%1$s जारी रखें</string>
+    <string name="novel_start_named">%1$s शुरू करें</string>
 </resources>

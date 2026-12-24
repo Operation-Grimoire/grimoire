@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">ロックされた章を合計に含める</string>
     <string name="library_settings_section_badges">表紙のバッジ</string>
     <string name="library_settings_unread_badge">未読の章のバッジを表示</string>
-    <string name="library_settings_read_badge">既読の進捗バッジを表示</string>
+    <string name="library_settings_read_badge">読書の進捗を表示</string>
     <string name="library_settings_downloaded_badge">ダウンロード済みバッジを表示</string>
     <string name="library_settings_locked_badge">ロックされた章のバッジを表示</string>
     <string name="library_settings_rating_badge">評価バッジを表示</string>
@@ -213,4 +213,18 @@
     <string name="github_error_access_denied">アクセスが許可されませんでした</string>
     <string name="github_error_expired">コードの有効期限が切れました。もう一度お試しください。</string>
     <string name="github_error_cancelled">キャンセルしました</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">アップデートチャンネル</string>
+    <string name="settings_value_on">オン</string>
+    <string name="settings_value_off">オフ</string>
+    <string name="settings_value_signed_out">未ログイン</string>
+    <string name="settings_value_sync_failed">同期に失敗</string>
+    <string name="settings_value_font">%1$s、%2$d</string>
+    <string name="data_usage_description">使用中の容量: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">文字サイズ</string>
+    <string name="reader_line_height">行間</string>
+    <string name="reader_paragraph_spacing">段落の間隔</string>
 </resources>

@@ -79,4 +79,6 @@
     <string name="novel_rating_out_of_five">5 üzerinden %1$s</string>
     <string name="novel_rating_out_of_five_on">%2$s puanı: 5 üzerinden %1$s</string>
     <string name="novel_action_rated">Puan: %1$d/10</string>
+    <string name="novel_read_progress">%2$d bölümden %1$d okundu</string>
+    <string name="library_all_read">Tüm bölümler okundu</string>
 </resources>

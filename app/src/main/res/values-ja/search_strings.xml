@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">設定を検索</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">最近, 最後に読んだ</string>
+    <string name="search_words_incognito">プライベート, 履歴を止める</string>
+    <string name="search_words_update_problems">警告, エラー, 失敗</string>
+    <string name="search_words_parallel_downloads">同時, 並列, 速度</string>
+    <string name="search_words_update_check">新しいバージョン, アップグレード</string>
+    <string name="search_words_changelog">リリースノート, 新機能</string>
+    <string name="search_words_update_channel">ベータ, 安定版</string>
+    <string name="search_words_tours">ヘルプ, ガイド, チュートリアル</string>
+    <string name="search_words_account">サインイン, ログイン, 同期, クラウド</string>
+    <string name="search_words_library_updates">スケジュール, 再読み込み, 新しい章</string>
+    <string name="search_words_read_aloud">音声読み上げ, TTS, 聞く, オーディオ, ナレーター</string>
+    <string name="search_words_backup">エクスポート, インポート, 復元</string>
+    <string name="search_words_storage">データ管理, キャッシュ, 消去, 容量</string>
+    <string name="search_words_privacy">トラッキング, 診断</string>
+    <string name="search_words_github">接続, 非公開リポジトリ</string>
+    <string name="search_words_sign_out">サインアウト, ログアウト</string>
+    <string name="search_words_theme">ダークモード, ライトモード, 夜間</string>
+    <string name="search_words_dynamic_color">壁紙, Material You</string>
+    <string name="search_words_haptics">バイブ, 振動</string>
+    <string name="search_words_content_languages">ソースの言語</string>
+    <string name="search_words_layout">レイアウト, グリッド, リスト</string>
+    <string name="search_words_columns">グリッドのサイズ, 表紙のサイズ</string>
+    <string name="search_words_hidden_categories">PIN, ロック, 非公開</string>
+    <string name="search_words_biometric">指紋, 顔</string>
+    <string name="search_words_schedule">スケジュール, 間隔, 頻度</string>
+    <string name="search_words_update_concurrency">並列, 同時, 速度</string>
+    <string name="search_words_update_now">再読み込み, 新しい章を確認</string>
+    <string name="search_words_private_extensions">APK, インストーラー</string>
+    <string name="search_words_reader_theme">背景, ダーク, ライト, セピア</string>
+    <string name="search_words_font">書体, セリフ, サンセリフ</string>
+    <string name="search_words_font_size">フォントサイズ, 大きく, 小さく</string>
+    <string name="search_words_line_height">行の高さ, 行の間隔</string>
+    <string name="search_words_auto_mark">完了, 読了</string>
+    <string name="search_words_rotation">向き, 横向き, 縦向き</string>
+    <string name="search_words_status_bar">全画面, 通知バー</string>
+    <string name="search_words_hide_images">写真, 挿絵</string>
+    <string name="search_words_speech_speed">テンポ, 速く, 遅く</string>
+    <string name="search_words_restore">インポート, 戻す</string>
+</resources>

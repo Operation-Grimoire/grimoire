@@ -77,4 +77,6 @@
     <string name="novel_rating_out_of_five">%1$s จาก 5</string>
     <string name="novel_rating_out_of_five_on">%1$s จาก 5 บน %2$s</string>
     <string name="novel_action_rated">ให้คะแนน %1$d/10</string>
+    <string name="novel_read_progress">อ่านแล้ว %1$d จาก %2$d</string>
+    <string name="library_all_read">อ่านครบทุกตอนแล้ว</string>
 </resources>

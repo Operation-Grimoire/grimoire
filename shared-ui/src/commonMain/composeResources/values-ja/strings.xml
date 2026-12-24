@@ -77,4 +77,6 @@
     <string name="novel_rating_out_of_five">5点中%1$s点</string>
     <string name="novel_rating_out_of_five_on">%2$s で5点中%1$s点</string>
     <string name="novel_action_rated">評価 %1$d/10</string>
+    <string name="novel_read_progress">%2$d章中%1$d章を読了</string>
+    <string name="library_all_read">すべての章を読了</string>
 </resources>

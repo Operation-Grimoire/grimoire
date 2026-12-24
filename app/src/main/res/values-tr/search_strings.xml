@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">Ayarlarda ara</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">son, son okunan</string>
+    <string name="search_words_incognito">özel, geçmişi duraklat</string>
+    <string name="search_words_update_problems">uyarılar, hatalar, başarısız</string>
+    <string name="search_words_parallel_downloads">eşzamanlı, aynı anda, hız</string>
+    <string name="search_words_update_check">yeni sürüm, yükseltme</string>
+    <string name="search_words_changelog">sürüm notları, yenilikler</string>
+    <string name="search_words_update_channel">beta, kararlı</string>
+    <string name="search_words_tours">yardım, kılavuz, eğitim</string>
+    <string name="search_words_account">giriş yap, oturum aç, eşitleme, bulut</string>
+    <string name="search_words_library_updates">zamanlama, yenile, yeni bölümler</string>
+    <string name="search_words_read_aloud">metin okuma, TTS, dinle, ses, anlatıcı</string>
+    <string name="search_words_backup">dışa aktar, içe aktar, geri yükle</string>
+    <string name="search_words_storage">veri yönetimi, önbellek, temizle, alan</string>
+    <string name="search_words_privacy">izleme, tanılama</string>
+    <string name="search_words_github">bağlantılar, özel depo</string>
+    <string name="search_words_sign_out">çıkış yap</string>
+    <string name="search_words_theme">karanlık mod, aydınlık mod, gece</string>
+    <string name="search_words_dynamic_color">duvar kağıdı, Material You</string>
+    <string name="search_words_haptics">titreşim</string>
+    <string name="search_words_content_languages">kaynak dili</string>
+    <string name="search_words_layout">düzen, ızgara, liste</string>
+    <string name="search_words_columns">ızgara boyutu, kapak boyutu</string>
+    <string name="search_words_hidden_categories">PIN, kilit, özel</string>
+    <string name="search_words_biometric">parmak izi, yüz</string>
+    <string name="search_words_schedule">zamanlama, aralık, ne sıklıkla</string>
+    <string name="search_words_update_concurrency">paralel, eşzamanlı, hız</string>
+    <string name="search_words_update_now">yenile, yeni bölümleri denetle</string>
+    <string name="search_words_private_extensions">APK, yükleyici</string>
+    <string name="search_words_reader_theme">arka plan, koyu, açık, sepya</string>
+    <string name="search_words_font">yazı karakteri, serif, sans</string>
+    <string name="search_words_font_size">metin boyutu, daha büyük, daha küçük</string>
+    <string name="search_words_line_height">satır aralığı</string>
+    <string name="search_words_auto_mark">tamamlandı, bitti</string>
+    <string name="search_words_rotation">yön, yatay, dikey</string>
+    <string name="search_words_status_bar">tam ekran, bildirim çubuğu</string>
+    <string name="search_words_hide_images">fotoğraflar, çizimler</string>
+    <string name="search_words_speech_speed">tempo, daha hızlı, daha yavaş</string>
+    <string name="search_words_restore">içe aktar, kurtar</string>
+</resources>

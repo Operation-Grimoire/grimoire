@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Cài tiện ích để tìm và theo dõi truyện mạng.</string>
     <string name="onboarding_quickstart_import_subtitle">Mở trực tiếp tệp EPUB hoặc TXT lưu trên thiết bị.</string>
     <string name="onboarding_tour_card_title">Tham gia hướng dẫn tương tác nhanh?</string>
-    <string name="onboarding_tour_card_subtitle">Mất khoảng 20 giây. Bạn có thể xem lại sau trong Thêm.</string>
+    <string name="onboarding_tour_card_subtitle">Mất khoảng 20 giây. Bạn có thể xem lại sau trong Giới thiệu.</string>
     <string name="onboarding_tour_start">Bắt đầu hướng dẫn</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">Đã chọn %1$d</item>
@@ -660,4 +660,11 @@
     <string name="novel_read_progress">Đã đọc %1$d trên %2$d</string>
     <string name="novel_quick_open">Mở truyện</string>
     <string name="file_picker_missing">Thiết bị này không có ứng dụng để chọn tệp.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Đã tải tất cả</string>
+    <string name="novel_continue_chapter">Tiếp tục chương %1$s</string>
+    <string name="novel_start_chapter">Bắt đầu chương %1$s</string>
+    <string name="novel_continue_named">Tiếp tục %1$s</string>
+    <string name="novel_start_named">Bắt đầu %1$s</string>
 </resources>

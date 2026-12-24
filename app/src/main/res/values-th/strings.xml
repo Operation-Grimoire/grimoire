@@ -78,7 +78,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">ติดตั้งส่วนขยายเพื่อค้นหาและติดตามนิยายบนเว็บ</string>
     <string name="onboarding_quickstart_import_subtitle">เปิดไฟล์ EPUB หรือ TXT ในเครื่องโดยตรง</string>
     <string name="onboarding_tour_card_title">ต้องการทัวร์แนะนำแบบโต้ตอบสั้น ๆ หรือไม่?</string>
-    <string name="onboarding_tour_card_subtitle">ใช้เวลาประมาณ 20 วินาที ดูอีกครั้งภายหลังได้จากเพิ่มเติม</string>
+    <string name="onboarding_tour_card_subtitle">ใช้เวลาประมาณ 20 วินาที ดูอีกครั้งภายหลังได้จากเกี่ยวกับ</string>
     <string name="onboarding_tour_start">เริ่มทัวร์แนะนำ</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">เลือก %1$d ภาษา</item>
@@ -659,4 +659,11 @@
     <string name="novel_read_progress">อ่านแล้ว %1$d จาก %2$d</string>
     <string name="novel_quick_open">เปิดนิยาย</string>
     <string name="file_picker_missing">อุปกรณ์นี้ไม่มีแอปสำหรับเลือกไฟล์</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">ดาวน์โหลดครบแล้ว</string>
+    <string name="novel_continue_chapter">อ่านต่อตอนที่ %1$s</string>
+    <string name="novel_start_chapter">เริ่มอ่านตอนที่ %1$s</string>
+    <string name="novel_continue_named">อ่านต่อ %1$s</string>
+    <string name="novel_start_named">เริ่มอ่าน %1$s</string>
 </resources>

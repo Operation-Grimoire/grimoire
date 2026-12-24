@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">Враховувати заблоковані розділи</string>
     <string name="library_settings_section_badges">Значки на обкладинках</string>
     <string name="library_settings_unread_badge">Значок непрочитаних розділів</string>
-    <string name="library_settings_read_badge">Значок прогресу читання</string>
+    <string name="library_settings_read_badge">Показувати прогрес читання</string>
     <string name="library_settings_downloaded_badge">Значок завантажень</string>
     <string name="library_settings_locked_badge">Значок заблокованих розділів</string>
     <string name="library_settings_rating_badge">Значок оцінки</string>
@@ -258,4 +258,18 @@
     <string name="github_error_access_denied">Доступ не надано</string>
     <string name="github_error_expired">Термін дії коду минув. Спробуйте знову.</string>
     <string name="github_error_cancelled">Скасовано</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">Канал оновлень</string>
+    <string name="settings_value_on">Увімк.</string>
+    <string name="settings_value_off">Вимк.</string>
+    <string name="settings_value_signed_out">Вхід не виконано</string>
+    <string name="settings_value_sync_failed">Помилка синхронізації</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">Зайнято місця: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">Розмір шрифту</string>
+    <string name="reader_line_height">Міжрядковий інтервал</string>
+    <string name="reader_paragraph_spacing">Відступ між абзацами</string>
 </resources>

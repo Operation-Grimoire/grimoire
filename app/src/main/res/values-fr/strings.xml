@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Installez des extensions pour trouver et suivre des romans web.</string>
     <string name="onboarding_quickstart_import_subtitle">Ouvrez des fichiers EPUB ou TXT locaux depuis votre appareil.</string>
     <string name="onboarding_tour_card_title">Faire une visite guidée ?</string>
-    <string name="onboarding_tour_card_subtitle">Dure environ 20 secondes. Vous pourrez la revoir depuis Plus.</string>
+    <string name="onboarding_tour_card_subtitle">Dure environ 20 secondes. Vous pourrez la revoir depuis À propos.</string>
     <string name="onboarding_tour_start">Démarrer la visite</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d sélectionnée</item>
@@ -686,4 +686,11 @@
     <string name="novel_read_progress">%1$d sur %2$d lus</string>
     <string name="novel_quick_open">Ouvrir le roman</string>
     <string name="file_picker_missing">Aucune application de cet appareil ne permet de choisir des fichiers.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Tout est téléchargé</string>
+    <string name="novel_continue_chapter">Continuer le chapitre %1$s</string>
+    <string name="novel_start_chapter">Commencer le chapitre %1$s</string>
+    <string name="novel_continue_named">Continuer %1$s</string>
+    <string name="novel_start_named">Commencer %1$s</string>
 </resources>

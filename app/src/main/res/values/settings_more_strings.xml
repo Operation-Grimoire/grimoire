@@ -23,7 +23,7 @@
     <string name="library_settings_locked_totals">Include locked chapters in totals</string>
     <string name="library_settings_section_badges">Cover badges</string>
     <string name="library_settings_unread_badge">Show unread chapters badge</string>
-    <string name="library_settings_read_badge">Show read progress badge</string>
+    <string name="library_settings_read_badge">Show reading progress</string>
     <string name="library_settings_downloaded_badge">Show downloaded badge</string>
     <string name="library_settings_locked_badge">Show locked chapters badge</string>
     <string name="library_settings_rating_badge">Show rating badge</string>
@@ -212,4 +212,18 @@
     <string name="github_error_access_denied">Access was not granted</string>
     <string name="github_error_expired">The code expired. Try again.</string>
     <string name="github_error_cancelled">Cancelled</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">Update channel</string>
+    <string name="settings_value_on">On</string>
+    <string name="settings_value_off">Off</string>
+    <string name="settings_value_signed_out">Signed out</string>
+    <string name="settings_value_sync_failed">Sync failed</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">Storage used: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">Font size</string>
+    <string name="reader_line_height">Line height</string>
+    <string name="reader_paragraph_spacing">Paragraph spacing</string>
 </resources>

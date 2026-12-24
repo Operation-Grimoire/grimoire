@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">설정 검색</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">최근, 마지막으로 읽은</string>
+    <string name="search_words_incognito">비공개, 기록 일시정지</string>
+    <string name="search_words_update_problems">경고, 오류, 실패</string>
+    <string name="search_words_parallel_downloads">동시, 병렬, 속도</string>
+    <string name="search_words_update_check">새 버전, 업그레이드</string>
+    <string name="search_words_changelog">릴리스 노트, 새로운 기능</string>
+    <string name="search_words_update_channel">베타, 안정</string>
+    <string name="search_words_tours">도움말, 가이드, 튜토리얼</string>
+    <string name="search_words_account">로그인, 동기화, 클라우드</string>
+    <string name="search_words_library_updates">예약, 새로고침, 새 챕터</string>
+    <string name="search_words_read_aloud">텍스트 음성 변환, TTS, 듣기, 오디오, 내레이터</string>
+    <string name="search_words_backup">내보내기, 가져오기, 복원</string>
+    <string name="search_words_storage">데이터 관리, 캐시, 지우기, 공간</string>
+    <string name="search_words_privacy">추적, 진단</string>
+    <string name="search_words_github">연결, 비공개 저장소</string>
+    <string name="search_words_sign_out">로그아웃</string>
+    <string name="search_words_theme">다크 모드, 라이트 모드, 야간</string>
+    <string name="search_words_dynamic_color">배경화면, Material You</string>
+    <string name="search_words_haptics">진동</string>
+    <string name="search_words_content_languages">소스 언어</string>
+    <string name="search_words_layout">레이아웃, 그리드, 목록</string>
+    <string name="search_words_columns">그리드 크기, 표지 크기</string>
+    <string name="search_words_hidden_categories">PIN, 잠금, 비공개</string>
+    <string name="search_words_biometric">지문, 얼굴</string>
+    <string name="search_words_schedule">예약, 간격, 주기</string>
+    <string name="search_words_update_concurrency">병렬, 동시, 속도</string>
+    <string name="search_words_update_now">새로고침, 새 챕터 확인</string>
+    <string name="search_words_private_extensions">APK, 설치 프로그램</string>
+    <string name="search_words_reader_theme">배경, 어둡게, 밝게, 세피아</string>
+    <string name="search_words_font">서체, 세리프, 산세리프</string>
+    <string name="search_words_font_size">텍스트 크기, 크게, 작게</string>
+    <string name="search_words_line_height">행간</string>
+    <string name="search_words_auto_mark">완료, 다 읽음</string>
+    <string name="search_words_rotation">방향, 가로, 세로</string>
+    <string name="search_words_status_bar">전체 화면, 알림 표시줄</string>
+    <string name="search_words_hide_images">사진, 삽화</string>
+    <string name="search_words_speech_speed">빠르기, 빠르게, 느리게</string>
+    <string name="search_words_restore">가져오기, 되돌리기</string>
+</resources>

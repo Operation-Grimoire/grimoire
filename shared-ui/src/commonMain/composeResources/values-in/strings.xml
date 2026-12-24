@@ -77,4 +77,6 @@
     <string name="novel_rating_out_of_five">%1$s dari 5</string>
     <string name="novel_rating_out_of_five_on">%1$s dari 5 di %2$s</string>
     <string name="novel_action_rated">Dinilai %1$d/10</string>
+    <string name="novel_read_progress">%1$d dari %2$d dibaca</string>
+    <string name="library_all_read">Semua bab sudah dibaca</string>
 </resources>

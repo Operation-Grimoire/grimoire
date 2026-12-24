@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Установите расширения, чтобы находить веб-новеллы и следить за ними.</string>
     <string name="onboarding_quickstart_import_subtitle">Откройте локальные файлы EPUB или TXT прямо с устройства.</string>
     <string name="onboarding_tour_card_title">Пройти быстрый интерактивный тур?</string>
-    <string name="onboarding_tour_card_subtitle">Займёт около 20 секунд. Позже его можно пройти снова на вкладке «Ещё».</string>
+    <string name="onboarding_tour_card_subtitle">Займёт около 20 секунд. Позже его можно пройти снова на странице «О приложении».</string>
     <string name="onboarding_tour_start">Начать тур</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">Выбрано: %1$d</item>
@@ -699,4 +699,11 @@
     <string name="novel_read_progress">Прочитано %1$d из %2$d</string>
     <string name="novel_quick_open">Открыть роман</string>
     <string name="file_picker_missing">На этом устройстве нет приложения для выбора файлов.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Всё скачано</string>
+    <string name="novel_continue_chapter">Продолжить главу %1$s</string>
+    <string name="novel_start_chapter">Начать главу %1$s</string>
+    <string name="novel_continue_named">Продолжить: %1$s</string>
+    <string name="novel_start_named">Начать: %1$s</string>
 </resources>

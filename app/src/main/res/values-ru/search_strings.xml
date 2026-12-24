@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">Поиск в настройках</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">недавние, последнее прочитанное</string>
+    <string name="search_words_incognito">приватный, приостановить историю</string>
+    <string name="search_words_update_problems">предупреждения, ошибки, сбой</string>
+    <string name="search_words_parallel_downloads">одновременно, параллельно, скорость</string>
+    <string name="search_words_update_check">новая версия, обновить</string>
+    <string name="search_words_changelog">список изменений, что нового</string>
+    <string name="search_words_update_channel">бета, стабильная</string>
+    <string name="search_words_tours">помощь, руководство, справка</string>
+    <string name="search_words_account">войти, вход, синхронизация, облако</string>
+    <string name="search_words_library_updates">расписание, обновить, новые главы</string>
+    <string name="search_words_read_aloud">озвучивание текста, TTS, слушать, аудио, диктор</string>
+    <string name="search_words_backup">экспорт, импорт, восстановление</string>
+    <string name="search_words_storage">управление данными, кэш, очистить, место</string>
+    <string name="search_words_privacy">отслеживание, диагностика</string>
+    <string name="search_words_github">подключения, приватный репозиторий</string>
+    <string name="search_words_sign_out">выход</string>
+    <string name="search_words_theme">тёмная тема, светлая тема, ночь</string>
+    <string name="search_words_dynamic_color">обои, Material You</string>
+    <string name="search_words_haptics">вибрация</string>
+    <string name="search_words_content_languages">язык источника</string>
+    <string name="search_words_layout">вид, сетка, список</string>
+    <string name="search_words_columns">размер сетки, размер обложек</string>
+    <string name="search_words_hidden_categories">PIN, блокировка, приватные</string>
+    <string name="search_words_biometric">отпечаток пальца, лицо</string>
+    <string name="search_words_schedule">расписание, интервал, как часто</string>
+    <string name="search_words_update_concurrency">параллельно, одновременно, скорость</string>
+    <string name="search_words_update_now">обновить, проверить новые главы</string>
+    <string name="search_words_private_extensions">APK, установщик</string>
+    <string name="search_words_reader_theme">фон, тёмная, светлая, сепия</string>
+    <string name="search_words_font">гарнитура, serif, sans</string>
+    <string name="search_words_font_size">размер текста, крупнее, мельче</string>
+    <string name="search_words_line_height">интервал между строками</string>
+    <string name="search_words_auto_mark">завершено, дочитано</string>
+    <string name="search_words_rotation">ориентация, альбомная, книжная</string>
+    <string name="search_words_status_bar">полный экран, панель уведомлений</string>
+    <string name="search_words_hide_images">картинки, иллюстрации</string>
+    <string name="search_words_speech_speed">темп, быстрее, медленнее</string>
+    <string name="search_words_restore">импорт, вернуть</string>
+</resources>

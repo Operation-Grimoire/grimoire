@@ -8,7 +8,6 @@
     <string name="action_expand">फैलाएँ</string>
     <string name="action_show_more">और दिखाएँ</string>
     <string name="action_collapse">समेटें</string>
-    <string name="action_clear_log">लॉग साफ़ करें</string>
     <string name="action_set">समय सेट करें</string>
     <string name="action_disconnect">डिस्कनेक्ट करें</string>
     <string name="action_dismiss">ख़ारिज करें</string>
@@ -46,7 +45,6 @@
         <item quantity="one">%1$d जारी है</item>
         <item quantity="other">%1$d जारी हैं</item>
     </plurals>
-    <string name="more_tasks">टास्क</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="one">%1$d उपन्यास पर ध्यान देना ज़रूरी है</item>
         <item quantity="other">%1$d उपन्यासों पर ध्यान देना ज़रूरी है</item>
@@ -74,7 +72,7 @@
     <string name="tour_step_more_title">और</string>
     <string name="tour_step_more_body">डाउनलोड, आँकड़े, बैकअप और सेटिंग्स “और” में हैं।</string>
     <string name="tour_step_done_title">टूर पूरा हुआ</string>
-    <string name="tour_step_done_body">आप किसी भी टूर को “और” टैब से दोबारा देख सकते हैं।</string>
+    <string name="tour_step_done_body">आप किसी भी टूर को “जानकारी” में टूर से दोबारा देख सकते हैं।</string>
     <string name="tour_library_title">लाइब्रेरी टूर</string>
     <string name="tour_library_description">खोज, फ़िल्टर, श्रेणियाँ और एक साथ कई कार्रवाइयाँ।</string>
     <string name="tour_step_library_find_title">खोजें और फ़िल्टर करें</string>
@@ -193,30 +191,16 @@
     <string name="statistics_downloaded">डाउनलोड किए गए अध्याय</string>
     <string name="statistics_empty_hint">आँकड़े ट्रैक करना शुरू करने के लिए कुछ अध्याय पढ़ें।</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">टास्क</string>
-    <string name="tasks_empty">अभी कोई कार्य नहीं।\nडाउनलोड और लाइब्रेरी अपडेट यहाँ दिखते हैं।</string>
-    <string name="tasks_running">चल रहे हैं</string>
-    <string name="tasks_history">इतिहास</string>
-    <string name="tasks_clear_title">टास्क लॉग साफ़ करें?</string>
-    <string name="tasks_clear_message">इस सूची से पूरे हो चुके डाउनलोड और लाइब्रेरी अपडेट हटाता है। चल रहे कार्यों पर असर नहीं पड़ता।</string>
-    <string name="tasks_cancel_named">%1$s रद्द करें</string>
-    <string name="tasks_finished_with_errors">त्रुटियों के साथ पूरा हुआ</string>
-    <string name="tasks_error_unknown">कुछ गड़बड़ हो गई। बाद में फिर कोशिश करें।</string>
-    <string name="tasks_error_timed_out">कनेक्शन का समय खत्म हो गया</string>
-    <string name="tasks_error_offline">इंटरनेट कनेक्शन नहीं है</string>
-    <string name="tasks_updating_library">लाइब्रेरी अपडेट हो रही है</string>
-    <string name="tasks_starting">शुरू हो रहा है…</string>
-    <plurals name="tasks_novels_progress"><item quantity="one">%1$d / %2$d उपन्यास</item><item quantity="other">%1$d / %2$d उपन्यास</item></plurals>
-    <string name="tasks_downloading_chapters">अध्याय डाउनलोड हो रहे हैं</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="one">%1$d अध्याय बाकी</item><item quantity="other">%1$d अध्याय बाकी</item></plurals>
-    <string name="tasks_downloads">डाउनलोड</string>
-    <string name="tasks_library_sync">लाइब्रेरी अपडेट</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="one">%1$d अध्याय डाउनलोड हुआ</item><item quantity="other">%1$d अध्याय डाउनलोड हुए</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="one">%1$d विफल</item><item quantity="other">%1$d विफल</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="one">%1$d नया अध्याय</item><item quantity="other">%1$d नए अध्याय</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="one">%1$d चेतावनी</item><item quantity="other">%1$d चेतावनियाँ</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="one">%1$d त्रुटि</item><item quantity="other">%1$d त्रुटियाँ</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">कुछ गड़बड़ हो गई। बाद में फिर कोशिश करें।</string>
+    <string name="library_update_error_timed_out">कनेक्शन का समय खत्म हो गया</string>
+    <string name="library_update_error_offline">इंटरनेट कनेक्शन नहीं है</string>
+    <string name="library_update_running">लाइब्रेरी अपडेट हो रही है</string>
+    <string name="library_update_starting">शुरू हो रहा है…</string>
+    <plurals name="library_update_novels_progress"><item quantity="one">%1$d / %2$d उपन्यास</item><item quantity="other">%1$d / %2$d उपन्यास</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="one">%1$d नया अध्याय</item><item quantity="other">%1$d नए अध्याय</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="one">%1$d चेतावनी</item><item quantity="other">%1$d चेतावनियाँ</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="one">%1$d त्रुटि</item><item quantity="other">%1$d त्रुटियाँ</item></plurals>
     <string name="library_update_downloading_new">नए अध्याय डाउनलोड हो रहे हैं</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="one">%1$d नया लॉक अध्याय</item><item quantity="other">%1$d नए लॉक अध्याय</item></plurals>
     <string name="library_update_new_with_locked">%1$s, %2$d लॉक</string>
@@ -289,4 +273,15 @@
     <string name="tts_error_no_readable_text">इस अध्याय में पढ़ने लायक टेक्स्ट नहीं है</string>
     <string name="extension_download_failed_http">डाउनलोड विफल: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">स्रोत उपलब्ध नहीं है। ऑफ़लाइन सुनने के लिए अध्याय डाउनलोड करें</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">आपका इतिहास रोकता है</string>
+    <plurals name="more_updates_new"><item quantity="one">%1$d नया</item><item quantity="other">%1$d नए</item></plurals>
+    <string name="more_history_today">आज पढ़ा</string>
+    <string name="more_history_yesterday">कल पढ़ा</string>
+    <string name="more_history_on">%1$s को पढ़ा</string>
+    <plurals name="more_statistics_week"><item quantity="one">इस हफ़्ते %1$d</item><item quantity="other">इस हफ़्ते %1$d</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="one">%1$d उपन्यास अपडेट नहीं हो रहा</item><item quantity="other">%1$d उपन्यास अपडेट नहीं हो रहे</item></plurals>
+    <string name="statistics_this_week">इस हफ़्ते</string>
+    <string name="statistics_weekly_description">हर हफ़्ते पढ़े गए अध्याय, पिछले 12 हफ़्ते</string>
 </resources>

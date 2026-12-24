@@ -79,4 +79,6 @@
     <string name="novel_rating_out_of_five">%1$s out of 5</string>
     <string name="novel_rating_out_of_five_on">%1$s out of 5 on %2$s</string>
     <string name="novel_action_rated">Rated %1$d/10</string>
+    <string name="novel_read_progress">%1$d of %2$d read</string>
+    <string name="library_all_read">All chapters read</string>
 </resources>

@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">ค้นหาการตั้งค่า</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">ล่าสุด, อ่านล่าสุด</string>
+    <string name="search_words_incognito">ส่วนตัว, หยุดประวัติชั่วคราว</string>
+    <string name="search_words_update_problems">คำเตือน, ข้อผิดพลาด, ล้มเหลว</string>
+    <string name="search_words_parallel_downloads">พร้อมกัน, ขนาน, ความเร็ว</string>
+    <string name="search_words_update_check">เวอร์ชันใหม่, อัปเกรด</string>
+    <string name="search_words_changelog">บันทึกประจำรุ่น, มีอะไรใหม่</string>
+    <string name="search_words_update_channel">เบต้า, เสถียร</string>
+    <string name="search_words_tours">ช่วยเหลือ, คู่มือ, บทแนะนำ</string>
+    <string name="search_words_account">เข้าสู่ระบบ, ล็อกอิน, ซิงค์, คลาวด์</string>
+    <string name="search_words_library_updates">กำหนดเวลา, รีเฟรช, ตอนใหม่</string>
+    <string name="search_words_read_aloud">แปลงข้อความเป็นเสียง, TTS, ฟัง, เสียง, ผู้บรรยาย</string>
+    <string name="search_words_backup">ส่งออก, นำเข้า, กู้คืน</string>
+    <string name="search_words_storage">จัดการข้อมูล, แคช, ล้าง, พื้นที่</string>
+    <string name="search_words_privacy">การติดตาม, การวินิจฉัย</string>
+    <string name="search_words_github">การเชื่อมต่อ, ที่เก็บส่วนตัว</string>
+    <string name="search_words_sign_out">ล็อกเอาต์</string>
+    <string name="search_words_theme">โหมดมืด, โหมดสว่าง, กลางคืน</string>
+    <string name="search_words_dynamic_color">วอลเปเปอร์, Material You</string>
+    <string name="search_words_haptics">การสั่น</string>
+    <string name="search_words_content_languages">ภาษาของแหล่งที่มา</string>
+    <string name="search_words_layout">เลย์เอาต์, ตาราง, รายการ</string>
+    <string name="search_words_columns">ขนาดตาราง, ขนาดปก</string>
+    <string name="search_words_hidden_categories">PIN, ล็อก, ส่วนตัว</string>
+    <string name="search_words_biometric">ลายนิ้วมือ, ใบหน้า</string>
+    <string name="search_words_schedule">กำหนดเวลา, ช่วงเวลา, บ่อยแค่ไหน</string>
+    <string name="search_words_update_concurrency">ขนาน, พร้อมกัน, ความเร็ว</string>
+    <string name="search_words_update_now">รีเฟรช, ตรวจหาตอนใหม่</string>
+    <string name="search_words_private_extensions">APK, ตัวติดตั้ง</string>
+    <string name="search_words_reader_theme">พื้นหลัง, มืด, สว่าง, ซีเปีย</string>
+    <string name="search_words_font">แบบอักษร, serif, sans</string>
+    <string name="search_words_font_size">ขนาดข้อความ, ใหญ่ขึ้น, เล็กลง</string>
+    <string name="search_words_line_height">ความสูงบรรทัด</string>
+    <string name="search_words_auto_mark">จบแล้ว, เสร็จสิ้น</string>
+    <string name="search_words_rotation">การวางแนว, แนวนอน, แนวตั้ง</string>
+    <string name="search_words_status_bar">เต็มหน้าจอ, แถบการแจ้งเตือน</string>
+    <string name="search_words_hide_images">รูปภาพ, ภาพประกอบ</string>
+    <string name="search_words_speech_speed">จังหวะ, เร็วขึ้น, ช้าลง</string>
+    <string name="search_words_restore">นำเข้า, เรียกคืน</string>
+</resources>

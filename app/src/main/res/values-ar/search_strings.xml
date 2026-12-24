@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">البحث في الإعدادات</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">الأخيرة, آخر قراءة</string>
+    <string name="search_words_incognito">خاص, إيقاف السجل</string>
+    <string name="search_words_update_problems">تحذيرات, أخطاء, فشل</string>
+    <string name="search_words_parallel_downloads">متزامنة, في وقت واحد, سرعة</string>
+    <string name="search_words_update_check">إصدار جديد, ترقية</string>
+    <string name="search_words_changelog">ملاحظات الإصدار, ما الجديد</string>
+    <string name="search_words_update_channel">تجريبي, مستقر</string>
+    <string name="search_words_tours">مساعدة, دليل, شرح</string>
+    <string name="search_words_account">تسجيل الدخول, مزامنة, سحابة</string>
+    <string name="search_words_library_updates">جدولة, تحديث, فصول جديدة</string>
+    <string name="search_words_read_aloud">تحويل النص إلى كلام, TTS, استماع, صوت, راوٍ</string>
+    <string name="search_words_backup">تصدير, استيراد, استعادة</string>
+    <string name="search_words_storage">إدارة البيانات, ذاكرة مؤقتة, مسح, مساحة</string>
+    <string name="search_words_privacy">تتبع, تشخيص</string>
+    <string name="search_words_github">اتصالات, مستودع خاص</string>
+    <string name="search_words_sign_out">خروج</string>
+    <string name="search_words_theme">الوضع الداكن, الوضع الفاتح, ليلي</string>
+    <string name="search_words_dynamic_color">خلفية الشاشة, Material You</string>
+    <string name="search_words_haptics">اهتزاز</string>
+    <string name="search_words_content_languages">لغة المصدر</string>
+    <string name="search_words_layout">تخطيط, شبكة, قائمة</string>
+    <string name="search_words_columns">حجم الشبكة, حجم الغلاف</string>
+    <string name="search_words_hidden_categories">رمز PIN, قفل, خاص</string>
+    <string name="search_words_biometric">بصمة الإصبع, الوجه</string>
+    <string name="search_words_schedule">جدولة, فاصل زمني, كم مرة</string>
+    <string name="search_words_update_concurrency">متوازٍ, متزامن, سرعة</string>
+    <string name="search_words_update_now">إعادة تحميل, البحث عن فصول جديدة</string>
+    <string name="search_words_private_extensions">APK, مثبّت</string>
+    <string name="search_words_reader_theme">خلفية, داكن, فاتح, بني داكن</string>
+    <string name="search_words_font">نوع الخط, serif, sans</string>
+    <string name="search_words_font_size">حجم النص, أكبر, أصغر</string>
+    <string name="search_words_line_height">تباعد الأسطر</string>
+    <string name="search_words_auto_mark">مكتمل, منتهٍ</string>
+    <string name="search_words_rotation">اتجاه الشاشة, أفقي, عمودي</string>
+    <string name="search_words_status_bar">ملء الشاشة, شريط الإشعارات</string>
+    <string name="search_words_hide_images">صور, رسوم</string>
+    <string name="search_words_speech_speed">معدل, أسرع, أبطأ</string>
+    <string name="search_words_restore">استيراد, استرداد</string>
+</resources>

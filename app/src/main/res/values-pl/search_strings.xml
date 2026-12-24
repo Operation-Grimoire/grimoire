@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">Szukaj w ustawieniach</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">ostatnie, ostatnio czytane</string>
+    <string name="search_words_incognito">prywatny, wstrzymaj historię</string>
+    <string name="search_words_update_problems">ostrzeżenia, błędy, nieudane</string>
+    <string name="search_words_parallel_downloads">równocześnie, naraz, szybkość</string>
+    <string name="search_words_update_check">nowa wersja, uaktualnienie</string>
+    <string name="search_words_changelog">informacje o wydaniu, co nowego</string>
+    <string name="search_words_update_channel">beta, stabilna</string>
+    <string name="search_words_tours">pomoc, poradnik, samouczek</string>
+    <string name="search_words_account">zaloguj się, logowanie, synchronizacja, chmura</string>
+    <string name="search_words_library_updates">harmonogram, odśwież, nowe rozdziały</string>
+    <string name="search_words_read_aloud">zamiana tekstu na mowę, TTS, słuchaj, audio, lektor</string>
+    <string name="search_words_backup">eksport, import, przywracanie</string>
+    <string name="search_words_storage">zarządzanie danymi, pamięć podręczna, wyczyść, miejsce</string>
+    <string name="search_words_privacy">śledzenie, diagnostyka</string>
+    <string name="search_words_github">połączenia, prywatne repozytorium</string>
+    <string name="search_words_sign_out">wylogowanie</string>
+    <string name="search_words_theme">tryb ciemny, tryb jasny, noc</string>
+    <string name="search_words_dynamic_color">tapeta, Material You</string>
+    <string name="search_words_haptics">wibracje</string>
+    <string name="search_words_content_languages">język źródła</string>
+    <string name="search_words_layout">układ, siatka, lista</string>
+    <string name="search_words_columns">rozmiar siatki, rozmiar okładek</string>
+    <string name="search_words_hidden_categories">PIN, blokada, prywatne</string>
+    <string name="search_words_biometric">odcisk palca, twarz</string>
+    <string name="search_words_schedule">harmonogram, odstęp, jak często</string>
+    <string name="search_words_update_concurrency">równolegle, naraz, szybkość</string>
+    <string name="search_words_update_now">odśwież, sprawdź nowe rozdziały</string>
+    <string name="search_words_private_extensions">APK, instalator</string>
+    <string name="search_words_reader_theme">tło, ciemny, jasny, sepia</string>
+    <string name="search_words_font">krój pisma, serif, sans</string>
+    <string name="search_words_font_size">rozmiar tekstu, większy, mniejszy</string>
+    <string name="search_words_line_height">interlinia, odstęp między wierszami</string>
+    <string name="search_words_auto_mark">ukończone, skończone</string>
+    <string name="search_words_rotation">orientacja, poziomo, pionowo</string>
+    <string name="search_words_status_bar">pełny ekran, pasek powiadomień</string>
+    <string name="search_words_hide_images">zdjęcia, ilustracje</string>
+    <string name="search_words_speech_speed">prędkość, szybciej, wolniej</string>
+    <string name="search_words_restore">import, odzyskaj</string>
+</resources>

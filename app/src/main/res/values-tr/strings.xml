@@ -77,7 +77,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">Web romanlarını bulup takip etmek için uzantı yükleyin.</string>
     <string name="onboarding_quickstart_import_subtitle">Cihazınızdaki yerel EPUB veya TXT dosyalarını doğrudan açın.</string>
     <string name="onboarding_tour_card_title">Hızlı bir etkileşimli tur ister misiniz?</string>
-    <string name="onboarding_tour_card_subtitle">Yaklaşık 20 saniye sürer. Daha sonra Daha fazla’dan yeniden izleyebilirsiniz.</string>
+    <string name="onboarding_tour_card_subtitle">Yaklaşık 20 saniye sürer. Daha sonra Hakkında sayfasından yeniden izleyebilirsiniz.</string>
     <string name="onboarding_tour_start">Etkileşimli turu başlat</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="one">%1$d seçildi</item>
@@ -671,4 +671,11 @@
     <string name="novel_read_progress">%2$d bölümden %1$d okundu</string>
     <string name="novel_quick_open">Romanı aç</string>
     <string name="file_picker_missing">Bu cihazda dosya seçmek için bir uygulama yok.</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">Tümü indirildi</string>
+    <string name="novel_continue_chapter">Bölüm %1$s ile devam et</string>
+    <string name="novel_start_chapter">Bölüm %1$s ile başla</string>
+    <string name="novel_continue_named">Devam et: %1$s</string>
+    <string name="novel_start_named">Başla: %1$s</string>
 </resources>

@@ -78,7 +78,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">安装扩展来查找和追读网络小说。</string>
     <string name="onboarding_quickstart_import_subtitle">直接从设备打开本地 EPUB 或 TXT 文件。</string>
     <string name="onboarding_tour_card_title">要参加快速交互导览吗？</string>
-    <string name="onboarding_tour_card_subtitle">约需 20 秒。之后可在“更多”中重看。</string>
+    <string name="onboarding_tour_card_subtitle">约需 20 秒。之后可在“关于”中重看。</string>
     <string name="onboarding_tour_start">开始交互导览</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">已选 %1$d 项</item>
@@ -659,4 +659,11 @@
     <string name="novel_read_progress">已读 %1$d/%2$d</string>
     <string name="novel_quick_open">打开小说</string>
     <string name="file_picker_missing">此设备上没有可用于选择文件的应用。</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">已全部下载</string>
+    <string name="novel_continue_chapter">继续阅读第 %1$s 章</string>
+    <string name="novel_start_chapter">开始阅读第 %1$s 章</string>
+    <string name="novel_continue_named">继续阅读 %1$s</string>
+    <string name="novel_start_named">开始阅读 %1$s</string>
 </resources>

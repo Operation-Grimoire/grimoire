@@ -77,4 +77,6 @@
     <string name="novel_rating_out_of_five">5점 만점에 %1$s점</string>
     <string name="novel_rating_out_of_five_on">%2$s에서 5점 만점에 %1$s점</string>
     <string name="novel_action_rated">평점 %1$d/10</string>
+    <string name="novel_read_progress">%2$d개 중 %1$d개 읽음</string>
+    <string name="library_all_read">모든 챕터 읽음</string>
 </resources>

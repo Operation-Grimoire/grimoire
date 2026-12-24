@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">Учитывать закрытые главы в итогах</string>
     <string name="library_settings_section_badges">Значки на обложках</string>
     <string name="library_settings_unread_badge">Значок непрочитанных глав</string>
-    <string name="library_settings_read_badge">Значок прогресса чтения</string>
+    <string name="library_settings_read_badge">Показывать прогресс чтения</string>
     <string name="library_settings_downloaded_badge">Значок загрузок</string>
     <string name="library_settings_locked_badge">Значок закрытых глав</string>
     <string name="library_settings_rating_badge">Значок оценки</string>
@@ -213,4 +213,18 @@
     <string name="github_error_access_denied">Доступ не предоставлен</string>
     <string name="github_error_expired">Срок действия кода истёк. Повторите попытку.</string>
     <string name="github_error_cancelled">Отменено</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">Канал обновлений</string>
+    <string name="settings_value_on">Вкл.</string>
+    <string name="settings_value_off">Выкл.</string>
+    <string name="settings_value_signed_out">Вход не выполнен</string>
+    <string name="settings_value_sync_failed">Ошибка синхронизации</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">Занято места: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">Размер шрифта</string>
+    <string name="reader_line_height">Межстрочный интервал</string>
+    <string name="reader_paragraph_spacing">Отступ между абзацами</string>
 </resources>

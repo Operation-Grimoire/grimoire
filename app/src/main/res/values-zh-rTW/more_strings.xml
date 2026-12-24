@@ -8,7 +8,6 @@
     <string name="action_expand">展開</string>
     <string name="action_show_more">顯示更多</string>
     <string name="action_collapse">收合</string>
-    <string name="action_clear_log">清除紀錄</string>
     <string name="action_set">設定時間</string>
     <string name="action_disconnect">中斷連結</string>
     <string name="action_dismiss">關閉</string>
@@ -43,7 +42,6 @@
     <plurals name="more_downloads_in_progress">
         <item quantity="other">%1$d 項進行中</item>
     </plurals>
-    <string name="more_tasks">工作</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">%1$d 本小說需要處理</item>
     </plurals>
@@ -70,7 +68,7 @@
     <string name="tour_step_more_title">更多</string>
     <string name="tour_step_more_body">下載、統計資料、備份和設定都在「更多」裡。</string>
     <string name="tour_step_done_title">導覽完成</string>
-    <string name="tour_step_done_body">你可以在「更多」中重看任何導覽。</string>
+    <string name="tour_step_done_body">你可以在「關於」的「導覽」中重看任何導覽。</string>
     <string name="tour_library_title">書櫃導覽</string>
     <string name="tour_library_description">搜尋、篩選、分類和批次操作。</string>
     <string name="tour_step_library_find_title">尋找與篩選</string>
@@ -188,30 +186,16 @@
     <string name="statistics_downloaded">已下載章節</string>
     <string name="statistics_empty_hint">讀幾章後就會開始記錄統計資料。</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">工作</string>
-    <string name="tasks_empty">還沒有任務。\n下載和書櫃更新會顯示在這裡。</string>
-    <string name="tasks_running">執行中</string>
-    <string name="tasks_history">歷史紀錄</string>
-    <string name="tasks_clear_title">要清除工作紀錄嗎？</string>
-    <string name="tasks_clear_message">從這份清單移除已完成的下載和書櫃更新。執行中的任務不受影響。</string>
-    <string name="tasks_cancel_named">取消%1$s</string>
-    <string name="tasks_finished_with_errors">已完成，但發生錯誤</string>
-    <string name="tasks_error_unknown">發生問題，請稍後再試。</string>
-    <string name="tasks_error_timed_out">連線逾時</string>
-    <string name="tasks_error_offline">沒有網際網路連線</string>
-    <string name="tasks_updating_library">正在更新書櫃</string>
-    <string name="tasks_starting">正在開始…</string>
-    <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d 本小說</item></plurals>
-    <string name="tasks_downloading_chapters">正在下載章節</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="other">剩餘 %1$d 章</item></plurals>
-    <string name="tasks_downloads">下載</string>
-    <string name="tasks_library_sync">書櫃更新</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="other">已下載 %1$d 章</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="other">%1$d 個失敗</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="other">%1$d 個新章節</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="other">%1$d 個警告</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="other">%1$d 個錯誤</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">發生問題，請稍後再試。</string>
+    <string name="library_update_error_timed_out">連線逾時</string>
+    <string name="library_update_error_offline">沒有網際網路連線</string>
+    <string name="library_update_running">正在更新書櫃</string>
+    <string name="library_update_starting">正在開始…</string>
+    <plurals name="library_update_novels_progress"><item quantity="other">%1$d / %2$d 本小說</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="other">%1$d 個新章節</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="other">%1$d 個警告</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="other">%1$d 個錯誤</item></plurals>
     <string name="library_update_downloading_new">正在下載新章節</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">%1$d 個新的鎖定章節</item></plurals>
     <string name="library_update_new_with_locked">%1$s，%2$d 個已鎖定</string>
@@ -284,4 +268,15 @@
     <string name="tts_error_no_readable_text">此章節沒有可朗讀的文字</string>
     <string name="extension_download_failed_http">下載失敗：HTTP %1$d</string>
     <string name="tts_error_source_unavailable">無法使用來源。請下載章節以離線收聽</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">暫停記錄歷史</string>
+    <plurals name="more_updates_new"><item quantity="other">%1$d 個新章節</item></plurals>
+    <string name="more_history_today">今天讀過</string>
+    <string name="more_history_yesterday">昨天讀過</string>
+    <string name="more_history_on">%1$s讀過</string>
+    <plurals name="more_statistics_week"><item quantity="other">本週 %1$d 章</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="other">%1$d 部小說無法更新</item></plurals>
+    <string name="statistics_this_week">本週</string>
+    <string name="statistics_weekly_description">每週閱讀章節數，最近 12 週</string>
 </resources>

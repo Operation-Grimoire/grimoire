@@ -8,7 +8,6 @@
     <string name="action_expand">展開</string>
     <string name="action_show_more">もっと見る</string>
     <string name="action_collapse">折りたたむ</string>
-    <string name="action_clear_log">ログを消去</string>
     <string name="action_set">時刻を設定</string>
     <string name="action_disconnect">連携を解除</string>
     <string name="action_dismiss">閉じる</string>
@@ -43,7 +42,6 @@
     <plurals name="more_downloads_in_progress">
         <item quantity="other">%1$d件を処理中</item>
     </plurals>
-    <string name="more_tasks">タスク</string>
     <plurals name="more_update_warnings_summary">
         <item quantity="other">%1$d作品の確認が必要です</item>
     </plurals>
@@ -70,7 +68,7 @@
     <string name="tour_step_more_title">その他</string>
     <string name="tour_step_more_body">ダウンロード、統計、バックアップ、設定は「その他」にあります。</string>
     <string name="tour_step_done_title">ツアー完了</string>
-    <string name="tour_step_done_body">ツアーは「その他」タブからいつでも見直せます。</string>
+    <string name="tour_step_done_body">ツアーは「このアプリについて」の「ツアー」からいつでも見直せます。</string>
     <string name="tour_library_title">ライブラリのツアー</string>
     <string name="tour_library_description">検索、絞り込み、カテゴリ、一括操作。</string>
     <string name="tour_step_library_find_title">検索と絞り込み</string>
@@ -188,30 +186,16 @@
     <string name="statistics_downloaded">ダウンロード済みの章</string>
     <string name="statistics_empty_hint">章を読むと統計の記録が始まります。</string>
 
-    <!-- Tasks -->
-    <string name="tasks_title">タスク</string>
-    <string name="tasks_empty">タスクはまだありません。\nダウンロードとライブラリの更新がここに表示されます。</string>
-    <string name="tasks_running">実行中</string>
-    <string name="tasks_history">履歴</string>
-    <string name="tasks_clear_title">タスクログを消去しますか？</string>
-    <string name="tasks_clear_message">完了したダウンロードとライブラリの更新をこの一覧から削除します。実行中のタスクには影響しません。</string>
-    <string name="tasks_cancel_named">%1$s をキャンセル</string>
-    <string name="tasks_finished_with_errors">エラーありで完了</string>
-    <string name="tasks_error_unknown">問題が発生しました。しばらくしてからもう一度お試しください。</string>
-    <string name="tasks_error_timed_out">接続がタイムアウトしました</string>
-    <string name="tasks_error_offline">インターネットに接続していません</string>
-    <string name="tasks_updating_library">ライブラリを更新中</string>
-    <string name="tasks_starting">開始しています…</string>
-    <plurals name="tasks_novels_progress"><item quantity="other">%1$d / %2$d作品</item></plurals>
-    <string name="tasks_downloading_chapters">章をダウンロード中</string>
-    <plurals name="tasks_chapters_remaining"><item quantity="other">残り%1$d章</item></plurals>
-    <string name="tasks_downloads">ダウンロード</string>
-    <string name="tasks_library_sync">ライブラリの更新</string>
-    <plurals name="tasks_downloaded_summary"><item quantity="other">%1$d章をダウンロードしました</item></plurals>
-    <plurals name="tasks_failed_count"><item quantity="other">%1$d件失敗</item></plurals>
-    <plurals name="tasks_new_chapters"><item quantity="other">新しい章 %1$d件</item></plurals>
-    <plurals name="tasks_warning_count"><item quantity="other">警告 %1$d件</item></plurals>
-    <plurals name="tasks_error_count"><item quantity="other">エラー %1$d件</item></plurals>
+    <!-- A library update: while it runs, and its result -->
+    <string name="library_update_error_unknown">問題が発生しました。しばらくしてからもう一度お試しください。</string>
+    <string name="library_update_error_timed_out">接続がタイムアウトしました</string>
+    <string name="library_update_error_offline">インターネットに接続していません</string>
+    <string name="library_update_running">ライブラリを更新中</string>
+    <string name="library_update_starting">開始しています…</string>
+    <plurals name="library_update_novels_progress"><item quantity="other">%1$d / %2$d作品</item></plurals>
+    <plurals name="library_update_new_chapters"><item quantity="other">新しい章 %1$d件</item></plurals>
+    <plurals name="library_update_warning_count"><item quantity="other">警告 %1$d件</item></plurals>
+    <plurals name="library_update_error_count"><item quantity="other">エラー %1$d件</item></plurals>
     <string name="library_update_downloading_new">新しい章をダウンロード中</string>
     <plurals name="library_update_new_locked_chapters"><item quantity="other">ロックされた新しい章 %1$d件</item></plurals>
     <string name="library_update_new_with_locked">%1$s、ロック %2$d件</string>
@@ -284,4 +268,15 @@
     <string name="tts_error_no_readable_text">この章には読み上げられるテキストがありません</string>
     <string name="extension_download_failed_http">ダウンロードに失敗しました: HTTP %1$d</string>
     <string name="tts_error_source_unavailable">ソースを利用できません。オフラインで聴くには章をダウンロードしてください</string>
+
+    <!-- State at a glance on More, Updates and Statistics -->
+    <string name="more_incognito_summary">履歴の記録を一時停止します</string>
+    <plurals name="more_updates_new"><item quantity="other">新着%1$d件</item></plurals>
+    <string name="more_history_today">今日読みました</string>
+    <string name="more_history_yesterday">昨日読みました</string>
+    <string name="more_history_on">%1$sに読みました</string>
+    <plurals name="more_statistics_week"><item quantity="other">今週%1$d章</item></plurals>
+    <plurals name="updates_not_updating"><item quantity="other">%1$d作品が更新されていません</item></plurals>
+    <string name="statistics_this_week">今週</string>
+    <string name="statistics_weekly_description">週ごとの読んだ章、過去12週間</string>
 </resources>

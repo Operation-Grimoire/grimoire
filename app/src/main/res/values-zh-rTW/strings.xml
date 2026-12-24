@@ -79,7 +79,7 @@
     <string name="onboarding_quickstart_extensions_subtitle">安裝擴充功能來尋找和追蹤網路小說。</string>
     <string name="onboarding_quickstart_import_subtitle">直接從裝置開啟本機 EPUB 或 TXT 檔案。</string>
     <string name="onboarding_tour_card_title">要進行快速互動導覽嗎？</string>
-    <string name="onboarding_tour_card_subtitle">約需 20 秒。之後可在「更多」中重看。</string>
+    <string name="onboarding_tour_card_subtitle">約需 20 秒。之後可在「關於」中重看。</string>
     <string name="onboarding_tour_start">開始互動導覽</string>
     <plurals name="onboarding_languages_selected">
         <item quantity="other">已選取 %1$d 項</item>
@@ -660,4 +660,11 @@
     <string name="novel_read_progress">已讀 %1$d/%2$d</string>
     <string name="novel_quick_open">開啟小說</string>
     <string name="file_picker_missing">此裝置上沒有可用來選擇檔案的應用程式。</string>
+
+    <!-- Novel page: what is saved, and the chapter the main button opens -->
+    <string name="novel_all_downloaded">已全部下載</string>
+    <string name="novel_continue_chapter">繼續閱讀第 %1$s 章</string>
+    <string name="novel_start_chapter">開始閱讀第 %1$s 章</string>
+    <string name="novel_continue_named">繼續閱讀 %1$s</string>
+    <string name="novel_start_named">開始閱讀 %1$s</string>
 </resources>

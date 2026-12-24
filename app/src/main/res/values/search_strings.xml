@@ -1,0 +1,43 @@
+<resources>
+    <string name="settings_search">Search settings</string>
+
+    <!-- Other words people may type to find a setting. Separate them with commas. -->
+    <string name="search_words_history">recent, last read</string>
+    <string name="search_words_incognito">private, pause history</string>
+    <string name="search_words_update_problems">warnings, errors, failed</string>
+    <string name="search_words_parallel_downloads">concurrent, at once, speed</string>
+    <string name="search_words_update_check">new version, upgrade</string>
+    <string name="search_words_changelog">release notes, what’s new</string>
+    <string name="search_words_update_channel">beta, stable</string>
+    <string name="search_words_tours">help, guide, tutorial</string>
+    <string name="search_words_account">sign in, log in, sync, cloud</string>
+    <string name="search_words_library_updates">schedule, refresh, new chapters</string>
+    <string name="search_words_read_aloud">text to speech, TTS, listen, audio, narrator</string>
+    <string name="search_words_backup">export, import, restore</string>
+    <string name="search_words_storage">data management, cache, clear, space</string>
+    <string name="search_words_privacy">tracking, diagnostics</string>
+    <string name="search_words_github">connections, private repository</string>
+    <string name="search_words_sign_out">log out</string>
+    <string name="search_words_theme">dark mode, light mode, night</string>
+    <string name="search_words_dynamic_color">wallpaper, Material You</string>
+    <string name="search_words_haptics">vibration</string>
+    <string name="search_words_content_languages">source language</string>
+    <string name="search_words_layout">layout, grid, list</string>
+    <string name="search_words_columns">grid size, cover size</string>
+    <string name="search_words_hidden_categories">PIN, lock, private</string>
+    <string name="search_words_biometric">fingerprint, face</string>
+    <string name="search_words_schedule">schedule, interval, how often</string>
+    <string name="search_words_update_concurrency">parallel, concurrent, speed</string>
+    <string name="search_words_update_now">refresh, check for new chapters</string>
+    <string name="search_words_private_extensions">APK, installer</string>
+    <string name="search_words_reader_theme">background, dark, light, sepia</string>
+    <string name="search_words_font">typeface, serif, sans</string>
+    <string name="search_words_font_size">text size, bigger, smaller</string>
+    <string name="search_words_line_height">line spacing</string>
+    <string name="search_words_auto_mark">completed, finished</string>
+    <string name="search_words_rotation">orientation, landscape, portrait</string>
+    <string name="search_words_status_bar">fullscreen, notification bar</string>
+    <string name="search_words_hide_images">pictures, illustrations</string>
+    <string name="search_words_speech_speed">rate, faster, slower</string>
+    <string name="search_words_restore">import, recover</string>
+</resources>

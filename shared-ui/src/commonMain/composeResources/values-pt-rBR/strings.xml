@@ -81,4 +81,6 @@
     <string name="novel_rating_out_of_five">%1$s de 5</string>
     <string name="novel_rating_out_of_five_on">%1$s de 5 em %2$s</string>
     <string name="novel_action_rated">Nota %1$d/10</string>
+    <string name="novel_read_progress">%1$d de %2$d lidos</string>
+    <string name="library_all_read">Todos os capítulos lidos</string>
 </resources>

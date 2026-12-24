@@ -24,7 +24,7 @@
     <string name="library_settings_locked_totals">Tính cả chương bị khóa vào tổng</string>
     <string name="library_settings_section_badges">Huy hiệu ảnh bìa</string>
     <string name="library_settings_unread_badge">Hiện huy hiệu chương chưa đọc</string>
-    <string name="library_settings_read_badge">Hiện huy hiệu tiến độ đọc</string>
+    <string name="library_settings_read_badge">Hiện tiến độ đọc</string>
     <string name="library_settings_downloaded_badge">Hiện huy hiệu đã tải</string>
     <string name="library_settings_locked_badge">Hiện huy hiệu chương bị khóa</string>
     <string name="library_settings_rating_badge">Hiện huy hiệu đánh giá</string>
@@ -213,4 +213,18 @@
     <string name="github_error_access_denied">Quyền truy cập không được cấp</string>
     <string name="github_error_expired">Mã đã hết hạn. Hãy thử lại.</string>
     <string name="github_error_cancelled">Đã hủy</string>
+
+    <!-- State at a glance at the end of a settings row -->
+    <string name="about_update_channel">Kênh cập nhật</string>
+    <string name="settings_value_on">Bật</string>
+    <string name="settings_value_off">Tắt</string>
+    <string name="settings_value_signed_out">Chưa đăng nhập</string>
+    <string name="settings_value_sync_failed">Đồng bộ thất bại</string>
+    <string name="settings_value_font">%1$s, %2$d</string>
+    <string name="data_usage_description">Dung lượng đã dùng: %1$s</string>
+
+    <!-- The same text as the reader sheet in shared-ui, for settings search -->
+    <string name="reader_font_size">Cỡ chữ</string>
+    <string name="reader_line_height">Giãn dòng</string>
+    <string name="reader_paragraph_spacing">Khoảng cách đoạn</string>
 </resources>
