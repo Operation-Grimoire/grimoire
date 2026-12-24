@@ -28,6 +28,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -215,16 +220,29 @@ private fun VoiceRow(
 
 @Composable
 private fun PreviewButton(state: PreviewButtonState, onClick: () -> Unit) {
-    val label = stringResource(if (state == PreviewButtonState.IDLE) R.string.tts_preview_voice else R.string.tts_stop_preview)
-    PlainTooltipIconButton(onClick = onClick, tooltip = label) {
-        when (state) {
-            PreviewButtonState.LOADING -> CircularProgressIndicator(
-                modifier = Modifier.size(24.dp).semantics { contentDescription = label },
-                strokeWidth = 2.dp,
+    val idle = state == PreviewButtonState.IDLE
+    val description = stringResource(if (idle) R.string.tts_preview_voice else R.string.tts_stop_preview)
+    TextButton(
+        onClick = onClick,
+        contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+        // Wide enough for either word, so the row stays still when it changes.
+        modifier = Modifier.widthIn(min = 104.dp).semantics { contentDescription = description },
+    ) {
+        if (state == PreviewButtonState.LOADING) {
+            CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+        } else {
+            Icon(
+                if (idle) AppIcons.PlayArrow else AppIcons.Stop,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
             )
-            PreviewButtonState.PLAYING -> Icon(AppIcons.Stop, contentDescription = label)
-            PreviewButtonState.IDLE -> Icon(AppIcons.PlayArrow, contentDescription = label)
         }
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(
+            stringResource(if (idle) R.string.action_play else R.string.action_stop),
+            maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 

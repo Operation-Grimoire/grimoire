@@ -7,9 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
@@ -98,13 +100,7 @@ fun FontPicker(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Aa", fontFamily = font.fontFamily, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = stringResource(
-                            when (font) {
-                                ReaderFont.DEFAULT -> Res.string.reader_font_sans
-                                ReaderFont.SERIF -> Res.string.reader_font_serif
-                                ReaderFont.MONOSPACE -> Res.string.reader_font_mono
-                            },
-                        ),
+                        text = font.localizedDisplayName(),
                         fontFamily = font.fontFamily,
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -113,6 +109,15 @@ fun FontPicker(
         }
     }
 }
+
+@Composable
+fun ReaderFont.localizedDisplayName(): String = stringResource(
+    when (this) {
+        ReaderFont.DEFAULT -> Res.string.reader_font_sans
+        ReaderFont.SERIF -> Res.string.reader_font_serif
+        ReaderFont.MONOSPACE -> Res.string.reader_font_mono
+    },
+)
 
 @Composable
 internal fun TextAlignPicker(
@@ -150,7 +155,10 @@ private val ReaderTextAlign.icon: ImageVector?
         ReaderTextAlign.JUSTIFY -> AppIcons.FormatAlignJustify
     }
 
-/** Size and spacing of the chapter text, for the reader's sheet and the settings page alike. */
+/**
+ * Size and spacing of the chapter text, for the reader's sheet and the settings page alike.
+ * [rowPadding] is inside the modifier of each row, so a row can be marked over the full width.
+ */
 @Composable
 fun ReaderTextSteppers(
     fontSize: Int,
@@ -160,6 +168,10 @@ fun ReaderTextSteppers(
     onLineHeight: (Int) -> Unit,
     onParagraphSpacing: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    rowPadding: PaddingValues = PaddingValues(0.dp),
+    fontSizeModifier: Modifier = Modifier,
+    lineHeightModifier: Modifier = Modifier,
+    paragraphSpacingModifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         StepperRow(
@@ -169,6 +181,7 @@ fun ReaderTextSteppers(
             onIncrement = { onFontSize(fontSize + 1) },
             decrementEnabled = fontSize > 12,
             incrementEnabled = fontSize < 32,
+            modifier = fontSizeModifier.padding(rowPadding),
         )
         StepperRow(
             label = stringResource(Res.string.reader_line_height),
@@ -177,6 +190,7 @@ fun ReaderTextSteppers(
             onIncrement = { onLineHeight(lineHeightTimes10 + 1) },
             decrementEnabled = lineHeightTimes10 > 10,
             incrementEnabled = lineHeightTimes10 < 30,
+            modifier = lineHeightModifier.padding(rowPadding),
         )
         StepperRow(
             label = stringResource(Res.string.reader_paragraph_spacing),
@@ -185,6 +199,7 @@ fun ReaderTextSteppers(
             onIncrement = { onParagraphSpacing(paragraphSpacing + 4) },
             decrementEnabled = paragraphSpacing > 0,
             incrementEnabled = paragraphSpacing < 32,
+            modifier = paragraphSpacingModifier.padding(rowPadding),
         )
     }
 }

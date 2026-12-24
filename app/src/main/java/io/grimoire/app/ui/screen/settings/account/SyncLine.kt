@@ -80,7 +80,7 @@ internal fun quotaHeadline(code: String?): Int = when (code) {
     else -> R.string.sync_status_quota
 }
 
-/** What the account row of the settings menu says under its title. */
+/** What the account row of the settings menu says about the account. */
 internal enum class AccountRowLine {
     /** The saved session is still being read. */
     LOADING,
@@ -96,13 +96,6 @@ internal enum class AccountRowLine {
     /** Some edits were refused; the rest synced. */
     REJECTED,
     SYNC_FAILED,
-    ;
-
-    val isProblem: Boolean
-        get() = when (this) {
-            LOADING, SIGNED_OUT, SIGNED_IN -> false
-            else -> true
-        }
 }
 
 internal fun accountRowLine(state: AccountSyncState): AccountRowLine = when (state.mode()) {

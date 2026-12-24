@@ -66,11 +66,12 @@ fun ColorThemePicker(
     modifier: Modifier = Modifier,
     headerPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
     rowContentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    title: String = stringResource(Res.string.appearance_color_palette),
 ) {
     Column(modifier = modifier.padding(vertical = 8.dp)) {
         Column(Modifier.padding(headerPadding)) {
             Text(
-                text = stringResource(Res.string.appearance_color_palette),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
