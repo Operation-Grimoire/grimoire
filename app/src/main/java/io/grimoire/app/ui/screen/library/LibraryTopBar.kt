@@ -86,8 +86,21 @@ internal fun LibraryTopBar(
                 )
             },
             actions = {
-                UpdateButton(currentCategory, onUpdateLibrary, onUpdateCategory)
-                LibraryMenu(isUnlocked, onLock, onImportBook, onManageCategories)
+                // The only sign that hidden novels are visible, so it stays out of the menu.
+                if (isUnlocked) {
+                    val lockLabel = stringResource(R.string.library_lock_hidden_categories)
+                    PlainTooltipIconButton(onClick = onLock, tooltip = lockLabel) {
+                        Icon(AppIcons.Lock, contentDescription = lockLabel)
+                    }
+                }
+                UpdateButton(
+                    currentCategory = currentCategory,
+                    // Next to the padlock the label does not fit a narrow phone in every language.
+                    showLabel = !isUnlocked,
+                    onUpdateLibrary = onUpdateLibrary,
+                    onUpdateCategory = onUpdateCategory,
+                )
+                LibraryMenu(onImportBook, onManageCategories)
             },
         )
         AnimatedVisibility(
@@ -125,18 +138,32 @@ internal fun LibraryTopBar(
 }
 
 @Composable
-private fun UpdateButton(currentCategory: String?, onUpdateLibrary: () -> Unit, onUpdateCategory: () -> Unit) {
+private fun UpdateButton(
+    currentCategory: String?,
+    showLabel: Boolean,
+    onUpdateLibrary: () -> Unit,
+    onUpdateCategory: () -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
+    val updateLibraryLabel = stringResource(R.string.library_update)
+    val onClick = { if (currentCategory == null) onUpdateLibrary() else expanded = true }
+    val tourModifier = Modifier.tourTarget(TourKey.LibraryRefresh)
     Box {
-        LabeledBarButton(
-            icon = { Icon(AppIcons.Refresh, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize)) },
-            label = stringResource(R.string.action_update),
-            onClick = { if (currentCategory == null) onUpdateLibrary() else expanded = true },
-            modifier = Modifier.tourTarget(TourKey.LibraryRefresh),
-        )
+        if (showLabel) {
+            LabeledBarButton(
+                icon = { Icon(AppIcons.Refresh, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize)) },
+                label = stringResource(R.string.action_update),
+                onClick = onClick,
+                modifier = tourModifier,
+            )
+        } else {
+            PlainTooltipIconButton(onClick = onClick, tooltip = updateLibraryLabel, modifier = tourModifier) {
+                Icon(AppIcons.Refresh, contentDescription = updateLibraryLabel)
+            }
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.library_update)) },
+                text = { Text(updateLibraryLabel) },
                 onClick = {
                     expanded = false
                     onUpdateLibrary()
@@ -154,12 +181,7 @@ private fun UpdateButton(currentCategory: String?, onUpdateLibrary: () -> Unit, 
 }
 
 @Composable
-private fun LibraryMenu(
-    isUnlocked: Boolean,
-    onLock: () -> Unit,
-    onImportBook: () -> Unit,
-    onManageCategories: () -> Unit,
-) {
+private fun LibraryMenu(onImportBook: () -> Unit, onManageCategories: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val label = stringResource(R.string.library_more_actions)
     Box {
@@ -185,15 +207,6 @@ private fun LibraryMenu(
                     onManageCategories()
                 },
             )
-            if (isUnlocked) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.library_lock_hidden_categories)) },
-                    onClick = {
-                        expanded = false
-                        onLock()
-                    },
-                )
-            }
         }
     }
 }
