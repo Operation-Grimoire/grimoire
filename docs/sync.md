@@ -553,6 +553,14 @@ names the chapter and not a paragraph anchor inside it.
   retries a failed switch, with waits up to 30 s, until it holds. A chapter marked read in
   incognito is synced as before. A novel that enters the library sends the last
   chapter in its history, unless sync has a resume for it.
+- **A chapter whose address changes gets another id**, because the id is derived from the
+  address. The row's read state, first read, progress and label go under the new id; the
+  record under the old one stays, for devices that still have the old list. The note
+  of the move names the old address. With it the resume follows, sent again under the new id
+  with its own time, so that a chapter opened since on another device still wins, and so
+  does a chapter that was opened just before it moved. If sync already has the new id
+  as read, from a device that moved first, the chapter is read here too, and of two
+  different places in it the further one counts for both.
 - The first `install` after an update from a version without these notes the chapters
   read by then, and the novels with a history, once.
 - **Filling a gap waits for a full pull.** A label for a chapter sync holds without one,

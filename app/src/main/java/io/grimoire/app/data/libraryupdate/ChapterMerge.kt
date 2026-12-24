@@ -1,7 +1,6 @@
 package io.grimoire.app.data.libraryupdate
 
 import io.grimoire.api.model.novel.Chapter
-import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.ChapterMetaUpdate
 import io.grimoire.app.data.local.entity.ChapterEntity
 
@@ -16,6 +15,7 @@ internal class ChapterMergeResult(
     val priors: List<ChapterEntity?>,
     val matchedByUrl: Int,
     val matchedByName: Int,
+    val matchedByNumber: Int,
     /** Existing rows with read state that matched nothing and will be dropped by the replace. */
     val droppedRead: Int,
 )
@@ -30,14 +30,16 @@ internal class ChapterMergeResult(
  * silently vanishes — or appears to "migrate" to whatever chapter now sorts in
  * its place. The fallback pass rescues that case by matching leftover rows on
  * chapter name, but only when the name is unique on both sides, so two
- * same-named chapters can never swap state. Chapters matched by neither pass
- * are genuinely new and inherit nothing.
+ * same-named chapters can never swap state. A site that spells its titles
+ * differently as well leaves [matchByNumber], which matches only what is
+ * certain. Chapters matched by no pass inherit nothing.
  */
 internal fun matchChapters(
     existing: List<ChapterEntity>,
     fetched: List<Chapter>,
 ): ChapterMergeResult {
-    val priors = arrayOfNulls<ChapterEntity>(fetched.size)
+    // Index of the existing row each fetched chapter takes over, or -1.
+    val matched = IntArray(fetched.size) { -1 }
     val claimed = BooleanArray(existing.size)
     val indexByUrl = HashMap<String, Int>(existing.size)
     existing.forEachIndexed { i, e -> indexByUrl.putIfAbsent(e.url, i) }
@@ -46,13 +48,14 @@ internal fun matchChapters(
     fetched.forEachIndexed { i, ch ->
         val at = indexByUrl[ch.url] ?: return@forEachIndexed
         if (!claimed[at]) {
-            priors[i] = existing[at]
+            matched[i] = at
             claimed[at] = true
             byUrl++
         }
     }
 
     var byName = 0
+    var byNumber = 0
     if (byUrl < fetched.size && existing.size > byUrl) {
         // Unclaimed existing rows keyed by name; ambiguous (repeated) names are
         // unmatchable and stay out of the map.
@@ -65,18 +68,61 @@ internal fun matchChapters(
         // The fetched side must be unambiguous too.
         val fetchedNameCounts = fetched.groupingBy { it.name.trim() }.eachCount()
         fetched.forEachIndexed { i, ch ->
-            if (priors[i] != null) return@forEachIndexed
+            if (matched[i] >= 0) return@forEachIndexed
             val name = ch.name.trim()
             if (name.isEmpty() || fetchedNameCounts[name] != 1) return@forEachIndexed
             val at = unclaimedIndexByName[name] ?: return@forEachIndexed
-            priors[i] = existing[at]
-            claimed[at] = true
+            matched[i] = at
             byName++
+        }
+        if (byUrl + byName < minOf(fetched.size, existing.size)) {
+            byNumber = matchByNumber(
+                existing.map { NumberedChapter(it.name, it.chapterNumber) },
+                fetched.map { NumberedChapter(it.name, it.chapterNumber) },
+                matched,
+            )
         }
     }
 
+    matched.forEach { if (it >= 0) claimed[it] = true }
     val droppedRead = existing.indices.count { !claimed[it] && existing[it].read }
-    return ChapterMergeResult(priors.toList(), byUrl, byName, droppedRead)
+    return ChapterMergeResult(matched.map { existing.getOrNull(it) }, byUrl, byName, byNumber, droppedRead)
+}
+
+/**
+ * The [fetched] chapters to tell the reader about, by index: those nobody could read here before.
+ * That is a chapter that was locked and no longer is, and one no saved chapter became, unless it
+ * took the place of a saved chapter that is gone. Such a chapter was here under another address and
+ * title, too different to be sure it is the same one, so it starts unread, but it is not news.
+ *
+ * Both lists are read in reading order. Between two chapters that stayed, as many unmatched
+ * chapters as are gone took their places, the earliest first. One lone chapter gone from the end
+ * takes none: that was a notice or a teaser, and the real chapter is news.
+ */
+internal fun newChapters(existing: List<ChapterEntity>, fetched: List<Chapter>, merge: ChapterMergeResult): List<Int> {
+    if (existing.isEmpty()) return emptyList()
+    val stayed = merge.priors.mapNotNullTo(HashSet()) { it?.id }
+    // How many are gone right after each chapter that stayed, by the row id of that chapter.
+    val gone = HashMap<Long?, Int>()
+    var after: Long? = null
+    for (row in existing.sortedWith(compareBy({ it.chapterNumber }, { it.id }))) {
+        if (row.id in stayed) after = row.id else gone.merge(after, 1, Int::plus)
+    }
+    if (gone[after] == 1) gone.remove(after)
+
+    val new = ArrayList<Int>()
+    after = null
+    for (i in fetched.indices.sortedBy { fetched[it].chapterNumber }) {
+        val prior = merge.priors[i]
+        if (prior != null) {
+            after = prior.id
+            if (prior.locked && !fetched[i].locked) new += i
+            continue
+        }
+        val places = gone[after] ?: 0
+        if (places > 0) gone[after] = places - 1 else new += i
+    }
+    return new.sorted()
 }
 
 /**
@@ -91,27 +137,50 @@ internal class ChapterReconcilePlan(
     val updates: List<ChapterMetaUpdate>,
     /** Genuinely new chapters, inserted with fresh (unread, undownloaded) state. */
     val inserts: List<ChapterEntity>,
+    /**
+     * Old address to new, of each updated row whose address changed. What names a chapter by its
+     * address, and not by its row, has to follow.
+     */
+    val moves: Map<String, String>,
 )
 
 /**
- * True when a reconcile would delete a suspicious fraction of an established
- * chapter list — the signature of a silently truncated fetch (a throttled site
- * serving a partial list) rather than a real mass removal. Callers keep the
- * existing list and warn instead of deleting. Short lists are exempt: sources
- * legitimately restructure small catalogs, and the blast radius is tiny.
+ * True when a reconcile would delete a suspicious fraction of an established chapter list and the
+ * fetched one is shorter — the signature of a silently truncated fetch (a throttled site serving a
+ * partial list) rather than a real mass removal. Callers keep the existing list and warn instead of
+ * deleting. A list that is not shorter was not cut off, however little of it is recognized. Short
+ * lists are exempt: sources legitimately restructure small catalogs, and the blast radius is tiny.
  */
-internal fun isSuspectTruncation(existingCount: Int, deleteCount: Int): Boolean =
-    existingCount >= SUSPECT_TRUNCATION_MIN_LIST && deleteCount * 2 > existingCount
+internal fun isSuspectTruncation(existingCount: Int, fetchedCount: Int, deleteCount: Int): Boolean =
+    existingCount >= SUSPECT_TRUNCATION_MIN_LIST && fetchedCount < existingCount && deleteCount * 2 > existingCount
 
 internal const val SUSPECT_TRUNCATION_MIN_LIST = 20
 
 /**
- * True when a fetched list shouldn't replace the stored one: it came back empty, or
- * it looks truncated ([isSuspectTruncation]). Applying it would delete read state and
- * downloaded text.
+ * True when fewer than one in ten chapters of an established list were found in the fetched one, by
+ * address, title or number. That is another novel, or this one in another language, and what the
+ * reader has here belongs to none of its chapters.
  */
-internal fun shouldKeepExistingList(existingCount: Int, fetchedCount: Int, deleteCount: Int): Boolean =
-    (fetchedCount == 0 && existingCount > 0) || isSuspectTruncation(existingCount, deleteCount)
+internal fun isUnrecognizable(existingCount: Int, deleteCount: Int): Boolean =
+    existingCount >= SUSPECT_TRUNCATION_MIN_LIST && (existingCount - deleteCount) * 10 < existingCount
+
+/**
+ * True when a fetched list shouldn't replace the stored one: it came back empty, it looks truncated
+ * ([isSuspectTruncation]), or it is unrecognizable and would take something of the reader's with it
+ * ([takesFromReader]). Applying it would delete read state and downloaded text.
+ */
+internal fun shouldKeepExistingList(
+    existingCount: Int,
+    fetchedCount: Int,
+    deleteCount: Int,
+    takesFromReader: Boolean = false,
+): Boolean = (fetchedCount == 0 && existingCount > 0) ||
+    isSuspectTruncation(existingCount, fetchedCount, deleteCount) ||
+    (takesFromReader && isUnrecognizable(existingCount, deleteCount))
+
+/** The reader read this chapter, began it, or has it downloaded or in the download queue. */
+internal val ChapterEntity.hasReaderState: Boolean
+    get() = read || firstReadAt != null || readProgress > 0f || downloadStatus != 0
 
 // Stored as update issues, and translated by exact match in UpdateIssuesScreen.
 internal const val ISSUE_NO_CHAPTERS = "Source returned no chapters — kept the existing list"
@@ -174,19 +243,63 @@ internal fun buildReconcilePlan(
             )
         }
     }
-    return ChapterReconcilePlan(deleteIds, updates, inserts)
+    // An address the source still lists, or that two chapters share, does not say which one it means.
+    val listed = fetched.groupingBy { it.url }.eachCount()
+    val shared = existing.groupingBy { it.url }.eachCount()
+    val moves = LinkedHashMap<String, String>()
+    fetched.forEachIndexed { i, ch ->
+        val from = merge.priors[i]?.url ?: return@forEachIndexed
+        if (from != ch.url && from !in listed && shared[from] == 1 && listed[ch.url] == 1) moves[from] = ch.url
+    }
+    return ChapterReconcilePlan(deleteIds, updates, inserts, moves)
 }
 
-/**
- * Brings a novel's stored chapters in line with [fetched] in place (see
- * [buildReconcilePlan]): matched rows keep their id, read state, reading position
- * and downloaded text. For interactive refreshes (novel detail, quick view). Returns
- * false, changing nothing, when [shouldKeepExistingList] rejects the fetched list.
- */
-internal suspend fun ChapterDao.reconcileFetchedChapters(novelId: Long, fetched: List<Chapter>): Boolean {
-    val existing = getChapterMetadataOnce(novelId)
-    val plan = buildReconcilePlan(novelId, existing, fetched, matchChapters(existing, fetched))
-    if (shouldKeepExistingList(existing.size, fetched.size, plan.deleteIds.size)) return false
-    reconcileChapters(plan.deleteIds, plan.updates, plan.inserts)
-    return true
+/** What a refresh does with a fetched list. */
+internal class ChapterRefreshPlan(
+    val merge: ChapterMergeResult,
+    val reconcile: ChapterReconcilePlan,
+    /** The stored list is kept as it is, for this reason: one of the issue messages above. */
+    val refusal: String?,
+    /** What to tell the reader about, as [newChapters] has it: indexes of fetched chapters. */
+    val new: List<Int>,
+    private val fetched: List<Chapter>,
+) {
+    /** The rows of [new] once the plan is carried out. [insertedIds] has the row id of each insert, in their order. */
+    fun newRows(insertedIds: List<Long>): List<NewChapter> {
+        val inserted = HashMap<Int, ChapterEntity>()
+        var next = 0
+        merge.priors.forEachIndexed { i, prior ->
+            if (prior == null) inserted[i] = reconcile.inserts[next].copy(id = insertedIds[next]).also { next++ }
+        }
+        return new.map { i ->
+            val chapter = fetched[i]
+            val prior = merge.priors[i] ?: return@map NewChapter(inserted.getValue(i), unlocked = false)
+            NewChapter(
+                prior.copy(
+                    url = chapter.url, name = chapter.name, uploadDate = chapter.uploadDate,
+                    chapterNumber = chapter.chapterNumber, translator = chapter.translator, locked = chapter.locked,
+                ),
+                unlocked = true,
+            )
+        }
+    }
+}
+
+/** A chapter to tell the reader about. [unlocked]: it was here, and can be read only now. */
+internal class NewChapter(val row: ChapterEntity, val unlocked: Boolean)
+
+/** Decides what [fetched] changes for a novel with the rows [existing]. Pure. */
+internal fun planChapterRefresh(novelId: Long, existing: List<ChapterEntity>, fetched: List<Chapter>): ChapterRefreshPlan {
+    val merge = matchChapters(existing, fetched)
+    val plan = buildReconcilePlan(novelId, existing, fetched, merge)
+    val deleted = plan.deleteIds.toHashSet()
+    // Pages that repeat do not make a cut-off list longer.
+    val listed = fetched.distinctBy { it.url to it.name }.size
+    val refused = shouldKeepExistingList(
+        existing.size, listed, deleted.size,
+        takesFromReader = existing.any { it.id in deleted && it.hasReaderState },
+    )
+    val refusal = if (!refused) null else if (fetched.isEmpty()) ISSUE_NO_CHAPTERS else ISSUE_CHAPTER_LIST_CHANGED
+    val new = if (refused) emptyList() else newChapters(existing, fetched, merge)
+    return ChapterRefreshPlan(merge, plan, refusal, new, fetched)
 }

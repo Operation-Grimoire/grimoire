@@ -26,9 +26,11 @@ import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.cover.CustomCoverStore
 import io.grimoire.app.data.source.fetchAllChapters
 import io.grimoire.app.data.local.dao.CategoryDao
-import io.grimoire.app.data.libraryupdate.ISSUE_CHAPTER_LIST_CHANGED
 import io.grimoire.app.data.libraryupdate.ISSUE_NO_CHAPTERS
-import io.grimoire.app.data.libraryupdate.reconcileFetchedChapters
+import io.grimoire.app.data.libraryupdate.ChapterListRefresher
+import io.grimoire.app.data.libraryupdate.ChapterRefresh
+import io.grimoire.app.data.libraryupdate.MAX_LOGGED_NEW_CHAPTERS
+import io.grimoire.app.data.libraryupdate.NewChapter
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.reading.BulkReadingCompletion
@@ -110,6 +112,7 @@ class NovelDetailViewModel @Inject constructor(
     private val novelDao: NovelDao,
     private val libraryRepository: LibraryRepository,
     private val chapterDao: ChapterDao,
+    private val chapterLists: ChapterListRefresher,
     private val readingHistoryDao: ReadingHistoryDao,
     novelCompletion: NovelReadingCompletionFacade,
     private val browsingHistoryDao: io.grimoire.app.data.local.dao.BrowsingHistoryDao,
@@ -358,6 +361,9 @@ class NovelDetailViewModel @Inject constructor(
     /** True when [novelError] is about the missing extension, so trying again can't help. */
     private val _novelErrorNeedsSource = MutableStateFlow(false)
     val novelErrorNeedsSource: StateFlow<Boolean> = _novelErrorNeedsSource.asStateFlow()
+
+    /** What the last chapter list brought that the reader could not read before. */
+    private var newChapters: List<NewChapter> = emptyList()
 
     private val _chaptersError = MutableStateFlow<String?>(null)
     val chaptersError: StateFlow<String?> = _chaptersError.asStateFlow()
@@ -633,38 +639,29 @@ class NovelDetailViewModel @Inject constructor(
         if (isLocal) return
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            // Snapshot the chapter list before the refresh so we can diff against the
-            // post-refresh list and surface the new/unlocked chapters to the user.
-            val before = if (cachedNovelId > 0L) {
-                chapterDao.getChaptersOnce(cachedNovelId).associateBy { it.id }
-            } else emptyMap()
-
+            newChapters = emptyList()
             loadNovel(forceRefresh = true)
             refreshLoginState()
 
-            // Only diff when the novel already had a chapter list — otherwise a
-            // first-time fetch would flag every chapter as "new".
-            if (before.isNotEmpty() && cachedNovelId > 0L) {
-                val after = chapterDao.getChaptersOnce(cachedNovelId)
-                val newChapters = diffNewChapters(before, after)
-                if (newChapters.isNotEmpty()) {
-                    // A manual refresh honours the novel's auto-download toggle just
-                    // like the background sync. Locked chapters can't be fetched.
-                    if (_autoDownloadNewChapters.value) {
-                        val downloadable = newChapters.filterNot { it.locked }
-                        if (downloadable.isNotEmpty()) downloadManager.enqueue(downloadable)
-                    }
-                    val notifiable = filterNotifiableChapters(
-                        newChapters,
-                        notifyOnNewChapters = _notifyOnNewChapters.value,
-                        notifyOnNewLockedChapters = _notifyOnNewLockedChapters.value,
+            val found = newChapters.map { it.row }
+            if (found.isNotEmpty()) {
+                // A manual refresh honours the novel's auto-download toggle just like a
+                // library update, and like it leaves out more than a site can have added
+                // since the last one. Locked chapters can't be fetched.
+                if (_autoDownloadNewChapters.value && found.size <= MAX_LOGGED_NEW_CHAPTERS) {
+                    val downloadable = found.filterNot { it.locked }
+                    if (downloadable.isNotEmpty()) downloadManager.enqueue(downloadable)
+                }
+                val notifiable = filterNotifiableChapters(
+                    found,
+                    notifyOnNewChapters = _notifyOnNewChapters.value,
+                    notifyOnNewLockedChapters = _notifyOnNewLockedChapters.value,
+                )
+                if (notifiable.isNotEmpty()) {
+                    _refreshSummary.value = RefreshSummary(
+                        count = notifiable.size,
+                        firstChapterId = notifiable.minBy { it.chapterNumber }.id,
                     )
-                    if (notifiable.isNotEmpty()) {
-                        _refreshSummary.value = RefreshSummary(
-                            count = notifiable.size,
-                            firstChapterId = notifiable.minBy { it.chapterNumber }.id,
-                        )
-                    }
                 }
             }
         }
@@ -812,7 +809,7 @@ class NovelDetailViewModel @Inject constructor(
                 failWithoutSource()
                 return@launch
             }
-            fetchFromNetwork(src)
+            fetchFromNetwork(src, userAsked = true)
         }
     }
 
@@ -821,7 +818,7 @@ class NovelDetailViewModel @Inject constructor(
         val src = source ?: return
         val novel = _novel.value.takeIf { it.initialized } ?: return
         loadJob?.cancel()
-        loadJob = viewModelScope.launch { fetchChapters(src, novel) }
+        loadJob = viewModelScope.launch { fetchChapters(src, novel, userAsked = true) }
     }
 
     /** Re-run whichever fetch the Cloudflare block interrupted (details, else chapters). */
@@ -866,7 +863,7 @@ class NovelDetailViewModel @Inject constructor(
             }
         }
 
-        fetchFromNetwork(src)
+        fetchFromNetwork(src, userAsked = forceRefresh)
     }
 
     private suspend fun loadChaptersFromDb(novelId: Long, src: Source, novel: Novel) {
@@ -882,11 +879,11 @@ class NovelDetailViewModel @Inject constructor(
         } else if (src is EpubSource) {
             _isLoadingChapters.value = false
         } else {
-            fetchChapters(src, novel)
+            fetchChapters(src, novel, userAsked = false)
         }
     }
 
-    private suspend fun fetchFromNetwork(src: Source) {
+    private suspend fun fetchFromNetwork(src: Source, userAsked: Boolean) {
         _isLoadingNovel.value = true
         _novelError.value = null
         _novelErrorNeedsSource.value = false
@@ -943,10 +940,10 @@ class NovelDetailViewModel @Inject constructor(
         _isLoadingNovel.value = false
         // EPUB sources have no scraped chapter list; chapters appear after the
         // user downloads the book (see downloadBook()).
-        if (full != null && src !is EpubSource) fetchChapters(src, full)
+        if (full != null && src !is EpubSource) fetchChapters(src, full, userAsked)
     }
 
-    private suspend fun fetchChapters(src: Source, novel: Novel) {
+    private suspend fun fetchChapters(src: Source, novel: Novel, userAsked: Boolean) {
         _isLoadingChapters.value = true
         _chaptersError.value = null
         _cloudflareBlocked.value = false
@@ -963,25 +960,35 @@ class NovelDetailViewModel @Inject constructor(
             )
         }.onSuccess { list ->
             if (cachedNovelId > 0L) {
-                // In place, like the library sync: matched chapters keep their row id,
-                // and with it their read state, position and downloaded text.
-                if (chapterDao.reconcileFetchedChapters(cachedNovelId, list)) {
-                    // A successful network fetch clears any stale library-update
-                    // warning/failure recorded for this novel.
-                    updateIssueDao.clearForNovel(cachedNovelId)
-                } else if (_isFavorite.value) {
-                    // Updates only watches the library, so a novel outside it has nothing to report.
-                    updateIssueDao.setIssue(
-                        UpdateIssueEntity(
-                            novelId = cachedNovelId,
-                            sourcePackage = pkg,
-                            novelUrl = novelUrl,
-                            novelTitle = novel.title,
-                            severity = UpdateIssueSeverity.WARNING.ordinal,
-                            message = if (list.isEmpty()) ISSUE_NO_CHAPTERS else ISSUE_CHAPTER_LIST_CHANGED,
-                            occurredAt = System.currentTimeMillis(),
-                        ),
-                    )
+                when (val result = chapterLists.refresh(cachedNovelId, pkg, list, userAsked)) {
+                    is ChapterRefresh.Applied -> {
+                        newChapters = result.new
+                        // A successful network fetch clears any stale library-update
+                        // warning/failure recorded for this novel.
+                        updateIssueDao.clearForNovel(cachedNovelId)
+                    }
+                    is ChapterRefresh.Refused -> {
+                        _chaptersError.value = localizedContext.getString(
+                            if (result.issue == ISSUE_NO_CHAPTERS) R.string.update_issue_no_chapters
+                            else R.string.update_issue_chapter_list_changed,
+                        )
+                        // Updates only watches the library, so a novel outside it has nothing to report.
+                        if (_isFavorite.value) {
+                            updateIssueDao.setIssue(
+                                UpdateIssueEntity(
+                                    novelId = cachedNovelId,
+                                    sourcePackage = pkg,
+                                    novelUrl = novelUrl,
+                                    novelTitle = novel.title,
+                                    severity = UpdateIssueSeverity.WARNING.ordinal,
+                                    message = result.issue,
+                                    occurredAt = System.currentTimeMillis(),
+                                ),
+                            )
+                        }
+                    }
+                    // Being read, and nobody asked for the list: the next refresh brings it.
+                    ChapterRefresh.Busy -> Unit
                 }
             }
         }.onFailure { e ->

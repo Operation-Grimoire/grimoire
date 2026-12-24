@@ -27,6 +27,18 @@ internal fun updateImageFiles(
     }
 }
 
+/** Gives the images in [from] to [to], which keeps those of its own. */
+internal fun moveImageFiles(from: File, to: File) {
+    if (!from.isDirectory) return
+    if (!to.exists() && from.renameTo(to)) return
+    to.mkdirs()
+    from.listFiles().orEmpty().forEach { file ->
+        val target = File(to, file.name)
+        if (!target.exists()) file.renameTo(target)
+    }
+    from.deleteRecursively()
+}
+
 /** One instance per store/process; all writers prepare before creating temporary files. */
 internal class ImageFileMaintenance(private val root: File) {
     private var prepared = false

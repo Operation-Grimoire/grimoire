@@ -9,7 +9,6 @@ import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.local.AppDatabase
-import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.LibraryUpdateDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
@@ -49,7 +48,6 @@ data class UpdateSummary(
 @Singleton
 class LibraryUpdater @Inject constructor(
     private val novelDao: NovelDao,
-    private val chapterDao: ChapterDao,
     private val categoryDao: CategoryDao,
     private val libraryUpdateDao: LibraryUpdateDao,
     private val updateIssueDao: UpdateIssueDao,
@@ -58,6 +56,7 @@ class LibraryUpdater @Inject constructor(
     private val downloadManager: DownloadManager,
     private val authManager: HiddenCategoriesAuthManager,
     private val database: AppDatabase,
+    private val chapterLists: ChapterListRefresher,
 ) {
     private val runMutex = Mutex()
 
@@ -270,61 +269,16 @@ class LibraryUpdater @Inject constructor(
         } ?: return NovelRefreshResult.Skipped
         novel = merged
 
-        // Metadata only — never the per-chapter downloaded text. The merge
-        // matches on url/name/read state, and the reconcile below preserves any
-        // downloaded text in the DB without it ever passing through app memory.
-        // Loading full content for every chapter of every novel syncing in parallel
-        // is what exhausted the heap on a heavily-downloaded library.
-        val existing = chapterDao.getChapterMetadataOnce(novel.id)
-        if (fetchedChapters.isEmpty()) {
-            if (existing.isNotEmpty()) {
-                setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_NO_CHAPTERS, inLibraryUpdate)
+        // Matched chapters keep their row, and with it their read state and downloaded text. A list
+        // that looks cut off, or like another novel's, is not applied: it would delete them.
+        val newChapters = when (val result = chapterLists.refresh(novel.id, pkg, fetchedChapters)) {
+            is ChapterRefresh.Refused -> {
+                setIssue(novel, pkg, UpdateIssueSeverity.WARNING, result.issue, inLibraryUpdate)
                 return NovelRefreshResult.Warned
             }
-            updateIssueDao.clearForNovel(novel.id)
-            return NovelRefreshResult.Ok(0)
-        }
-
-        val merge = matchChapters(existing, fetchedChapters)
-        if (merge.matchedByName > 0 || merge.droppedRead > 0) {
-            // Field diagnostics for read-state-migration reports (#138): a
-            // name-pass rescue means the source rewrote chapter URLs; dropped
-            // read rows mean state was about to vanish with no match at all.
-            // Novel id only — titles can belong to hidden categories.
-            Log.w(
-                TAG,
-                "Chapter merge for novel ${novel.id}: byUrl=${merge.matchedByUrl}" +
-                    " byName=${merge.matchedByName}" +
-                    " new=${fetchedChapters.size - merge.matchedByUrl - merge.matchedByName}" +
-                    " readStateDropped=${merge.droppedRead}",
-            )
-        }
-        // Reconcile in place: matched rows keep their id, read state, and downloaded
-        // content; only metadata is rewritten. New chapters are inserted, vanished
-        // ones deleted. No downloaded text is read or written here.
-        val plan = buildReconcilePlan(novel.id, existing, fetchedChapters, merge)
-        // A fetch that would wipe most of an established list is far more likely a
-        // silently truncated response (throttle page mid-pagination) than a real
-        // mass removal — deleting would destroy read state and downloads, and the
-        // next healthy sync would re-detect everything as "new". Keep the list.
-        if (isSuspectTruncation(existing.size, plan.deleteIds.size)) {
-            Log.w(TAG, "Kept list for novel ${novel.id}: fetched=${fetchedChapters.size} existing=${existing.size}")
-            setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_CHAPTER_LIST_CHANGED, inLibraryUpdate)
-            return NovelRefreshResult.Warned
-        }
-        chapterDao.reconcileChapters(plan.deleteIds, plan.updates, plan.inserts)
-
-        // Only log new chapters when the novel already had a chapter list, so the
-        // first refresh of a never-opened novel does not flood the log. A chapter
-        // that flipped from locked to unlocked also counts as an update — the
-        // user couldn't read it before and now they can.
-        val newChapters = if (existing.isEmpty()) {
-            emptyList()
-        } else {
-            fetchedChapters.filterIndexed { i, ch ->
-                val prev = merge.priors[i]
-                prev == null || (prev.locked && !ch.locked)
-            }
+            // The novel is being read right now. The next update has the same news.
+            ChapterRefresh.Busy -> return NovelRefreshResult.Skipped
+            is ChapterRefresh.Applied -> result.new
         }
         // Feed cap: a per-novel burst above MAX_LOGGED_NEW_CHAPTERS is chapters
         // being re-detected after an earlier bad sync, not a real release. The DB
@@ -336,13 +290,10 @@ class LibraryUpdater @Inject constructor(
             return NovelRefreshResult.Warned
         }
         if (newChapters.isNotEmpty()) {
-            val priorByUrl = fetchedChapters.indices.asSequence()
-                .mapNotNull { i -> merge.priors[i]?.let { fetchedChapters[i].url to it } }
-                .toMap()
             val now = System.currentTimeMillis()
             libraryUpdateDao.insertAll(
-                newChapters.map { ch ->
-                    val prev = priorByUrl[ch.url]
+                newChapters.map { new ->
+                    val ch = new.row
                     LibraryUpdateEntity(
                         novelId = novel.id,
                         sourcePackage = pkg,
@@ -354,31 +305,22 @@ class LibraryUpdater @Inject constructor(
                         chapterNumber = ch.chapterNumber,
                         foundAt = now,
                         locked = ch.locked,
-                        unlockedFromLocked = prev != null && prev.locked && !ch.locked,
+                        unlockedFromLocked = new.unlocked,
                     )
                 },
             )
             if (novel.autoDownloadNewChapters) {
                 // Locked chapters can't be fetched; skip them so the queue isn't
                 // poisoned with chapters that will just fail.
-                val downloadableUrls = newChapters
-                    .filterNot { it.locked }
-                    .map { it.url }
-                    .toSet()
-                if (downloadableUrls.isNotEmpty()) {
-                    val freshChapters = chapterDao.getChapterMetadataOnce(novel.id)
-                        .filter { it.url in downloadableUrls }
-                    // startService = false: the worker drains this queue inline
-                    // after the sync, so we must not spawn DownloadService and its
-                    // competing download notification mid-sync.
-                    if (freshChapters.isNotEmpty()) {
-                        downloadManager.enqueue(freshChapters, startService = false)
-                    }
-                }
+                val downloadable = newChapters.map { it.row }.filterNot { it.locked }
+                // startService = false: the worker drains this queue inline
+                // after the sync, so we must not spawn DownloadService and its
+                // competing download notification mid-sync.
+                if (downloadable.isNotEmpty()) downloadManager.enqueue(downloadable, startService = false)
             }
         }
 
-        val newLocked = newChapters.count { it.locked }
+        val newLocked = newChapters.count { it.row.locked }
         val newReadable = newChapters.size - newLocked
         updateIssueDao.clearForNovel(novel.id)
         return NovelRefreshResult.Ok(newChapters.size, newReadable, newLocked)
