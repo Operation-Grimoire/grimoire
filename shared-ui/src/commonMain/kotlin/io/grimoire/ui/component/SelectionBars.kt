@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -65,7 +64,7 @@ fun SelectionTopBar(
     TopAppBar(
         modifier = modifier,
         title = {
-            Text(pluralStringResource(Res.plurals.selection_count, count, count), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FittingText(pluralStringResource(Res.plurals.selection_count, count, count), maxLines = 1)
         },
         navigationIcon = {
             PlainTooltipIconButton(onClick = onClear, tooltip = clearSelectionLabel) {

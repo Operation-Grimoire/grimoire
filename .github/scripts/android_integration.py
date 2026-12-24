@@ -37,6 +37,7 @@ SYNC_CLASS = "io.grimoire.app.data.sync.SyncStorageTest"
 SYNC_TESTS = (
     "theUpgradeFromTheVersionBeforeSyncKeepsTheLibrary",
     "labelsAndResumesComeToADatabaseThatSyncsWithoutThem",
+    "updateProblemsFromTheVersionBeforeCountsStay",
     "aSyncTransactionIsARoomTransaction",
     "whatTheAppWritesIsQueuedAndWhatTheServiceSendsIsShown",
     "signingOutKeepsTheLibraryAndForgetsTheRest",
