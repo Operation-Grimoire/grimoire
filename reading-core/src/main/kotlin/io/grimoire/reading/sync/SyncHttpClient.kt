@@ -137,6 +137,7 @@ internal class SyncHttpClient(
             unreadable = unreadable,
             retryAfterSeconds = retryAfterSeconds,
             quotaCode = quotaCode,
+            throttled = type == "ThrottlingException",
         )
     }
 

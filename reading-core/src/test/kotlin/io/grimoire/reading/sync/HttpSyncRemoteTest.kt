@@ -344,6 +344,25 @@ class HttpSyncRemoteTest {
         assertEquals("Why. (HTTP 409, cursor_expired)", failure { wire.remote.pull(DEVICE, "c1.0.0", 200) }.message)
     }
 
+    @Test fun onlyTheServicesOwnRateLimitSaysThatNothingWasApplied() = runBlocking {
+        // The daily limit, as the service sends it: a wait past an hour is only in the header.
+        val daily = Wire()
+        daily.answer(
+            """{"message":"Daily sync rate limit reached. Try again after UTC midnight.","requestId":"r-1","__type":"ThrottlingException"}""",
+            status = 429, headers = mapOf("Retry-After" to "16842"),
+        )
+        val refused = failure { daily.remote.push(DEVICE, "push-1", emptyList()) }
+        assertTrue(refused.throttled)
+        assertEquals(16_842L, refused.retryAfterSeconds)
+
+        // A gateway in front of the service knows nothing of an earlier try with the same token.
+        val gateway = Wire()
+        gateway.answer("""{"message":"Too Many Requests"}""", status = 429, headers = mapOf("Retry-After" to "3"))
+        val between = failure { gateway.remote.push(DEVICE, "push-1", emptyList()) }
+        assertFalse(between.throttled)
+        assertEquals(3L, between.retryAfterSeconds)
+    }
+
     @Test fun throttlingAndQuotaMetadataAreParsedFromRefusals() {
         // 429 ThrottlingException with body retryAfterSeconds.
         val bodyThrottle = Wire()

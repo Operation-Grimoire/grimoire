@@ -24,7 +24,19 @@ class FakeSyncService(private val clock: () -> Long) {
 
     val pushes = ArrayList<Push>()
     var pulls = 0
+
+    /** Every push, by its token, and every pull, in the order they came. */
+    val calls = ArrayList<String>()
+
+    /** The account is at its daily limit: every push with a new token is turned away, and nothing of it applied. */
+    var capped = false
     var registrations = 0
+
+    /** The next registration fails with this. */
+    var failRegistration: SyncRemoteException? = null
+
+    /** The next pull fails with this. */
+    var refusePull: SyncRemoteException? = null
     var pageSize = Int.MAX_VALUE
 
     /** The next push is applied, but its answer never arrives. */
@@ -83,6 +95,7 @@ class FakeSyncService(private val clock: () -> Long) {
 
     val remote = object : SyncRemote {
         override suspend fun register(deviceId: String, device: SyncDevice) {
+            failRegistration?.let { failRegistration = null; throw it }
             registrations++
             devices += deviceId
         }
@@ -99,10 +112,14 @@ class FakeSyncService(private val clock: () -> Long) {
             beforePush?.invoke()
             val sent = Push(clientToken, edits, hiddenLock)
             pushes += sent
+            calls += "push $clientToken"
             failPushes.removeFirstOrNull()?.let { throw SyncRemoteException(it) }
             if (pushes.size == failPush) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
             if (deviceId !in devices) throw SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
             val receipt = receipts[clientToken]
+            if (capped && receipt == null) {
+                throw SyncRemoteException(RemoteFailure.UNAVAILABLE, retryAfterSeconds = 40_000, throttled = true)
+            }
             if (receipt != null && receipt.first != sent) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
             // A malformed lock costs the whole push, as on the service.
             if (receipt == null && hiddenLock != null && !hiddenLock.lock.isValid) throw SyncRemoteException(RemoteFailure.INVALID)
@@ -125,6 +142,8 @@ class FakeSyncService(private val clock: () -> Long) {
 
         override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
             beforePull?.invoke()
+            calls += "pull"
+            refusePull?.let { refusePull = null; throw it }
             if (++pulls == failPull) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
             if (deviceId !in devices) throw SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
             val head = seq

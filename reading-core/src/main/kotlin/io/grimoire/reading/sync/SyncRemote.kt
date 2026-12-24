@@ -87,6 +87,13 @@ class SyncRemoteException(
      * `device_limit`, `book_storage`), if given via `quotaCode` or `reason`.
      */
     val quotaCode: String? = null,
+    /**
+     * With [RemoteFailure.UNAVAILABLE]: the service itself turned the request away at a
+     * rate limit, and applied nothing of it. That is an answer, so a push that failed
+     * this way does not wait for one. Not set for a refusal by something between here
+     * and the service, which says nothing of an earlier try.
+     */
+    val throttled: Boolean = false,
 ) : Exception(message ?: failure.name, cause)
 
 /**
