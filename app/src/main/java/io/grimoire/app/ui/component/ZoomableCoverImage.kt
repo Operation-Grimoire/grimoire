@@ -2,6 +2,7 @@ package io.grimoire.app.ui.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +51,15 @@ fun ZoomableCoverImage(
 
 /** An illustration between paragraphs. It keeps its room while it loads, and opens [ZoomableImageDialog] when tapped. */
 @Composable
-internal fun ZoomableInlineImage(model: String, contentDescription: String?, modifier: Modifier = Modifier) {
+internal fun ZoomableInlineImage(
+    model: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    onShown: () -> Unit = {},
+) {
     var zoomed by remember(model) { mutableStateOf(false) }
     val state = rememberInlineImageState(model)
+    LaunchedEffect(state.shown) { if (state.shown) onShown() }
     InlineImageFrame(state, modifier) {
         InlineImage(model, contentDescription, state, Modifier.clickable(enabled = !state.failed) { zoomed = true })
     }

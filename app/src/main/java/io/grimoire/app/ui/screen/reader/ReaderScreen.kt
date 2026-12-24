@@ -258,6 +258,7 @@ fun ReaderScreen(
                     isResumed = false
                     viewModel.flushProgress()
                 }
+                Lifecycle.Event.ON_STOP -> if (context.findActivity()?.isChangingConfigurations != true) viewModel.leaveShownWhole()
                 else -> {}
             }
         }
@@ -367,6 +368,17 @@ fun ReaderScreen(
         }
     }
 
+    // A chapter that fits on the screen cannot be scrolled to its end, so it is read by being shown.
+    var shownImages by remember(projection) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(listState, projection, restoredScrollContent, isResumed, hideInlineImages) {
+        if (projection == null || restoredScrollContent !== readerContent) return@LaunchedEffect
+        val images = if (hideInlineImages) emptyList() else visiblePages.mapNotNull { it.imageUrl }
+        snapshotFlow {
+            isResumed && listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key.toString().startsWith(pageKeyPrefix) &&
+                !listState.canScrollForward && !listState.canScrollBackward && shownImages.containsAll(images)
+        }.collect { viewModel.chapterShownWhole(projection, it) }
+    }
+
     // Follow TTS: scroll the paragraph being spoken into view, unless the user is scrolling.
     LaunchedEffect(ttsSpokenPageIndex, pagesChapterId, restoredScrollContent) {
         if (pagesChapterId != currentChapter?.id || restoredScrollContent !== readerContent) return@LaunchedEffect
@@ -443,6 +455,7 @@ fun ReaderScreen(
                                         model = imageUrl,
                                         contentDescription = null,
                                         modifier = imageModifier,
+                                        onShown = { shownImages += imageUrl },
                                     )
                                 }
                             }

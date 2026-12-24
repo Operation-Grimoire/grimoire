@@ -19,6 +19,10 @@
     {
       "category": "fix",
       "text": "Keep chapters you finish in Incognito on this device, also after Incognito is turned off"
+    },
+    {
+      "category": "fix",
+      "text": "Mark a chapter that fits on one screen as read when you leave it"
     }
   ],
   "desktop": []

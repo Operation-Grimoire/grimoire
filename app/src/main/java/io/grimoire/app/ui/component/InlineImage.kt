@@ -42,6 +42,8 @@ internal class InlineImageState(private val model: String) {
         private set
     var failed by mutableStateOf(false)
         private set
+    var shown by mutableStateOf(false)
+        private set
     internal var attempt by mutableIntStateOf(0)
         private set
 
@@ -52,6 +54,7 @@ internal class InlineImageState(private val model: String) {
 
     internal fun loaded(width: Float, height: Float) {
         failed = false
+        shown = true
         if (width > 0f && height > 0f) {
             ratio = width / height
             ratios.put(model, ratio)

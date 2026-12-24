@@ -458,6 +458,7 @@ class ReaderViewModel @Inject constructor(
             is ReaderOffer.OtherChapter -> {
                 val index = _chapters.value.indexOfFirst { it.id == offer.chapterId }
                 if (index < 0) return dismissOffer()
+                leaveShownWhole()
                 flushProgress()
                 _currentIndex.value = index
                 onChapterChanged(_chapters.value[index].url)
@@ -593,6 +594,7 @@ class ReaderViewModel @Inject constructor(
     fun navigatePrev() {
         if (leaving) return
         if (_currentIndex.value > 0) {
+            leaveShownWhole()
             flushProgress()
             _currentIndex.value--
             _chapters.value.getOrNull(_currentIndex.value)?.url?.let { onChapterChanged(it) }
@@ -660,6 +662,23 @@ class ReaderViewModel @Inject constructor(
         persistenceScope.launch { flushCompletions() }
     }
 
+    private val shownWhole = ShownWhole()
+
+    internal fun chapterShownWhole(projection: ReadingProjection, whole: Boolean) = shownWhole.update(projection, whole)
+
+    /** Before the reader leaves the chapter or the app. Going on to the next chapter marks it anyway. */
+    internal fun leaveShownWhole() {
+        val content = _content.value ?: return
+        val projection = content.projection
+        val chapter = _chapters.value.firstOrNull { it.id == content.chapterId } ?: return
+        if (leaving || chapter.read || !shownWhole.counts(projection)) return
+        val session = visualAuthority(projection) ?: return
+        val viewport = AndroidViewportV1.create(0, projection.itemCount - 1, projection.itemCount, 1f) ?: return
+        userPosition(projection)
+        updateProgress(chapter.id, viewport.fraction, 0, 0, projection)
+        completeFromVisualInput(session, projection, viewport)
+    }
+
     fun flushProgress() {
         livePosition.value?.let { position ->
             _chapters.update { list -> list.map { it.withReaderPosition(position) } }
@@ -670,6 +689,7 @@ class ReaderViewModel @Inject constructor(
 
     override fun onCleared() {
         cleared = true
+        leaveShownWhole()
         leaving = true
         wordCounts.cancel()
         visualWriter.setTarget(null)
@@ -727,6 +747,7 @@ class ReaderViewModel @Inject constructor(
      */
     suspend fun flushForExit(): Boolean {
         if (leaving) return false
+        leaveShownWhole()
         leaving = true
         _exitBlocked.value = false
         val load = _content.value?.checkpoint
@@ -766,6 +787,7 @@ class ReaderViewModel @Inject constructor(
         val key = completionKey(chapter) ?: return
         val next = !(requestedCompletion[key]?.second ?: chapter.read)
         finishedElsewhere.value = false
+        shownWhole.answer()
         submitCompletion(if (next) ReadingCompletionInput.MarkRead(key, completionTime()) else ReadingCompletionInput.MarkUnread(key), next)
     }
 
