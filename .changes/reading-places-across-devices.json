@@ -1,0 +1,21 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Send your reading place when you leave the app, and at least once a minute while you read"
+    },
+    {
+      "category": "fix",
+      "text": "Open a chapter at the newest place from your other devices, and offer a further place instead of losing it"
+    },
+    {
+      "category": "fix",
+      "text": "Keep chapters unread after \"Mark all as unread\" when another device had read them"
+    },
+    {
+      "category": "fix",
+      "text": "Keep getting changes from other devices when a daily sync limit is reached, and say when changes are waiting to be sent"
+    }
+  ],
+  "desktop": []
+}
