@@ -429,6 +429,27 @@ class SyncRunnerSendingTest {
         assertEquals(1L, waiting())
     }
 
+    /** The service names the time a change more fits: that is the wait, and news comes meanwhile. */
+    @Test fun aStatedWaitIsWaitedOutAndNoLonger() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(144)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(144_000L, (runner.status.value as SyncStatus.Synced).sendsAt)
+        remote.calls.clear()
+        advanceTimeBy(60_000)
+        scrollTo(0.5)
+        runner.nudge()
+        advanceTimeBy(83_999)
+        assertEquals("Only fetches", setOf("pull"), remote.calls.toSet())
+        remote.calls.clear()
+        advanceTimeBy(2)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(0.5, (remote.sent.last().edit as SyncEdit.PutChapterState).progress?.fraction)
+        assertEquals(0L, waiting())
+    }
+
     @Test fun aShortLimitIsWaitedOutAndNoMore() = runTest {
         val runner = synced()
         scrollTo(0.4)

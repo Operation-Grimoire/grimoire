@@ -82,7 +82,6 @@ class SyncNudgesTest {
                 random = Random(5),
                 timing = timing,
                 fetch = runner::nudge,
-                elapsed = { testScheduler.currentTime },
             )
         }
         nudges.start()
@@ -234,8 +233,10 @@ class SyncNudgesTest {
         nudges.foreground()
         runner.start(SyncConnection(session(), INTERVAL))
         runCurrent()
+        // At the first refusal, and then each minute.
+        advanceTimeBy(1)
         val pulls = remote.pulls()
-        advanceTimeBy(5 * 60_000L + 1)
+        advanceTimeBy(5 * 60_000L)
         assertEquals(pulls + 5, remote.pulls())
         assertTrue("${tickets.size} tries", tickets.size <= 5)
         assertEquals(testScheduler.currentTime - 1, (runner.status.value as SyncStatus.Synced).at)
@@ -246,19 +247,43 @@ class SyncNudgesTest {
         assertEquals(pulls + 5, remote.pulls())
     }
 
-    @Test fun switchingAppsDoesNotAskForARefusedSocketAgain() = runTest {
+    /** After a wait of minutes, whoever opens the app has the news and a socket at once. */
+    @Test fun comingBackTriesForASocketAndFetchesAtOnce() = runTest {
         val (runner, nudges) = setUp()
         connectFailure = NudgeRefusedException()
         nudges.foreground()
         runner.start(SyncConnection(session(), INTERVAL))
+        advanceTimeBy(30 * 60_000L + 1)
+        nudges.background()
         runCurrent()
-        repeat(20) {
-            nudges.background()
-            advanceTimeBy(500)
-            nudges.foreground()
-            advanceTimeBy(500)
-        }
-        assertEquals(1, tickets.size)
+        val tries = tickets.size
+        val pulls = remote.pulls()
+        nudges.foreground()
+        advanceTimeBy(1)
+        assertEquals(tries + 1, tickets.size)
+        assertEquals("Refused again: the news comes without it", pulls + 1, remote.pulls())
+
+        nudges.background()
+        runCurrent()
+        connectFailure = null
+        nudges.foreground()
+        advanceTimeBy(1)
+        assertEquals(1, open().size)
+        assertEquals(pulls + 2, remote.pulls())
+    }
+
+    @Test fun aSocketTheServiceGaveUpIsReplacedAndTheNewsFetched() = runTest {
+        val (runner, nudges) = setUp()
+        nudges.foreground()
+        runner.start(SyncConnection(session(), INTERVAL))
+        advanceTimeBy(timing.pingInterval + 2)
+        val pulls = remote.pulls()
+        open().single().incoming.trySend("""{"type":"reconnect"}""")
+        advanceTimeBy(1)
+        assertEquals(2, sockets.size)
+        assertEquals(1, open().size)
+        assertEquals("A new ticket, for the same device", listOf(runner.live.value!!.deviceId), tickets.distinct())
+        assertTrue(remote.pulls() > pulls)
     }
 
     @Test fun anAccountThatMayHoldNoSocketIsStillAskedForNews() = runTest {

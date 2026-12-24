@@ -18,7 +18,15 @@
     },
     {
       "category": "fix",
-      "text": "Keep getting changes from other devices when a daily sync limit is reached, and say when changes are waiting to be sent"
+      "text": "Keep getting changes from other devices when a sync limit is reached, and say when changes are waiting to be sent"
+    },
+    {
+      "category": "fix",
+      "text": "Connect again for live changes as soon as you come back to the app"
+    },
+    {
+      "category": "fix",
+      "text": "Offer \"Upload to Book Locker\" at once for a book that was restored without its file"
     },
     {
       "category": "fix",

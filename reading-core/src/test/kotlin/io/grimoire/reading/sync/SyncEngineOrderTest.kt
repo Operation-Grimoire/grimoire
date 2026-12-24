@@ -269,6 +269,138 @@ open class SyncEngineOrderTest {
         assertEquals(service.live(), b.store.records)
     }
 
+    @Test fun aPushThereIsNoRoomForGetsSmallerWithTheNewestPlaceInIt() = runBlocking {
+        val a = Device()
+        val b = Device()
+        a.sync(); b.sync()
+        repeat(50) { a.engine.queue(read(100 + it)); now += 1_000 }
+        a.reads(0.3, chapter = 1); now += 1_000
+        a.reads(0.6, chapter = 2)
+        service.allowance = 1
+        service.pushes.clear()
+
+        val refused = a.syncFails()
+        assertTrue(refused.throttled)
+        // The wait is that of the smaller push, not the one of 40.
+        assertEquals(FakeSyncService.CHANGE_SECONDS, refused.retryAfterSeconds)
+        assertEquals(listOf(40, 1, 2, 1), service.pushes.map { it.edits.size })
+        assertEquals("The newest place went first", 0.6, (service.pushes[1].edits.single().edit as SyncEdit.PutChapterState).progress?.fraction)
+        b.sync()
+        assertEquals(0.6, b.progress(2))
+        assertEquals(51, a.store.outbox.size)
+        assertTrue(a.store.outbox.values.all { it.batch == null && it.rejection == null })
+
+        // The next one starts small, and grows while there is room.
+        service.allowance = 1_000
+        service.pushes.clear()
+        a.sync()
+        assertEquals(listOf(1, 2, 4, 8, 16, 20), service.pushes.map { it.edits.size })
+        assertEquals(0.3, (service.pushes[0].edits.single().edit as SyncEdit.PutChapterState).progress?.fraction)
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(service.live(), a.store.records)
+    }
+
+    /** At a limit of pushes, a smaller one waits as long: the next is a full one again. */
+    @Test fun aLimitOfPushesDoesNotMakeThemSmaller() = runBlocking {
+        val a = Device()
+        a.sync()
+        repeat(50) { a.engine.queue(read(100 + it)) }
+        service.capped = true
+        service.pushes.clear()
+        a.syncFails()
+        assertEquals(listOf(40, 1), service.pushes.map { it.edits.size })
+        service.capped = false
+        service.pushes.clear()
+        a.sync()
+        assertEquals(listOf(40, 10), service.pushes.map { it.edits.size })
+    }
+
+    /** The place that went before the older edits is not the first of the queue. */
+    @Test fun aSmallPushWithoutAnAnswerIsRepeatedAsItWas() = runBlocking {
+        val a = Device()
+        a.sync()
+        repeat(45) { a.engine.queue(read(100 + it)) }
+        a.reads(0.6)
+        service.allowance = 1
+        a.syncFails()
+        now += 1_000; a.reads(0.7)
+        service.allowance = 1
+        service.loseNextPushAnswer = true
+        service.pushes.clear()
+        a.syncFails()
+        val lost = service.pushes.single()
+        assertEquals(0.7, (lost.edits.single().edit as SyncEdit.PutChapterState).progress?.fraction)
+        assertNull("Nothing is fetched meanwhile", a.engine.fetch())
+
+        // Read on, and with room for everything: the unanswered push still goes first, unchanged.
+        now += 1_000; a.reads(0.8)
+        service.allowance = null
+        service.pushes.clear()
+        a.sync()
+        assertEquals(lost, service.pushes.first())
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(0.8, a.progress())
+        assertEquals(service.live(), a.store.records)
+    }
+
+    @Test fun aRepeatedPushThereIsNoRoomForIsAnsweredAndGetsSmaller() = runBlocking {
+        val a = Device()
+        a.sync()
+        repeat(45) { a.engine.queue(read(100 + it)) }
+        a.reads(0.6)
+        // It never reached the service.
+        service.failPush = service.pushes.size + 1
+        a.syncFails()
+        assertEquals(40, a.store.outbox.values.count { it.batch != null })
+        service.failPush = null
+        service.allowance = 1
+        service.pushes.clear()
+        assertTrue(a.syncFails().throttled)
+        assertEquals(listOf(40, 1, 2, 1), service.pushes.map { it.edits.size })
+        assertEquals(0.6, a.progress())
+        assertTrue(a.store.outbox.values.all { it.batch == null })
+    }
+
+    @Test fun aPlaceInANovelTheServiceDoesNotHaveYetWaitsForIt() = runBlocking {
+        val a = Device()
+        a.sync()
+        repeat(45) { a.engine.queue(read(100 + it)) }
+        a.engine.queue(SyncEdit.PutNovel(NOVEL, 17L, "/n/1", rating = Choice.Set(5)))
+        a.reads(0.6)
+        service.allowance = 1
+        service.pushes.clear()
+        a.syncFails()
+        assertEquals(ref(100), service.pushes[1].edits.single().edit.target)
+        assertNull(a.progress())
+    }
+
+    /** Desktop's store shows an empty queue while it waits. */
+    @Test fun aStoreThatKeepsItsQueueBackIsNotSentFrom() = runBlocking {
+        val inner = newStore()
+        var held = false
+        val store = object : SyncStore by inner {
+            override suspend fun <T> transaction(block: suspend SyncTransaction.() -> T): T = inner.transaction {
+                if (!held) block() else object : SyncTransaction by this {
+                    override suspend fun sendable(limit: Int): List<QueuedEdit> = emptyList()
+                }.block()
+            }
+        }
+        val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, service.remote, { now }, Random(9))
+        engine.sync()
+        repeat(45) { engine.queue(read(100 + it)) }
+        service.allowance = 0
+        try { engine.sync(); fail("The failure was hidden") } catch (failure: SyncRemoteException) { assertTrue(failure.throttled) }
+        engine.queue(place(1, 0.5))
+        service.allowance = null
+        service.pushes.clear()
+        held = true
+        engine.sync()
+        assertTrue(service.pushes.isEmpty())
+        held = false
+        engine.sync()
+        assertTrue(inner.outbox.isEmpty())
+    }
+
     @Test fun aHiddenLockAtTheDailyLimitHoldsBackNoNews() = runBlocking {
         val a = Device()
         val b = Device()
@@ -386,12 +518,13 @@ open class SyncEngineOrderTest {
             repeat(40) {
                 now += random.nextInt(20_000).toLong()
                 val device = devices[random.nextInt(devices.size)]
-                when (random.nextInt(8)) {
+                when (random.nextInt(9)) {
                     0, 1, 2 -> device.reads(random.nextInt(101) / 100.0, 1 + random.nextInt(3))
                     3 -> device.engine.queue(read(1 + random.nextInt(3), random.nextBoolean()))
                     4 -> service.loseNextPushAnswer = true
                     5 -> service.capped = random.nextInt(4) == 0
                     6 -> { service.failPull = service.pulls + 1 }
+                    7 -> service.allowance = random.nextInt(5).takeIf { it > 0 }
                     else -> Unit
                 }
                 val waiting = device.store.outbox.values.firstOrNull { it.batch != null }?.batch
@@ -402,7 +535,7 @@ open class SyncEngineOrderTest {
                     assertEquals("Run $run: something ran before the waiting push was sent again", "push $waiting", calls.first())
                 }
             }
-            service.capped = false; service.loseNextPushAnswer = false; service.failPull = null
+            service.capped = false; service.allowance = null; service.loseNextPushAnswer = false; service.failPull = null
             repeat(2) { devices.forEach { it.sync() } }
             for (device in devices) {
                 assertTrue("Run $run", device.store.outbox.isEmpty())

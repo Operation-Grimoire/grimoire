@@ -76,6 +76,9 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
         override suspend fun sendable(limit: Int): List<QueuedEdit> =
             outbox("WHERE rejection IS NULL ORDER BY position LIMIT ?", listOf(limit.toLong()))
 
+        override suspend fun unanswered(): List<QueuedEdit> =
+            outbox("WHERE batch IS NOT NULL AND rejection IS NULL ORDER BY position", emptyList())
+
         override suspend fun queuedFor(target: RecordRef, after: Long): List<QueuedEdit> =
             outbox("WHERE kind = ? AND record = ? AND position > ? ORDER BY position", listOf(target.kind.name, target.id, after))
 

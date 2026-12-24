@@ -34,7 +34,7 @@ import java.util.Random
 class ReadingPlacesTest {
     /** The service's rule for the fields these tests use. The time of a record is that of its latest change. */
     private class Account : SyncRemote {
-        private val records = LinkedHashMap<RecordRef, SyncRecord>()
+        val records = LinkedHashMap<RecordRef, SyncRecord>()
         private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
         private var seq = 0L
         var offline = false
@@ -167,6 +167,35 @@ class ReadingPlacesTest {
     private fun tick() = Thread.sleep(3)
 
     private fun assertPlace(expected: Double, actual: Double) = assertEquals(expected, actual, 1e-6)
+
+    // Opening a chapter is no move in it.
+
+    @Test fun openingAChapterGivesItsPlaceNoNewTime() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.80)
+        phone.sync()
+        desktop.sync()
+        val before = account.chapter(1)
+
+        // The app writes a history row, and that is all: the chapter opened last is told, the place is not.
+        phone.open()
+        phone.open(novel = 1, url = "/c/1", at = System.currentTimeMillis())
+        tick()
+        phone.close()
+        phone.sync()
+        assertEquals(before, account.chapter(1))
+        assertEquals(1, account.records.values.count { it is SyncRecord.Resume })
+
+        // A place read elsewhere before that opening, and sent after it, is still the newest.
+        desktop.read(0.44)
+        phone.open(novel = 1, url = "/c/1", at = System.currentTimeMillis())
+        phone.sync()
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.44, phone.place())
+        assertPlace(0.44, desktop.place())
+    }
 
     // The newest place wins, and a further one is not lost.
 

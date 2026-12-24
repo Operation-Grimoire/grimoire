@@ -17,6 +17,12 @@ sealed interface NudgeFrame {
     /** `{"type":"pong"}`: the answer to [PING]. */
     data object Pong : NudgeFrame
 
+    /**
+     * `{"type":"reconnect"}`: the answer to [PING] on a socket the service has given up. It
+     * brings no more nudges, and some may be lost: open another one and fetch.
+     */
+    data object Reconnect : NudgeFrame
+
     companion object {
         /** What a client sends to keep its socket open: the service answers [Pong]. */
         const val PING = """{"action":"ping"}"""
@@ -33,6 +39,7 @@ sealed interface NudgeFrame {
                 "sync" -> (frame["seq"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
                     ?.takeIf { it >= 0 }?.let(::Sync)
                 "pong" -> Pong
+                "reconnect" -> Reconnect
                 else -> null
             }
         }

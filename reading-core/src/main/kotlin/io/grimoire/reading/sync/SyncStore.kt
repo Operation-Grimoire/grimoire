@@ -116,6 +116,17 @@ interface SyncTransaction {
     /** The first queued edits that have no rejection, by position. */
     suspend fun sendable(limit: Int): List<QueuedEdit>
 
+    /** Every queued edit that was sent and not answered, by position: those of one push. */
+    suspend fun unanswered(): List<QueuedEdit> {
+        val found = ArrayList<QueuedEdit>()
+        var after = 0L
+        while (true) {
+            val page = queued(after, 200)
+            page.filterTo(found) { it.batch != null && it.rejection == null }
+            after = page.lastOrNull()?.position ?: return found
+        }
+    }
+
     /** Queued edits for one record after [after], by position. */
     suspend fun queuedFor(target: RecordRef, after: Long): List<QueuedEdit>
 

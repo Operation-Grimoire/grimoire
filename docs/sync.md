@@ -58,6 +58,14 @@ flowchart LR
   sync pulls first, pushes, and pulls again if it pushed: the store sees the place this
   device's own is about to replace (see [Reading places](#reading-places)). The first
   pull of all records is not moved ahead of the queue.
+- **A push the service has no room for gets smaller.** The wait it names is the time until
+  *that* push fits, up to 58 minutes for 40 edits and at most 144 seconds for one. So after
+  such a refusal one edit goes at once, and each push that is taken doubles the next, up to
+  40. Until then the reading places and resumes that wait go first, the newest before the
+  others, except one whose novel has an earlier edit in the queue. When the single edit has
+  to wait as long as the full push, the limit is one of pushes and the size stays. Only a
+  push that was answered is made smaller: an unanswered one goes again whole, wherever its
+  edits are in the queue (`SyncTransaction.unanswered`).
 - **No pull runs while a push is unanswered,** so a repeated answer is never older
   than the service state the device has stored. `sync` settles that push first, and
   `fetch`, which only pulls, does nothing and answers null. A push the service turned
@@ -519,7 +527,8 @@ A dataless nudge brings a change from another open device in about a second. The
 stays the one source of truth: a nudge only says "pull now".
 
 - **Ticket.** `POST /v1/ws-ticket` with `{"deviceId":"dev_..."}`, this device's
-  registered id, so its own pushes never nudge it back. The answer is
+  registered id, so its own pushes never nudge it back, and a new socket replaces the
+  device's old one. The answer is
   `{"wsUrl":"wss://...","ticket":"<opaque>","expiresAt":"..."}`. A ticket lasts 30
   seconds and opens one socket, so the client asks for a new one before **every**
   connect and reconnect. `WsTicket.toString()` leaves the ticket out, and a failure
@@ -533,11 +542,18 @@ stays the one source of truth: a nudge only says "pull now".
   the sequence of the local cursor (`c1.<epoch>.<seq>`, read by `cursorSeq`), the
   client asks for one sync, once per burst within 250 ms. A nudge at or below it is
   ignored. Other and malformed frames are passed over.
-- **Refused** with HTTP 429: the account holds as many sockets as it may. The connector
-  throws `NudgeRefusedException`, and the client asks again only after a minute, doubling
-  to 15 minutes with jitter, also when `run` is started again meanwhile.
-- **Without a socket,** for whatever reason, the client asks for a fetch every 60 s
-  (`NudgeTiming.fetch`), so nothing is missed for long while the app is open.
+- **Given up.** `{"type":"reconnect"}` in answer to a ping means that the service gave the
+  socket up, for example to a sixth other device: the client asks for a fetch and opens
+  another socket, both at once.
+- **Refused** with HTTP 429: the account may hold no more sockets. The connector throws
+  `NudgeRefusedException`, and the client asks again only after a minute, doubling to 15
+  minutes with jitter.
+- **Coming back to the app** cuts either wait short. Android ends `run` when the app is
+  left and starts it again on return, which tries at once; an app that keeps it running
+  calls `retry`.
+- **Without a socket,** for whatever reason, the client asks for a fetch at the first
+  failure and every 60 s (`NudgeTiming.fetch`), so nothing is missed for long while the
+  app is open.
 - **Reconnect** with jittered exponential backoff (1 s doubling to 5 minutes; a socket
   that stayed up a minute or answered a ping starts over), with a new ticket each
   time. API Gateway closes every socket after 2 hours. Each socket that opens asks for
@@ -831,7 +847,7 @@ either way (see `SyncEngine.sync`).
 | --- | --- |
 | `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` and `returned` cut the wait short; a change of the library or a `refresh` does not |
 | The same, with a wait the service asked for (`retryAfterSeconds`) | After that wait, but at most an hour. `syncNow` always tries once, and `returned` after 15 minutes |
-| A push turned away at a rate limit (`throttled`), as at the account's daily limit | The fetch of the same sync still runs, and later ones go on as usual. Only sending waits: as long as the service asked, at most an hour, then one try. `syncNow` tries at once, `returned` after 15 minutes. `SyncStatus.Synced.sendsAt` holds the next try, and the account page says that changes wait to be sent. Every edit stays queued |
+| A push turned away at a rate limit (`throttled`), when the account's allowance is used up | The fetch of the same sync still runs, and later ones go on as usual. Only sending waits: as long as the service asked, at most an hour, then one try. `syncNow` tries at once, `returned` after 15 minutes. `SyncStatus.Synced.sendsAt` holds the next try, and the account page says that changes wait to be sent. Every edit stays queued |
 | `SIGNED_OUT`, `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE`, `QUOTA_EXCEEDED`, or the store belongs to another account | None until `syncNow` or `start`. The queue stays as it is. `SyncStatus.Failed.quotaCode` names the limit of a `QUOTA_EXCEEDED` |
 | Anything else, also a failure on the device | After the interval |
 

@@ -30,6 +30,12 @@ class FakeSyncService(private val clock: () -> Long) {
 
     /** The account is at its daily limit: every push with a new token is turned away, and nothing of it applied. */
     var capped = false
+
+    /**
+     * How many changes the account may still send, or null for no limit. A push of more is
+     * turned away whole, with the wait until it fits, as the service does.
+     */
+    var allowance: Int? = null
     var registrations = 0
 
     /** The next registration fails with this. */
@@ -119,6 +125,16 @@ class FakeSyncService(private val clock: () -> Long) {
             val receipt = receipts[clientToken]
             if (capped && receipt == null) {
                 throw SyncRemoteException(RemoteFailure.UNAVAILABLE, retryAfterSeconds = 40_000, throttled = true)
+            }
+            allowance?.let { left ->
+                if (receipt == null) {
+                    if (edits.size > left) {
+                        throw SyncRemoteException(
+                            RemoteFailure.UNAVAILABLE, "Words nobody reads", retryAfterSeconds = (edits.size - left) * CHANGE_SECONDS, throttled = true,
+                        )
+                    }
+                    allowance = left - edits.size
+                }
             }
             if (receipt != null && receipt.first != sent) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
             // A malformed lock costs the whole push, as on the service.
@@ -310,7 +326,10 @@ class FakeSyncService(private val clock: () -> Long) {
         is SyncRecord.Other -> copy(seq = seq, hlc = hlc)
     }
 
-    private companion object {
+    companion object {
+        /** How long it takes until the account may send one change more. */
+        const val CHANGE_SECONDS = 87L
+
         /** 2020-01-01T00:00:00Z: before any release. */
         const val FIRST_READ_FLOOR = 1_577_836_800_000L
     }

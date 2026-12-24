@@ -185,11 +185,12 @@ class BookLockerSync(
         val account = session()?.accountId
         val (cloud, kept) = database.transaction { sql ->
             sql.execute(TABLE)
-            val cloud = sql.query("SELECT fileSha256 FROM sync_novels WHERE id = ?", listOf(key.novelId)) { it.text(0) }.firstOrNull()
+            val record = sql.query("SELECT fileSha256 FROM sync_novels WHERE id = ?", listOf(key.novelId)) { it.text(0) }
+            // Seen in the cloud and without a file now, it left: the next upload notes that, and a fetch does not.
             val kept = account != null && sql.query(
-                "SELECT 1 FROM book_locker_files WHERE account = ? AND url = ? AND state = '$KEPT_LOCAL'", listOf(account, novelUrl),
-            ) { it }.isNotEmpty()
-            cloud to kept
+                "SELECT state FROM book_locker_files WHERE account = ? AND url = ?", listOf(account, novelUrl),
+            ) { it.text(0) }.any { it == KEPT_LOCAL || record.isNotEmpty() }
+            record.firstOrNull() to kept
         }
         return BookFileView(
             local = original(novelUrl) != null,

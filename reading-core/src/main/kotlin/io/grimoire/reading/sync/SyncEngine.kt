@@ -45,7 +45,7 @@ class SyncAccountException(message: String) : IllegalStateException(message)
  * the store sees the place that this device's own is about to replace, and an app can tell
  * the reader of it. The first pull of all records is not moved ahead of the queue.
  *
- * Three rules keep this safe:
+ * Four rules keep this safe:
  * - **A push is fixed before it is sent.** Its edits get one client token, saved
  *   with them. If the answer is lost, the same token and edits go again and the
  *   service returns its first answer, so nothing is applied twice.
@@ -56,6 +56,10 @@ class SyncAccountException(message: String) : IllegalStateException(message)
  *   next push, before that pull or, for a place, after it. A push the service turned
  *   away at a rate limit is answered: nothing of it was applied, and it goes again as a
  *   new one.
+ * - **A push the service has no room for gets smaller.** The service says how long to wait
+ *   until that push fits, which is much longer for a full one than for a single edit. So
+ *   one edit goes at once in its place, the newest reading place if one waits, and pushes
+ *   grow again while the service takes them. Only a push that was answered is made smaller.
  * - **Storage decides nothing.** [SyncStore] reads and writes inside transactions
  *   this class composes.
  *
@@ -89,6 +93,12 @@ class SyncEngine(
 
     @Volatile
     private var anchor: MonotonicAnchor? = initialAnchor
+
+    /** The most edits the next push may have: fewer than [MAX_BATCH] after the service had no room for more. */
+    private var room = MAX_BATCH
+
+    /** How long the service asked to wait before it takes the larger push that was made smaller, until a push goes through. */
+    private var largerWaits: Long? = null
 
     /**
      * The in-memory monotonic anchor `M` paired with the latest persisted server
@@ -274,8 +284,9 @@ class SyncEngine(
         } catch (failure: SyncRemoteException) {
             if (!failure.throttled && failure.failure != RemoteFailure.TOKEN_MISMATCH && failure.failure != RemoteFailure.INVALID) throw failure
             store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
-            return Pushed(start, failure.takeIf { it.throttled })
+            return Pushed(start, failure.takeIf { it.throttled && !smaller(batch.size, it) })
         }
+        grow()
         val settled = store.transaction { settle(batch, response, park = false) }
         anchor = settled.anchor
         return Pushed(start.plus(settled))
@@ -286,6 +297,29 @@ class SyncEngine(
         rejected = rejected + settled.parked,
         fileRefusals = fileRefusals + settled.fileRefusals,
     )
+
+    /**
+     * The service had no room for a push of [size] edits. True when a smaller one goes at
+     * once: it may still fit, or fit much sooner. A single edit that has to wait as long as
+     * the larger push was not refused for its size, so the next push is a full one again.
+     */
+    private fun smaller(size: Int, refusal: SyncRemoteException): Boolean {
+        val wait = refusal.retryAfterSeconds
+        if (size > 1) {
+            room = 1
+            largerWaits = wait ?: 0
+            return true
+        }
+        largerWaits?.let { if (wait == null || wait + SAME_WAIT >= it) room = MAX_BATCH }
+        largerWaits = null
+        return false
+    }
+
+    /** The service took a push: the next may be twice as large, up to a full one. */
+    private fun grow() {
+        room = (room * 2).coerceAtMost(MAX_BATCH)
+        largerWaits = null
+    }
 
     /** Sends [batch] under the token its edits carry. */
     private suspend fun send(deviceId: String, batch: List<QueuedEdit>): PushResponse {
@@ -365,7 +399,7 @@ class SyncEngine(
 
         while (true) {
             val found = search
-            val batch = store.transaction { nextBatch(if (found == null) MAX_BATCH else 1, found?.unread.orEmpty()) }
+            val batch = store.transaction { nextBatch(if (found == null) room else 1, found?.unread.orEmpty()) }
             // A search that runs out of edits has nothing left to compare with.
             if (batch.isEmpty()) return Pushed(report, found?.refused)
             val response = try {
@@ -374,7 +408,8 @@ class SyncEngine(
                 when {
                     failure.throttled -> {
                         store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
-                        return Pushed(report, failure)
+                        // Ends: every push but a single edit makes the next smaller, and each one taken uses up room.
+                        if (!smaller(batch.size, failure)) return Pushed(report, failure)
                     }
                     // The edits no longer read as they did under this token. They are
                     // "set this value" edits, so they are safe to send as a new push.
@@ -412,6 +447,7 @@ class SyncEngine(
             }
             val settled = store.transaction { settle(batch, response, park = restamps >= MAX_RESTAMPS) }
             anchor = settled.anchor
+            grow()
             if (settled.restamped) restamps++
             report = report.plus(settled)
             if (found != null) {
@@ -446,21 +482,55 @@ class SyncEngine(
      * edits, with a token saved on each. A push holds one membership choice per
      * novel, so each later choice is sent knowing how the one before it went.
      * A waiting push goes whole, whatever [limit] is.
+     *
+     * While the service has no room for a full push, the reading places that wait go before
+     * the other edits, the newest first: they are what the reader's other devices show next.
      */
     private suspend fun SyncTransaction.nextBatch(limit: Int, skip: Set<Long>): List<QueuedEdit> {
         val head = sendable(MAX_BATCH + skip.size).filter { it.position !in skip }
-        val waiting = head.firstOrNull()?.batch
-        if (waiting != null) return head.takeWhile { it.batch == waiting }
+        // A store may keep its queue back, whatever else it shows of it.
+        if (head.isEmpty()) return emptyList()
+        // Not always the first of the queue: a place may have gone before older edits. Those
+        // follow it while there is little room.
+        val waiting = unanswered().let { all -> all.filter { it.batch == all.first().batch } }
+        if (waiting.isNotEmpty() && (room < MAX_BATCH || head.first().batch != null)) return waiting
+        val order = if (room < MAX_BATCH && skip.isEmpty()) (newestPlaces(limit) + head).distinctBy { it.position } else head
         val token = SyncIds.random(random)
         val members = HashSet<String>()
         val batch = ArrayList<QueuedEdit>()
-        for (entry in head) {
+        for (entry in order) {
             val edit = entry.edit
             if (entry.batch != null || batch.size == limit) break
             if (edit is SyncEdit.PutNovel && edit.membership != null && !members.add(edit.novelId)) break
-            batch += entry.copy(batch = token).also { replace(it) }
+            batch += entry.copy(batch = token)
         }
+        // A push that is repeated has to list its edits as it did before: by position.
+        batch.sortBy { it.position }
+        batch.forEach { replace(it) }
         return batch
+    }
+
+    /**
+     * The places and resumes that wait, the newest first, at most [limit]. One whose novel
+     * has an earlier edit that waits is left out: other devices would get a place in a novel
+     * they have not heard of.
+     */
+    private suspend fun SyncTransaction.newestPlaces(limit: Int): List<QueuedEdit> {
+        val unsent = HashSet<String>()
+        val places = ArrayDeque<QueuedEdit>()
+        scan { entry ->
+            if (entry.rejection != null) return@scan
+            val novelId = when (val edit = entry.edit) {
+                is SyncEdit.PutNovel -> null.also { unsent += edit.novelId }
+                is SyncEdit.PutResume -> edit.novelId
+                is SyncEdit.PutChapterState -> edit.novelId.takeIf { edit.progress != null }
+                else -> null
+            }
+            if (novelId == null || novelId in unsent) return@scan
+            places.addFirst(entry)
+            if (places.size > limit) places.removeLast()
+        }
+        return places
     }
 
     private class Settled(
@@ -817,5 +887,8 @@ class SyncEngine(
         private const val SCAN_PAGE = 200
         private const val MAX_ROUNDS = 3
         private const val MAX_RESTAMPS = 2
+
+        /** Two waits this close, in seconds, are one: time passes between two answers. */
+        private const val SAME_WAIT = 10L
     }
 }

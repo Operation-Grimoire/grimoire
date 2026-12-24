@@ -2,6 +2,7 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.ui.screen.browse.canUploadToBookLocker
 import io.grimoire.reading.sync.BookFileBlockedException
 import io.grimoire.reading.sync.BookFileMismatchException
 import io.grimoire.reading.sync.BookFileRefusal
@@ -211,6 +212,26 @@ class BookLockerSyncTest {
         runBlocking { sync.uploadAgain(url) }
         assertFalse(view().keptLocal)
         assertEquals(1, upload().size)
+    }
+
+    /**
+     * A restore on the website can return a book without its file. The page says so as soon
+     * as the record is here, also when it came with a fetch, which uploads nothing.
+     */
+    @Test fun aBookRestoredWithoutItsFileCanBeUploadedAgainAtOnce() {
+        row(); keep()
+        record(file)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        // Removed from the library, then restored to a version without a file.
+        record(file, inLibrary = false)
+        assertFalse(canUploadToBookLocker(view()))
+        record(null)
+        assertTrue(canUploadToBookLocker(view()))
+        runBlocking { sync.uploadAgain(url) }
+        assertEquals(1, changes)
+        assertEquals(listOf(SyncEdit.PutNovel(novelId, -1, url, file = file)), upload())
+        record(file)
+        assertFalse(canUploadToBookLocker(view()))
     }
 
     @Test fun removingFromTheCloudKeepsTheCopyHere() = runBlocking {
