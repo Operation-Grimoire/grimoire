@@ -184,9 +184,7 @@
     <string name="about_checking">Denetleniyor…</string>
     <string name="about_check_failed">Güncellemeler denetlenemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="about_latest_version">En son sürümü kullanıyorsunuz</string>
-    <string name="about_up_to_date">Güncel</string>
     <string name="about_show_changelog">Değişiklik günlüğünü göster</string>
-    <string name="about_updates_section">Güncellemeler</string>
     <string name="about_update_popups">Otomatik güncelleme açılır pencereleri</string>
     <string name="about_build_details">Derleme ayrıntıları</string>
     <string name="about_build_copied">Derleme bilgisi kopyalandı</string>

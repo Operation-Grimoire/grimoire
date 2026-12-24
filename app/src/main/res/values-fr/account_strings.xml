@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Compte et synchronisation</string>
-    <string name="settings_account_subtitle">Connectez-vous pour synchroniser votre bibliothèque entre vos appareils</string>
-    <string name="settings_account_sync_failed">La dernière synchronisation a échoué</string>
     <string name="settings_account_expired">Reconnectez-vous pour synchroniser</string>
     <string name="account_intro_title">Synchronisez votre bibliothèque</string>
     <string name="account_intro_body">Connectez-vous pour garder votre bibliothèque, vos catégories, vos notes et vos chapitres lus identiques sur tous vos appareils.</string>

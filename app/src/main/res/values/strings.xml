@@ -18,7 +18,6 @@
     <string name="settings_group_novels">Novels</string>
     <string name="settings_group_general">General</string>
     <string name="settings_appearance_title">Appearance</string>
-    <string name="settings_behavior_title">Behavior</string>
     <string name="settings_library_title">Library</string>
     <string name="settings_browse_title">Browse</string>
     <string name="settings_languages_title">Languages</string>
@@ -32,7 +31,6 @@
     <string name="settings_connections_title">Connections</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Languages</string>
     <string name="languages_app_language_title">App language</string>
     <string name="language_picker_title">App language</string>
     <string name="language_option_system">System default</string>
@@ -89,11 +87,9 @@
     <string name="library_title">Library</string>
     <string name="library_all">All</string>
     <string name="library_search_placeholder">Search library…</string>
-    <string name="library_search">Search library</string>
     <string name="library_close_search">Close search</string>
     <string name="library_lock_hidden_categories">Lock hidden categories</string>
     <string name="library_filter_and_sort">Filter &amp; sort</string>
-    <string name="library_more_actions">More actions</string>
     <string name="library_import_epub">Import a book</string>
     <string name="library_manage_categories">Manage categories</string>
     <string name="library_mark_read">Mark read</string>
@@ -290,7 +286,6 @@
     <string name="source_browse_type_to_search">Type to search %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Reload filters</string>
     <string name="source_filters_loading">Loading filters…</string>
     <string name="source_filter_include">Include</string>
     <string name="source_filter_exclude">Exclude</string>
@@ -381,7 +376,6 @@
     </plurals>
     <string name="novel_close_search">Close search</string>
     <string name="novel_search_chapters">Search chapters</string>
-    <string name="novel_sort_options">Sort options</string>
     <string name="novel_sort_number_asc">Number (asc)</string>
     <string name="novel_sort_number_desc">Number (desc)</string>
     <string name="novel_sort_date_oldest">Date (oldest)</string>
@@ -524,11 +518,10 @@
     <string name="reader_next_chapter">Next chapter</string>
     <string name="reader_hide_images">Hide all images in this chapter</string>
     <string name="reader_reveal_images">Reveal all images in this chapter</string>
-    <string name="reader_mark_unread">Mark as unread</string>
-    <string name="reader_mark_read">Mark as read</string>
+    <string name="reader_mark_unread">Mark unread</string>
+    <string name="reader_mark_read">Mark read</string>
     <string name="reader_pause">Pause</string>
     <string name="reader_read_aloud">Read aloud</string>
-    <string name="reader_stop">Stop reading aloud</string>
     <string name="reader_font">Font</string>
     <string name="reader_mark_at">Mark at</string>
     <string name="reader_mark_percent">Percent</string>
@@ -551,7 +544,6 @@
     <string name="extensions_adult_content">Adult content</string>
     <string name="extensions_add_repository">Add repository</string>
     <string name="extensions_no_repositories">No repositories</string>
-    <string name="extensions_options">Options</string>
     <string name="extensions_rate_limit_title">GitHub is limiting downloads</string>
     <string name="extensions_rate_limit_anonymous">Connect your account to continue, or try again in an hour.</string>
     <string name="extensions_rate_limit_connected">Try again in an hour.</string>
@@ -648,7 +640,6 @@
     <string name="browse_extensions_need_attention">Your extensions need attention</string>
     <string name="browse_no_sources_match">No sources match</string>
     <string name="action_clear_filters">Clear filters</string>
-    <string name="browse_search_novels">Search all sources</string>
     <string name="extensions_repo_load_failed">Couldn’t load %1$s</string>
     <string name="extensions_none_match">No extensions match</string>
     <string name="extensions_old_app_copies">Some extensions are also installed as Android apps. You only need the copy in Grimoire.</string>

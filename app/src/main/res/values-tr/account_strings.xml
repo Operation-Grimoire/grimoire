@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Hesap ve eşitleme</string>
-    <string name="settings_account_subtitle">Kitaplığını cihazlar arasında eşitlemek için oturum aç</string>
-    <string name="settings_account_sync_failed">Son eşitleme başarısız oldu</string>
     <string name="settings_account_expired">Eşitlemek için yeniden oturum açın</string>
     <string name="account_intro_title">Kitaplığını eşitle</string>
     <string name="account_intro_body">Kitaplığın, kategorilerin, puanların ve okunan bölümlerin her cihazda aynı kalması için oturum aç.</string>

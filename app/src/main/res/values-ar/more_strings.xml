@@ -14,7 +14,6 @@
     <string name="action_skip">تخطٍّ</string>
     <string name="action_next">التالي</string>
     <string name="status_error">خطأ</string>
-    <string name="status_warning">تحذير</string>
     <string name="status_completed">مكتمل</string>
     <string name="status_queued">في الانتظار</string>
     <string name="status_downloaded">منزّل</string>
@@ -31,14 +30,6 @@
     <string name="more_incognito">التصفّح المتخفي</string>
     <string name="incognito_banner">السجل متوقف مؤقتًا</string>
     <string name="more_updates">التحديثات</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="zero">%1$d فصل جديد من الروايات المشترك فيها</item>
-        <item quantity="one">%1$d فصل جديد من الروايات المشترك فيها</item>
-        <item quantity="two">%1$d فصلان جديدان من الروايات المشترك فيها</item>
-        <item quantity="few">%1$d فصول جديدة من الروايات المشترك فيها</item>
-        <item quantity="many">%1$d فصلًا جديدًا من الروايات المشترك فيها</item>
-        <item quantity="other">%1$d فصل جديد من الروايات المشترك فيها</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="zero">%1$d فصل جديد في مكتبتك</item>
         <item quantity="one">%1$d فصل جديد في مكتبتك</item>
@@ -49,22 +40,6 @@
     </plurals>
     <string name="more_history">السجل</string>
     <string name="more_downloads">التنزيلات</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="zero">قيد التنفيذ: %1$d</item>
-        <item quantity="one">قيد التنفيذ: %1$d</item>
-        <item quantity="two">قيد التنفيذ: %1$d</item>
-        <item quantity="few">قيد التنفيذ: %1$d</item>
-        <item quantity="many">قيد التنفيذ: %1$d</item>
-        <item quantity="other">قيد التنفيذ: %1$d</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="zero">%1$d رواية تحتاج إلى انتباه</item>
-        <item quantity="one">%1$d رواية تحتاج إلى انتباه</item>
-        <item quantity="two">%1$d روايتان تحتاجان إلى انتباه</item>
-        <item quantity="few">%1$d روايات تحتاج إلى انتباه</item>
-        <item quantity="many">%1$d روايةً تحتاج إلى انتباه</item>
-        <item quantity="other">%1$d رواية تحتاج إلى انتباه</item>
-    </plurals>
     <string name="more_statistics">الإحصاءات</string>
     <string name="more_tours">الجولات</string>
     <string name="more_about">حول</string>
@@ -135,10 +110,7 @@
     <string name="tour_step_reader_read_aloud_body">استمع إلى الفصل بدلًا من قراءته.</string>
     <string name="tour_step_reader_chapters_title">الفصل التالي</string>
     <string name="tour_step_reader_chapters_body">انتقل إلى الفصل التالي من هنا، أو ارجع بالزر الموجود في الطرف الآخر.</string>
-    <string name="tour_step_reader_mark_read_title">تعليم كمقروء</string>
-    <string name="tour_step_reader_mark_read_body">علّم هذا الفصل كمقروء أو غير مقروء.</string>
-    <string name="tour_step_reader_webview_title">فتح الموقع</string>
-    <string name="tour_step_reader_webview_body">افتح الفصل على موقع المصدر إذا لم يُحمّل أو تطلّب تسجيل الدخول.</string>
+    <string name="tour_step_reader_menu_body">علّم هذا الفصل كمقروء أو غير مقروء. افتح الفصل على موقع المصدر إذا لم يُحمّل أو تطلّب تسجيل الدخول.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">بيانات التشخيص مجهولة الهوية ولا تتضمن أبدًا بيانات شخصية أو عناوين روايات أو روابط.</string>
@@ -186,7 +158,6 @@
     <string name="downloads_cancel_failed">مسح التنزيلات الفاشلة</string>
     <string name="downloads_redownload">التنزيل مجددًا</string>
     <string name="downloads_delete_download">حذف التنزيل</string>
-    <string name="downloads_delete_options">خيارات التنزيل</string>
     <string name="downloads_empty">لا توجد تنزيلات</string>
     <string name="downloads_filter_downloading">قيد التنزيل</string>
     <string name="downloads_filter_queued">في الانتظار</string>
@@ -231,7 +202,6 @@
     <string name="statistics_words_read">الكلمات المقروءة</string>
     <string name="statistics_novels_completed">الروايات المكتملة</string>
     <string name="statistics_novels_started">الروايات التي بدأتها</string>
-    <string name="statistics_last_read">آخر قراءة</string>
     <string name="statistics_library">المكتبة</string>
     <string name="statistics_library_novels">الروايات</string>
     <string name="statistics_library_chapters">الفصول</string>

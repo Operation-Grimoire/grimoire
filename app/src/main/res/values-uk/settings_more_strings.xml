@@ -229,9 +229,7 @@
     <string name="about_checking">Перевірка…</string>
     <string name="about_check_failed">Не вдалося перевірити оновлення. Перевірте з’єднання та спробуйте знову.</string>
     <string name="about_latest_version">У вас найновіша версія</string>
-    <string name="about_up_to_date">Оновлено</string>
     <string name="about_show_changelog">Показати список змін</string>
-    <string name="about_updates_section">Оновлення</string>
     <string name="about_update_popups">Спливні вікна оновлень</string>
     <string name="about_build_details">Відомості про збірку</string>
     <string name="about_build_copied">Відомості про збірку скопійовано</string>

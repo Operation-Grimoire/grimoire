@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,12 +21,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.ui.component.FloatingToolbar
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.Search
 
 /**
  * Opens the search for settings. Floats at the bottom centre of More and Settings, within reach
- * of the thumb like the toolbars of Library and Browse. Put it in the page's `Box` with
+ * of the thumb and with the look of [FloatingToolbar]. Put it in the page's `Box` with
  * `Modifier.align(Alignment.BottomCenter)`, and end the list with [settingsSearchButtonSpace].
  */
 @Composable
@@ -34,15 +36,15 @@ internal fun SettingsSearchButton(onClick: () -> Unit, modifier: Modifier = Modi
         onClick = onClick,
         modifier = modifier.padding(BUTTON_MARGIN).semantics { role = Role.Button },
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 3.dp,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.IconSpacing),
             modifier = Modifier.height(buttonHeight()).padding(start = 20.dp, end = 24.dp),
         ) {
-            Icon(AppIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(AppIcons.Search, contentDescription = null)
             Text(stringResource(R.string.settings_search), style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
@@ -56,7 +58,7 @@ internal fun settingsSearchButtonSpace(): Dp = buttonHeight() + BUTTON_MARGIN * 
 @Composable
 private fun buttonHeight(): Dp {
     val line = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }
-    return maxOf(48.dp, line + 24.dp)
+    return maxOf(56.dp, line + 32.dp)
 }
 
 private val BUTTON_MARGIN = 16.dp

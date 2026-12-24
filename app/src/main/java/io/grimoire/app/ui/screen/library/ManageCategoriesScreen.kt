@@ -1,10 +1,11 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -233,26 +232,16 @@ private fun CategoryMenu(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.action_more_actions)
-
-    @Composable
-    fun Action(text: Int, onClick: () -> Unit) = DropdownMenuItem(
-        text = { Text(stringResource(text)) },
-        onClick = { expanded = false; onClick() },
+    ActionsMenu(
+        MenuAction(stringResource(R.string.library_rename_category), onClick = onRename),
+        if (canHide) {
+            val label = if (category.isHidden) R.string.library_unhide_category else R.string.library_hide_category
+            MenuAction(stringResource(label), onClick = onToggleHidden)
+        } else {
+            null
+        },
+        if (category.isDefault) null else MenuAction(stringResource(R.string.library_delete_category), onClick = onDelete),
     )
-    Box {
-        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label) {
-            Icon(AppIcons.MoreVert, contentDescription = label)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            Action(R.string.library_rename_category, onRename)
-            if (canHide) {
-                Action(if (category.isHidden) R.string.library_unhide_category else R.string.library_hide_category, onToggleHidden)
-            }
-            if (!category.isDefault) Action(R.string.library_delete_category, onDelete)
-        }
-    }
 }
 
 /** A category's name being typed, in the place of its row. */

@@ -184,9 +184,7 @@
     <string name="about_checking">Vérification…</string>
     <string name="about_check_failed">Impossible de rechercher les mises à jour. Vérifiez votre connexion et réessayez.</string>
     <string name="about_latest_version">Vous utilisez la dernière version</string>
-    <string name="about_up_to_date">À jour</string>
     <string name="about_show_changelog">Afficher le journal des modifications</string>
-    <string name="about_updates_section">Mises à jour</string>
     <string name="about_update_popups">Fenêtres de mise à jour automatiques</string>
     <string name="about_build_details">Détails du build</string>
     <string name="about_build_copied">Infos du build copiées</string>

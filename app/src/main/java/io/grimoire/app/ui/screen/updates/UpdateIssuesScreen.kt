@@ -46,7 +46,8 @@ import io.grimoire.ui.icon.ArrowBack
 @Composable
 fun UpdateIssuesScreen(
     onNavigateBack: () -> Unit,
-    onOpenNovel: (pkg: String, novelUrl: String) -> Unit,
+    /** The package is blank when it isn't known; the source id is enough to open the novel. */
+    onOpenNovel: (pkg: String, novelUrl: String, sourceId: Long) -> Unit,
     /** Opens the extensions with the name of the source to find, which may be blank. */
     onOpenExtensions: (query: String) -> Unit,
     onOpenWebView: (url: String) -> Unit,
@@ -121,7 +122,7 @@ fun UpdateIssuesScreen(
                         title = novel.issue.novelTitle,
                         problem = novel.problem.takeIf { source.sharedProblem == null },
                         retrying = id in retrying,
-                        onClick = source.packageFor(novel)?.let { pkg -> { onOpenNovel(pkg, novel.issue.novelUrl) } },
+                        onClick = { onOpenNovel(source.packageFor(novel).orEmpty(), novel.issue.novelUrl, source.sourceId) },
                         onRetry = { viewModel.retry(listOf(id)) },
                         onDismiss = { viewModel.dismiss(listOf(id)) },
                     )
@@ -174,13 +175,12 @@ private fun NovelRow(
     /** Null when the header of the source already says it. */
     problem: UpdateProblem?,
     retrying: Boolean,
-    /** Null when the novel can't be opened. */
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ListItem(
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(title, style = MaterialTheme.typography.bodyMedium) },
         supportingContent = problem?.let {
             { Text(stringResource(it.text), style = MaterialTheme.typography.bodySmall) }

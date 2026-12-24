@@ -25,7 +25,7 @@ fun ZoomableCoverImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     saveBaseName: String = "image",
-    extraActions: List<ImageAction> = emptyList(),
+    extraActions: List<MenuAction> = emptyList(),
 ) {
     var zoomed by remember(model) { mutableStateOf(false) }
     val hasImage = (model as? String)?.isNotBlank() ?: (model != null)

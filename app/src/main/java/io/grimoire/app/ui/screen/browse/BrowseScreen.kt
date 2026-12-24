@@ -145,15 +145,13 @@ fun BrowseScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (selectionMode) {
+                val allSelected = allVisible.isNotEmpty() && selected.containsAll(allVisible)
                 SelectionTopBar(
                     count = selected.size,
                     onClear = clearSelection,
+                    allSelected = allSelected,
                     onSelectAll = {
-                        selected = if (allVisible.isNotEmpty() && selected.containsAll(allVisible)) {
-                            selected - allVisible
-                        } else {
-                            selected + allVisible
-                        }
+                        selected = if (allSelected) selected - allVisible else selected + allVisible
                     },
                 )
             } else {

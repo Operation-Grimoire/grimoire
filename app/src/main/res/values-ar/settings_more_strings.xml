@@ -247,9 +247,7 @@
     <string name="about_checking">جارٍ التحقق…</string>
     <string name="about_check_failed">تعذّر التحقق من التحديثات. تحقق من اتصالك وحاول مجددًا.</string>
     <string name="about_latest_version">أنت تستخدم أحدث إصدار</string>
-    <string name="about_up_to_date">محدَّث</string>
     <string name="about_show_changelog">عرض سجل التغييرات</string>
-    <string name="about_updates_section">التحديثات</string>
     <string name="about_update_popups">نوافذ التحديث التلقائية</string>
     <string name="about_build_details">تفاصيل البنية</string>
     <string name="about_build_copied">تم نسخ معلومات البنية</string>

@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.launchPicker
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -517,13 +519,13 @@ fun NovelDetailScreen(
         },
         topBar = {
             if (selectionMode) {
+                val displayedIds = displayedChapters.mapTo(mutableSetOf()) { it.id }
+                val allSelected = selectedIds.containsAll(displayedIds)
                 SelectionTopBar(
                     count = selectedIds.size,
                     onClear = clearSelection,
-                    onSelectAll = {
-                        val ids = displayedChapters.map { it.id }.toSet()
-                        selectedIds = if (selectedIds.containsAll(ids)) emptySet() else ids
-                    },
+                    onSelectAll = { selectedIds = if (allSelected) emptySet() else displayedIds },
+                    allSelected = allSelected,
                 )
             } else if (searchActive) {
                 ChapterSearchTopBar(
@@ -547,53 +549,55 @@ fun NovelDetailScreen(
                         notificationsOn = notifyOnNewChapters || notifyOnNewLockedChapters,
                         autoDownloadOn = autoDownloadNewChapters,
                     )
-                    NovelOverflowMenu(
+                    ActionsMenu(
                         modifier = if (newChapters) Modifier.tourTarget(TourKey.NovelNotifications) else Modifier,
-                        readStateItems = buildList {
-                            if (chapters.any { !it.read }) {
-                                add(OverflowItem(stringResource(R.string.novel_mark_all_read), !bulkSaving) { viewModel.markAllRead(true) })
-                            }
-                            if (chapters.any { it.read }) {
-                                add(OverflowItem(stringResource(R.string.novel_mark_all_unread), !bulkSaving) { viewModel.markAllRead(false) })
-                            }
-                        },
-                        otherItems = buildList {
-                            if (newChapters) {
-                                add(OverflowItem(stringResource(newChaptersLabel)) { showNotifSheet = true })
-                            }
-                            if (novel.title.isNotBlank()) {
-                                add(OverflowItem(stringResource(R.string.action_share)) { showShareSheet = true })
-                            }
-                            if (novelId > 0L) {
-                                add(OverflowItem(stringResource(R.string.novel_edit_details)) { showEditDetails = true })
-                            }
-                            if (isFavorite && novelId > 0L) {
-                                add(OverflowItem(stringResource(R.string.novel_migrate_action)) { onMigrate(novelId) })
-                            }
-                            if (viewModel.hasSourceSettings) {
-                                add(OverflowItem(stringResource(R.string.novel_source_settings)) { onOpenSourceSettings(viewModel.pkg) })
-                            }
-                            // Exporting reads chapter text straight from the local download
-                            // store, so it's offered whenever at least one chapter is saved
-                            // on-device — including books that were themselves imported.
-                            if (novelId > 0L && chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }) {
-                                add(
-                                    OverflowItem(stringResource(R.string.novel_export_epub), !isExporting) {
-                                        epubExportLauncher.launchPicker(viewModel.suggestedExportFileName()) {
-                                            coroutineScope.launch { snackbarHostState.showSnackbar(pickerMissingMessage) }
-                                        }
-                                    },
-                                )
-                            }
-                            bookFile?.let { file ->
-                                if (canUploadToBookLocker(file)) {
-                                    add(OverflowItem(stringResource(R.string.book_locker_upload), onClick = bookLocker::uploadAgain))
+                        groups = listOf(
+                            buildList {
+                                if (chapters.any { !it.read }) {
+                                    add(MenuAction(stringResource(R.string.novel_mark_all_read), !bulkSaving) { viewModel.markAllRead(true) })
                                 }
-                                if (canRemoveFromBookLocker(file)) {
-                                    add(OverflowItem(stringResource(R.string.book_locker_remove)) { showRemoveFromLocker = true })
+                                if (chapters.any { it.read }) {
+                                    add(MenuAction(stringResource(R.string.novel_mark_all_unread), !bulkSaving) { viewModel.markAllRead(false) })
                                 }
-                            }
-                        },
+                            },
+                            buildList {
+                                if (newChapters) {
+                                    add(MenuAction(stringResource(newChaptersLabel)) { showNotifSheet = true })
+                                }
+                                if (novel.title.isNotBlank()) {
+                                    add(MenuAction(stringResource(R.string.action_share)) { showShareSheet = true })
+                                }
+                                if (novelId > 0L) {
+                                    add(MenuAction(stringResource(R.string.novel_edit_details)) { showEditDetails = true })
+                                }
+                                if (isFavorite && novelId > 0L) {
+                                    add(MenuAction(stringResource(R.string.novel_migrate_action)) { onMigrate(novelId) })
+                                }
+                                // Exporting reads chapter text straight from the local download
+                                // store, so it's offered whenever at least one chapter is saved
+                                // on-device — including books that were themselves imported.
+                                if (novelId > 0L && chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }) {
+                                    add(
+                                        MenuAction(stringResource(R.string.novel_export_epub), !isExporting) {
+                                            epubExportLauncher.launchPicker(viewModel.suggestedExportFileName()) {
+                                                coroutineScope.launch { snackbarHostState.showSnackbar(pickerMissingMessage) }
+                                            }
+                                        },
+                                    )
+                                }
+                                bookFile?.let { file ->
+                                    if (canUploadToBookLocker(file)) {
+                                        add(MenuAction(stringResource(R.string.book_locker_upload), onClick = bookLocker::uploadAgain))
+                                    }
+                                    if (canRemoveFromBookLocker(file)) {
+                                        add(MenuAction(stringResource(R.string.book_locker_remove)) { showRemoveFromLocker = true })
+                                    }
+                                }
+                                if (viewModel.hasSourceSettings) {
+                                    add(MenuAction(stringResource(R.string.novel_source_settings)) { onOpenSourceSettings(viewModel.pkg) })
+                                }
+                            },
+                        ),
                     )
                 }
             }

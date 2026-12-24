@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Akun &amp; sinkronisasi</string>
-    <string name="settings_account_subtitle">Masuk untuk menyinkronkan pustaka di semua perangkat</string>
-    <string name="settings_account_sync_failed">Sinkronisasi terakhir gagal</string>
     <string name="settings_account_expired">Masuk lagi untuk menyinkronkan</string>
     <string name="account_intro_title">Sinkronkan pustaka Anda</string>
     <string name="account_intro_body">Masuk agar pustaka, kategori, rating, dan bab yang sudah dibaca sama di setiap perangkat.</string>

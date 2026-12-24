@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">Системная</string>
     <string name="appearance_theme_light">Светлая</string>
     <string name="appearance_theme_dark">Тёмная</string>
-    <string name="appearance_color_palette">Цветовая палитра</string>
-    <string name="appearance_color_palette_summary">Выберите акцентную палитру для всего приложения.</string>
-    <string name="appearance_color_palette_disabled">Отключите динамические цвета, чтобы выбрать свою палитру.</string>
+    <string name="appearance_color_theme_summary">Выберите цветовую тему приложения.</string>
+    <string name="appearance_color_theme_disabled">Отключите динамические цвета, чтобы выбрать цветовую тему.</string>
     <string name="color_theme_default">По умолчанию</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">Океан</string>

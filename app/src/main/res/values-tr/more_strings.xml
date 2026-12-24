@@ -14,7 +14,6 @@
     <string name="action_skip">Atla</string>
     <string name="action_next">İleri</string>
     <string name="status_error">Hata</string>
-    <string name="status_warning">Uyarı</string>
     <string name="status_completed">Tamamlandı</string>
     <string name="status_queued">Sırada</string>
     <string name="status_downloaded">İndirildi</string>
@@ -31,24 +30,12 @@
     <string name="more_incognito">Gizli mod</string>
     <string name="incognito_banner">Geçmiş duraklatıldı</string>
     <string name="more_updates">Güncellemeler</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">Abone olunan romanlardan %1$d yeni bölüm</item>
-        <item quantity="other">Abone olunan romanlardan %1$d yeni bölüm</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">Kitaplığınızda %1$d yeni bölüm</item>
         <item quantity="other">Kitaplığınızda %1$d yeni bölüm</item>
     </plurals>
     <string name="more_history">Geçmiş</string>
     <string name="more_downloads">İndirmeler</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d devam ediyor</item>
-        <item quantity="other">%1$d devam ediyor</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d roman ilgi bekliyor</item>
-        <item quantity="other">%1$d roman ilgi bekliyor</item>
-    </plurals>
     <string name="more_statistics">İstatistikler</string>
     <string name="more_tours">Turlar</string>
     <string name="more_about">Hakkında</string>
@@ -119,10 +106,7 @@
     <string name="tour_step_reader_read_aloud_body">Bölümü okumak yerine dinleyin.</string>
     <string name="tour_step_reader_chapters_title">Sonraki bölüm</string>
     <string name="tour_step_reader_chapters_body">Sonraki bölüme buradan geçin; geri dönmek için diğer uçtaki düğmeyi kullanın.</string>
-    <string name="tour_step_reader_mark_read_title">Okundu olarak işaretle</string>
-    <string name="tour_step_reader_mark_read_body">Bu bölümü okundu veya okunmadı olarak işaretleyin.</string>
-    <string name="tour_step_reader_webview_title">Web sitesini aç</string>
-    <string name="tour_step_reader_webview_body">Bölüm yüklenmediyse veya oturum açmanız gerekiyorsa kaynağın web sitesinde açın.</string>
+    <string name="tour_step_reader_menu_body">Bu bölümü okundu veya okunmadı olarak işaretleyin. Bölüm yüklenmediyse veya oturum açmanız gerekiyorsa kaynağın web sitesinde açın.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Tanılama verileri anonimdir; kişisel veri, roman başlığı veya bağlantı içermez.</string>
@@ -166,7 +150,6 @@
     <string name="downloads_cancel_failed">Başarısız indirmeleri temizle</string>
     <string name="downloads_redownload">Yeniden indir</string>
     <string name="downloads_delete_download">İndirmeyi sil</string>
-    <string name="downloads_delete_options">İndirme seçenekleri</string>
     <string name="downloads_empty">İndirme yok</string>
     <string name="downloads_filter_downloading">İndiriliyor</string>
     <string name="downloads_filter_queued">Sırada</string>
@@ -183,7 +166,6 @@
     <string name="statistics_words_read">Okunan kelimeler</string>
     <string name="statistics_novels_completed">Bitirilen romanlar</string>
     <string name="statistics_novels_started">Başlanan romanlar</string>
-    <string name="statistics_last_read">Son okuma</string>
     <string name="statistics_library">Kitaplık</string>
     <string name="statistics_library_novels">Romanlar</string>
     <string name="statistics_library_chapters">Bölümler</string>

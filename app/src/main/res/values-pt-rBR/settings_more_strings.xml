@@ -184,9 +184,7 @@
     <string name="about_checking">Verificando…</string>
     <string name="about_check_failed">Não foi possível buscar atualizações. Verifique sua conexão e tente novamente.</string>
     <string name="about_latest_version">Você está na versão mais recente</string>
-    <string name="about_up_to_date">Atualizado</string>
     <string name="about_show_changelog">Mostrar registro de alterações</string>
-    <string name="about_updates_section">Atualizações</string>
     <string name="about_update_popups">Pop-ups automáticos de atualização</string>
     <string name="about_build_details">Detalhes da compilação</string>
     <string name="about_build_copied">Informações da compilação copiadas</string>

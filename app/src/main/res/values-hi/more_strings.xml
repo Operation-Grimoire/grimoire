@@ -14,7 +14,6 @@
     <string name="action_skip">छोड़ें</string>
     <string name="action_next">अगला</string>
     <string name="status_error">त्रुटि</string>
-    <string name="status_warning">चेतावनी</string>
     <string name="status_completed">पूरा हुआ</string>
     <string name="status_queued">कतार में</string>
     <string name="status_downloaded">डाउनलोड हो गया</string>
@@ -31,24 +30,12 @@
     <string name="more_incognito">इनकॉग्निटो</string>
     <string name="incognito_banner">इतिहास रुका है</string>
     <string name="more_updates">अपडेट</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">सब्सक्राइब किए गए उपन्यासों से %1$d नया अध्याय</item>
-        <item quantity="other">सब्सक्राइब किए गए उपन्यासों से %1$d नए अध्याय</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">आपकी लाइब्रेरी में %1$d नया अध्याय</item>
         <item quantity="other">आपकी लाइब्रेरी में %1$d नए अध्याय</item>
     </plurals>
     <string name="more_history">इतिहास</string>
     <string name="more_downloads">डाउनलोड</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d जारी है</item>
-        <item quantity="other">%1$d जारी हैं</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d उपन्यास पर ध्यान देना ज़रूरी है</item>
-        <item quantity="other">%1$d उपन्यासों पर ध्यान देना ज़रूरी है</item>
-    </plurals>
     <string name="more_statistics">आँकड़े</string>
     <string name="more_tours">टूर</string>
     <string name="more_about">जानकारी</string>
@@ -119,10 +106,7 @@
     <string name="tour_step_reader_read_aloud_body">अध्याय पढ़ने के बजाय सुनें।</string>
     <string name="tour_step_reader_chapters_title">अगला अध्याय</string>
     <string name="tour_step_reader_chapters_body">यहाँ से अगले अध्याय पर जाएँ, या दूसरे छोर के बटन से पीछे जाएँ।</string>
-    <string name="tour_step_reader_mark_read_title">पढ़ा हुआ मार्क करें</string>
-    <string name="tour_step_reader_mark_read_body">इस अध्याय को पढ़ा या अनपढ़ा मार्क करें।</string>
-    <string name="tour_step_reader_webview_title">वेबसाइट खोलें</string>
-    <string name="tour_step_reader_webview_body">अध्याय लोड न हो या साइन इन ज़रूरी हो, तो उसे स्रोत की वेबसाइट पर खोलें।</string>
+    <string name="tour_step_reader_menu_body">इस अध्याय को पढ़ा या अनपढ़ा मार्क करें। अध्याय लोड न हो या साइन इन ज़रूरी हो, तो उसे स्रोत की वेबसाइट पर खोलें।</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">डायग्नोस्टिक्स गुमनाम होते हैं और इनमें कभी भी निजी डेटा, उपन्यासों के शीर्षक या लिंक शामिल नहीं होते।</string>
@@ -166,7 +150,6 @@
     <string name="downloads_cancel_failed">विफल डाउनलोड हटाएँ</string>
     <string name="downloads_redownload">फिर से डाउनलोड करें</string>
     <string name="downloads_delete_download">डाउनलोड मिटाएँ</string>
-    <string name="downloads_delete_options">डाउनलोड विकल्प</string>
     <string name="downloads_empty">कोई डाउनलोड नहीं</string>
     <string name="downloads_filter_downloading">डाउनलोड हो रहे</string>
     <string name="downloads_filter_queued">कतार में</string>
@@ -183,7 +166,6 @@
     <string name="statistics_words_read">पढ़े गए शब्द</string>
     <string name="statistics_novels_completed">पूरे किए गए उपन्यास</string>
     <string name="statistics_novels_started">शुरू किए गए उपन्यास</string>
-    <string name="statistics_last_read">आख़िरी बार पढ़ा</string>
     <string name="statistics_library">लाइब्रेरी</string>
     <string name="statistics_library_novels">उपन्यास</string>
     <string name="statistics_library_chapters">अध्याय</string>

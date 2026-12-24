@@ -1,17 +1,17 @@
 package io.grimoire.app.ui.screen.reader
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.ui.reader.*
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.ui.icon.*
 import android.app.Activity
-import io.grimoire.ui.component.PlainTooltipIconButton
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import io.grimoire.reading.state.AndroidViewportV1
 import io.grimoire.ui.component.LabeledActionButton
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -36,10 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,7 +64,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -453,24 +449,23 @@ fun ReaderScreen(
             chapterPercent = if (showChapterProgressPercent) ((currentChapter?.readProgress ?: 0f) * 100).toInt() else null,
             novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
-            val read = currentChapter?.read == true
-            val markLabel = stringResource(if (read) R.string.reader_mark_unread else R.string.reader_mark_read)
-            TextButton(
-                onClick = viewModel::toggleRead,
-                colors = ButtonDefaults.textButtonColors(contentColor = colors.foreground),
-                modifier = Modifier
-                    .tourTarget(TourKey.ReaderMarkRead)
-                    .semantics { contentDescription = markLabel },
-            ) { Text(stringResource(if (read) R.string.novel_mark_unread else R.string.novel_mark_read), maxLines = 1) }
-
             val chapterImageUrls = visiblePages.mapNotNull { it.imageUrl }
-            val imagesHideable = hideInlineImages && chapterImageUrls.isNotEmpty()
-            if (imagesHideable || chapterWebUrl != null) ReaderOverflowMenu(
-                allImagesRevealed = if (imagesHideable) chapterImageUrls.all { it in revealedImageUrls } else null,
-                onHideImages = viewModel::hideAllImagesInCurrentChapter,
-                onRevealImages = viewModel::revealAllImagesInCurrentChapter,
-                onOpenWebsite = chapterWebUrl?.let { url -> { onOpenWebView(url) } },
-                modifier = Modifier.tourTarget(TourKey.ReaderWebView),
+            val imagesShown = chapterImageUrls.all { it in revealedImageUrls }
+            ActionsMenu(
+                MenuAction(
+                    stringResource(if (currentChapter?.read == true) R.string.reader_mark_unread else R.string.reader_mark_read),
+                    onClick = viewModel::toggleRead,
+                ),
+                if (hideInlineImages && chapterImageUrls.isNotEmpty()) {
+                    MenuAction(
+                        stringResource(if (imagesShown) R.string.reader_hide_images else R.string.reader_reveal_images),
+                        onClick = if (imagesShown) viewModel::hideAllImagesInCurrentChapter else viewModel::revealAllImagesInCurrentChapter,
+                    )
+                } else {
+                    null
+                },
+                chapterWebUrl?.let { url -> MenuAction(stringResource(R.string.action_open_in_webview)) { onOpenWebView(url) } },
+                modifier = Modifier.tourTarget(TourKey.ReaderMenu),
             )
         }
 
@@ -563,39 +558,6 @@ internal val ReaderPagePadding = PaddingValues(start = 20.dp, end = 20.dp, top =
 /** Stop is there while speech is playing or paused. While it starts, its own button cancels it. */
 internal fun canStopReadAloud(state: TtsPlaybackState): Boolean =
     state == TtsPlaybackState.PLAYING || state == TtsPlaybackState.PAUSED
-
-/** What the top bar has no room to name. [allImagesRevealed] is null when there are no images to hide. */
-@Composable
-private fun ReaderOverflowMenu(
-    allImagesRevealed: Boolean?,
-    onHideImages: () -> Unit,
-    onRevealImages: () -> Unit,
-    onOpenWebsite: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.action_more_actions)
-    Box {
-        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label, modifier = modifier) {
-            Icon(AppIcons.MoreVert, contentDescription = label)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (allImagesRevealed != null) DropdownMenuItem(
-                text = {
-                    Text(stringResource(if (allImagesRevealed) R.string.reader_hide_images else R.string.reader_reveal_images))
-                },
-                onClick = {
-                    expanded = false
-                    if (allImagesRevealed) onHideImages() else onRevealImages()
-                },
-            )
-            if (onOpenWebsite != null) DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_in_webview)) },
-                onClick = { expanded = false; onOpenWebsite() },
-            )
-        }
-    }
-}
 
 @Composable
 private fun ReaderSystemBarAppearance(lightReader: Boolean) {

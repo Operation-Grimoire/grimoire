@@ -14,7 +14,6 @@
     <string name="action_skip">スキップ</string>
     <string name="action_next">次へ</string>
     <string name="status_error">エラー</string>
-    <string name="status_warning">警告</string>
     <string name="status_completed">完了</string>
     <string name="status_queued">待機中</string>
     <string name="status_downloaded">ダウンロード済み</string>
@@ -31,20 +30,11 @@
     <string name="more_incognito">シークレット</string>
     <string name="incognito_banner">履歴は一時停止中です</string>
     <string name="more_updates">更新</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="other">購読中の小説に新しい章が%1$d件</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="other">ライブラリに新しい章が%1$d件</item>
     </plurals>
     <string name="more_history">履歴</string>
     <string name="more_downloads">ダウンロード</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="other">%1$d件を処理中</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="other">%1$d作品の確認が必要です</item>
-    </plurals>
     <string name="more_statistics">統計</string>
     <string name="more_tours">ツアー</string>
     <string name="more_about">このアプリについて</string>
@@ -115,10 +105,7 @@
     <string name="tour_step_reader_read_aloud_body">章を読む代わりに聴けます。</string>
     <string name="tour_step_reader_chapters_title">次の章</string>
     <string name="tour_step_reader_chapters_body">ここで次の章へ進みます。反対側のボタンで前の章に戻れます。</string>
-    <string name="tour_step_reader_mark_read_title">既読にする</string>
-    <string name="tour_step_reader_mark_read_body">この章を既読または未読にします。</string>
-    <string name="tour_step_reader_webview_title">ウェブサイトを開く</string>
-    <string name="tour_step_reader_webview_body">章が読み込めないときやサインインが必要なときは、ソースのウェブサイトで開けます。</string>
+    <string name="tour_step_reader_menu_body">この章を既読または未読にします。章が読み込めないときやサインインが必要なときは、ソースのウェブサイトで開けます。</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">診断データは匿名で、個人データ、小説のタイトル、リンクは一切含まれません。</string>
@@ -161,7 +148,6 @@
     <string name="downloads_cancel_failed">失敗したダウンロードを消去</string>
     <string name="downloads_redownload">もう一度ダウンロード</string>
     <string name="downloads_delete_download">ダウンロードを削除</string>
-    <string name="downloads_delete_options">ダウンロードのオプション</string>
     <string name="downloads_empty">ダウンロードはありません</string>
     <string name="downloads_filter_downloading">ダウンロード中</string>
     <string name="downloads_filter_queued">待機中</string>
@@ -178,7 +164,6 @@
     <string name="statistics_words_read">読んだ語数</string>
     <string name="statistics_novels_completed">読了した小説</string>
     <string name="statistics_novels_started">読み始めた小説</string>
-    <string name="statistics_last_read">最後に読んだ日</string>
     <string name="statistics_library">ライブラリ</string>
     <string name="statistics_library_novels">小説</string>
     <string name="statistics_library_chapters">章</string>

@@ -184,9 +184,7 @@
     <string name="about_checking">Controllo in corso…</string>
     <string name="about_check_failed">Impossibile cercare aggiornamenti. Controlla la connessione e riprova.</string>
     <string name="about_latest_version">Hai l’ultima versione</string>
-    <string name="about_up_to_date">Aggiornato</string>
     <string name="about_show_changelog">Mostra le novità</string>
-    <string name="about_updates_section">Aggiornamenti</string>
     <string name="about_update_popups">Avvisi automatici di aggiornamento</string>
     <string name="about_build_details">Dettagli della build</string>
     <string name="about_build_copied">Informazioni sulla build copiate</string>

@@ -7,11 +7,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -21,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -209,29 +205,6 @@ internal fun ShowMoreRow(onClick: () -> Unit, indent: Dp = LogChildIndent) {
             .padding(start = indent)
             .clickable(onClick = onClick),
     )
-}
-
-internal class MenuAction(val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
-
-/** The menu at the end of an app bar or a row, for actions that no icon explains. */
-@Composable
-internal fun ActionsMenu(vararg actions: MenuAction) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        val label = stringResource(R.string.action_more_actions)
-        PlainTooltipIconButton(onClick = { open = true }, tooltip = label) {
-            Icon(AppIcons.MoreVert, contentDescription = label)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (action in actions) {
-                DropdownMenuItem(
-                    text = { Text(action.label) },
-                    enabled = action.enabled,
-                    onClick = { open = false; action.onClick() },
-                )
-            }
-        }
-    }
 }
 
 @Composable

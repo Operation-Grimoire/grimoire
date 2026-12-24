@@ -19,7 +19,6 @@
     <string name="settings_group_novels">Romans</string>
     <string name="settings_group_general">Général</string>
     <string name="settings_appearance_title">Apparence</string>
-    <string name="settings_behavior_title">Comportement</string>
     <string name="settings_library_title">Bibliothèque</string>
     <string name="settings_browse_title">Parcourir</string>
     <string name="settings_languages_title">Langues</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">Connexions</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Langues</string>
     <string name="languages_app_language_title">Langue de l’application</string>
     <string name="language_picker_title">Langue de l’application</string>
     <string name="language_option_system">Langue du système</string>
@@ -91,11 +89,9 @@
     <string name="library_title">Bibliothèque</string>
     <string name="library_all">Tout</string>
     <string name="library_search_placeholder">Rechercher dans la bibliothèque…</string>
-    <string name="library_search">Rechercher dans la bibliothèque</string>
     <string name="library_close_search">Fermer la recherche</string>
     <string name="library_lock_hidden_categories">Verrouiller les catégories masquées</string>
     <string name="library_filter_and_sort">Filtrer et trier</string>
-    <string name="library_more_actions">Plus d’actions</string>
     <string name="library_import_epub">Importer un livre</string>
     <string name="library_manage_categories">Gérer les catégories</string>
     <string name="library_mark_read">Marquer comme lu</string>
@@ -299,7 +295,6 @@
     <string name="source_browse_type_to_search">Saisissez du texte pour rechercher dans %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Recharger les filtres</string>
     <string name="source_filters_loading">Chargement des filtres…</string>
     <string name="source_filter_include">Inclus</string>
     <string name="source_filter_exclude">Exclu</string>
@@ -393,7 +388,6 @@
     </plurals>
     <string name="novel_close_search">Fermer la recherche</string>
     <string name="novel_search_chapters">Rechercher des chapitres</string>
-    <string name="novel_sort_options">Options de tri</string>
     <string name="novel_sort_number_asc">Numéro (croissant)</string>
     <string name="novel_sort_number_desc">Numéro (décroissant)</string>
     <string name="novel_sort_date_oldest">Date (plus anciens)</string>
@@ -542,7 +536,6 @@
     <string name="reader_mark_read">Marquer comme lu</string>
     <string name="reader_pause">Pause</string>
     <string name="reader_read_aloud">Lire à voix haute</string>
-    <string name="reader_stop">Arrêter la lecture à voix haute</string>
     <string name="reader_font">Police</string>
     <string name="reader_mark_at">Marquer à</string>
     <string name="reader_mark_percent">Pourcentage</string>
@@ -565,7 +558,6 @@
     <string name="extensions_adult_content">Contenu adulte</string>
     <string name="extensions_add_repository">Ajouter un dépôt</string>
     <string name="extensions_no_repositories">Aucun dépôt</string>
-    <string name="extensions_options">Options</string>
     <string name="extensions_rate_limit_title">Limite de requêtes GitHub atteinte</string>
     <string name="extensions_rate_limit_anonymous">Connectez votre compte pour continuer, ou réessayez dans une heure.</string>
     <string name="extensions_rate_limit_connected">Réessayez dans une heure.</string>
@@ -662,7 +654,6 @@
     <string name="browse_extensions_need_attention">Vos extensions demandent votre attention</string>
     <string name="browse_no_sources_match">Aucune source correspondante</string>
     <string name="action_clear_filters">Effacer les filtres</string>
-    <string name="browse_search_novels">Rechercher dans toutes les sources</string>
     <string name="extensions_repo_load_failed">Impossible de charger %1$s</string>
     <string name="extensions_none_match">Aucune extension correspondante</string>
     <string name="extensions_old_app_copies">Certaines extensions sont aussi installées comme applications Android. Seule la copie dans Grimoire est nécessaire.</string>

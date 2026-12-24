@@ -302,12 +302,12 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     composable(route = ROUTE_UPDATE_ISSUES) {
         UpdateIssuesScreen(
             onNavigateBack = { navController.popBackStack() },
-            onOpenNovel = { pkg, novelUrl ->
+            onOpenNovel = { pkg, novelUrl, sourceId ->
                 navController.navigate(
-                    "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novelUrl)}"
+                    "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novelUrl)}&sourceId=$sourceId"
                 )
             },
-            onOpenExtensions = { navController.navigate(extensionManageRoute()) },
+            onOpenExtensions = { navController.navigate(extensionManageRoute(it)) },
             onOpenWebView = { url ->
                 navController.navigate("webview?url=${Uri.encode(url)}")
             },

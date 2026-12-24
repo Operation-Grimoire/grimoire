@@ -19,7 +19,6 @@
     <string name="settings_group_novels">小說</string>
     <string name="settings_group_general">一般</string>
     <string name="settings_appearance_title">外觀</string>
-    <string name="settings_behavior_title">操作</string>
     <string name="settings_library_title">書櫃</string>
     <string name="settings_browse_title">瀏覽</string>
     <string name="settings_languages_title">語言</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">連結服務</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">語言</string>
     <string name="languages_app_language_title">應用程式語言</string>
     <string name="language_picker_title">應用程式語言</string>
     <string name="language_option_system">系統預設</string>
@@ -89,11 +87,9 @@
     <string name="library_title">書櫃</string>
     <string name="library_all">全部</string>
     <string name="library_search_placeholder">搜尋書櫃…</string>
-    <string name="library_search">搜尋書櫃</string>
     <string name="library_close_search">關閉搜尋</string>
     <string name="library_lock_hidden_categories">鎖定隱藏分類</string>
     <string name="library_filter_and_sort">篩選與排序</string>
-    <string name="library_more_actions">更多動作</string>
     <string name="library_import_epub">匯入書籍</string>
     <string name="library_manage_categories">管理分類</string>
     <string name="library_mark_read">標為已讀</string>
@@ -283,7 +279,6 @@
     <string name="source_browse_type_to_search">輸入文字以搜尋 %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">重新載入篩選器</string>
     <string name="source_filters_loading">正在載入篩選器…</string>
     <string name="source_filter_include">包含</string>
     <string name="source_filter_exclude">排除</string>
@@ -371,7 +366,6 @@
     </plurals>
     <string name="novel_close_search">關閉搜尋</string>
     <string name="novel_search_chapters">搜尋章節</string>
-    <string name="novel_sort_options">排序選項</string>
     <string name="novel_sort_number_asc">章節編號（遞增）</string>
     <string name="novel_sort_number_desc">章節編號（遞減）</string>
     <string name="novel_sort_date_oldest">日期（最舊）</string>
@@ -516,7 +510,6 @@
     <string name="reader_mark_read">標為已讀</string>
     <string name="reader_pause">暫停</string>
     <string name="reader_read_aloud">朗讀</string>
-    <string name="reader_stop">停止朗讀</string>
     <string name="reader_font">字型</string>
     <string name="reader_mark_at">標記時機</string>
     <string name="reader_mark_percent">百分比</string>
@@ -539,7 +532,6 @@
     <string name="extensions_adult_content">成人內容</string>
     <string name="extensions_add_repository">新增存放庫</string>
     <string name="extensions_no_repositories">沒有存放庫</string>
-    <string name="extensions_options">選項</string>
     <string name="extensions_rate_limit_title">已達 GitHub 速率限制</string>
     <string name="extensions_rate_limit_anonymous">連結帳號以繼續，或一小時後再試。</string>
     <string name="extensions_rate_limit_connected">請一小時後再試。</string>
@@ -636,7 +628,6 @@
     <string name="browse_extensions_need_attention">你的擴充功能需要處理</string>
     <string name="browse_no_sources_match">沒有符合的來源</string>
     <string name="action_clear_filters">清除篩選條件</string>
-    <string name="browse_search_novels">搜尋所有來源</string>
     <string name="extensions_repo_load_failed">無法載入 %1$s</string>
     <string name="extensions_none_match">沒有符合的擴充功能</string>
     <string name="extensions_old_app_copies">部分擴充功能也以 Android 應用程式的形式安裝。你只需要 Grimoire 中的副本。</string>

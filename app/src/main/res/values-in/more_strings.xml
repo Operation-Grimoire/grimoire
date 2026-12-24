@@ -14,7 +14,6 @@
     <string name="action_skip">Lewati</string>
     <string name="action_next">Berikutnya</string>
     <string name="status_error">Error</string>
-    <string name="status_warning">Peringatan</string>
     <string name="status_completed">Selesai</string>
     <string name="status_queued">Dalam antrean</string>
     <string name="status_downloaded">Diunduh</string>
@@ -31,20 +30,11 @@
     <string name="more_incognito">Penyamaran</string>
     <string name="incognito_banner">Riwayat dijeda</string>
     <string name="more_updates">Pembaruan</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="other">%1$d bab baru dari novel yang diikuti</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d bab baru di seluruh pustaka Anda</item>
     </plurals>
     <string name="more_history">Riwayat</string>
     <string name="more_downloads">Unduhan</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="other">%1$d sedang berjalan</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="other">%1$d novel perlu diperhatikan</item>
-    </plurals>
     <string name="more_statistics">Statistik</string>
     <string name="more_tours">Tur</string>
     <string name="more_about">Tentang</string>
@@ -115,10 +105,7 @@
     <string name="tour_step_reader_read_aloud_body">Dengarkan bab alih-alih membacanya.</string>
     <string name="tour_step_reader_chapters_title">Bab berikutnya</string>
     <string name="tour_step_reader_chapters_body">Pindah ke bab berikutnya di sini, atau kembali dengan tombol di ujung lainnya.</string>
-    <string name="tour_step_reader_mark_read_title">Tandai sudah dibaca</string>
-    <string name="tour_step_reader_mark_read_body">Tandai bab ini sudah dibaca atau belum dibaca.</string>
-    <string name="tour_step_reader_webview_title">Buka situs web</string>
-    <string name="tour_step_reader_webview_body">Buka bab di situs sumber jika tidak termuat atau perlu masuk.</string>
+    <string name="tour_step_reader_menu_body">Tandai bab ini sudah dibaca atau belum dibaca. Buka bab di situs sumber jika tidak termuat atau perlu masuk.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Diagnostik bersifat anonim dan tidak pernah menyertakan data pribadi, judul novel, atau tautan.</string>
@@ -161,7 +148,6 @@
     <string name="downloads_cancel_failed">Hapus unduhan yang gagal</string>
     <string name="downloads_redownload">Unduh lagi</string>
     <string name="downloads_delete_download">Hapus unduhan</string>
-    <string name="downloads_delete_options">Opsi unduhan</string>
     <string name="downloads_empty">Tidak ada unduhan</string>
     <string name="downloads_filter_downloading">Mengunduh</string>
     <string name="downloads_filter_queued">Dalam antrean</string>
@@ -178,7 +164,6 @@
     <string name="statistics_words_read">Kata dibaca</string>
     <string name="statistics_novels_completed">Novel selesai</string>
     <string name="statistics_novels_started">Novel dimulai</string>
-    <string name="statistics_last_read">Terakhir dibaca</string>
     <string name="statistics_library">Pustaka</string>
     <string name="statistics_library_novels">Novel</string>
     <string name="statistics_library_chapters">Bab</string>

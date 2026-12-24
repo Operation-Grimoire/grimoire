@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Tài khoản và đồng bộ</string>
-    <string name="settings_account_subtitle">Đăng nhập để đồng bộ thư viện giữa các thiết bị</string>
-    <string name="settings_account_sync_failed">Lần đồng bộ gần nhất không thành công</string>
     <string name="settings_account_expired">Đăng nhập lại để đồng bộ</string>
     <string name="account_intro_title">Đồng bộ thư viện của bạn</string>
     <string name="account_intro_body">Đăng nhập để thư viện, danh mục, đánh giá và các chương đã đọc giống nhau trên mọi thiết bị.</string>

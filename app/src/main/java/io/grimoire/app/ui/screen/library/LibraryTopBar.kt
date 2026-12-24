@@ -1,7 +1,11 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.AppSearchField
-import io.grimoire.app.ui.component.LabeledBarButton
+import io.grimoire.app.ui.component.FilterBarButton
+import io.grimoire.app.ui.component.FloatingToolbar
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.SearchBarButton
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.ui.component.PlainTooltipIconButton
@@ -12,22 +16,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -37,14 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 
 /**
@@ -90,14 +83,12 @@ internal fun LibraryTopBar(
                         Icon(AppIcons.Lock, contentDescription = lockLabel)
                     }
                 }
-                UpdateButton(
-                    currentCategory = currentCategory,
-                    // Next to the padlock the label does not fit a narrow phone in every language.
-                    showLabel = !isUnlocked,
-                    onUpdateLibrary = onUpdateLibrary,
-                    onUpdateCategory = onUpdateCategory,
+                UpdateButton(currentCategory, onUpdateLibrary, onUpdateCategory)
+                ActionsMenu(
+                    MenuAction(stringResource(R.string.library_import_epub), onClick = onImportBook),
+                    MenuAction(stringResource(R.string.library_manage_categories), onClick = onManageCategories),
+                    modifier = Modifier.tourTarget(TourKey.LibraryMenu),
                 )
-                LibraryMenu(onImportBook, onManageCategories)
             },
         )
         AnimatedVisibility(
@@ -137,26 +128,18 @@ internal fun LibraryTopBar(
 @Composable
 private fun UpdateButton(
     currentCategory: String?,
-    showLabel: Boolean,
     onUpdateLibrary: () -> Unit,
     onUpdateCategory: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val updateLibraryLabel = stringResource(R.string.library_update)
-    val onClick = { if (currentCategory == null) onUpdateLibrary() else expanded = true }
-    val tourModifier = Modifier.tourTarget(TourKey.LibraryRefresh)
     Box {
-        if (showLabel) {
-            LabeledBarButton(
-                icon = { Icon(AppIcons.Refresh, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize)) },
-                label = stringResource(R.string.action_update),
-                onClick = onClick,
-                modifier = tourModifier,
-            )
-        } else {
-            PlainTooltipIconButton(onClick = onClick, tooltip = updateLibraryLabel, modifier = tourModifier) {
-                Icon(AppIcons.Refresh, contentDescription = updateLibraryLabel)
-            }
+        PlainTooltipIconButton(
+            onClick = { if (currentCategory == null) onUpdateLibrary() else expanded = true },
+            tooltip = updateLibraryLabel,
+            modifier = Modifier.tourTarget(TourKey.LibraryRefresh),
+        ) {
+            Icon(AppIcons.Refresh, contentDescription = updateLibraryLabel)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
@@ -177,41 +160,7 @@ private fun UpdateButton(
     }
 }
 
-@Composable
-private fun LibraryMenu(onImportBook: () -> Unit, onManageCategories: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.library_more_actions)
-    Box {
-        PlainTooltipIconButton(
-            onClick = { expanded = true },
-            tooltip = label,
-            modifier = Modifier.tourTarget(TourKey.LibraryMenu),
-        ) {
-            Icon(AppIcons.MoreVert, contentDescription = label)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.library_import_epub)) },
-                onClick = {
-                    expanded = false
-                    onImportBook()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.library_manage_categories)) },
-                onClick = {
-                    expanded = false
-                    onManageCategories()
-                },
-            )
-        }
-    }
-}
-
-/**
- * Floating toolbar pill anchored bottom-centre on Library, mirroring Browse: Filter opens the
- * filter/sort sheet and carries a dot while a filter is on, Search opens the top-bar field.
- */
+/** Library's [FloatingToolbar]. Search opens the field in the top bar. */
 @Composable
 internal fun LibraryBottomToolbar(
     onSearch: () -> Unit,
@@ -219,32 +168,14 @@ internal fun LibraryBottomToolbar(
     filterActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 3.dp,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            LabeledBarButton(
-                icon = {
-                    BadgedBox(badge = { if (filterActive) Badge() }) {
-                        Icon(AppIcons.FilterList, contentDescription = null)
-                    }
-                },
-                label = stringResource(R.string.library_filter_and_sort),
-                onClick = onFilter,
-                // A long label gives way before Search does.
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            val searchLabel = stringResource(R.string.library_search)
-            PlainTooltipIconButton(onClick = onSearch, tooltip = searchLabel) {
-                Icon(AppIcons.Search, contentDescription = searchLabel)
-            }
-        }
+    FloatingToolbar(modifier) {
+        FilterBarButton(
+            active = filterActive,
+            onClick = onFilter,
+            label = stringResource(R.string.library_filter_and_sort),
+            // A long label gives way before Search does.
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        SearchBarButton(onSearch)
     }
 }

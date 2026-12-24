@@ -14,7 +14,6 @@
     <string name="action_skip">건너뛰기</string>
     <string name="action_next">다음</string>
     <string name="status_error">오류</string>
-    <string name="status_warning">경고</string>
     <string name="status_completed">완료됨</string>
     <string name="status_queued">대기 중</string>
     <string name="status_downloaded">다운로드됨</string>
@@ -31,20 +30,11 @@
     <string name="more_incognito">시크릿 모드</string>
     <string name="incognito_banner">기록이 일시정지됨</string>
     <string name="more_updates">업데이트</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="other">구독한 소설의 새 챕터 %1$d개</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="other">서재 전체에 새 챕터 %1$d개</item>
     </plurals>
     <string name="more_history">기록</string>
     <string name="more_downloads">다운로드</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="other">%1$d개 진행 중</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="other">확인이 필요한 소설 %1$d편</item>
-    </plurals>
     <string name="more_statistics">통계</string>
     <string name="more_tours">둘러보기</string>
     <string name="more_about">정보</string>
@@ -115,10 +105,7 @@
     <string name="tour_step_reader_read_aloud_body">챕터를 읽는 대신 들어 보세요.</string>
     <string name="tour_step_reader_chapters_title">다음 챕터</string>
     <string name="tour_step_reader_chapters_body">여기서 다음 챕터로 이동하고, 반대쪽 버튼으로 이전 챕터로 돌아가요.</string>
-    <string name="tour_step_reader_mark_read_title">읽음으로 표시</string>
-    <string name="tour_step_reader_mark_read_body">이 챕터를 읽음 또는 안 읽음으로 표시해요.</string>
-    <string name="tour_step_reader_webview_title">웹사이트 열기</string>
-    <string name="tour_step_reader_webview_body">챕터가 로드되지 않거나 로그인이 필요하면 소스 웹사이트에서 여세요.</string>
+    <string name="tour_step_reader_menu_body">이 챕터를 읽음 또는 안 읽음으로 표시해요. 챕터가 로드되지 않거나 로그인이 필요하면 소스 웹사이트에서 여세요.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">진단 정보는 익명이며 개인 데이터, 소설 제목, 링크를 절대 포함하지 않아요.</string>
@@ -161,7 +148,6 @@
     <string name="downloads_cancel_failed">실패한 다운로드 지우기</string>
     <string name="downloads_redownload">다시 다운로드</string>
     <string name="downloads_delete_download">다운로드 삭제</string>
-    <string name="downloads_delete_options">다운로드 옵션</string>
     <string name="downloads_empty">다운로드 없음</string>
     <string name="downloads_filter_downloading">다운로드 중</string>
     <string name="downloads_filter_queued">대기 중</string>
@@ -178,7 +164,6 @@
     <string name="statistics_words_read">읽은 단어</string>
     <string name="statistics_novels_completed">다 읽은 소설</string>
     <string name="statistics_novels_started">읽기 시작한 소설</string>
-    <string name="statistics_last_read">마지막으로 읽음</string>
     <string name="statistics_library">서재</string>
     <string name="statistics_library_novels">소설</string>
     <string name="statistics_library_chapters">챕터</string>

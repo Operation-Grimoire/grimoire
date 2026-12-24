@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">帳號與同步</string>
-    <string name="settings_account_subtitle">登入以在裝置間同步書櫃</string>
-    <string name="settings_account_sync_failed">上次同步失敗</string>
     <string name="settings_account_expired">請重新登入以同步</string>
     <string name="account_intro_title">同步你的書櫃</string>
     <string name="account_intro_body">登入後，你的書櫃、分類、評分和已讀章節會在每台裝置上保持一致。</string>

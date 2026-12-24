@@ -183,9 +183,7 @@
     <string name="about_checking">Wird geprüft…</string>
     <string name="about_check_failed">Suche nach Updates fehlgeschlagen. Verbindung prüfen und erneut versuchen.</string>
     <string name="about_latest_version">Du hast die neueste Version</string>
-    <string name="about_up_to_date">Aktuell</string>
     <string name="about_show_changelog">Änderungsprotokoll anzeigen</string>
-    <string name="about_updates_section">Updates</string>
     <string name="about_update_popups">Automatische Update-Hinweise</string>
     <string name="about_build_details">Build-Details</string>
     <string name="about_build_copied">Build-Infos kopiert</string>

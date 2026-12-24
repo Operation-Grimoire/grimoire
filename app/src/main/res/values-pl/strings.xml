@@ -19,7 +19,6 @@
     <string name="settings_group_novels">Powieści</string>
     <string name="settings_group_general">Ogólne</string>
     <string name="settings_appearance_title">Wygląd</string>
-    <string name="settings_behavior_title">Zachowanie</string>
     <string name="settings_library_title">Biblioteka</string>
     <string name="settings_browse_title">Przeglądanie</string>
     <string name="settings_languages_title">Języki</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">Połączenia</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Języki</string>
     <string name="languages_app_language_title">Język aplikacji</string>
     <string name="language_picker_title">Język aplikacji</string>
     <string name="language_option_system">Domyślny systemowy</string>
@@ -92,11 +90,9 @@
     <string name="library_title">Biblioteka</string>
     <string name="library_all">Wszystkie</string>
     <string name="library_search_placeholder">Szukaj w bibliotece…</string>
-    <string name="library_search">Szukaj w bibliotece</string>
     <string name="library_close_search">Zamknij wyszukiwanie</string>
     <string name="library_lock_hidden_categories">Zablokuj ukryte kategorie</string>
     <string name="library_filter_and_sort">Filtruj i sortuj</string>
-    <string name="library_more_actions">Więcej działań</string>
     <string name="library_import_epub">Importuj książkę</string>
     <string name="library_manage_categories">Zarządzaj kategoriami</string>
     <string name="library_mark_read">Oznacz jako przeczytane</string>
@@ -307,7 +303,6 @@
     <string name="source_browse_type_to_search">Zacznij pisać, aby przeszukać %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Wczytaj filtry ponownie</string>
     <string name="source_filters_loading">Wczytywanie filtrów…</string>
     <string name="source_filter_include">Uwzględnij</string>
     <string name="source_filter_exclude">Wyklucz</string>
@@ -404,7 +399,6 @@
     </plurals>
     <string name="novel_close_search">Zamknij wyszukiwanie</string>
     <string name="novel_search_chapters">Szukaj rozdziałów</string>
-    <string name="novel_sort_options">Opcje sortowania</string>
     <string name="novel_sort_number_asc">Numer (rosnąco)</string>
     <string name="novel_sort_number_desc">Numer (malejąco)</string>
     <string name="novel_sort_date_oldest">Data (najstarsze)</string>
@@ -555,7 +549,6 @@
     <string name="reader_mark_read">Oznacz jako przeczytany</string>
     <string name="reader_pause">Wstrzymaj</string>
     <string name="reader_read_aloud">Czytaj na głos</string>
-    <string name="reader_stop">Zatrzymaj czytanie na głos</string>
     <string name="reader_font">Czcionka</string>
     <string name="reader_mark_at">Oznacz przy</string>
     <string name="reader_mark_percent">Procent</string>
@@ -578,7 +571,6 @@
     <string name="extensions_adult_content">Treści dla dorosłych</string>
     <string name="extensions_add_repository">Dodaj repozytorium</string>
     <string name="extensions_no_repositories">Brak repozytoriów</string>
-    <string name="extensions_options">Opcje</string>
     <string name="extensions_rate_limit_title">Osiągnięto limit zapytań GitHub</string>
     <string name="extensions_rate_limit_anonymous">Połącz konto, aby kontynuować, albo spróbuj ponownie za godzinę.</string>
     <string name="extensions_rate_limit_connected">Spróbuj ponownie za godzinę.</string>
@@ -680,7 +672,6 @@
     <string name="browse_extensions_need_attention">Twoje rozszerzenia wymagają uwagi</string>
     <string name="browse_no_sources_match">Brak pasujących źródeł</string>
     <string name="action_clear_filters">Wyczyść filtry</string>
-    <string name="browse_search_novels">Szukaj we wszystkich źródłach</string>
     <string name="extensions_repo_load_failed">Nie udało się wczytać %1$s</string>
     <string name="extensions_none_match">Brak pasujących rozszerzeń</string>
     <string name="extensions_old_app_copies">Niektóre rozszerzenia są też zainstalowane jako aplikacje na Androida. Wystarczy kopia w Grimoire.</string>

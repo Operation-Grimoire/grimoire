@@ -1,8 +1,9 @@
 package io.grimoire.app.ui.screen.extensions
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -169,7 +168,6 @@ internal fun SheetPageHeader(
 
 @Composable
 private fun RepoRow(repo: RepoEntity, onToggle: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit) {
-    var menuExpanded by remember { mutableStateOf(false) }
     ListItem(
         colors = sheetListItemColors(),
         headlineContent = { Text(repo.name) },
@@ -177,22 +175,10 @@ private fun RepoRow(repo: RepoEntity, onToggle: () -> Unit, onEdit: () -> Unit, 
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = repo.enabled, onCheckedChange = { onToggle() })
-                Box {
-                    val label = stringResource(R.string.extensions_options)
-                    PlainTooltipIconButton(onClick = { menuExpanded = true }, tooltip = label) {
-                        Icon(AppIcons.MoreVert, contentDescription = label)
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_edit)) },
-                            onClick = { menuExpanded = false; onEdit() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_remove)) },
-                            onClick = { menuExpanded = false; onRemove() },
-                        )
-                    }
-                }
+                ActionsMenu(
+                    MenuAction(stringResource(R.string.action_edit), onClick = onEdit),
+                    MenuAction(stringResource(R.string.action_remove), onClick = onRemove),
+                )
             }
         },
     )

@@ -33,7 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import io.grimoire.api.model.novel.Novel
-import io.grimoire.app.ui.component.ImageAction
+import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.rememberShimmerAlpha
 import io.grimoire.app.ui.component.ShimmerBox
 import io.grimoire.app.ui.component.ZoomableCoverImage
@@ -92,16 +92,16 @@ internal fun NovelHeader(
 
     val hasCoverOverride = overrides.coverPath != null || overrides.coverUrl != null
     val coverActions = buildList {
-        add(ImageAction(AppIcons.Image, stringResource(R.string.novel_cover_replace_image)) {
+        add(MenuAction(stringResource(R.string.novel_cover_replace_image)) {
             coverPicker.launchPicker(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
             ) {
                 Toast.makeText(context, R.string.file_picker_missing, Toast.LENGTH_SHORT).show()
             }
         })
-        add(ImageAction(AppIcons.Link, stringResource(R.string.novel_cover_replace_url)) { showCoverUrlDialog = true })
+        add(MenuAction(stringResource(R.string.novel_cover_replace_url)) { showCoverUrlDialog = true })
         if (hasCoverOverride) {
-            add(ImageAction(AppIcons.Restore, stringResource(R.string.novel_cover_reset)) { onResetCover() })
+            add(MenuAction(stringResource(R.string.novel_cover_reset)) { onResetCover() })
         }
     }
 

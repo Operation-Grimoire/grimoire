@@ -184,9 +184,7 @@
     <string name="about_checking">Проверка…</string>
     <string name="about_check_failed">Не удалось проверить обновления. Проверьте соединение и повторите попытку.</string>
     <string name="about_latest_version">У вас последняя версия</string>
-    <string name="about_up_to_date">Актуальная версия</string>
     <string name="about_show_changelog">Список изменений</string>
-    <string name="about_updates_section">Обновления</string>
     <string name="about_update_popups">Уведомления об обновлениях</string>
     <string name="about_build_details">Сведения о сборке</string>
     <string name="about_build_copied">Сведения о сборке скопированы</string>

@@ -183,9 +183,7 @@
     <string name="about_checking">กำลังตรวจสอบ…</string>
     <string name="about_check_failed">ตรวจสอบการอัปเดตไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="about_latest_version">คุณใช้เวอร์ชันล่าสุดแล้ว</string>
-    <string name="about_up_to_date">เป็นเวอร์ชันล่าสุด</string>
     <string name="about_show_changelog">แสดงบันทึกการเปลี่ยนแปลง</string>
-    <string name="about_updates_section">อัปเดต</string>
     <string name="about_update_popups">ป๊อปอัปแจ้งอัปเดตอัตโนมัติ</string>
     <string name="about_build_details">รายละเอียดบิลด์</string>
     <string name="about_build_copied">คัดลอกข้อมูลบิลด์แล้ว</string>

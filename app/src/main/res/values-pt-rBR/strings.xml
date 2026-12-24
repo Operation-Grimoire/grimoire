@@ -19,7 +19,6 @@
     <string name="settings_group_novels">Novels</string>
     <string name="settings_group_general">Geral</string>
     <string name="settings_appearance_title">Aparência</string>
-    <string name="settings_behavior_title">Comportamento</string>
     <string name="settings_library_title">Biblioteca</string>
     <string name="settings_browse_title">Explorar</string>
     <string name="settings_languages_title">Idiomas</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">Conexões</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Idiomas</string>
     <string name="languages_app_language_title">Idioma do app</string>
     <string name="language_picker_title">Idioma do app</string>
     <string name="language_option_system">Padrão do sistema</string>
@@ -91,11 +89,9 @@
     <string name="library_title">Biblioteca</string>
     <string name="library_all">Todas</string>
     <string name="library_search_placeholder">Pesquisar na biblioteca…</string>
-    <string name="library_search">Pesquisar na biblioteca</string>
     <string name="library_close_search">Fechar pesquisa</string>
     <string name="library_lock_hidden_categories">Bloquear categorias ocultas</string>
     <string name="library_filter_and_sort">Filtrar e ordenar</string>
-    <string name="library_more_actions">Mais ações</string>
     <string name="library_import_epub">Importar um livro</string>
     <string name="library_manage_categories">Gerenciar categorias</string>
     <string name="library_mark_read">Marcar como lido</string>
@@ -299,7 +295,6 @@
     <string name="source_browse_type_to_search">Digite para pesquisar em %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Recarregar filtros</string>
     <string name="source_filters_loading">Carregando filtros…</string>
     <string name="source_filter_include">Incluir</string>
     <string name="source_filter_exclude">Excluir</string>
@@ -393,7 +388,6 @@
     </plurals>
     <string name="novel_close_search">Fechar pesquisa</string>
     <string name="novel_search_chapters">Pesquisar capítulos</string>
-    <string name="novel_sort_options">Opções de ordenação</string>
     <string name="novel_sort_number_asc">Número (crescente)</string>
     <string name="novel_sort_number_desc">Número (decrescente)</string>
     <string name="novel_sort_date_oldest">Data (mais antigos)</string>
@@ -542,7 +536,6 @@
     <string name="reader_mark_read">Marcar como lido</string>
     <string name="reader_pause">Pausar</string>
     <string name="reader_read_aloud">Ler em voz alta</string>
-    <string name="reader_stop">Parar a leitura em voz alta</string>
     <string name="reader_font">Tipo de letra</string>
     <string name="reader_mark_at">Marcar em</string>
     <string name="reader_mark_percent">Porcentagem</string>
@@ -565,7 +558,6 @@
     <string name="extensions_adult_content">Conteúdo adulto</string>
     <string name="extensions_add_repository">Adicionar repositório</string>
     <string name="extensions_no_repositories">Nenhum repositório</string>
-    <string name="extensions_options">Opções</string>
     <string name="extensions_rate_limit_title">Limite de requisições do GitHub atingido</string>
     <string name="extensions_rate_limit_anonymous">Conecte sua conta para continuar ou tente de novo em uma hora.</string>
     <string name="extensions_rate_limit_connected">Tente de novo em uma hora.</string>
@@ -662,7 +654,6 @@
     <string name="browse_extensions_need_attention">Suas extensões precisam de atenção</string>
     <string name="browse_no_sources_match">Nenhuma fonte corresponde</string>
     <string name="action_clear_filters">Limpar filtros</string>
-    <string name="browse_search_novels">Buscar em todas as fontes</string>
     <string name="extensions_repo_load_failed">Não foi possível carregar %1$s</string>
     <string name="extensions_none_match">Nenhuma extensão corresponde</string>
     <string name="extensions_old_app_copies">Algumas extensões também estão instaladas como apps Android. Você só precisa da cópia no Grimoire.</string>

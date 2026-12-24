@@ -211,14 +211,9 @@ private val readerTour = Tour(
             bodyRes = R.string.tour_step_reader_chapters_body,
         ),
         TourStep(
-            target = TourKey.ReaderMarkRead,
-            titleRes = R.string.tour_step_reader_mark_read_title,
-            bodyRes = R.string.tour_step_reader_mark_read_body,
-        ),
-        TourStep(
-            target = TourKey.ReaderWebView,
-            titleRes = R.string.tour_step_reader_webview_title,
-            bodyRes = R.string.tour_step_reader_webview_body,
+            target = TourKey.ReaderMenu,
+            titleRes = R.string.action_more_actions,
+            bodyRes = R.string.tour_step_reader_menu_body,
         ),
     ),
 )

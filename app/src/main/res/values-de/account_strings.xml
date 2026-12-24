@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">Konto &amp; Synchronisierung</string>
-    <string name="settings_account_subtitle">Melde dich an, um deine Bibliothek geräteübergreifend zu synchronisieren</string>
-    <string name="settings_account_sync_failed">Letzte Synchronisierung fehlgeschlagen</string>
     <string name="settings_account_expired">Zum Synchronisieren erneut anmelden</string>
     <string name="account_intro_title">Bibliothek synchronisieren</string>
     <string name="account_intro_body">Melde dich an, damit Bibliothek, Kategorien, Bewertungen und gelesene Kapitel auf jedem Gerät gleich sind.</string>

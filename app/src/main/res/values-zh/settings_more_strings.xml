@@ -183,9 +183,7 @@
     <string name="about_checking">正在检查…</string>
     <string name="about_check_failed">无法检查更新。请检查网络连接后重试。</string>
     <string name="about_latest_version">当前已是最新版本</string>
-    <string name="about_up_to_date">已是最新版本</string>
     <string name="about_show_changelog">查看更新日志</string>
-    <string name="about_updates_section">更新</string>
     <string name="about_update_popups">自动显示更新弹窗</string>
     <string name="about_build_details">构建详情</string>
     <string name="about_build_copied">构建信息已复制</string>

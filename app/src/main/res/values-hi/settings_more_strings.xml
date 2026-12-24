@@ -184,9 +184,7 @@
     <string name="about_checking">जाँच हो रही है…</string>
     <string name="about_check_failed">अपडेट नहीं देखे जा सके। कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="about_latest_version">आप नवीनतम वर्शन पर हैं</string>
-    <string name="about_up_to_date">अप टू डेट</string>
     <string name="about_show_changelog">चेंजलॉग दिखाएँ</string>
-    <string name="about_updates_section">अपडेट</string>
     <string name="about_update_popups">अपडेट के ऑटो पॉपअप</string>
     <string name="about_build_details">बिल्ड विवरण</string>
     <string name="about_build_copied">बिल्ड जानकारी कॉपी हो गई</string>

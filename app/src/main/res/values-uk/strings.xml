@@ -19,7 +19,6 @@
     <string name="settings_group_novels">Новели</string>
     <string name="settings_group_general">Загальні</string>
     <string name="settings_appearance_title">Вигляд</string>
-    <string name="settings_behavior_title">Поведінка</string>
     <string name="settings_library_title">Бібліотека</string>
     <string name="settings_browse_title">Огляд</string>
     <string name="settings_languages_title">Мови</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">Підключення</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Мови</string>
     <string name="languages_app_language_title">Мова застосунку</string>
     <string name="language_picker_title">Мова застосунку</string>
     <string name="language_option_system">Як у системі</string>
@@ -92,11 +90,9 @@
     <string name="library_title">Бібліотека</string>
     <string name="library_all">Усі</string>
     <string name="library_search_placeholder">Пошук у бібліотеці…</string>
-    <string name="library_search">Пошук у бібліотеці</string>
     <string name="library_close_search">Закрити пошук</string>
     <string name="library_lock_hidden_categories">Заблокувати приховані категорії</string>
     <string name="library_filter_and_sort">Фільтр і сортування</string>
-    <string name="library_more_actions">Інші дії</string>
     <string name="library_import_epub">Імпортувати книгу</string>
     <string name="library_manage_categories">Керувати категоріями</string>
     <string name="library_mark_read">Позначити прочитаним</string>
@@ -307,7 +303,6 @@
     <string name="source_browse_type_to_search">Введіть запит для пошуку в %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Перезавантажити фільтри</string>
     <string name="source_filters_loading">Завантаження фільтрів…</string>
     <string name="source_filter_include">Включити</string>
     <string name="source_filter_exclude">Виключити</string>
@@ -404,7 +399,6 @@
     </plurals>
     <string name="novel_close_search">Закрити пошук</string>
     <string name="novel_search_chapters">Пошук розділів</string>
-    <string name="novel_sort_options">Параметри сортування</string>
     <string name="novel_sort_number_asc">Номер (за зростанням)</string>
     <string name="novel_sort_number_desc">Номер (за спаданням)</string>
     <string name="novel_sort_date_oldest">Дата (спершу старі)</string>
@@ -555,7 +549,6 @@
     <string name="reader_mark_read">Позначити прочитаним</string>
     <string name="reader_pause">Пауза</string>
     <string name="reader_read_aloud">Читати вголос</string>
-    <string name="reader_stop">Зупинити читання вголос</string>
     <string name="reader_font">Шрифт</string>
     <string name="reader_mark_at">Позначати на</string>
     <string name="reader_mark_percent">Відсоток</string>
@@ -578,7 +571,6 @@
     <string name="extensions_adult_content">Вміст для дорослих</string>
     <string name="extensions_add_repository">Додати репозиторій</string>
     <string name="extensions_no_repositories">Немає репозиторіїв</string>
-    <string name="extensions_options">Параметри</string>
     <string name="extensions_rate_limit_title">Досягнуто ліміту запитів GitHub</string>
     <string name="extensions_rate_limit_anonymous">Під’єднайте обліковий запис, щоб продовжити, або спробуйте за годину.</string>
     <string name="extensions_rate_limit_connected">Спробуйте ще раз за годину.</string>
@@ -680,7 +672,6 @@
     <string name="browse_extensions_need_attention">Ваші розширення потребують уваги</string>
     <string name="browse_no_sources_match">Немає відповідних джерел</string>
     <string name="action_clear_filters">Очистити фільтри</string>
-    <string name="browse_search_novels">Шукати в усіх джерелах</string>
     <string name="extensions_repo_load_failed">Не вдалося завантажити %1$s</string>
     <string name="extensions_none_match">Немає відповідних розширень</string>
     <string name="extensions_old_app_copies">Деякі розширення також встановлено як застосунки Android. Вам потрібна лише копія в Grimoire.</string>

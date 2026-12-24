@@ -13,7 +13,6 @@
     <string name="action_skip">Überspringen</string>
     <string name="action_next">Weiter</string>
     <string name="status_error">Fehler</string>
-    <string name="status_warning">Warnung</string>
     <string name="status_completed">Abgeschlossen</string>
     <string name="status_queued">Eingereiht</string>
     <string name="status_downloaded">Heruntergeladen</string>
@@ -30,24 +29,12 @@
     <string name="more_incognito">Inkognito</string>
     <string name="incognito_banner">Verlauf ist pausiert</string>
     <string name="more_updates">Updates</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d neues Kapitel aus abonnierten Romanen</item>
-        <item quantity="other">%1$d neue Kapitel aus abonnierten Romanen</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d neues Kapitel in deiner Bibliothek</item>
         <item quantity="other">%1$d neue Kapitel in deiner Bibliothek</item>
     </plurals>
     <string name="more_history">Verlauf</string>
     <string name="more_downloads">Downloads</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d läuft</item>
-        <item quantity="other">%1$d laufen</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d Roman braucht Aufmerksamkeit</item>
-        <item quantity="other">%1$d Romane brauchen Aufmerksamkeit</item>
-    </plurals>
     <string name="more_statistics">Statistiken</string>
     <string name="more_tours">Touren</string>
     <string name="more_about">Über</string>
@@ -118,10 +105,7 @@
     <string name="tour_step_reader_read_aloud_body">Hör dir das Kapitel an, statt es zu lesen.</string>
     <string name="tour_step_reader_chapters_title">Nächstes Kapitel</string>
     <string name="tour_step_reader_chapters_body">Hier geht es zum nächsten Kapitel, mit der Schaltfläche am anderen Ende zurück.</string>
-    <string name="tour_step_reader_mark_read_title">Als gelesen markieren</string>
-    <string name="tour_step_reader_mark_read_body">Markiere dieses Kapitel als gelesen oder ungelesen.</string>
-    <string name="tour_step_reader_webview_title">Website öffnen</string>
-    <string name="tour_step_reader_webview_body">Öffne das Kapitel auf der Website der Quelle, wenn es nicht geladen wurde oder eine Anmeldung nötig ist.</string>
+    <string name="tour_step_reader_menu_body">Markiere dieses Kapitel als gelesen oder ungelesen. Öffne das Kapitel auf der Website der Quelle, wenn es nicht geladen wurde oder eine Anmeldung nötig ist.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Diagnosedaten sind anonym und enthalten nie persönliche Daten, Romantitel oder Links.</string>
@@ -165,7 +149,6 @@
     <string name="downloads_cancel_failed">Fehlgeschlagene Downloads entfernen</string>
     <string name="downloads_redownload">Erneut herunterladen</string>
     <string name="downloads_delete_download">Download löschen</string>
-    <string name="downloads_delete_options">Download-Optionen</string>
     <string name="downloads_empty">Keine Downloads</string>
     <string name="downloads_filter_downloading">Wird geladen</string>
     <string name="downloads_filter_queued">Eingereiht</string>
@@ -182,7 +165,6 @@
     <string name="statistics_words_read">Gelesene Wörter</string>
     <string name="statistics_novels_completed">Beendete Romane</string>
     <string name="statistics_novels_started">Begonnene Romane</string>
-    <string name="statistics_last_read">Zuletzt gelesen</string>
     <string name="statistics_library">Bibliothek</string>
     <string name="statistics_library_novels">Romane</string>
     <string name="statistics_library_chapters">Kapitel</string>

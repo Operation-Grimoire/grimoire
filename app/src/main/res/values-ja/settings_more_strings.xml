@@ -184,9 +184,7 @@
     <string name="about_checking">確認中…</string>
     <string name="about_check_failed">アップデートを確認できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="about_latest_version">最新バージョンを使用しています</string>
-    <string name="about_up_to_date">最新です</string>
     <string name="about_show_changelog">変更履歴を表示</string>
-    <string name="about_updates_section">アップデート</string>
     <string name="about_update_popups">アップデートの自動通知</string>
     <string name="about_build_details">ビルドの詳細</string>
     <string name="about_build_copied">ビルド情報をコピーしました</string>

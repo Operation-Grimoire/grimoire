@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +29,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -169,9 +169,13 @@ fun SourceBrowseScreen(
                             }
                         }
                         filterAction()
-                        SourceOverflowMenu(
-                            onOpenWebsite = { onOpenWebView(viewModel.sourceBaseUrl) },
-                            onOpenSettings = onOpenSourceSettings.takeIf { viewModel.isConfigurable },
+                        ActionsMenu(
+                            MenuAction(stringResource(R.string.action_open_in_webview)) { onOpenWebView(viewModel.sourceBaseUrl) },
+                            if (viewModel.isConfigurable) {
+                                MenuAction(stringResource(R.string.source_browse_source_settings), onClick = onOpenSourceSettings)
+                            } else {
+                                null
+                            },
                         )
                     },
                 )
@@ -372,29 +376,6 @@ fun SourceBrowseScreen(
             },
             onDismiss = { showFilters = false },
         )
-    }
-}
-
-@Composable
-private fun SourceOverflowMenu(onOpenWebsite: () -> Unit, onOpenSettings: (() -> Unit)?) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        val label = stringResource(R.string.action_more_actions)
-        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label) {
-            Icon(AppIcons.MoreVert, contentDescription = label)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_in_webview)) },
-                onClick = { expanded = false; onOpenWebsite() },
-            )
-            if (onOpenSettings != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.source_browse_source_settings)) },
-                    onClick = { expanded = false; onOpenSettings() },
-                )
-            }
-        }
     }
 }
 

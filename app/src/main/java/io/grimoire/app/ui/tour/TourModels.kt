@@ -27,8 +27,7 @@ enum class TourKey {
     ReaderSettings,
     ReaderReadAloud,
     ReaderNextChapter,
-    ReaderMarkRead,
-    ReaderWebView,
+    ReaderMenu,
 }
 
 /**

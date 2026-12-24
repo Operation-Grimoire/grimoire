@@ -45,7 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.grimoire.ui.component.PlainTooltipIconButton
-import io.grimoire.ui.component.TooltipBottomBar
+import io.grimoire.ui.component.LabeledBottomBar
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.ArrowBack
 import io.grimoire.ui.icon.NavigateBefore
@@ -144,7 +144,7 @@ fun ReaderBottomBar(
     nextModifier: Modifier = Modifier,
     readAloud: @Composable RowScope.() -> Unit = {},
 ) {
-    TooltipBottomBar(
+    LabeledBottomBar(
         visible = visible,
         modifier = modifier,
         enter = slideInVertically { it } + fadeIn(),

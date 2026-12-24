@@ -14,7 +14,6 @@
     <string name="action_skip">Bỏ qua</string>
     <string name="action_next">Tiếp</string>
     <string name="status_error">Lỗi</string>
-    <string name="status_warning">Cảnh báo</string>
     <string name="status_completed">Hoàn thành</string>
     <string name="status_queued">Đang chờ</string>
     <string name="status_downloaded">Đã tải</string>
@@ -31,20 +30,11 @@
     <string name="more_incognito">Ẩn danh</string>
     <string name="incognito_banner">Lịch sử đang tạm dừng</string>
     <string name="more_updates">Cập nhật</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="other">%1$d chương mới từ các truyện đã theo dõi</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d chương mới trong thư viện của bạn</item>
     </plurals>
     <string name="more_history">Lịch sử</string>
     <string name="more_downloads">Tải xuống</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="other">%1$d đang tải</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="other">%1$d truyện cần chú ý</item>
-    </plurals>
     <string name="more_statistics">Thống kê</string>
     <string name="more_tours">Hướng dẫn</string>
     <string name="more_about">Giới thiệu</string>
@@ -115,10 +105,7 @@
     <string name="tour_step_reader_read_aloud_body">Nghe chương thay vì đọc.</string>
     <string name="tour_step_reader_chapters_title">Chương tiếp theo</string>
     <string name="tour_step_reader_chapters_body">Chuyển sang chương tiếp theo ở đây, hoặc quay lại bằng nút ở đầu bên kia.</string>
-    <string name="tour_step_reader_mark_read_title">Đánh dấu đã đọc</string>
-    <string name="tour_step_reader_mark_read_body">Đánh dấu chương này là đã đọc hoặc chưa đọc.</string>
-    <string name="tour_step_reader_webview_title">Mở trang web</string>
-    <string name="tour_step_reader_webview_body">Mở chương trên trang web của nguồn nếu không tải được hoặc cần đăng nhập.</string>
+    <string name="tour_step_reader_menu_body">Đánh dấu chương này là đã đọc hoặc chưa đọc. Mở chương trên trang web của nguồn nếu không tải được hoặc cần đăng nhập.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Dữ liệu chẩn đoán là ẩn danh và không bao giờ chứa dữ liệu cá nhân, tên truyện hay liên kết.</string>
@@ -161,7 +148,6 @@
     <string name="downloads_cancel_failed">Xóa bản tải xuống lỗi</string>
     <string name="downloads_redownload">Tải xuống lại</string>
     <string name="downloads_delete_download">Xóa bản tải xuống</string>
-    <string name="downloads_delete_options">Tùy chọn tải xuống</string>
     <string name="downloads_empty">Không có bản tải xuống</string>
     <string name="downloads_filter_downloading">Đang tải</string>
     <string name="downloads_filter_queued">Đang chờ</string>
@@ -178,7 +164,6 @@
     <string name="statistics_words_read">Số từ đã đọc</string>
     <string name="statistics_novels_completed">Truyện đã đọc xong</string>
     <string name="statistics_novels_started">Truyện đã bắt đầu</string>
-    <string name="statistics_last_read">Đọc gần nhất</string>
     <string name="statistics_library">Thư viện</string>
     <string name="statistics_library_novels">Truyện</string>
     <string name="statistics_library_chapters">Chương</string>

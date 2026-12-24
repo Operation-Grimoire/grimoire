@@ -1,10 +1,14 @@
 package io.grimoire.app.ui.screen.settings.data
 
+import io.grimoire.ui.icon.AppIcons
+import io.grimoire.ui.icon.Refresh
+import io.grimoire.ui.component.PlainTooltipIconButton
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +78,10 @@ fun DataSettingsScreen(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHost) },
         actions = {
-            TextButton(onClick = viewModel::refresh, enabled = !state.busy) { Text(stringResource(R.string.action_refresh)) }
+            val label = stringResource(R.string.action_refresh)
+            PlainTooltipIconButton(onClick = viewModel::refresh, enabled = !state.busy, tooltip = label) {
+                Icon(AppIcons.Refresh, contentDescription = label)
+            }
         },
         overlay = { if (state.loading || state.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) },
     ) {

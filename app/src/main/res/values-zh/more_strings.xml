@@ -13,7 +13,6 @@
     <string name="action_skip">跳过</string>
     <string name="action_next">下一步</string>
     <string name="status_error">错误</string>
-    <string name="status_warning">警告</string>
     <string name="status_completed">已完成</string>
     <string name="status_queued">已排队</string>
     <string name="status_downloaded">已下载</string>
@@ -30,12 +29,9 @@
     <string name="more_incognito">无痕模式</string>
     <string name="incognito_banner">历史记录已暂停</string>
     <string name="more_updates">更新</string>
-    <plurals name="more_subscribed_updates_summary"><item quantity="other">已订阅小说有 %1$d 个新章节</item></plurals>
     <plurals name="more_updates_summary"><item quantity="other">书库中共有 %1$d 个新章节</item></plurals>
     <string name="more_history">历史记录</string>
     <string name="more_downloads">下载</string>
-    <plurals name="more_downloads_in_progress"><item quantity="other">%1$d 项进行中</item></plurals>
-    <plurals name="more_update_warnings_summary"><item quantity="other">%1$d 本小说需要处理</item></plurals>
     <string name="more_statistics">统计</string>
     <string name="more_tours">使用导览</string>
     <string name="more_about">关于</string>
@@ -106,10 +102,7 @@
     <string name="tour_step_reader_read_aloud_body">收听本章，无需阅读。</string>
     <string name="tour_step_reader_chapters_title">下一章</string>
     <string name="tour_step_reader_chapters_body">在这里前往下一章，或用另一端的按钮返回上一章。</string>
-    <string name="tour_step_reader_mark_read_title">标为已读</string>
-    <string name="tour_step_reader_mark_read_body">将本章标为已读或未读。</string>
-    <string name="tour_step_reader_webview_title">打开网站</string>
-    <string name="tour_step_reader_webview_body">如果章节未加载或需要登录，可在书源网站上打开。</string>
+    <string name="tour_step_reader_menu_body">将本章标为已读或未读。如果章节未加载或需要登录，可在书源网站上打开。</string>
 
     <!-- 隐私设置 -->
     <string name="privacy_diagnostics_note">诊断信息均为匿名，绝不包含个人数据、小说标题或链接。</string>
@@ -150,7 +143,6 @@
     <string name="downloads_cancel_failed">清除失败的下载</string>
     <string name="downloads_redownload">重新下载</string>
     <string name="downloads_delete_download">删除下载</string>
-    <string name="downloads_delete_options">下载选项</string>
     <string name="downloads_empty">暂无下载</string>
     <string name="downloads_filter_downloading">下载中</string>
     <string name="downloads_filter_queued">排队中</string>
@@ -167,7 +159,6 @@
     <string name="statistics_words_read">已读字数</string>
     <string name="statistics_novels_completed">已读完小说</string>
     <string name="statistics_novels_started">已开始小说</string>
-    <string name="statistics_last_read">最近阅读</string>
     <string name="statistics_library">书库</string>
     <string name="statistics_library_novels">小说</string>
     <string name="statistics_library_chapters">章节</string>

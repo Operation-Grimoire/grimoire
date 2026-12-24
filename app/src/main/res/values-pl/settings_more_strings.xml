@@ -229,9 +229,7 @@
     <string name="about_checking">Sprawdzanie…</string>
     <string name="about_check_failed">Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="about_latest_version">Masz najnowszą wersję</string>
-    <string name="about_up_to_date">Aktualna</string>
     <string name="about_show_changelog">Pokaż listę zmian</string>
-    <string name="about_updates_section">Aktualizacje</string>
     <string name="about_update_popups">Automatyczne powiadomienia o aktualizacjach</string>
     <string name="about_build_details">Szczegóły kompilacji</string>
     <string name="about_build_copied">Skopiowano informacje o kompilacji</string>

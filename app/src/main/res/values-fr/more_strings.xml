@@ -14,7 +14,6 @@
     <string name="action_skip">Passer</string>
     <string name="action_next">Suivant</string>
     <string name="status_error">Erreur</string>
-    <string name="status_warning">Avertissement</string>
     <string name="status_completed">Terminé</string>
     <string name="status_queued">En attente</string>
     <string name="status_downloaded">Téléchargé</string>
@@ -31,11 +30,6 @@
     <string name="more_incognito">Mode incognito</string>
     <string name="incognito_banner">L’historique est en pause</string>
     <string name="more_updates">Mises à jour</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d nouveau chapitre dans les romans suivis</item>
-        <item quantity="many">%1$d nouveaux chapitres dans les romans suivis</item>
-        <item quantity="other">%1$d nouveaux chapitres dans les romans suivis</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d nouveau chapitre dans votre bibliothèque</item>
         <item quantity="many">%1$d nouveaux chapitres dans votre bibliothèque</item>
@@ -43,16 +37,6 @@
     </plurals>
     <string name="more_history">Historique</string>
     <string name="more_downloads">Téléchargements</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d en cours</item>
-        <item quantity="many">%1$d en cours</item>
-        <item quantity="other">%1$d en cours</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d roman nécessite votre attention</item>
-        <item quantity="many">%1$d romans nécessitent votre attention</item>
-        <item quantity="other">%1$d romans nécessitent votre attention</item>
-    </plurals>
     <string name="more_statistics">Statistiques</string>
     <string name="more_tours">Visites guidées</string>
     <string name="more_about">À propos</string>
@@ -123,10 +107,7 @@
     <string name="tour_step_reader_read_aloud_body">Écoutez le chapitre au lieu de le lire.</string>
     <string name="tour_step_reader_chapters_title">Chapitre suivant</string>
     <string name="tour_step_reader_chapters_body">Passez au chapitre suivant ici, ou revenez en arrière avec le bouton à l’autre extrémité.</string>
-    <string name="tour_step_reader_mark_read_title">Marquer comme lu</string>
-    <string name="tour_step_reader_mark_read_body">Marquez ce chapitre comme lu ou non lu.</string>
-    <string name="tour_step_reader_webview_title">Ouvrir le site web</string>
-    <string name="tour_step_reader_webview_body">Ouvrez le chapitre sur le site de la source s’il ne s’est pas chargé ou s’il faut se connecter.</string>
+    <string name="tour_step_reader_menu_body">Marquez ce chapitre comme lu ou non lu. Ouvrez le chapitre sur le site de la source s’il ne s’est pas chargé ou s’il faut se connecter.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Les diagnostics sont anonymes et n’incluent jamais de données personnelles, de titres de romans ni de liens.</string>
@@ -171,7 +152,6 @@
     <string name="downloads_cancel_failed">Effacer les téléchargements échoués</string>
     <string name="downloads_redownload">Télécharger à nouveau</string>
     <string name="downloads_delete_download">Supprimer le téléchargement</string>
-    <string name="downloads_delete_options">Options de téléchargement</string>
     <string name="downloads_empty">Aucun téléchargement</string>
     <string name="downloads_filter_downloading">En cours</string>
     <string name="downloads_filter_queued">En attente</string>
@@ -188,7 +168,6 @@
     <string name="statistics_words_read">Mots lus</string>
     <string name="statistics_novels_completed">Romans terminés</string>
     <string name="statistics_novels_started">Romans commencés</string>
-    <string name="statistics_last_read">Dernière lecture</string>
     <string name="statistics_library">Bibliothèque</string>
     <string name="statistics_library_novels">Romans</string>
     <string name="statistics_library_chapters">Chapitres</string>

@@ -14,7 +14,6 @@
     <string name="action_skip">Пропустить</string>
     <string name="action_next">Далее</string>
     <string name="status_error">Ошибка</string>
-    <string name="status_warning">Предупреждение</string>
     <string name="status_completed">Завершено</string>
     <string name="status_queued">В очереди</string>
     <string name="status_downloaded">Скачано</string>
@@ -31,12 +30,6 @@
     <string name="more_incognito">Инкогнито</string>
     <string name="incognito_banner">История приостановлена</string>
     <string name="more_updates">Обновления</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d новая глава в отслеживаемых новеллах</item>
-        <item quantity="few">%1$d новые главы в отслеживаемых новеллах</item>
-        <item quantity="many">%1$d новых глав в отслеживаемых новеллах</item>
-        <item quantity="other">%1$d новой главы в отслеживаемых новеллах</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d новая глава в вашей библиотеке</item>
         <item quantity="few">%1$d новые главы в вашей библиотеке</item>
@@ -45,18 +38,6 @@
     </plurals>
     <string name="more_history">История</string>
     <string name="more_downloads">Загрузки</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">В процессе: %1$d</item>
-        <item quantity="few">В процессе: %1$d</item>
-        <item quantity="many">В процессе: %1$d</item>
-        <item quantity="other">В процессе: %1$d</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d новелла требует внимания</item>
-        <item quantity="few">%1$d новеллы требуют внимания</item>
-        <item quantity="many">%1$d новелл требуют внимания</item>
-        <item quantity="other">%1$d новеллы требуют внимания</item>
-    </plurals>
     <string name="more_statistics">Статистика</string>
     <string name="more_tours">Обучение</string>
     <string name="more_about">О приложении</string>
@@ -127,10 +108,7 @@
     <string name="tour_step_reader_read_aloud_body">Слушайте главу, вместо того чтобы читать.</string>
     <string name="tour_step_reader_chapters_title">Следующая глава</string>
     <string name="tour_step_reader_chapters_body">Здесь можно перейти к следующей главе, а кнопкой на другом конце — вернуться назад.</string>
-    <string name="tour_step_reader_mark_read_title">Отметить как прочитанную</string>
-    <string name="tour_step_reader_mark_read_body">Отметьте эту главу прочитанной или непрочитанной.</string>
-    <string name="tour_step_reader_webview_title">Открыть сайт</string>
-    <string name="tour_step_reader_webview_body">Откройте главу на сайте источника, если она не загрузилась или нужен вход.</string>
+    <string name="tour_step_reader_menu_body">Отметьте эту главу прочитанной или непрочитанной. Откройте главу на сайте источника, если она не загрузилась или нужен вход.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Диагностика анонимна и никогда не включает личные данные, названия новелл или ссылки.</string>
@@ -176,7 +154,6 @@
     <string name="downloads_cancel_failed">Убрать неудачные загрузки</string>
     <string name="downloads_redownload">Скачать снова</string>
     <string name="downloads_delete_download">Удалить загрузку</string>
-    <string name="downloads_delete_options">Параметры загрузки</string>
     <string name="downloads_empty">Нет загрузок</string>
     <string name="downloads_filter_downloading">Загружаются</string>
     <string name="downloads_filter_queued">В очереди</string>
@@ -193,7 +170,6 @@
     <string name="statistics_words_read">Прочитано слов</string>
     <string name="statistics_novels_completed">Дочитано новелл</string>
     <string name="statistics_novels_started">Начато новелл</string>
-    <string name="statistics_last_read">Последнее чтение</string>
     <string name="statistics_library">Библиотека</string>
     <string name="statistics_library_novels">Новеллы</string>
     <string name="statistics_library_chapters">Главы</string>

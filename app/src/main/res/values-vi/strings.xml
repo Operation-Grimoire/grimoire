@@ -19,7 +19,6 @@
     <string name="settings_group_novels">Truyện</string>
     <string name="settings_group_general">Chung</string>
     <string name="settings_appearance_title">Giao diện</string>
-    <string name="settings_behavior_title">Hành vi</string>
     <string name="settings_library_title">Thư viện</string>
     <string name="settings_browse_title">Duyệt</string>
     <string name="settings_languages_title">Ngôn ngữ</string>
@@ -33,7 +32,6 @@
     <string name="settings_connections_title">Kết nối</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Ngôn ngữ</string>
     <string name="languages_app_language_title">Ngôn ngữ ứng dụng</string>
     <string name="language_picker_title">Ngôn ngữ ứng dụng</string>
     <string name="language_option_system">Mặc định của hệ thống</string>
@@ -89,11 +87,9 @@
     <string name="library_title">Thư viện</string>
     <string name="library_all">Tất cả</string>
     <string name="library_search_placeholder">Tìm trong thư viện…</string>
-    <string name="library_search">Tìm trong thư viện</string>
     <string name="library_close_search">Đóng tìm kiếm</string>
     <string name="library_lock_hidden_categories">Khóa danh mục ẩn</string>
     <string name="library_filter_and_sort">Lọc &amp; sắp xếp</string>
-    <string name="library_more_actions">Thao tác khác</string>
     <string name="library_import_epub">Nhập sách</string>
     <string name="library_manage_categories">Quản lý danh mục</string>
     <string name="library_mark_read">Đánh dấu đã đọc</string>
@@ -283,7 +279,6 @@
     <string name="source_browse_type_to_search">Nhập để tìm trong %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Tải lại bộ lọc</string>
     <string name="source_filters_loading">Đang tải bộ lọc…</string>
     <string name="source_filter_include">Bao gồm</string>
     <string name="source_filter_exclude">Loại trừ</string>
@@ -371,7 +366,6 @@
     </plurals>
     <string name="novel_close_search">Đóng tìm kiếm</string>
     <string name="novel_search_chapters">Tìm chương</string>
-    <string name="novel_sort_options">Tùy chọn sắp xếp</string>
     <string name="novel_sort_number_asc">Số (tăng dần)</string>
     <string name="novel_sort_number_desc">Số (giảm dần)</string>
     <string name="novel_sort_date_oldest">Ngày (cũ nhất)</string>
@@ -516,7 +510,6 @@
     <string name="reader_mark_read">Đánh dấu đã đọc</string>
     <string name="reader_pause">Tạm dừng</string>
     <string name="reader_read_aloud">Đọc to</string>
-    <string name="reader_stop">Dừng đọc to</string>
     <string name="reader_font">Phông chữ</string>
     <string name="reader_mark_at">Đánh dấu khi</string>
     <string name="reader_mark_percent">Phần trăm</string>
@@ -539,7 +532,6 @@
     <string name="extensions_adult_content">Nội dung người lớn</string>
     <string name="extensions_add_repository">Thêm kho</string>
     <string name="extensions_no_repositories">Chưa có kho nào</string>
-    <string name="extensions_options">Tùy chọn</string>
     <string name="extensions_rate_limit_title">Đã đạt giới hạn yêu cầu GitHub</string>
     <string name="extensions_rate_limit_anonymous">Kết nối tài khoản để tiếp tục, hoặc thử lại sau một giờ.</string>
     <string name="extensions_rate_limit_connected">Hãy thử lại sau một giờ.</string>
@@ -636,7 +628,6 @@
     <string name="browse_extensions_need_attention">Tiện ích của bạn cần được chú ý</string>
     <string name="browse_no_sources_match">Không có nguồn nào khớp</string>
     <string name="action_clear_filters">Xóa bộ lọc</string>
-    <string name="browse_search_novels">Tìm trong mọi nguồn</string>
     <string name="extensions_repo_load_failed">Không thể tải %1$s</string>
     <string name="extensions_none_match">Không có tiện ích nào khớp</string>
     <string name="extensions_old_app_copies">Một số tiện ích cũng được cài dưới dạng ứng dụng Android. Bạn chỉ cần bản trong Grimoire.</string>

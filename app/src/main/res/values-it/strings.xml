@@ -17,7 +17,6 @@
     <string name="settings_group_novels">Romanzi</string>
     <string name="settings_group_general">Generali</string>
     <string name="settings_appearance_title">Aspetto</string>
-    <string name="settings_behavior_title">Comportamento</string>
     <string name="settings_library_title">Libreria</string>
     <string name="settings_browse_title">Esplora</string>
     <string name="settings_languages_title">Lingue</string>
@@ -31,7 +30,6 @@
     <string name="settings_connections_title">Connessioni</string>
 
     <!-- Languages screen -->
-    <string name="languages_title">Lingue</string>
     <string name="languages_app_language_title">Lingua dell’app</string>
     <string name="language_picker_title">Lingua dell’app</string>
     <string name="language_option_system">Predefinita di sistema</string>
@@ -89,11 +87,9 @@
     <string name="library_title">Libreria</string>
     <string name="library_all">Tutti</string>
     <string name="library_search_placeholder">Cerca nella libreria…</string>
-    <string name="library_search">Cerca nella libreria</string>
     <string name="library_close_search">Chiudi ricerca</string>
     <string name="library_lock_hidden_categories">Blocca categorie nascoste</string>
     <string name="library_filter_and_sort">Filtra e ordina</string>
-    <string name="library_more_actions">Altre azioni</string>
     <string name="library_import_epub">Importa un libro</string>
     <string name="library_manage_categories">Gestisci categorie</string>
     <string name="library_mark_read">Segna come letto</string>
@@ -297,7 +293,6 @@
     <string name="source_browse_type_to_search">Digita per cercare in %1$s</string>
 
     <!-- Source filters -->
-    <string name="source_filters_reload">Ricarica filtri</string>
     <string name="source_filters_loading">Caricamento filtri…</string>
     <string name="source_filter_include">Includi</string>
     <string name="source_filter_exclude">Escludi</string>
@@ -391,7 +386,6 @@
     </plurals>
     <string name="novel_close_search">Chiudi ricerca</string>
     <string name="novel_search_chapters">Cerca capitoli</string>
-    <string name="novel_sort_options">Opzioni di ordinamento</string>
     <string name="novel_sort_number_asc">Numero (crescente)</string>
     <string name="novel_sort_number_desc">Numero (decrescente)</string>
     <string name="novel_sort_date_oldest">Data (meno recenti)</string>
@@ -540,7 +534,6 @@
     <string name="reader_mark_read">Segna come letto</string>
     <string name="reader_pause">Pausa</string>
     <string name="reader_read_aloud">Leggi ad alta voce</string>
-    <string name="reader_stop">Interrompi la lettura ad alta voce</string>
     <string name="reader_font">Carattere</string>
     <string name="reader_mark_at">Segna al</string>
     <string name="reader_mark_percent">Percentuale</string>
@@ -563,7 +556,6 @@
     <string name="extensions_adult_content">Contenuti per adulti</string>
     <string name="extensions_add_repository">Aggiungi repository</string>
     <string name="extensions_no_repositories">Nessun repository</string>
-    <string name="extensions_options">Opzioni</string>
     <string name="extensions_rate_limit_title">Limite di richieste GitHub raggiunto</string>
     <string name="extensions_rate_limit_anonymous">Collega il tuo account per continuare o riprova tra un’ora.</string>
     <string name="extensions_rate_limit_connected">Riprova tra un’ora.</string>
@@ -660,7 +652,6 @@
     <string name="browse_extensions_need_attention">Le tue estensioni richiedono attenzione</string>
     <string name="browse_no_sources_match">Nessuna fonte corrispondente</string>
     <string name="action_clear_filters">Cancella filtri</string>
-    <string name="browse_search_novels">Cerca in tutte le fonti</string>
     <string name="extensions_repo_load_failed">Impossibile caricare %1$s</string>
     <string name="extensions_none_match">Nessuna estensione corrispondente</string>
     <string name="extensions_old_app_copies">Alcune estensioni sono installate anche come app Android. Ti serve solo la copia in Grimoire.</string>

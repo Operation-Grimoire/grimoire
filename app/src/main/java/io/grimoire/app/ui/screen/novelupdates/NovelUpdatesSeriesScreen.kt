@@ -113,8 +113,9 @@ fun NovelUpdatesSeriesScreen(
                 actions = {
                     val s = state
                     if (s is NuSeriesState.Loaded) {
-                        TextButton(onClick = viewModel::toggleBookmark) {
-                            Text(stringResource(if (isBookmarked) R.string.nu_remove_from_saved else R.string.nu_save), maxLines = 1)
+                        val label = stringResource(if (isBookmarked) R.string.nu_remove_from_saved else R.string.nu_save)
+                        PlainTooltipIconButton(onClick = viewModel::toggleBookmark, tooltip = label) {
+                            Icon(if (isBookmarked) AppIcons.Bookmark else AppIcons.BookmarkBorder, contentDescription = label)
                         }
                         NuOverflowMenu(onOpenWebsite = { onOpenWebView(s.series.url) })
                     }

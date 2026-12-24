@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.novelupdates
 
+import io.grimoire.app.ui.component.MenuAction
+import io.grimoire.app.ui.component.ActionsMenu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,16 +13,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,7 +29,6 @@ import io.grimoire.app.ui.component.CatalogNovelCard
 import io.grimoire.app.ui.component.FiltersButton
 import io.grimoire.app.ui.component.ListEmptyState
 import io.grimoire.app.ui.screen.browse.LoadMoreFooter
-import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 
 /** Infinite-scroll cover grid + loading/error/empty states shared by the
@@ -110,18 +106,5 @@ internal fun NuListingActions(filtersActive: Boolean, onOpenWebsite: () -> Unit,
 
 /** The menu of a NovelUpdates page. */
 @Composable
-internal fun NuOverflowMenu(onOpenWebsite: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.action_more_actions)
-    Box {
-        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label) {
-            Icon(AppIcons.MoreVert, contentDescription = label)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_in_webview)) },
-                onClick = { expanded = false; onOpenWebsite() },
-            )
-        }
-    }
-}
+internal fun NuOverflowMenu(onOpenWebsite: () -> Unit) =
+    ActionsMenu(MenuAction(stringResource(R.string.action_open_in_webview), onClick = onOpenWebsite))

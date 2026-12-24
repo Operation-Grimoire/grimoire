@@ -5,13 +5,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,9 +16,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -100,39 +94,4 @@ internal fun newChaptersLabel(notificationsOn: Boolean, autoDownloadOn: Boolean)
     notificationsOn -> R.string.novel_notifications_on
     autoDownloadOn -> R.string.novel_auto_download_on
     else -> R.string.novel_notifications_download
-}
-
-/** One entry of the detail page's overflow menu. */
-internal class OverflowItem(val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
-
-/** The overflow menu: what changes read state, then everything else. */
-@Composable
-internal fun NovelOverflowMenu(
-    readStateItems: List<OverflowItem>,
-    otherItems: List<OverflowItem>,
-    modifier: Modifier = Modifier,
-) {
-    if (readStateItems.isEmpty() && otherItems.isEmpty()) return
-    var expanded by remember { mutableStateOf(false) }
-
-    @Composable
-    fun Entry(item: OverflowItem) = DropdownMenuItem(
-        text = { Text(item.label) },
-        enabled = item.enabled,
-        onClick = {
-            expanded = false
-            item.onClick()
-        },
-    )
-    Box {
-        val label = stringResource(R.string.action_more_actions)
-        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label, modifier = modifier) {
-            Icon(AppIcons.MoreVert, contentDescription = label)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            readStateItems.forEach { Entry(it) }
-            if (readStateItems.isNotEmpty() && otherItems.isNotEmpty()) HorizontalDivider()
-            otherItems.forEach { Entry(it) }
-        }
-    }
 }

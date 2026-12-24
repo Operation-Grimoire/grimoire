@@ -22,14 +22,6 @@ interface UpdateIssueDao {
     @Query(OPEN_ISSUES_WITH_SOURCE_QUERY)
     fun getAllWithSource(excludeHidden: Boolean): Flow<List<SourceUpdateIssue>>
 
-    @Query("""
-        SELECT COUNT(*) FROM update_issues ui
-        INNER JOIN novels n ON n.id = ui.novelId
-        LEFT JOIN categories c ON c.id = n.categoryId
-        WHERE :excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0
-    """)
-    fun count(excludeHidden: Boolean): Flow<Int>
-
     @Query("SELECT * FROM update_issues WHERE novelId = :novelId")
     suspend fun getForNovel(novelId: Long): UpdateIssueEntity?
 

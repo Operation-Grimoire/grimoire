@@ -14,7 +14,6 @@
     <string name="action_skip">Пропустити</string>
     <string name="action_next">Далі</string>
     <string name="status_error">Помилка</string>
-    <string name="status_warning">Попередження</string>
     <string name="status_completed">Завершено</string>
     <string name="status_queued">У черзі</string>
     <string name="status_downloaded">Завантажено</string>
@@ -31,12 +30,6 @@
     <string name="more_incognito">Інкогніто</string>
     <string name="incognito_banner">Історію призупинено</string>
     <string name="more_updates">Оновлення</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d новий розділ у новелах із підпискою</item>
-        <item quantity="few">%1$d нові розділи в новелах із підпискою</item>
-        <item quantity="many">%1$d нових розділів у новелах із підпискою</item>
-        <item quantity="other">%1$d нового розділу в новелах із підпискою</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d новий розділ у вашій бібліотеці</item>
         <item quantity="few">%1$d нові розділи у вашій бібліотеці</item>
@@ -45,18 +38,6 @@
     </plurals>
     <string name="more_history">Історія</string>
     <string name="more_downloads">Завантаження</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">Виконується: %1$d</item>
-        <item quantity="few">Виконується: %1$d</item>
-        <item quantity="many">Виконується: %1$d</item>
-        <item quantity="other">Виконується: %1$d</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d новела потребує уваги</item>
-        <item quantity="few">%1$d новели потребують уваги</item>
-        <item quantity="many">%1$d новел потребують уваги</item>
-        <item quantity="other">%1$d новели потребують уваги</item>
-    </plurals>
     <string name="more_statistics">Статистика</string>
     <string name="more_tours">Тури</string>
     <string name="more_about">Про застосунок</string>
@@ -127,10 +108,7 @@
     <string name="tour_step_reader_read_aloud_body">Слухайте розділ замість читання.</string>
     <string name="tour_step_reader_chapters_title">Наступний розділ</string>
     <string name="tour_step_reader_chapters_body">Тут можна перейти до наступного розділу, а кнопкою з іншого боку — повернутися назад.</string>
-    <string name="tour_step_reader_mark_read_title">Позначити прочитаним</string>
-    <string name="tour_step_reader_mark_read_body">Позначте цей розділ прочитаним або непрочитаним.</string>
-    <string name="tour_step_reader_webview_title">Відкрити вебсайт</string>
-    <string name="tour_step_reader_webview_body">Відкрийте розділ на сайті джерела, якщо він не завантажився або потрібен вхід.</string>
+    <string name="tour_step_reader_menu_body">Позначте цей розділ прочитаним або непрочитаним. Відкрийте розділ на сайті джерела, якщо він не завантажився або потрібен вхід.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Діагностика анонімна й ніколи не містить особистих даних, назв новел чи посилань.</string>
@@ -176,7 +154,6 @@
     <string name="downloads_cancel_failed">Прибрати невдалі завантаження</string>
     <string name="downloads_redownload">Завантажити знову</string>
     <string name="downloads_delete_download">Видалити завантаження</string>
-    <string name="downloads_delete_options">Параметри завантаження</string>
     <string name="downloads_empty">Немає завантажень</string>
     <string name="downloads_filter_downloading">Завантажуються</string>
     <string name="downloads_filter_queued">У черзі</string>
@@ -213,7 +190,6 @@
     <string name="statistics_words_read">Прочитано слів</string>
     <string name="statistics_novels_completed">Завершено новел</string>
     <string name="statistics_novels_started">Розпочато новел</string>
-    <string name="statistics_last_read">Останнє читання</string>
     <string name="statistics_library">Бібліотека</string>
     <string name="statistics_library_novels">Новели</string>
     <string name="statistics_library_chapters">Розділи</string>

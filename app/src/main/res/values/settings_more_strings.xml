@@ -183,9 +183,7 @@
     <string name="about_checking">Checking…</string>
     <string name="about_check_failed">Could not check for updates. Check your connection and try again.</string>
     <string name="about_latest_version">You’re on the latest version</string>
-    <string name="about_up_to_date">Up to date</string>
     <string name="about_show_changelog">Show changelog</string>
-    <string name="about_updates_section">Updates</string>
     <string name="about_update_popups">Automatic update popups</string>
     <string name="about_build_details">Build details</string>
     <string name="about_build_copied">Build info copied</string>

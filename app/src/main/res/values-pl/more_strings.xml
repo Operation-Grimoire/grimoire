@@ -14,7 +14,6 @@
     <string name="action_skip">Pomiń</string>
     <string name="action_next">Dalej</string>
     <string name="status_error">Błąd</string>
-    <string name="status_warning">Ostrzeżenie</string>
     <string name="status_completed">Ukończono</string>
     <string name="status_queued">W kolejce</string>
     <string name="status_downloaded">Pobrano</string>
@@ -31,12 +30,6 @@
     <string name="more_incognito">Tryb incognito</string>
     <string name="incognito_banner">Historia jest wstrzymana</string>
     <string name="more_updates">Aktualizacje</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d nowy rozdział z subskrybowanych powieści</item>
-        <item quantity="few">%1$d nowe rozdziały z subskrybowanych powieści</item>
-        <item quantity="many">%1$d nowych rozdziałów z subskrybowanych powieści</item>
-        <item quantity="other">%1$d nowego rozdziału z subskrybowanych powieści</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d nowy rozdział w bibliotece</item>
         <item quantity="few">%1$d nowe rozdziały w bibliotece</item>
@@ -45,18 +38,6 @@
     </plurals>
     <string name="more_history">Historia</string>
     <string name="more_downloads">Pobrane</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">W toku: %1$d</item>
-        <item quantity="few">W toku: %1$d</item>
-        <item quantity="many">W toku: %1$d</item>
-        <item quantity="other">W toku: %1$d</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d powieść wymaga uwagi</item>
-        <item quantity="few">%1$d powieści wymagają uwagi</item>
-        <item quantity="many">%1$d powieści wymaga uwagi</item>
-        <item quantity="other">%1$d powieści wymaga uwagi</item>
-    </plurals>
     <string name="more_statistics">Statystyki</string>
     <string name="more_tours">Przewodniki</string>
     <string name="more_about">O aplikacji</string>
@@ -127,10 +108,7 @@
     <string name="tour_step_reader_read_aloud_body">Słuchaj rozdziału zamiast go czytać.</string>
     <string name="tour_step_reader_chapters_title">Następny rozdział</string>
     <string name="tour_step_reader_chapters_body">Tutaj przejdziesz do następnego rozdziału, a przyciskiem po drugiej stronie wrócisz do poprzedniego.</string>
-    <string name="tour_step_reader_mark_read_title">Oznacz jako przeczytany</string>
-    <string name="tour_step_reader_mark_read_body">Oznacz ten rozdział jako przeczytany lub nieprzeczytany.</string>
-    <string name="tour_step_reader_webview_title">Otwórz stronę</string>
-    <string name="tour_step_reader_webview_body">Otwórz rozdział na stronie źródła, jeśli się nie wczytał lub wymaga zalogowania.</string>
+    <string name="tour_step_reader_menu_body">Oznacz ten rozdział jako przeczytany lub nieprzeczytany. Otwórz rozdział na stronie źródła, jeśli się nie wczytał lub wymaga zalogowania.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">Dane diagnostyczne są anonimowe i nigdy nie zawierają danych osobowych, tytułów powieści ani linków.</string>
@@ -176,7 +154,6 @@
     <string name="downloads_cancel_failed">Wyczyść nieudane pobrania</string>
     <string name="downloads_redownload">Pobierz ponownie</string>
     <string name="downloads_delete_download">Usuń pobrany plik</string>
-    <string name="downloads_delete_options">Opcje pobierania</string>
     <string name="downloads_empty">Brak pobrań</string>
     <string name="downloads_filter_downloading">Pobierane</string>
     <string name="downloads_filter_queued">W kolejce</string>
@@ -213,7 +190,6 @@
     <string name="statistics_words_read">Przeczytane słowa</string>
     <string name="statistics_novels_completed">Ukończone powieści</string>
     <string name="statistics_novels_started">Rozpoczęte powieści</string>
-    <string name="statistics_last_read">Ostatnio czytane</string>
     <string name="statistics_library">Biblioteka</string>
     <string name="statistics_library_novels">Powieści</string>
     <string name="statistics_library_chapters">Rozdziały</string>

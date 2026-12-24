@@ -116,7 +116,6 @@ class UpdateProblemsTest {
             rows.map { all -> all.values.filterNot { it.dismissed } }
 
         override fun getAllWithSource(excludeHidden: Boolean): Flow<List<SourceUpdateIssue>> = error("Not used")
-        override fun count(excludeHidden: Boolean): Flow<Int> = error("Not used")
         override suspend fun clearForNovelsNotUpdated() = error("Not used")
         override suspend fun getForNovel(novelId: Long) = rows.value[novelId]
         override suspend fun insert(issue: UpdateIssueEntity) {

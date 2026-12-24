@@ -2,8 +2,6 @@
 <resources>
     <!-- Grimoire account sign-in and sync (Settings > Account & sync) -->
     <string name="settings_account_title">계정 및 동기화</string>
-    <string name="settings_account_subtitle">로그인하여 기기 간에 서재를 동기화하세요</string>
-    <string name="settings_account_sync_failed">마지막 동기화 실패</string>
     <string name="settings_account_expired">동기화하려면 다시 로그인하세요</string>
     <string name="account_intro_title">서재 동기화</string>
     <string name="account_intro_body">로그인하면 서재, 카테고리, 평점, 읽은 챕터가 모든 기기에서 똑같이 유지됩니다.</string>

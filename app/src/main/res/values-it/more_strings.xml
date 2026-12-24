@@ -14,7 +14,6 @@
     <string name="action_skip">Salta</string>
     <string name="action_next">Avanti</string>
     <string name="status_error">Errore</string>
-    <string name="status_warning">Avviso</string>
     <string name="status_completed">Completato</string>
     <string name="status_queued">In coda</string>
     <string name="status_downloaded">Scaricato</string>
@@ -31,11 +30,6 @@
     <string name="more_incognito">Modalità incognito</string>
     <string name="incognito_banner">La cronologia è sospesa</string>
     <string name="more_updates">Aggiornamenti</string>
-    <plurals name="more_subscribed_updates_summary">
-        <item quantity="one">%1$d nuovo capitolo dai romanzi seguiti</item>
-        <item quantity="many">%1$d nuovi capitoli dai romanzi seguiti</item>
-        <item quantity="other">%1$d nuovi capitoli dai romanzi seguiti</item>
-    </plurals>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d nuovo capitolo nella tua libreria</item>
         <item quantity="many">%1$d nuovi capitoli nella tua libreria</item>
@@ -43,16 +37,6 @@
     </plurals>
     <string name="more_history">Cronologia</string>
     <string name="more_downloads">Download</string>
-    <plurals name="more_downloads_in_progress">
-        <item quantity="one">%1$d in corso</item>
-        <item quantity="many">%1$d in corso</item>
-        <item quantity="other">%1$d in corso</item>
-    </plurals>
-    <plurals name="more_update_warnings_summary">
-        <item quantity="one">%1$d romanzo richiede attenzione</item>
-        <item quantity="many">%1$d romanzi richiedono attenzione</item>
-        <item quantity="other">%1$d romanzi richiedono attenzione</item>
-    </plurals>
     <string name="more_statistics">Statistiche</string>
     <string name="more_tours">Tour</string>
     <string name="more_about">Informazioni</string>
@@ -123,10 +107,7 @@
     <string name="tour_step_reader_read_aloud_body">Ascolta il capitolo invece di leggerlo.</string>
     <string name="tour_step_reader_chapters_title">Capitolo successivo</string>
     <string name="tour_step_reader_chapters_body">Passa al capitolo successivo da qui, o torna indietro con il pulsante all’altra estremità.</string>
-    <string name="tour_step_reader_mark_read_title">Segna come letto</string>
-    <string name="tour_step_reader_mark_read_body">Segna questo capitolo come letto o non letto.</string>
-    <string name="tour_step_reader_webview_title">Apri sito web</string>
-    <string name="tour_step_reader_webview_body">Apri il capitolo sul sito della fonte se non si è caricato o se serve l’accesso.</string>
+    <string name="tour_step_reader_menu_body">Segna questo capitolo come letto o non letto. Apri il capitolo sul sito della fonte se non si è caricato o se serve l’accesso.</string>
 
     <!-- Privacy settings -->
     <string name="privacy_diagnostics_note">I dati diagnostici sono anonimi e non includono mai dati personali, titoli di romanzi o link.</string>
@@ -171,7 +152,6 @@
     <string name="downloads_cancel_failed">Rimuovi download non riusciti</string>
     <string name="downloads_redownload">Scarica di nuovo</string>
     <string name="downloads_delete_download">Elimina download</string>
-    <string name="downloads_delete_options">Opzioni di download</string>
     <string name="downloads_empty">Nessun download</string>
     <string name="downloads_filter_downloading">In corso</string>
     <string name="downloads_filter_queued">In coda</string>
@@ -188,7 +168,6 @@
     <string name="statistics_words_read">Parole lette</string>
     <string name="statistics_novels_completed">Romanzi completati</string>
     <string name="statistics_novels_started">Romanzi iniziati</string>
-    <string name="statistics_last_read">Ultima lettura</string>
     <string name="statistics_library">Libreria</string>
     <string name="statistics_library_novels">Romanzi</string>
     <string name="statistics_library_chapters">Capitoli</string>

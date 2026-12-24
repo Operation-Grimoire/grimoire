@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -64,16 +62,17 @@ internal fun LabeledBarButton(
     }
 }
 
-/** The pill's Filter button. A dot says that a filter is on. */
+/** The pill's Filter button. */
 @Composable
-internal fun FilterBarButton(active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FilterBarButton(
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.library_filter_tab),
+) {
     LabeledBarButton(
-        icon = {
-            BadgedBox(badge = { if (active) Badge() }) {
-                Icon(AppIcons.FilterList, contentDescription = null)
-            }
-        },
-        label = stringResource(R.string.library_filter_tab),
+        icon = { FilterIcon(active, contentDescription = null) },
+        label = label,
         onClick = onClick,
         modifier = modifier,
     )

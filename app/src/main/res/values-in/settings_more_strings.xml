@@ -184,9 +184,7 @@
     <string name="about_checking">Memeriksa…</string>
     <string name="about_check_failed">Tidak dapat memeriksa pembaruan. Periksa koneksi dan coba lagi.</string>
     <string name="about_latest_version">Anda memakai versi terbaru</string>
-    <string name="about_up_to_date">Sudah terbaru</string>
     <string name="about_show_changelog">Tampilkan log perubahan</string>
-    <string name="about_updates_section">Pembaruan</string>
     <string name="about_update_popups">Pop-up pembaruan otomatis</string>
     <string name="about_build_details">Detail build</string>
     <string name="about_build_copied">Info build disalin</string>

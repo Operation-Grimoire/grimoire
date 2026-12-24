@@ -3,9 +3,8 @@
     <string name="appearance_theme_system">Sistem</string>
     <string name="appearance_theme_light">Terang</string>
     <string name="appearance_theme_dark">Gelap</string>
-    <string name="appearance_color_palette">Palet warna</string>
-    <string name="appearance_color_palette_summary">Pilih palet aksen yang dipakai di seluruh aplikasi.</string>
-    <string name="appearance_color_palette_disabled">Matikan Warna Dinamis untuk memilih palet kustom.</string>
+    <string name="appearance_color_theme_summary">Pilih tema warna aplikasi.</string>
+    <string name="appearance_color_theme_disabled">Matikan Warna dinamis untuk memilih tema warna.</string>
     <string name="color_theme_default">Default</string>
     <string name="color_theme_grimoire">Grimoire</string>
     <string name="color_theme_ocean">Samudra</string>
