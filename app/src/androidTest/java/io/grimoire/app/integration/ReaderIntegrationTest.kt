@@ -14,8 +14,10 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -285,7 +287,7 @@ class ReaderIntegrationTest {
 
         openDetail()
         // An unfinished chapter with synced progress is continued, not started.
-        val continueLabel = context.getString(R.string.novel_continue_chapter, "1")
+        val continueLabel = context.getString(R.string.novel_continue_named, firstName)
         waitText(continueLabel)
         compose.onNodeWithText(continueLabel).performClick()
         // 40 paragraphs + title + end = 42 items; round(0.6 * 41) = 25 -> paragraphs[24].
@@ -345,7 +347,8 @@ class ReaderIntegrationTest {
         assertEquals(0, receipts())
 
         fun approachEnd() {
-            list.performScrollToIndex(pages.size - 3)
+            // Far enough from the end that a tall screen has not reached it already.
+            list.performScrollToIndex(pages.size - 6)
             repeat(5) {
                 if (!first().read && compose.onAllNodesWithText(error).fetchSemanticsNodes().isEmpty()) swipe()
             }
@@ -806,6 +809,12 @@ class ReaderIntegrationTest {
             val end = compose.onNode(button and onPage).fetchSemanticsNode().boundsInRoot
             val bar = compose.onNode(button and !onPage).fetchSemanticsNode().boundsInRoot
             assertTrue("The button ends at ${end.bottom}, the bar starts at ${bar.top}", end.bottom <= bar.top)
+            // Its label is whole too: no word is cut or broken in two.
+            val label = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasText(next) and !onPage and !hasClickAction(), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(label) }
+            assertFalse(label.single().hasVisualOverflow)
+            assertEquals(next.split(" ").size, label.single().lineCount)
             snapshot("next-chapter-clear-passed")
             compose.onNode(button and onPage).performClick()
             waitText("Second chapter saved offline.")

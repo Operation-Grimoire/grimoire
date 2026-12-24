@@ -1,5 +1,6 @@
 package io.grimoire.ui.reader
 
+import io.grimoire.ui.component.BarLabel
 import io.grimoire.ui.component.LabeledActionButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -284,14 +285,7 @@ fun RowScope.ReaderStartingButton(label: String, colors: ReaderColors, onClick: 
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         CircularProgressIndicator(Modifier.size(24.dp), color = colors.foreground, strokeWidth = 2.dp)
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.foreground,
-            maxLines = 2,
-            textAlign = TextAlign.Center,
-            overflow = TextOverflow.Ellipsis,
-        )
+        BarLabel(label, colors.foreground)
     }
 }
 
