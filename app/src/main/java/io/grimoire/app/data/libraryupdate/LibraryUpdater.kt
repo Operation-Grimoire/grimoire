@@ -42,9 +42,9 @@ data class UpdateSummary(
 
 /**
  * Refreshes library novels from their sources, fetching new chapters while never
- * overwriting good data with broken data: if a source throws or returns blank
- * fields, the previous title/cover/chapters are kept and the problem is recorded
- * in [UpdateIssueDao] so the user can see it on the warnings page.
+ * overwriting good data with broken data: blank fields keep the previous title or
+ * cover, and if a source throws or loses its chapters the previous ones are kept and
+ * the problem is recorded in [UpdateIssueDao] for the list of update problems.
  */
 @Singleton
 class LibraryUpdater @Inject constructor(
@@ -93,9 +93,11 @@ class LibraryUpdater @Inject constructor(
         // only no-op or warn. The user can opt them back in. Local file imports are
         // always excluded in resolveTargets.
         val includeEpubs = preferences.includeEpubsInSync.changes().first()
-        val targets = resolveTargets(categoryId).let { list ->
-            list.filter { shouldSyncNovel(it) && (includeEpubs || !isEpubNovel(it, extensions)) }
-        }
+        // A novel this run leaves out can't clear its own problem, so drop it here.
+        updateIssueDao.clearForNovelsNotUpdated()
+        val (targets, skippedBooks) = resolveTargets(categoryId).filter(::shouldSyncNovel)
+            .partition { includeEpubs || !isEpubNovel(it, extensions) }
+        skippedBooks.forEach { updateIssueDao.clearForNovel(it.id) }
         val total = targets.size
         val n = preferences.concurrency.changes().first().coerceIn(1, MAX_CONCURRENCY)
         // Snapshot hidden categories once per run; per-call read of authManager.isUnlocked.value
@@ -131,7 +133,7 @@ class LibraryUpdater @Inject constructor(
                                     }
                                 },
                             ) {
-                                refreshNovel(current, extensions, requireFavorite = true)
+                                refreshNovel(current, extensions, inLibraryUpdate = true)
                             } ?: run {
                                 val latest = novelDao.getById(novel.id)
                                 if (latest == null || !isEligibleForLibrarySync(latest)) {
@@ -143,6 +145,7 @@ class LibraryUpdater @Inject constructor(
                                             ?.info?.packageName.orEmpty(),
                                         UpdateIssueSeverity.ERROR,
                                         ISSUE_SOURCE_PAUSED,
+                                        inLibraryUpdate = true,
                                     )
                                     NovelRefreshResult.Failed
                                 }
@@ -154,13 +157,7 @@ class LibraryUpdater @Inject constructor(
                                         onNovelComplete(it, result.newReadable, result.newLocked)
                                     }
                                 }
-                                is NovelRefreshResult.Warned -> {
-                                    newChapters.addAndGet(result.newChapters)
-                                    warnings.incrementAndGet()
-                                    novelDao.getById(novel.id)?.takeIf { it.favorite }?.let {
-                                        onNovelComplete(it, result.newReadable, result.newLocked)
-                                    }
-                                }
+                                NovelRefreshResult.Warned -> warnings.incrementAndGet()
                                 NovelRefreshResult.Failed -> errors.incrementAndGet()
                                 NovelRefreshResult.Skipped -> Unit
                             }
@@ -217,21 +214,21 @@ class LibraryUpdater @Inject constructor(
         extensionManager.refresh()
         val novel = novelDao.getById(novelId) ?: return@withLock false
         val result = refreshNovel(novel, extensionManager.extensions.value)
-        result is NovelRefreshResult.Ok || result is NovelRefreshResult.Warned
+        result is NovelRefreshResult.Ok || result == NovelRefreshResult.Warned
     }
 
     private suspend fun refreshNovel(
         snapshot: NovelEntity,
         extensions: List<LoadedExtension>,
-        requireFavorite: Boolean = false,
+        inLibraryUpdate: Boolean = false,
     ): NovelRefreshResult {
         var novel = novelDao.getById(snapshot.id) ?: return NovelRefreshResult.Skipped
-        if (requireFavorite && !isEligibleForLibrarySync(novel)) return NovelRefreshResult.Skipped
+        if (inLibraryUpdate && !isEligibleForLibrarySync(novel)) return NovelRefreshResult.Skipped
         val loaded = extensions.firstOrNull { it.id == novel.sourceId }
         val src = loaded?.source
         if (loaded == null || src == null) {
-            setIssue(novel, "", UpdateIssueSeverity.WARNING, ISSUE_SOURCE_MISSING)
-            return NovelRefreshResult.Warned(0)
+            setIssue(novel, "", UpdateIssueSeverity.WARNING, ISSUE_SOURCE_MISSING, inLibraryUpdate)
+            return NovelRefreshResult.Warned
         }
         val pkg = loaded.info.packageName
         // EPUB sources have no scraped chapter list; their chapters arrive when the
@@ -247,18 +244,18 @@ class LibraryUpdater @Inject constructor(
             retrySourceCall { src.getNovelDetails(Novel(url = novel.url, title = "", language = Language.UNKNOWN)) }
         }.getOrElse { e ->
             if (e is CancellationException) throw e
-            setFailure(novel, pkg, e)
+            setFailure(novel, pkg, e, inLibraryUpdate)
             return NovelRefreshResult.Failed
         }
 
         novel = novelDao.getById(novel.id) ?: return NovelRefreshResult.Skipped
-        if (requireFavorite && !isEligibleForLibrarySync(novel)) return NovelRefreshResult.Skipped
+        if (inLibraryUpdate && !isEligibleForLibrarySync(novel)) return NovelRefreshResult.Skipped
 
         val fetchedChapters = runCatching {
             retrySourceCall { fetchAllChapters(src, fetched, window = 2) }
         }.getOrElse { e ->
             if (e is CancellationException) throw e
-            setFailure(novel, pkg, e)
+            setFailure(novel, pkg, e, inLibraryUpdate)
             return NovelRefreshResult.Failed
         }
 
@@ -266,14 +263,12 @@ class LibraryUpdater @Inject constructor(
         // be replaced by the start-of-run snapshot.
         val merged = database.withTransaction {
             val current = novelDao.getById(novel.id) ?: return@withTransaction null
-            if (requireFavorite && !isEligibleForLibrarySync(current)) return@withTransaction null
+            if (inLibraryUpdate && !isEligibleForLibrarySync(current)) return@withTransaction null
             val updated = mergeNovelMetadata(current, fetched, System.currentTimeMillis())
             if (updated != current) novelDao.upsert(updated)
             updated
         } ?: return NovelRefreshResult.Skipped
         novel = merged
-        val titleRegressed = fetched.title.isBlank() && novel.title.isNotBlank()
-        val regressed = titleRegressed || coverRegressed(novel, fetched)
 
         // Metadata only — never the per-chapter downloaded text. The merge
         // matches on url/name/read state, and the reconcile below preserves any
@@ -282,23 +277,12 @@ class LibraryUpdater @Inject constructor(
         // is what exhausted the heap on a heavily-downloaded library.
         val existing = chapterDao.getChapterMetadataOnce(novel.id)
         if (fetchedChapters.isEmpty()) {
-            return when {
-                existing.isNotEmpty() -> {
-                    setIssue(
-                        novel, pkg, UpdateIssueSeverity.WARNING,
-                        ISSUE_NO_CHAPTERS,
-                    )
-                    NovelRefreshResult.Warned(0)
-                }
-                regressed -> {
-                    setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_INCOMPLETE_DATA)
-                    NovelRefreshResult.Warned(0)
-                }
-                else -> {
-                    updateIssueDao.clearForNovel(novel.id)
-                    NovelRefreshResult.Ok(0)
-                }
+            if (existing.isNotEmpty()) {
+                setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_NO_CHAPTERS, inLibraryUpdate)
+                return NovelRefreshResult.Warned
             }
+            updateIssueDao.clearForNovel(novel.id)
+            return NovelRefreshResult.Ok(0)
         }
 
         val merge = matchChapters(existing, fetchedChapters)
@@ -325,8 +309,8 @@ class LibraryUpdater @Inject constructor(
         // next healthy sync would re-detect everything as "new". Keep the list.
         if (isSuspectTruncation(existing.size, plan.deleteIds.size)) {
             Log.w(TAG, "Kept list for novel ${novel.id}: fetched=${fetchedChapters.size} existing=${existing.size}")
-            setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_CHAPTER_LIST_CHANGED)
-            return NovelRefreshResult.Warned(0)
+            setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_CHAPTER_LIST_CHANGED, inLibraryUpdate)
+            return NovelRefreshResult.Warned
         }
         chapterDao.reconcileChapters(plan.deleteIds, plan.updates, plan.inserts)
 
@@ -348,11 +332,8 @@ class LibraryUpdater @Inject constructor(
         // suppressed so the updates list and download queue don't flood.
         if (newChapters.size > MAX_LOGGED_NEW_CHAPTERS) {
             Log.w(TAG, "Kept ${newChapters.size} new chapters of novel ${novel.id} out of the feed")
-            setIssue(
-                novel, pkg, UpdateIssueSeverity.WARNING,
-                ISSUE_MANY_CHAPTERS,
-            )
-            return NovelRefreshResult.Warned(0)
+            setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_MANY_CHAPTERS, inLibraryUpdate)
+            return NovelRefreshResult.Warned
         }
         if (newChapters.isNotEmpty()) {
             val priorByUrl = fetchedChapters.indices.asSequence()
@@ -399,59 +380,48 @@ class LibraryUpdater @Inject constructor(
 
         val newLocked = newChapters.count { it.locked }
         val newReadable = newChapters.size - newLocked
-        return if (regressed) {
-            setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_INCOMPLETE_DATA)
-            NovelRefreshResult.Warned(newChapters.size, newReadable, newLocked)
-        } else {
-            updateIssueDao.clearForNovel(novel.id)
-            NovelRefreshResult.Ok(newChapters.size, newReadable, newLocked)
-        }
+        updateIssueDao.clearForNovel(novel.id)
+        return NovelRefreshResult.Ok(newChapters.size, newReadable, newLocked)
     }
 
-    /** True when the source dropped a cover the novel previously had. */
-    private fun coverRegressed(old: NovelEntity, fetched: Novel): Boolean =
-        !old.thumbnailUrl.isNullOrBlank() && fetched.thumbnailUrl.isNullOrBlank()
-
+    /**
+     * Only a library update counts towards the failures in a row: trying again by hand from the
+     * list of problems must not turn one bad evening into a warning.
+     */
     private suspend fun setIssue(
         novel: NovelEntity,
         pkg: String,
         severity: UpdateIssueSeverity,
         message: String,
+        inLibraryUpdate: Boolean,
     ) {
-        updateIssueDao.setIssue(
-            UpdateIssueEntity(
-                novelId = novel.id,
-                sourcePackage = pkg,
-                novelUrl = novel.url,
-                novelTitle = novel.title,
-                severity = severity.ordinal,
-                message = message,
-                occurredAt = System.currentTimeMillis(),
-            ),
+        val issue = UpdateIssueEntity(
+            novelId = novel.id,
+            sourcePackage = pkg,
+            novelUrl = novel.url,
+            novelTitle = novel.title,
+            severity = severity.ordinal,
+            message = message,
+            occurredAt = System.currentTimeMillis(),
         )
+        if (inLibraryUpdate) updateIssueDao.recordFailure(issue) else updateIssueDao.setIssue(issue)
     }
 
     /** Stores what went wrong in plain terms; the raw error only goes to the log. */
-    private suspend fun setFailure(novel: NovelEntity, pkg: String, e: Throwable) {
+    private suspend fun setFailure(novel: NovelEntity, pkg: String, e: Throwable, inLibraryUpdate: Boolean) {
         Log.w(TAG, "Refresh failed for novel ${novel.id}", e)
-        setIssue(novel, pkg, UpdateIssueSeverity.ERROR, updateFailureFor(e).code)
+        setIssue(novel, pkg, UpdateIssueSeverity.ERROR, updateFailureFor(e).code, inLibraryUpdate)
     }
 
     private sealed interface NovelRefreshResult {
-        val newChapters: Int get() = 0
-        val newReadable: Int get() = 0
-        val newLocked: Int get() = 0
-
         data class Ok(
-            override val newChapters: Int,
-            override val newReadable: Int = newChapters,
-            override val newLocked: Int = 0,
+            val newChapters: Int,
+            val newReadable: Int = newChapters,
+            val newLocked: Int = 0,
         ) : NovelRefreshResult
-        data class Warned(
-            override val newChapters: Int,
-            override val newReadable: Int = newChapters,
-            override val newLocked: Int = 0,
-        ) : NovelRefreshResult
+
+        /** Nothing was changed, and the problem was recorded. */
+        data object Warned : NovelRefreshResult
         data object Failed : NovelRefreshResult
         data object Skipped : NovelRefreshResult
     }

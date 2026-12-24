@@ -797,8 +797,12 @@ class ReaderIntegrationTest {
         val queued = history.open(LOCAL_PKG, false, accepted.openedAt + 1) { releaseOpen.await() }!!
         try {
             val clear = context.getString(R.string.history_clear_reading)
-            compose.onNodeWithContentDescription(clear).performClick()
+            compose.onNodeWithContentDescription(context.getString(R.string.action_more_actions)).performClick()
+            waitText(clear)
+            compose.onNodeWithText(clear).performClick()
             waitText(context.getString(R.string.history_clear_reading_title))
+            // The menu closes first, so that only the button of the dialog has this text.
+            compose.waitForIdle()
             compose.onNodeWithText(clear).performClick()
             compose.waitForIdle()
         } finally {
