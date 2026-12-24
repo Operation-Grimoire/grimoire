@@ -43,23 +43,37 @@ interface UpdateIssueDao {
     suspend fun dismissAll(novelIds: List<Long>) = novelIds.forEach { dismiss(it) }
 
     /**
-     * Replaces any existing issue for the novel, keeping exactly one row per novel. The same
-     * problem keeps its count and stays dismissed.
+     * Stores what a try by hand ran into. Only library updates count, so the failures in a row
+     * stay as they are. If the new problem would not warn yet and the stored one does, the stored
+     * one stays: the novel still doesn't update, and the user must not lose sight of that.
      */
     @Transaction
-    suspend fun setIssue(issue: UpdateIssueEntity) = replace(issue, addFailures = 0)
+    suspend fun setIssue(issue: UpdateIssueEntity) {
+        val stored = getForNovel(issue.novelId)
+        val next = issue.after(stored, addFailures = 0)
+        if (stored != null && stored.warns() && next.fails() && !next.warns()) return
+        replace(next)
+    }
 
-    /** [setIssue] for a library update that failed: the same problem counts one more. */
+    /** Stores why a library update failed for the novel: one more failure in a row. */
     @Transaction
-    suspend fun recordFailure(issue: UpdateIssueEntity) = replace(issue, addFailures = 1)
+    suspend fun recordFailure(issue: UpdateIssueEntity) =
+        replace(issue.after(getForNovel(issue.novelId), addFailures = 1))
 
-    private suspend fun replace(issue: UpdateIssueEntity, addFailures: Int) {
-        val same = getForNovel(issue.novelId)
-            ?.takeIf { updateProblemFor(it.message) == updateProblemFor(issue.message) }
+    /** Keeps exactly one row per novel. */
+    private suspend fun replace(issue: UpdateIssueEntity) {
         clearForNovel(issue.novelId)
-        insert(
-            if (same == null) issue
-            else issue.copy(failures = same.failures + addFailures, dismissed = same.dismissed),
-        )
+        insert(issue)
     }
 }
+
+/** This problem following [stored]: failures count on whatever their reason, only the same problem stays dismissed. */
+private fun UpdateIssueEntity.after(stored: UpdateIssueEntity?, addFailures: Int) = copy(
+    failures = (stored?.takeIf { it.fails() }?.failures ?: 0) + addFailures,
+    dismissed = stored != null && stored.dismissed && updateProblemFor(stored.message) == updateProblemFor(message),
+)
+
+/** Whether the novel didn't update, rather than updated with a remark. */
+private fun UpdateIssueEntity.fails() = updateProblemFor(message).warnsAfter != null
+
+private fun UpdateIssueEntity.warns() = !dismissed && updateProblemFor(message).needsAttention(failures)

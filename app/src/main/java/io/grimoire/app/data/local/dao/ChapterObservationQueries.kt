@@ -29,6 +29,9 @@ internal const val DOWNLOAD_COUNT_QUERY = """
  * When each chapter was first finished, for counts by week. Finishing a chapter in Incognito
  * marks it read like any other, so only chapters that also are in History count: Incognito
  * writes nothing there. Marking chapters read without opening them doesn't count either.
+ *
+ * No index of History starts with the novel's address, so its rows are put in one list that is
+ * searched for each chapter. An address has no line break.
  */
 internal const val CHAPTER_READ_TIMES_QUERY = """
     SELECT ch.firstReadAt FROM chapters ch
@@ -36,15 +39,20 @@ internal const val CHAPTER_READ_TIMES_QUERY = """
     LEFT JOIN categories c ON c.id = n.categoryId
     WHERE ch.firstReadAt >= :since
       AND (:excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0)
-      AND EXISTS (SELECT 1 FROM reading_history h WHERE h.novelUrl = n.url AND h.chapterUrl = ch.url)
+      AND n.url || char(10) || ch.url IN (SELECT novelUrl || char(10) || chapterUrl FROM reading_history)
 """
 
-/** History names its novel by id when it knows it, so a hidden novel is also looked up by address. */
+private const val HIDDEN_NOVELS = "FROM novels n INNER JOIN categories c ON c.id = n.categoryId WHERE c.isHidden = 1"
+
+/**
+ * History names its novel by id when it knows it, so a hidden novel is also looked up by address.
+ * In two lists: with an OR, every row would be compared with every novel.
+ */
 internal const val LAST_OPENED_QUERY = """
     SELECT MAX(h.openedAt) FROM reading_history h
-    WHERE :excludeHidden = 0 OR NOT EXISTS (
-        SELECT 1 FROM novels n INNER JOIN categories c ON c.id = n.categoryId
-        WHERE c.isHidden = 1 AND (n.id = h.novelId OR n.url = h.novelUrl)
+    WHERE :excludeHidden = 0 OR (
+        IFNULL(h.novelId, -1) NOT IN (SELECT n.id $HIDDEN_NOVELS)
+        AND h.novelUrl NOT IN (SELECT n.url $HIDDEN_NOVELS)
     )
 """
 

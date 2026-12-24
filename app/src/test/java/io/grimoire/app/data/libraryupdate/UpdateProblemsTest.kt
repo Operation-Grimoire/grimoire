@@ -59,11 +59,30 @@ class UpdateProblemsTest {
         assertEquals(0, warned())
     }
 
-    @Test fun `a different problem starts the count again`() = runTest {
-        repeat(2) { dao.recordFailure(issue(ISSUE_NO_CHAPTERS)) }
-        dao.recordFailure(issue(UpdateFailure.UNREADABLE.code))
-        assertEquals(1, dao.getForNovel(1)!!.failures)
-        assertEquals(0, warned())
+    @Test fun `updates that fail for changing reasons are failures in a row`() = runTest {
+        val reasons = listOf(
+            UpdateFailure.NO_CONNECTION.code, UpdateFailure.NOT_RESPONDING.code, UpdateFailure.NO_CONNECTION.code, ISSUE_NO_CHAPTERS,
+        )
+        assertEquals(listOf(0, 0, 1, 1), reasons.map { dao.recordFailure(issue(it)); warned() })
+        assertEquals(4, dao.getForNovel(1)!!.failures)
+    }
+
+    @Test fun `an update with a remark ends the failures in a row`() = runTest {
+        for (remark in listOf(ISSUE_MANY_CHAPTERS, ISSUE_INCOMPLETE_DATA)) {
+            repeat(2) { dao.recordFailure(issue(ISSUE_NO_CHAPTERS)) }
+            dao.recordFailure(issue(remark))
+            assertEquals(remark, listOf(0, 0, 1), List(3) { dao.recordFailure(issue(ISSUE_NO_CHAPTERS)); warned() })
+            dao.clearForNovel(1)
+        }
+    }
+
+    @Test fun `novels skipped with a blocked source warn at once like those that failed`() = runTest {
+        val gate = SourceSyncGate()
+        for (id in 1L..10L) {
+            val tried = gate.run({ SourceSyncOutcome.Failure(UpdateFailure.BLOCKED) }) { UpdateFailure.BLOCKED.code }
+            dao.recordFailure(issue(tried ?: skippedNovelIssue(gate.lastFailure), id))
+        }
+        assertEquals(10, warned())
     }
 
     @Test fun `a novel that fails or is skipped with its source has the same problem`() = runTest {
@@ -76,10 +95,42 @@ class UpdateProblemsTest {
     @Test fun `trying again by hand keeps the count and the dismissal`() = runTest {
         dao.recordFailure(issue(ISSUE_NO_CHAPTERS))
         repeat(3) { dao.setIssue(issue(ISSUE_NO_CHAPTERS)) }
+        dao.setIssue(issue(UpdateFailure.NO_CONNECTION.code))
         assertEquals(1, dao.getForNovel(1)!!.failures)
+        assertEquals(UpdateFailure.NO_CONNECTION.code, dao.getForNovel(1)!!.message)
         dao.dismiss(1)
-        dao.setIssue(issue(ISSUE_NO_CHAPTERS))
+        dao.setIssue(issue(UpdateFailure.NO_CONNECTION.code))
         assertTrue(dao.getForNovel(1)!!.dismissed)
+    }
+
+    @Test fun `a problem first met by hand is no failed update`() = runTest {
+        repeat(4) { dao.setIssue(issue(ISSUE_NO_CHAPTERS)) }
+        assertEquals(0, dao.getForNovel(1)!!.failures)
+        assertEquals(listOf(0, 0, 1), List(3) { dao.recordFailure(issue(ISSUE_NO_CHAPTERS)); warned() })
+    }
+
+    @Test fun `what only the user can fix also warns when met by hand`() = runTest {
+        dao.setIssue(issue(UpdateFailure.BLOCKED.code))
+        assertEquals(1, warned())
+        assertEquals(0, dao.getForNovel(1)!!.failures)
+    }
+
+    @Test fun `trying again by hand never hides a novel that still fails`() = runTest {
+        val failing = UpdateFailure.entries.map { it.code } + listOf(ISSUE_SOURCE_MISSING, ISSUE_NO_CHAPTERS, ISSUE_CHAPTER_LIST_CHANGED)
+        for (before in failing) for (byHand in failing) {
+            dao.clearForNovel(1)
+            do dao.recordFailure(issue(before)) while (warned() == 0)
+            val count = dao.getForNovel(1)!!.failures
+            dao.setIssue(issue(byHand))
+            assertEquals("$before, then $byHand", 1, warned())
+            assertEquals("$before, then $byHand", count, dao.getForNovel(1)!!.failures)
+        }
+    }
+
+    @Test fun `trying again by hand clears the warning once the novel updates`() = runTest {
+        repeat(3) { dao.recordFailure(issue(ISSUE_NO_CHAPTERS)) }
+        dao.setIssue(issue(ISSUE_MANY_CHAPTERS))
+        assertEquals(0, warned())
     }
 
     @Test fun `a dismissed problem stays away until it is a different one`() = runTest {

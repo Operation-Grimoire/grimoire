@@ -34,19 +34,28 @@ class LibraryUpdateMonitor @Inject constructor(
             getWorkInfosForUniqueWorkFlow(LibraryUpdateWorker.ONE_OFF_NAME),
             getWorkInfosForUniqueWorkFlow(LibraryUpdateWorker.UNIQUE_PERIODIC_NAME),
         ) { oneOff, periodic ->
-            (oneOff + periodic).firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.let { data ->
-                libraryUpdateProgress(
-                    done = data.getInt(LibraryUpdateWorker.KEY_DONE, 0),
-                    total = data.getInt(LibraryUpdateWorker.KEY_TOTAL, 0),
-                    title = data.getString(LibraryUpdateWorker.KEY_TITLE),
-                )
-            }
+            shownProgress(
+                (oneOff + periodic).filter { it.state == WorkInfo.State.RUNNING }.map { work ->
+                    libraryUpdateProgress(
+                        done = work.progress.getInt(LibraryUpdateWorker.KEY_DONE, 0),
+                        total = work.progress.getInt(LibraryUpdateWorker.KEY_TOTAL, 0),
+                        title = work.progress.getString(LibraryUpdateWorker.KEY_TITLE),
+                    )
+                },
+            )
         }.distinctUntilChanged()
     }
 
     /** Stops the running update and keeps the schedule. */
     fun cancel() = scheduler.cancelRunning()
 }
+
+/**
+ * The one of the [running] updates to show. An update started while another runs waits for it, and
+ * has no total until it is its turn.
+ */
+internal fun shownProgress(running: List<LibraryUpdateProgress>): LibraryUpdateProgress? =
+    running.firstOrNull { it.total > 0 } ?: running.firstOrNull()
 
 internal fun libraryUpdateProgress(done: Int, total: Int, title: String?) = LibraryUpdateProgress(
     done = done.coerceIn(0, total.coerceAtLeast(0)),
