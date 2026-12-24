@@ -2,6 +2,8 @@ package io.grimoire.app.data.reading
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.sync.LibraryMirror
+import io.grimoire.reading.place.ContinueChapter
+import io.grimoire.reading.place.ContinueRule
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncLimits
 import io.grimoire.reading.sync.SyncRecord
@@ -13,13 +15,6 @@ internal data class ResolvedResume(
     val chapterUrl: String,
     val openedAt: Long?,
 )
-
-/**
- * Margin above [ChapterEntity.firstReadAt] required to treat a reopen of a completed chapter as
- * a genuine reread rather than partial progress left behind when a chapter is marked read
- * (completion timestamps are floored to whole seconds).
- */
-internal const val REREAD_AFTER_COMPLETION_MS = 1_000L
 
 /**
  * Resolves the resume target for a novel from the latest local reading-history entry and the
@@ -58,42 +53,16 @@ internal fun resolveResume(
 
 /**
  * Picks the chapter for the "Continue" action on Novel Detail and the Library tab's
- * continue-reading shortcut.
- *
- * When a resume chapter exists and is unlocked:
- * - If unread, resume it directly.
- * - If already read, resume it only when it is a genuine reread reopened after completion
- *   (`openedAt >= firstReadAt + REREAD_AFTER_COMPLETION_MS`) with partial progress (`0 < readProgress < 1`).
- * - Otherwise (finished or explicitly marked read), advance to the next unread unlocked chapter after it.
- *
- * Falls back to the first unread unlocked chapter, else the last unlocked chapter,
- * else the last chapter.
+ * continue-reading shortcut, by the rule every Grimoire app shares ([ContinueRule]).
  */
 internal fun selectContinueChapter(
     chapters: List<ChapterEntity>,
     resume: ResolvedResume?,
 ): ChapterEntity? {
-    if (chapters.isEmpty()) return null
     val sorted = chapters.sortedBy { it.chapterNumber }
-    val resumeIndex = resume?.chapterUrl?.let { url -> sorted.indexOfFirst { it.url == url } } ?: -1
-    if (resumeIndex >= 0) {
-        val target = sorted[resumeIndex]
-        if (!target.locked) {
-            if (!target.read) return target
-            val firstReadAt = target.firstReadAt
-            val openedAt = resume?.openedAt
-            val rereadInProgress = firstReadAt != null &&
-                openedAt != null &&
-                openedAt >= firstReadAt + REREAD_AFTER_COMPLETION_MS &&
-                target.readProgress > 0f &&
-                target.readProgress < 1f
-            if (rereadInProgress) return target
-            sorted.drop(resumeIndex + 1).firstOrNull { !it.read && !it.locked }?.let { return it }
-        }
-    }
-    return sorted.firstOrNull { !it.read && !it.locked }
-        ?: sorted.lastOrNull { !it.locked }
-        ?: sorted.lastOrNull()
+    val opened = resume?.let { last -> sorted.indexOfFirst { it.url == last.chapterUrl } }
+    val states = sorted.map { ContinueChapter(it.read, it.locked, it.readProgress.toDouble(), it.firstReadAt) }
+    return ContinueRule.select(states, opened, resume?.openedAt)?.let(sorted::get)
 }
 
 /**
