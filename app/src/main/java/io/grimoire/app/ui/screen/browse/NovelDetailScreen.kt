@@ -111,6 +111,7 @@ fun NovelDetailScreen(
     val bookFile by bookLocker.view.collectAsState()
     val showBookLocker = bookFile?.let(::bookLockerCardVisible) == true
     val chapters by viewModel.chapters.collectAsState()
+    val chaptersRead by viewModel.chaptersRead.collectAsState()
     val isLoadingNovel by viewModel.isLoadingNovel.collectAsState()
     val isLoadingChapters by viewModel.isLoadingChapters.collectAsState()
     val novelError by viewModel.novelError.collectAsState()
@@ -797,7 +798,7 @@ fun NovelDetailScreen(
                                                 displayedChapters.size,
                                                 chapters.size,
                                             )
-                                            chapters.isEmpty() && (isLoadingChapters || chaptersError != null) ->
+                                            chapters.isEmpty() && (!chaptersRead || isLoadingChapters || chaptersError != null) ->
                                                 stringResource(R.string.novel_chapters_title)
                                             total > 0 -> stringResource(R.string.novel_read_progress, read, total)
                                             else -> pluralStringResource(
