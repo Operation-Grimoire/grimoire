@@ -98,3 +98,25 @@ internal const val LIBRARY_STATS_QUERY = """
       (SELECT COUNT(*) FROM chapters ch
          JOIN shown ON ch.novelId = shown.id WHERE ch.downloadStatus IN (3, 5, 6, 7)) AS downloadedChapters
 """
+
+// A chapter's entries follow it to another address. See `ChapterListRefresher`.
+
+/** An entry can lack the novel's row id, or name its source as it was before a reinstall. Not both. */
+internal const val HISTORY_ADDRESSES_QUERY = """
+    SELECT id, chapterUrl FROM reading_history
+    WHERE novelUrl = :novel AND (novelId = :novelId OR sourcePackage = :source)
+"""
+
+internal const val DELETE_OLDER_HISTORY = """
+    DELETE FROM reading_history WHERE id = :id AND openedAt <= (
+        SELECT o.openedAt FROM reading_history o WHERE o.sourcePackage = reading_history.sourcePackage
+          AND o.novelUrl = reading_history.novelUrl AND o.chapterUrl = :than
+    )
+"""
+
+internal const val MOVE_HISTORY = "UPDATE OR REPLACE reading_history SET chapterUrl = :to WHERE id = :id"
+
+internal const val UPDATE_ADDRESSES_QUERY = "SELECT DISTINCT chapterUrl FROM library_updates WHERE novelId = :novelId"
+
+internal const val MOVE_UPDATES =
+    "UPDATE library_updates SET chapterUrl = :to WHERE novelId = :novelId AND chapterUrl = :from"

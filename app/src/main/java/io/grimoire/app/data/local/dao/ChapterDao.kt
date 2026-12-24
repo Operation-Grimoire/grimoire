@@ -139,7 +139,8 @@ interface ChapterDao {
      * [updates] rewrites only the scraped metadata, leaving read state and download
      * state untouched;
      * [deleteIds] drops rows the source no longer lists; [inserts] adds genuinely new
-     * chapters. Matched chapters also keep their row id (downloads/images key off it).
+     * chapters, and their row ids are returned. Matched chapters also keep their row id.
+     * What names a chapter by its address does not follow by itself: see `ChapterListRefresher`.
      *
      * A library sync reconciles many novels concurrently; pulling every chapter's
      * downloaded text into a `List` just to write it straight back is what exhausted
@@ -150,12 +151,13 @@ interface ChapterDao {
         deleteIds: List<Long>,
         updates: List<ChapterMetaUpdate>,
         inserts: List<ChapterEntity>,
-    ) {
-        if (deleteIds.isNotEmpty()) deleteByIds(deleteIds)
+    ): List<Long> {
+        // A source that restructured can drop more rows than SQLite takes arguments.
+        deleteIds.chunked(999).forEach { deleteByIds(it) }
         for (u in updates) {
             updateChapterMeta(u.id, u.url, u.name, u.uploadDate, u.chapterNumber, u.translator, u.locked)
         }
-        if (inserts.isNotEmpty()) insertAll(inserts)
+        return if (inserts.isEmpty()) emptyList() else insertAll(inserts)
     }
 
     @Upsert

@@ -42,6 +42,30 @@ class ImageFileMaintenanceTest {
     }
 
     @Test
+    fun imagesGoWithAChapterThatMoved() {
+        val from = File(folder.root, "old")
+        val to = File(folder.root, "new")
+        moveImageFiles(from, to)
+        assertFalse(to.exists())
+
+        File(from, "revision-1").mkdirs()
+        File(from, "revision-1/0").writeText("picture")
+        moveImageFiles(from, to)
+        assertEquals("picture", File(to, "revision-1/0").readText())
+        assertFalse(from.exists())
+
+        // Something is there already: it stays, and what it lacks is added.
+        File(from, "revision-1").mkdirs()
+        File(from, "revision-1/0").writeText("other")
+        File(from, "revision-2").mkdirs()
+        File(from, "revision-2/0").writeText("second")
+        moveImageFiles(from, to)
+        assertEquals("picture", File(to, "revision-1/0").readText())
+        assertEquals("second", File(to, "revision-2/0").readText())
+        assertFalse(from.exists())
+    }
+
+    @Test
     fun newStoreCleansOrphanPartsAcrossChapters() {
         val chapter = folder.newFolder("novel", "chapter")
         val orphan = File(chapter, "image-orphan.part").apply { writeText("partial") }
