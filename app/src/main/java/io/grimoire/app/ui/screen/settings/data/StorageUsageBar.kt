@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.data.storage.StorageBreakdown
+import io.grimoire.app.data.storage.StorageFiles
 
 /**
  * What takes up storage, in the order of the bar. The colors only tell the parts apart. Each pair
@@ -40,18 +41,15 @@ internal enum class StoragePart(@param:StringRes val title: Int, val light: Colo
     InstallerFiles(R.string.data_installer_files, Color(0xFF008A17), Color(0xFF0AAC23)),
 }
 
+/** The parts add up to [StorageFiles.usedBytes]. */
 internal fun StorageBreakdown.bytesOf(part: StoragePart): Long = when (part) {
-    StoragePart.Downloads -> downloadedTextBytes + downloadedImageBytes
-    StoragePart.BookFiles -> bookFileBytes
-    // Downloaded text is stored in the database, and is counted with the downloads.
-    StoragePart.LibraryData -> (databaseBytes - downloadedTextBytes).coerceAtLeast(0)
-    StoragePart.Covers -> coverCacheBytes
-    StoragePart.Extensions -> privateExtensionsBytes
-    StoragePart.InstallerFiles -> installerBytes
+    StoragePart.Downloads -> downloadedTextBytes + files.chapterImageBytes
+    StoragePart.BookFiles -> files.bookFileBytes
+    StoragePart.LibraryData -> libraryDataBytes
+    StoragePart.Covers -> files.coverCacheBytes
+    StoragePart.Extensions -> files.privateExtensionsBytes
+    StoragePart.InstallerFiles -> files.installerBytes
 }
-
-/** All of [StoragePart], each byte once. */
-internal val StorageBreakdown.usedBytes: Long get() = StoragePart.entries.sumOf { bytesOf(it) }
 
 /**
  * One bar of all storage used, with a legend. Both are there while [breakdown] is still null, so

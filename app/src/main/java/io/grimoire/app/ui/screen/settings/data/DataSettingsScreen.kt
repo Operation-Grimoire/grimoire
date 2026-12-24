@@ -79,7 +79,7 @@ fun DataSettingsScreen(
         overlay = { if (state.loading || state.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) },
     ) {
         val b = state.breakdown
-        val used = b?.let { bytes(it.usedBytes) }
+        val used = b?.let { bytes(it.files.usedBytes) }
         val usedDescription = used?.let { stringResource(R.string.data_usage_description, it) }
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -99,8 +99,8 @@ fun DataSettingsScreen(
         SettingsSectionHeader(stringResource(R.string.data_clearable))
         ClearableRow(
             SettingEntry.CoverCache,
-            detail = b?.let { bytes(it.coverCacheBytes) },
-            enabled = b != null && b.coverCacheBytes > 0 && !state.busy,
+            detail = b?.let { bytes(it.files.coverCacheBytes) },
+            enabled = b != null && b.files.coverCacheBytes > 0 && !state.busy,
             onClear = { confirm = ConfirmTarget.COVER_CACHE },
         )
         ClearableRow(
@@ -111,17 +111,17 @@ fun DataSettingsScreen(
         )
         ClearableRow(
             SettingEntry.InstallerFiles,
-            detail = b?.let { bytes(it.installerBytes) },
+            detail = b?.let { bytes(it.files.installerBytes) },
             enabled = b != null && b.installerCount > 0 && !state.busy,
             onClear = { confirm = ConfirmTarget.INSTALLERS },
         )
 
         SettingsSectionHeader(stringResource(R.string.data_in_use))
         StorageRow(stringResource(R.string.data_chapter_text), b?.let { bytes(it.downloadedTextBytes) })
-        StorageRow(stringResource(R.string.data_chapter_images), b?.let { bytes(it.downloadedImageBytes) })
-        StorageRow(stringResource(R.string.data_book_files), b?.let { bytes(it.bookFileBytes) })
-        StorageRow(stringResource(R.string.data_extensions), b?.let { bytes(it.privateExtensionsBytes) })
-        StorageRow(stringResource(R.string.data_database), b?.let { bytes(it.bytesOf(StoragePart.LibraryData)) })
+        StorageRow(stringResource(R.string.data_chapter_images), b?.let { bytes(it.files.chapterImageBytes) })
+        StorageRow(stringResource(R.string.data_book_files), b?.let { bytes(it.files.bookFileBytes) })
+        StorageRow(stringResource(R.string.data_extensions), b?.let { bytes(it.files.privateExtensionsBytes) })
+        StorageRow(stringResource(R.string.data_database), b?.let { bytes(it.libraryDataBytes) })
     }
 
     confirm?.let { target ->

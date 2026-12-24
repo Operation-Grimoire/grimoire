@@ -13,14 +13,11 @@ import io.grimoire.app.data.preferences.TtsPreferences
 import io.grimoire.app.data.preferences.UiPreferences
 import io.grimoire.app.data.schedule.ScheduleUnit
 import io.grimoire.app.data.storage.StorageManager
-import io.grimoire.app.ui.screen.settings.data.usedBytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,10 +48,8 @@ class SettingsHomeViewModel @Inject constructor(
         SettingsHomeState(theme, layout, updates, font, fontSize, readAloud, backups)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val _storageBytes = MutableStateFlow<Long?>(null)
-
-    /** Null until it is measured for the first time. */
-    val storageBytes: StateFlow<Long?> = _storageBytes.asStateFlow()
+    /** The last total stays while a new one is measured. Null until there is one. */
+    val storageBytes: StateFlow<Long?> = storageManager.lastUsedBytes
     private var measuring: Job? = null
 
     /** Measures again, for when the reader comes back from a page that changed it. */
@@ -62,7 +57,7 @@ class SettingsHomeViewModel @Inject constructor(
         measuring?.cancel()
         measuring = viewModelScope.launch {
             try {
-                _storageBytes.value = storageManager.measure().usedBytes
+                storageManager.usedBytes()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
