@@ -17,25 +17,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
@@ -61,8 +56,10 @@ import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.ui.PendingAddRepo
 import io.grimoire.app.ui.component.AppSearchField
+import io.grimoire.app.ui.component.FloatingToolbar
 import io.grimoire.app.ui.component.ListEmptyState
 import io.grimoire.app.ui.component.SourceListSkeleton
+import io.grimoire.app.ui.component.ToolbarAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import io.grimoire.app.R
@@ -89,6 +86,7 @@ fun ExtensionsScreen(
     val rateLimitPrompt by viewModel.rateLimitPrompt.collectAsState()
     val nameFilter by viewModel.nameFilter.collectAsState()
     val languageFilter by viewModel.languageFilter.collectAsState()
+    val languagesChosen by viewModel.languagesChosen.collectAsState()
     val adultFilter by viewModel.adultFilter.collectAsState()
     val section by viewModel.section.collectAsState()
 
@@ -154,7 +152,7 @@ fun ExtensionsScreen(
     val searchFocusRequester = remember { FocusRequester() }
     // A query always keeps its field on screen, so the list never looks unfiltered.
     val searchActive = searchOpen || nameFilter.isNotBlank()
-    val narrowed = nameFilter.isNotBlank() || languageFilter.isNotEmpty() || adultFilter != AdultFilter.ALL
+    val narrowed = nameFilter.isNotBlank() || languagesChosen || adultFilter != AdultFilter.ALL
     val filtersActive = narrowed || section != ExtensionSection.ALL
 
     val exitSearch = {
@@ -203,9 +201,7 @@ fun ExtensionsScreen(
                         // Repos + Search + Filter live in the floating bottom toolbar;
                         // Update-all stays here since it's contextual.
                         if ((ui?.updateCount ?: 0) > 0) {
-                            PlainTooltipIconButton(onClick = viewModel::updateAll, tooltip = stringResource(R.string.extensions_update_all)) {
-                                Icon(AppIcons.SystemUpdateAlt, contentDescription = stringResource(R.string.extensions_update_all))
-                            }
+                            TextButton(onClick = viewModel::updateAll) { Text(stringResource(R.string.extensions_update_all)) }
                         }
                     },
                 )
@@ -255,7 +251,7 @@ fun ExtensionsScreen(
             val list = loadedUi.inSection(section)
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 96.dp),
             ) {
                 if (authRequiredRepos.isNotEmpty()) {
                     item(key = "__auth__") {
@@ -295,9 +291,11 @@ fun ExtensionsScreen(
                                     section = section,
                                     hasRepositories = loadedRepos.isNotEmpty(),
                                     loadFailed = failedRepos.isNotEmpty(),
+                                    hiddenByLanguage = loadedUi.hiddenByLanguage > 0,
                                 ),
                                 failedRepoNames = failedRepos.map { it.name },
                                 onClearFilters = { searchOpen = false; viewModel.clearFilters() },
+                                onShowAllLanguages = viewModel::showAllLanguages,
                                 onRetry = viewModel::refresh,
                                 onAddRepository = { repoPage = RepoPage.Add() },
                             )
@@ -337,6 +335,17 @@ fun ExtensionsScreen(
                 } else {
                     items(list, key = { it.packageName }) { extensionRow(it) }
                 }
+
+                val listsAvailable = section == ExtensionSection.ALL || section == ExtensionSection.AVAILABLE
+                if (listsAvailable && list.isNotEmpty() && loadedUi.hiddenByLanguage > 0) {
+                    item(key = "__other_languages__") {
+                        Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                            TextButton(onClick = viewModel::showAllLanguages) {
+                                Text(stringResource(R.string.tts_show_all_languages))
+                            }
+                        }
+                    }
+                }
             }
 
             // Floating pill mirroring Browse: Repos + Filter + Search anchored
@@ -358,10 +367,11 @@ fun ExtensionsScreen(
             section = section,
             onSection = viewModel::setSection,
             updateCount = ui?.updateCount ?: 0,
-            languages = ui?.languages.orEmpty(),
+            // A chosen language stays in the list even if no extension has it, so it can be turned off.
+            languages = (ui?.languages.orEmpty() + languageFilter).distinct().sorted(),
             selectedLanguages = languageFilter,
             onToggleLanguage = viewModel::toggleLanguage,
-            onClearLanguages = viewModel::clearLanguageFilter,
+            onClearLanguages = viewModel::showAllLanguages,
             adultFilter = adultFilter,
             onAdultFilter = viewModel::setAdultFilter,
             onDismiss = { showFilters = false },
@@ -469,11 +479,17 @@ private fun ExtensionsEmptyState(
     reason: ExtensionsEmpty,
     failedRepoNames: List<String>,
     onClearFilters: () -> Unit,
+    onShowAllLanguages: () -> Unit,
     onRetry: () -> Unit,
     onAddRepository: () -> Unit,
 ) {
     val clear = stringResource(R.string.action_clear_filters)
     when (reason) {
+        ExtensionsEmpty.OTHER_LANGUAGES -> ListEmptyState(
+            stringResource(R.string.extensions_none_match),
+            actionLabel = stringResource(R.string.tts_show_all_languages),
+            onAction = onShowAllLanguages,
+        )
         ExtensionsEmpty.NO_MATCHES ->
             ListEmptyState(stringResource(R.string.extensions_none_match), actionLabel = clear, onAction = onClearFilters)
         ExtensionsEmpty.NONE_INSTALLED ->
@@ -506,44 +522,23 @@ private fun ExtensionsBottomToolbar(
     filterActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 3.dp,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            val reposLabel = stringResource(R.string.extensions_repositories)
-            PlainTooltipIconButton(onClick = onRepos, tooltip = reposLabel) {
-                Icon(
-                    AppIcons.Storage,
-                    contentDescription = reposLabel,
-                    modifier = Modifier.tourTarget(TourKey.RepoManager),
-                )
-            }
-            val filterLabel = stringResource(R.string.extensions_filters)
-            PlainTooltipIconButton(onClick = onFilter, tooltip = filterLabel) {
-                Icon(
-                    AppIcons.FilterList,
-                    contentDescription = filterLabel,
-                    tint = if (filterActive) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        LocalContentColor.current
-                    },
-                )
-            }
-            val searchLabel = stringResource(R.string.action_search)
-            PlainTooltipIconButton(onClick = onSearch, tooltip = searchLabel) {
-                Icon(
-                    AppIcons.Search,
-                    contentDescription = searchLabel,
-                )
-            }
-        }
+    FloatingToolbar(modifier) {
+        ToolbarAction(
+            icon = AppIcons.Storage,
+            label = stringResource(R.string.extensions_repositories),
+            onClick = onRepos,
+            modifier = Modifier.tourTarget(TourKey.RepoManager),
+        )
+        ToolbarAction(
+            icon = AppIcons.FilterList,
+            label = stringResource(R.string.library_filter_tab),
+            onClick = onFilter,
+            active = filterActive,
+        )
+        ToolbarAction(
+            icon = AppIcons.Search,
+            label = stringResource(R.string.action_search),
+            onClick = onSearch,
+        )
     }
 }

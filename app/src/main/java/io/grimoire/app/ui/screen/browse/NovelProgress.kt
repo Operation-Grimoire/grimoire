@@ -1,0 +1,45 @@
+package io.grimoire.app.ui.screen.browse
+
+import io.grimoire.app.R
+import io.grimoire.app.data.download.ChapterDownloadStatus
+import io.grimoire.app.data.local.entity.ChapterEntity
+import androidx.annotation.StringRes
+
+/** What of a novel is saved on this device, in the few words the novel page has room for. */
+internal sealed interface DownloadSummary {
+    data object Nothing : DownloadSummary
+
+    /** [count] chapters are downloading or wait for their turn. */
+    data class Downloading(val count: Int) : DownloadSummary
+    data class Some(val count: Int) : DownloadSummary
+    data object All : DownloadSummary
+}
+
+/** Locked chapters can't be downloaded, so they don't keep a novel from being all downloaded. */
+internal fun downloadSummary(chapters: List<ChapterEntity>): DownloadSummary {
+    val downloading = chapters.count { it.downloadStatus in ChapterDownloadStatus.IN_FLIGHT_ORDINALS }
+    if (downloading > 0) return DownloadSummary.Downloading(downloading)
+    val (saved, missing) = chapters.partition { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
+    return when {
+        saved.isEmpty() -> DownloadSummary.Nothing
+        missing.all { it.locked } -> DownloadSummary.All
+        else -> DownloadSummary.Some(saved.size)
+    }
+}
+
+/** The text of the main button. [chapter] fills in the chapter, for the texts that name one. */
+internal data class ReadButtonLabel(@param:StringRes val text: Int, val chapter: String? = null)
+
+/** The main button names its chapter: by number, else by name, else not at all. */
+internal fun readButtonLabel(chapter: ChapterEntity, continuing: Boolean): ReadButtonLabel {
+    val number = chapter.chapterNumber
+    val name = chapter.name.trim()
+    return when {
+        number > 0f -> ReadButtonLabel(
+            if (continuing) R.string.novel_continue_chapter else R.string.novel_start_chapter,
+            if (number % 1f == 0f) number.toInt().toString() else number.toString(),
+        )
+        name.isNotEmpty() -> ReadButtonLabel(if (continuing) R.string.novel_continue_named else R.string.novel_start_named, name)
+        else -> ReadButtonLabel(if (continuing) R.string.novel_continue else R.string.novel_start)
+    }
+}

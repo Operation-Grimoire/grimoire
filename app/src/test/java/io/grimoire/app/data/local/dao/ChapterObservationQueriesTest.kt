@@ -76,6 +76,39 @@ class ChapterObservationQueriesTest {
         }
     }
 
+    @Test fun statisticsLeaveOutHiddenNovelsWhileTheyAreLocked() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { sql ->
+                sql.execute("CREATE TABLE chapters (novelId INTEGER, wordCount INTEGER, firstReadAt INTEGER, read INTEGER, downloadStatus INTEGER)")
+                sql.execute("CREATE TABLE novels (id INTEGER, favorite INTEGER, categoryId INTEGER)")
+                sql.execute("CREATE TABLE categories (id INTEGER, isHidden INTEGER)")
+                sql.execute("INSERT INTO categories VALUES (10,1),(20,0)")
+                sql.execute("INSERT INTO novels VALUES (1,1,10),(2,1,20),(3,0,NULL)")
+                sql.execute("INSERT INTO chapters VALUES (1,100,5,1,3),(2,200,50,1,3),(2,0,NULL,0,0),(3,400,70,1,5)")
+                fun row(query: String, hidden: Int) = sql.executeQuery(query.replace(":excludeHidden", "$hidden")).use { rows ->
+                    rows.next()
+                    (1..rows.metaData.columnCount).associate { rows.metaData.getColumnLabel(it) to rows.getLong(it) }
+                }
+                assertEquals(
+                    mapOf("chaptersRead" to 3L, "wordsRead" to 700L, "novelsStarted" to 3L, "novelsCompleted" to 2L, "firstReadAt" to 5L, "lastReadAt" to 70L),
+                    row(READING_STATS_QUERY, 0),
+                )
+                assertEquals(
+                    mapOf("chaptersRead" to 2L, "wordsRead" to 600L, "novelsStarted" to 2L, "novelsCompleted" to 1L, "firstReadAt" to 50L, "lastReadAt" to 70L),
+                    row(READING_STATS_QUERY, 1),
+                )
+                assertEquals(
+                    mapOf("favoriteNovels" to 2L, "libraryChapters" to 3L, "libraryUnreadChapters" to 1L, "downloadedChapters" to 3L),
+                    row(LIBRARY_STATS_QUERY, 0),
+                )
+                assertEquals(
+                    mapOf("favoriteNovels" to 1L, "libraryChapters" to 2L, "libraryUnreadChapters" to 1L, "downloadedChapters" to 2L),
+                    row(LIBRARY_STATS_QUERY, 1),
+                )
+            }
+        }
+    }
+
     /** Novel 1 is in a hidden category, 2 in an open one and 3 in none. */
     private fun library(test: (sql: (String) -> Unit, query: (String) -> List<Long?>) -> Unit) {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->

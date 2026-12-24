@@ -1,0 +1,4 @@
+<resources>
+    <string name="action_add">新增</string>
+    <string name="library_category_hidden">已隱藏</string>
+</resources>

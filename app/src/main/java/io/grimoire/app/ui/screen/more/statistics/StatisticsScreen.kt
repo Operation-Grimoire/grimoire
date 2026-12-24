@@ -1,11 +1,14 @@
 package io.grimoire.app.ui.screen.more.statistics
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -15,14 +18,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
-import java.text.DateFormat
-import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,7 +49,7 @@ fun StatisticsScreen(
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
+        LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Text(
@@ -66,15 +68,14 @@ fun StatisticsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp),
                         )
+                    } else {
+                        WeeklyChart(statistics?.weeks, statistics?.firstWeek, Modifier.padding(top = 24.dp))
                     }
                 }
             }
             item { StatRow(R.string.statistics_words_read, reading?.wordsRead?.formatted()) }
             item { StatRow(R.string.statistics_novels_started, reading?.novelsStarted?.formatted()) }
             item { StatRow(R.string.statistics_novels_completed, reading?.novelsCompleted?.formatted()) }
-            reading?.lastReadAt?.takeIf { it > 0L }?.let { lastRead ->
-                item { StatRow(R.string.statistics_last_read, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(lastRead))) }
-            }
 
             item { SettingsSectionHeader(stringResource(R.string.statistics_library)) }
             item { StatRow(R.string.statistics_library_novels, library?.favoriteNovels?.formatted()) }
@@ -87,10 +88,16 @@ fun StatisticsScreen(
 
 @Composable
 private fun StatRow(labelRes: Int, value: String?) {
-    ListItem(
-        headlineContent = { Text(stringResource(labelRes)) },
-        trailingContent = { Text(value.orEmpty(), style = MaterialTheme.typography.bodyLarge) },
-    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(value.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 private fun Int.formatted(): String = "%,d".format(this)

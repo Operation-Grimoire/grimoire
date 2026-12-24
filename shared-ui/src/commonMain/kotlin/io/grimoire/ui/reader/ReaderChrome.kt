@@ -1,5 +1,6 @@
 package io.grimoire.ui.reader
 
+import io.grimoire.ui.component.LabeledActionButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -17,7 +17,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -39,13 +39,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.TooltipBottomBar
-import io.grimoire.ui.component.TooltipIconButton
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.ArrowBack
 import io.grimoire.ui.icon.NavigateBefore
@@ -121,7 +121,13 @@ private fun ProgressLabel(text: String?, colors: ReaderColors) {
 }
 
 /**
- * Reader bottom bar: previous, platform read-aloud controls, settings and next.
+ * How high [ReaderBottomBar] is without the system bar under it, which is Material's fixed height.
+ * The page leaves this much room after its last line, so the bar never lies over it.
+ */
+val ReaderBottomBarHeight = 80.dp
+
+/**
+ * Reader bottom bar: previous, platform read-aloud controls, settings and next, each with its name.
  * Slides in and out with [visible].
  */
 @Composable
@@ -146,20 +152,20 @@ fun ReaderBottomBar(
         containerColor = colors.background.copy(alpha = 0.95f),
         contentColor = colors.foreground,
     ) {
-        TooltipIconButton(
+        LabeledActionButton(
             icon = AppIcons.NavigateBefore,
             label = stringResource(Res.string.reader_previous_chapter),
             onClick = onPrevious,
             enabled = hasPrevious,
         )
         readAloud()
-        TooltipIconButton(
+        LabeledActionButton(
             icon = AppIcons.Settings,
             label = stringResource(Res.string.reader_settings),
             onClick = onSettings,
             modifier = settingsModifier,
         )
-        TooltipIconButton(
+        LabeledActionButton(
             icon = AppIcons.NavigateNext,
             label = stringResource(Res.string.reader_next_chapter),
             onClick = onNext,
@@ -271,15 +277,25 @@ fun ReaderNotice(
 /** The read-aloud slot of the bottom bar while speech is starting: same size as the button it stands in for. */
 @Composable
 fun RowScope.ReaderStartingButton(label: String, colors: ReaderColors, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
+    Column(
         modifier = modifier
             .weight(1f)
-            .height(56.dp)
+            .heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         CircularProgressIndicator(Modifier.size(24.dp), color = colors.foreground, strokeWidth = 2.dp)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.foreground,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
