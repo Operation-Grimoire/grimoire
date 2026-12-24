@@ -197,7 +197,7 @@ class LibraryMirrorTest {
 
         a.install()
         assertEquals(
-            LibraryMirror.TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+            LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
                 "table ${LibraryMirror.MIRRORED_RESUMES}",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
@@ -209,9 +209,9 @@ class LibraryMirrorTest {
         assertEquals(listOf("category 3 changed"), a.notes())
 
         a.uninstall()
-        // Whether incognito is on outlasts a sign-out.
+        // Whether incognito is on, and what notes what is made in it, outlasts a sign-out.
         assertEquals(
-            schema.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+            schema.keys + LibraryMirror.PRIVATE_TRIGGERS.keys.map { "trigger $it" } + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
                 "table ${LibraryMirror.MIRRORED_RESUMES}",
             a.database.schema().keys,
         )

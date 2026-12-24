@@ -15,6 +15,10 @@
     {
       "category": "fix",
       "text": "Keep getting changes from other devices when a daily sync limit is reached, and say when changes are waiting to be sent"
+    },
+    {
+      "category": "fix",
+      "text": "Keep chapters you finish in Incognito on this device, also after Incognito is turned off"
     }
   ],
   "desktop": []

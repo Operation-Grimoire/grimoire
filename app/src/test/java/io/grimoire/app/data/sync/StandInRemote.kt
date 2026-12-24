@@ -34,6 +34,9 @@ internal class StandInRemote : SyncRemote {
     /** The cursor each pull answers with. */
     var cursor = "cursor"
 
+    /** What the service's clock says in each answer. */
+    var serverTime = 0L
+
     /** When set, a pull waits for it. */
     var hold: CompletableDeferred<Unit>? = null
 
@@ -51,13 +54,13 @@ internal class StandInRemote : SyncRemote {
         sent += edits
         answer("push ${edits.size}")
         pushRefusals.removeFirstOrNull()?.let { throw it }
-        return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, 0)
+        return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, serverTime)
     }
 
     override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
         answer("pull")
         hold?.await()
-        return PullResponse(changes.toList().also { changes.clear() }, this.cursor, upToDate = true, serverTime = 0)
+        return PullResponse(changes.toList().also { changes.clear() }, this.cursor, upToDate = true, serverTime = serverTime)
     }
 
     fun pulls() = calls.count { it == "pull" }

@@ -2,6 +2,7 @@ package io.grimoire.app.data.local
 
 import androidx.room.withTransaction
 import io.grimoire.app.data.local.entity.*
+import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.anchor.CanonicalDocument
@@ -154,12 +155,20 @@ class RoomReadingStateDao @Inject constructor(
         if ((replayed && writes.isNotEmpty()) || (!replayed && chapters.size != batch.targets.size)) {
             return@withTransaction NovelReadingCompletionCommit.NotApplied(ReadingStateRejection.CONFLICT)
         }
+        val privately = SyncIncognito.isOn(database.openHelper.writableDatabase)
         for ((rowId, transition) in writes) {
-            applyTransition(rowId, transition)
-            database.readingPlaceDao().requestRead(rowId, batch.read, batch.atMillis)
+            applyTransition(rowId, transition, batch.atMillis, privately)
+            if (!privately) asked(rowId, batch.read, batch.atMillis)
         }
         currentCoroutineContext().ensureActive()
         NovelReadingCompletionCommit.Committed(replayed)
+    }
+
+    /** The user asked for this mark, whether or not it changed anything here. */
+    private suspend fun asked(chapterId: Long, read: Boolean, atMillis: Long) = with(database.readingPlaceDao()) {
+        release(chapterId)
+        clearRequest(chapterId)
+        requestRead(chapterId, read, atMillis)
     }
 
     private fun NovelEntity?.matches(key: NovelKey): Boolean =
@@ -187,12 +196,13 @@ class RoomReadingStateDao @Inject constructor(
         val transition = decide(command, c)
         if (transition.record != null) {
             val id = requireNotNull(c).id
-            applyTransition(id, transition)
+            val privately = SyncIncognito.isOn(database.openHelper.writableDatabase)
+            applyTransition(id, transition, System.currentTimeMillis(), privately)
             when (command.input) {
                 is ReadingCompletionInput.MarkRead -> true
                 is ReadingCompletionInput.MarkUnread -> false
                 else -> null
-            }?.let { database.readingPlaceDao().requestRead(id, it, System.currentTimeMillis()) }
+            }?.let { if (!privately) asked(id, it, System.currentTimeMillis()) }
         }
         currentCoroutineContext().ensureActive()
         transition.result
@@ -206,8 +216,12 @@ class RoomReadingStateDao @Inject constructor(
             command.session?.let { saved.isObservationCurrent(it.content) } ?: false)
     }
 
-    private suspend fun applyTransition(id: Long, transition: ReadingStateTransition) {
-        val next = requireNotNull(transition.record)
+    private suspend fun applyTransition(id: Long, transition: ReadingStateTransition, atMillis: Long, privately: Boolean) {
+        var next = requireNotNull(transition.record)
+        // Read first where nobody may know: for everybody else it is read now, or not yet.
+        if (!privately && database.readingPlaceDao().hasPrivateFirstRead(id) > 0) {
+            next = next.copy(value = next.value.copy(firstReadAt = atMillis.takeIf { next.value.status == ReadStatus.READ }))
+        }
         val receipt = requireNotNull(transition.receipt)
         require(next.value.status != ReadStatus.UNKNOWN)
         val storage = database.readingStateStorageDao()

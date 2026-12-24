@@ -9,6 +9,7 @@ import java.io.File
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.local.entity.ChapterEntity
 import javax.inject.Inject
 
@@ -69,8 +70,9 @@ class NovelMigrator @Inject constructor(
                         copiedCover = coverStore.copyForMigration(target.id, path)
                     }
                 }
-                val migratedChapters = matchReadProgress(fromNovelId, toNovelId)
-                if (migratedChapters.isNotEmpty()) chapterDao.upsertAll(migratedChapters)
+                val migrated = migratedChapters(chapterDao.getChaptersOnce(fromNovelId), chapterDao.getChaptersOnce(toNovelId))
+                if (migrated.isNotEmpty()) chapterDao.upsertAll(migrated.map { it.chapter })
+                for (chapter in migrated) SyncIncognito.follow(database.openHelper.writableDatabase, chapter.from, chapter.chapter.id)
                 novelDao.upsert(target.withMigratedMetadata(source, copiedCover?.absolutePath))
                 // Keep the original's history while moving its library membership.
                 novelDao.upsert(source.copy(favorite = false))

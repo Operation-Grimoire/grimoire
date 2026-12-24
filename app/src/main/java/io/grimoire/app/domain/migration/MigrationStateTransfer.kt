@@ -26,10 +26,13 @@ internal fun NovelEntity.withMigratedMetadata(
     overrideGenres = source.overrideGenres,
 )
 
-internal fun matchMigratedChapters(
-    source: List<ChapterEntity>,
-    target: List<ChapterEntity>,
-): List<ChapterEntity> {
+internal fun matchMigratedChapters(source: List<ChapterEntity>, target: List<ChapterEntity>): List<ChapterEntity> =
+    migratedChapters(source, target).map { it.chapter }
+
+/** A target [chapter] with the state it takes from the source chapter in row [from]. */
+internal class MigratedChapter(val chapter: ChapterEntity, val from: Long)
+
+internal fun migratedChapters(source: List<ChapterEntity>, target: List<ChapterEntity>): List<MigratedChapter> {
     // Count unread chapters too: their repeated numbers are equally ambiguous.
     val byNumber = source.indices.groupBy { source[it].effectiveNumber() }
         .filter { (number, indices) -> number > 0f && indices.size == 1 }
@@ -61,13 +64,13 @@ internal fun matchMigratedChapters(
     return target.mapIndexedNotNull { index, chapter ->
         val match = matches[index] ?: return@mapIndexedNotNull null
         if (!match.read && match.readProgress <= 0f) return@mapIndexedNotNull null
-        chapter.copy(
+        MigratedChapter(chapter.copy(
             read = match.read,
             readProgress = match.readProgress,
             readAnchorItemIndex = match.readAnchorItemIndex,
             readAnchorItemOffset = match.readAnchorItemOffset,
             firstReadAt = chapter.firstReadAt ?: match.firstReadAt,
-        )
+        ), match.id)
     }
 }
 

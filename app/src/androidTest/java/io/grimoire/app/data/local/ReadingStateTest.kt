@@ -9,6 +9,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.api.model.novel.*
 import io.grimoire.app.data.local.entity.*
+import io.grimoire.app.data.sync.LibraryMirror
+import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.sync.MIGRATION_36_37
 import io.grimoire.app.data.sync.MIGRATION_37_38
 import io.grimoire.app.data.sync.MIGRATION_38_39
@@ -74,6 +77,35 @@ class ReadingStateTest {
         return ReadingStateCommand(id, s.binding, input, s, sequence)
     }
     private fun rejected(result: ReadingStateCommit, why: ReadingStateRejection) = assertEquals(ReadingStateCommit.NotApplied(why), result)
+
+    @Test fun aMarkMadeInIncognitoDoesNotSayWhenItWasMade() = runBlocking<Unit> {
+        seed()
+        val sqlite = db.openHelper.writableDatabase
+        val incognito = SyncIncognito(RoomSyncDatabase(db))
+        suspend fun row() = requireNotNull(db.chapterDao().getByUrl(1, key.url))
+        fun kept() = sqlite.query("SELECT read, onlyHere FROM read_requests").use { if (it.moveToFirst()) it.getInt(0) to it.getInt(1) else null }
+        incognito.set(true)
+        assertTrue(dao.commit(explicit(prepare(), true)) is ReadingStateCommit.Committed)
+        assertEquals(100L, row().firstReadAt)
+        assertEquals(1 to LibraryMirror.ONLY_HERE_DATED, kept())
+        incognito.set(false)
+        assertEquals(1 to LibraryMirror.ONLY_HERE_DATED, kept())
+
+        // Marked read where everybody may know, it was read then, and the reading state still agrees with the row.
+        assertTrue(dao.commit(explicit(prepare(), true)) is ReadingStateCommit.Committed)
+        assertTrue(requireNotNull(row().firstReadAt) > 100L)
+        assertNull("Nobody is signed in, so nothing is asked of sync", kept())
+        assertEquals(row().firstReadAt, prepare().value.firstReadAt)
+        // Marked unread instead, nobody has read it.
+        assertTrue(dao.commit(explicit(prepare(), false)) is ReadingStateCommit.Committed)
+        sqlite.execSQL("UPDATE chapters SET firstReadAt = NULL")
+        incognito.set(true)
+        assertTrue(dao.commit(explicit(prepare(), true)) is ReadingStateCommit.Committed)
+        incognito.set(false)
+        assertTrue(dao.commit(explicit(prepare(), false)) is ReadingStateCommit.Committed)
+        assertNull(row().firstReadAt)
+        assertNull(kept())
+    }
 
     @Test fun openedHistoryReopenKeepsSelectionIdAndQueuedDeletionWins() = runBlocking<Unit> {
         seed()

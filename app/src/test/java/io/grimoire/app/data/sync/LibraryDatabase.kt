@@ -4,6 +4,7 @@ import android.database.Cursor
 import androidx.room.RoomOpenDelegate
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteProgram
 import androidx.sqlite.db.SupportSQLiteQuery
@@ -38,6 +39,7 @@ internal class LibraryDatabase : SyncSqlDatabase {
             method.name == "execSQL" && args.size == 1 -> sql.execute(args[0] as String)
             method.name == "execSQL" && args.size == 2 -> sql.execute(args[0] as String, (args[1] as Array<*>).toList())
             method.name == "query" && args.size == 1 && args[0] is SupportSQLiteQuery -> cursor(args[0] as SupportSQLiteQuery)
+            method.name == "query" && args.size == 1 -> cursor(SimpleSQLiteQuery(args[0] as String))
             else -> error("Not available without Android: ${method.name}")
         }
     } as SupportSQLiteDatabase
@@ -59,6 +61,7 @@ internal class LibraryDatabase : SyncSqlDatabase {
         var at = -1
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Cursor::class.java)) { _, method, args ->
             when (method.name) {
+                "moveToFirst" -> { at = 0; rows.isNotEmpty() }
                 "moveToNext" -> ++at < rows.size
                 "isNull" -> rows[at] == null
                 "getString" -> rows[at].also { check(args[0] == 0) }

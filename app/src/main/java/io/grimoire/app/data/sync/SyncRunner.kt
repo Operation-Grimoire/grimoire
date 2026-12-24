@@ -525,7 +525,9 @@ class SyncRunner(
             }
             SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
             // What this device kept of the account's other devices, and for them.
-            LOCAL.forEach { sql.execute("DELETE FROM $it") }
+            sql.execute("DELETE FROM ${LibraryMirror.KEPT_PLACES}")
+            // A mark for this device alone stays one, or the next sign-in would send it.
+            sql.execute("DELETE FROM ${LibraryMirror.READ_REQUESTS} WHERE onlyHere = 0")
         }
         anchors.save(null)
         books?.reset()
@@ -920,7 +922,6 @@ class SyncRunner(
     companion object {
         private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states", "sync_resumes")
         private val SAVED = BASELINES + "sync_state"
-        private val LOCAL = setOf(LibraryMirror.KEPT_PLACES, LibraryMirror.READ_REQUESTS)
 
         /** With this many edits waiting, one of them is surely more than a place. */
         private const val SOME_EDITS = 20

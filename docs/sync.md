@@ -163,6 +163,27 @@ above its bar (`ReaderOffers.kt`). The page makes room for it, so no text is cov
 
 `PlaceRuleTest`, `ReadingPlacesTest` and `ReaderOffersTest` hold every row of the table.
 
+### What is read in incognito
+
+Nothing of it is sent, also not after incognito ends: not the places, not the marks. A
+mark stays on the device it was made on. In `read_requests` such a row has `onlyHere`
+set, with no time and nothing about where it came from. With 2 instead of 1 the time of the
+chapter's first read belongs to it, and stays here too. Triggers that work with nobody
+signed in write it (`LibraryMirror.watchPrivately`).
+
+- The mirror leaves the mark out of what it compares and sends: after incognito, in the
+  first sync of an account, and when the queue is made again. It follows the chapter to
+  another address, and to another source when the novel is moved there.
+- News of the chapter from another device keeps the mark here, and does not send it.
+- Marking the chapter outside incognito, or reading it to its end again, sends it with
+  the time of that, also as its first read, and removes the row. So does a mark back to what it was before, and
+  the chapter being removed. The 30 days do not apply.
+- Signing out keeps these rows and no other.
+- A backup does not say which marks are private. A mark that is restored on another
+  install is an ordinary one there, and is sent.
+
+`PrivateMarksTest` covers each of these but the last.
+
 ## The hidden-categories lock
 
 The PIN that locks hidden categories is one value for the account: `HiddenLock`,
@@ -601,8 +622,8 @@ names the chapter and not a paragraph anchor inside it.
   progress nor resumes are noted: `SyncIncognito` keeps one row in `sync_incognito`
   that the triggers check, and notes each chapter whose progress was saved then in
   `sync_incognito_progress`, so that progress never fills a gap later either. The app
-  retries a failed switch, with waits up to 30 s, until it holds. A chapter marked read in
-  incognito is synced as before. A novel that enters the library sends the last
+  retries a failed switch, with waits up to 30 s, until it holds. A mark made in incognito stays
+  on this device too (see [What is read in incognito](#what-is-read-in-incognito)). A novel that enters the library sends the last
   chapter in its history, unless sync has a resume for it.
 - **A chapter whose address changes gets another id**, because the id is derived from the
   address. The row's read state, first read, progress and label go under the new id; the
