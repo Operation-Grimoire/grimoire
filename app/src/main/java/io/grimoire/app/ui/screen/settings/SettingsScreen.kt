@@ -40,6 +40,7 @@ fun SettingsScreen(
     onNavigateToData: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToConnections: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     connectionsViewModel: ConnectionsSettingsViewModel = hiltViewModel(),
 ) {

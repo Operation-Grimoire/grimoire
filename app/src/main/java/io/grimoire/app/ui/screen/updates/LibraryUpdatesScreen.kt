@@ -75,6 +75,8 @@ fun LibraryUpdatesScreen(
     onNavigateBack: () -> Unit,
     onOpenReader: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long?) -> Unit,
     onOpenNovel: (pkg: String, novelUrl: String) -> Unit,
+    onOpenProblems: () -> Unit,
+    onOpenUpdateSettings: () -> Unit,
     viewModel: LibraryUpdatesViewModel = hiltViewModel(),
 ) {
     val loadedEntries by viewModel.entries.collectAsState()
@@ -196,7 +198,7 @@ fun LibraryUpdatesScreen(
             }
             return@Scaffold
         }
-        val updatingMessage = stringResource(R.string.tasks_updating_library)
+        val updatingMessage = stringResource(R.string.library_update_running)
         val onUpdateLibrary: () -> Unit = {
             viewModel.updateLibrary()
             scope.launch { snackbarHostState.showSnackbar(updatingMessage) }
@@ -260,7 +262,7 @@ fun LibraryUpdatesScreen(
                                     coverUrl = group.first.novelThumbnailUrl,
                                     title = group.first.novelTitle,
                                     summary = pluralStringResource(
-                                        R.plurals.tasks_new_chapters, ids.size, ids.size,
+                                        R.plurals.library_update_new_chapters, ids.size, ids.size,
                                     ),
                                     expanded = expanded,
                                     selected = ids.all { it in selectedEntryIds },

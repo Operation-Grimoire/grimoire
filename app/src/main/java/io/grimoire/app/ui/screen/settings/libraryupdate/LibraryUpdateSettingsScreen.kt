@@ -36,7 +36,6 @@ import io.grimoire.app.ui.screen.settings.TimeOfDayPickerDialog
 import io.grimoire.app.ui.screen.settings.intervalSummary
 import kotlinx.coroutines.launch
 import io.grimoire.app.R
-import io.grimoire.app.ui.screen.tasks.localizedTaskSummary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +58,7 @@ fun LibraryUpdateSettingsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val updateMessage = stringResource(R.string.tasks_updating_library)
+    val updateMessage = stringResource(R.string.library_update_running)
     var showTimePicker by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -159,7 +158,7 @@ fun LibraryUpdateSettingsScreen(
                     LastRunRow(
                         title = stringResource(R.string.library_update_last),
                         at = lastRunAt,
-                        failure = if (lastRunSuccess) null else localizedTaskSummary(lastRunMessage, success = false),
+                        failure = if (lastRunSuccess) null else localizedLibraryUpdateSummary(lastRunMessage, success = false),
                     )
                 }
             }

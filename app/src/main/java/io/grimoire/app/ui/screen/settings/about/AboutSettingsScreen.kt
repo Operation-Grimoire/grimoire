@@ -55,6 +55,7 @@ import io.grimoire.app.ui.update.openGitHubReleasePage
 @Composable
 fun AboutSettingsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToTours: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AboutSettingsViewModel = hiltViewModel(),
 ) {

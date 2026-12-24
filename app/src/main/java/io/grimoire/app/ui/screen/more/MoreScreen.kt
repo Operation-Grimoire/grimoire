@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -17,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -31,15 +29,13 @@ import io.grimoire.ui.icon.*
 @Composable
 fun MoreScreen(
     viewModel: MoreViewModel = hiltViewModel(),
-    onNavigateToTasks: () -> Unit,
     onNavigateToUpdates: () -> Unit,
     onNavigateToHistory: () -> Unit,
-    onNavigateToWarnings: () -> Unit,
     onNavigateToDownloads: () -> Unit,
     onNavigateToStatistics: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateToTours: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val counts by viewModel.counts.collectAsState()
     val incognito by viewModel.incognito.collectAsState()
@@ -76,18 +72,6 @@ fun MoreScreen(
                     onClick = onNavigateToUpdates,
                 )
             }
-            val issues = counts?.updateIssues ?: 0
-            if (issues > 0) {
-                item {
-                    MoreRow(
-                        title = stringResource(R.string.update_issues_title),
-                        icon = AppIcons.WarningAmber,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        subtitle = pluralStringResource(R.plurals.more_update_warnings_summary, issues, issues),
-                        onClick = onNavigateToWarnings,
-                    )
-                }
-            }
             item { MoreRow(stringResource(R.string.more_history), AppIcons.History, onNavigateToHistory) }
             item {
                 val active = counts?.activeDownloads ?: 0
@@ -102,12 +86,10 @@ fun MoreScreen(
                     onClick = onNavigateToDownloads,
                 )
             }
-            item { MoreRow(stringResource(R.string.more_tasks), AppIcons.PendingActions, onNavigateToTasks) }
             item { MoreRow(stringResource(R.string.more_statistics), AppIcons.BarChart, onNavigateToStatistics) }
 
             item { GroupSpace() }
             item { MoreRow(stringResource(R.string.settings_title), AppIcons.Settings, onNavigateToSettings) }
-            item { MoreRow(stringResource(R.string.more_tours), AppIcons.Explore, onNavigateToTours) }
             item { MoreRow(stringResource(R.string.more_about), AppIcons.Info, onNavigateToAbout) }
         }
     }
@@ -123,12 +105,11 @@ private fun MoreRow(
     icon: ImageVector,
     onClick: () -> Unit,
     subtitle: String? = null,
-    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },
-        leadingContent = { Icon(icon, contentDescription = null, tint = iconTint) },
+        leadingContent = { Icon(icon, contentDescription = null) },
         modifier = Modifier.clickable(onClick = onClick),
     )
 }

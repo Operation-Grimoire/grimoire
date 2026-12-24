@@ -136,7 +136,7 @@ fun LibraryScreen(
     val selectionMode = selectedIds.isNotEmpty()
     var showBulkMove by remember { mutableStateOf(false) }
     var showBulkRemoveConfirm by remember { mutableStateOf(false) }
-    val libraryUpdateMessage = stringResource(R.string.tasks_updating_library)
+    val libraryUpdateMessage = stringResource(R.string.library_update_running)
     val queuedDownloadsMessage = pluralStringResource(
         R.plurals.library_downloads_queued,
         selectedIds.size,
