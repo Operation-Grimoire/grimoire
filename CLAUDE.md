@@ -172,6 +172,8 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Top-level navigation | `ui/AppNavigation.kt`, `ui/AppNavGraphs.kt`, `ui/AppRoutes.kt` |
 | Library projection (pure) | `ui/screen/library/LibraryFilter.kt` + `LibraryFilterTest` |
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
+| The current day (anything that says "today" or counts from it; a page left open moves on at midnight) | `util/CurrentDay.kt` |
+| Which history entries are left out while hidden categories are locked (History, More) | `HISTORY_SHOWN` in `data/local/dao/ChapterObservationQueries.kt` |
 | Updates + History rows (cover, day header, collapsible group, "Show more") | `ui/component/NovelLogRow.kt`, `ui/component/NovelCover.kt` |
 | Why a library update failed (stored code → localized text) | `data/libraryupdate/UpdateFailure.kt`, `ui/screen/updates/UpdateProblemText.kt` |
 | Which update problems need attention (More, Updates) | `data/libraryupdate/UpdateProblems.kt`; the list by source is `ui/screen/updates/UpdateIssueSources.kt` |

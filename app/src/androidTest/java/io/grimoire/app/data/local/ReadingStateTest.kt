@@ -81,13 +81,13 @@ class ReadingStateTest {
         try {
             val history = AndroidOpenedHistory(db.readingHistoryDao(), db.novelDao(), scope)
             history.open("legacy.package", false, 100) { metadata }!!.await().getOrThrow()
-            val first = history.entries.first().single()
+            val first = history.entries(excludeHidden = false).first().single()
             assertEquals("legacy.package", first.sourcePackage)
             assertEquals(1L, first.novelId)
             assertEquals(key.novel.url, first.novelUrl)
             assertEquals(100L, first.openedAt)
             history.open("legacy.package", false, 200) { metadata.copy(name = "Updated chapter") }!!.await().getOrThrow()
-            assertEquals(first.copy(chapterName = "Updated chapter", openedAt = 200), history.entries.first().single())
+            assertEquals(first.copy(chapterName = "Updated chapter", openedAt = 200), history.entries(excludeHidden = false).first().single())
 
             val resolve = CompletableDeferred<ChapterEntity>()
             val older = history.open("legacy.package", false, 300) { resolve.await() }!!
@@ -95,7 +95,7 @@ class ReadingStateTest {
             resolve.complete(metadata)
             older.await().getOrThrow()
             delete.await().getOrThrow()
-            assertTrue(history.entries.first().isEmpty())
+            assertTrue(history.entries(excludeHidden = false).first().isEmpty())
             assertEquals(metadata, db.chapterDao().getByUrl(1, key.url))
         } finally {
             scope.cancel()
@@ -118,7 +118,7 @@ class ReadingStateTest {
             older.await().getOrThrow()
             clear.await().getOrThrow()
             newer.await().getOrThrow()
-            val remaining = history.entries.first().single()
+            val remaining = history.entries(excludeHidden = false).first().single()
             assertEquals("/new-chapter", remaining.chapterUrl)
             assertEquals(300L, remaining.openedAt)
             assertEquals(originalNovel, db.novelDao().getById(1))
@@ -129,7 +129,7 @@ class ReadingStateTest {
         }
         db.close()
         open()
-        assertEquals("/new-chapter", db.readingHistoryDao().getAll().first().single().chapterUrl)
+        assertEquals("/new-chapter", db.readingHistoryDao().getAll(excludeHidden = false).first().single().chapterUrl)
     }
 
     @Test fun openedHistoryRoomFailureDoesNotPoisonLaterActions() = runBlocking<Unit> {
@@ -141,12 +141,12 @@ class ReadingStateTest {
             sql.execSQL("CREATE TRIGGER history_fault BEFORE INSERT ON reading_history BEGIN SELECT RAISE(ABORT,'history failure'); END")
             val failed = history.open("legacy.package", false, 100) { metadata }!!.await()
             assertTrue(failed.isFailure)
-            assertTrue(history.entries.first().isEmpty())
+            assertTrue(history.entries(excludeHidden = false).first().isEmpty())
             sql.execSQL("DROP TRIGGER history_fault")
             history.open("legacy.package", false, 300) { metadata }!!.await().getOrThrow()
-            assertEquals(300L, history.entries.first().single().openedAt)
+            assertEquals(300L, history.entries(excludeHidden = false).first().single().openedAt)
             history.clear().await().getOrThrow()
-            assertTrue(history.entries.first().isEmpty())
+            assertTrue(history.entries(excludeHidden = false).first().isEmpty())
         } finally {
             scope.cancel()
         }

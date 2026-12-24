@@ -127,11 +127,30 @@ class ChapterObservationQueriesTest {
         }
     }
 
+    @Test fun historyLeavesOutHiddenNovels() {
+        for ((table, all) in listOf("reading_history" to READING_HISTORY_QUERY, "browsing_history" to BROWSING_HISTORY_QUERY)) {
+            library { sql, query ->
+                val times = { hidden: Int -> query(all.replace("h.*", "h.openedAt").replace(":excludeHidden", "$hidden")) }
+                assertEquals(table, emptyList<Long?>(), times(1))
+                // Another source has a novel at the address of the hidden one, in an open category.
+                sql("INSERT INTO novels VALUES (4,'/n1',20)")
+                sql("INSERT INTO $table (novelId, novelUrl, openedAt) VALUES (1,'/n1',700),(NULL,'/n1',600),(4,'/n1',500),(1,'/moved',400),(2,'/n2',300),(3,'/n3',200),(99,'/gone',100)")
+                assertEquals(table, listOf(700L, 600L, 500L, 400L, 300L, 200L, 100L), times(0))
+                assertEquals(table, listOf(300L, 200L, 100L), times(1))
+                if (table == "reading_history") {
+                    assertEquals(300L, query(LAST_OPENED_QUERY.replace(":excludeHidden", "1")).single())
+                }
+            }
+        }
+    }
+
     /** On the app's own tables and indexes: these run again whenever a chapter or History changes. */
     @Test fun historyAndNovelsAreNotScannedAgainForEachRow() {
         val db = LibraryDatabase()
         assertEquals(emptyList<String>(), db.repeatedScans(CHAPTER_READ_TIMES_QUERY))
         assertEquals(emptyList<String>(), db.repeatedScans(LAST_OPENED_QUERY))
+        assertEquals(emptyList<String>(), db.repeatedScans(READING_HISTORY_QUERY))
+        assertEquals(emptyList<String>(), db.repeatedScans(BROWSING_HISTORY_QUERY))
 
         // What the queries were before: the check has to see it.
         val byChapter = "SELECT 1 FROM chapters ch JOIN novels n ON n.id = ch.novelId WHERE EXISTS " +
@@ -198,6 +217,7 @@ class ChapterObservationQueriesTest {
                 statement.execute("CREATE TABLE novels (id INTEGER, url TEXT, categoryId INTEGER)")
                 statement.execute("CREATE TABLE categories (id INTEGER, isHidden INTEGER)")
                 statement.execute("CREATE TABLE reading_history (novelId INTEGER, novelUrl TEXT, chapterUrl TEXT, openedAt INTEGER)")
+                statement.execute("CREATE TABLE browsing_history (novelId INTEGER, novelUrl TEXT, openedAt INTEGER)")
                 statement.execute("INSERT INTO categories VALUES (10,1),(20,0)")
                 statement.execute("INSERT INTO novels VALUES (1,'/n1',10),(2,'/n2',20),(3,'/n3',NULL)")
                 test({ statement.execute(it) }) { query ->

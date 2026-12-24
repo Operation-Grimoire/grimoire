@@ -33,6 +33,8 @@ The maintained reader UI suite covers these behaviors.
   Updates selection go through the guarded completion commands. Word counts that fall
   behind after a bulk action are caught up quietly, as in the reader.
 - Private and failed chapter opens respect the shared history queue and clear ordering.
+- History leaves out novels of hidden categories while they are locked, also when the lock
+  changes with the page open and an entry selected. Clear stays available and erases them too.
 
 Fixture setup uses a debug-only Hilt entry point to existing bindings. It does not
 replace providers or add a production test switch. The interface is in

@@ -265,7 +265,7 @@ class CheckpointProcessDeathTest {
         assertEquals(targetMetadata, db.chapterDao().getByUrl(1, target.url))
         assertEquals(neighborMetadata, db.chapterDao().getByUrl(1, neighbor.url))
         for (id in listOf(1L, 2L)) assertEquals(content, db.chapterDao().getContent(id))
-        assertEquals(listOf(history), db.readingHistoryDao().getAll().first())
+        assertEquals(listOf(history), db.readingHistoryDao().getAll(excludeHidden = false).first())
     }
 
     private fun writeEvidence(stage: String, details: JSONObject) {

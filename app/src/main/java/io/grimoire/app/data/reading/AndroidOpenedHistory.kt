@@ -48,7 +48,7 @@ class AndroidOpenedHistory internal constructor(
         override suspend fun clear() = history.clearAll()
     }, onFailure = { Log.w("OpenedHistory", "Reading history action failed (${it.javaClass.simpleName})") })
 
-    val entries = history.getAll()
+    fun entries(excludeHidden: Boolean) = history.getAll(excludeHidden)
 
     fun open(sourcePackage: String, incognito: Boolean, openedAtMillis: Long, chapter: suspend () -> ChapterEntity?) =
         writes.open(incognito, openedAtMillis) { chapter()?.let { Target(sourcePackage, it) } }

@@ -78,9 +78,14 @@ fun HistoryScreen(
     val currentPage = pagerState.currentPage.coerceIn(0, BROWSING_TAB)
     val onReadingTab = currentPage == READING_TAB
 
-    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
+    val visibleIds = remember(currentPage, loadedReading, loadedBrowsing) {
+        if (onReadingTab) reading.map { it.id }.toSet() else browsing.map { it.id }.toSet()
+    }
+    var pickedIds by remember { mutableStateOf(emptySet<Long>()) }
+    // Entries can leave the page while they are selected, as when hidden categories are locked.
+    val selectedIds = remember(pickedIds, visibleIds) { pickedIds intersect visibleIds }
     val selectionMode = selectedIds.isNotEmpty()
-    val clearSelection: () -> Unit = { selectedIds = emptySet() }
+    val clearSelection: () -> Unit = { pickedIds = emptySet() }
     // Reading and browsing ids are distinct PK spaces; reset selection when the tab
     // changes so an id can't leak across the two lists.
     LaunchedEffect(currentPage) { clearSelection() }
@@ -90,17 +95,14 @@ fun HistoryScreen(
     }
     val browsingDays = remember(loadedBrowsing) { bucketByDay(browsing) { it.openedAt } }
 
-    val visibleIds = remember(currentPage, loadedReading, loadedBrowsing) {
-        if (onReadingTab) reading.map { it.id }.toSet() else browsing.map { it.id }.toSet()
-    }
     val allSelected = selectionMode && selectedIds.containsAll(visibleIds)
 
     val toggle: (Long) -> Unit = { id ->
-        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+        pickedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
     // Selecting a reading group's header toggles every chapter under it.
     val toggleAll: (List<Long>) -> Unit = { ids ->
-        selectedIds = if (ids.all { it in selectedIds }) selectedIds - ids.toSet() else selectedIds + ids
+        pickedIds = if (ids.all { it in selectedIds }) selectedIds - ids.toSet() else selectedIds + ids
     }
     val groups = rememberLogGroupState()
     val openEntry: (ReadingHistoryEntity) -> Unit = { entry ->
@@ -120,7 +122,7 @@ fun HistoryScreen(
                 SelectionTopBar(
                     count = selectedIds.size,
                     onClear = clearSelection,
-                    onSelectAll = { selectedIds = if (allSelected) emptySet() else visibleIds },
+                    onSelectAll = { pickedIds = if (allSelected) emptySet() else visibleIds },
                     allSelected = allSelected,
                 )
             } else {
@@ -132,7 +134,8 @@ fun HistoryScreen(
                     },
                     title = { Text(stringResource(R.string.history_title)) },
                     actions = {
-                        ActionsMenu(MenuAction(clearLabel, visibleIds.isNotEmpty()) { showClearConfirm = true })
+                        // Never disabled: with entries left out, that would tell whether there are any.
+                        ActionsMenu(MenuAction(clearLabel) { showClearConfirm = true })
                     },
                 )
             }

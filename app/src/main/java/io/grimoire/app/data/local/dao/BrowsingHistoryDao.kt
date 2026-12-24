@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BrowsingHistoryDao {
-    @Query("SELECT * FROM browsing_history ORDER BY openedAt DESC")
-    fun getAll(): Flow<List<BrowsingHistoryEntity>>
+    @Query(BROWSING_HISTORY_QUERY)
+    fun getAll(excludeHidden: Boolean): Flow<List<BrowsingHistoryEntity>>
 
     // REPLACE on the unique (sourcePackage, novelUrl) index so re-opening a novel refreshes
     // openedAt + the snapshot rather than duplicating the row.

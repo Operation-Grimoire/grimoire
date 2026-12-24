@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ReadingHistoryDao {
-    @Query("SELECT * FROM reading_history ORDER BY openedAt DESC")
-    fun getAll(): Flow<List<ReadingHistoryEntity>>
+    @Query(READING_HISTORY_QUERY)
+    fun getAll(excludeHidden: Boolean): Flow<List<ReadingHistoryEntity>>
 
     @Query("SELECT * FROM reading_history WHERE novelId = :novelId ORDER BY openedAt DESC, id DESC LIMIT 1")
     fun latestForNovel(novelId: Long): Flow<ReadingHistoryEntity?>

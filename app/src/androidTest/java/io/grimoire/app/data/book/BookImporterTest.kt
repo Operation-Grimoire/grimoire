@@ -142,7 +142,7 @@ class BookImporterTest {
         assertEquals(listOf(true to 7L, false to null), chapters.map { it.read to it.firstReadAt })
         assertEquals(listOf(0.5f, 0.5f), chapters.map { it.readProgress })
         assertTrue(chapters.all { it.url.startsWith("${keyed.url}/OEBPS/") })
-        val history = database.readingHistoryDao().getAll().first().single()
+        val history = database.readingHistoryDao().getAll(excludeHidden = false).first().single()
         assertEquals(keyed.url to chapters[1].url, history.novelUrl to history.chapterUrl)
         assertTrue(files.original(keyed.url)!!.isFile)
     }
@@ -194,7 +194,7 @@ class BookImporterTest {
         assertEquals(before.id, keyed.id)
         val chapters = database.chapterDao().getChaptersOnce(keyed.id)
         assertEquals(listOf("One" to true, "Two" to false), chapters.map { it.name to it.read })
-        assertEquals(chapters[0].url, database.readingHistoryDao().getAll().first().single().chapterUrl)
+        assertEquals(chapters[0].url, database.readingHistoryDao().getAll(excludeHidden = false).first().single().chapterUrl)
     }
 
     @Test fun anOldBookThatTakesItsKeyLeavesItsBrowsingEntryAndNoOther() = runBlocking {
@@ -208,7 +208,7 @@ class BookImporterTest {
         assertEquals(before.id, keyed.id)
         assertEquals(
             listOf("Another book", "Elsewhere"),
-            browsing.getAll().first().map { it.novelTitle }.sorted(),
+            browsing.getAll(excludeHidden = false).first().map { it.novelTitle }.sorted(),
         )
     }
 
@@ -292,7 +292,7 @@ class BookImporterTest {
         assertEquals(listOf("${keyed.url}/1", "${keyed.url}/2"), chapters.map { it.url })
         assertEquals(listOf(true to 7L, false to null), chapters.map { it.read to it.firstReadAt })
         assertEquals(listOf(0.5f, 0.5f), chapters.map { it.readProgress })
-        val history = database.readingHistoryDao().getAll().first().single()
+        val history = database.readingHistoryDao().getAll(excludeHidden = false).first().single()
         assertEquals(keyed.url to "${keyed.url}/2", history.novelUrl to history.chapterUrl)
         assertArrayEquals(file.readBytes(), files.original(keyed.url)?.readBytes())
     }

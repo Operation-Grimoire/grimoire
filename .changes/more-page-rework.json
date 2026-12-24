@@ -13,7 +13,8 @@
     {"category": "feature", "text": "Buttons that were only an icon have a name, or are in a menu with names. In the reader, Stop only shows while a chapter is read aloud or paused."},
     {"category": "fix", "text": "Extensions follows your content languages again. Show all languages is at the end of the list."},
     {"category": "fix", "text": "The storage total is smaller, because downloaded chapters are no longer counted twice. The Storage page has its bar back."},
-    {"category": "fix", "text": "Statistics leaves out hidden categories while they are locked."},
+    {"category": "fix", "text": "History and Statistics leave out hidden categories while they are locked. Clearing History still erases everything."},
+    {"category": "fix", "text": "Today and Yesterday stay right when a page is open past midnight."},
     {"category": "fix", "text": "Next chapter at the end of a chapter is no longer covered by the reader's bar."},
     {"category": "fix", "text": "A novel or source page tries again by itself when you come back from the source's website."},
     {"category": "fix", "text": "Locked chapters you have already read count as read."}

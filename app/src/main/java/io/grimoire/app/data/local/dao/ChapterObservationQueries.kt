@@ -45,16 +45,24 @@ internal const val CHAPTER_READ_TIMES_QUERY = """
 private const val HIDDEN_NOVELS = "FROM novels n INNER JOIN categories c ON c.id = n.categoryId WHERE c.isHidden = 1"
 
 /**
- * History names its novel by id when it knows it, so a hidden novel is also looked up by address.
- * In two lists: with an OR, every row would be compared with every novel.
+ * For rows named `h` of either history. They name their novel by id when they know it, so a hidden
+ * novel is also looked up by address. In two lists: with an OR, every row would be compared with
+ * every novel.
  */
-internal const val LAST_OPENED_QUERY = """
-    SELECT MAX(h.openedAt) FROM reading_history h
-    WHERE :excludeHidden = 0 OR (
+private const val HISTORY_SHOWN = """
+    :excludeHidden = 0 OR (
         IFNULL(h.novelId, -1) NOT IN (SELECT n.id $HIDDEN_NOVELS)
         AND h.novelUrl NOT IN (SELECT n.url $HIDDEN_NOVELS)
     )
 """
+
+internal const val LAST_OPENED_QUERY = "SELECT MAX(h.openedAt) FROM reading_history h WHERE $HISTORY_SHOWN"
+
+internal const val READING_HISTORY_QUERY =
+    "SELECT h.* FROM reading_history h WHERE $HISTORY_SHOWN ORDER BY h.openedAt DESC"
+
+internal const val BROWSING_HISTORY_QUERY =
+    "SELECT h.* FROM browsing_history h WHERE $HISTORY_SHOWN ORDER BY h.openedAt DESC"
 
 internal const val READING_STATS_QUERY = """
     WITH shown AS (

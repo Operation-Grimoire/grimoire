@@ -10,6 +10,7 @@ import io.grimoire.app.data.preferences.OnboardingPreferences
 import io.grimoire.app.data.preferences.ReaderPreferences
 import io.grimoire.app.data.preferences.TourPreferences
 import io.grimoire.app.data.reading.AndroidOpenedHistory
+import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 
 /** Debug-host access to real bindings. No replacement providers; absent from the release source set. */
 @EntryPoint
@@ -23,6 +24,7 @@ interface IntegrationTestEntryPoint {
     fun analytics(): AnalyticsPreferences
     fun incognito(): IncognitoManager
     fun openedHistory(): AndroidOpenedHistory
+    fun hiddenCategories(): HiddenCategoriesAuthManager
     fun extensionManager(): io.grimoire.app.extension.ExtensionManager
     fun privateExtensionInstaller(): io.grimoire.app.extension.privateext.PrivateExtensionInstaller
     fun privateExtensionStore(): io.grimoire.app.extension.privateext.PrivateExtensionStore
