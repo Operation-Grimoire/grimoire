@@ -1,0 +1,3 @@
+<resources>
+    <plurals name="more_statistics_week_spoken"><item quantity="one">%1$d глава прочитана на этой неделе</item><item quantity="few">%1$d главы прочитаны на этой неделе</item><item quantity="many">%1$d глав прочитано на этой неделе</item><item quantity="other">%1$d главы прочитано на этой неделе</item></plurals>
+</resources>
