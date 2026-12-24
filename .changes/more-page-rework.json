@@ -1,6 +1,22 @@
 {
   "android": [
-    {"category": "feature", "text": "The Tasks page is gone: Downloads and Updates show what is running."}
+    {"category": "feature", "text": "More shows what is going on: new chapters, when you last read, downloads and chapters read this week."},
+    {"category": "feature", "text": "Search settings from More or Settings. A result opens its page and points at the setting."},
+    {"category": "feature", "text": "Settings shows the current value of each page, such as the theme, the update interval and the storage used."},
+    {"category": "feature", "text": "Covers in the library show how far you are with a line, and a check when you have read everything. Turn them off in Library settings."},
+    {"category": "feature", "text": "Novel pages show how many chapters you have read and downloaded, and the main button names the chapter it opens."},
+    {"category": "feature", "text": "Updates shows the progress of a running library update, and one line when novels stop updating. A source that fails now and then is only mentioned after three updates in a row."},
+    {"category": "feature", "text": "Update problems are grouped by source, each with one button that helps. Problems you dismiss stay dismissed."},
+    {"category": "feature", "text": "Statistics shows the chapters you read in each of the last 12 weeks."},
+    {"category": "feature", "text": "The Tasks page is gone: Downloads and Updates show what is running."},
+    {"category": "feature", "text": "Tours moved to About, and haptic feedback moved to Appearance."},
+    {"category": "feature", "text": "Buttons that were only an icon have a name, or are in a menu with names. In the reader, Mark read is in the menu, and Stop only shows while a chapter is read aloud or paused."},
+    {"category": "fix", "text": "Extensions follows your content languages again. Show all languages is at the end of the list."},
+    {"category": "fix", "text": "The storage total is smaller, because downloaded chapters are no longer counted twice. The Storage page has its bar back."},
+    {"category": "fix", "text": "Statistics leaves out hidden categories while they are locked."},
+    {"category": "fix", "text": "Next chapter at the end of a chapter is no longer covered by the reader's bar."},
+    {"category": "fix", "text": "A novel or source page tries again by itself when you come back from the source's website."},
+    {"category": "fix", "text": "Locked chapters you have already read count as read."}
   ],
   "desktop": []
 }

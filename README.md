@@ -39,12 +39,12 @@
 - **Sources via extensions** — every source is a separate APK the app discovers at runtime via `PackageManager`, so the catalogue grows without re-shipping the app. Ships with the official extension repository enabled out of the box; add your own repos too (including private GitHub repos via OAuth)
 - **Downloads** — foreground download service with a per-chapter image store for offline reading
 - **NovelUpdates integration** — cross-source metadata, rankings, latest releases, saved series, and "read this with one of your sources" matching
-- **Library updates** — background refresh via `WorkManager`, per-novel notification rules, and an update-issues log
+- **Library updates** — background refresh via `WorkManager`, per-novel notification rules, and a list of update problems by source
 - **Source migration** — move a novel from one source to another, keeping its history
 - **Share** — generate a shareable reading-progress card (cover + stats over a cover-derived gradient) or copy a novel's link
 - **Backup & restore** — manual and scheduled local backups
 - **Localization** — English and Simplified Chinese, with the rest of the UI ready for more translations
-- **Statistics & tasks** — reading statistics and a background-task log
+- **Statistics** — chapters read per week, and reading totals
 - **Self-updating** — in-app updater pulls signed APKs from GitHub releases with changelogs; uncaught crashes are captured on the next launch and pre-fill a GitHub issue
 
 ## Architecture overview

@@ -25,17 +25,18 @@ ui/                  Compose UI (Scaffold, NavHost, screens, ViewModels)
   AppNavGraphs.kt      Per-feature NavGraphBuilder extensions
   AppRoutes.kt         Route constants + TopLevelDestination
   component/           Shared composables
-  screen/              browse / downloads / extensions / library / migrate /
-                       more / novelupdates / reader / settings (16 subscreens) /
-                       tasks / updates / webview
+  screen/              browse / crash / downloads / extensions / history / library /
+                       migrate / more / novelupdates / onboarding / reader / search /
+                       settings (16 subscreens) / tours / updates / webview
+  settings/            The list of all settings (SettingEntry), its rows, and the search button
   theme/               Android wrapper (dynamic color, system bars); palettes live in :shared-ui
   update/
 data/
-  local/               Room: AppDatabase, 6 DAOs, 7 entities
-  preferences/         14 DataStore-backed pref classes + PreferenceStore
+  local/               Room: AppDatabase, 12 DAOs, 14 entities
+  preferences/         16 DataStore-backed pref classes + PreferenceStore
   source/              ChapterListFetcher + paginated-source helpers
   download/            DownloadManager / Service / ChapterImageStore
-  libraryupdate/       Scheduler / Worker / Updater
+  libraryupdate/       Scheduler / Worker / Updater / Monitor (progress) / UpdateProblems
   backup/              BackupManager / Scheduler / Worker / Models
   tts/                 13 files — DeviceTts + ElevenLabs + PlaybackManager / Service / Notification
   novelupdates/        NU.com scraper (Client / Parser / Matcher / Endpoints / Models)
@@ -72,6 +73,13 @@ When `XScreen.kt` crosses ~800 LOC, lift each file-private composable into its o
 
 Keep the same package — the screen's main composable still calls the moved helpers without imports, and Hilt scopes don't change.
 
+### Settings, menus and buttons
+
+- **Every setting is a `SettingEntry`.** A page takes the row's name from the entry (`SettingsNavRow` / `SettingsSwitchRow` / `SettingsValueRow` in `ui/settings`, or `titleText` + `Modifier.settingAnchor`), so the settings search finds it and can point at it. The rows in `screen/settings/common` that take any title are only for names a user or a source gave. `SettingsListTest` checks both.
+- **State is a short value, never a sentence**, and never reveals a hidden category while it is locked or anything read in Incognito.
+- **An icon stands alone only when everybody knows it** (back, search, close, settings, overflow, refresh, filter, bookmark). Other actions get a label or go in `ActionsMenu`: the page's own actions first, then "Open website", then "Source settings". Keep labels out of a top bar whose title needs the room.
+- **Common controls sit at the bottom**, in the `FloatingToolbar` pill or the labeled bar of `SelectionBars.kt`.
+
 ## Navigation
 
 `AppNavigation.kt` collapses to the Scaffold + `NavHost` call. The graph body delegates to `NavGraphBuilder` extension functions in `AppNavGraphs.kt`:
@@ -80,7 +88,7 @@ Keep the same package — the screen's main composable still calls the moved hel
 |-----------|----------------|
 | `libraryDestination` | Library tab (consumes EPUB/TXT import intents), Manage categories |
 | `browseGraph` | Browse home, global search, NovelUpdates browser / search / series |
-| `moreDestinations` | More, Downloads, Statistics, Tasks, Library updates, Update issues, About |
+| `moreDestinations` | More, Downloads, Statistics, Updates, History, Update problems, Settings search, About, Tours, Crash report |
 | `settingsGraph` | The settings menu and 16 sub-screens; those with plain preferences share the `SettingsViewModel` via `getBackStackEntry(SETTINGS_GRAPH_ROUTE)` |
 | `sourceDestinations` | Extensions, Source browse, Source settings, Source languages, Source login |
 | `novelDetailDestinations` | Novel detail + migrate |
@@ -165,10 +173,17 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Library projection (pure) | `ui/screen/library/LibraryFilter.kt` + `LibraryFilterTest` |
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
 | Updates + History rows (cover, day header, collapsible group, "Show more") | `ui/component/NovelLogRow.kt`, `ui/component/NovelCover.kt` |
-| Why a library update failed (stored code → localized text) | `data/libraryupdate/UpdateFailure.kt`, `ui/screen/updates/UpdateIssueKind.kt` |
+| Why a library update failed (stored code → localized text) | `data/libraryupdate/UpdateFailure.kt`, `ui/screen/updates/UpdateProblemText.kt` |
+| Which update problems need attention (More, Updates) | `data/libraryupdate/UpdateProblems.kt`; the list by source is `ui/screen/updates/UpdateIssueSources.kt` |
+| Progress of a running library update | `data/libraryupdate/LibraryUpdateMonitor.kt`, `ui/screen/updates/UpdatesStatusLine.kt` |
+| List of all settings, settings search | `ui/settings/SettingEntry.kt` + `SettingsListTest`, `ui/screen/search/*` |
+| Overflow menu, floating pill, filter icon | `ui/component/ActionsMenu.kt`, `FloatingToolbar.kt`, `FiltersButton.kt` |
+| Progress line and what a cover shows (count, line, check) | `shared-ui`'s `component/ReadProgressLine.kt`, `library/ReadingMarks.kt` |
+| Novel page: read count, main button | `ui/screen/browse/NovelProgress.kt` |
+| Chapters read per week | `data/reading/ReadingWeeks.kt`, `ui/screen/more/statistics/WeeklyChart.kt` |
 | More tab dot and More's update counts (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `ui/screen/more/MoreViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
 | Selection bar (three labeled actions + overflow) | `SelectionActionBar` in `shared-ui`'s `component/SelectionBars.kt` |
-| Room schema | `data/local/AppDatabase.kt`, `data/local/entity/*` |
+| Room schema (version 41; exported to `app/schemas`) | `data/local/AppDatabase.kt`, `data/local/entity/*` |
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |
 | Backup format | `data/backup/BackupModels.kt` |
