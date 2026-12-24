@@ -5,6 +5,8 @@ import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.effectiveTotal
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.txt.isPlainText
+import io.grimoire.reading.NovelKey
 import io.grimoire.app.data.preferences.ALL_TAB_CATEGORY_ID
 import io.grimoire.app.data.preferences.AdultFilter
 import io.grimoire.app.data.preferences.NovelTypeFilter
@@ -209,5 +211,4 @@ internal fun computeTabNovels(
 internal fun NovelEntity.isEpubType(epubSourceIds: Set<Long>): Boolean =
     (sourceId == LOCAL_SOURCE_ID && url.startsWith("epub:")) || sourceId in epubSourceIds
 
-internal fun NovelEntity.isTxtType(): Boolean =
-    sourceId == LOCAL_SOURCE_ID && url.startsWith("txt:")
+internal fun NovelEntity.isTxtType(): Boolean = NovelKey(sourceId, url).isPlainText()

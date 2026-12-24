@@ -325,7 +325,7 @@ class TtsPlaybackManager @Inject constructor(
         currentCoroutineContext().ensureActive()
         _nowPlaying.value?.let { _chapterContent.value = TtsChapterContent(it, input.loaded) }
         val locale = languageResolver.resolveLocale(novelLanguage)
-        utterances = TtsTextChunker.chunk(input.pages, locale)
+        utterances = TtsTextChunker.chunk(input.spokenPages, locale)
         if (utterances.isEmpty()) {
             if (autoAdvance() && chapterIndex < chapters.size - 1) {
                 return startChapter(chapterIndex + 1, null, startIndex = 0)
