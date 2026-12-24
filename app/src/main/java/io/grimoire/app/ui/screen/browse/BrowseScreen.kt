@@ -2,7 +2,6 @@ package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.ui.icon.*
 import android.content.Intent
-import io.grimoire.ui.component.PlainTooltipIconButton
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,16 +26,12 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -59,16 +54,22 @@ import io.grimoire.app.ui.tour.tourTarget
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.component.AppSearchField
+import io.grimoire.app.ui.component.FilterBarButton
+import io.grimoire.app.ui.component.FloatingToolbar
+import io.grimoire.app.ui.component.LabeledBarButton
 import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.app.ui.component.ListEmptyState
+import io.grimoire.app.ui.component.SearchBarButton
 import io.grimoire.app.ui.component.SourceListItem
 import io.grimoire.app.ui.component.SourceListSkeleton
-import io.grimoire.ui.component.TooltipBottomBar
-import io.grimoire.ui.component.TooltipIconButton
 import io.grimoire.app.util.languageLabel
+import io.grimoire.ui.component.SelectionAction
+import io.grimoire.ui.component.SelectionActionBar
 import io.grimoire.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,35 +163,35 @@ fun BrowseScreen(
             }
         },
         bottomBar = {
-            TooltipBottomBar(visible = selectionMode) {
-                TooltipIconButton(
-                    icon = AppIcons.Settings,
-                    label = stringResource(R.string.browse_source_settings),
-                    visible = selected.size == 1,
-                    onClick = {
-                        selected.firstOrNull()?.let(onOpenSourceSettings)
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    icon = AppIcons.PushPin,
-                    label = if (allSelectedPinned) {
-                        stringResource(R.string.browse_unpin)
-                    } else {
-                        stringResource(R.string.browse_pin)
-                    },
-                    onClick = {
-                        viewModel.setPinned(selected, !allSelectedPinned)
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    icon = AppIcons.Delete,
-                    label = stringResource(R.string.browse_uninstall),
-                    tint = MaterialTheme.colorScheme.error,
-                    onClick = { showUninstallConfirm = true },
-                )
-            }
+            SelectionActionBar(
+                visible = selectionMode,
+                actions = listOf(
+                    SelectionAction(
+                        icon = AppIcons.Settings,
+                        label = stringResource(R.string.browse_source_settings),
+                        enabled = selected.size == 1,
+                        onClick = {
+                            selected.firstOrNull()?.let(onOpenSourceSettings)
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        icon = AppIcons.PushPin,
+                        label = stringResource(if (allSelectedPinned) R.string.browse_unpin else R.string.browse_pin),
+                        onClick = {
+                            viewModel.setPinned(selected, !allSelectedPinned)
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        icon = AppIcons.Delete,
+                        label = stringResource(R.string.browse_uninstall),
+                        destructive = true,
+                        onClick = { showUninstallConfirm = true },
+                    ),
+                ),
+                overflow = emptyList(),
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -288,7 +289,7 @@ fun BrowseScreen(
                     updateCount = extensionUpdateCount,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 )
             }
         }
@@ -452,10 +453,8 @@ private fun SectionHeader(text: String) {
 }
 
 /**
- * Material3-styled floating toolbar pill anchored bottom-centre on Browse: a
- * Filter button (opens the source filter sheet; tinted when a filter is active)
- * and a Search button (global search). Replaces the old search FAB and the
- * inline filter row.
+ * The toolbar of Browse: Extensions, Filter (opens the source filter sheet; tinted when
+ * a filter is active) and Search (global search).
  *
  * The manage-extensions button carries a badge with [updateCount], and the
  * first time updates are seen in a session a tooltip with the count pops up
@@ -471,85 +470,45 @@ private fun BrowseBottomToolbar(
     updateCount: Int,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 3.dp,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            val tooltipState = rememberTooltipState(isPersistent = true)
-            if (updateCount > 0) {
-                LaunchedEffect(Unit) {
-                    if (!updateTooltipAutoShown) {
-                        updateTooltipAutoShown = true
-                        tooltipState.show()
-                    }
+    val updates = if (updateCount > 0) {
+        pluralStringResource(R.plurals.browse_extension_updates_tooltip, updateCount, updateCount)
+    } else {
+        null
+    }
+    FloatingToolbar(modifier) {
+        val tooltipState = rememberTooltipState(isPersistent = true)
+        if (updates != null) {
+            LaunchedEffect(Unit) {
+                if (!updateTooltipAutoShown) {
+                    updateTooltipAutoShown = true
+                    tooltipState.show()
                 }
-            }
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                tooltip = {
-                    PlainTooltip {
-                        Text(
-                            if (updateCount > 0) {
-                                pluralStringResource(
-                                    R.plurals.browse_extension_updates_tooltip,
-                                    updateCount,
-                                    updateCount,
-                                )
-                            } else {
-                                stringResource(R.string.browse_manage_extensions)
-                            },
-                        )
-                    }
-                },
-                state = tooltipState,
-            ) {
-                IconButton(onClick = onManage) {
-                    val icon = @Composable {
-                        Icon(
-                            AppIcons.ExtensionFilled,
-                            contentDescription = stringResource(R.string.browse_manage_extensions),
-                            modifier = Modifier.tourTarget(TourKey.ExtensionManager),
-                        )
-                    }
-                    if (updateCount > 0) {
-                        BadgedBox(badge = { Badge { Text("$updateCount") } }) { icon() }
-                    } else {
-                        icon()
-                    }
-                }
-            }
-            val filterLabel = stringResource(R.string.browse_filter_sources)
-            PlainTooltipIconButton(
-                onClick = onFilter,
-                tooltip = filterLabel,
-                modifier = Modifier.tourTarget(TourKey.BrowseFilter),
-            ) {
-                Icon(
-                    AppIcons.FilterList,
-                    contentDescription = filterLabel,
-                    tint = if (filterActive) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        LocalContentColor.current
-                    },
-                )
-            }
-            val searchLabel = stringResource(R.string.browse_search_novels)
-            PlainTooltipIconButton(
-                onClick = onSearch,
-                tooltip = searchLabel,
-                modifier = Modifier.tourTarget(TourKey.BrowseSearch),
-            ) {
-                Icon(AppIcons.Search, contentDescription = searchLabel)
             }
         }
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = { PlainTooltip { Text(updates.orEmpty()) } },
+            state = tooltipState,
+            // Without updates its name is all there is to say.
+            enableUserInput = updates != null,
+            // The longest label gives way before the other buttons do.
+            modifier = Modifier.weight(1f, fill = false),
+        ) {
+            LabeledBarButton(
+                icon = {
+                    BadgedBox(badge = { if (updates != null) Badge { Text("$updateCount") } }) {
+                        Icon(AppIcons.ExtensionFilled, contentDescription = null)
+                    }
+                },
+                label = stringResource(R.string.extensions_title),
+                onClick = onManage,
+                modifier = Modifier
+                    .tourTarget(TourKey.ExtensionManager)
+                    .semantics { if (updates != null) stateDescription = updates },
+            )
+        }
+        FilterBarButton(filterActive, onFilter, Modifier.tourTarget(TourKey.BrowseFilter))
+        SearchBarButton(onSearch, Modifier.tourTarget(TourKey.BrowseSearch))
     }
 }
 

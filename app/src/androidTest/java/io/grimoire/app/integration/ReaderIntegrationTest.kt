@@ -279,13 +279,10 @@ class ReaderIntegrationTest {
         assertFalse(first().read)
 
         openDetail()
-        // Unfinished chapter with synced progress shows "Continue" on the FAB instead of "Start",
-        // and Material 3 ExtendedFloatingActionButton exposes the label via its icon contentDescription.
-        val continueLabel = context.getString(R.string.novel_continue)
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithContentDescription(continueLabel).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithContentDescription(continueLabel).performClick()
+        // An unfinished chapter with synced progress is continued, not started.
+        val continueLabel = context.getString(R.string.novel_continue_chapter, "1")
+        waitText(continueLabel)
+        compose.onNodeWithText(continueLabel).performClick()
         // 40 paragraphs + title + end = 42 items; round(0.6 * 41) = 25 -> paragraphs[24].
         val expectedParagraph = paragraphs[24].trim()
         waitText(expectedParagraph)
@@ -554,7 +551,7 @@ class ReaderIntegrationTest {
         val expected = before.map { if (it.id == 2L) it.copy(read = false) else it }
 
         compose.onNodeWithText(firstName).performScrollTo().performTouchInput { longClick() }
-        compose.onNodeWithContentDescription(context.getString(R.string.action_select_all)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.action_select_all)).assertExists()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
         compose.onNodeWithText(secondName).performClick()
         val sql = db.openHelper.writableDatabase

@@ -1,5 +1,6 @@
 package io.grimoire.ui.novel
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.grimoire.api.model.lang.Language
 import io.grimoire.api.model.novel.Novel
@@ -77,7 +80,7 @@ fun NovelHeaderContent(
             }
             if (novel.status != NovelStatus.UNKNOWN) {
                 EditableLine(HeaderField.STATUS, overridden, onEditField) { lineModifier ->
-                    HeaderFact(novel.status.localizedDisplayName(), lineModifier)
+                    Text(novel.status.localizedDisplayName(), style = MaterialTheme.typography.bodyMedium, modifier = lineModifier)
                 }
             }
             val rating = novel.rating
@@ -166,18 +169,21 @@ private fun Modifier.longPressToEdit(field: HeaderField, onEdit: ((HeaderField) 
     else pointerInput(field, onEdit) { detectTapGestures(onLongPress = { onEdit(field) }) }
 
 /**
- * Small pencil shown next to a metadata field that the user has overridden (#152).
+ * Says next to a metadata field that the user has overridden it (#152).
  * Tapping it opens that field's edit sheet. Renders nothing when [overridden] is false.
  */
 @Composable
 fun OverrideIndicator(overridden: Boolean, onClick: () -> Unit) {
     if (!overridden) return
-    IconButton(onClick = onClick, modifier = Modifier.size(24.dp)) {
-        Icon(
-            AppIcons.EditOutlined,
-            contentDescription = stringResource(Res.string.novel_metadata_edited),
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(14.dp),
-        )
-    }
+    val change = stringResource(Res.string.novel_metadata_edited)
+    Text(
+        stringResource(Res.string.novel_edited),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = change }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
 }

@@ -80,9 +80,6 @@ fun WebViewScreen(
                 },
                 title = { Text(webPageTitle(currentUrl), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
-                    PlainTooltipIconButton(onClick = { webView?.reload() }, tooltip = stringResource(R.string.action_refresh)) {
-                        Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
                     Box {
                         PlainTooltipIconButton(onClick = { menuExpanded = true }, tooltip = stringResource(R.string.action_more_actions)) {
                             Icon(AppIcons.MoreVert, contentDescription = stringResource(R.string.action_more_actions))
@@ -98,6 +95,13 @@ fun WebViewScreen(
                                     menuExpanded = false
                                     webView?.stopLoading()
                                     isLoading = false
+                                },
+                            ) else DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_refresh)) },
+                                leadingIcon = { Icon(AppIcons.Refresh, null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    webView?.reload()
                                 },
                             )
                             if (canGoForward) DropdownMenuItem(

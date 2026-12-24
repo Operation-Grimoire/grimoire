@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -75,7 +78,6 @@ import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.ui.component.ExpandableText
-import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.ui.icon.*
 import io.grimoire.ui.novel.NovelActionRow
@@ -276,8 +278,6 @@ fun NovelDetailScreen(
     val showChapterSkeleton = rememberDelayedVisibility(isLoadingChapters && chapters.isEmpty())
     val updatingChapters = rememberDelayedVisibility(isLoadingChapters && chapters.isNotEmpty())
     val coroutineScope = rememberCoroutineScope()
-
-    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex < 2 } }
 
     val scrollToChapter: (Int) -> Boolean = { index ->
         if (index >= 0) coroutineScope.launch { listState.scrollToItem(detailItems.size + index) }
@@ -497,17 +497,22 @@ fun NovelDetailScreen(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            if (continueChapter != null && !viewModel.isMigrationTarget && !selectionMode) {
-                val continueLabel = stringResource(if (showContinueLabel) R.string.novel_continue else R.string.novel_start)
+            val chapter = continueChapter
+            if (chapter != null && !viewModel.isMigrationTarget && !selectionMode) {
+                val label = readButtonLabel(chapter, continuing = showContinueLabel)
                 ExtendedFloatingActionButton(
-                    onClick = {
-                        onChapterClick(viewModel.pkg, viewModel.novelUrl, continueChapter!!.url, continueChapter!!.novelId)
-                    },
-                    icon = { Icon(AppIcons.PlayArrow, contentDescription = continueLabel) },
-                    text = { Text(continueLabel) },
-                    expanded = fabExpanded,
-                    modifier = Modifier.tourTarget(TourKey.NovelRead),
-                )
+                    onClick = { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
+                    // The same margin on both sides, however long the chapter's name is.
+                    modifier = Modifier.padding(start = 32.dp).tourTarget(TourKey.NovelRead),
+                ) {
+                    Icon(AppIcons.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        if (label.chapter == null) stringResource(label.text) else stringResource(label.text, label.chapter),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
         topBar = {
@@ -534,29 +539,16 @@ fun NovelDetailScreen(
                     showTitle = showBarTitle,
                     onNavigateBack = onNavigateBack,
                 ) {
-                    if (novel.title.isNotBlank()) {
-                        val share = stringResource(R.string.action_share)
-                        PlainTooltipIconButton(onClick = { showShareSheet = true }, tooltip = share) {
-                            Icon(AppIcons.Share, contentDescription = share)
-                        }
-                    }
                     // EPUB novels (local imports and EPUB-source extensions like
                     // Z-Library) have no scraped chapter list, so "notify / auto-download
                     // new chapters" can never fire — hide it for both.
-                    if (isFavorite && novelId > 0L && !viewModel.isLocal && !viewModel.isEpubSource && !sourceMissing) {
-                        NewChaptersButton(
-                            notificationsOn = notifyOnNewChapters || notifyOnNewLockedChapters,
-                            autoDownloadOn = autoDownloadNewChapters,
-                            onClick = { showNotifSheet = true },
-                        )
-                    }
-                    if (!viewModel.isLocal && !sourceMissing) {
-                        DownloadsButton(
-                            downloading = chapters.any { it.downloadStatus in ChapterDownloadStatus.DOWNLOADING_ORDINALS },
-                            onClick = { showDownloadsSheet = true },
-                        )
-                    }
+                    val newChapters = isFavorite && novelId > 0L && !viewModel.isLocal && !viewModel.isEpubSource && !sourceMissing
+                    val newChaptersLabel = newChaptersLabel(
+                        notificationsOn = notifyOnNewChapters || notifyOnNewLockedChapters,
+                        autoDownloadOn = autoDownloadNewChapters,
+                    )
                     NovelOverflowMenu(
+                        modifier = if (newChapters) Modifier.tourTarget(TourKey.NovelNotifications) else Modifier,
                         readStateItems = buildList {
                             if (chapters.any { !it.read }) {
                                 add(OverflowItem(stringResource(R.string.novel_mark_all_read), !bulkSaving) { viewModel.markAllRead(true) })
@@ -566,6 +558,12 @@ fun NovelDetailScreen(
                             }
                         },
                         otherItems = buildList {
+                            if (newChapters) {
+                                add(OverflowItem(stringResource(newChaptersLabel)) { showNotifSheet = true })
+                            }
+                            if (novel.title.isNotBlank()) {
+                                add(OverflowItem(stringResource(R.string.action_share)) { showShareSheet = true })
+                            }
                             if (novelId > 0L) {
                                 add(OverflowItem(stringResource(R.string.novel_edit_details)) { showEditDetails = true })
                             }
@@ -783,13 +781,13 @@ fun NovelDetailScreen(
                                         readProgress(chapters, includeLockedInTotals)
                                     }
                                     val pages = chapterPageTotal
+                                    // Only worth counting when there is more than one page to wait for.
+                                    val countsPages = isLoadingChapters && chapterPage > 0 && (chapterPage > 1 || (pages ?: 1) > 1)
                                     ChapterControls(
                                         summary = when {
-                                            // Only worth counting when there is more than one page to wait for.
-                                            isLoadingChapters && chapterPage > 0 && pages != null && pages > 1 ->
+                                            countsPages && pages != null && pages > 1 ->
                                                 stringResource(R.string.novel_loading_page_of, chapterPage, pages)
-                                            isLoadingChapters && chapterPage > 1 ->
-                                                stringResource(R.string.novel_loading_page, chapterPage)
+                                            countsPages -> stringResource(R.string.novel_loading_page, chapterPage)
                                             searchQuery.isNotBlank() -> stringResource(
                                                 R.string.novel_chapter_filtered_count,
                                                 displayedChapters.size,
@@ -804,7 +802,13 @@ fun NovelDetailScreen(
                                                 chapters.size,
                                             )
                                         },
-                                        showTools = chapters.isNotEmpty(),
+                                        readFraction = if (total > 0 && !countsPages && searchQuery.isBlank()) read.toFloat() / total else null,
+                                        // An imported book is on the device as a whole.
+                                        downloads = if (viewModel.isLocal || chapters.isEmpty()) null
+                                        else remember(chapters) { downloadSummary(chapters) },
+                                        onDownloads = if (sourceMissing) null else ({ showDownloadsSheet = true }),
+                                        showTools = chapters.isNotEmpty() || isLoadingChapters,
+                                        toolsEnabled = chapters.isNotEmpty(),
                                         sort = chapterSort,
                                         hasUploadDates = hasUploadDates,
                                         onJump = { showJumpDialog = true },

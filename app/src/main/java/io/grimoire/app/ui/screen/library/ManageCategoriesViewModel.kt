@@ -48,21 +48,21 @@ class ManageCategoriesViewModel @Inject constructor(
     val biometricEnabled: StateFlow<Boolean> = authManager.biometricEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val allCategories: StateFlow<List<CategoryEntity>> = categoryDao.getAll()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val allCategories: StateFlow<List<CategoryEntity>?> = categoryDao.getAll()
+        .stateIn<List<CategoryEntity>?>(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Hidden categories stay out of the list until they are unlocked. */
-    val categories: StateFlow<List<CategoryEntity>> =
+    /** Null until they have been read. Hidden categories stay out of the list until they are unlocked. */
+    val categories: StateFlow<List<CategoryEntity>?> =
         combine(allCategories, authManager.isUnlocked) { all, unlocked ->
-            if (unlocked) all else all.filter { !it.isHidden }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            if (unlocked) all else all?.filter { !it.isHidden }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** True when unlocking would reveal something: a PIN is set and a category is hidden. */
     val canUnlockHidden: StateFlow<Boolean> = combine(
         authManager.isUnlocked,
         authManager.hasPin,
         allCategories,
-    ) { unlocked, hasPin, all -> !unlocked && hasPin && all.any { it.isHidden } }
+    ) { unlocked, hasPin, all -> !unlocked && hasPin && all.orEmpty().any { it.isHidden } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _deleted = MutableStateFlow<DeletedCategory?>(null)
@@ -108,7 +108,7 @@ class ManageCategoriesViewModel @Inject constructor(
 
     fun move(fromIndex: Int, toIndex: Int) = viewModelScope.launch {
         // The listed categories leave out hidden ones while locked, so the full table is renumbered.
-        val listed = categories.value.map { it.id }
+        val listed = categories.value.orEmpty().map { it.id }
         reorderCategories(categoryDao.getAllOnce(), listed, fromIndex, toIndex).forEach { categoryDao.upsert(it) }
     }
 

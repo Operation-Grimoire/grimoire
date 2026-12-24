@@ -407,15 +407,7 @@ interface ChapterDao {
     """)
     fun getChaptersForLogEntries(): Flow<List<ChapterEntity>>
 
-    @Query("""
-        SELECT novelId,
-               COUNT(*) AS total,
-               SUM(read) AS readCount,
-               SUM(CASE WHEN downloadStatus IN (3, 5, 6, 7) THEN 1 ELSE 0 END) AS downloadedCount,
-               SUM(CASE WHEN locked = 1 THEN 1 ELSE 0 END) AS lockedCount
-        FROM chapters
-        GROUP BY novelId
-    """)
+    @Query(ALL_CHAPTER_STATS_QUERY)
     fun getStatsForAll(): Flow<List<NovelChapterStats>>
 
     @Query(NOVEL_CHAPTER_STATS_QUERY)
@@ -428,17 +420,7 @@ interface ChapterDao {
      * the library, not the whole chapters table. The reader uses [getStatsForNovel]
      * for its current novel, including non-favorites opened from browse.
      */
-    @Query("""
-        SELECT c.novelId AS novelId,
-               COUNT(*) AS total,
-               SUM(c.read) AS readCount,
-               SUM(CASE WHEN c.downloadStatus IN (3, 5, 6, 7) THEN 1 ELSE 0 END) AS downloadedCount,
-               SUM(CASE WHEN c.locked = 1 THEN 1 ELSE 0 END) AS lockedCount
-        FROM chapters c
-        INNER JOIN novels n ON n.id = c.novelId
-        WHERE n.favorite = 1
-        GROUP BY c.novelId
-    """)
+    @Query(FAVORITE_CHAPTER_STATS_QUERY)
     fun getFavoriteStats(): Flow<List<NovelChapterStats>>
 
     @Query(READ_DOWNLOADS_MISSING_WORD_COUNT_QUERY)
@@ -452,30 +434,13 @@ interface ChapterDao {
         }
     }
 
-    @Query("""
-        SELECT
-          (SELECT COUNT(*) FROM chapters WHERE firstReadAt IS NOT NULL) AS chaptersRead,
-          (SELECT COALESCE(SUM(wordCount), 0) FROM chapters WHERE firstReadAt IS NOT NULL) AS wordsRead,
-          (SELECT COUNT(DISTINCT novelId) FROM chapters WHERE firstReadAt IS NOT NULL) AS novelsStarted,
-          (SELECT COUNT(*) FROM novels n
-             WHERE EXISTS (SELECT 1 FROM chapters WHERE novelId = n.id)
-               AND NOT EXISTS (SELECT 1 FROM chapters WHERE novelId = n.id AND firstReadAt IS NULL)
-          ) AS novelsCompleted,
-          (SELECT MIN(firstReadAt) FROM chapters WHERE firstReadAt IS NOT NULL) AS firstReadAt,
-          (SELECT MAX(firstReadAt) FROM chapters WHERE firstReadAt IS NOT NULL) AS lastReadAt
-    """)
-    fun getReadingStats(): Flow<ReadingStats>
+    /** Reading totals. [excludeHidden] leaves out hidden categories, as every number on screen does while they are locked. */
+    @Query(READING_STATS_QUERY)
+    fun getReadingStats(excludeHidden: Boolean): Flow<ReadingStats>
 
-    @Query("""
-        SELECT
-          (SELECT COUNT(*) FROM novels WHERE favorite = 1) AS favoriteNovels,
-          (SELECT COUNT(*) FROM chapters c
-             JOIN novels n ON c.novelId = n.id WHERE n.favorite = 1) AS libraryChapters,
-          (SELECT COUNT(*) FROM chapters c
-             JOIN novels n ON c.novelId = n.id WHERE n.favorite = 1 AND c.read = 0) AS libraryUnreadChapters,
-          (SELECT COUNT(*) FROM chapters WHERE downloadStatus IN (3, 5, 6, 7)) AS downloadedChapters
-    """)
-    fun getLibraryStats(): Flow<LibraryStats>
+    /** Library totals, with [excludeHidden] as in [getReadingStats]. */
+    @Query(LIBRARY_STATS_QUERY)
+    fun getLibraryStats(excludeHidden: Boolean): Flow<LibraryStats>
 
     /**
      * One-shot chapter counts/bytes for the Data management screen. Downloaded text

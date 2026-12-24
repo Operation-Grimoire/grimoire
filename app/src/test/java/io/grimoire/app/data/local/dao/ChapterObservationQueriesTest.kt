@@ -1,6 +1,11 @@
 package io.grimoire.app.data.local.dao
 
 import io.grimoire.app.data.download.ChapterDownloadStatus
+import io.grimoire.app.data.local.entity.NovelChapterStats
+import io.grimoire.app.data.local.entity.counts
+import io.grimoire.app.data.local.entity.effectiveTotal
+import io.grimoire.app.data.local.entity.readPercent
+import io.grimoire.ui.library.unreadCount
 import java.sql.DriverManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +31,51 @@ class ChapterObservationQueriesTest {
                 }
                 query.setLong(1, 99)
                 query.executeQuery().use { assertFalse(it.next()) }
+            }
+        }
+    }
+
+    @Test fun aReadLockedChapterDoesNotHideAnUnreadOne() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { sql ->
+                sql.execute("CREATE TABLE chapters (novelId INTEGER, read INTEGER, downloadStatus INTEGER, locked INTEGER)")
+                sql.execute("CREATE TABLE novels (id INTEGER, favorite INTEGER)")
+                sql.execute("INSERT INTO novels VALUES (1,1),(2,0)")
+                // Ten chapters: three locked and read, one locked and unread, and four of the other six read.
+                repeat(3) { sql.execute("INSERT INTO chapters VALUES (1,1,0,1)") }
+                sql.execute("INSERT INTO chapters VALUES (1,0,0,1)")
+                repeat(4) { sql.execute("INSERT INTO chapters VALUES (1,1,0,0)") }
+                repeat(2) { sql.execute("INSERT INTO chapters VALUES (1,0,0,0)") }
+                sql.execute("INSERT INTO chapters VALUES (2,0,0,0)")
+                val novels = mapOf(
+                    NOVEL_CHAPTER_STATS_QUERY.replace(":novelId", "1") to 1,
+                    ALL_CHAPTER_STATS_QUERY to 2,
+                    FAVORITE_CHAPTER_STATS_QUERY to 1,
+                )
+                for ((query, count) in novels) {
+                    val all = sql.executeQuery(query).use { rows ->
+                        buildList {
+                            while (rows.next()) add(
+                                NovelChapterStats(
+                                    novelId = rows.getLong("novelId"),
+                                    total = rows.getInt("total"),
+                                    readCount = rows.getInt("readCount"),
+                                    downloadedCount = rows.getInt("downloadedCount"),
+                                    lockedCount = rows.getInt("lockedCount"),
+                                    lockedReadCount = rows.getInt("lockedReadCount"),
+                                ),
+                            )
+                        }
+                    }
+                    assertEquals(count, all.size)
+                    val stats = all.single { it.novelId == 1L }
+                    assertEquals(9, stats.effectiveTotal(includeLocked = false))
+                    assertEquals(10, stats.effectiveTotal(includeLocked = true))
+                    assertEquals(77, stats.readPercent(includeLocked = false))
+                    assertEquals(70, stats.readPercent(includeLocked = true))
+                    assertEquals(2, stats.counts().unreadCount(includeLocked = false))
+                    assertEquals(3, stats.counts().unreadCount(includeLocked = true))
+                }
             }
         }
     }
@@ -73,6 +123,39 @@ class ChapterObservationQueriesTest {
             sql("INSERT INTO reading_history VALUES (2,'/n2','/b',100),(99,'/gone','/x',200),(1,'/n1','/a',300),(NULL,'/n1','/a2',400)")
             assertEquals(400L, last(0))
             assertEquals(200L, last(1))
+        }
+    }
+
+    @Test fun statisticsLeaveOutHiddenNovelsWhileTheyAreLocked() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { sql ->
+                sql.execute("CREATE TABLE chapters (novelId INTEGER, wordCount INTEGER, firstReadAt INTEGER, read INTEGER, downloadStatus INTEGER)")
+                sql.execute("CREATE TABLE novels (id INTEGER, favorite INTEGER, categoryId INTEGER)")
+                sql.execute("CREATE TABLE categories (id INTEGER, isHidden INTEGER)")
+                sql.execute("INSERT INTO categories VALUES (10,1),(20,0)")
+                sql.execute("INSERT INTO novels VALUES (1,1,10),(2,1,20),(3,0,NULL)")
+                sql.execute("INSERT INTO chapters VALUES (1,100,5,1,3),(2,200,50,1,3),(2,0,NULL,0,0),(3,400,70,1,5)")
+                fun row(query: String, hidden: Int) = sql.executeQuery(query.replace(":excludeHidden", "$hidden")).use { rows ->
+                    rows.next()
+                    (1..rows.metaData.columnCount).associate { rows.metaData.getColumnLabel(it) to rows.getLong(it) }
+                }
+                assertEquals(
+                    mapOf("chaptersRead" to 3L, "wordsRead" to 700L, "novelsStarted" to 3L, "novelsCompleted" to 2L, "firstReadAt" to 5L, "lastReadAt" to 70L),
+                    row(READING_STATS_QUERY, 0),
+                )
+                assertEquals(
+                    mapOf("chaptersRead" to 2L, "wordsRead" to 600L, "novelsStarted" to 2L, "novelsCompleted" to 1L, "firstReadAt" to 50L, "lastReadAt" to 70L),
+                    row(READING_STATS_QUERY, 1),
+                )
+                assertEquals(
+                    mapOf("favoriteNovels" to 2L, "libraryChapters" to 3L, "libraryUnreadChapters" to 1L, "downloadedChapters" to 3L),
+                    row(LIBRARY_STATS_QUERY, 0),
+                )
+                assertEquals(
+                    mapOf("favoriteNovels" to 1L, "libraryChapters" to 2L, "libraryUnreadChapters" to 1L, "downloadedChapters" to 2L),
+                    row(LIBRARY_STATS_QUERY, 1),
+                )
+            }
         }
     }
 

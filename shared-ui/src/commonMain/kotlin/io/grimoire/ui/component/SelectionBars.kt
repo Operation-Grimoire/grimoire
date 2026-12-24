@@ -24,6 +24,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -72,16 +73,13 @@ fun SelectionTopBar(
             }
         },
         actions = {
-            PlainTooltipIconButton(onClick = onSelectAll, tooltip = selectAllLabel) {
-                Icon(if (allSelected) AppIcons.Deselect else AppIcons.SelectAll, contentDescription = selectAllLabel)
-            }
+            TextButton(onClick = onSelectAll) { Text(selectAllLabel) }
         },
     )
 }
 
 /**
- * Bottom action bar that hosts [TooltipIconButton]s in a full-width row, so each
- * action can grow on long-press while siblings make room. Visibility animates
+ * Bottom action bar that hosts [LabeledActionButton]s in a full-width row. Visibility animates
  * via [enter]/[exit] (callers can override to give each screen a distinct
  * slide), and [containerColor]/[contentColor] let the bar adopt non-default
  * theming (e.g. the reader's themed background).

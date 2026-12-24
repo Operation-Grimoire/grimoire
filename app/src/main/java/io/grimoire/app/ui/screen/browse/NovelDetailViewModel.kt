@@ -961,7 +961,8 @@ class NovelDetailViewModel @Inject constructor(
                     // A successful network fetch clears any stale library-update
                     // warning/failure recorded for this novel.
                     updateIssueDao.clearForNovel(cachedNovelId)
-                } else {
+                } else if (_isFavorite.value) {
+                    // Updates only watches the library, so a novel outside it has nothing to report.
                     updateIssueDao.setIssue(
                         UpdateIssueEntity(
                             novelId = cachedNovelId,

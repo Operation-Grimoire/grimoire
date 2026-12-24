@@ -1,11 +1,20 @@
 package io.grimoire.app.data.local.dao
 
-internal const val NOVEL_CHAPTER_STATS_QUERY = """
-    SELECT novelId, COUNT(*) AS total, SUM(read) AS readCount,
-           SUM(CASE WHEN downloadStatus IN (3, 5, 6, 7) THEN 1 ELSE 0 END) AS downloadedCount,
-           SUM(CASE WHEN locked = 1 THEN 1 ELSE 0 END) AS lockedCount
-    FROM chapters WHERE novelId = :novelId GROUP BY novelId
+/** One novel's [io.grimoire.app.data.local.entity.NovelChapterStats], from chapters named `c`. */
+private const val CHAPTER_STATS = """
+    SELECT c.novelId AS novelId, COUNT(*) AS total, SUM(c.read) AS readCount,
+           SUM(CASE WHEN c.downloadStatus IN (3, 5, 6, 7) THEN 1 ELSE 0 END) AS downloadedCount,
+           SUM(CASE WHEN c.locked = 1 THEN 1 ELSE 0 END) AS lockedCount,
+           SUM(CASE WHEN c.locked = 1 AND c.read = 1 THEN 1 ELSE 0 END) AS lockedReadCount
+    FROM chapters c
 """
+
+internal const val NOVEL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS WHERE c.novelId = :novelId GROUP BY c.novelId"
+
+internal const val ALL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS GROUP BY c.novelId"
+
+internal const val FAVORITE_CHAPTER_STATS_QUERY =
+    "$CHAPTER_STATS INNER JOIN novels n ON n.id = c.novelId WHERE n.favorite = 1 GROUP BY c.novelId"
 
 /** Also counts saved chapters: the caller names the statuses. */
 internal const val DOWNLOAD_COUNT_QUERY = """
@@ -37,4 +46,39 @@ internal const val LAST_OPENED_QUERY = """
         SELECT 1 FROM novels n INNER JOIN categories c ON c.id = n.categoryId
         WHERE c.isHidden = 1 AND (n.id = h.novelId OR n.url = h.novelUrl)
     )
+"""
+
+internal const val READING_STATS_QUERY = """
+    WITH shown AS (
+      SELECT n.id FROM novels n LEFT JOIN categories c ON c.id = n.categoryId
+      WHERE :excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0
+    ), opened AS (
+      SELECT ch.novelId, ch.wordCount, ch.firstReadAt FROM chapters ch
+      INNER JOIN shown ON shown.id = ch.novelId WHERE ch.firstReadAt IS NOT NULL
+    )
+    SELECT
+      (SELECT COUNT(*) FROM opened) AS chaptersRead,
+      (SELECT COALESCE(SUM(wordCount), 0) FROM opened) AS wordsRead,
+      (SELECT COUNT(DISTINCT novelId) FROM opened) AS novelsStarted,
+      (SELECT COUNT(*) FROM shown
+         WHERE EXISTS (SELECT 1 FROM chapters WHERE novelId = shown.id)
+           AND NOT EXISTS (SELECT 1 FROM chapters WHERE novelId = shown.id AND firstReadAt IS NULL)
+      ) AS novelsCompleted,
+      (SELECT MIN(firstReadAt) FROM opened) AS firstReadAt,
+      (SELECT MAX(firstReadAt) FROM opened) AS lastReadAt
+"""
+
+internal const val LIBRARY_STATS_QUERY = """
+    WITH shown AS (
+      SELECT n.id, n.favorite FROM novels n LEFT JOIN categories c ON c.id = n.categoryId
+      WHERE :excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0
+    )
+    SELECT
+      (SELECT COUNT(*) FROM shown WHERE favorite = 1) AS favoriteNovels,
+      (SELECT COUNT(*) FROM chapters ch
+         JOIN shown ON ch.novelId = shown.id WHERE shown.favorite = 1) AS libraryChapters,
+      (SELECT COUNT(*) FROM chapters ch
+         JOIN shown ON ch.novelId = shown.id WHERE shown.favorite = 1 AND ch.read = 0) AS libraryUnreadChapters,
+      (SELECT COUNT(*) FROM chapters ch
+         JOIN shown ON ch.novelId = shown.id WHERE ch.downloadStatus IN (3, 5, 6, 7)) AS downloadedChapters
 """

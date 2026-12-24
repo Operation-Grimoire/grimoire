@@ -6,6 +6,8 @@ import androidx.compose.foundation.horizontalScroll
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
 import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.component.SelectionAction
+import io.grimoire.ui.component.SelectionActionBar
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -44,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +61,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -66,9 +68,11 @@ import coil.compose.AsyncImage
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.canManageDownloads
 import io.grimoire.app.data.local.entity.ChapterEntity
-import io.grimoire.ui.component.TooltipBottomBar
+import io.grimoire.app.ui.settings.LocalSettingHighlight
+import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.settingAnchor
+import io.grimoire.app.ui.settings.titleText
 import io.grimoire.ui.component.SelectionTopBar
-import io.grimoire.ui.component.TooltipIconButton
 import io.grimoire.app.R
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -88,6 +92,11 @@ fun DownloadsScreen(
     var expandedNovels by remember { mutableStateOf(setOf<Long>()) }
     var showSettings by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
+    // Search asks for a setting that is in the sheet, so the sheet opens for it.
+    val requestedSetting = LocalSettingHighlight.current?.requested
+    LaunchedEffect(requestedSetting) {
+        if (requestedSetting == SettingEntry.ParallelDownloads) showSettings = true
+    }
 
     var selectedChapterIds by remember { mutableStateOf(emptySet<Long>()) }
     val selectionMode = selectedChapterIds.isNotEmpty()
@@ -124,14 +133,16 @@ fun DownloadsScreen(
                     stringResource(R.string.downloads_settings),
                 )
                 io.grimoire.ui.component.sheet.StepperRow(
-                    label = stringResource(R.string.downloads_parallel),
+                    label = SettingEntry.ParallelDownloads.titleText,
                     hint = stringResource(R.string.downloads_parallel_summary),
                     value = concurrency.toString(),
                     onDecrement = { viewModel.setConcurrency(concurrency - 1) },
                     onIncrement = { viewModel.setConcurrency(concurrency + 1) },
                     decrementEnabled = concurrency > 1,
                     incrementEnabled = concurrency < 5,
-                    modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp),
+                    modifier = Modifier
+                        .settingAnchor(SettingEntry.ParallelDownloads)
+                        .padding(start = 16.dp, end = 4.dp, top = 8.dp),
                 )
             }
         }
@@ -165,12 +176,8 @@ fun DownloadsScreen(
                     },
                     actions = {
                         if (!currentDownloads.isNullOrEmpty()) {
-                            val pauseLabel = stringResource(if (isPaused) R.string.action_resume else R.string.action_pause)
-                            PlainTooltipIconButton(onClick = viewModel::togglePause, tooltip = pauseLabel) {
-                                Icon(
-                                    if (isPaused) AppIcons.PlayArrow else AppIcons.Pause,
-                                    contentDescription = pauseLabel,
-                                )
+                            TextButton(onClick = viewModel::togglePause) {
+                                Text(stringResource(if (isPaused) R.string.action_resume else R.string.action_pause))
                             }
                         }
                         PlainTooltipIconButton(onClick = { showSettings = true }, tooltip = stringResource(R.string.action_settings)) {
@@ -181,87 +188,67 @@ fun DownloadsScreen(
             }
         },
         bottomBar = {
-            TooltipBottomBar(visible = selectionMode) {
-                val target = resolveTargets(currentDownloads, selectedChapterIds)
-                val hasQueued = target.chapters.any { it.downloadStatus in ChapterDownloadStatus.QUEUED_ORDINALS }
-                val hasInFlight = target.chapters.any { it.downloadStatus in ChapterDownloadStatus.IN_FLIGHT_ORDINALS }
-                val hasError = target.editableChapters.any { it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS }
-                val hasDownloaded = target.editableChapters.any { it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal }
-                val hasRedownloadable = target.editableChapters.any {
-                    !it.locked && (
-                        it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal ||
-                            it.downloadStatus == ChapterDownloadStatus.REDOWNLOAD_ERROR.ordinal
-                        )
-                }
-
-                TooltipIconButton(
-                    visible = hasQueued,
-                    icon = AppIcons.KeyboardDoubleArrowUp,
-                    label = stringResource(R.string.downloads_move_to_top),
-                    onClick = {
-                        target.novelIds.forEach { viewModel.moveToTopOfQueue(it) }
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    visible = hasInFlight,
-                    icon = AppIcons.Close,
-                    label = stringResource(R.string.action_cancel),
-                    onClick = {
-                        target.chapters
-                            .filter { it.downloadStatus in ChapterDownloadStatus.IN_FLIGHT_ORDINALS }
-                            .forEach { viewModel.cancel(it) }
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    visible = hasError,
-                    icon = AppIcons.Refresh,
-                    label = stringResource(R.string.action_retry),
-                    onClick = {
-                        target.editableChapters
-                            .filter { it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS }
-                            .forEach { viewModel.retryChapter(it) }
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    visible = hasError,
-                    icon = AppIcons.DeleteSweep,
-                    label = stringResource(R.string.downloads_cancel_failed),
-                    onClick = {
-                        target.novelIds.forEach { viewModel.cancelAllFailed(it) }
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    visible = hasRedownloadable,
-                    icon = AppIcons.Download,
-                    label = stringResource(R.string.downloads_redownload),
-                    onClick = {
-                        val redownloadable = target.editableChapters.filter {
-                            !it.locked && (
-                                it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal ||
-                                    it.downloadStatus == ChapterDownloadStatus.REDOWNLOAD_ERROR.ordinal
-                                )
-                        }
-                        viewModel.redownloadChapters(redownloadable)
-                        clearSelection()
-                    },
-                )
-                TooltipIconButton(
-                    visible = hasDownloaded,
-                    icon = AppIcons.Delete,
-                    label = stringResource(R.string.action_delete),
-                    onClick = {
-                        target.editableChapters
-                            .filter { it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal }
-                            .forEach { viewModel.deleteDownload(it) }
-                        clearSelection()
-                    },
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
+            val target = resolveTargets(currentDownloads, selectedChapterIds)
+            val actions = downloadActions(target)
+            SelectionActionBar(
+                visible = selectionMode,
+                actions = listOf(
+                    SelectionAction(
+                        icon = AppIcons.Close,
+                        label = stringResource(R.string.action_cancel),
+                        enabled = actions.cancel.isNotEmpty(),
+                        onClick = {
+                            actions.cancel.forEach { viewModel.cancel(it) }
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        icon = AppIcons.Refresh,
+                        label = stringResource(R.string.action_retry),
+                        enabled = actions.retry.isNotEmpty(),
+                        onClick = {
+                            actions.retry.forEach { viewModel.retryChapter(it) }
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        icon = AppIcons.Delete,
+                        label = stringResource(R.string.action_delete),
+                        enabled = actions.delete.isNotEmpty(),
+                        destructive = true,
+                        onClick = {
+                            actions.delete.forEach { viewModel.deleteDownload(it) }
+                            clearSelection()
+                        },
+                    ),
+                ),
+                overflow = listOf(
+                    SelectionAction(
+                        label = stringResource(R.string.downloads_move_to_top),
+                        enabled = actions.queued,
+                        onClick = {
+                            target.novelIds.forEach { viewModel.moveToTopOfQueue(it) }
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        label = stringResource(R.string.downloads_redownload),
+                        enabled = actions.downloadAgain.isNotEmpty(),
+                        onClick = {
+                            viewModel.redownloadChapters(actions.downloadAgain)
+                            clearSelection()
+                        },
+                    ),
+                    SelectionAction(
+                        label = stringResource(R.string.downloads_cancel_failed),
+                        enabled = actions.retry.isNotEmpty(),
+                        onClick = {
+                            target.novelIds.forEach { viewModel.cancelAllFailed(it) }
+                            clearSelection()
+                        },
+                    ),
+                ),
+            )
         },
     ) { padding ->
         val state = uiState
@@ -286,7 +273,9 @@ fun DownloadsScreen(
             else -> Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 // The filter stays visible even when the active selection matches
                 // nothing — hiding it left no way to un-filter (#317).
-                StatusFilterChips(
+                val filters = visibleStatusFilters(state.statusCounts, selectedStatusFilters)
+                if (filters.isNotEmpty()) StatusFilterChips(
+                    filters = filters,
                     counts = state.statusCounts,
                     selected = selectedStatusFilters,
                     onToggle = viewModel::toggleStatusFilter,
@@ -338,7 +327,7 @@ fun DownloadsScreen(
                                 if (selectionMode) toggleCollapse()
                                 else toggleNovelChapters(filteredIds)
                             },
-                            onToggleCollapse = toggleCollapse,
+                            selectionMode = selectionMode,
                         )
                     }
 
@@ -406,9 +395,10 @@ private fun ChildRail(content: @Composable () -> Unit) {
     }
 }
 
-/** One chip per download status that has chapters, with how many. */
+/** One chip per download status, with how many chapters have it. */
 @Composable
 private fun StatusFilterChips(
+    filters: List<DownloadStatusFilter>,
     counts: Map<DownloadStatusFilter, Int>,
     selected: Set<DownloadStatusFilter>,
     onToggle: (DownloadStatusFilter) -> Unit,
@@ -421,7 +411,7 @@ private fun StatusFilterChips(
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        visibleStatusFilters(counts, selected).forEach { filter ->
+        filters.forEach { filter ->
             FilterChip(
                 selected = filter in selected,
                 onClick = { onToggle(filter) },
@@ -461,6 +451,28 @@ internal fun resolveTargets(
     return SelectionTargets(novels, chapters, editableChapters)
 }
 
+/** What each action of the selection bar would touch. An empty one is off. */
+internal data class DownloadActions(
+    val queued: Boolean,
+    val cancel: List<ChapterEntity>,
+    val retry: List<ChapterEntity>,
+    val delete: List<ChapterEntity>,
+    val downloadAgain: List<ChapterEntity>,
+)
+
+internal fun downloadActions(target: SelectionTargets) = DownloadActions(
+    queued = target.chapters.any { it.downloadStatus in ChapterDownloadStatus.QUEUED_ORDINALS },
+    cancel = target.chapters.filter { it.downloadStatus in ChapterDownloadStatus.IN_FLIGHT_ORDINALS },
+    retry = target.editableChapters.filter { it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS },
+    delete = target.editableChapters.filter { it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal },
+    downloadAgain = target.editableChapters.filter {
+        !it.locked && (
+            it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal ||
+                it.downloadStatus == ChapterDownloadStatus.REDOWNLOAD_ERROR.ordinal
+            )
+    },
+)
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun NovelDownloadHeader(
@@ -469,7 +481,7 @@ private fun NovelDownloadHeader(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onToggleCollapse: () -> Unit,
+    selectionMode: Boolean,
 ) {
     // Counts are precomputed off the main thread in the ViewModel (over the full, unfiltered
     // chapter set) so the header shows the complete tally even while a filter is active.
@@ -481,12 +493,18 @@ private fun NovelDownloadHeader(
         if (counts.error > 0) add(pluralStringResource(R.plurals.downloads_count_failed, counts.error, counts.error))
     }
 
+    val collapseLabel = stringResource(if (collapsed) R.string.action_expand else R.string.action_collapse)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+            .combinedClickable(
+                onClickLabel = if (selectionMode) null else collapseLabel,
+                onClick = onClick,
+                onLongClickLabel = if (selectionMode) collapseLabel else null,
+                onLongClick = onLongClick,
+            )
+            .padding(start = 16.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -518,14 +536,12 @@ private fun NovelDownloadHeader(
                 }
             }
         }
-        val collapseLabel = stringResource(if (collapsed) R.string.action_expand else R.string.action_collapse)
-        PlainTooltipIconButton(onClick = onToggleCollapse, tooltip = collapseLabel) {
-            Icon(
-                if (collapsed) AppIcons.ExpandMore else AppIcons.ExpandLess,
-                contentDescription = collapseLabel,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        // Only shows the state: the row itself opens and closes the group.
+        Icon(
+            if (collapsed) AppIcons.ExpandMore else AppIcons.ExpandLess,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -591,13 +607,9 @@ private fun ChapterDownloadItem(
             {
                 when (status) {
                     ChapterDownloadStatus.QUEUED,
-                    ChapterDownloadStatus.REDOWNLOAD_QUEUED -> PlainTooltipIconButton(onClick = onCancel, tooltip = stringResource(R.string.action_cancel)) {
-                        Icon(AppIcons.Close, contentDescription = stringResource(R.string.action_cancel))
-                    }
+                    ChapterDownloadStatus.REDOWNLOAD_QUEUED -> TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
                     ChapterDownloadStatus.ERROR,
-                    ChapterDownloadStatus.REDOWNLOAD_ERROR -> PlainTooltipIconButton(onClick = onRetry, tooltip = stringResource(R.string.action_retry)) {
-                        Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.action_retry))
-                    }
+                    ChapterDownloadStatus.REDOWNLOAD_ERROR -> TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                     ChapterDownloadStatus.DOWNLOADED -> {
                         var menuExpanded by remember { mutableStateOf(false) }
                         Box {

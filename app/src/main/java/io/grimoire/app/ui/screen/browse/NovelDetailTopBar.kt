@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.browse
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -7,14 +8,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -25,17 +23,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.ui.component.AppSearchField
-import io.grimoire.app.ui.tour.TourKey
-import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 
@@ -99,54 +93,13 @@ private fun BackButton(onClick: () -> Unit) {
     }
 }
 
-/** Opens the new-chapter options; the icon and tint tell which of them are on. */
-@Composable
-internal fun NewChaptersButton(notificationsOn: Boolean, autoDownloadOn: Boolean, onClick: () -> Unit) {
-    val label = stringResource(
-        when {
-            notificationsOn && autoDownloadOn -> R.string.novel_notifications_auto_on
-            notificationsOn -> R.string.novel_notifications_on
-            autoDownloadOn -> R.string.novel_auto_download_on
-            else -> R.string.novel_notifications_download
-        },
-    )
-    PlainTooltipIconButton(
-        onClick = onClick,
-        tooltip = label,
-        modifier = Modifier.tourTarget(TourKey.NovelNotifications),
-    ) {
-        Icon(
-            when {
-                autoDownloadOn && notificationsOn -> AppIcons.WifiNotificationFilled
-                autoDownloadOn -> AppIcons.WifiNotification
-                notificationsOn -> AppIcons.Notifications
-                else -> AppIcons.NotificationsNone
-            },
-            contentDescription = label,
-            tint = if (notificationsOn || autoDownloadOn) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-        )
-    }
-}
-
-@Composable
-internal fun DownloadsButton(downloading: Boolean, onClick: () -> Unit) {
-    val label = stringResource(if (downloading) R.string.novel_downloading else R.string.novel_downloads_title)
-    PlainTooltipIconButton(
-        onClick = onClick,
-        tooltip = label,
-        modifier = Modifier.tourTarget(TourKey.NovelDownloads),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (downloading) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            }
-            Icon(
-                AppIcons.Download,
-                contentDescription = label,
-                modifier = Modifier.size(if (downloading) 14.dp else 24.dp),
-            )
-        }
-    }
+/** Names the new-chapter options by which of them are on. */
+@StringRes
+internal fun newChaptersLabel(notificationsOn: Boolean, autoDownloadOn: Boolean): Int = when {
+    notificationsOn && autoDownloadOn -> R.string.novel_notifications_auto_on
+    notificationsOn -> R.string.novel_notifications_on
+    autoDownloadOn -> R.string.novel_auto_download_on
+    else -> R.string.novel_notifications_download
 }
 
 /** One entry of the detail page's overflow menu. */
@@ -154,7 +107,11 @@ internal class OverflowItem(val label: String, val enabled: Boolean = true, val 
 
 /** The overflow menu: what changes read state, then everything else. */
 @Composable
-internal fun NovelOverflowMenu(readStateItems: List<OverflowItem>, otherItems: List<OverflowItem>) {
+internal fun NovelOverflowMenu(
+    readStateItems: List<OverflowItem>,
+    otherItems: List<OverflowItem>,
+    modifier: Modifier = Modifier,
+) {
     if (readStateItems.isEmpty() && otherItems.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
 
@@ -169,7 +126,7 @@ internal fun NovelOverflowMenu(readStateItems: List<OverflowItem>, otherItems: L
     )
     Box {
         val label = stringResource(R.string.action_more_actions)
-        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label) {
+        PlainTooltipIconButton(onClick = { expanded = true }, tooltip = label, modifier = modifier) {
             Icon(AppIcons.MoreVert, contentDescription = label)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

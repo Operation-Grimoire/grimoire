@@ -113,21 +113,10 @@ fun NovelUpdatesSeriesScreen(
                 actions = {
                     val s = state
                     if (s is NuSeriesState.Loaded) {
-                        val bookmarkLabel = stringResource(
-                            if (isBookmarked) R.string.nu_remove_from_saved else R.string.nu_save,
-                        )
-                        PlainTooltipIconButton(onClick = viewModel::toggleBookmark, tooltip = bookmarkLabel) {
-                            Icon(
-                                if (isBookmarked) AppIcons.Bookmark else AppIcons.BookmarkBorder,
-                                contentDescription = bookmarkLabel,
-                            )
+                        TextButton(onClick = viewModel::toggleBookmark) {
+                            Text(stringResource(if (isBookmarked) R.string.nu_remove_from_saved else R.string.nu_save), maxLines = 1)
                         }
-                        PlainTooltipIconButton(onClick = { onOpenWebView(s.series.url) }, tooltip = stringResource(R.string.action_open_in_webview)) {
-                            Icon(
-                                AppIcons.Language,
-                                contentDescription = stringResource(R.string.action_open_in_webview),
-                            )
-                        }
+                        NuOverflowMenu(onOpenWebsite = { onOpenWebView(s.series.url) })
                     }
                 },
             )

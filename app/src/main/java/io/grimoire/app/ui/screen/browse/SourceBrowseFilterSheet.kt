@@ -2,7 +2,6 @@ package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.ui.icon.*
 import androidx.compose.foundation.clickable
-import io.grimoire.ui.component.PlainTooltipIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -106,9 +104,7 @@ internal fun FilterSheet(
         },
         actions = {
             if (canReload) {
-                PlainTooltipIconButton(onClick = onLoad, tooltip = stringResource(R.string.source_filters_reload)) {
-                    Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.source_filters_reload))
-                }
+                TextButton(onClick = onLoad) { Text(stringResource(R.string.action_refresh)) }
             }
         },
     ) {

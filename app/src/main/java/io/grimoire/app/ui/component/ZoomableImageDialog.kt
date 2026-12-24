@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -200,40 +201,25 @@ fun ZoomableImageDialog(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlainTooltipIconButton(onClick = ::onDownload, tooltip = stringResource(R.string.action_download)) {
-                    Icon(
-                        AppIcons.Download,
-                        contentDescription = stringResource(R.string.action_download),
-                        tint = onScrim,
-                    )
-                }
-                PlainTooltipIconButton(onClick = ::onShare, tooltip = stringResource(R.string.action_share)) {
-                    Icon(
-                        AppIcons.Share,
-                        contentDescription = stringResource(R.string.action_share),
-                        tint = onScrim,
-                    )
-                }
-                if (extraActions.isNotEmpty()) {
-                    Box {
-                        PlainTooltipIconButton(onClick = { overflowOpen = true }, tooltip = stringResource(R.string.action_edit)) {
-                            Icon(
-                                AppIcons.Edit,
-                                contentDescription = stringResource(R.string.action_edit),
-                                tint = onScrim,
+                Box {
+                    val more = stringResource(R.string.action_more_actions)
+                    PlainTooltipIconButton(onClick = { overflowOpen = true }, tooltip = more) {
+                        Icon(AppIcons.MoreVert, contentDescription = more, tint = onScrim)
+                    }
+                    DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
+                        val actions = listOf(
+                            ImageAction(AppIcons.Download, stringResource(R.string.action_download), ::onDownload),
+                            ImageAction(AppIcons.Share, stringResource(R.string.action_share), ::onShare),
+                        ) + extraActions
+                        actions.forEach { action ->
+                            DropdownMenuItem(
+                                text = { Text(action.label) },
+                                onClick = {
+                                    overflowOpen = false
+                                    action.onClick()
+                                },
+                                leadingIcon = { Icon(action.icon, contentDescription = null) },
                             )
-                        }
-                        DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
-                            extraActions.forEach { action ->
-                                DropdownMenuItem(
-                                    text = { androidx.compose.material3.Text(action.label) },
-                                    onClick = {
-                                        overflowOpen = false
-                                        action.onClick()
-                                    },
-                                    leadingIcon = { Icon(action.icon, contentDescription = null) },
-                                )
-                            }
                         }
                     }
                 }

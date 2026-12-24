@@ -24,6 +24,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,9 +77,8 @@ internal fun ExtensionRepositoriesSheet(
                         title = stringResource(R.string.extensions_repositories),
                         action = if (repos.isEmpty()) null else {
                             {
-                                val label = stringResource(R.string.extensions_add_repository)
-                                PlainTooltipIconButton(onClick = { onPage(RepoPage.Add()) }, tooltip = label) {
-                                    Icon(AppIcons.Add, contentDescription = label)
+                                TextButton(onClick = { onPage(RepoPage.Add()) }) {
+                                    Text(stringResource(R.string.extensions_add_repository))
                                 }
                             }
                         },
