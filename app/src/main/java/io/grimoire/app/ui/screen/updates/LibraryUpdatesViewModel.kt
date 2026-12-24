@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.data.download.DownloadManager
+import io.grimoire.app.data.libraryupdate.LibraryUpdateMonitor
 import io.grimoire.app.data.libraryupdate.LibraryUpdateScheduler
+import io.grimoire.app.data.libraryupdate.UpdateProblems
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.LibraryUpdateDao
 import io.grimoire.app.data.local.dao.NovelDao
@@ -16,6 +18,7 @@ import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -32,6 +35,8 @@ class LibraryUpdatesViewModel @Inject constructor(
     private val downloadManager: DownloadManager,
     private val libraryPreferences: LibraryPreferences,
     private val libraryUpdateScheduler: LibraryUpdateScheduler,
+    private val updateMonitor: LibraryUpdateMonitor,
+    updateProblems: UpdateProblems,
     novelDao: NovelDao,
     private val authManager: HiddenCategoriesAuthManager,
     readingCompletion: NovelReadingCompletionFacade,
@@ -51,6 +56,13 @@ class LibraryUpdatesViewModel @Inject constructor(
     val entries: StateFlow<List<LibraryUpdateEntity>?> = visibleEntries
         .map { it?.rows }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** What the line at the top says. Null until it is known, so the list below doesn't move. */
+    internal val status: StateFlow<UpdatesStatus?> = combine(
+        updateMonitor.progress,
+        excludeHidden.flatMapLatest(updateProblems::needingAttention),
+        ::updatesStatus,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Novels with notifications on; they get a tab of their own. Null until loaded. */
     val subscribedNovelIds: StateFlow<Set<Long>?> = excludeHidden
@@ -89,6 +101,8 @@ class LibraryUpdatesViewModel @Inject constructor(
     }
 
     fun updateLibrary() = libraryUpdateScheduler.triggerOneOff(null)
+
+    fun cancelUpdate() = updateMonitor.cancel()
 
     fun clearLog() = viewModelScope.launch { libraryUpdateDao.clearAll() }
 

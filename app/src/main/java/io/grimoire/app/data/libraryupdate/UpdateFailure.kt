@@ -21,6 +21,8 @@ internal enum class UpdateFailure(val code: String) {
 }
 
 internal const val ISSUE_SOURCE_MISSING = "Source not installed — skipped"
+
+/** Older versions stored this when a source left out the title or cover. */
 internal const val ISSUE_INCOMPLETE_DATA = "Source returned incomplete data — kept the previous title/cover"
 
 /** Stored when a burst of chapters is kept out of Updates. */

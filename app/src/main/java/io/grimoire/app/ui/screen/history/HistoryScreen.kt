@@ -33,10 +33,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
+import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.DayHeader
 import io.grimoire.app.ui.component.LogChildIndent
 import io.grimoire.app.ui.component.LogSupportingText
 import io.grimoire.app.ui.component.LogTime
+import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.NovelLogGroupHeader
 import io.grimoire.app.ui.component.NovelLogRow
 import io.grimoire.app.ui.component.ScrollToTopBox
@@ -130,11 +132,7 @@ fun HistoryScreen(
                     },
                     title = { Text(stringResource(R.string.history_title)) },
                     actions = {
-                        if (visibleIds.isNotEmpty()) {
-                            PlainTooltipIconButton(onClick = { showClearConfirm = true }, tooltip = clearLabel) {
-                                Icon(AppIcons.DeleteSweep, contentDescription = clearLabel)
-                            }
-                        }
+                        ActionsMenu(MenuAction(clearLabel, visibleIds.isNotEmpty()) { showClearConfirm = true })
                     },
                 )
             }

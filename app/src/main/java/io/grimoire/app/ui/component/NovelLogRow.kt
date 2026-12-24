@@ -7,8 +7,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -18,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -25,7 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 
@@ -78,8 +85,8 @@ internal fun DayHeader(timestamp: Long) {
     Text(
         text = dayLabel(timestamp),
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
     )
 }
 
@@ -114,7 +121,10 @@ internal fun NovelLogRow(
     )
 }
 
-/** Header of several log entries of one novel. [summary] says how many; [time] is optional. */
+/**
+ * Header of several log entries of one novel. [summary] says how many, [details] follow it on the
+ * same line and [time] is at the end of the row.
+ */
 @Composable
 internal fun NovelLogGroupHeader(
     coverUrl: String?,
@@ -126,7 +136,7 @@ internal fun NovelLogGroupHeader(
     onLongClick: () -> Unit,
     onToggleExpanded: () -> Unit,
     time: String? = null,
-    tag: (@Composable () -> Unit)? = null,
+    details: (@Composable () -> Unit)? = null,
 ) {
     NovelLogRow(
         coverUrl = coverUrl,
@@ -139,8 +149,8 @@ internal fun NovelLogGroupHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LogSupportingText(summary)
-                tag?.invoke()
+                LogSupportingText(summary, Modifier.weight(1f, fill = false))
+                details?.invoke()
             }
         },
         trailing = {
@@ -186,7 +196,7 @@ internal fun LogTime(text: String) {
 
 /** Last row of an open group that has more entries than it shows. */
 @Composable
-internal fun ShowMoreRow(onClick: () -> Unit) {
+internal fun ShowMoreRow(onClick: () -> Unit, indent: Dp = LogChildIndent) {
     ListItem(
         headlineContent = {
             Text(
@@ -196,9 +206,32 @@ internal fun ShowMoreRow(onClick: () -> Unit) {
             )
         },
         modifier = Modifier
-            .padding(start = LogChildIndent)
+            .padding(start = indent)
             .clickable(onClick = onClick),
     )
+}
+
+internal class MenuAction(val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
+
+/** The menu at the end of an app bar or a row, for actions that no icon explains. */
+@Composable
+internal fun ActionsMenu(vararg actions: MenuAction) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        val label = stringResource(R.string.action_more_actions)
+        PlainTooltipIconButton(onClick = { open = true }, tooltip = label) {
+            Icon(AppIcons.MoreVert, contentDescription = label)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (action in actions) {
+                DropdownMenuItem(
+                    text = { Text(action.label) },
+                    enabled = action.enabled,
+                    onClick = { open = false; action.onClick() },
+                )
+            }
+        }
+    }
 }
 
 @Composable

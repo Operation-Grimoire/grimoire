@@ -10,7 +10,7 @@ import java.io.IOException
 
 internal enum class SourceSyncOutcome { SUCCESS, FAILURE, SKIPPED }
 
-// Reuse the existing localized source-unavailable message in Update Issues.
+/** Stored for a novel skipped because its source kept failing. Reads as "The source isn't responding". */
 internal const val ISSUE_SOURCE_PAUSED = "Source not available"
 
 /** One novel at a time per source; a failing source is paused for the rest of this run. */
