@@ -25,7 +25,14 @@ import io.grimoire.ui.theme.premiumGold
 
 import io.grimoire.ui.resources.*
 
-/** Library grid card: cover with status badges and the title below. */
+private val CoverShape = RoundedCornerShape(8.dp)
+private val SelectionBorder = 3.dp
+
+/**
+ * Library grid card: the cover with how far the novel is read and its other badges, and the title
+ * below. [showUnreadBadge] is the count of chapters left, [showReadBadge] the progress line and
+ * the check of a finished novel.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NovelCoverCard(
@@ -56,39 +63,30 @@ fun NovelCoverCard(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(CoverShape)
                         .then(
                             if (selected) Modifier.border(
-                                width = 3.dp,
+                                width = SelectionBorder,
                                 color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CoverShape,
                             ) else Modifier
                         ),
                 )
                 val visibility = resolveBadgeVisibility(
                     stats = stats,
-                    includeLockedInTotals = includeLockedInTotals,
-                    showReadBadge = showReadBadge,
                     showDownloadedBadge = showDownloadedBadge,
                     showLockedBadge = showLockedBadge,
                 )
-                if (visibility.showRead && stats != null) {
-                    NovelReadBadgeOverlay(
-                        stats = stats,
-                        includeLockedInTotals = includeLockedInTotals,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(4.dp),
-                    )
-                } else if (showUnreadBadge && stats != null) {
-                    // The read fraction above already says what is left.
-                    NovelUnreadBadge(
-                        count = stats.unreadCount(includeLockedInTotals),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(4.dp),
-                    )
-                }
+                val marks = readingMarks(stats, includeLockedInTotals, showUnreadBadge, showReadBadge)
+                CoverProgressLine(marks, CoverShape, if (selected) SelectionBorder else 0.dp)
+                ReadingBadge(
+                    marks,
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        // Clear of the line wherever it can be, so that counts line up across
+                        // covers and selecting one does not move its count.
+                        .padding(end = 4.dp, bottom = if (showReadBadge) 10.dp else 4.dp),
+                )
                 if (showEpubBadge && isEpub) {
                     NovelEpubBadgeOverlay(
                         modifier = Modifier
@@ -97,8 +95,7 @@ fun NovelCoverCard(
                     )
                 }
                 // Download / locked counts and the user rating share the top-right
-                // column so the wide bottom progress badge (many chapters) never
-                // collides with them.
+                // column, away from the unread count in the bottom corner.
                 val ratingBadge = userRating?.takeIf { showRatingBadge }
                 val showCounts = stats != null && (visibility.showDownloaded || visibility.showLocked)
                 if (showCounts || ratingBadge != null) {

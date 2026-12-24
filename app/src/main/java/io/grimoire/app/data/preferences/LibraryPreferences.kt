@@ -134,10 +134,11 @@ class LibraryPreferences @Inject constructor(store: PreferenceStore) {
     val includeLockedInTotals = store.getBoolean("library_include_locked_in_totals", false)
 
     // Cover-badge visibility toggles. Each badge still only renders when its
-    // underlying count is greater than zero. Only the unread count is on by default:
-    // it is the one number that tells a reader which novel has something new.
+    // underlying count is greater than zero. How far a novel is read is on by default:
+    // the unread count, and the progress line with the check of a finished novel
+    // (showReadBadge). A stored choice wins over the default.
     val showUnreadBadge = store.getBoolean("library_show_unread_badge", true)
-    val showReadBadge = store.getBoolean("library_show_read_badge", false)
+    val showReadBadge = store.getBoolean("library_show_read_badge", true)
     val showDownloadedBadge = store.getBoolean("library_show_downloaded_badge", false)
     val showLockedBadge = store.getBoolean("library_show_locked_badge", false)
     val showRatingBadge = store.getBoolean("library_show_rating_badge", false)

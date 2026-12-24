@@ -15,30 +15,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.ui.theme.premiumGold
 
 data class NovelBadgeVisibility(
-    val showRead: Boolean,
     val showDownloaded: Boolean,
     val showLocked: Boolean,
 ) {
-    val any: Boolean get() = showRead || showDownloaded || showLocked
+    val any: Boolean get() = showDownloaded || showLocked
 }
 
 fun resolveBadgeVisibility(
     stats: ChapterCounts?,
-    includeLockedInTotals: Boolean,
-    showReadBadge: Boolean,
     showDownloadedBadge: Boolean,
     showLockedBadge: Boolean,
 ): NovelBadgeVisibility {
-    if (stats == null) return NovelBadgeVisibility(false, false, false)
+    if (stats == null) return NovelBadgeVisibility(false, false)
     return NovelBadgeVisibility(
-        showRead = showReadBadge && stats.effectiveTotal(includeLockedInTotals) > 0,
         showDownloaded = showDownloadedBadge && stats.downloadedCount > 0,
         showLocked = showLockedBadge && stats.lockedCount > 0,
     )
@@ -47,7 +41,6 @@ fun resolveBadgeVisibility(
 @Composable
 fun NovelStatsRowInline(
     stats: ChapterCounts?,
-    includeLockedInTotals: Boolean,
     visibility: NovelBadgeVisibility,
     modifier: Modifier = Modifier,
     userRating: Int? = null,
@@ -57,15 +50,6 @@ fun NovelStatsRowInline(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (stats != null && visibility.showRead) {
-            val displayedTotal = stats.effectiveTotal(includeLockedInTotals)
-            InlineBadge(
-                icon = AppIcons.CheckCircle,
-                contentDescription = null,
-                text = "${stats.readCount}/$displayedTotal",
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
         if (stats != null && visibility.showDownloaded) {
             InlineBadge(
                 icon = AppIcons.Download,
@@ -112,47 +96,6 @@ private fun InlineBadge(
         )
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
-}
-
-@Composable
-fun NovelReadBadgeOverlay(
-    stats: ChapterCounts,
-    includeLockedInTotals: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val displayedTotal = stats.effectiveTotal(includeLockedInTotals)
-    Row(
-        modifier = modifier
-            .background(
-                MaterialTheme.colorScheme.scrim.copy(alpha = 0.7f),
-                MaterialTheme.shapes.extraSmall,
-            )
-            .padding(horizontal = 4.dp, vertical = 1.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Text(
-            text = "${stats.readCount}/$displayedTotal",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
-        )
-    }
-}
-
-/** How many chapters are left to read. Shows nothing once the novel is fully read. */
-@Composable
-fun NovelUnreadBadge(count: Int, modifier: Modifier = Modifier) {
-    if (count <= 0) return
-    val description = stringResource(Res.string.library_unread_count, count)
-    Text(
-        text = "$count",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onPrimary,
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)
-            .padding(horizontal = 6.dp, vertical = 1.dp)
-            .semantics { contentDescription = description },
-    )
 }
 
 @Composable
