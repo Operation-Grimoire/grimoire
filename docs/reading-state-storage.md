@@ -190,8 +190,8 @@ read chapters with zero word count, including chapters outside the current reade
 Read timestamps retain the legacy seconds precision and are captured at acceptance.
 
 Next continues navigation immediately; its confirmed result updates the departed
-chapter's in-memory status/fraction without setting stored compatibility progress
-to one. Explicit unread preserves position and first-read time. Completion failure,
+chapter's in-memory status/fraction. The reader writes the reading place of a
+finished chapter, 1, separately and before that. Explicit unread preserves position and first-read time. Completion failure,
 partial backfill and terminal conflict/removal have separate notices from position
 errors. Dismiss retains pending work; Retry and explicit Back drain it. Accepted
 saves use the reader's persistence scope after ViewModel cancellation. The queue
@@ -226,7 +226,7 @@ detach the writer. If registration returns after a replacement, the manager
 retires that returned session before acquiring a new one.
 
 Once accepted, a save retains its original command across transport changes.
-Progress writes the utterance fraction separately. A save error reports through
+Progress writes the reading place of the next utterance separately. A save error reports through
 the reader's completion dialog and playback continues with its configured
 auto-advance. Word-count failure can retry a committed receipt after retirement.
 Retry first checks that a detached writer's retirement succeeded. If the

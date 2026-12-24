@@ -199,7 +199,8 @@ interface ChapterDao {
         if (read) backfillWordCountsFromDownloads()
     }
 
-    @Query("UPDATE chapters SET readProgress = :progress WHERE id = :id")
+    /** Read-aloud has no page of its own, so the reader's own position goes: the chapter opens at this place. */
+    @Query("UPDATE chapters SET readProgress = :progress, readAnchorItemIndex = 0, readAnchorItemOffset = 0 WHERE id = :id")
     suspend fun setReadProgress(id: Long, progress: Float)
 
     @Query("UPDATE chapters SET readProgress = :progress, readAnchorItemIndex = :index, readAnchorItemOffset = :offset WHERE id = :id")

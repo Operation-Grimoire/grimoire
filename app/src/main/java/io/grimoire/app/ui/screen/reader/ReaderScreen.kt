@@ -13,6 +13,7 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
+import io.grimoire.reading.place.shownPercent
 import io.grimoire.reading.state.AndroidViewportV1
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.LabeledActionButton
@@ -58,17 +59,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -102,11 +106,8 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-private data class ProgressSnapshot(
-    val anchorIndex: Int,
-    val anchorOffset: Int,
-    val fraction: Float,
-)
+/** Where the list is, and what that is in the chapter. */
+private data class PageSnapshot(val index: Int, val offset: Int, val position: PagePosition)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -273,6 +274,18 @@ fun ReaderScreen(
     val wave = remember { GrimoireWaveClock() }
     GrimoireWaveTicker(wave, grimoireEffectActive)
 
+    // The layout of every paragraph that is on the screen. Read after each layout of the list.
+    val paragraphs = remember(projection) { HashMap<Int, TextLayoutResult>() }
+    val page = remember(projection) { projection?.let { ReaderPage(it) { ordinal -> paragraphs[ordinal]?.let(::LaidOutLines) } } }
+    /** Puts [target] at the top edge. The item has to be laid out before its lines are known. */
+    suspend fun ReaderPage.open(target: PageTarget) {
+        val index = target.index.coerceIn(0, (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+        listState.scrollToItem(index)
+        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: return
+        val offset = offset(target, size)
+        if (offset > 0) listState.scrollToItem(index, offset)
+    }
+
     // Restore only after the new chapter has been laid out; old list measurements
     // must never become the new chapter's saved anchor or mark it read.
     LaunchedEffect(currentChapter?.id, pagesChapterId, isLoading, projection) {
@@ -284,46 +297,44 @@ fun ReaderScreen(
         if (restoredScrollContent === readerContent) return@LaunchedEffect
         restoredScrollContent = null
         val prefix = pageKeyPrefix
-        val total = snapshotFlow { listState.layoutInfo }
-            .first { info -> info.visibleItemsInfo.any { it.key.toString().startsWith(prefix) } }
-            .totalItemsCount
-        val viewport = readerContent?.restoreViewport()
-        val targetIndex = (viewport?.index ?: chapter.readAnchorItemIndex).coerceIn(0, total - 1)
-        listState.scrollToItem(targetIndex, viewport?.offset ?: chapter.readAnchorItemOffset.coerceAtLeast(0))
+        snapshotFlow { listState.layoutInfo }.first { info -> info.visibleItemsInfo.any { it.key.toString().startsWith(prefix) } }
+        page?.open(readerContent?.target() ?: PageTarget(0))
         restoredScrollContent = readerContent
     }
 
-    LaunchedEffect(listState, currentChapter?.id, pagesChapterId, restoredScrollContent, projection) {
+    // A new font size or width lays the page out again, with the same text at the top.
+    val configuration = LocalConfiguration.current
+    val layoutKey = listOf(fontSize, lineHeightTimes10, readerFont, textLayout, paragraphSpacing, configuration.screenWidthDp, LocalDensity.current)
+    val laidOut = remember(projection) { arrayOf<Any?>(null) }
+    LaunchedEffect(listState, currentChapter?.id, pagesChapterId, restoredScrollContent, projection, layoutKey) {
         val chapterId = currentChapter?.id ?: return@LaunchedEffect
         val observedProjection = projection ?: return@LaunchedEffect
-        if (pagesChapterId != chapterId || restoredScrollContent !== readerContent) return@LaunchedEffect
+        val content = readerContent ?: return@LaunchedEffect
+        if (page == null || pagesChapterId != chapterId || restoredScrollContent !== readerContent) return@LaunchedEffect
+        if (laidOut[0] != null && laidOut[0] != layoutKey) {
+            withFrameNanos { }
+            page.open(content.target())
+        }
+        laidOut[0] = layoutKey
+        // Opening a page and laying it out anew is no move of the reader, so neither changes their place.
+        val start = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.first { it != start }
         snapshotFlow {
             val info = listState.layoutInfo
-            val total = info.totalItemsCount
-            if (total <= 0) return@snapshotFlow null
-            val first = info.visibleItemsInfo.firstOrNull() ?: return@snapshotFlow null
-            val last = info.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow null
-            if (!first.key.toString().startsWith(pageKeyPrefix)) return@snapshotFlow null
-            // Fraction is last-visible-based so it matches the existing scrollbar percentage
-            // (see ReaderScrollbar `readFraction`) — what the user has actually scrolled past.
-            val fraction = ((last.index + 1).toFloat() / total).coerceIn(0f, 1f)
-            ProgressSnapshot(
-                anchorIndex = first.index,
-                anchorOffset = listState.firstVisibleItemScrollOffset,
-                fraction = fraction,
-            )
+            if (info.visibleItemsInfo.firstOrNull()?.key?.toString()?.startsWith(pageKeyPrefix) != true) return@snapshotFlow null
+            page.position(info.pageItems(), info.viewportStartOffset, info.viewportEndOffset)
+                ?.let { PageSnapshot(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, it) }
         }
             .filterNotNull()
             // An offer that takes room from the page is no step back in the chapter.
-            .distinctUntilChanged { old, new ->
-                old.anchorIndex == new.anchorIndex && old.anchorOffset == new.anchorOffset && new.fraction <= old.fraction
-            }
-            .collect {
+            .distinctUntilChanged { old, new -> old.index == new.index && old.offset == new.offset && new.position.place <= old.position.place }
+            .collect { (_, _, position) ->
+                content.shown = PageTarget(position.index, position.offset, position.top)
                 viewModel.updateProgress(
                     chapterId = chapterId,
-                    fraction = it.fraction,
-                    anchorIndex = it.anchorIndex,
-                    anchorOffset = it.anchorOffset,
+                    fraction = position.place.toFloat(),
+                    anchorIndex = position.index,
+                    anchorOffset = position.offset,
                     projection = observedProjection,
                 )
             }
@@ -358,11 +369,11 @@ fun ReaderScreen(
     val jump by viewModel.jump.collectAsStateWithLifecycle()
     LaunchedEffect(jump, restoredScrollContent, projection) {
         val target = jump ?: return@LaunchedEffect
-        if (projection == null || restoredScrollContent !== readerContent) return@LaunchedEffect
+        if (projection == null || page == null || restoredScrollContent !== readerContent) return@LaunchedEffect
         positionInput.resetVisualInput()
         viewModel.userPosition(projection)
         try {
-            listState.scrollToItem(target.index.coerceIn(0, (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)), target.offset)
+            page.open(target)
         } finally {
             viewModel.jumped()
         }
@@ -434,10 +445,10 @@ fun ReaderScreen(
                         ReaderChapterTitle(currentChapter?.name ?: "", colors, fontFamily, textLayout)
                     }
                     items(projectedPages, key = { "${pageKeyPrefix}page:${it.canonicalOrdinal}" }) { mapped ->
-                        val page = mapped.page
-                        val imageUrl = page.imageUrl
+                        val paragraph = mapped.page
+                        val imageUrl = paragraph.imageUrl
                         when {
-                            page.isSeparator -> ReaderSeparator(colors, paragraphSpacing)
+                            paragraph.isSeparator -> ReaderSeparator(colors, paragraphSpacing)
                             imageUrl != null -> {
                                 val imageModifier = Modifier
                                     .fillMaxWidth()
@@ -461,14 +472,15 @@ fun ReaderScreen(
                             }
                             else -> {
                                 ReaderParagraph(
-                                    formattedText = page.formattedText,
-                                    plainText = page.text,
-                                    highlighted = page.index == ttsSpokenPageIndex,
+                                    formattedText = paragraph.formattedText,
+                                    plainText = paragraph.text,
+                                    highlighted = paragraph.index == ttsSpokenPageIndex,
                                     textStyle = textStyle,
                                     foreground = colors.foreground,
                                     paragraphSpacing = paragraphSpacing,
                                     effectActive = grimoireEffectActive,
                                     wave = wave,
+                                    onTextLayout = { paragraphs[mapped.canonicalOrdinal] = it },
                                 )
                             }
                         }
@@ -488,7 +500,7 @@ fun ReaderScreen(
             colors = colors,
             onBack = requestBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            chapterPercent = if (showChapterProgressPercent) ((currentChapter?.readProgress ?: 0f) * 100).toInt() else null,
+            chapterPercent = if (showChapterProgressPercent) shownPercent(currentChapter?.readProgress?.toDouble() ?: 0.0) else null,
             novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
             val read = currentChapter?.read == true

@@ -43,6 +43,8 @@ import io.grimoire.app.ui.tour.TourId
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.anchor.*
+import io.grimoire.reading.place.TextPlaces
+import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.storage.CheckpointCommand
 import io.grimoire.reading.storage.CheckpointCommit
 import io.grimoire.reading.storage.decodeReadingStateRecord
@@ -292,8 +294,8 @@ class ReaderIntegrationTest {
         val continueLabel = context.getString(R.string.novel_continue_named, firstName)
         waitText(continueLabel)
         compose.onNodeWithText(continueLabel).performClick()
-        // 40 paragraphs + title + end = 42 items; round(0.6 * 41) = 25 -> paragraphs[24].
-        val expectedParagraph = paragraphs[24].trim()
+        // The paragraph that holds 60% of the letters.
+        val expectedParagraph = paragraphs[(TextPlaces.of(pages).topFor(0.6) as TopOfPage.Text).ordinal].trim()
         waitText(expectedParagraph)
         compose.onNodeWithText(expectedParagraph).assertIsDisplayed()
         compose.waitForIdle()
@@ -307,6 +309,28 @@ class ReaderIntegrationTest {
         assertEquals(0, first().readAnchorItemOffset)
         assertFalse(first().read)
         snapshot("synced-progress-restore-passed")
+    }
+
+    @Test fun aChapterOnOneScreenIsReadOnceItWasShownAndLeft() = journey("one-screen") {
+        val text = "Second chapter saved offline."
+        fun second() = io { requireNotNull(db.chapterDao().getByUrl(1, "/integration/second")) }
+        fun open() {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
+            compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+            compose.onNodeWithText(secondName).performClick()
+            waitText(text)
+        }
+        openDetail()
+        open()
+        back()
+        assertFalse("It only flashed past", second().read)
+        open()
+        Thread.sleep(3_500)
+        compose.waitForIdle()
+        assertFalse("Still open", second().read)
+        back()
+        compose.waitUntil(10_000) { second().read }
+        assertEquals(1f, second().readProgress, 0f)
     }
 
     @Test fun restoredEndDoesNotMarkReadUntilExplicitNextNavigation() = journey("completion") {
@@ -330,7 +354,7 @@ class ReaderIntegrationTest {
         compose.waitUntil(10_000) { first().read }
         assertNotNull(first().firstReadAt)
         assertEquals(1L, completionRecord().intentRevision); assertEquals(1, receipts())
-        assertEquals(0f, first().readProgress, 0f)
+        compose.waitUntil(10_000) { first().readProgress == 1f }
         assertFalse(io { requireNotNull(db.chapterDao().getByUrl(1, "/integration/second")).read })
         snapshot("completion-passed")
         back()

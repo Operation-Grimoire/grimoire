@@ -184,9 +184,9 @@ class ReaderViewModel @Inject constructor(
     /** The open chapter opened at a place from another device, and the reader has not moved since. */
     private val openedElsewhere = MutableStateFlow(false)
     private val otherChapter = MutableStateFlow<ReaderOffer.OtherChapter?>(null)
-    private val _jump = MutableStateFlow<ReaderViewport?>(null)
+    private val _jump = MutableStateFlow<PageTarget?>(null)
     /** Where the reader asked the page to go. */
-    internal val jump: StateFlow<ReaderViewport?> = _jump.asStateFlow()
+    internal val jump: StateFlow<PageTarget?> = _jump.asStateFlow()
     private val progressWriter: ReaderProgressWriter = ReaderProgressWriter(persistenceScope, onFailure = ::positionSaveFailed) { position ->
         checkpoints.flush()
         val checkpoint = position.checkpoint
@@ -448,7 +448,7 @@ class ReaderViewModel @Inject constructor(
         when (val offer = offer.value) {
             is ReaderOffer.Further -> {
                 val content = _content.value ?: return
-                _jump.value = syncedProgressViewport(offer.fraction.toFloat(), content.projection.itemCount)
+                _jump.value = ReaderPage.opening(content.projection, own = null, offer.fraction)
                 forgetOffer()
             }
             ReaderOffer.Finished -> {
@@ -567,7 +567,7 @@ class ReaderViewModel @Inject constructor(
                 openedElsewhere.value = opening.moved
                 finishedElsewhere.value = opening.finished
                 _content.value = prepared
-                _positionMessage.value = prepared.checkpoint?.restore?.notice?.let(::readerPositionMessage)
+                _positionMessage.value = prepared.notice()
                 persistenceScope.launch { synchronizeVisualWriter() }
                 recordWordCount(fresh, loaded.pages)
             } catch (cancelled: CancellationException) {
@@ -610,6 +610,10 @@ class ReaderViewModel @Inject constructor(
             if (chapter != null && chapter.id == _content.value?.chapterId &&
                 !(completionKey(chapter)?.let { requestedCompletion[it]?.second } ?: chapter.read)) {
                 completionKey(chapter)?.let { key ->
+                    // Finished, wherever the page was. This device still knows the text that was at its top.
+                    val end = ReaderPosition(chapter.id, 1f, chapter.readAnchorItemIndex, chapter.readAnchorItemOffset, checkpoint = _content.value?.checkpoint)
+                    livePosition.value = end
+                    progressWriter.submit(end)
                     submitCompletion(ReadingCompletionInput.Next(key, _content.value?.projection?.document?.key, true, completionTime()), true)
                 }
             }

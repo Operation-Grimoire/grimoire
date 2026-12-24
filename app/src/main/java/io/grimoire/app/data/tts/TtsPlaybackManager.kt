@@ -109,6 +109,7 @@ class TtsPlaybackManager @Inject constructor(
     private var activeEngine: TtsEngine? = null
     private var engineInitialized = false
     private var utterances: List<Utterance> = emptyList()
+    private var places: SpokenPlaces? = null
     private var utteranceIndex = 0
     private var generation = 0
     private var speechAttempt = 0
@@ -326,6 +327,7 @@ class TtsPlaybackManager @Inject constructor(
         _nowPlaying.value?.let { _chapterContent.value = TtsChapterContent(it, input.loaded) }
         val locale = languageResolver.resolveLocale(novelLanguage)
         utterances = TtsTextChunker.chunk(input.pages, locale)
+        val places = SpokenPlaces(input.pages, utterances).also { places = it }
         if (utterances.isEmpty()) {
             if (autoAdvance() && chapterIndex < chapters.size - 1) {
                 return startChapter(chapterIndex + 1, null, startIndex = 0)
@@ -333,7 +335,7 @@ class TtsPlaybackManager @Inject constructor(
             return fail(TtsFailure.NO_TEXT)
         }
 
-        utteranceIndex = chapterStartUtterance(chapter.read, chapter.readProgress, utterances.size, startIndex)
+        utteranceIndex = places.start(chapter.read, chapter.readProgress.toDouble(), startIndex)
         configureEngine(locale)
         currentCoroutineContext().ensureActive()
         completionWriter.bind(input)
@@ -416,10 +418,9 @@ class TtsPlaybackManager @Inject constructor(
 
     private suspend fun persistProgress() {
         val chapter = chapters.getOrNull(chapterIndex) ?: return
-        if (utterances.isEmpty()) return
-        val fraction = ((utteranceIndex + 1).toFloat() / utterances.size).coerceIn(0f, 1f)
+        val place = places?.takeIf { utterances.isNotEmpty() }?.after(utteranceIndex) ?: return
         try {
-            chapterDao.setReadProgress(chapter.id, fraction)
+            chapterDao.setReadProgress(chapter.id, place.toFloat())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

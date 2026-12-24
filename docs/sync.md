@@ -126,6 +126,53 @@ novel. Here the label is part of the value, so a newer resume without one clears
 
 ## Reading places
 
+### What a place means
+
+**The text at the top of the page, measured in the chapter's text.** It opens with that
+same text at the top, on a screen of any size. `TextPlaces` in `reading-core` does the
+arithmetic for every app; an app only finds its top line and scrolls to it.
+
+- **Counting.** Letters count: every UTF-16 unit that is not white space
+  (`Char.isWhitespace()`; a no-break space is white space, U+200B is a letter). An image
+  counts 500, separators and the chapter's title nothing.
+- **Place** = what comes before the first whole line below the top edge, and below
+  anything that always covers the page, divided by the total. An image that reaches over
+  the edge counts by the share of its height above it. Always below 1.
+- **1 is a finished chapter**, and nothing else is: the end of the text came on screen by
+  a move of the reader, read-aloud spoke the last sentence, the reader went on to the next
+  chapter, or left one that was wholly on the screen for at least 3 s.
+- **Opening** puts the line that holds the letter at the top: never later than the text
+  that was there, at most a line earlier.
+- **Opening writes nothing**, and neither does another font size, a turned screen, or a
+  bar that comes and goes. Only a move of the reader or read-aloud does.
+- **Only the number travels**, never a paragraph's: two apps may split a chapter
+  differently.
+
+Chapter: 100 letters, 300 letters, an image, a separator, 100 letters; 1000 in all.
+
+| At the top | Place |
+| --- | --- |
+| The title, or the first line | 0 |
+| The line 50 letters into the second paragraph | 0.15 |
+| The image, and half of it scrolled past | 0.4, 0.65 |
+| The separator | 0.9 |
+| 40 letters into the last paragraph | 0.94 |
+
+The rest of the examples are `TextPlacesTest`, and with lines on a page `ReaderPageTest`.
+
+On Android `ReaderPage` reads the page. The reader's own position (`readAnchorItemIndex`,
+`reading_checkpoints`) still chooses the paragraph on this device, which also works when
+the text changed, and the place the line in it. Without one, the place chooses both: that
+is a place from another device, or from read-aloud, which empties the position. Marking a
+chapter as read by itself looks at the bottom of the screen, as before, and not at the
+place. Shown percentages are the place rounded down.
+
+Versions before this wrote another number under the same name: Android the share of
+paragraphs down to the *bottom* of the screen, Desktop the scrolled share of the window's
+own pixels. Their places open up to a screen too far, until both devices are updated.
+
+### Which place counts
+
 **The newest place wins, and a clearly further one is never dropped silently.** The
 service keeps the newest place in a chapter, so that going back to re-read works.
 `PlaceRule` in `reading-core` is the other half, the same for every app: which place a
@@ -595,7 +642,7 @@ in sync. The hidden-categories PIN's hash, as the account's lock (see
 is written to `chapters.readProgress` on pull and when late-fetched chapters arrive
 (`chapter_added`), resetting stale local viewport offsets (`readAnchorItemIndex`,
 `readAnchorItemOffset`) and deleting stale `reading_checkpoints` rows so opening the
-chapter jumps straight to the synced percentage (without replacing fine-grained local
+chapter goes straight to the synced place (without replacing fine-grained local
 checkpoints when the fraction is unchanged, and without touching `read`/`firstReadAt`
 when unchanged so guarded `reading_states` bindings stay intact). Chapters with a queued
 local progress edit, chapters actively open in the reader (`ActiveReaderTracker`), and
