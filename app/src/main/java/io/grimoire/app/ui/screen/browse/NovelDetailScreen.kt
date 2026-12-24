@@ -95,6 +95,7 @@ import kotlinx.coroutines.launch
 fun NovelDetailScreen(
     onNavigateBack: () -> Unit,
     onChapterClick: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit = { _, _, _, _ -> },
+    onContinue: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit,
     onOpenWebView: (url: String) -> Unit = {},
     onOpenNuSeries: (slug: String) -> Unit = {},
     onNavigateToLogin: (pkg: String) -> Unit = {},
@@ -504,7 +505,7 @@ fun NovelDetailScreen(
             if (chapter != null && !viewModel.isMigrationTarget && !selectionMode) {
                 val label = readButtonLabel(chapter, continuing = showContinueLabel, fromBook = viewModel.isLocal)
                 ExtendedFloatingActionButton(
-                    onClick = { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
+                    onClick = { onContinue(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
                     // The same margin on both sides, however long the chapter's name is.
                     modifier = Modifier.padding(start = 32.dp).tourTarget(TourKey.NovelRead),
                 ) {

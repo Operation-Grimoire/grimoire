@@ -2,9 +2,13 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncSession
 import kotlinx.coroutines.CompletableDeferred
@@ -252,6 +256,48 @@ class SyncRunnerSendingTest {
         runCurrent()
         val synced = runner.status.value as SyncStatus.Synced
         assertEquals(INTERVAL, synced.next)
+    }
+
+    // Marks that were asked for
+
+    @Test fun anOlderMarkThatArrivesIsAnsweredAtOnce() = runTest {
+        val runner = synced()
+        advanceTimeBy(1_000)
+        install.exec("INSERT INTO read_requests (chapterId, read, at) VALUES (1, 0, 900)")
+        val novelId = SyncIds.novelId(17L, "/n/1")
+        remote.changes += SyncRecord.ChapterState(SyncIds.chapterId(novelId, "/c/1"), novelId, "/c/1", read = true, seq = 1, hlc = Hlc(500, 0, "dev_desktop"))
+        // Even a fetch alone leads to the one push that says so.
+        runner.nudge()
+        runCurrent()
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(false, (remote.sent.last().edit as SyncEdit.PutChapterState).read?.read)
+        assertEquals(0L, count("chapters WHERE read = 1"))
+    }
+
+    @Test fun atTheDailyLimitAnOlderMarkWaitsWithoutAskingAgainAndAgain() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        runner.syncNow()
+        runCurrent()
+        install.exec("INSERT INTO read_requests (chapterId, read, at) VALUES (1, 0, 900)")
+        val novelId = SyncIds.novelId(17L, "/n/1")
+        remote.changes += SyncRecord.ChapterState(SyncIds.chapterId(novelId, "/c/1"), novelId, "/c/1", read = true, seq = 1, hlc = Hlc(500, 0, "dev_desktop"))
+        remote.calls.clear()
+        runner.nudge()
+        runCurrent()
+        assertEquals(listOf("pull"), remote.calls)
+        assertEquals(0L, count("chapters WHERE read = 1"))
+    }
+
+    @Test fun signingOutForgetsWhatThisDeviceKept() = runTest {
+        val runner = synced()
+        install.exec("INSERT INTO kept_places (chapterId, fraction, keptAt) VALUES (1, 0.8, 0)")
+        install.exec("INSERT INTO read_requests (chapterId, read, at) VALUES (1, 0, 0)")
+        runner.stop()
+        assertEquals("A pause keeps them", 2L, count("kept_places") + count("read_requests"))
+        runner.leave()
+        assertEquals(0L, count("kept_places") + count("read_requests"))
     }
 
     // Coming back

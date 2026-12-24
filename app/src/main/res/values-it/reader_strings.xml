@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">Il sito web non ha risposto</string>
     <string name="reader_exit_unsaved">I tuoi ultimi progressi di lettura non sono salvati</string>
     <string name="reader_leave_without_saving">Esci senza salvare</string>
+    <string name="reader_offer_chapter">Ultima lettura su un altro dispositivo: “%1$s”</string>
+    <string name="reader_offer_finished">Hai finito questo capitolo su un altro dispositivo</string>
+    <string name="reader_offer_further">Eri più avanti su un altro dispositivo (%1$d%%)</string>
+    <string name="reader_offer_go_there">Vai lì</string>
+    <string name="reader_offer_opened">Aperto al punto raggiunto su un altro dispositivo</string>
     <string name="reader_orientation_auto">Automatica</string>
     <string name="reader_orientation_landscape">Orizzontale</string>
     <string name="reader_orientation_portrait">Verticale</string>

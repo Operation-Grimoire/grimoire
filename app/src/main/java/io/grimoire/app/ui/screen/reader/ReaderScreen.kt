@@ -313,7 +313,10 @@ fun ReaderScreen(
             )
         }
             .filterNotNull()
-            .distinctUntilChanged()
+            // An offer that takes room from the page is no step back in the chapter.
+            .distinctUntilChanged { old, new ->
+                old.anchorIndex == new.anchorIndex && old.anchorOffset == new.anchorOffset && new.fraction <= old.fraction
+            }
             .collect {
                 viewModel.updateProgress(
                     chapterId = chapterId,
@@ -350,6 +353,20 @@ fun ReaderScreen(
         )
     }
 
+    // The reader took an offer: the page goes there as if they had scrolled.
+    val jump by viewModel.jump.collectAsStateWithLifecycle()
+    LaunchedEffect(jump, restoredScrollContent, projection) {
+        val target = jump ?: return@LaunchedEffect
+        if (projection == null || restoredScrollContent !== readerContent) return@LaunchedEffect
+        positionInput.resetVisualInput()
+        viewModel.userPosition(projection)
+        try {
+            listState.scrollToItem(target.index.coerceIn(0, (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)), target.offset)
+        } finally {
+            viewModel.jumped()
+        }
+    }
+
     // Follow TTS: scroll the paragraph being spoken into view, unless the user is scrolling.
     LaunchedEffect(ttsSpokenPageIndex, pagesChapterId, restoredScrollContent) {
         if (pagesChapterId != currentChapter?.id || restoredScrollContent !== readerContent) return@LaunchedEffect
@@ -364,6 +381,9 @@ fun ReaderScreen(
     val density = LocalDensity.current
     // Higher than this once it is measured with a large text size.
     var bottomBarHeight by remember { mutableStateOf(LabeledBottomBarHeight) }
+    // An offer waits for an answer, so the page makes room for it instead of running under it.
+    var offerHeight by remember { mutableStateOf(0.dp) }
+    val offerSpace = if (offerHeight > 0.dp && barsVisible) offerHeight + bottomBarHeight else offerHeight
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -396,7 +416,7 @@ fun ReaderScreen(
                     state = listState,
                     // The end of the chapter stays clear of the bar, whether it shows or not.
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomBarHeight),
-                    modifier = Modifier.fillMaxSize().nestedScroll(positionInput),
+                    modifier = Modifier.fillMaxSize().padding(bottom = offerSpace).nestedScroll(positionInput),
                 ) {
                     item(key = "${pageKeyPrefix}title") {
                         ReaderChapterTitle(currentChapter?.name ?: "", colors, fontFamily, textLayout)
@@ -490,6 +510,7 @@ fun ReaderScreen(
                 viewModel = viewModel,
                 colors = colors,
                 onOpenTtsSettings = onOpenTtsSettings,
+                onOfferHeight = { offerHeight = with(density) { it.toDp() } },
                 modifier = if (barsVisible) Modifier else Modifier.navigationBarsPadding(),
             )
             ReaderBottomBar(
@@ -596,6 +617,7 @@ private fun ReaderNotices(
     viewModel: ReaderViewModel,
     colors: ReaderColors,
     onOpenTtsSettings: () -> Unit,
+    onOfferHeight: (Int) -> Unit,
     modifier: Modifier,
 ) {
     val exitBlocked by viewModel.exitBlocked.collectAsStateWithLifecycle()
@@ -604,6 +626,7 @@ private fun ReaderNotices(
     val ttsCompletion by viewModel.ttsCompletionNotice.collectAsStateWithLifecycle()
     val ttsFailure by viewModel.ttsFailure.collectAsStateWithLifecycle()
     val position by viewModel.positionMessage.collectAsStateWithLifecycle()
+    val offer by viewModel.offer.collectAsStateWithLifecycle()
     // The dialog about leaving says the same thing.
     if (exitBlocked) return
 
@@ -656,6 +679,27 @@ private fun ReaderNotices(
                 modifier = modifier,
                 actionLabel = if (message == ReaderPositionMessage.RELOAD) stringResource(R.string.reader_reload_chapter) else null,
                 onAction = viewModel::loadPages,
+            )
+        }
+        offer != null -> offer?.let {
+            DisposableEffect(Unit) { onDispose { onOfferHeight(0) } }
+            ReaderNotice(
+                message = when (it) {
+                    is ReaderOffer.Further -> stringResource(R.string.reader_offer_further, it.percent)
+                    ReaderOffer.Finished -> stringResource(R.string.reader_offer_finished)
+                    is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_chapter, it.name)
+                    ReaderOffer.Opened -> stringResource(R.string.reader_offer_opened)
+                },
+                colors = colors,
+                onDismiss = viewModel::dismissOffer,
+                // Its own height, without what the system bar takes: the page already ends above that.
+                modifier = modifier.onSizeChanged { size -> onOfferHeight(size.height) },
+                actionLabel = when (it) {
+                    is ReaderOffer.Further, is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_go_there)
+                    ReaderOffer.Finished -> stringResource(R.string.reader_next_chapter)
+                    ReaderOffer.Opened -> null
+                },
+                onAction = viewModel::acceptOffer,
             )
         }
     }

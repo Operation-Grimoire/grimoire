@@ -182,7 +182,9 @@ class SyncRunner(
      * defers remote progress reconciliation (`reset = true` when a tombstone removed the record).
      */
     private val deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
-    /** Emits deferred reconciliations once an active reader closes without writing local progress. */
+    /** Whether a chapter row is open in the reader. */
+    private val isChapterOpen: (Long) -> Boolean = { false },
+    /** Emits what the open reader put off, once it closes. */
     private val deferredReleases: Flow<DeferredChapterRelease> = emptyFlow(),
     /** Formats a fallback display name when a synced resume's chapter has no local or remote title. */
     private val fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
@@ -218,6 +220,9 @@ class SyncRunner(
 
     /** The connection of the running session, or null when off. */
     val connection: SyncConnection? get() = session?.connection
+
+    /** What a sync left in the store. */
+    private data class Left(val rejected: Long, val waiting: Boolean, val asked: Boolean, val deviceId: String?)
 
     /** The service takes no more changes, since [since] and until they are tried again at [until]. */
     private class Full(val since: Long, val until: Long)
@@ -431,6 +436,7 @@ class SyncRunner(
             clock = clock,
             sourcePackageFor = sourcePackageFor,
             deferIfChapterActive = deferIfChapterActive,
+            isChapterOpen = isChapterOpen,
             fallbackChapterName = fallbackChapterName,
             anchor = { engine.monotonicAnchor },
         )
@@ -518,6 +524,8 @@ class SyncRunner(
                 }
             }
             SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
+            // What this device kept of the account's other devices, and for them.
+            LOCAL.forEach { sql.execute("DELETE FROM $it") }
         }
         anchors.save(null)
         books?.reset()
@@ -707,6 +715,26 @@ class SyncRunner(
         }
     }
 
+    /**
+     * The chapter another device opened last in the novel, as this device last heard of it.
+     * Null when none is known, when this device opened the last one, or without sync. Unlike
+     * [resumeFor] it does not look at what this device has yet to send.
+     */
+    suspend fun openedElsewhere(sourceId: Long, novelUrl: String): SyncRecord.Resume? {
+        if (session == null) return null
+        val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return null
+        if (SyncLimits.url(novelUrl) == null) return null
+        return database.transaction { sql ->
+            val here = sql.query("SELECT deviceId FROM sync_state") { it.text(0) }.firstOrNull()
+            SyncRecords(sql).resume(SyncIds.novelId(wireSource, novelUrl))?.takeIf { it.hlc.deviceId != here }
+        }
+    }
+
+    /** Waits until what is being written of other devices' changes, if anything, is in the library. */
+    suspend fun applied() {
+        if (session != null) database.transaction { }
+    }
+
     private fun elapsed(): Long = clock.monotonicMillis() ?: clock.wallMillis()
 
     /** Runs to its end even when the caller is cancelled, so that [status] is never left behind. */
@@ -771,15 +799,18 @@ class SyncRunner(
                     session.full = Full(at, at + maxOf(heldFor(limit.retryAfterSeconds), RETRY_BASE))
                     SyncReport()
                 }
-                val (rejected, waiting, deviceId) = database.transaction { sql ->
+                val (rejected, waiting, asked, deviceId) = database.transaction { sql ->
                     sql.query(
                         "SELECT (SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL), " +
                             "EXISTS (SELECT 1 FROM sync_changes WHERE field = '${LibraryMirror.BACKFILL}'), " +
+                            "EXISTS (SELECT 1 FROM sync_changes WHERE field = '${LibraryMirror.ASKED}'), " +
                             "(SELECT deviceId FROM sync_state)",
-                    ) { Triple(it.long(0)!!, it.long(1) == 1L, it.text(2)) }.single()
+                    ) { Left(it.long(0)!!, it.long(1) == 1L, it.long(2) == 1L, it.text(3)) }.single()
                 }
                 // A full pull brought what the mirror waited for to fill the gaps: they go in one more sync.
                 if (report.fullResync && waiting) session.request(send = true)
+                // A pull brought marks older than what the user asked for here: that is said now, not at the next change.
+                if (asked && session.full == null) session.request(send = true)
                 if (deviceId != null && this@SyncRunner.session === session) _live.value = LiveSync(session.connection.session, deviceId)
                 Result.success(Triple(report, rejected.toInt(), session.full != null && session.waits()))
             } catch (failure: Exception) {
@@ -889,6 +920,7 @@ class SyncRunner(
     companion object {
         private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states", "sync_resumes")
         private val SAVED = BASELINES + "sync_state"
+        private val LOCAL = setOf(LibraryMirror.KEPT_PLACES, LibraryMirror.READ_REQUESTS)
 
         /** With this many edits waiting, one of them is surely more than a place. */
         private const val SOME_EDITS = 20

@@ -106,8 +106,9 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
         }
 
         override suspend fun put(record: SyncRecord, generation: Long) {
+            val previous = (record as? SyncRecord.ChapterState)?.takeIf { mirror != null }?.let { SyncRecords(sql).chapterState(it.chapterId) }
             write(record, generation)
-            mirror?.stored(sql, this, record)
+            mirror?.stored(sql, this, record, previous)
         }
 
         private fun write(record: SyncRecord, generation: Long) = when (record) {

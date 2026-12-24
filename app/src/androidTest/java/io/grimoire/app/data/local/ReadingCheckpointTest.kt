@@ -45,7 +45,7 @@ class ReadingCheckpointTest {
     @After fun cleanup() { database?.close(); context.deleteDatabase(name) }
     private fun open(migration: Migration = MIGRATION_34_35) {
         database = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingCheckpointDao(db, saved)
     }
     private suspend fun seed(content: Boolean = false) {

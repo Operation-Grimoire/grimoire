@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">Web sitesi yanıt vermedi</string>
     <string name="reader_exit_unsaved">Son okuma ilerlemeniz kaydedilmedi</string>
     <string name="reader_leave_without_saving">Kaydetmeden çık</string>
+    <string name="reader_offer_chapter">Başka bir cihazda en son okuduğunuz bölüm: “%1$s”</string>
+    <string name="reader_offer_finished">Bu bölümü başka bir cihazda bitirdiniz</string>
+    <string name="reader_offer_further">Başka bir cihazda daha ilerideydiniz (%%%1$d)</string>
+    <string name="reader_offer_go_there">Oraya git</string>
+    <string name="reader_offer_opened">Başka bir cihazda kaldığınız yerden açıldı</string>
     <string name="reader_orientation_auto">Otomatik</string>
     <string name="reader_orientation_landscape">Yatay</string>
     <string name="reader_orientation_portrait">Dikey</string>

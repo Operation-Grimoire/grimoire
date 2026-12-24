@@ -1,0 +1,613 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.local.dao.REQUEST_READ
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.ActiveReaderTracker
+import io.grimoire.reading.place.PlaceOffer
+import io.grimoire.reading.place.PlaceRule
+import io.grimoire.reading.sync.EditResult
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncEngine
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncRemoteException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Random
+
+/**
+ * The case table of docs/sync.md, "Reading places", and marks that are asked for, on the app's own
+ * tables: whole installs with their engines, against one account where the newest edit of each field wins.
+ */
+class ReadingPlacesTest {
+    /** The service's rule for the fields these tests use. The time of a record is that of its latest change. */
+    private class Account : SyncRemote {
+        private val records = LinkedHashMap<RecordRef, SyncRecord>()
+        private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
+        private var seq = 0L
+        var offline = false
+        var edits = 0
+
+        private fun newer(ref: RecordRef, field: String, hlc: Hlc): Boolean =
+            (stamps[ref to field]?.let { it < hlc } != false).also { if (it) stamps[ref to field] = hlc }
+
+        private fun apply(edit: SyncEdit, hlc: Hlc): SyncRecord {
+            val ref = edit.target
+            val old = records[ref]
+            val latest = listOfNotNull(old?.hlc, hlc).max()
+            val record = when (edit) {
+                is SyncEdit.PutNovel -> ((old as? SyncRecord.Novel) ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = hlc))
+                    .let { it.copy(inLibrary = edit.membership?.inLibrary ?: it.inLibrary, snapshot = edit.snapshot ?: it.snapshot, seq = ++seq, hlc = latest) }
+                is SyncEdit.PutChapterState -> {
+                    val was = old as? SyncRecord.ChapterState ?: SyncRecord.ChapterState(edit.chapterId, edit.novelId, edit.chapterUrl, false, seq = 0, hlc = hlc)
+                    was.copy(
+                        read = edit.read?.takeIf { newer(ref, "read", hlc) }?.read ?: was.read,
+                        progress = edit.progress?.takeIf { newer(ref, "progress", hlc) } ?: was.progress,
+                        firstReadAt = listOfNotNull(was.firstReadAt, edit.firstReadAt).minOrNull(),
+                        chapterTitle = edit.chapterTitle ?: was.chapterTitle, chapterNumber = edit.chapterNumber ?: was.chapterNumber,
+                        seq = ++seq, hlc = latest,
+                    )
+                }
+                is SyncEdit.PutResume -> if (newer(ref, "resume", hlc)) SyncRecord.Resume(edit.novelId, edit.chapterId, null, ++seq, hlc) else old!!
+                else -> error("Not used here: $edit")
+            }
+            records[ref] = record
+            return record
+        }
+
+        override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+
+        override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+            if (offline) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
+            this.edits += edits.size
+            return PushResponse(edits.map { EditResult.Accepted(EditResult.Outcome.APPLIED, apply(it.edit, it.hlc)) }, System.currentTimeMillis())
+        }
+
+        override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+            if (offline) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
+            val news = records.values.filter { it.seq > (cursor?.toLong() ?: 0) }.sortedBy { it.seq }
+            return PullResponse(news, "$seq", true, System.currentTimeMillis())
+        }
+
+        fun chapter(n: Int) = records.values.filterIsInstance<SyncRecord.ChapterState>().firstOrNull { it.chapterUrl == "/c/$n" }
+    }
+
+    private val account = Account()
+    private var seed = 0L
+
+    private inner class Device(
+        chapters: Int = 1,
+        private val reader: ActiveReaderTracker = ActiveReaderTracker(),
+    ) : LibraryInstall(account, Random(++seed), Random(++seed), deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive) {
+        private var current: Pair<SqlSyncStore, SyncEngine> = store to engine
+        private var closing: LibraryMirror = mirror
+
+        init {
+            install()
+            val novel = save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel", favorite = true))
+            for (n in 1..chapters) save(ChapterEntity(novelId = novel, url = "/c/$n", name = "Chapter $n", chapterNumber = n.toFloat()))
+            sync()
+        }
+
+        /** Until nothing is left to say, as the runner does it. */
+        fun sync() {
+            runBlocking {
+                do current.second.sync() while (long("SELECT COUNT(*) FROM sync_changes WHERE field = '${LibraryMirror.ASKED}'") != 0L)
+            }
+            tick()
+        }
+
+        fun fetch() {
+            runBlocking { current.second.fetch() }
+            tick()
+        }
+
+        /** The process ends and starts: only what the database holds is left. */
+        fun restart() {
+            closing = LibraryMirror(Random(++seed), deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive)
+            val store = SqlSyncStore(database, closing)
+            current = store to SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, account, random = Random(++seed))
+            install()
+        }
+
+        fun read(place: Double, chapter: Int = 1) {
+            exec("UPDATE chapters SET readProgress = ? WHERE id = ?", place, chapter.toLong())
+            tick()
+        }
+
+        fun finish(chapter: Int = 1) {
+            exec("UPDATE chapters SET read = 1, firstReadAt = 1700000000000, readProgress = 1.0 WHERE id = ?", chapter.toLong())
+            tick()
+        }
+
+        fun open(chapter: Int = 1) = reader.enter(chapter.toLong())
+
+        fun close(chapter: Int = 1) {
+            reader.leave(chapter.toLong())
+            runBlocking { closing.reconcileDeferredChapter(current.first, chapter.toLong()) }
+        }
+
+        /** What [io.grimoire.app.data.local.RoomReadingStateDao] writes for a mark: every row, and that it was asked for. */
+        fun mark(read: Boolean, chapters: Iterable<Int>) {
+            val at = System.currentTimeMillis()
+            for (chapter in chapters) {
+                exec("UPDATE chapters SET read = ?, firstReadAt = CASE WHEN ? THEN COALESCE(firstReadAt, ?) ELSE firstReadAt END WHERE id = ?", read.flag(), read.flag(), at, chapter.toLong())
+                exec(REQUEST_READ.replace(Regex(":\\w+"), "?"), chapter.toLong(), read.flag(), at)
+            }
+            tick()
+        }
+
+        fun place(chapter: Int = 1): Double =
+            database.sql.query("SELECT readProgress FROM chapters WHERE id = ?", listOf(chapter.toLong())) { it.double(0)!! }.single()
+
+        fun offer(chapter: Int = 1): PlaceOffer? = database.sql.query("SELECT fraction, keptAt FROM kept_places WHERE chapterId = ?", listOf(chapter.toLong())) {
+            if (it.double(0) == null) PlaceOffer.Finished(it.long(1)!!) else PlaceOffer.Further(it.double(0)!!, it.long(1)!!)
+        }.firstOrNull()
+
+        fun offered(chapter: Int = 1): Double? = (offer(chapter) as PlaceOffer.Further?)?.fraction
+
+        fun readChapters(): List<Long> = database.sql.query("SELECT id FROM chapters WHERE read = 1 ORDER BY id") { it.long(0)!! }
+
+        private fun Boolean.flag() = if (this) 1L else 0L
+    }
+
+    /** Changes made one after the other are never of the same millisecond. */
+    private fun tick() = Thread.sleep(3)
+
+    private fun assertPlace(expected: Double, actual: Double) = assertEquals(expected, actual, 1e-6)
+
+    // The newest place wins, and a further one is not lost.
+
+    @Test fun aLowerPlaceFromAnotherDeviceWinsAndTheFurtherOneIsKept() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.80)
+        phone.sync()
+        // The other device went on from its old place without having fetched: an older version sends first.
+        desktop.read(0.44)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.44, phone.place())
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        assertPlace(0.44, account.chapter(1)!!.progress!!.fraction)
+        // The device whose place won had the further one arrive while its own waited.
+        assertEquals(0.80, desktop.offered()!!, 1e-6)
+    }
+
+    @Test fun aFurtherPlaceThatIsTakenIsNotOffered() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.38)
+        phone.sync()
+        desktop.sync()
+        desktop.read(0.80)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.80, phone.place())
+        assertNull(phone.offer())
+        assertNull(desktop.offer())
+    }
+
+    @Test fun aSmallStepIsNoOffer() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.66)
+        phone.sync()
+        desktop.read(0.63)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.63, phone.place())
+        assertNull(phone.offer())
+    }
+
+    @Test fun oneSideOfflineReadsOnAndIsOfferedTheFurtherPlaceWhenItIsBack() {
+        val phone = Device()
+        val desktop = Device()
+        account.offline = true
+        phone.read(0.30)
+        runCatching { phone.sync() }
+        account.offline = false
+        desktop.read(0.70)
+        desktop.sync()
+        // The later place of the two is the other device's: it is taken.
+        phone.sync()
+        assertPlace(0.70, phone.place())
+        assertNull(phone.offer())
+
+        desktop.read(0.90)
+        desktop.sync()
+        phone.read(0.72)
+        phone.sync()
+        assertPlace(0.72, phone.place())
+        assertEquals(0.90, phone.offered()!!, 1e-6)
+    }
+
+    @Test fun anOlderFurtherPlaceMadeOfflineLosesAndIsKept() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.70)
+        desktop.read(0.30)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.30, phone.place())
+        assertEquals(0.70, phone.offered()!!, 1e-6)
+    }
+
+    // Going back to re-read.
+
+    @Test fun goingBackShowsNothingHereAndOneOfferElsewhere() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.80)
+        phone.sync()
+        desktop.sync()
+        desktop.read(0.10)
+        desktop.sync()
+        phone.sync()
+        assertNull(desktop.offer())
+        assertPlace(0.10, phone.place())
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        // Going on from there on the other device is no second offer.
+        val offer = phone.offer()
+        desktop.read(0.20)
+        desktop.sync()
+        phone.sync()
+        assertEquals(offer, phone.offer())
+    }
+
+    @Test fun aDeviceThatOnlyFollowedIsOfferedNothingWhenTheOtherGoesBack() {
+        val phone = Device()
+        val desktop = Device()
+        desktop.read(0.80)
+        desktop.sync()
+        phone.sync()
+        desktop.read(0.10)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.10, phone.place())
+        assertNull(phone.offer())
+    }
+
+    // The chapter is open here.
+
+    @Test fun whileTheChapterIsOpenThePageStaysAndTheFurtherPlaceIsOffered() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.44)
+        phone.sync()
+        phone.open()
+        desktop.sync()
+        desktop.read(0.80)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.44, phone.place())
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        // Closed without a move: the newest place is taken, and there is nothing left to offer.
+        phone.close()
+        assertPlace(0.80, phone.place())
+        assertNull(phone.offer())
+        phone.sync()
+        assertPlace(0.80, account.chapter(1)!!.progress!!.fraction)
+    }
+
+    /** Opened at the top seconds after another device was at 26%, before that place was here. */
+    @Test fun aPlaceThatArrivesAfterTheChapterOpenedAtTheTopIsOffered() {
+        val phone = Device()
+        val desktop = Device()
+        desktop.sync()
+        phone.open()
+        desktop.read(0.26)
+        desktop.sync()
+        phone.fetch()
+        assertPlace(0.0, phone.place())
+        assertEquals(0.26, phone.offered()!!, 1e-6)
+        // The reader starts at the top all the same: the offer stays, and closing sends their own place.
+        phone.read(0.05)
+        phone.close()
+        phone.sync()
+        desktop.sync()
+        assertPlace(0.05, phone.place())
+        assertEquals(0.26, phone.offered()!!, 1e-6)
+        assertPlace(0.05, desktop.place())
+    }
+
+    @Test fun aReaderWhoMovesOnKeepsTheOfferAndItsPlaceWins() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.40)
+        phone.sync()
+        phone.open()
+        desktop.sync()
+        desktop.read(0.80)
+        desktop.sync()
+        phone.fetch()
+        phone.read(0.46)
+        phone.close()
+        phone.sync()
+        desktop.sync()
+        assertPlace(0.46, phone.place())
+        assertPlace(0.46, desktop.place())
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        assertEquals("It was further itself", 0.80, desktop.offered()!!, 1e-6)
+    }
+
+    @Test fun aLowerPlaceThatArrivesInAnOpenChapterIsTakenWhenItCloses() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.80)
+        phone.sync()
+        phone.open()
+        desktop.sync()
+        desktop.read(0.20)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.80, phone.place())
+        assertNull("The page is there already", phone.offer())
+        phone.close()
+        assertPlace(0.20, phone.place())
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+    }
+
+    @Test fun whoWentBackElsewhereWhileTheChapterWasOpenHereIsNotOfferedTheirOwnOldPlace() {
+        val phone = Device()
+        val desktop = Device()
+        desktop.read(0.80)
+        desktop.sync()
+        phone.sync()
+        phone.open()
+        desktop.read(0.20)
+        desktop.sync()
+        phone.sync()
+        phone.close()
+        assertPlace(0.20, phone.place())
+        assertNull(phone.offer())
+    }
+
+    // Finishing a chapter.
+
+    @Test fun aChapterFinishedElsewhereWhileItIsOpenOffersTheNextOne() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.44)
+        phone.sync()
+        phone.open()
+        desktop.finish()
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.44, phone.place())
+        assertTrue(phone.offer() is PlaceOffer.Finished)
+        assertEquals(listOf(1L), phone.readChapters())
+        // Reading on is no answer. Reaching the end is.
+        phone.read(0.50)
+        assertTrue(phone.offer() is PlaceOffer.Finished)
+        phone.read(1.0)
+        assertNull(phone.offer())
+    }
+
+    @Test fun finishingAChapterForgetsWhatWasKeptInIt() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.80)
+        phone.sync()
+        desktop.read(0.44)
+        desktop.sync()
+        phone.sync()
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        desktop.finish()
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(1L), phone.readChapters())
+        assertNull(phone.offer())
+        assertNull(desktop.offer())
+    }
+
+    // An offer that is not answered.
+
+    @Test fun anUnansweredOfferSurvivesClosingTheAppAndHoldsNothingBack() {
+        val phone = Device()
+        val desktop = Device()
+        desktop.read(0.80)
+        desktop.sync()
+        phone.open()
+        phone.read(0.44)
+        phone.fetch()
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        // The app ends before anything is answered or sent.
+        phone.restart()
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        phone.sync()
+        assertPlace(0.44, account.chapter(1)!!.progress!!.fraction)
+        assertEquals("Still offered", 0.80, phone.offered()!!, 1e-6)
+    }
+
+    @Test fun twoDevicesWithUnansweredOffersEndAtTheSamePlace() {
+        val phone = Device()
+        val desktop = Device()
+        phone.read(0.80)
+        phone.sync()
+        desktop.read(0.44)
+        desktop.sync()
+        phone.sync()
+        phone.read(0.50)
+        phone.sync()
+        desktop.sync()
+        assertEquals(0.80, phone.offered()!!, 1e-6)
+        assertEquals(0.80, desktop.offered()!!, 1e-6)
+        phone.sync()
+        desktop.sync()
+        assertPlace(0.50, phone.place())
+        assertPlace(0.50, desktop.place())
+    }
+
+    /** The trigger that forgets a place, whoever writes the row, against the rule it stands for. */
+    @Test fun movingForgetsAPlaceExactlyWhenTheRuleSays() {
+        val phone = Device()
+        for (kept in listOf(0.10, 0.80, 1.0, null)) for (place in listOf(0.0, 0.05, 0.75, 0.7501, 0.76, 0.8, 0.95, 1.0)) for (read in listOf(0L, 1L)) {
+            phone.exec("UPDATE chapters SET readProgress = 0.01, read = ?", 1 - read)
+            phone.exec("INSERT OR REPLACE INTO kept_places (chapterId, fraction, keptAt) VALUES (1, ?, 5)", kept)
+            val offer = phone.offer()
+            phone.exec("UPDATE chapters SET readProgress = ?, read = ?", place.toFloat().toDouble(), read)
+            assertEquals("$kept at $place, read $read", PlaceRule.moved(offer, place, read == 1L, 5), phone.offer())
+        }
+    }
+
+    @Test fun aMarkOfUnreadLeavesThePlace() {
+        val phone = Device()
+        val desktop = Device()
+        phone.finish()
+        phone.sync()
+        desktop.sync()
+        desktop.mark(false, 1..1)
+        desktop.sync()
+        phone.sync()
+        assertEquals(emptyList<Long>(), phone.readChapters())
+        assertPlace(1.0, phone.place())
+        assertNull(phone.offer())
+    }
+
+    @Test fun nothingReadInIncognitoIsKept() {
+        val phone = Device()
+        val desktop = Device()
+        phone.exec("INSERT INTO ${LibraryMirror.INCOGNITO} (id) VALUES (1)")
+        phone.read(0.80)
+        phone.exec("DELETE FROM ${LibraryMirror.INCOGNITO}")
+        desktop.read(0.20)
+        desktop.sync()
+        phone.sync()
+        assertPlace(0.20, phone.place())
+        assertNull(phone.offer())
+    }
+
+    // Read and unread marks that were asked for.
+
+    @Test fun markAllAsUnreadHoldsForMarksOfAnotherDeviceThatArriveLater() {
+        val phone = Device(chapters = 19)
+        val desktop = Device(chapters = 19)
+        // First try of the report: the phone knew only of chapter 3.
+        desktop.mark(true, listOf(3))
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(3L), phone.readChapters())
+        desktop.mark(true, listOf(1, 2, 4, 5))
+        phone.mark(false, 1..19)
+        desktop.sync()
+        phone.sync()
+        assertEquals("1, 2, 4 and 5 came back", emptyList<Long>(), phone.readChapters())
+        desktop.sync()
+        assertEquals(emptyList<Long>(), desktop.readChapters())
+
+        // Second try: it knew of 1, 2, 4 and 5, and the other device marked the rest.
+        desktop.mark(true, listOf(1, 2, 4, 5))
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(1L, 2L, 4L, 5L), phone.readChapters())
+        desktop.mark(true, listOf(3) + (6..19))
+        phone.mark(false, 1..19)
+        desktop.sync()
+        phone.sync()
+        assertEquals("3 and 6 to 19 came back", emptyList<Long>(), phone.readChapters())
+        desktop.sync()
+        phone.sync()
+        assertEquals(emptyList<Long>(), desktop.readChapters())
+        assertEquals(emptyList<Long>(), phone.readChapters())
+    }
+
+    @Test fun aMarkMadeLaterElsewhereWins() {
+        val phone = Device(chapters = 3)
+        val desktop = Device(chapters = 3)
+        phone.mark(false, 1..3)
+        desktop.mark(true, listOf(2))
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(2L), phone.readChapters())
+        // The request is answered: it does not come up again.
+        assertEquals(listOf(1L, 3L), phone.database.sql.query("SELECT chapterId FROM read_requests ORDER BY 1") { it.long(0)!! })
+        desktop.sync()
+        assertEquals(listOf(2L), desktop.readChapters())
+    }
+
+    @Test fun markingAsReadHoldsInTheSameWay() {
+        val phone = Device(chapters = 6)
+        val desktop = Device(chapters = 6)
+        phone.mark(true, 1..6)
+        phone.sync()
+        desktop.sync()
+        desktop.mark(false, listOf(2, 5))
+        // "Mark previous as read", where all of them already are.
+        phone.mark(true, 1..4)
+        desktop.sync()
+        phone.sync()
+        assertEquals("5 was not asked for", listOf(1L, 2L, 3L, 4L, 6L), phone.readChapters())
+        desktop.sync()
+        assertEquals(listOf(1L, 2L, 3L, 4L, 6L), desktop.readChapters())
+    }
+
+    @Test fun ofTwoOppositeRequestsTheLaterHolds() {
+        val phone = Device(chapters = 4)
+        val desktop = Device(chapters = 4)
+        desktop.mark(true, 1..4)
+        phone.mark(true, 1..4)
+        phone.mark(false, 1..4)
+        desktop.sync()
+        phone.sync()
+        desktop.sync()
+        assertEquals(emptyList<Long>(), phone.readChapters())
+        assertEquals(emptyList<Long>(), desktop.readChapters())
+    }
+
+    @Test fun aRequestSurvivesARestartBeforeTheOldMarkArrives() {
+        val phone = Device(chapters = 4)
+        val desktop = Device(chapters = 4)
+        desktop.mark(true, 1..4)
+        phone.mark(false, 1..4)
+        phone.restart()
+        desktop.sync()
+        phone.sync()
+        desktop.sync()
+        assertEquals(emptyList<Long>(), phone.readChapters())
+        assertEquals(emptyList<Long>(), desktop.readChapters())
+    }
+
+    @Test fun aRequestIsForgottenAfterAMonth() {
+        val phone = Device(chapters = 2)
+        val desktop = Device(chapters = 2)
+        desktop.mark(true, 1..2)
+        phone.mark(false, 1..2)
+        phone.exec("UPDATE read_requests SET at = at - ${PlaceRule.KEEP_MILLIS} WHERE chapterId = 1")
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(1L), phone.readChapters())
+    }
+
+    @Test fun aLongNovelSendsOnlyTheMarksThatDisagree() {
+        val phone = Device(chapters = 1_000)
+        val desktop = Device(chapters = 1_000)
+        desktop.mark(true, listOf(10, 500, 990))
+        phone.mark(false, 1..1_000)
+        desktop.sync()
+        val before = account.edits
+        phone.sync()
+        assertEquals(3, account.edits - before)
+        assertEquals(emptyList<Long>(), phone.readChapters())
+    }
+
+    @Test fun withoutSyncNothingAskedForIsStored() {
+        val alone = LibraryInstall(account, Random(1), Random(2))
+        val novel = alone.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel", favorite = true))
+        alone.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1"))
+        alone.exec(REQUEST_READ.replace(Regex(":\\w+"), "?"), 1L, 0L, 5L)
+        assertEquals(0L, alone.long("SELECT COUNT(*) FROM read_requests"))
+    }
+}

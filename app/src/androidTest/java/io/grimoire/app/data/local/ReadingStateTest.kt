@@ -52,7 +52,7 @@ class ReadingStateTest {
     private val legacy = StoredChapterContent("Original\u001c<b>Original</b>", 1)
     @After fun cleanup() { opened?.close(); context.deleteDatabase(name) }
     private fun open(migration: Migration = MIGRATION_35_36) {
-        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingStateDao(db, saved)
     }
     private suspend fun seed() {

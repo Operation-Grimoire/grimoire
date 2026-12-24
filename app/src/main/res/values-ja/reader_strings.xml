@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">ウェブサイトから応答がありませんでした</string>
     <string name="reader_exit_unsaved">最新の読書の進み具合が保存されていません</string>
     <string name="reader_leave_without_saving">保存せずに閉じる</string>
+    <string name="reader_offer_chapter">別のデバイスで最後に読んだ章: 「%1$s」</string>
+    <string name="reader_offer_finished">この章は別のデバイスで読み終えています</string>
+    <string name="reader_offer_further">別のデバイスではもっと先まで読んでいます（%1$d%%）</string>
+    <string name="reader_offer_go_there">そこへ移動</string>
+    <string name="reader_offer_opened">別のデバイスで読んでいた位置を開きました</string>
     <string name="reader_orientation_auto">自動</string>
     <string name="reader_orientation_landscape">横向き</string>
     <string name="reader_orientation_portrait">縦向き</string>

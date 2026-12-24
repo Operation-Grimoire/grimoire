@@ -119,6 +119,7 @@ object AccountModule {
             else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
         },
         deferIfChapterActive = activeReader::deferIfActive,
+        isChapterOpen = activeReader::isActive,
         deferredReleases = activeReader.releasedDeferred,
     )
 

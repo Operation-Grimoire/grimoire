@@ -154,7 +154,10 @@ class RoomReadingStateDao @Inject constructor(
         if ((replayed && writes.isNotEmpty()) || (!replayed && chapters.size != batch.targets.size)) {
             return@withTransaction NovelReadingCompletionCommit.NotApplied(ReadingStateRejection.CONFLICT)
         }
-        for ((rowId, transition) in writes) applyTransition(rowId, transition)
+        for ((rowId, transition) in writes) {
+            applyTransition(rowId, transition)
+            database.readingPlaceDao().requestRead(rowId, batch.read, batch.atMillis)
+        }
         currentCoroutineContext().ensureActive()
         NovelReadingCompletionCommit.Committed(replayed)
     }
@@ -182,7 +185,15 @@ class RoomReadingStateDao @Inject constructor(
     override suspend fun commit(command: ReadingStateCommand): ReadingStateCommit = database.withTransaction {
         val c = chapter(command.binding.key)
         val transition = decide(command, c)
-        if (transition.record != null) applyTransition(requireNotNull(c).id, transition)
+        if (transition.record != null) {
+            val id = requireNotNull(c).id
+            applyTransition(id, transition)
+            when (command.input) {
+                is ReadingCompletionInput.MarkRead -> true
+                is ReadingCompletionInput.MarkUnread -> false
+                else -> null
+            }?.let { database.readingPlaceDao().requestRead(id, it, System.currentTimeMillis()) }
+        }
         currentCoroutineContext().ensureActive()
         transition.result
     }
