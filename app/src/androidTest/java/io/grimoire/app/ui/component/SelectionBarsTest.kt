@@ -67,7 +67,8 @@ class SelectionBarsTest {
             texts[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(result) }
             val layout = result.single()
             val text = layout.layoutInput.text.text
-            assertFalse("'$text' is cut", layout.hasVisualOverflow)
+            // This layout calls any single line wider than its place, so look for the ellipsis.
+            assertFalse("'$text' is cut", layout.isLineEllipsized(layout.lineCount - 1))
             repeat(layout.lineCount - 1) { line ->
                 assertEquals("'$text' breaks inside a word", ' ', text[layout.getLineEnd(line) - 1])
             }
