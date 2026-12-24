@@ -1438,7 +1438,7 @@ class LibraryMirrorTest {
         // Close chapter 1 without a local write -> deferred reset clears progress, offsets, and checkpoint without echo.
         var release1: DeferredChapterRelease? = null
         val wait1 = launch(start = CoroutineStart.UNDISPATCHED) { release1 = tracker.releasedDeferred.first() }
-        tracker.leave(1L, wroteLocalProgress = false)
+        tracker.leave(1L)
         wait1.join()
         assertEquals(DeferredChapterRelease(1L, reset = true), release1)
         a.mirror.reconcileDeferredChapter(a.store, release1!!.chapterId, release1!!.reset)
@@ -1457,7 +1457,7 @@ class LibraryMirrorTest {
         a.pull(chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.4)))
         var release2: DeferredChapterRelease? = null
         val wait2 = launch(start = CoroutineStart.UNDISPATCHED) { release2 = tracker.releasedDeferred.first() }
-        tracker.leave(2L, wroteLocalProgress = false)
+        tracker.leave(2L)
         wait2.join()
         assertEquals(DeferredChapterRelease(2L, reset = false), release2)
         a.mirror.reconcileDeferredChapter(a.store, release2!!.chapterId, release2!!.reset)
@@ -1481,7 +1481,7 @@ class LibraryMirrorTest {
 
         var release: DeferredChapterRelease? = null
         val wait = launch(start = CoroutineStart.UNDISPATCHED) { release = tracker.releasedDeferred.first() }
-        tracker.leave(chId, wroteLocalProgress = false)
+        tracker.leave(chId)
         wait.join()
         assertEquals(DeferredChapterRelease(chId, reset = false), release)
         a.mirror.reconcileDeferredChapter(a.store, release!!.chapterId, release!!.reset)

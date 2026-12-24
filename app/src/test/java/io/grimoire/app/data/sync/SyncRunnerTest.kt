@@ -807,7 +807,7 @@ class SyncRunnerTest {
 
         // Closing the active reader without local writes reconciles the deferred 0.85 with no echo.
         remote.calls.clear()
-        tracker.leave(1L, wroteLocalProgress = false)
+        tracker.leave(1L)
         runCurrent()
         assertEquals(0.85, database.sql.query("SELECT readProgress FROM chapters WHERE id = 1") { it.double(0)!! }.single(), 1e-6)
         assertEquals(0L, count("reading_checkpoints"))
@@ -876,7 +876,7 @@ class SyncRunnerTest {
 
         // Closing the active reader while DB is busy reports failure and retains the pending reconcile.
         failNextTransaction = true
-        tracker.leave(1L, wroteLocalProgress = false)
+        tracker.leave(1L)
         runCurrent()
         assertEquals(1, reportedFailures.size)
         assertEquals("database busy", reportedFailures.single().message)

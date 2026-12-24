@@ -160,7 +160,6 @@ class ReaderViewModel @Inject constructor(
             if (_content.value?.checkpoint === checkpoint) _positionMessage.value = ReaderPositionMessage.RELOAD
         } else {
             chapterDao.setReadAnchor(position.chapterId, position.fraction, position.anchorIndex, position.anchorOffset)
-            activeChapterGuard.markLocalProgressWritten(position.chapterId)
         }
         positionSaved()
     }

@@ -190,14 +190,6 @@ class ContinueChapterTest {
         assertFalse(tracker.isActive(42L))
         assertEquals(listOf(DeferredChapterRelease(42L, reset = false)), released)
 
-        // Writing local progress suppresses deferred release.
-        tracker.enter(43L)
-        assertTrue(tracker.deferIfActive(43L, reset = true))
-        tracker.leave(43L, wroteLocalProgress = true)
-        runCurrent()
-        assertFalse(tracker.isActive(43L))
-        assertEquals(listOf(DeferredChapterRelease(42L, reset = false)), released)
-
         // Tombstone reset while active emits reset = true, and a newer update supersedes reset = true.
         tracker.enter(44L)
         assertTrue(tracker.deferIfActive(44L, reset = true))
@@ -252,18 +244,18 @@ class ContinueChapterTest {
         assertTrue(tracker.isActive(2L))
         assertEquals(listOf(DeferredChapterRelease(1L, reset = false)), released)
 
-        // During teardown (switchTo(null)), chapter 2 stays active until its pending write finishes;
-        // a local progress write suppresses deferred remote overwrite.
+        // During teardown (switchTo(null)), chapter 2 stays active until its pending write finishes.
+        // The place that was put off is released also after a write here: whether it is newer
+        // than that is for the mirror to say, which knows what still waits to be sent.
         flushBarrier = CompletableDeferred()
         assertTrue(tracker.deferIfActive(2L, reset = false))
         guard.switchTo(null)
         runCurrent()
         assertTrue("Teardown chapter must stay active until flush finishes", tracker.isActive(2L))
-        guard.markLocalProgressWritten(2L)
         flushBarrier.complete(Unit)
         runCurrent()
         assertFalse(tracker.isActive(2L))
-        assertEquals(listOf(DeferredChapterRelease(1L, reset = false)), released)
+        assertEquals(listOf(DeferredChapterRelease(1L, reset = false), DeferredChapterRelease(2L, reset = false)), released)
         collectJob.cancel()
     }
 

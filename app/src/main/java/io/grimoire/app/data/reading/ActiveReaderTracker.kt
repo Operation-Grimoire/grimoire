@@ -11,8 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * A deferred remote progress reconciliation emitted once an active chapter closes without
- * writing newer local progress. When [reset] is true, a remote tombstone cleared the chapter
+ * A deferred remote progress reconciliation emitted once an active chapter closes. When [reset] is true, a remote tombstone cleared the chapter
  * state while the chapter was open and its local progress/checkpoint should be cleared if no
  * newer stored state replaced it.
  */
@@ -26,8 +25,7 @@ data class DeferredChapterRelease(
  * clobber an active chapter's live position or invalidate its checkpoint session mid-read.
  *
  * [deferIfActive] atomically checks active state and records a deferred update or tombstone
- * reset; once all active references for that chapter finish flushing and leave without writing
- * newer local progress, [releasedDeferred] emits a [DeferredChapterRelease] so sync can
+ * reset; once all active references for that chapter finish flushing and leave, [releasedDeferred] emits a [DeferredChapterRelease] so sync can
  * reconcile it.
  */
 @Singleton
@@ -58,16 +56,16 @@ class ActiveReaderTracker @Inject constructor() {
         true
     }
 
-    fun leave(chapterId: Long, wroteLocalProgress: Boolean = false) {
+    /** Always releases what was put off. A place set here since then waits to be sent, which the mirror respects. */
+    fun leave(chapterId: Long) {
         val release = synchronized(lock) {
             val next = (counts[chapterId] ?: 0) - 1
             if (next <= 0) {
                 counts.remove(chapterId)
                 val reset = deferred.remove(chapterId)
-                if (reset != null && !wroteLocalProgress) DeferredChapterRelease(chapterId, reset) else null
+                reset?.let { DeferredChapterRelease(chapterId, it) }
             } else {
                 counts[chapterId] = next
-                if (wroteLocalProgress) deferred.remove(chapterId)
                 null
             }
         }
@@ -90,14 +88,6 @@ internal class ActiveChapterGuard(
 ) {
     private val lock = Any()
     private var currentChapterId: Long? = null
-    private val writtenLocally = HashSet<Long>()
-
-    fun markLocalProgressWritten(chapterId: Long) {
-        synchronized(lock) {
-            writtenLocally.add(chapterId)
-        }
-    }
-
     fun switchTo(nextChapterId: Long?) {
         val previous = synchronized(lock) {
             val prev = currentChapterId
@@ -114,8 +104,7 @@ internal class ActiveChapterGuard(
                     throw cancelled
                 } catch (_: Exception) {
                 } finally {
-                    val wroteLocally = synchronized(lock) { writtenLocally.remove(previous) }
-                    tracker.leave(previous, wroteLocalProgress = wroteLocally)
+                    tracker.leave(previous)
                 }
             }
         }
