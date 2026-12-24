@@ -91,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">오프라인으로 읽기</string>
     <string name="tour_step_novel_downloads_body">챕터를 다운로드하면 인터넷 연결 없이 읽을 수 있어요.</string>
     <string name="tour_step_novel_chapters_title">챕터 도구</string>
-    <string name="tour_step_novel_chapters_body">챕터 목록을 검색하고 정렬하세요. 챕터 수를 탭하면 원하는 챕터로 이동하고, 챕터를 길게 누르면 여러 개를 선택할 수 있어요.</string>
+    <string name="tour_step_novel_chapters_body">챕터 목록을 검색하고 정렬하세요. ‘이동’을 탭하면 원하는 챕터로 이동하고, 챕터를 길게 누르면 여러 개를 선택할 수 있어요.</string>
     <string name="tour_step_novel_read_title">읽기 시작</string>
     <string name="tour_step_novel_read_body">첫 챕터부터 시작하거나 읽던 곳부터 이어서 읽으세요.</string>
     <string name="tour_reader_title">뷰어 둘러보기</string>
@@ -207,6 +207,7 @@
     <string name="history_reading_empty">읽기 기록 없음</string>
     <string name="history_browsing_empty">탐색 기록 없음</string>
     <string name="history_clear_reading_title">읽기 기록을 지울까요?</string>
+    <string name="history_clear_reading_chart">통계의 주간 차트도 지워집니다.</string>
     <string name="history_clear_browsing_title">탐색 기록을 지울까요?</string>
     <plurals name="history_chapter_count"><item quantity="other">챕터 %1$d개</item></plurals>
 

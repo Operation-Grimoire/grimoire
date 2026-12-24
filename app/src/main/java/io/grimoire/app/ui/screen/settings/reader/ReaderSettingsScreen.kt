@@ -2,8 +2,7 @@ package io.grimoire.app.ui.screen.settings.reader
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import io.grimoire.app.data.preferences.resolveReaderColorTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -77,44 +76,44 @@ fun ReaderSettingsScreen(
 
         SettingsSectionHeader(stringResource(R.string.settings_section_reading))
         SettingsControlRow(SettingEntry.AutoMarkRead) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SingleChoiceSegmented(
-                    options = MarkAsReadStrategy.entries,
-                    selected = markAsReadStrategy,
-                    onSelect = viewModel::setReaderMarkAsReadStrategy,
-                    label = { value ->
-                        when (value) {
-                            MarkAsReadStrategy.PERCENT -> stringResource(R.string.reader_mark_percent)
-                            MarkAsReadStrategy.PARAGRAPHS_FROM_END -> stringResource(R.string.reader_mark_near_end)
-                            MarkAsReadStrategy.AT_END -> stringResource(R.string.reader_mark_at_end)
-                        }
-                    },
-                    contentPadding = PaddingValues(0.dp),
-                )
-                when (markAsReadStrategy) {
-                    MarkAsReadStrategy.PERCENT -> StepperRow(
-                        label = stringResource(R.string.reader_mark_at),
-                        value = "$threshold%",
-                        onDecrement = { viewModel.setReaderMarkAsReadThreshold(threshold - 5) },
-                        onIncrement = { viewModel.setReaderMarkAsReadThreshold(threshold + 5) },
-                        decrementEnabled = threshold > 50,
-                        incrementEnabled = threshold < 100,
-                    )
-                    MarkAsReadStrategy.PARAGRAPHS_FROM_END -> StepperRow(
-                        label = stringResource(R.string.reader_settings_within_last),
-                        value = pluralStringResource(
-                            R.plurals.reader_settings_paragraph_count,
-                            paragraphsFromEnd,
-                            paragraphsFromEnd,
-                        ),
-                        onDecrement = { viewModel.setReaderMarkAsReadParagraphsFromEnd(paragraphsFromEnd - 1) },
-                        onIncrement = { viewModel.setReaderMarkAsReadParagraphsFromEnd(paragraphsFromEnd + 1) },
-                        decrementEnabled = paragraphsFromEnd > MARK_AS_READ_PARAGRAPHS.first,
-                        incrementEnabled = paragraphsFromEnd < MARK_AS_READ_PARAGRAPHS.last,
-                    )
-                    MarkAsReadStrategy.AT_END -> Unit
-                }
-            }
+            SingleChoiceSegmented(
+                options = MarkAsReadStrategy.entries,
+                selected = markAsReadStrategy,
+                onSelect = viewModel::setReaderMarkAsReadStrategy,
+                label = { value ->
+                    when (value) {
+                        MarkAsReadStrategy.PERCENT -> stringResource(R.string.reader_mark_percent)
+                        MarkAsReadStrategy.PARAGRAPHS_FROM_END -> stringResource(R.string.reader_mark_near_end)
+                        MarkAsReadStrategy.AT_END -> stringResource(R.string.reader_mark_at_end)
+                    }
+                },
+                contentPadding = PaddingValues(0.dp),
+            )
+        }
+        when (markAsReadStrategy) {
+            MarkAsReadStrategy.PERCENT -> StepperRow(
+                label = stringResource(R.string.reader_mark_at),
+                value = "$threshold%",
+                onDecrement = { viewModel.setReaderMarkAsReadThreshold(threshold - 5) },
+                onIncrement = { viewModel.setReaderMarkAsReadThreshold(threshold + 5) },
+                decrementEnabled = threshold > 50,
+                incrementEnabled = threshold < 100,
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
+            )
+            MarkAsReadStrategy.PARAGRAPHS_FROM_END -> StepperRow(
+                label = stringResource(R.string.reader_settings_within_last),
+                value = pluralStringResource(
+                    R.plurals.reader_settings_paragraph_count,
+                    paragraphsFromEnd,
+                    paragraphsFromEnd,
+                ),
+                onDecrement = { viewModel.setReaderMarkAsReadParagraphsFromEnd(paragraphsFromEnd - 1) },
+                onIncrement = { viewModel.setReaderMarkAsReadParagraphsFromEnd(paragraphsFromEnd + 1) },
+                decrementEnabled = paragraphsFromEnd > MARK_AS_READ_PARAGRAPHS.first,
+                incrementEnabled = paragraphsFromEnd < MARK_AS_READ_PARAGRAPHS.last,
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
+            )
+            MarkAsReadStrategy.AT_END -> Unit
         }
 
         SettingsSectionHeader(stringResource(R.string.settings_section_display))

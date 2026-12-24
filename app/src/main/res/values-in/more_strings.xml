@@ -91,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">Baca offline</string>
     <string name="tour_step_novel_downloads_body">Unduh bab untuk dibaca tanpa koneksi.</string>
     <string name="tour_step_novel_chapters_title">Alat bab</string>
-    <string name="tour_step_novel_chapters_body">Cari dan urutkan daftar bab. Ketuk jumlah bab untuk melompat ke salah satunya, atau tekan lama bab untuk memilih beberapa.</string>
+    <string name="tour_step_novel_chapters_body">Cari dan urutkan daftar bab. Ketuk Lompat untuk menuju sebuah bab, atau tekan lama bab untuk memilih beberapa.</string>
     <string name="tour_step_novel_read_title">Mulai membaca</string>
     <string name="tour_step_novel_read_body">Mulai dari bab pertama, atau lanjutkan dari posisi terakhir.</string>
     <string name="tour_reader_title">Tur pembaca</string>
@@ -207,6 +207,7 @@
     <string name="history_reading_empty">Belum ada riwayat baca</string>
     <string name="history_browsing_empty">Belum ada riwayat jelajah</string>
     <string name="history_clear_reading_title">Hapus riwayat baca?</string>
+    <string name="history_clear_reading_chart">Grafik mingguan di Statistik juga dihapus.</string>
     <string name="history_clear_browsing_title">Hapus riwayat jelajah?</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d bab</item></plurals>
 

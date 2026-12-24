@@ -80,7 +80,7 @@ fun ReaderTopBar(
         Column {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background.copy(alpha = 0.95f),
+                    containerColor = colors.background,
                     titleContentColor = colors.foreground,
                     navigationIconContentColor = colors.foreground,
                     actionIconContentColor = colors.foreground,
@@ -98,7 +98,7 @@ fun ReaderTopBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.background.copy(alpha = 0.95f))
+                        .background(colors.background)
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -121,14 +121,8 @@ private fun ProgressLabel(text: String?, colors: ReaderColors) {
 }
 
 /**
- * How high [ReaderBottomBar] is without the system bar under it, which is Material's fixed height.
- * The page leaves this much room after its last line, so the bar never lies over it.
- */
-val ReaderBottomBarHeight = 80.dp
-
-/**
  * Reader bottom bar: previous, platform read-aloud controls, settings and next, each with its name.
- * Slides in and out with [visible].
+ * Slides in and out with [visible]. [barModifier] is for the bar without the system bar under it.
  */
 @Composable
 fun ReaderBottomBar(
@@ -140,6 +134,7 @@ fun ReaderBottomBar(
     onSettings: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    barModifier: Modifier = Modifier,
     settingsModifier: Modifier = Modifier,
     nextModifier: Modifier = Modifier,
     readAloud: @Composable RowScope.() -> Unit = {},
@@ -149,8 +144,9 @@ fun ReaderBottomBar(
         modifier = modifier,
         enter = slideInVertically { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
-        containerColor = colors.background.copy(alpha = 0.95f),
+        containerColor = colors.background,
         contentColor = colors.foreground,
+        rowModifier = barModifier,
     ) {
         LabeledActionButton(
             icon = AppIcons.NavigateBefore,
@@ -285,7 +281,7 @@ fun RowScope.ReaderStartingButton(label: String, colors: ReaderColors, onClick: 
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         CircularProgressIndicator(Modifier.size(24.dp), color = colors.foreground, strokeWidth = 2.dp)
         Text(

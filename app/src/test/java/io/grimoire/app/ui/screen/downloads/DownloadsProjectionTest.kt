@@ -6,6 +6,7 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DownloadsProjectionTest {
@@ -178,5 +179,14 @@ class DownloadsProjectionTest {
             listOf(DownloadStatusFilter.QUEUED, DownloadStatusFilter.FAILED),
             visibleStatusFilters(mapOf(DownloadStatusFilter.QUEUED to 3, DownloadStatusFilter.FAILED to 1), emptySet()),
         )
+    }
+
+    @Test
+    fun `there is something to pause only while a chapter downloads or waits`() {
+        fun running(vararg counts: Pair<DownloadStatusFilter, Int>) = DownloadsUiState(emptyList(), mapOf(*counts)).isRunning
+        assertFalse(running())
+        assertFalse(running(DownloadStatusFilter.DONE to 4, DownloadStatusFilter.FAILED to 1, DownloadStatusFilter.QUEUED to 0))
+        assertTrue(running(DownloadStatusFilter.DONE to 4, DownloadStatusFilter.QUEUED to 1))
+        assertTrue(running(DownloadStatusFilter.DOWNLOADING to 1))
     }
 }

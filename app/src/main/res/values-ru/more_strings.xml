@@ -94,7 +94,7 @@
     <string name="tour_step_novel_downloads_title">Чтение офлайн</string>
     <string name="tour_step_novel_downloads_body">Скачайте главы, чтобы читать без интернета.</string>
     <string name="tour_step_novel_chapters_title">Инструменты глав</string>
-    <string name="tour_step_novel_chapters_body">Ищите и сортируйте список глав. Нажмите на число глав, чтобы перейти к нужной, или удерживайте главы, чтобы выбрать несколько.</string>
+    <string name="tour_step_novel_chapters_body">Ищите и сортируйте список глав. Нажмите «Перейти», чтобы открыть нужную главу, или удерживайте главы, чтобы выбрать несколько.</string>
     <string name="tour_step_novel_read_title">Начать чтение</string>
     <string name="tour_step_novel_read_body">Начните с первой главы или продолжите с места остановки.</string>
     <string name="tour_reader_title">Тур по читалке</string>
@@ -213,6 +213,7 @@
     <string name="history_reading_empty">История чтения пуста</string>
     <string name="history_browsing_empty">История обзора пуста</string>
     <string name="history_clear_reading_title">Очистить историю чтения?</string>
+    <string name="history_clear_reading_chart">Недельный график в статистике тоже будет очищен.</string>
     <string name="history_clear_browsing_title">Очистить историю обзора?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d глава</item><item quantity="few">%1$d главы</item><item quantity="many">%1$d глав</item><item quantity="other">%1$d главы</item></plurals>
 

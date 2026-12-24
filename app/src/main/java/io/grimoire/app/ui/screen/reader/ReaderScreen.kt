@@ -16,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import io.grimoire.reading.state.AndroidViewportV1
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.LabeledActionButton
+import io.grimoire.ui.component.LabeledBottomBarHeight
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -61,7 +62,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
@@ -358,6 +361,9 @@ fun ReaderScreen(
         }
     }
 
+    val density = LocalDensity.current
+    // Higher than this once it is measured with a large text size.
+    var bottomBarHeight by remember { mutableStateOf(LabeledBottomBarHeight) }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -388,7 +394,8 @@ fun ReaderScreen(
                 else -> SelectionContainer {
                 LazyColumn(
                     state = listState,
-                    contentPadding = ReaderPagePadding,
+                    // The end of the chapter stays clear of the bar, whether it shows or not.
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomBarHeight),
                     modifier = Modifier.fillMaxSize().nestedScroll(positionInput),
                 ) {
                     item(key = "${pageKeyPrefix}title") {
@@ -493,6 +500,7 @@ fun ReaderScreen(
                 onPrevious = viewModel::navigatePrev,
                 onSettings = { showSettings = true },
                 onNext = viewModel::navigateNext,
+                barModifier = Modifier.onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } },
                 settingsModifier = Modifier.tourTarget(TourKey.ReaderSettings),
                 nextModifier = Modifier.tourTarget(TourKey.ReaderNextChapter),
             ) {
@@ -559,9 +567,6 @@ fun ReaderScreen(
         )
     }
 }
-
-/** Around the page. The bottom keeps the end of the chapter clear of the bar, whether it shows or not. */
-internal val ReaderPagePadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = ReaderBottomBarHeight)
 
 /** Stop is there while speech is playing or paused. While it starts, its own button cancels it. */
 internal fun canStopReadAloud(state: TtsPlaybackState): Boolean =

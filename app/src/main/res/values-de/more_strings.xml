@@ -91,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">Offline lesen</string>
     <string name="tour_step_novel_downloads_body">Lade Kapitel herunter, um ohne Verbindung zu lesen.</string>
     <string name="tour_step_novel_chapters_title">Kapitelwerkzeuge</string>
-    <string name="tour_step_novel_chapters_body">Durchsuche und sortiere die Kapitelliste. Tippe auf die Kapitelanzahl, um zu einem Kapitel zu springen, oder halte Kapitel gedrückt, um mehrere auszuwählen.</string>
+    <string name="tour_step_novel_chapters_body">Durchsuche und sortiere die Kapitelliste. Tippe auf „Springen“, um zu einem Kapitel zu gelangen, oder halte Kapitel gedrückt, um mehrere auszuwählen.</string>
     <string name="tour_step_novel_read_title">Lesen beginnen</string>
     <string name="tour_step_novel_read_body">Beginne beim ersten Kapitel oder lies dort weiter, wo du aufgehört hast.</string>
     <string name="tour_reader_title">Leseansicht-Tour</string>
@@ -208,6 +208,7 @@
     <string name="history_reading_empty">Kein Leseverlauf</string>
     <string name="history_browsing_empty">Kein Entdecken-Verlauf</string>
     <string name="history_clear_reading_title">Leseverlauf löschen?</string>
+    <string name="history_clear_reading_chart">Auch das Wochendiagramm in den Statistiken wird gelöscht.</string>
     <string name="history_clear_browsing_title">Entdecken-Verlauf löschen?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d Kapitel</item><item quantity="other">%1$d Kapitel</item></plurals>
 

@@ -27,6 +27,8 @@ TESTS = (
     "detailSelectedChaptersUseGuardedCompletion",
     "librarySelectedNovelsUseGuardedCompletion",
     "updatesSelectedEntriesUseGuardedCompletion",
+    "searchedSettingIsTintedUntilItsPageHasShownIt",
+    "nextChapterAtTheEndIsClearOfTheBarAtLargeText",
     "privateAndFailedOpensRespectOrderedHistoryClear",
 )
 PACKAGE = "io.grimoire.app"

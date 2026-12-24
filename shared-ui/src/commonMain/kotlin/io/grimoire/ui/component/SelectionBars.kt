@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.BottomAppBar
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -23,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,11 +78,16 @@ fun SelectionTopBar(
     )
 }
 
+/** The height of [LabeledBottomBar] while its labels fit, which is that of Material's bottom bar. */
+val LabeledBottomBarHeight = 80.dp
+
 /**
  * Bottom action bar that hosts [LabeledActionButton]s in a full-width row. Visibility animates
  * via [enter]/[exit] (callers can override to give each screen a distinct
  * slide), and [containerColor]/[contentColor] let the bar adopt non-default
- * theming (e.g. the reader's themed background).
+ * theming (e.g. the reader's themed background). It is as high as Material's
+ * bottom bar, and higher when the labels need it at a large text size.
+ * [rowModifier] is for the bar without the system bar under it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +98,7 @@ fun LabeledBottomBar(
     exit: ExitTransition = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
     containerColor: Color = BottomAppBarDefaults.containerColor,
     contentColor: Color = contentColorFor(containerColor),
+    rowModifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     AnimatedVisibility(
@@ -97,15 +107,19 @@ fun LabeledBottomBar(
         exit = exit,
         modifier = modifier,
     ) {
-        BottomAppBar(
-            containerColor = containerColor,
-            contentColor = contentColor,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                content = content,
-            )
+        Surface(color = containerColor, contentColor = contentColor) {
+            Box(
+                modifier = Modifier
+                    .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                    .then(rowModifier)
+                    .fillMaxWidth()
+                    .heightIn(min = LabeledBottomBarHeight)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // The icons stay on one line when only some labels need two.
+                Row(content = content)
+            }
         }
     }
 }

@@ -96,7 +96,7 @@
     <string name="tour_step_novel_downloads_title">القراءة دون اتصال</string>
     <string name="tour_step_novel_downloads_body">نزّل الفصول لقراءتها دون اتصال بالإنترنت.</string>
     <string name="tour_step_novel_chapters_title">أدوات الفصول</string>
-    <string name="tour_step_novel_chapters_body">ابحث في قائمة الفصول ورتّبها. انقر على عدد الفصول للانتقال إلى فصل، أو اضغط مطولًا على الفصول لتحديد عدة فصول.</string>
+    <string name="tour_step_novel_chapters_body">ابحث في قائمة الفصول ورتّبها. انقر على «انتقال» للذهاب إلى فصل، أو اضغط مطولًا على الفصول لتحديد عدة فصول.</string>
     <string name="tour_step_novel_read_title">ابدأ القراءة</string>
     <string name="tour_step_novel_read_body">ابدأ من الفصل الأول، أو تابع من حيث توقفت.</string>
     <string name="tour_reader_title">جولة القارئ</string>
@@ -280,6 +280,7 @@
     <string name="history_reading_empty">لا يوجد سجل قراءة</string>
     <string name="history_browsing_empty">لا يوجد سجل تصفّح</string>
     <string name="history_clear_reading_title">هل تريد مسح سجل القراءة؟</string>
+    <string name="history_clear_reading_chart">سيُمسح أيضًا الرسم البياني الأسبوعي في الإحصاءات.</string>
     <string name="history_clear_browsing_title">هل تريد مسح سجل التصفّح؟</string>
     <plurals name="history_chapter_count">
         <item quantity="zero">%1$d فصل</item>

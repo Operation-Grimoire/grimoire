@@ -92,7 +92,7 @@
     <string name="tour_step_novel_downloads_title">ऑफ़लाइन पढ़ें</string>
     <string name="tour_step_novel_downloads_body">बिना कनेक्शन के पढ़ने के लिए अध्याय डाउनलोड करें।</string>
     <string name="tour_step_novel_chapters_title">अध्याय टूल</string>
-    <string name="tour_step_novel_chapters_body">अध्याय सूची में खोजें और सॉर्ट करें। किसी अध्याय पर जाने के लिए अध्याय संख्या पर टैप करें, या कई चुनने के लिए अध्यायों को देर तक दबाएँ।</string>
+    <string name="tour_step_novel_chapters_body">अध्याय सूची में खोजें और सॉर्ट करें। किसी अध्याय पर जाने के लिए “जाएँ” पर टैप करें, या कई चुनने के लिए अध्यायों को देर तक दबाएँ।</string>
     <string name="tour_step_novel_read_title">पढ़ना शुरू करें</string>
     <string name="tour_step_novel_read_body">पहले अध्याय से शुरू करें, या जहाँ छोड़ा था वहीं से जारी रखें।</string>
     <string name="tour_reader_title">रीडर टूर</string>
@@ -209,6 +209,7 @@
     <string name="history_reading_empty">पढ़ने का कोई इतिहास नहीं</string>
     <string name="history_browsing_empty">ब्राउज़िंग का कोई इतिहास नहीं</string>
     <string name="history_clear_reading_title">पढ़ने का इतिहास साफ़ करें?</string>
+    <string name="history_clear_reading_chart">आँकड़े में मौजूद साप्ताहिक चार्ट भी साफ़ हो जाएगा।</string>
     <string name="history_clear_browsing_title">ब्राउज़िंग इतिहास साफ़ करें?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d अध्याय</item><item quantity="other">%1$d अध्याय</item></plurals>
 

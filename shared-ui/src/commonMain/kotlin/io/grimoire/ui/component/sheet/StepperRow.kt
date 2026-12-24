@@ -19,7 +19,10 @@ import org.jetbrains.compose.resources.stringResource
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 
-/** Numeric setting row: label left, − value + right. One stepper for the whole app. */
+/**
+ * Numeric setting row: label left, − value + right. One stepper for the whole app. With 16 dp before
+ * it and 4 dp after it, its text and its last icon line up with the other rows of a page.
+ */
 @Composable
 fun StepperRow(
     label: String,
@@ -47,11 +50,11 @@ fun StepperRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = labelColor)
+            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = labelColor)
             hint?.let {
                 Text(
                     it,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = hintColor,
                 )
             }

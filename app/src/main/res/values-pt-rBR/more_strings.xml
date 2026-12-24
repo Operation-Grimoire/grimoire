@@ -93,7 +93,7 @@
     <string name="tour_step_novel_downloads_title">Leia offline</string>
     <string name="tour_step_novel_downloads_body">Baixe capítulos para ler sem conexão.</string>
     <string name="tour_step_novel_chapters_title">Ferramentas de capítulos</string>
-    <string name="tour_step_novel_chapters_body">Pesquise e ordene a lista de capítulos. Toque na contagem de capítulos para ir até um, ou toque e segure capítulos para selecionar vários.</string>
+    <string name="tour_step_novel_chapters_body">Pesquise e ordene a lista de capítulos. Toque em “Ir” para ir até um capítulo, ou toque e segure capítulos para selecionar vários.</string>
     <string name="tour_step_novel_read_title">Comece a ler</string>
     <string name="tour_step_novel_read_body">Comece pelo primeiro capítulo ou continue de onde parou.</string>
     <string name="tour_reader_title">Tour do leitor</string>
@@ -211,6 +211,7 @@
     <string name="history_reading_empty">Nenhum histórico de leitura</string>
     <string name="history_browsing_empty">Nenhum histórico de navegação</string>
     <string name="history_clear_reading_title">Limpar histórico de leitura?</string>
+    <string name="history_clear_reading_chart">O gráfico semanal em Estatísticas também será limpo.</string>
     <string name="history_clear_browsing_title">Limpar histórico de navegação?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d capítulo</item><item quantity="many">%1$d capítulos</item><item quantity="other">%1$d capítulos</item></plurals>
 

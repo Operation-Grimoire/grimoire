@@ -88,7 +88,7 @@
     <string name="tour_step_novel_downloads_title">离线阅读</string>
     <string name="tour_step_novel_downloads_body">下载章节，无网络时也能阅读。</string>
     <string name="tour_step_novel_chapters_title">章节工具</string>
-    <string name="tour_step_novel_chapters_body">搜索和排序章节列表。点按章节数可跳转到指定章节，长按章节可多选。</string>
+    <string name="tour_step_novel_chapters_body">搜索和排序章节列表。点按“跳转”可前往指定章节，长按章节可多选。</string>
     <string name="tour_step_novel_read_title">开始阅读</string>
     <string name="tour_step_novel_read_body">从第一章开始，或从上次的位置继续。</string>
     <string name="tour_reader_title">阅读器导览</string>
@@ -202,6 +202,7 @@
     <string name="history_reading_empty">暂无阅读历史</string>
     <string name="history_browsing_empty">暂无浏览历史</string>
     <string name="history_clear_reading_title">清除阅读历史？</string>
+    <string name="history_clear_reading_chart">“统计”中的每周图表也会被清除。</string>
     <string name="history_clear_browsing_title">清除浏览历史？</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d 个章节</item></plurals>
 

@@ -11,7 +11,9 @@ import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -152,6 +154,9 @@ class ReaderIntegrationTest {
             File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .use { it.readBytes().decodeToString().trim() }
     private fun journey(name: String, action: () -> Unit) {
         try { action() }
         catch (failure: Throwable) { snapshot("$name-failure"); throw failure }
@@ -749,6 +754,64 @@ class ReaderIntegrationTest {
         assertEquals(unselected, io { db.chapterDao().getByUrl(1, unselected.url) })
         compose.waitForIdle()
         snapshot("updates-selected-completion-passed")
+    }
+
+    @Test fun searchedSettingIsTintedUntilItsPageHasShownIt() = journey("search-highlight") {
+        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        val more = context.getString(R.string.nav_more)
+        waitText(more)
+        compose.onNode(hasText(more) and hasClickAction()).performClick()
+        val search = context.getString(R.string.settings_search)
+        waitText(search)
+        compose.onNodeWithText(search).performClick()
+        // The last row of a long page, which has to scroll there.
+        val wanted = context.getString(R.string.reader_settings_hide_images)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput(wanted)
+        val result = hasText(wanted) and hasClickAction() and !hasSetTextAction()
+        compose.waitUntil(10_000) { compose.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(result).performClick()
+
+        val neighbor = context.getString(R.string.reader_settings_novel_progress)
+        waitText(neighbor)
+        fun edge(row: String) = compose.onNodeWithText(row).captureToImage().run { toPixelMap()[2, height / 2] }
+        fun tinted() = runCatching { edge(wanted) != edge(neighbor) }.getOrDefault(false)
+        compose.waitUntil(10_000) { tinted() }
+        compose.onNodeWithText(wanted).assertIsDisplayed()
+        compose.waitUntil(10_000) { !tinted() }
+        compose.onNodeWithText(wanted).assertIsDisplayed()
+        assertEquals(edge(neighbor), edge(wanted))
+
+        requireNotNull(activity).onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction() and hasText(wanted)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(result).assertIsDisplayed()
+        snapshot("search-highlight-passed")
+    }
+
+    @Test fun nextChapterAtTheEndIsClearOfTheBarAtLargeText() = journey("next-chapter-clear") {
+        val scale = shell("settings get system font_scale").takeIf { it.toFloatOrNull() != null } ?: "1.0"
+        shell("settings put system font_scale 2.0")
+        try {
+            openFirst()
+            val next = context.getString(R.string.reader_next_chapter)
+            val onPage = hasAnyAncestor(hasScrollToIndexAction())
+            val button = hasText(next) and hasClickAction()
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(button)
+            repeat(3) { compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 300) } }
+            if (compose.onAllNodes(button and !onPage).fetchSemanticsNodes().isEmpty()) {
+                compose.onNodeWithText(paragraphs.last().trim()).performTouchInput { click(center) }
+            }
+            compose.waitUntil(10_000) { compose.onAllNodes(button and !onPage).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            val end = compose.onNode(button and onPage).fetchSemanticsNode().boundsInRoot
+            val bar = compose.onNode(button and !onPage).fetchSemanticsNode().boundsInRoot
+            assertTrue("The button ends at ${end.bottom}, the bar starts at ${bar.top}", end.bottom <= bar.top)
+            snapshot("next-chapter-clear-passed")
+            compose.onNode(button and onPage).performClick()
+            waitText("Second chapter saved offline.")
+        } finally {
+            shell("settings put system font_scale $scale")
+        }
     }
 
     @Test fun privateAndFailedOpensRespectOrderedHistoryClear() = journey("opened-history") {

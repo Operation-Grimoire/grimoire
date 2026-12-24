@@ -257,7 +257,10 @@ fun HistoryScreen(
                     ),
                 )
             },
-            text = { Text(stringResource(R.string.action_cannot_be_undone)) },
+            text = {
+                val warning = stringResource(R.string.action_cannot_be_undone)
+                Text(if (onReadingTab) stringResource(R.string.history_clear_reading_chart) + "\n" + warning else warning)
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showClearConfirm = false

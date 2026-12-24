@@ -94,7 +94,7 @@
     <string name="tour_step_novel_downloads_title">Czytaj offline</string>
     <string name="tour_step_novel_downloads_body">Pobierz rozdziały, aby czytać bez połączenia.</string>
     <string name="tour_step_novel_chapters_title">Narzędzia rozdziałów</string>
-    <string name="tour_step_novel_chapters_body">Przeszukuj i sortuj listę rozdziałów. Dotknij liczby rozdziałów, aby przejść do wybranego, lub przytrzymaj rozdziały, aby zaznaczyć kilka.</string>
+    <string name="tour_step_novel_chapters_body">Przeszukuj i sortuj listę rozdziałów. Dotknij „Przejdź”, aby przejść do wybranego rozdziału, lub przytrzymaj rozdziały, aby zaznaczyć kilka.</string>
     <string name="tour_step_novel_read_title">Zacznij czytać</string>
     <string name="tour_step_novel_read_body">Zacznij od pierwszego rozdziału lub wróć do miejsca, w którym skończyłeś.</string>
     <string name="tour_reader_title">Przewodnik po czytniku</string>
@@ -258,6 +258,7 @@
     <string name="history_reading_empty">Brak historii czytania</string>
     <string name="history_browsing_empty">Brak historii przeglądania</string>
     <string name="history_clear_reading_title">Wyczyścić historię czytania?</string>
+    <string name="history_clear_reading_chart">Wyczyszczony zostanie też tygodniowy wykres w statystykach.</string>
     <string name="history_clear_browsing_title">Wyczyścić historię przeglądania?</string>
     <plurals name="history_chapter_count">
         <item quantity="one">%1$d rozdział</item>

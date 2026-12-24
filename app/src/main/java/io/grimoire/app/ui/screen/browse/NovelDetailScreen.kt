@@ -501,7 +501,7 @@ fun NovelDetailScreen(
         floatingActionButton = {
             val chapter = continueChapter
             if (chapter != null && !viewModel.isMigrationTarget && !selectionMode) {
-                val label = readButtonLabel(chapter, continuing = showContinueLabel)
+                val label = readButtonLabel(chapter, continuing = showContinueLabel, fromBook = viewModel.isLocal)
                 ExtendedFloatingActionButton(
                     onClick = { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
                     // The same margin on both sides, however long the chapter's name is.

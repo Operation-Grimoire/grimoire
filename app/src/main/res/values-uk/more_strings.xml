@@ -94,7 +94,7 @@
     <string name="tour_step_novel_downloads_title">Читання офлайн</string>
     <string name="tour_step_novel_downloads_body">Завантажуйте розділи, щоб читати без підключення.</string>
     <string name="tour_step_novel_chapters_title">Інструменти розділів</string>
-    <string name="tour_step_novel_chapters_body">Шукайте й сортуйте список розділів. Торкніться лічильника розділів, щоб перейти до потрібного, або утримуйте розділи, щоб вибрати кілька.</string>
+    <string name="tour_step_novel_chapters_body">Шукайте й сортуйте список розділів. Торкніться «Перейти», щоб перейти до потрібного розділу, або утримуйте розділи, щоб вибрати кілька.</string>
     <string name="tour_step_novel_read_title">Почати читання</string>
     <string name="tour_step_novel_read_body">Почніть із першого розділу або продовжте з місця зупинки.</string>
     <string name="tour_reader_title">Тур читалкою</string>
@@ -258,6 +258,7 @@
     <string name="history_reading_empty">Історія читання порожня</string>
     <string name="history_browsing_empty">Історія перегляду порожня</string>
     <string name="history_clear_reading_title">Очистити історію читання?</string>
+    <string name="history_clear_reading_chart">Тижневий графік у статистиці також буде очищено.</string>
     <string name="history_clear_browsing_title">Очистити історію перегляду?</string>
     <plurals name="history_chapter_count">
         <item quantity="one">%1$d розділ</item>

@@ -43,7 +43,7 @@ internal fun IntervalSelector(
     onCountChange: (Int) -> Unit,
     onUnitChange: (ScheduleUnit) -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.padding(vertical = 8.dp)) {
         StepperRow(
             label = stringResource(R.string.schedule_every),
             value = count.toString(),
@@ -51,8 +51,9 @@ internal fun IntervalSelector(
             onIncrement = { onCountChange(count + 1) },
             decrementEnabled = count > SCHEDULE_MIN_COUNT,
             incrementEnabled = count < SCHEDULE_MAX_COUNT,
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp),
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             ScheduleUnit.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
                     selected = unit == entry,

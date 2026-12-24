@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,20 +53,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.canManageDownloads
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.ui.component.NovelCoverThumbnail
 import io.grimoire.app.ui.settings.LocalSettingHighlight
 import io.grimoire.app.ui.settings.SettingEntry
 import io.grimoire.app.ui.settings.settingAnchor
@@ -168,7 +165,7 @@ fun DownloadsScreen(
                         }
                     },
                     actions = {
-                        if (!currentDownloads.isNullOrEmpty()) {
+                        if (isPaused || uiState?.isRunning == true) {
                             TextButton(onClick = viewModel::togglePause) {
                                 Text(stringResource(if (isPaused) R.string.action_resume else R.string.action_pause))
                             }
@@ -500,14 +497,7 @@ private fun NovelDownloadHeader(
             .padding(start = 16.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = novelDownloads.novel.thumbnailUrl,
-            contentDescription = null,
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(6.dp)),
-            contentScale = ContentScale.Crop,
-        )
+        NovelCoverThumbnail(novelDownloads.novel.thumbnailUrl)
         Spacer(modifier = Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),

@@ -35,14 +35,26 @@ internal class SettingHighlight {
     /** The row that is tinted now: [requested], or the row it is hidden under. */
     var shown by mutableStateOf<SettingEntry?>(null)
 
-    private val rows = MutableStateFlow(emptySet<SettingEntry>())
+    /** How strongly [shown] is tinted. */
+    val tint = Animatable(0f)
 
-    fun add(entry: SettingEntry) = rows.update { it + entry }
+    private val rows = MutableStateFlow(emptyMap<SettingEntry, BringIntoViewRequester>())
+
+    fun add(entry: SettingEntry, scroll: BringIntoViewRequester = BringIntoViewRequester()) = rows.update { it + (entry to scroll) }
     fun remove(entry: SettingEntry) = rows.update { it - entry }
 
     /** Waits for the row of [entry] to be on the page, and settles for the one it is hidden under. */
     suspend fun find(entry: SettingEntry): SettingEntry? = generateSequence(entry) { it.shownUnder }
         .firstOrNull { row -> withTimeoutOrNull(ROW_WAIT_MS) { rows.first { row in it } } != null }
+
+    /** Scrolls to the row of [entry] first, so the tint holds just as long on a row that was off the screen. */
+    suspend fun show(entry: SettingEntry) {
+        shown = entry
+        tint.snapTo(TINT_ALPHA)
+        rows.value[entry]?.bringIntoView()
+        delay(HOLD_MS)
+        tint.animateTo(0f, tween(FADE_MS))
+    }
 }
 
 /** Null where nothing can be highlighted, such as the reader's sheet, which shares rows with Settings. */
@@ -58,8 +70,7 @@ internal fun SettingHighlightHost(backStackEntry: NavBackStackEntry, content: @C
         val entry = name?.let(SettingEntry::named) ?: return@LaunchedEffect
         try {
             highlight.requested = entry
-            highlight.shown = highlight.find(entry)
-            if (highlight.shown != null) delay(HOLD_MS + FADE_MS)
+            highlight.find(entry)?.let { highlight.show(it) }
         } finally {
             highlight.requested = null
             highlight.shown = null
@@ -74,24 +85,15 @@ internal fun SettingHighlightHost(backStackEntry: NavBackStackEntry, content: @C
 internal fun Modifier.settingAnchor(entry: SettingEntry): Modifier = composed {
     val highlight = LocalSettingHighlight.current ?: return@composed this
     val scroll = remember { BringIntoViewRequester() }
-    val tint = remember { Animatable(0f) }
     val color = MaterialTheme.colorScheme.primary
     DisposableEffect(entry, highlight) {
-        highlight.add(entry)
+        highlight.add(entry, scroll)
         onDispose { highlight.remove(entry) }
-    }
-    val shown = highlight.shown == entry
-    LaunchedEffect(shown) {
-        if (!shown) return@LaunchedEffect
-        tint.snapTo(TINT_ALPHA)
-        scroll.bringIntoView()
-        delay(HOLD_MS)
-        tint.animateTo(0f, tween(FADE_MS.toInt()))
     }
     // Over the content, because a list row paints its own background.
     bringIntoViewRequester(scroll).drawWithContent {
         drawContent()
-        if (tint.value > 0f) drawRect(color, alpha = tint.value)
+        if (highlight.shown == entry) drawRect(color, alpha = highlight.tint.value)
     }
 }
 
@@ -112,5 +114,5 @@ private const val HIGHLIGHT_KEY = "highlight_setting"
 /** Long enough for a page to read its settings, which decide which rows it shows. */
 private const val ROW_WAIT_MS = 500L
 private const val HOLD_MS = 700L
-private const val FADE_MS = 400L
+private const val FADE_MS = 400
 private const val TINT_ALPHA = 0.16f

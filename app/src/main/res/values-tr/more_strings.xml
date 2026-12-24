@@ -92,7 +92,7 @@
     <string name="tour_step_novel_downloads_title">Çevrimdışı oku</string>
     <string name="tour_step_novel_downloads_body">Bağlantı olmadan okumak için bölümleri indirin.</string>
     <string name="tour_step_novel_chapters_title">Bölüm araçları</string>
-    <string name="tour_step_novel_chapters_body">Bölüm listesinde arayın ve sıralayın. Bir bölüme atlamak için bölüm sayısına dokunun ya da birkaçını seçmek için bölümlere uzun basın.</string>
+    <string name="tour_step_novel_chapters_body">Bölüm listesinde arayın ve sıralayın. Bir bölüme atlamak için “Git” düğmesine dokunun ya da birkaçını seçmek için bölümlere uzun basın.</string>
     <string name="tour_step_novel_read_title">Okumaya başla</string>
     <string name="tour_step_novel_read_body">İlk bölümden başlayın ya da kaldığınız yerden devam edin.</string>
     <string name="tour_reader_title">Okuyucu turu</string>
@@ -209,6 +209,7 @@
     <string name="history_reading_empty">Okuma geçmişi yok</string>
     <string name="history_browsing_empty">Göz atma geçmişi yok</string>
     <string name="history_clear_reading_title">Okuma geçmişi temizlensin mi?</string>
+    <string name="history_clear_reading_chart">İstatistiklerdeki haftalık grafik de temizlenir.</string>
     <string name="history_clear_browsing_title">Göz atma geçmişi temizlensin mi?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d bölüm</item><item quantity="other">%1$d bölüm</item></plurals>
 

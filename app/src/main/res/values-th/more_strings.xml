@@ -90,7 +90,7 @@
     <string name="tour_step_novel_downloads_title">อ่านแบบออฟไลน์</string>
     <string name="tour_step_novel_downloads_body">ดาวน์โหลดตอนไว้อ่านโดยไม่ต้องเชื่อมต่ออินเทอร์เน็ต</string>
     <string name="tour_step_novel_chapters_title">เครื่องมือจัดการตอน</string>
-    <string name="tour_step_novel_chapters_body">ค้นหาและเรียงลำดับรายการตอน แตะจำนวนตอนเพื่อข้ามไปยังตอนที่ต้องการ หรือกดค้างที่ตอนเพื่อเลือกหลายตอน</string>
+    <string name="tour_step_novel_chapters_body">ค้นหาและเรียงลำดับรายการตอน แตะ “ไป” เพื่อข้ามไปยังตอนที่ต้องการ หรือกดค้างที่ตอนเพื่อเลือกหลายตอน</string>
     <string name="tour_step_novel_read_title">เริ่มอ่าน</string>
     <string name="tour_step_novel_read_body">เริ่มจากบทแรก หรืออ่านต่อจากที่ค้างไว้</string>
     <string name="tour_reader_title">ทัวร์ตัวอ่าน</string>
@@ -206,6 +206,7 @@
     <string name="history_reading_empty">ไม่มีประวัติการอ่าน</string>
     <string name="history_browsing_empty">ไม่มีประวัติการเรียกดู</string>
     <string name="history_clear_reading_title">ล้างประวัติการอ่านไหม?</string>
+    <string name="history_clear_reading_chart">กราฟรายสัปดาห์ในสถิติจะถูกล้างด้วย</string>
     <string name="history_clear_browsing_title">ล้างประวัติการเรียกดูไหม?</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d ตอน</item></plurals>
 

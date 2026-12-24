@@ -93,7 +93,7 @@
     <string name="tour_step_novel_downloads_title">Lire hors ligne</string>
     <string name="tour_step_novel_downloads_body">Téléchargez des chapitres pour les lire sans connexion.</string>
     <string name="tour_step_novel_chapters_title">Outils de chapitres</string>
-    <string name="tour_step_novel_chapters_body">Recherchez et triez la liste des chapitres. Appuyez sur le nombre de chapitres pour aller à l’un d’eux, ou appuyez longuement sur des chapitres pour en sélectionner plusieurs.</string>
+    <string name="tour_step_novel_chapters_body">Recherchez et triez la liste des chapitres. Appuyez sur « Aller » pour ouvrir un chapitre précis, ou appuyez longuement sur des chapitres pour en sélectionner plusieurs.</string>
     <string name="tour_step_novel_read_title">Commencer la lecture</string>
     <string name="tour_step_novel_read_body">Commencez au premier chapitre ou reprenez là où vous en étiez.</string>
     <string name="tour_reader_title">Visite du lecteur</string>
@@ -211,6 +211,7 @@
     <string name="history_reading_empty">Aucun historique de lecture</string>
     <string name="history_browsing_empty">Aucun historique de navigation</string>
     <string name="history_clear_reading_title">Effacer l’historique de lecture ?</string>
+    <string name="history_clear_reading_chart">Le graphique hebdomadaire des statistiques est aussi effacé.</string>
     <string name="history_clear_browsing_title">Effacer l’historique de navigation ?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d chapitre</item><item quantity="many">%1$d chapitres</item><item quantity="other">%1$d chapitres</item></plurals>
 

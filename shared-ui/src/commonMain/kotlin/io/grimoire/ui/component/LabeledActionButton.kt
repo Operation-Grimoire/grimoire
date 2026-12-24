@@ -41,7 +41,7 @@ fun RowScope.LabeledActionButton(
             .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = tint)
         Text(

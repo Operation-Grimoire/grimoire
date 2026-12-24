@@ -91,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">オフラインで読む</string>
     <string name="tour_step_novel_downloads_body">章をダウンロードすると、オフラインでも読めます。</string>
     <string name="tour_step_novel_chapters_title">章のツール</string>
-    <string name="tour_step_novel_chapters_body">章の一覧を検索・並べ替えできます。章数をタップすると指定の章へ移動、章を長押しすると複数選択できます。</string>
+    <string name="tour_step_novel_chapters_body">章の一覧を検索・並べ替えできます。「移動」をタップすると指定の章へ移動、章を長押しすると複数選択できます。</string>
     <string name="tour_step_novel_read_title">読み始める</string>
     <string name="tour_step_novel_read_body">最初の章から、または前回の続きから読めます。</string>
     <string name="tour_reader_title">リーダーのツアー</string>
@@ -207,6 +207,7 @@
     <string name="history_reading_empty">読書履歴はありません</string>
     <string name="history_browsing_empty">閲覧履歴はありません</string>
     <string name="history_clear_reading_title">読書履歴を消去しますか？</string>
+    <string name="history_clear_reading_chart">「統計」の週間グラフも消去されます。</string>
     <string name="history_clear_browsing_title">閲覧履歴を消去しますか？</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d章</item></plurals>
 

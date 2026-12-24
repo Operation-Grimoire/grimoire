@@ -91,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">Read offline</string>
     <string name="tour_step_novel_downloads_body">Download chapters to read without a connection.</string>
     <string name="tour_step_novel_chapters_title">Chapter tools</string>
-    <string name="tour_step_novel_chapters_body">Search and sort the chapter list. Tap the chapter count to jump to one, or long-press chapters to select several.</string>
+    <string name="tour_step_novel_chapters_body">Search and sort the chapter list. Tap Jump to go to a chapter, or long-press chapters to select several.</string>
     <string name="tour_step_novel_read_title">Start reading</string>
     <string name="tour_step_novel_read_body">Start from the first chapter, or continue where you left off.</string>
     <string name="tour_reader_title">Reader tour</string>
@@ -208,6 +208,7 @@
     <string name="history_reading_empty">No reading history</string>
     <string name="history_browsing_empty">No browsing history</string>
     <string name="history_clear_reading_title">Clear reading history?</string>
+    <string name="history_clear_reading_chart">The weekly chart in Statistics is cleared too.</string>
     <string name="history_clear_browsing_title">Clear browsing history?</string>
     <plurals name="history_chapter_count"><item quantity="one">%1$d chapter</item><item quantity="other">%1$d chapters</item></plurals>
 

@@ -91,7 +91,7 @@
     <string name="tour_step_novel_downloads_title">離線閱讀</string>
     <string name="tour_step_novel_downloads_body">下載章節，沒有網路也能閱讀。</string>
     <string name="tour_step_novel_chapters_title">章節工具</string>
-    <string name="tour_step_novel_chapters_body">搜尋和排序章節清單。輕觸章節數即可跳至指定章節，長按章節可選取多個。</string>
+    <string name="tour_step_novel_chapters_body">搜尋和排序章節清單。輕觸「跳轉」即可前往指定章節，長按章節可選取多個。</string>
     <string name="tour_step_novel_read_title">開始閱讀</string>
     <string name="tour_step_novel_read_body">從第一章開始，或從上次的位置繼續。</string>
     <string name="tour_reader_title">閱讀器導覽</string>
@@ -207,6 +207,7 @@
     <string name="history_reading_empty">尚無閱讀紀錄</string>
     <string name="history_browsing_empty">尚無瀏覽紀錄</string>
     <string name="history_clear_reading_title">要清除閱讀紀錄嗎？</string>
+    <string name="history_clear_reading_chart">「統計資料」中的每週圖表也會一併清除。</string>
     <string name="history_clear_browsing_title">要清除瀏覽紀錄嗎？</string>
     <plurals name="history_chapter_count"><item quantity="other">%1$d 章</item></plurals>
 

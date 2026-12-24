@@ -99,7 +99,7 @@ fun LibraryUpdateSettingsScreen(
             onIncrement = { viewModel.setConcurrency(concurrency + 1) },
             decrementEnabled = concurrency > 1,
             incrementEnabled = concurrency < 8,
-            modifier = Modifier.settingAnchor(SettingEntry.UpdateConcurrency).padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.settingAnchor(SettingEntry.UpdateConcurrency).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         )
         OutlinedButton(
             onClick = {

@@ -30,9 +30,12 @@ internal fun downloadSummary(chapters: List<ChapterEntity>): DownloadSummary {
 /** The text of the main button. [chapter] fills in the chapter, for the texts that name one. */
 internal data class ReadButtonLabel(@param:StringRes val text: Int, val chapter: String? = null)
 
-/** The main button names its chapter: by number, else by name, else not at all. */
-internal fun readButtonLabel(chapter: ChapterEntity, continuing: Boolean): ReadButtonLabel {
-    val number = chapter.chapterNumber
+/**
+ * The main button names its chapter: by number, else by name, else not at all. An imported book
+ * numbers its chapters by position, covers and prefaces too, so with [fromBook] that number is not used.
+ */
+internal fun readButtonLabel(chapter: ChapterEntity, continuing: Boolean, fromBook: Boolean): ReadButtonLabel {
+    val number = if (fromBook) 0f else chapter.chapterNumber
     val name = chapter.name.trim()
     return when {
         number > 0f -> ReadButtonLabel(
