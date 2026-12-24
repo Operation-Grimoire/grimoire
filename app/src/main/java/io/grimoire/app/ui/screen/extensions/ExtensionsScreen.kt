@@ -56,10 +56,12 @@ import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.ui.PendingAddRepo
 import io.grimoire.app.ui.component.AppSearchField
+import io.grimoire.app.ui.component.FilterBarButton
 import io.grimoire.app.ui.component.FloatingToolbar
+import io.grimoire.app.ui.component.LabeledBarButton
 import io.grimoire.app.ui.component.ListEmptyState
+import io.grimoire.app.ui.component.SearchBarButton
 import io.grimoire.app.ui.component.SourceListSkeleton
-import io.grimoire.app.ui.component.ToolbarAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import io.grimoire.app.R
@@ -356,7 +358,7 @@ fun ExtensionsScreen(
                     onFilter = { showFilters = true },
                     onSearch = { searchOpen = true },
                     filterActive = filtersActive,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 )
             }
         }
@@ -523,22 +525,14 @@ private fun ExtensionsBottomToolbar(
     modifier: Modifier = Modifier,
 ) {
     FloatingToolbar(modifier) {
-        ToolbarAction(
-            icon = AppIcons.Storage,
+        LabeledBarButton(
+            icon = { Icon(AppIcons.Storage, contentDescription = null) },
             label = stringResource(R.string.extensions_repositories),
             onClick = onRepos,
-            modifier = Modifier.tourTarget(TourKey.RepoManager),
+            // The longest label gives way before the other buttons do.
+            modifier = Modifier.weight(1f, fill = false).tourTarget(TourKey.RepoManager),
         )
-        ToolbarAction(
-            icon = AppIcons.FilterList,
-            label = stringResource(R.string.library_filter_tab),
-            onClick = onFilter,
-            active = filterActive,
-        )
-        ToolbarAction(
-            icon = AppIcons.Search,
-            label = stringResource(R.string.action_search),
-            onClick = onSearch,
-        )
+        FilterBarButton(filterActive, onFilter)
+        SearchBarButton(onSearch)
     }
 }

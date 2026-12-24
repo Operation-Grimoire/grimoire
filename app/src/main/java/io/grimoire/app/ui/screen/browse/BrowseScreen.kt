@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,12 +59,14 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.component.AppSearchField
+import io.grimoire.app.ui.component.FilterBarButton
 import io.grimoire.app.ui.component.FloatingToolbar
+import io.grimoire.app.ui.component.LabeledBarButton
 import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.app.ui.component.ListEmptyState
+import io.grimoire.app.ui.component.SearchBarButton
 import io.grimoire.app.ui.component.SourceListItem
 import io.grimoire.app.ui.component.SourceListSkeleton
-import io.grimoire.app.ui.component.ToolbarAction
 import io.grimoire.app.util.languageLabel
 import io.grimoire.ui.component.SelectionAction
 import io.grimoire.ui.component.SelectionActionBar
@@ -285,7 +289,7 @@ fun BrowseScreen(
                     updateCount = extensionUpdateCount,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 )
             }
         }
@@ -487,30 +491,24 @@ private fun BrowseBottomToolbar(
             state = tooltipState,
             // Without updates its name is all there is to say.
             enableUserInput = updates != null,
+            // The longest label gives way before the other buttons do.
+            modifier = Modifier.weight(1f, fill = false),
         ) {
-            ToolbarAction(
-                icon = AppIcons.ExtensionFilled,
+            LabeledBarButton(
+                icon = {
+                    BadgedBox(badge = { if (updates != null) Badge { Text("$updateCount") } }) {
+                        Icon(AppIcons.ExtensionFilled, contentDescription = null)
+                    }
+                },
                 label = stringResource(R.string.extensions_title),
                 onClick = onManage,
-                badge = updates?.let { "$updateCount" },
                 modifier = Modifier
                     .tourTarget(TourKey.ExtensionManager)
                     .semantics { if (updates != null) stateDescription = updates },
             )
         }
-        ToolbarAction(
-            icon = AppIcons.FilterList,
-            label = stringResource(R.string.library_filter_tab),
-            onClick = onFilter,
-            active = filterActive,
-            modifier = Modifier.tourTarget(TourKey.BrowseFilter),
-        )
-        ToolbarAction(
-            icon = AppIcons.Search,
-            label = stringResource(R.string.action_search),
-            onClick = onSearch,
-            modifier = Modifier.tourTarget(TourKey.BrowseSearch),
-        )
+        FilterBarButton(filterActive, onFilter, Modifier.tourTarget(TourKey.BrowseFilter))
+        SearchBarButton(onSearch, Modifier.tourTarget(TourKey.BrowseSearch))
     }
 }
 

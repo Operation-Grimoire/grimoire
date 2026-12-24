@@ -407,15 +407,7 @@ interface ChapterDao {
     """)
     fun getChaptersForLogEntries(): Flow<List<ChapterEntity>>
 
-    @Query("""
-        SELECT novelId,
-               COUNT(*) AS total,
-               SUM(read) AS readCount,
-               SUM(CASE WHEN downloadStatus IN (3, 5, 6, 7) THEN 1 ELSE 0 END) AS downloadedCount,
-               SUM(CASE WHEN locked = 1 THEN 1 ELSE 0 END) AS lockedCount
-        FROM chapters
-        GROUP BY novelId
-    """)
+    @Query(ALL_CHAPTER_STATS_QUERY)
     fun getStatsForAll(): Flow<List<NovelChapterStats>>
 
     @Query(NOVEL_CHAPTER_STATS_QUERY)
@@ -428,17 +420,7 @@ interface ChapterDao {
      * the library, not the whole chapters table. The reader uses [getStatsForNovel]
      * for its current novel, including non-favorites opened from browse.
      */
-    @Query("""
-        SELECT c.novelId AS novelId,
-               COUNT(*) AS total,
-               SUM(c.read) AS readCount,
-               SUM(CASE WHEN c.downloadStatus IN (3, 5, 6, 7) THEN 1 ELSE 0 END) AS downloadedCount,
-               SUM(CASE WHEN c.locked = 1 THEN 1 ELSE 0 END) AS lockedCount
-        FROM chapters c
-        INNER JOIN novels n ON n.id = c.novelId
-        WHERE n.favorite = 1
-        GROUP BY c.novelId
-    """)
+    @Query(FAVORITE_CHAPTER_STATS_QUERY)
     fun getFavoriteStats(): Flow<List<NovelChapterStats>>
 
     @Query(READ_DOWNLOADS_MISSING_WORD_COUNT_QUERY)
@@ -491,40 +473,5 @@ data class ChapterMetaUpdate(
     val translator: String?,
     val locked: Boolean,
 )
-
-internal const val READING_STATS_QUERY = """
-    WITH shown AS (
-      SELECT n.id FROM novels n LEFT JOIN categories c ON c.id = n.categoryId
-      WHERE :excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0
-    ), opened AS (
-      SELECT ch.novelId, ch.wordCount, ch.firstReadAt FROM chapters ch
-      INNER JOIN shown ON shown.id = ch.novelId WHERE ch.firstReadAt IS NOT NULL
-    )
-    SELECT
-      (SELECT COUNT(*) FROM opened) AS chaptersRead,
-      (SELECT COALESCE(SUM(wordCount), 0) FROM opened) AS wordsRead,
-      (SELECT COUNT(DISTINCT novelId) FROM opened) AS novelsStarted,
-      (SELECT COUNT(*) FROM shown
-         WHERE EXISTS (SELECT 1 FROM chapters WHERE novelId = shown.id)
-           AND NOT EXISTS (SELECT 1 FROM chapters WHERE novelId = shown.id AND firstReadAt IS NULL)
-      ) AS novelsCompleted,
-      (SELECT MIN(firstReadAt) FROM opened) AS firstReadAt,
-      (SELECT MAX(firstReadAt) FROM opened) AS lastReadAt
-"""
-
-internal const val LIBRARY_STATS_QUERY = """
-    WITH shown AS (
-      SELECT n.id, n.favorite FROM novels n LEFT JOIN categories c ON c.id = n.categoryId
-      WHERE :excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0
-    )
-    SELECT
-      (SELECT COUNT(*) FROM shown WHERE favorite = 1) AS favoriteNovels,
-      (SELECT COUNT(*) FROM chapters ch
-         JOIN shown ON ch.novelId = shown.id WHERE shown.favorite = 1) AS libraryChapters,
-      (SELECT COUNT(*) FROM chapters ch
-         JOIN shown ON ch.novelId = shown.id WHERE shown.favorite = 1 AND ch.read = 0) AS libraryUnreadChapters,
-      (SELECT COUNT(*) FROM chapters ch
-         JOIN shown ON ch.novelId = shown.id WHERE ch.downloadStatus IN (3, 5, 6, 7)) AS downloadedChapters
-"""
 
 private fun countWordsIn(content: StoredChapterContent): Int = chapterWordCount(decodeChapterContent(content))

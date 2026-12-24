@@ -1,31 +1,32 @@
 package io.grimoire.app.ui.component
 
-import androidx.compose.foundation.clickable
+import io.grimoire.app.R
+import io.grimoire.ui.component.PlainTooltipIconButton
+import io.grimoire.ui.icon.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** The pill of [ToolbarAction]s that floats at the bottom centre of a page, in reach of a thumb. */
+/** The pill that floats at the bottom centre of a page, in reach of a thumb. */
 @Composable
 internal fun FloatingToolbar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Surface(
@@ -36,36 +37,53 @@ internal fun FloatingToolbar(modifier: Modifier = Modifier, content: @Composable
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             content = content,
         )
     }
 }
 
-/** An action with its name under the icon. It is tinted while it is [active], such as a filter that is on. */
+/** An action of the bars whose icon alone would not say what it does. */
 @Composable
-internal fun ToolbarAction(
-    icon: ImageVector,
+internal fun LabeledBarButton(
+    icon: @Composable () -> Unit,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    active: Boolean = false,
-    badge: String? = null,
 ) {
-    val color = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current
-    Column(
-        modifier = modifier
-            .widthIn(min = 72.dp, max = 104.dp)
-            .heightIn(min = 48.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+        contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
     ) {
-        BadgedBox(badge = { if (badge != null) Badge { Text(badge) } }) {
-            Icon(icon, contentDescription = null, tint = color)
-        }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        icon()
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The pill's Filter button. A dot says that a filter is on. */
+@Composable
+internal fun FilterBarButton(active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    LabeledBarButton(
+        icon = {
+            BadgedBox(badge = { if (active) Badge() }) {
+                Icon(AppIcons.FilterList, contentDescription = null)
+            }
+        },
+        label = stringResource(R.string.library_filter_tab),
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** The pill's Search button, whose icon says enough. */
+@Composable
+internal fun SearchBarButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.action_search)
+    PlainTooltipIconButton(onClick = onClick, tooltip = label, modifier = modifier) {
+        Icon(AppIcons.Search, contentDescription = label)
     }
 }
