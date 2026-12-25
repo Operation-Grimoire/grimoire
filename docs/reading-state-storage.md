@@ -112,7 +112,7 @@ they do not establish concurrent-process acceptance beyond the existing lease.
   downgrade-refusal/recovery evidence. Keep helpers, UI/emulator, phone and real
   process-death/competing-process evidence separate.
 
-Android's 30 native `ReadingStateTest` cases use real Room transactions. The
+Android's 32 native `ReadingStateTest` cases use real Room transactions. The
 migration case starts from a frozen DB35 schema. Desktop's 12 JDBC cases
 inspect preserved SQL2 tables and rows. They include cancellation before commit, an uncertain reply after commit,
 identity retirement, corruption rejection and known-receipt confirmation after

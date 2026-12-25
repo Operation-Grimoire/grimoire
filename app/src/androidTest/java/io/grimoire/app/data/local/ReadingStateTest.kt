@@ -10,11 +10,13 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.api.model.novel.*
+import io.grimoire.app.data.backup.BackupChapter
+import io.grimoire.app.data.backup.backupChapters
+import io.grimoire.app.data.backup.restoreChapters
 import io.grimoire.app.data.local.entity.*
 import io.grimoire.app.data.sync.IncognitoWritesFactory
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.app.data.sync.RoomSyncDatabase
-import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.sync.MIGRATION_36_37
 import io.grimoire.app.data.sync.MIGRATION_37_38
 import io.grimoire.app.data.sync.MIGRATION_38_39
@@ -62,8 +64,8 @@ class ReadingStateTest {
         opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42).addCallback(DOWNLOAD_SCHEMA_CALLBACK).addCallback(SYNC_SCHEMA_CALLBACK).openHelperFactory(factory).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingStateDao(db, saved)
     }
-    private suspend fun seed() {
-        open(); db.novelDao().upsert(NovelEntity(id = 1, sourceId = 17, url = key.novel.url, title = "Book", favorite = true))
+    private suspend fun seed(factory: SupportSQLiteOpenHelper.Factory? = null) {
+        open(factory = factory); db.novelDao().upsert(NovelEntity(id = 1, sourceId = 17, url = key.novel.url, title = "Book", favorite = true))
         db.chapterDao().insertAll(listOf(metadata)); db.chapterDao().upsertContent(ChapterContentEntity(1, legacy))
     }
     private suspend fun prepare() = requireNotNull(dao.prepare(key))
@@ -83,16 +85,16 @@ class ReadingStateTest {
     private fun rejected(result: ReadingStateCommit, why: ReadingStateRejection) = assertEquals(ReadingStateCommit.NotApplied(why), result)
 
     @Test fun aMarkMadeInIncognitoDoesNotSayWhenItWasMade() = runBlocking<Unit> {
-        seed()
+        var incognito = false
+        seed(IncognitoWritesFactory(FrameworkSQLiteOpenHelperFactory()) { incognito })
         val sqlite = db.openHelper.writableDatabase
-        val incognito = SyncIncognito(RoomSyncDatabase(db))
         suspend fun row() = requireNotNull(db.chapterDao().getByUrl(1, key.url))
         fun kept() = sqlite.query("SELECT read, onlyHere FROM read_requests").use { if (it.moveToFirst()) it.getInt(0) to it.getInt(1) else null }
-        incognito.set(true)
+        incognito = true
         assertTrue(dao.commit(explicit(prepare(), true)) is ReadingStateCommit.Committed)
         assertEquals(100L, row().firstReadAt)
         assertEquals(1 to LibraryMirror.ONLY_HERE_DATED, kept())
-        incognito.set(false)
+        incognito = false
         assertEquals(1 to LibraryMirror.ONLY_HERE_DATED, kept())
 
         // Marked read where everybody may know, it was read then, and the reading state still agrees with the row.
@@ -103,9 +105,9 @@ class ReadingStateTest {
         // Marked unread instead, nobody has read it.
         assertTrue(dao.commit(explicit(prepare(), false)) is ReadingStateCommit.Committed)
         sqlite.execSQL("UPDATE chapters SET firstReadAt = NULL")
-        incognito.set(true)
+        incognito = true
         assertTrue(dao.commit(explicit(prepare(), true)) is ReadingStateCommit.Committed)
-        incognito.set(false)
+        incognito = false
         assertTrue(dao.commit(explicit(prepare(), false)) is ReadingStateCommit.Committed)
         assertNull(row().firstReadAt)
         assertNull(kept())
@@ -857,5 +859,48 @@ class ReadingStateTest {
         incognito = false
         db.chapterDao().setReadAnchor(4, 0.5f, 1, 0)
         assertEquals(listOf(5L), RoomSyncDatabase(db).transaction { sql -> sql.query("SELECT chapterId FROM ${LibraryMirror.INCOGNITO_PROGRESS}") { it.long(0) } })
+    }
+
+    /** What a chapter of the first novel is in a backup, by its number. */
+    private suspend fun backup() = db.backupChapters(1).associateBy { it.url.substringAfterLast('/').toInt() }
+
+    @Test fun aBackupMadeWhileTheReaderReadsInIncognitoSaysSo() = runBlocking {
+        open(factory = IncognitoWritesFactory(FrameworkSQLiteOpenHelperFactory()) { true })
+        db.novelDao().upsert(NovelEntity(id = 1, sourceId = 17, url = key.novel.url, title = "Book", favorite = true))
+        db.chapterDao().insertAll((1L..400L).map { metadata.copy(id = it, url = "/chapter/$it", readProgress = 0f) })
+        val reading = launch(Dispatchers.IO) {
+            for (id in 1L..400L) if (id % 2 == 0L) db.chapterDao().setRead(id, true) else db.chapterDao().setReadAnchor(id, 0.5f, 1, 0)
+        }
+        var last = 0
+        while (last < 400) {
+            val chapters = backup().values
+            assertEquals(emptyList<String>(), chapters.filter { it.read && it.privateMark == 0 || it.readProgress > 0 && !it.privatePlace }.map { it.url })
+            last = chapters.size
+        }
+        reading.join()
+    }
+
+    @Test fun aRestoredBackupSaysWhatIsPrivateAndNotTheSwitch() = runBlocking {
+        var incognito = false
+        open(factory = IncognitoWritesFactory(FrameworkSQLiteOpenHelperFactory()) { incognito })
+        db.novelDao().upsert(NovelEntity(id = 1, sourceId = 17, url = key.novel.url, title = "Book", favorite = true))
+        fun chapter(n: Int, read: Boolean = false, mark: Int = 0, place: Boolean = false, progress: Float = 0f, first: Long? = null) =
+            BackupChapter(url = "/chapter/$n", name = "Chapter $n", read = read, readProgress = progress, firstReadAt = first, privateMark = mark, privatePlace = place)
+        val saved = listOf(
+            chapter(1, read = true, progress = 1f, first = 100), // Read where everybody may know it.
+            chapter(2, read = true, mark = LibraryMirror.ONLY_HERE_DATED, place = true, progress = 1f, first = 200),
+            chapter(3, mark = 1, first = 300), // Read once, and marked unread in Incognito.
+            chapter(4, progress = 0.4f),
+        )
+        for (on in listOf(false, true)) for (known in listOf(false, true)) {
+            incognito = false
+            db.openHelper.writableDatabase.execSQL("DELETE FROM chapters")
+            if (known) db.chapterDao().insertAll((1L..4L).map { metadata.copy(id = 0, url = "/chapter/$it", readProgress = 0f) })
+            incognito = on
+            db.restoreChapters(1, saved)
+            val now = backup()
+            assertEquals("Incognito $on, chapters here before $known", saved.map { listOf(it.read, it.readProgress, it.firstReadAt, it.privateMark, it.privatePlace) },
+                (1..4).map { n -> now.getValue(n).let { listOf(it.read, it.readProgress, it.firstReadAt, it.privateMark, it.privatePlace) } })
+        }
     }
 }

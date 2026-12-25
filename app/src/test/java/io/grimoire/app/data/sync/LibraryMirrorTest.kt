@@ -929,7 +929,7 @@ class LibraryMirrorTest {
         val novel = a.save(novel(1))
         for (c in 1..3) a.save(chapter(novel, c))
         a.sent()
-        val incognito = SyncIncognito(a.database)
+        val incognito = IncognitoSwitch(a.database)
         runBlocking { incognito.set(true) }
         a.exec("UPDATE chapters SET readProgress = 0.5")
         runBlocking { incognito.set(false) }
@@ -1394,7 +1394,7 @@ class LibraryMirrorTest {
         a.save(chapter(novel, 1))
         a.save(chapter(novel, 2))
         a.sent()
-        val incognito = SyncIncognito(a.database)
+        val incognito = IncognitoSwitch(a.database)
         runBlocking { incognito.set(true) }
 
         // User reads chapter 1 in incognito.
@@ -1936,7 +1936,7 @@ class LibraryMirrorTest {
         val novel = a.save(novel(1))
         a.save(chapter(novel, 1))
         a.sent()
-        val incognito = SyncIncognito(a.database)
+        val incognito = IncognitoSwitch(a.database)
         runBlocking { incognito.set(true) }
         a.exec("UPDATE chapters SET readProgress = 0.4")
         a.open(novel, "/c/1", T)

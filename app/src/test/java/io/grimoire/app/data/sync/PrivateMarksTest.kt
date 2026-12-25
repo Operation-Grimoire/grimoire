@@ -27,7 +27,7 @@ class PrivateMarksTest {
     private val remote = StandInRemote()
     private val install = LibraryInstall(remote, Random(1), Random(2))
     private val database = install.database
-    private val incognito = SyncIncognito(database)
+    private val incognito = IncognitoSwitch(database)
     private val novel = install.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel 1", favorite = true))
     private val novelId = SyncIds.novelId(17L, "/n/1")
     private var stamp = 1_000L
@@ -305,12 +305,12 @@ class PrivateMarksTest {
         val runner = synced()
         val chapter = install.save(ChapterEntity(novelId = novel, url = "/c/9", name = "Chapter 9"))
         database.transaction {
-            SyncIncognito.privately(database.support) {
+            SyncIncognito.marking(database.support, private = true) {
                 install.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = $PRIVATELY WHERE id = ?", chapter)
             }
         }
         assertEquals(false, SyncIncognito.isOn(database.support))
-        val kept = SyncIncognito.kept(database.support)
+        val kept = SyncIncognito.kept(database.support, novel)
         assertEquals(mapOf(chapter to 2), kept.marks)
         assertEquals(setOf(chapter), kept.places)
         runner.syncNow()

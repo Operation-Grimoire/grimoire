@@ -59,6 +59,8 @@ internal class LibraryDatabase(
             }
             method.name == "query" && args.size == 1 && args[0] is SupportSQLiteQuery -> cursor(args[0] as SupportSQLiteQuery)
             method.name == "query" && args.size == 1 -> cursor(SimpleSQLiteQuery(args[0] as String))
+            method.name == "query" && args.size == 2 -> cursor(SimpleSQLiteQuery(args[0] as String, args[1] as Array<*>))
+            method.name == "isReadOnly" -> false
             else -> error("Not available without Android: ${method.name}")
         }
     } as SupportSQLiteDatabase
@@ -222,4 +224,9 @@ internal class LibraryDatabase(
             return delegate.invoke(database) as RoomOpenDelegate
         }
     }
+}
+
+/** Turns incognito on and off for a database that no app passes the switch to. */
+internal class IncognitoSwitch(private val database: SyncSqlDatabase) {
+    suspend fun set(on: Boolean) = database.transaction { sql -> SyncIncognito.set(sql, on) }
 }

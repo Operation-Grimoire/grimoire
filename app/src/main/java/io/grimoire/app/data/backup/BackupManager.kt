@@ -18,7 +18,6 @@ import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY
 import io.grimoire.app.data.local.SourceIdMigrator
 import io.grimoire.app.data.local.resolveSourceId
 import io.grimoire.app.data.local.dao.CategoryDao
-import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.NuBookmarkDao
 import io.grimoire.app.data.local.dao.RepoDao
@@ -26,7 +25,6 @@ import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.NuBookmarkEntity
 import io.grimoire.app.data.local.entity.RepoEntity
-import io.grimoire.app.data.sync.SyncIncognito
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -68,7 +66,6 @@ sealed class RestoreResult {
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val novelDao: NovelDao,
-    private val chapterDao: ChapterDao,
     private val categoryDao: CategoryDao,
     private val repoDao: RepoDao,
     private val nuBookmarkDao: NuBookmarkDao,
@@ -262,13 +259,12 @@ class BackupManager @Inject constructor(
         out.writeUtf8(",\"preferences\":")
         json.encodeToStream(ListSerializer(BackupPreference.serializer()), preferences, out)
         out.writeUtf8(",\"novels\":[")
-        val private = SyncIncognito.kept(database.openHelper.readableDatabase)
         var first = true
         for (n in novels) {
             if (!first) out.writeUtf8(",")
             first = false
             // Only chapters with restorable state — untouched ones are re-scraped on open.
-            val chapters = chapterDao.getBackupChaptersOnce(n.id)
+            val chapters = database.backupChapters(n.id)
             // Build one novel at a time and stream it, then let the GC reclaim chapters.
             val backupNovel = BackupNovel(
                 sourceId = n.sourceId,
@@ -298,24 +294,7 @@ class BackupManager @Inject constructor(
                 overrideDescription = n.overrideDescription,
                 overrideStatus = n.overrideStatus,
                 overrideGenres = n.overrideGenres,
-                chapters = chapters.map { c ->
-                    BackupChapter(
-                        url = c.url,
-                        name = c.name,
-                        uploadDate = c.uploadDate,
-                        chapterNumber = c.chapterNumber,
-                        translator = c.translator,
-                        read = c.read,
-                        readProgress = c.readProgress,
-                        readAnchorItemIndex = c.readAnchorItemIndex,
-                        readAnchorItemOffset = c.readAnchorItemOffset,
-                        locked = c.locked,
-                        firstReadAt = c.firstReadAt,
-                        wordCount = c.wordCount,
-                        privateMark = private.marks[c.id] ?: 0,
-                        privatePlace = c.id in private.places,
-                    )
-                },
+                chapters = chapters,
             )
             json.encodeToStream(BackupNovel.serializer(), backupNovel, out)
         }
@@ -434,25 +413,9 @@ class BackupManager @Inject constructor(
             val effectiveId = if (existing != null && novelId == -1L) existing.id else novelId
             novelCount++
             chapterCount += novel.chapters.size
-            if (novel.chapters.isNotEmpty()) {
-                val existingChapters = chapterDao.getChaptersOnce(effectiveId).associateBy { it.url }
-                val merged = novel.chapters.map { c ->
-                    val here = existingChapters[c.url]
-                    mergeBackupChapter(c.withoutPrivate(isHere = here != null), here, effectiveId)
-                }
-                chapterDao.restoreChapters(merged)
-                restorePrivate(novel.chapters, existingChapters.keys, effectiveId)
-            }
+            if (novel.chapters.isNotEmpty()) database.restoreChapters(effectiveId, novel.chapters)
         }
         return RestoreResult.Success(novelCount, chapterCount)
-    }
-
-    /** What was read in Incognito comes back as that: written with Incognito on, sync leaves it alone. */
-    private suspend fun restorePrivate(chapters: List<BackupChapter>, here: Set<String>, novelId: Long) {
-        val private = chapters.filter { it.isPrivate }.ifEmpty { return }
-        val rows = chapterDao.getChaptersOnce(novelId).associateBy { it.url }
-        val restored = private.mapNotNull { c -> rows[c.url]?.let { row -> mergePrivate(c, row, isNew = c.url !in here).takeIf { it != row } } }
-        if (restored.isNotEmpty()) SyncIncognito.privately(database.openHelper.writableDatabase) { chapterDao.upsertAll(restored) }
     }
 
     private fun OutputStream.writeUtf8(s: String) = write(s.toByteArray(Charsets.UTF_8))

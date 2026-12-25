@@ -286,7 +286,7 @@ object AccountModule {
         if (isMainProcess(context)) scope.launch { auth.get().followSync() }
     }
 
-    /** What is read in incognito stays on the device: the mirror's triggers hear of the switch. */
+    /** What is read in incognito stays on the device: the mirror's triggers hear of the switch, also when nothing is written. */
     @Provides
     @IntoSet
     fun syncIncognito(

@@ -65,8 +65,8 @@ flowchart LR
   others, except one whose novel has an earlier edit in the queue. When the single edit has
   to wait as long as the full push, the limit is one of pushes and the size stays. Only a
   push that was answered is made smaller: an unanswered one goes again whole, wherever its
-  edits are in the queue (`SyncTransaction.unanswered`). One that holds a place goes before
-  anything else also after a restart, when nobody remembers that there was little room.
+  edits are in the queue (`SyncTransaction.unanswered`). It goes before anything else, also after a
+  restart, so there is never a second one.
 - **No pull runs while a push is unanswered,** so a repeated answer is never older
   than the service state the device has stored. The one exception is a sync in which only the
   hidden-categories lock was turned away at a rate limit: its pull may pass a push that waits.
@@ -258,10 +258,13 @@ signed in write it (`LibraryMirror.watchPrivately`).
 - A backup says which marks and places are private (`privateMark`, `privatePlace` of
   `BackupChapter`), and restoring writes those as if in incognito. A version without the two
   fields ignores them and restores ordinary ones.
-- The switch counts from the next write on, however busy the database is: `IncognitoWrites`
-  passes it on as the first statement of every transaction. After a start incognito is off, also for a
-  database that was closed with it on. What is still on its way to the database in the
-  moment incognito is switched off counts as written after it.
+- One row, in `sync_incognito`, says whether what is written now is private, and only
+  `IncognitoWrites` sets it: as the first statement of every transaction, to what the switch says
+  then. So the switch counts from the next write on, however busy the database is, and after a
+  start incognito is off, also for a process that ended with it on. What was on its way to the
+  database in the moment incognito is switched off counts as written after it.
+- What is private is read in the transaction that reads the marks themselves. A backup says it, and
+  a restore follows the backup, whatever the switch says meanwhile (`SyncIncognito.marking`).
 
 `PrivateMarksTest`, `SyncIncognitoTest`, `BackupRestoreMergeTest` and `ReadingStateTest` cover these.
 

@@ -15,6 +15,9 @@ import org.junit.Test
 class SyncIncognitoFollowTest {
     private val database = LibraryDatabase()
 
+    private val enabled = MutableStateFlow(false)
+    private val app = IncognitoWrites(database.support) { enabled.value }
+
     /** Fails while [failing] is above zero, as a locked database would. */
     private var failing = 0
     private var tries = 0
@@ -25,7 +28,12 @@ class SyncIncognitoFollowTest {
                 failing--
                 throw IllegalStateException("database is locked")
             }
-            return database.transaction(block)
+            app.beginTransaction()
+            return try {
+                block(SupportSyncSql(app)).also { app.setTransactionSuccessful() }
+            } finally {
+                app.endTransaction()
+            }
         }
     }
 
@@ -34,7 +42,6 @@ class SyncIncognitoFollowTest {
     ) { it.long(0) }.single() == 1L && database.rows(LibraryMirror.INCOGNITO).isNotEmpty()
 
     @Test fun aFailedSwitchIsLoggedAndTriedAgainUntilItHolds() = runTest {
-        val enabled = MutableStateFlow(false)
         val logged = ArrayList<Throwable>()
         val following = launch { SyncIncognito(flaky).follow(enabled) { logged += it } }
         runCurrent()
@@ -52,7 +59,7 @@ class SyncIncognitoFollowTest {
     }
 
     @Test fun aNewerSwitchTakesThePlaceOfOneStillTrying() = runTest {
-        val enabled = MutableStateFlow(true)
+        enabled.value = true
         failing = 1
         val following = launch { SyncIncognito(flaky).follow(enabled) }
         runCurrent()
@@ -67,7 +74,7 @@ class SyncIncognitoFollowTest {
     }
 
     @Test fun theWaitStopsGrowingAtItsLimit() = runTest {
-        val enabled = MutableStateFlow(true)
+        enabled.value = true
         failing = 20
         val following = launch { SyncIncognito(flaky).follow(enabled) }
         advanceTimeBy(SyncIncognito.RETRY_MAX * 10)

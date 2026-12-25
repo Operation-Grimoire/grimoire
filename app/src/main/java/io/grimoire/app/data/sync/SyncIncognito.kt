@@ -12,23 +12,23 @@ import kotlinx.coroutines.flow.collectLatest
  * Tells the mirror's triggers whether incognito is on. While it is, the reader's progress,
  * the marks and the chapters it opens stay on the device, also when incognito is over and
  * when somebody signs in later (see [LibraryMirror.watchPrivately]). Incognito lasts as long as
- * the process. In the app [IncognitoWrites] does it in every transaction, before anything else;
- * [follow] is there for the row to be right soon, also when nothing is written. A device that
- * never synced gets no table for it until incognito is first turned on.
+ * the process. [IncognitoWrites] does it at the beginning of every transaction, and nothing else
+ * does; [follow] is there for the row to be right soon, also when nothing is written. A device
+ * that never synced gets no table for it until incognito is first turned on.
  */
 internal class SyncIncognito(private val database: SyncSqlDatabase) {
-    suspend fun set(on: Boolean) = database.transaction { sql -> set(sql, on) }
-
     /**
-     * Keeps the triggers in step with [enabled]. A write that fails is logged and tried
+     * Writes nothing each time [enabled] moves: the transaction itself passes the switch on, as it is
+     * by then. A transaction may wait long for its turn, so what the switch said before it does not
+     * go in. One that fails is logged and tried
      * again, waiting twice as long each time up to [RETRY_MAX], until it holds or the switch
      * moves again: incognito must not stay on in the app and off for sync.
      */
-    suspend fun follow(enabled: Flow<Boolean>, log: (Throwable) -> Unit = {}) = enabled.collectLatest { on ->
+    suspend fun follow(enabled: Flow<Boolean>, log: (Throwable) -> Unit = {}) = enabled.collectLatest {
         var wait = RETRY_FIRST
         while (true) {
             try {
-                set(on)
+                database.transaction { }
                 return@collectLatest
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -41,7 +41,7 @@ internal class SyncIncognito(private val database: SyncSqlDatabase) {
     }
 
     companion object {
-        /** In a transaction. */
+        /** In a transaction. For [IncognitoWrites], and [marking] until it ends. */
         fun set(sql: SyncSql, on: Boolean) {
             if (on) {
                 LibraryMirror.watchPrivately(sql)
@@ -58,11 +58,14 @@ internal class SyncIncognito(private val database: SyncSqlDatabase) {
                 any("SELECT 1 FROM ${LibraryMirror.INCOGNITO}")
         }
 
-        /** Runs [write] as if incognito were on. In a transaction, which ends with the switch as it was. */
-        suspend fun privately(db: SupportSQLiteDatabase, write: suspend () -> Unit) {
+        /**
+         * Runs [write] with what it writes taken for private, or not, whatever the switch says: for what
+         * was read before, and is only put back. In a transaction, which goes on with the switch as it was.
+         */
+        suspend fun marking(db: SupportSQLiteDatabase, private: Boolean, write: suspend () -> Unit) {
             val on = isOn(db)
             val sql = SupportSyncSql(db)
-            set(sql, true)
+            set(sql, private)
             write()
             set(sql, on)
         }
@@ -70,13 +73,24 @@ internal class SyncIncognito(private val database: SyncSqlDatabase) {
         /** What stays on this device, by chapter: `onlyHere` of its mark, and whether its place does. */
         class Kept(val marks: Map<Long, Int>, val places: Set<Long>)
 
-        fun kept(db: SupportSQLiteDatabase): Kept {
+        /** Of the novel in row [novelId]. In the transaction that reads the chapters, or the two may not belong together. */
+        fun kept(db: SupportSQLiteDatabase, novelId: Long): Kept {
+            val ofNovel = "JOIN chapters c ON c.id = k.chapterId WHERE c.novelId = ?"
             val marks = HashMap<Long, Int>()
-            db.query("SELECT chapterId, onlyHere FROM ${LibraryMirror.READ_REQUESTS} WHERE onlyHere > 0").use { while (it.moveToNext()) marks[it.getLong(0)] = it.getInt(1) }
+            db.query("SELECT k.chapterId, k.onlyHere FROM ${LibraryMirror.READ_REQUESTS} k $ofNovel AND k.onlyHere > 0", arrayOf<Any>(novelId))
+                .use { while (it.moveToNext()) marks[it.getLong(0)] = it.getInt(1) }
             val places = HashSet<Long>()
-            if (hasPlaces(db)) db.query("SELECT chapterId FROM ${LibraryMirror.INCOGNITO_PROGRESS}").use { while (it.moveToNext()) places += it.getLong(0) }
+            if (hasPlaces(db)) {
+                db.query("SELECT k.chapterId FROM ${LibraryMirror.INCOGNITO_PROGRESS} k $ofNovel", arrayOf<Any>(novelId))
+                    .use { while (it.moveToNext()) places += it.getLong(0) }
+            }
             return Kept(marks, places)
         }
+
+        /** The chapter in row [id] is unread already, and that it is stays here. A mark that was asked for stays one. */
+        fun keepUnread(db: SupportSQLiteDatabase, id: Long) = db.execSQL(
+            "INSERT OR IGNORE INTO ${LibraryMirror.READ_REQUESTS} (chapterId, read, at, onlyHere) VALUES (?, 0, 0, 1)", arrayOf<Any>(id),
+        )
 
         /** The chapter in row [to] took the state of the one in row [from]: what is private of that stays private. */
         fun follow(db: SupportSQLiteDatabase, from: Long, to: Long) {
