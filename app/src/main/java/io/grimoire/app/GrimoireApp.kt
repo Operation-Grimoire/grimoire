@@ -20,6 +20,8 @@ import io.grimoire.app.data.backup.BackupScheduler
 import io.grimoire.app.data.cache.CoverPreloader
 import io.grimoire.app.data.crash.CrashLogStore
 import io.grimoire.app.data.crash.AptabaseCrashReporter
+import io.grimoire.app.data.download.ChapterImageStore
+import io.grimoire.app.data.libraryupdate.ChapterListRefresher
 import io.grimoire.app.data.libraryupdate.LibraryUpdateScheduler
 import io.grimoire.app.data.local.SourceIdMigrator
 import io.grimoire.app.data.local.TransientNovelPruner
@@ -53,6 +55,8 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject lateinit var sourceIdMigrator: SourceIdMigrator
     @Inject lateinit var extensionManager: Lazy<ExtensionManager>
     @Inject lateinit var extensionRepository: Lazy<ExtensionRepository>
+    @Inject lateinit var chapterImageStore: ChapterImageStore
+    @Inject lateinit var chapterListRefresher: Lazy<ChapterListRefresher>
     @Inject lateinit var transientNovelPruner: TransientNovelPruner
     @Inject lateinit var crashLogStore: CrashLogStore
     @Inject lateinit var crashReporter: AptabaseCrashReporter
@@ -227,6 +231,10 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
             libraryUpdateScheduler.applyPreferredSchedule()
             // Clear browse rows left stale by previous sessions on cold start.
             runCatching { transientNovelPruner.prune() }
+        }
+        // A refresh that was saved right before the app was closed: its illustrations follow now.
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            runCatching { if (chapterImageStore.novelsWithMoves().isNotEmpty()) chapterListRefresher.get().finishInterrupted() }
         }
         // Runs app-wide startup hooks (account sync, foreground refresh/nudges, hidden-lock sync, incognito sync, and debug hooks).
         startHooks.forEach { it.onAppStart() }

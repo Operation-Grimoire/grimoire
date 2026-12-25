@@ -12,7 +12,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,7 +20,7 @@ import javax.inject.Singleton
  * offline instead of re-fetching them from the network.
  *
  * Files are keyed by novel id and chapter URL. When a refresh gives a chapter another
- * URL, they move with it ([moveChapters]).
+ * URL, they move with it ([noteMoves], [finishMoves]).
  */
 @Singleton
 class ChapterImageStore @Inject constructor(
@@ -35,9 +34,10 @@ class ChapterImageStore @Inject constructor(
         get() = File(context.filesDir, "chapter_images")
 
     private val maintenance by lazy { ImageFileMaintenance(rootDir) }
+    private val imageMoves by lazy { ImageMoves(rootDir, File(context.filesDir, "chapter_image_moves")) }
 
     private fun chapterDir(novelId: Long, chapterUrl: String, revision: String? = null): File {
-        val chapter = File(File(rootDir, novelId.toString()), chapterUrl.sha256())
+        val chapter = chapterImages(rootDir, novelId, chapterUrl)
         return if (revision == null) chapter else File(chapter, "revision-${revision.sha256()}")
     }
 
@@ -93,13 +93,21 @@ class ChapterImageStore @Inject constructor(
     fun localImageFile(novelId: Long, chapterUrl: String, index: Int, revision: String? = null): File? =
         File(chapterDir(novelId, chapterUrl, revision), index.toString()).takeIf { it.isFile }
 
-    /** Chapters that got another address, from old to new, keep their illustrations. */
-    suspend fun moveChapters(novelId: Long, moves: Map<String, String>) {
-        withContext(Dispatchers.IO) {
-            if (!File(rootDir, novelId.toString()).isDirectory) return@withContext
-            val failed = moves.count { (from, to) -> !moveImageFiles(chapterDir(novelId, from), chapterDir(novelId, to)) }
-            if (failed > 0) Log.w("ChapterImageStore", "Illustrations of $failed chapters of novel $novelId did not move")
-        }
+    /**
+     * Notes the chapters that are about to get another address, from old to new. Call it before the
+     * database changes, and [finishMoves] when it has.
+     */
+    suspend fun noteMoves(novelId: Long, moves: Map<String, String>) {
+        withContext(Dispatchers.IO) { imageMoves.note(novelId, moves) }
+    }
+
+    /** Novels whose illustrations did not follow yet, because the app was closed during a refresh. */
+    suspend fun novelsWithMoves(): List<Long> = withContext(Dispatchers.IO) { imageMoves.novels() }
+
+    /** Illustrations follow their chapters, which have the addresses [current] now. */
+    suspend fun finishMoves(novelId: Long, current: Set<String>) {
+        val failed = withContext(Dispatchers.IO) { imageMoves.finish(novelId, current) }
+        if (failed > 0) Log.w("ChapterImageStore", "Illustrations of $failed chapters of novel $novelId did not move")
     }
 
     /** Removes the saved illustrations for a single chapter. */
@@ -120,8 +128,3 @@ class ChapterImageStore @Inject constructor(
 }
 
 data class ImageStoreUsage(val bytes: Long, val fileCount: Int)
-
-private fun String.sha256(): String =
-    MessageDigest.getInstance("SHA-256")
-        .digest(toByteArray())
-        .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
