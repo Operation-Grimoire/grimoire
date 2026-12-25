@@ -5,15 +5,12 @@
     <string name="common_yesterday">Dün</string>
     <string name="action_pause">Duraklat</string>
     <string name="action_resume">Sürdür</string>
-    <string name="action_expand">Genişlet</string>
     <string name="action_show_more">Daha fazla göster</string>
-    <string name="action_collapse">Daralt</string>
     <string name="action_set">Saati ayarla</string>
     <string name="action_disconnect">Bağlantıyı kes</string>
     <string name="action_dismiss">Kapat</string>
     <string name="action_skip">Atla</string>
     <string name="action_next">İleri</string>
-    <string name="status_error">Hata</string>
     <string name="status_completed">Tamamlandı</string>
     <string name="status_queued">Sırada</string>
     <string name="status_downloaded">İndirildi</string>
@@ -145,8 +142,6 @@
     <!-- Downloads -->
     <string name="downloads_title">İndirmeler</string>
     <string name="downloads_settings">İndirme ayarları</string>
-    <string name="downloads_no_filter_matches">Seçili filtrelerle eşleşen indirme yok.</string>
-    <string name="downloads_clear_filters">Filtreleri temizle</string>
     <string name="downloads_parallel">Paralel indirmeler</string>
     <string name="downloads_parallel_summary">Aynı anda indirilecek bölüm sayısı</string>
     <string name="downloads_move_to_top">En üste taşı</string>
@@ -154,14 +149,10 @@
     <string name="downloads_redownload">Yeniden indir</string>
     <string name="downloads_delete_download">İndirmeyi sil</string>
     <string name="downloads_empty">İndirme yok</string>
-    <string name="downloads_filter_downloading">İndiriliyor</string>
-    <string name="downloads_filter_queued">Sırada</string>
-    <string name="downloads_filter_done">Bitti</string>
-    <string name="downloads_filter_failed">Başarısız</string>
+    <string name="downloads_section_downloading">İndiriliyor</string>
+    <string name="downloads_section_failed">Başarısız</string>
     <plurals name="downloads_count_downloaded"><item quantity="one">%1$d indirildi</item><item quantity="other">%1$d indirildi</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="one">%1$d sırada</item><item quantity="other">%1$d sırada</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="one">%1$d indiriliyor</item><item quantity="other">%1$d indiriliyor</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="one">%1$d başarısız</item><item quantity="other">%1$d başarısız</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">İstatistikler</string>
@@ -201,6 +192,13 @@
     <string name="updates_unlocked">Kilidi açıldı</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Bölüm %1$s–%2$s</string>
+    <string name="log_two_chapters">Bölüm %1$s ve %2$s</string>
+    <string name="log_progress">%1$d / %2$d</string>
+    <string name="log_unread">Okunmadı</string>
+    <string name="chapter_download_failed_retry">İndirme başarısız. Yeniden dene.</string>
+    <string name="download_problem_unreadable">Bu bölüm kaynaktan okunamadı</string>
+    <string name="downloads_section_downloaded">İndirildi</string>
     <string name="history_title">Geçmiş</string>
     <string name="history_reading">Okuma</string>
     <string name="history_browsing">Göz atma</string>

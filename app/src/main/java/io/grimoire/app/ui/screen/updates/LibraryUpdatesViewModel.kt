@@ -11,23 +11,27 @@ import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.LibraryUpdateDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
-import io.grimoire.app.data.local.entity.LibraryUpdateEntity
 import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.reading.BulkReadingCompletion
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.reading.state.NovelReadingCompletionFacade
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class LibraryUpdatesViewModel @Inject constructor(
     private val libraryUpdateDao: LibraryUpdateDao,
@@ -42,19 +46,36 @@ class LibraryUpdatesViewModel @Inject constructor(
     readingCompletion: NovelReadingCompletionFacade,
 ) : ViewModel() {
 
-    private data class VisibleEntries(val includesHidden: Boolean, val rows: List<LibraryUpdateEntity>)
-
     internal val bulkCompletion = BulkReadingCompletion(viewModelScope, readingCompletion)
     private var completionRequiresUnlock = false
 
     private val excludeHidden = authManager.isUnlocked.map { !it }.distinctUntilChanged()
-    private val visibleEntries = excludeHidden
-        .flatMapLatest { exclude -> libraryUpdateDao.getAll(exclude).map { VisibleEntries(!exclude, it) } }
-        .stateIn<VisibleEntries?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Null until the log has loaded, so the screen doesn't call it empty too early. */
-    val entries: StateFlow<List<LibraryUpdateEntity>?> = visibleEntries
-        .map { it?.rows }
+    /**
+     * What the page lists. Null until it has loaded, so the screen doesn't call it empty too early.
+     * The rows are made away from the main thread: the log can have many thousands of entries, and
+     * every downloaded or read chapter makes them again.
+     */
+    internal val log: StateFlow<UpdatesLog?> = excludeHidden
+        .flatMapLatest { exclude ->
+            combine(
+                libraryUpdateDao.getAll(exclude).distinctUntilChanged(),
+                // Lock, read and download state change after an update found the chapter.
+                chapterDao.getChaptersForLogEntries().distinctUntilChanged(),
+                novelDao.getSubscribedNovelIds(exclude).map { it.toSet() }.distinctUntilChanged(),
+            ) { entries, chapters, notified ->
+                val byAddress = chapters.associateBy { it.novelId to it.url }
+                val zone = ZoneId.systemDefault()
+                UpdatesLog(
+                    all = updatesByDay(entries, byAddress, zone),
+                    notified = if (notified.isEmpty()) null
+                    else updatesByDay(entries.filter { it.novelId in notified }, byAddress, zone),
+                    newest = entries.maxOfOrNull { it.foundAt },
+                    includesHidden = !exclude,
+                )
+            }.conflate()
+        }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** What the line at the top says. Null until it is known, so the list below doesn't move. */
@@ -64,37 +85,9 @@ class LibraryUpdatesViewModel @Inject constructor(
         ::updatesStatus,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Novels with notifications on; they get a tab of their own. Null until loaded. */
-    val subscribedNovelIds: StateFlow<Set<Long>?> = excludeHidden
-        .flatMapLatest { novelDao.getSubscribedNovelIds(it).map { ids -> ids.toSet() } }
-        .stateIn<Set<Long>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /**
-     * Live chapter state keyed by log entry id. The log denormalizes some fields
-     * at refresh time, but lock/download status changes over time, so the UI
-     * resolves them against the chapter table for an up-to-date display.
-     */
-    val chaptersByEntryId: StateFlow<Map<Long, ChapterEntity>> = entries
-        .flatMapLatest { rows ->
-            if (rows.isNullOrEmpty()) flowOf(emptyMap())
-            // Resolve live chapter state against only the chapters the log
-            // references (join in getChaptersForLogEntries), not every chapter of
-            // every logged novel — the latter loaded most of the library's chapter
-            // metadata into memory and OOM'd the app on the Updates page during a
-            // sync (the chapters table churns as each novel is refreshed).
-            else chapterDao.getChaptersForLogEntries()
-                .map { chapters ->
-                    val byKey = chapters.associateBy { it.novelId to it.url }
-                    rows.mapNotNull { row ->
-                        byKey[row.novelId to row.chapterUrl]?.let { row.id to it }
-                    }.toMap()
-                }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
-
     /** Remembers the newest entry on screen, which clears the dot on the More tab. */
     fun markSeen() = viewModelScope.launch {
-        val newest = entries.value?.maxOfOrNull { it.foundAt } ?: return@launch
+        val newest = log.value?.newest ?: return@launch
         if (newest > libraryPreferences.updatesLastSeenAt.changes().first()) {
             libraryPreferences.updatesLastSeenAt.set(newest)
         }
@@ -108,20 +101,15 @@ class LibraryUpdatesViewModel @Inject constructor(
 
     /** Removes the selected log rows only; the chapter table is untouched. */
     fun deleteEntries(entryIds: Set<Long>) = viewModelScope.launch {
-        if (entryIds.isNotEmpty()) libraryUpdateDao.deleteByIds(entryIds.toList())
+        entryIds.chunked(999).forEach { libraryUpdateDao.deleteByIds(it) }
     }
 
     fun setEntriesRead(entryIds: Set<Long>, read: Boolean) {
         if (bulkCompletion.saving.value || bulkCompletion.notice.value != null) return
-        val visible = visibleEntries.value ?: return
+        val visible = log.value ?: return
         // A lock can arrive before Room replaces the previous list.
         if (visible.includesHidden && !authManager.isUnlocked.value) return
-        val selection = visible.rows.asSequence().filter { it.id in entryIds }.associateBy { it.id }
-        val chapters = chaptersByEntryId.value
-        val chapterIds = entryIds.mapNotNull { id ->
-            val entry = selection[id] ?: return@mapNotNull null
-            chapters[id]?.takeIf { it.novelId == entry.novelId && it.url == entry.chapterUrl }?.id
-        }.distinct()
+        val chapterIds = visible.all.linesOf(entryIds).mapNotNull { it.chapter?.id }.distinct()
         if (chapterIds.isEmpty()) return
         completionRequiresUnlock = visible.includesHidden
         bulkCompletion.markChapters(chapterIds, read)
@@ -135,24 +123,17 @@ class LibraryUpdatesViewModel @Inject constructor(
         }
     }
 
-    fun downloadEntries(entryIds: Set<Long>) {
-        val chapters = entryIds.mapNotNull { chaptersByEntryId.value[it] }
+    fun download(chapters: List<ChapterEntity>) {
         if (chapters.isNotEmpty()) downloadManager.enqueue(chapters)
     }
 
-    fun cancelDownloadEntries(entryIds: Set<Long>) {
-        val chapters = entryIds.mapNotNull { chaptersByEntryId.value[it] }
+    fun cancelDownloads(chapters: List<ChapterEntity>) {
         if (chapters.isNotEmpty()) downloadManager.cancelDownloads(chapters)
     }
 
-    fun deleteDownloadEntries(entryIds: Set<Long>) {
-        val chapters = entryIds.mapNotNull { chaptersByEntryId.value[it] }
+    fun deleteDownloads(chapters: List<ChapterEntity>) {
         if (chapters.isNotEmpty()) downloadManager.deleteDownloads(chapters)
     }
 
-    fun downloadChapter(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter))
-    fun cancelDownload(chapter: ChapterEntity) = downloadManager.cancel(chapter)
-    fun deleteDownload(chapter: ChapterEntity) = downloadManager.deleteDownload(chapter)
-    fun redownloadChapter(chapter: ChapterEntity) =
-        downloadManager.enqueue(listOf(chapter), force = true)
+    fun downloadAgain(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter), force = true)
 }

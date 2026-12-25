@@ -5,15 +5,12 @@
     <string name="common_yesterday">Kemarin</string>
     <string name="action_pause">Jeda</string>
     <string name="action_resume">Lanjutkan</string>
-    <string name="action_expand">Luaskan</string>
     <string name="action_show_more">Tampilkan lebih banyak</string>
-    <string name="action_collapse">Ciutkan</string>
     <string name="action_set">Setel waktu</string>
     <string name="action_disconnect">Putuskan</string>
     <string name="action_dismiss">Tutup</string>
     <string name="action_skip">Lewati</string>
     <string name="action_next">Berikutnya</string>
-    <string name="status_error">Error</string>
     <string name="status_completed">Selesai</string>
     <string name="status_queued">Dalam antrean</string>
     <string name="status_downloaded">Diunduh</string>
@@ -143,8 +140,6 @@
     <!-- Downloads -->
     <string name="downloads_title">Unduhan</string>
     <string name="downloads_settings">Setelan unduhan</string>
-    <string name="downloads_no_filter_matches">Tidak ada unduhan yang cocok dengan filter yang dipilih.</string>
-    <string name="downloads_clear_filters">Hapus filter</string>
     <string name="downloads_parallel">Unduhan paralel</string>
     <string name="downloads_parallel_summary">Jumlah bab yang diunduh sekaligus</string>
     <string name="downloads_move_to_top">Pindahkan ke atas</string>
@@ -152,14 +147,10 @@
     <string name="downloads_redownload">Unduh lagi</string>
     <string name="downloads_delete_download">Hapus unduhan</string>
     <string name="downloads_empty">Tidak ada unduhan</string>
-    <string name="downloads_filter_downloading">Mengunduh</string>
-    <string name="downloads_filter_queued">Dalam antrean</string>
-    <string name="downloads_filter_done">Selesai</string>
-    <string name="downloads_filter_failed">Gagal</string>
+    <string name="downloads_section_downloading">Mengunduh</string>
+    <string name="downloads_section_failed">Gagal</string>
     <plurals name="downloads_count_downloaded"><item quantity="other">%1$d diunduh</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="other">%1$d dalam antrean</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="other">%1$d sedang diunduh</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="other">%1$d gagal</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">Statistik</string>
@@ -199,6 +190,13 @@
     <string name="updates_unlocked">Terbuka</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Bab %1$s sampai %2$s</string>
+    <string name="log_two_chapters">Bab %1$s dan %2$s</string>
+    <string name="log_progress">%1$d dari %2$d</string>
+    <string name="log_unread">Belum dibaca</string>
+    <string name="chapter_download_failed_retry">Unduhan gagal. Coba lagi.</string>
+    <string name="download_problem_unreadable">Tidak dapat membaca bab ini dari sumber</string>
+    <string name="downloads_section_downloaded">Diunduh</string>
     <string name="history_title">Riwayat</string>
     <string name="history_reading">Bacaan</string>
     <string name="history_browsing">Jelajah</string>

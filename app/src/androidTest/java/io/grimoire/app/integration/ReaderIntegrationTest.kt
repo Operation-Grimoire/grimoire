@@ -14,7 +14,9 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -696,10 +698,14 @@ class ReaderIntegrationTest {
         activity = ActivityScenario.launch(
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, NAV_TARGET_UPDATES),
         )
+        // Chapters of one novel on one day share a row, which opens in place.
+        waitText("Other updates novel")
+        val list = logList()
+        list.performScrollToNode(hasText("Integration book"))
+        compose.onNodeWithText("Integration book").performClick()
         waitText(selectedLabel)
-        val list = compose.onNode(
-            hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
-        )
+        // One chapter that the log has twice is one line, and stands for both entries.
+        compose.onNodeWithText(duplicateLabel).assertDoesNotExist()
         fun select(label: String, begin: Boolean = false) {
             list.performScrollToNode(hasText(label))
             val row = compose.onNodeWithText(label)
@@ -721,7 +727,6 @@ class ReaderIntegrationTest {
             )
         }
         select(selectedLabel, begin = true)
-        select(duplicateLabel)
         select(missingLabel)
         select(otherLabel)
         markSelection(markRead)
@@ -858,7 +863,7 @@ class ReaderIntegrationTest {
         back()
         activity!!.close()
         openHistory()
-        waitText(secondName)
+        waitText(context.getString(R.string.novel_chapter_number, "2"))
 
         val rejectedBody = io { requireNotNull(db.chapterDao().getByUrl(1, secondUrl)) }
         val releaseOpen = CompletableDeferred<ChapterEntity>()
@@ -896,8 +901,121 @@ class ReaderIntegrationTest {
         compose.onNodeWithText(clear).performClick()
         compose.waitForIdle()
     }
+    /** The list of Updates, History or Downloads, not the pages around it. */
+    private fun logList() = compose.onNode(
+        hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
+    )
+    private fun textColor(text: String): Color {
+        val result = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(result) }
+        return result.single().layoutInput.style.color
+    }
+    private fun tab(@StringRes label: Int) =
+        hasText(context.getString(label)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+    private fun waitFor(matcher: SemanticsMatcher) =
+        compose.waitUntil(30_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     private fun waitGone(text: String) =
         compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
+    /** Four chapters of a novel whose source is not installed: read, unread twice, and locked. */
+    private fun seedGroup(status: ChapterDownloadStatus = ChapterDownloadStatus.NONE) = io {
+        db.novelDao().upsert(NovelEntity(id = 2, sourceId = 5, url = "/group", title = "Group novel", favorite = true, notifyOnNewChapters = true))
+        db.chapterDao().insertAll((10L..13L).map {
+            ChapterEntity(
+                id = it, novelId = 2, url = "/group/$it", name = "Part $it", chapterNumber = it.toFloat(),
+                read = it == 10L, locked = it == 13L, downloadStatus = if (it == 13L) 0 else status.ordinal,
+            )
+        })
+    }
+    private fun groupStatuses() = io { db.chapterDao().getChapterMetadataOnce(2).sortedBy { it.id }.map { it.downloadStatus } }
+
+    @Test fun updatesRowOpensInPlaceAndDownloadsWhatIsMissing() = journey("updates-row") {
+        seedGroup()
+        val now = System.currentTimeMillis()
+        io {
+            db.chapterDao().setDownloadStatusBatch(listOf(1L, 2L), ChapterDownloadStatus.DOWNLOADED.ordinal)
+            db.openHelper.writableDatabase.execSQL("UPDATE chapters SET read = 1 WHERE id = 1")
+            fun entry(novel: Long, pkg: String, title: String, chapter: ChapterEntity) = LibraryUpdateEntity(
+                novelId = novel, sourcePackage = pkg, novelUrl = if (novel == 1L) novelUrl else "/group", novelTitle = title,
+                chapterUrl = chapter.url, chapterName = chapter.name, chapterNumber = chapter.chapterNumber, foundAt = now,
+            )
+            db.libraryUpdateDao().insertAll(
+                db.chapterDao().getChapterMetadataOnce(2).map { entry(2, "a.source", "Group novel", it) } +
+                    entry(1, LOCAL_PKG, "Integration book", first()),
+            )
+        }
+        activity = ActivityScenario.launch(
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, NAV_TARGET_UPDATES),
+        )
+        // A novel with notifications gives the page its switch, which begins on that part.
+        waitFor(tab(R.string.novel_notifications_on))
+        compose.onNode(tab(R.string.novel_notifications_on)).assertIsSelected()
+        compose.onNodeWithText("Integration book").assertDoesNotExist()
+        compose.onNode(tab(R.string.updates_tab_all)).assertIsNotSelected().performClick()
+        waitText("Integration book")
+        compose.onNode(tab(R.string.updates_tab_all)).assertIsSelected()
+
+        val unread = hasContentDescription(context.getString(R.string.log_unread))
+        val group = hasText("Group novel") and hasText(context.getString(R.string.log_chapter_range, "10", "13"))
+        compose.onNode(group and unread).assertExists()
+        compose.onNode(hasText("Integration book") and unread).assertDoesNotExist()
+        assertNotEquals(textColor("Group novel"), textColor("Integration book"))
+
+        compose.onNode(group).performClick()
+        waitText("Part 11")
+        logList().performScrollToNode(hasText("Part 13"))
+        compose.onNode(hasText("Part 13") and unread).assertExists()
+        logList().performScrollToNode(hasText("Part 10"))
+        compose.onNode(hasText("Part 10") and unread).assertDoesNotExist()
+        activity!!.recreate()
+        waitText("Part 11")
+        compose.onNode(tab(R.string.updates_tab_all)).assertIsSelected()
+        logList().performScrollToNode(group)
+        compose.onNode(group).performClick()
+        waitGone("Part 11")
+
+        // Selecting swaps the switch for the actions, and back.
+        compose.onNode(group).performTouchInput { longClick() }
+        waitText(context.getString(R.string.updates_delete_from_log))
+        compose.onNode(group).assertIsSelected()
+        compose.waitUntil(10_000) { compose.onAllNodes(tab(R.string.updates_tab_all)).fetchSemanticsNodes().isEmpty() }
+        requireNotNull(activity).onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor(tab(R.string.updates_tab_all))
+
+        // The other row is saved, so one button is left. Without its source the download fails.
+        compose.onNodeWithContentDescription(context.getString(R.string.library_download)).performClick()
+        val failed = ChapterDownloadStatus.ERROR.ordinal
+        compose.waitUntil(30_000) { groupStatuses() == listOf(failed, failed, failed, ChapterDownloadStatus.NONE.ordinal) }
+        waitFor(hasContentDescription(context.getString(R.string.chapter_download_failed_retry)))
+        snapshot("updates-row-passed")
+    }
+
+    @Test fun downloadsShowsItsPartsAndWhyChaptersFailed() = journey("downloads-parts") {
+        seedGroup(ChapterDownloadStatus.ERROR)
+        io { db.chapterDao().setDownloadStatusBatch(listOf(1L, 2L), ChapterDownloadStatus.DOWNLOADED.ordinal) }
+        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        val more = context.getString(R.string.nav_more)
+        waitText(more)
+        compose.onNode(hasText(more) and hasClickAction()).performClick()
+        val downloads = hasText(context.getString(R.string.more_downloads)) and hasClickAction()
+        waitFor(downloads)
+        compose.onNode(downloads).performClick()
+
+        waitText(context.getString(R.string.downloads_section_failed))
+        compose.onNodeWithText(context.getString(R.string.downloads_section_downloading)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.downloads_section_downloaded)).assertExists()
+        compose.onNode(hasText("Integration book") and hasText(context.resources.getQuantityString(R.plurals.history_chapter_count, 2, 2))).assertExists()
+
+        // Trying again tells why, for the novel whose source is gone.
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+        val row = hasText("Group novel") and hasText(context.getString(R.string.log_chapter_range, "10", "12"))
+        waitFor(row)
+        compose.onNode(row).performClick()
+        waitFor(hasText("Part 10") and hasText(context.getString(R.string.update_issue_source_missing)))
+        logList().performScrollToNode(hasText("Part 12"))
+        snapshot("downloads-parts-passed")
+    }
 
     @Test fun historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem() = journey("hidden-history") {
         val hidden = bindings.hiddenCategories()
@@ -926,10 +1044,11 @@ class ReaderIntegrationTest {
             waitGone(selected)
             waitText("Integration book")
 
-            compose.onNodeWithText(context.getString(R.string.history_browsing)).performClick()
+            compose.onNode(tab(R.string.history_browsing)).performClick()
             waitText(context.getString(R.string.history_browsing_empty))
+            compose.onNode(tab(R.string.history_browsing)).assertIsSelected()
             clearHistory(R.string.history_clear_browsing, R.string.history_clear_browsing_title)
-            compose.onNodeWithText(context.getString(R.string.history_reading)).performClick()
+            compose.onNode(tab(R.string.history_reading)).performClick()
             waitText("Integration book")
             clearHistory(R.string.history_clear_reading, R.string.history_clear_reading_title)
             waitText(context.getString(R.string.history_reading_empty))

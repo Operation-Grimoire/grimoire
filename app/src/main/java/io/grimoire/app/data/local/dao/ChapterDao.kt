@@ -373,6 +373,13 @@ interface ChapterDao {
     """)
     fun getAllDownloads(excludeHidden: Boolean): Flow<List<ChapterEntity>>
 
+    @Query("SELECT id FROM chapters WHERE downloadStatus IN (4, 7)")
+    suspend fun getFailedDownloadIds(): List<Long>
+
+    /** Novels with a chapter that is downloading or waits for its turn. */
+    @Query("SELECT DISTINCT novelId FROM chapters WHERE downloadStatus IN (1, 2, 5, 6)")
+    suspend fun getDownloadingNovelIds(): List<Long>
+
     @Query(DOWNLOAD_COUNT_QUERY)
     fun getActiveDownloadCount(excludeHidden: Boolean, statuses: List<Int>): Flow<Int>
 
@@ -387,7 +394,7 @@ interface ChapterDao {
     /**
      * Live chapter rows for exactly the
      * chapters referenced by a library-update log entry, matched on
-     * (novelId, url) via a join against `library_updates`.
+     * (novelId, url).
      *
      * The Updates screen previously resolved live chapter state by loading every
      * chapter of every novel that appears in the log (`WHERE novelId IN (...)`)
@@ -396,17 +403,10 @@ interface ChapterDao {
      * equally-large lookup map; during a sync the chapters table is rewritten
      * constantly, so this Flow re-emitted repeatedly and the
      * old generation was still held while the next was built — double-allocating
-     * enough to OOM the app while the Updates page was open. Joining against the
-     * log bounds the result to the log size instead.
+     * enough to OOM the app while the Updates page was open. This is bounded by
+     * the log size instead.
      */
-    @Query("""
-        SELECT DISTINCT ch.id, ch.novelId, ch.url, ch.name, ch.uploadDate, ch.chapterNumber,
-               ch.translator, ch.read, ch.readProgress, ch.readAnchorItemIndex,
-               ch.readAnchorItemOffset, ch.downloadStatus, ch.queueOrder,
-               ch.firstReadAt, ch.wordCount, ch.locked
-        FROM chapters ch
-        INNER JOIN library_updates lu ON lu.novelId = ch.novelId AND lu.chapterUrl = ch.url
-    """)
+    @Query(LOGGED_CHAPTERS_QUERY)
     fun getChaptersForLogEntries(): Flow<List<ChapterEntity>>
 
     @Query(ALL_CHAPTER_STATS_QUERY)
