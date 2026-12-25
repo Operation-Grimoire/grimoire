@@ -71,11 +71,11 @@ class ChapterListRefresher @Inject constructor(
             // Metadata only: the downloaded text of a big library does not fit in memory.
             val existing = chapterDao.getChapterMetadataOnce(novelId)
             val plan = planChapterRefresh(novelId, existing, fetched)
-            log(novelId, existing.size, fetched.size, plan)
+            val busy = plan.reconcile.moves.isNotEmpty() && (isReadAloud(novelId) || existing.any { activeReader.isActive(it.id) })
+            val outcome = if (plan.refusal != null) "kept" else if (busy) "put off while being read" else "replaced"
+            log(novelId, outcome, existing.size, fetched.size, plan)
             if (plan.refusal != null) return@withTransaction ChapterRefresh.Refused(plan.refusal)
-            if (plan.reconcile.moves.isNotEmpty() && (isReadAloud(novelId) || existing.any { activeReader.isActive(it.id) })) {
-                return@withTransaction ChapterRefresh.Busy
-            }
+            if (busy) return@withTransaction ChapterRefresh.Busy
             val inserted = chapterDao.reconcileChapters(plan.reconcile.deleteIds, plan.reconcile.updates, plan.reconcile.inserts)
             moves = plan.reconcile.moves
             if (moves.isNotEmpty()) {
@@ -91,12 +91,12 @@ class ChapterListRefresher @Inject constructor(
     }
 
     /** Novel id only: a title can belong to a hidden category. */
-    private fun log(novelId: Long, existing: Int, fetched: Int, plan: ChapterRefreshPlan) {
+    private fun log(novelId: Long, outcome: String, existing: Int, fetched: Int, plan: ChapterRefreshPlan) {
         val merge = plan.merge
         if (plan.refusal == null && merge.matchedByName + merge.matchedByNumber + merge.droppedRead == 0) return
         Log.w(
             TAG,
-            "Chapters of novel $novelId: ${if (plan.refusal == null) "replaced" else "kept"} existing=$existing fetched=$fetched" +
+            "Chapters of novel $novelId: $outcome existing=$existing fetched=$fetched" +
                 " byUrl=${merge.matchedByUrl} byName=${merge.matchedByName} byNumber=${merge.matchedByNumber}" +
                 " new=${plan.new.size} readStateDropped=${merge.droppedRead}",
         )

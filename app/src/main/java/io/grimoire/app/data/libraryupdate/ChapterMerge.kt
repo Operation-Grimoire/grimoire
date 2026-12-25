@@ -157,26 +157,28 @@ internal fun isSuspectTruncation(existingCount: Int, fetchedCount: Int, deleteCo
 internal const val SUSPECT_TRUNCATION_MIN_LIST = 20
 
 /**
- * True when fewer than one in ten chapters of an established list were found in the fetched one, by
- * address, title or number. That is another novel, or this one in another language, and what the
- * reader has here belongs to none of its chapters.
+ * True when most of an established list was not found in the fetched one, by address, title or
+ * number, and more than a tenth of the [ofReader] chapters the reader has something on would go
+ * with it: [readerLoses] of them. That is another novel, this one in another language, or a list so
+ * changed that nobody can say which chapter is which.
  */
-internal fun isUnrecognizable(existingCount: Int, deleteCount: Int): Boolean =
-    existingCount >= SUSPECT_TRUNCATION_MIN_LIST && (existingCount - deleteCount) * 10 < existingCount
+internal fun losesTooMuch(existingCount: Int, deleteCount: Int, ofReader: Int, readerLoses: Int): Boolean =
+    existingCount >= SUSPECT_TRUNCATION_MIN_LIST && deleteCount * 2 > existingCount && readerLoses * 10 > ofReader
 
 /**
  * True when a fetched list shouldn't replace the stored one: it came back empty, it looks truncated
- * ([isSuspectTruncation]), or it is unrecognizable and would take something of the reader's with it
- * ([takesFromReader]). Applying it would delete read state and downloaded text.
+ * ([isSuspectTruncation]), or it would take too much of the reader's with it ([losesTooMuch]).
+ * Applying it would delete read state and downloaded text.
  */
 internal fun shouldKeepExistingList(
     existingCount: Int,
     fetchedCount: Int,
     deleteCount: Int,
-    takesFromReader: Boolean = false,
+    ofReader: Int = 0,
+    readerLoses: Int = 0,
 ): Boolean = (fetchedCount == 0 && existingCount > 0) ||
     isSuspectTruncation(existingCount, fetchedCount, deleteCount) ||
-    (takesFromReader && isUnrecognizable(existingCount, deleteCount))
+    losesTooMuch(existingCount, deleteCount, ofReader, readerLoses)
 
 /** The reader read this chapter, began it, or has it downloaded or in the download queue. */
 internal val ChapterEntity.hasReaderState: Boolean
@@ -297,7 +299,8 @@ internal fun planChapterRefresh(novelId: Long, existing: List<ChapterEntity>, fe
     val listed = fetched.distinctBy { it.url to it.name }.size
     val refused = shouldKeepExistingList(
         existing.size, listed, deleted.size,
-        takesFromReader = existing.any { it.id in deleted && it.hasReaderState },
+        ofReader = existing.count { it.hasReaderState },
+        readerLoses = existing.count { it.id in deleted && it.hasReaderState },
     )
     val refusal = if (!refused) null else if (fetched.isEmpty()) ISSUE_NO_CHAPTERS else ISSUE_CHAPTER_LIST_CHANGED
     val new = if (refused) emptyList() else newChapters(existing, fetched, merge)

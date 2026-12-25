@@ -63,6 +63,22 @@ class ImageFileMaintenanceTest {
         assertEquals("picture", File(to, "revision-1/0").readText())
         assertEquals("second", File(to, "revision-2/0").readText())
         assertFalse(from.exists())
+        File(from, "revision-1").mkdirs()
+        File(from, "revision-1/1").writeText("next")
+        assertTrue(moveImageFiles(from, to))
+        assertEquals("picture", File(to, "revision-1/0").readText())
+        assertEquals("next", File(to, "revision-1/1").readText())
+        assertFalse(from.exists())
+    }
+
+    @Test
+    fun imagesThatCannotMoveStay() {
+        val from = folder.newFolder("old")
+        File(from, "0").writeText("picture")
+        // Its parent is a file, so nothing can be put there.
+        File(folder.root, "full").writeText("")
+        assertFalse(moveImageFiles(from, File(folder.root, "full/new")))
+        assertEquals("picture", File(from, "0").readText())
     }
 
     @Test

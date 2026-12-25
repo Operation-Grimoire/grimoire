@@ -1026,8 +1026,11 @@ class LibraryMirror(
                 } ?: continue
                 val id = SyncIds.chapterId(novel.novelId, chapter.url)
                 if (id == resumeId) continue
-                queue(
-                    SyncEdit.PutResume(novel.novelId, id, chapterTitle = chapter.label.title, chapterNumber = chapter.label.number), at,
+                // The stamp was in the service's time: the queue takes the time this device's clock had then.
+                val off = sync.state()?.let { it.time(at) - at } ?: 0
+                sync.queue(
+                    SyncEdit.PutResume(novel.novelId, id, chapterTitle = chapter.label.title, chapterNumber = chapter.label.number),
+                    at - off,
                 )
             }
         }
