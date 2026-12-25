@@ -110,10 +110,11 @@ class OnboardingViewModel @Inject constructor(
 
     internal val signInState: StateFlow<OnboardingSignInState> = combine(
         accountSync.state,
-        syncNetwork.state,
+        syncNetwork.snapshot,
         offlineSignInAttempted,
-        ::onboardingSignInState,
-    ).stateIn(viewModelScope, SharingStarted.Eagerly, OnboardingSignInState.Loading)
+    ) { account, network, offline ->
+        onboardingSignInState(account, network.state, offline)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, OnboardingSignInState.Loading)
 
     init {
         viewModelScope.launch {
@@ -182,7 +183,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun signIn() {
-        if (syncNetwork.state.value == NetworkState.OFFLINE) {
+        if (syncNetwork.current == NetworkState.OFFLINE) {
             offlineSignInAttempted.value = true
             return
         }

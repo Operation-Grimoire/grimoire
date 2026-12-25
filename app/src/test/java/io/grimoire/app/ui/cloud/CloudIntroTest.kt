@@ -14,6 +14,7 @@ import io.grimoire.app.data.preferences.Preference
 import io.grimoire.app.data.preferences.PreferenceStore
 import io.grimoire.app.data.preferences.TourPreferences
 import io.grimoire.app.data.sync.LibraryInstall
+import io.grimoire.app.data.sync.NetworkSnapshot
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.StandInRemote
 import io.grimoire.app.data.sync.SyncNetwork
@@ -173,7 +174,7 @@ class CloudIntroTest {
         assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
 
         // Read-aloud active: does not show, does not mark seen.
-        network.state.value = NetworkState.USABLE
+        network.set(NetworkState.USABLE)
         readAloudActive = true
         val ttsVm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { readAloudActive }, SavedStateHandle())
         ttsVm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
@@ -276,7 +277,10 @@ class CloudIntroTest {
     }
 
     private class MutableNetwork(initial: NetworkState) : SyncNetwork {
-        override val state: MutableStateFlow<NetworkState> = MutableStateFlow(initial)
+        override val snapshot: MutableStateFlow<NetworkSnapshot> = MutableStateFlow(NetworkSnapshot(initial))
+        fun set(state: NetworkState) {
+            snapshot.value = NetworkSnapshot(state, snapshot.value.generation + 1L)
+        }
     }
 
     private class InMemoryPreferenceStore : PreferenceStore {

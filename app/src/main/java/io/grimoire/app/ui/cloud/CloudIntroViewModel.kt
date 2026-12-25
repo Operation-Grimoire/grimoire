@@ -144,7 +144,7 @@ class CloudIntroViewModel internal constructor(
                     alreadySeen = alreadySeen,
                     accountState = accountState.account,
                     restoreFailed = accountState.restoreFailed,
-                    networkState = syncNetwork.state.value,
+                    networkState = syncNetwork.current,
                     isOnFirstScreen = isOnFirstScreen,
                     launchedQuietly = launchedQuietly,
                     tourRunningOrDue = tourRunning || welcomeTourDue,
@@ -177,7 +177,7 @@ class CloudIntroViewModel internal constructor(
         decidedForThisSession = true
         settleJob?.cancel()
         _visible.value = false
-        if (syncNetwork.state.value == NetworkState.OFFLINE) {
+        if (syncNetwork.current == NetworkState.OFFLINE) {
             _feedbackMessageRes.value = R.string.onboarding_cloud_offline
             return
         }
