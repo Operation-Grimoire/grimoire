@@ -64,13 +64,25 @@ internal class LatestPlace(
 internal class ContinuedOpening(private val incognito: () -> Boolean, private val record: (private: Boolean) -> Unit) {
     private val openedInIncognito = incognito()
 
-    private enum class State { LOOKING, MOVED_WHILE_LOOKING, OFFERED, SETTLED }
+    private enum class State { LOOKING, MOVED_WHILE_LOOKING, OFFERED, SETTLED, LEFT }
 
     private var state = State.LOOKING
+    private var contentShown = false
+    private var pendingRecord = false
+
+    /** Text or an image of the chapter is now shown on screen. */
+    fun shown() {
+        if (contentShown || state == State.LEFT) return
+        contentShown = true
+        if (pendingRecord) {
+            pendingRecord = false
+            record(openedInIncognito || incognito())
+        }
+    }
 
     /** The account answered, or cannot be asked. */
     fun looked(offered: Boolean) {
-        if (state == State.SETTLED) return
+        if (state == State.SETTLED || state == State.LEFT) return
         if (offered) state = State.OFFERED else chosen()
     }
 
@@ -90,17 +102,25 @@ internal class ContinuedOpening(private val incognito: () -> Boolean, private va
 
     /** The reader stays with this chapter, or went on from it. */
     fun chosen() {
-        if (state == State.SETTLED) return
+        if (state == State.SETTLED || state == State.LEFT) return
         state = State.SETTLED
-        record(openedInIncognito || incognito())
+        if (contentShown) {
+            record(openedInIncognito || incognito())
+        } else {
+            pendingRecord = true
+        }
     }
 
-    /** The reader took the other chapter. This one was not read. */
-    fun leftForOther() { state = State.SETTLED }
+    /** The reader took the other chapter, or left before this one loaded. This one was not read. */
+    fun leftForOther() {
+        state = State.LEFT
+        pendingRecord = false
+    }
 
-    /** The reader closed. Without an answer by then, only a chapter that was read in counts. */
+    /** The reader closed. Without an answer by then, only a chapter that was shown and read in counts. */
     fun closed() {
-        if (state == State.MOVED_WHILE_LOOKING) chosen()
+        if (state == State.MOVED_WHILE_LOOKING && contentShown) chosen()
+        pendingRecord = false
     }
 }
 

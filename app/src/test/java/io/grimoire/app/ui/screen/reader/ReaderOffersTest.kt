@@ -131,6 +131,7 @@ class ReaderOffersTest {
     @Test fun continueRecordsTheChapterOnlyOnceTheAccountWasAsked() {
         var recorded = 0
         val opening = ContinuedOpening({ false }) { recorded++ }
+        opening.shown()
         opening.moved()
         assertEquals("Another device may have opened a newer one", 0, recorded)
         opening.looked(offered = false)
@@ -139,10 +140,38 @@ class ReaderOffersTest {
         assertEquals(1, recorded)
     }
 
+    @Test fun continueNeverRecordsUntilContentIsActuallyShownAndCountsAfterRetry() {
+        // Error, Cloudflare check, empty chapter, or leaving while loading: never recorded.
+        var failedCount = 0
+        val failed = ContinuedOpening({ false }) { failedCount++ }
+        failed.looked(offered = false)
+        assertEquals("Must not record before text or image is shown", 0, failedCount)
+        failed.closed()
+        assertEquals(0, failedCount)
+
+        // Leaving for another chapter before content loads: never recorded even if shown fires late.
+        var leftCount = 0
+        val left = ContinuedOpening({ false }) { leftCount++ }
+        left.looked(offered = false)
+        left.leftForOther()
+        left.shown()
+        assertEquals(0, leftCount)
+
+        // Retry succeeds after "Try again": recorded once content is shown.
+        var retriedCount = 0
+        val retried = ContinuedOpening({ false }) { retriedCount++ }
+        retried.looked(offered = false)
+        assertEquals(0, retriedCount)
+        retried.shown()
+        assertEquals(1, retriedCount)
+        retried.shown()
+        assertEquals(1, retriedCount)
+    }
+
     @Test fun aNewerChapterElsewhereStaysTheLastOneUntilTheReaderStaysWithThisOne() {
         fun recorded(then: ContinuedOpening.() -> Unit): Int {
             var recorded = 0
-            ContinuedOpening({ false }) { recorded++ }.apply { moved(); looked(offered = true); then() }
+            ContinuedOpening({ false }) { recorded++ }.apply { shown(); moved(); looked(offered = true); then() }
             return recorded
         }
         assertEquals("Closed without an answer", 0, recorded { closed() })
@@ -153,17 +182,17 @@ class ReaderOffersTest {
 
     @Test fun aReaderClosedBeforeTheAnswerCountsOnlyWhenTheChapterWasReadIn() {
         var recorded = 0
-        ContinuedOpening({ false }) { recorded++ }.closed()
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); closed() }
         assertEquals(0, recorded)
-        ContinuedOpening({ false }) { recorded++ }.apply { moved(); closed(); looked(offered = false) }
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); moved(); closed(); looked(offered = false) }
         assertEquals(1, recorded)
     }
 
     @Test fun aChapterThatWasReadWholeBeforeTheAnswerCountsAndIsNoAnswerToAnOffer() {
         var recorded = 0
-        ContinuedOpening({ false }) { recorded++ }.apply { readWhole(); closed() }
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); readWhole(); closed() }
         assertEquals(1, recorded)
-        ContinuedOpening({ false }) { recorded++ }.apply { looked(offered = true); readWhole(); closed() }
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); looked(offered = true); readWhole(); closed() }
         assertEquals("Chapter 10 of the other device stays the last one", 1, recorded)
     }
 
@@ -172,6 +201,7 @@ class ReaderOffersTest {
         for ((before, then) in listOf(false to false, false to true, true to false)) {
             var incognito = before
             val opening = ContinuedOpening({ incognito }) { recorded += it }
+            opening.shown()
             opening.looked(offered = true)
             incognito = then
             opening.moved()

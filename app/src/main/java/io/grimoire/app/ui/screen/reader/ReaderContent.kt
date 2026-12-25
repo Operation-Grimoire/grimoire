@@ -37,6 +37,10 @@ internal class ReaderContent(
     /** The text at the top of the page as last seen, for a page that is laid out again: turned, or in another font size. */
     var shown: PageTarget? = null
 
+    /** True when the chapter holds at least one non-blank text paragraph or image to display. */
+    val hasShownContent: Boolean
+        get() = projection.body.any { !it.page.isSeparator }
+
     /** What [page] shows as its text: the stored one, or that with only its white space changed. */
     fun textOf(page: ProjectedPage): String = readable[page.canonicalOrdinal] ?: page.page.text
 

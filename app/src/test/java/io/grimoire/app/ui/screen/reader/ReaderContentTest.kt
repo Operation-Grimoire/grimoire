@@ -216,4 +216,16 @@ class ReaderContentTest {
         assertFalse(shouldPromoteCompletedEnd(0.95f, isRead = true, isNext = false))
         assertTrue(shouldPromoteCompletedEnd(0.4f, isRead = true, isNext = true))
     }
+
+    @Test fun hasShownContentRequiresAtLeastOneNonBlankTextOrImage() {
+        fun content(vararg content: PageContent) = androidReaderContent(
+            7, key, LoadedChapter(content.mapIndexed { i, c -> NovelPage(i, c) }, ChapterOrigin.SOURCE),
+        )
+        assertFalse(content().hasShownContent)
+        assertFalse(content(PageContent.Text(""), PageContent.Text("   \n\t  ")).hasShownContent)
+        assertFalse(content(PageContent.Separator(), PageContent.Text("   ")).hasShownContent)
+        assertTrue(content(PageContent.Text("Hello")).hasShownContent)
+        assertTrue(content(PageContent.Image("https://example.com/1.png")).hasShownContent)
+        assertTrue(content(PageContent.Separator(), PageContent.Image("https://example.com/1.png")).hasShownContent)
+    }
 }

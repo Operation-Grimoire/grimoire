@@ -18,7 +18,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.preferences.IncognitoManager
 import io.grimoire.app.data.preferences.TtsPreferences
+import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.util.ContentLanguages
 import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.state.ReadingStateFacade
@@ -66,6 +68,8 @@ class TtsPlaybackManager @Inject constructor(
     private val ttsPreferences: TtsPreferences,
     private val chapterDao: ChapterDao,
     private val novelDao: NovelDao,
+    private val openedHistory: AndroidOpenedHistory,
+    private val incognitoManager: IncognitoManager,
     readingStateDao: ReadingStateDao,
     readingStateFacade: ReadingStateFacade,
 ) {
@@ -122,6 +126,8 @@ class TtsPlaybackManager @Inject constructor(
     private var places: SpokenPlaces? = null
     private var utteranceIndex = 0
     private var generation = 0
+    private var spokenGeneration = -1
+    private var pendingChapterContent: TtsChapterContent? = null
     private var speechAttempt = 0
     private val callbacks = TtsUtteranceCallbacks()
 
@@ -178,7 +184,6 @@ class TtsPlaybackManager @Inject constructor(
                 novelTitle = it.title
                 novelLanguage = it.language
             }
-            novelDao.updateLastReadAt(novelId, System.currentTimeMillis())
             updateNowPlaying()
 
             // Configure before init() so the cloud engine sees the API key.
@@ -316,6 +321,7 @@ class TtsPlaybackManager @Inject constructor(
     private fun retireChapter() {
         generation++
         speechAttempt = 0
+        pendingChapterContent = null
         callbacks.clear()
         completionWriter.retire()
         _chapterContent.value = null
@@ -334,7 +340,6 @@ class TtsPlaybackManager @Inject constructor(
             withContext(Dispatchers.Default) { TtsChapterInput.fromLoaded(loaded) }
         }
         currentCoroutineContext().ensureActive()
-        _nowPlaying.value?.let { _chapterContent.value = TtsChapterContent(it, input.loaded) }
         val locale = languageResolver.resolveLocale(novelLanguage)
         val (spoken, places) = withContext(Dispatchers.Default) {
             val spoken = TtsTextChunker.chunk(input.spokenPages, locale)
@@ -358,6 +363,7 @@ class TtsPlaybackManager @Inject constructor(
         if (!requestAudioFocus()) return fail(TtsFailure.AUDIO_BUSY)
         registerNoisy()
         mediaSession?.isActive = true
+        pendingChapterContent = _nowPlaying.value?.let { TtsChapterContent(it, input.loaded) }
         _state.value = TtsPlaybackState.PLAYING
         speakCurrent()
     }
@@ -392,8 +398,27 @@ class TtsPlaybackManager @Inject constructor(
         }
     }
 
+    private fun onChapterSpoken() {
+        if (spokenGeneration == generation) return
+        spokenGeneration = generation
+        pendingChapterContent?.let {
+            _chapterContent.value = it
+            pendingChapterContent = null
+        }
+        val chapter = chapters.getOrNull(chapterIndex) ?: return
+        val now = System.currentTimeMillis()
+        openedHistory.open(pkg, incognitoManager.enabled.value, now) { chapter }
+        scope.launch { novelDao.updateLastReadAt(chapter.novelId, now) }
+    }
+
     private val engineListener = object : TtsEngine.Listener {
-        override fun onStart(utteranceId: String) = Unit
+        override fun onStart(utteranceId: String) {
+            scope.launch {
+                if (_state.value != TtsPlaybackState.PLAYING) return@launch
+                if (!callbacks.isCurrent(utteranceId)) return@launch
+                onChapterSpoken()
+            }
+        }
 
         override fun onDone(utteranceId: String) {
             val deliveredState = _state.value
@@ -403,6 +428,7 @@ class TtsPlaybackManager @Inject constructor(
                 val playing = _state.value == TtsPlaybackState.PLAYING
                 if (!playing && _state.value != TtsPlaybackState.PAUSED) return@launch
                 callbacks.finish(utteranceId, deliveredState == TtsPlaybackState.PLAYING, acceptedAt) ?: return@launch
+                onChapterSpoken()
                 if (playing) advanceCompletedUtterance()
             }
         }

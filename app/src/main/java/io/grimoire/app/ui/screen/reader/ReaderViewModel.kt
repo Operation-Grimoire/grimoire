@@ -401,14 +401,13 @@ class ReaderViewModel @Inject constructor(
                 savedStateHandle[CONTINUED] = false
                 recordOpening(private) { requestedChapter.await() }
             }
-        } else recordOpening { requestedChapter.await() }
+        }
         viewModelScope.launch {
             val chapter = requestedChapter.await() ?: run {
                 _error.value = ReaderLoadError.CHAPTER_MISSING
                 _isLoading.value = false
                 return@launch
             }
-            novelDao.updateLastReadAt(chapter.novelId, System.currentTimeMillis())
             novelDao.getById(chapter.novelId)?.let { novel ->
                 completionNovelKey = NovelKey(novel.sourceId, novel.url)
                 novelIdForAlign = novel.id
@@ -555,6 +554,7 @@ class ReaderViewModel @Inject constructor(
                 if (index < 0) return dismissOffer()
                 savedStateHandle[CONTINUED] = false
                 continued?.leftForOther()
+                continued = null
                 leaveShownWhole()
                 flushProgress()
                 _currentIndex.value = index
@@ -584,12 +584,24 @@ class ReaderViewModel @Inject constructor(
         persistenceScope.launch { readingPlaceDao.forget(id) }
     }
 
-    /** Records a chapter switch for history and process-death restore. */
+    /** Updates process-death restore state and retires any initial Continue gate on chapter switch. */
     private fun onChapterChanged(url: String) {
         savedStateHandle["chapterUrl"] = url
-        val chapter = _chapters.value.firstOrNull { it.url == url } ?: return
-        continued?.chosen()
-        recordOpening { chapter }
+        val active = continued ?: return
+        savedStateHandle[CONTINUED] = false
+        if (_content.value?.hasShownContent == true) active.chosen() else active.leftForOther()
+        continued = null
+    }
+
+    /** Records reading history and last-read time once the chapter's text or image is shown. */
+    private fun onChapterShown(shown: ChapterEntity, preloaded: Boolean) {
+        val active = continued
+        if (active != null && shown.url == initialChapterUrl) {
+            active.shown()
+        } else if (!preloaded) {
+            recordOpening { shown }
+        }
+        viewModelScope.launch { novelDao.updateLastReadAt(shown.novelId, System.currentTimeMillis()) }
     }
 
     /**
@@ -676,6 +688,7 @@ class ReaderViewModel @Inject constructor(
                 finishedElsewhere.value = opening.finished
                 _content.value = prepared
                 _positionMessage.value = prepared.notice()
+                if (prepared.hasShownContent) onChapterShown(shown, preloaded = preloaded != null)
                 persistenceScope.launch { synchronizeVisualWriter() }
                 recordWordCount(fresh, loaded.pages)
             } catch (cancelled: CancellationException) {
