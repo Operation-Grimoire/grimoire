@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.local.entity.ChapterEntity
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,6 +23,7 @@ class TtsController @Inject constructor(
     val nowPlaying: StateFlow<TtsNowPlaying?> = manager.nowPlaying
     val chapterContent: StateFlow<TtsChapterContent?> = manager.chapterContent
     val progress: StateFlow<TtsProgress> = manager.progress
+    val savedPlaces: SharedFlow<SpokenPlace> = manager.savedPlaces
     val failure: StateFlow<TtsFailure?> = manager.failure
     internal val completionNotice = manager.completionNotice
 

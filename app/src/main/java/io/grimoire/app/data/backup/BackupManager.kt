@@ -18,7 +18,6 @@ import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY
 import io.grimoire.app.data.local.SourceIdMigrator
 import io.grimoire.app.data.local.resolveSourceId
 import io.grimoire.app.data.local.dao.CategoryDao
-import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.NuBookmarkDao
 import io.grimoire.app.data.local.dao.RepoDao
@@ -67,7 +66,6 @@ sealed class RestoreResult {
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val novelDao: NovelDao,
-    private val chapterDao: ChapterDao,
     private val categoryDao: CategoryDao,
     private val repoDao: RepoDao,
     private val nuBookmarkDao: NuBookmarkDao,
@@ -266,7 +264,7 @@ class BackupManager @Inject constructor(
             if (!first) out.writeUtf8(",")
             first = false
             // Only chapters with restorable state — untouched ones are re-scraped on open.
-            val chapters = chapterDao.getBackupChaptersOnce(n.id)
+            val chapters = database.backupChapters(n.id)
             // Build one novel at a time and stream it, then let the GC reclaim chapters.
             val backupNovel = BackupNovel(
                 sourceId = n.sourceId,
@@ -296,22 +294,7 @@ class BackupManager @Inject constructor(
                 overrideDescription = n.overrideDescription,
                 overrideStatus = n.overrideStatus,
                 overrideGenres = n.overrideGenres,
-                chapters = chapters.map { c ->
-                    BackupChapter(
-                        url = c.url,
-                        name = c.name,
-                        uploadDate = c.uploadDate,
-                        chapterNumber = c.chapterNumber,
-                        translator = c.translator,
-                        read = c.read,
-                        readProgress = c.readProgress,
-                        readAnchorItemIndex = c.readAnchorItemIndex,
-                        readAnchorItemOffset = c.readAnchorItemOffset,
-                        locked = c.locked,
-                        firstReadAt = c.firstReadAt,
-                        wordCount = c.wordCount,
-                    )
-                },
+                chapters = chapters,
             )
             json.encodeToStream(BackupNovel.serializer(), backupNovel, out)
         }
@@ -430,13 +413,7 @@ class BackupManager @Inject constructor(
             val effectiveId = if (existing != null && novelId == -1L) existing.id else novelId
             novelCount++
             chapterCount += novel.chapters.size
-            if (novel.chapters.isNotEmpty()) {
-                val existingChapters = chapterDao.getChaptersOnce(effectiveId).associateBy { it.url }
-                val merged = novel.chapters.map { c ->
-                    mergeBackupChapter(c, existingChapters[c.url], effectiveId)
-                }
-                chapterDao.restoreChapters(merged)
-            }
+            if (novel.chapters.isNotEmpty()) database.restoreChapters(effectiveId, novel.chapters)
         }
         return RestoreResult.Success(novelCount, chapterCount)
     }

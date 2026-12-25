@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ fun ReaderParagraph(
     paragraphSpacing: Int,
     effectActive: Boolean,
     wave: GrimoireWaveClock,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     // Sources that opt into rich formatting populate
     // `formattedText` with the constrained-HTML subset that
@@ -91,6 +93,7 @@ fun ReaderParagraph(
     Text(
         text = displayText,
         style = textStyle,
+        onTextLayout = onTextLayout,
         modifier = Modifier
             .fillMaxWidth()
             .then(

@@ -62,6 +62,8 @@
     <string name="reader_previous_chapter">Poprzedni rozdział</string>
     <string name="reader_next_chapter">Następny rozdział</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">Tylko w chmurze</string>
+    <string name="library_cloud_downloading">Pobieranie</string>
     <string name="library_locked_chapters">Zablokowane rozdziały</string>
     <string name="library_unread_count">Nieprzeczytane: %1$d</string>
     <string name="novel_your_rating">Twoja ocena</string>

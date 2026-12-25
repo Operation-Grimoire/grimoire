@@ -27,12 +27,16 @@ import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.reading.ActiveReaderTracker
+import io.grimoire.app.data.tts.TtsPlaybackManager
+import io.grimoire.app.data.tts.TtsPlaybackState
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.OkHttpBookFileTransport
 import io.grimoire.app.data.sync.OkHttpNudgeConnector
 import io.grimoire.app.data.sync.OkHttpSyncTransport
 import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SendOnLeave
+import io.grimoire.app.data.sync.SendOnLeaveWorker
 import io.grimoire.app.data.sync.SyncNudges
 import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.sync.SyncOnForeground
@@ -45,6 +49,9 @@ import io.grimoire.app.util.isMainProcess
 import io.grimoire.reading.sync.HttpBookLocker
 import io.grimoire.reading.sync.HttpCellRemote
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -112,6 +119,7 @@ object AccountModule {
             else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
         },
         deferIfChapterActive = activeReader::deferIfActive,
+        isChapterOpen = activeReader::isActive,
         deferredReleases = activeReader.releasedDeferred,
     )
 
@@ -134,7 +142,7 @@ object AccountModule {
             place = files::place,
             imported = { url, name -> importer.importKept(url, name) },
             session = { runner.get().connection?.session },
-            changed = { runner.get().nudge() },
+            changed = { runner.get().changed() },
         )
     }
 
@@ -204,7 +212,7 @@ object AccountModule {
     /**
      * Whoever comes back to the app sees what they read elsewhere, and while it is in the
      * foreground, changes from other devices arrive over the nudge socket. Leaving the app
-     * closes the socket.
+     * closes the socket and sends the reading place.
      */
     @Provides
     @IntoSet
@@ -213,16 +221,52 @@ object AccountModule {
         runner: dagger.Lazy<SyncRunner>,
         nudges: dagger.Lazy<SyncNudges>,
         account: dagger.Lazy<AccountSync>,
+        leaving: dagger.Lazy<SendOnLeave>,
     ): AppStartHook = AppStartHook {
         if (isMainProcess(context)) {
             nudges.get().start()
             ProcessLifecycleOwner.get().lifecycle.addObserver(
-                SyncOnForeground(background = { nudges.get().background() }) {
-                    runner.get().refresh()
+                SyncOnForeground(
+                    background = {
+                        nudges.get().background()
+                        leaving.get().left()
+                    },
+                ) {
+                    runner.get().returned()
                     nudges.get().foreground()
                     account.get().onForeground()
                 },
             )
+        }
+    }
+
+    @Provides
+    @Singleton
+    fun provideSendOnLeave(
+        @ApplicationContext context: Context,
+        runner: SyncRunner,
+        incognito: IncognitoManager,
+        @SyncScope scope: CoroutineScope,
+    ): SendOnLeave = SendOnLeave(runner, scope, { incognito.enabled.value }) { SendOnLeaveWorker.enqueue(context) }
+
+    /** Read-aloud that ends with nobody looking at the app is the last thing that kept it running. */
+    @Provides
+    @IntoSet
+    fun sendWhenReadAloudEnds(
+        @ApplicationContext context: Context,
+        playback: dagger.Lazy<TtsPlaybackManager>,
+        nudges: dagger.Lazy<SyncNudges>,
+        leaving: dagger.Lazy<SendOnLeave>,
+        @SyncScope scope: CoroutineScope,
+    ): AppStartHook = AppStartHook {
+        if (isMainProcess(context)) {
+            scope.launch {
+                playback.get().state
+                    .map { it == TtsPlaybackState.IDLE || it == TtsPlaybackState.ERROR }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect { ended -> if (ended && !nudges.get().inForeground.value) leaving.get().left() }
+            }
         }
     }
 
@@ -242,7 +286,7 @@ object AccountModule {
         if (isMainProcess(context)) scope.launch { auth.get().followSync() }
     }
 
-    /** What is read in incognito stays on the device: the mirror's triggers hear of the switch. */
+    /** What is read in incognito stays on the device: the mirror's triggers hear of the switch, also when nothing is written. */
     @Provides
     @IntoSet
     fun syncIncognito(

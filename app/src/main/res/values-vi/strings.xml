@@ -108,8 +108,20 @@
     <string name="library_update_category">Cập nhật “%1$s”</string>
     <string name="library_updating_category">Đang cập nhật “%1$s”</string>
     <string name="library_remove_from_library">Xóa khỏi thư viện</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="other">Xóa %1$d truyện khỏi thư viện? Các chương đã tải và tiến độ đọc vẫn được giữ lại.</item>
+    <string name="library_remove_title">Xóa %1$s?</string>
+    <string name="library_remove_everywhere">Sách sẽ bị xóa khỏi thư viện trên tất cả thiết bị của bạn.</string>
+    <string name="library_remove_here">Sách sẽ bị xóa khỏi thư viện của bạn.</string>
+    <string name="library_remove_keeps_file">Tệp của sách vẫn ở trong Book Locker của bạn.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="other">Xóa %1$d tiểu thuyết khỏi thư viện?</item>
+    </plurals>
+    <string name="library_remove_imported">Sách đã nhập: %1$d.</string>
+    <string name="library_remove_novels_everywhere">Chúng sẽ bị xóa khỏi thư viện trên tất cả thiết bị của bạn.</string>
+    <string name="library_remove_novels_here">Chúng sẽ bị xóa khỏi thư viện của bạn.</string>
+    <string name="library_remove_keeps_files">Các tệp trong Book Locker của bạn vẫn ở đó.</string>
+    <string name="library_removed">Đã xóa khỏi thư viện</string>
+    <plurals name="library_removed_novels">
+        <item quantity="other">Đã xóa %1$d tiểu thuyết</item>
     </plurals>
 
     <!-- Library selection and category picker -->
@@ -122,6 +134,7 @@
     <string name="action_select_all">Chọn tất cả</string>
     <string name="move_to_category_title">Chuyển vào danh mục</string>
     <string name="current_category">Danh mục hiện tại</string>
+    <string name="category_uncategorized">Chưa phân loại</string>
     <string name="unlock_hidden_categories">Mở khóa danh mục ẩn</string>
 
     <!-- Library filters and sorting -->

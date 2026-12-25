@@ -210,6 +210,7 @@
     <string name="update_issue_source_missing">未安装对应书源</string>
     <string name="update_issue_no_chapters">书源未返回章节，已保留你的列表。</string>
     <string name="update_issue_chapter_list_changed">书源中少了许多章节，已保留你的列表。</string>
+    <string name="update_issue_chapters_unrecognised">书源的章节与已保存的章节不符，已保留你的列表。</string>
     <string name="update_issue_incomplete_data">书源缺少标题或封面，已保留原有内容。</string>
     <string name="update_issue_many_chapters">一次出现的章节过多，未列入更新</string>
     <string name="update_issue_no_connection">无网络连接</string>
@@ -252,7 +253,7 @@
     <string name="tts_error_source_unavailable">来源不可用。下载本章即可离线收听</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">暂停记录历史</string>
+    <string name="more_incognito_summary">暂停记录历史和同步阅读进度</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d 个新章节</item></plurals>
     <string name="more_history_today">今天读过</string>
     <string name="more_history_yesterday">昨天读过</string>

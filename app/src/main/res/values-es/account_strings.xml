@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">¿Cerrar sesión?</string>
     <string name="account_sign_out_confirm_body">Tu biblioteca se queda en este dispositivo. La sincronización se pausa mientras la sesión está cerrada. Es posible que se pierdan algunos cambios sin sincronizar.</string>
     <string name="account_what_syncs">Qué se sincroniza</string>
-    <string name="account_what_syncs_local">Las extensiones y los ajustes de la app se quedan en este dispositivo.</string>
+    <string name="account_what_syncs_local">El historial de lectura, las extensiones y los ajustes de la app se quedan en este dispositivo.</string>
     <string name="account_what_syncs_books">Libros EPUB y TXT importados</string>
     <string name="account_what_syncs_pin">PIN de las categorías ocultas</string>
     <string name="account_what_syncs_reading">Capítulos leídos y posición de lectura</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Cambios que no se pudieron sincronizar: %1$d</string>
     <string name="sync_status_synced">Última sincronización: %1$s</string>
     <string name="sync_status_retrying">No se pudo sincronizar ahora. Próximo intento: %1$s</string>
+    <string name="sync_status_waiting">Hay cambios pendientes de enviar</string>
+    <string name="sync_status_waiting_body">Están guardados en este dispositivo. Próximo intento: %1$s</string>
     <string name="sync_status_not_accepted">No se pudo confirmar tu inicio de sesión. Sincroniza ahora, o cierra sesión y vuelve a entrar.</string>
     <string name="sync_status_not_provisioned">Tu cuenta aún se está configurando. Toca Sincronizar ahora en un momento.</string>
     <string name="sync_status_deleting">Esta cuenta se está eliminando, así que ya no se sincroniza.</string>

@@ -32,7 +32,7 @@ ui/                  Compose UI (Scaffold, NavHost, screens, ViewModels)
   theme/               Android wrapper (dynamic color, system bars); palettes live in :shared-ui
   update/
 data/
-  local/               Room: AppDatabase, 12 DAOs, 14 entities
+  local/               Room: AppDatabase, 13 DAOs, 16 entities
   preferences/         16 DataStore-backed pref classes + PreferenceStore
   source/              ChapterListFetcher + paginated-source helpers
   download/            DownloadManager / Service / ChapterImageStore
@@ -182,18 +182,23 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Which update problems need attention (More, Updates) | `data/libraryupdate/UpdateProblems.kt`; the list by source is `ui/screen/updates/UpdateIssueSources.kt` |
 | Progress of a running library update | `data/libraryupdate/LibraryUpdateMonitor.kt`, `ui/screen/updates/UpdatesStatusLine.kt` |
 | List of all settings, settings search | `ui/settings/SettingEntry.kt` + `SettingsListTest`, `ui/screen/search/*` |
+| Reading place on several devices: the rule, what is kept, the reader's offer | `reading-core`'s `place/PlaceRule.kt` + `ContinueRule.kt`, `data/local/ReadingPlace*.kt`, `ui/screen/reader/ReaderOffers.kt` ([`docs/sync.md`](docs/sync.md)) |
 | Overflow menu, floating pill, filter icon | `ui/component/ActionsMenu.kt`, `FloatingToolbar.kt`, `FiltersButton.kt` |
 | Progress line and what a cover shows (count, line, check) | `shared-ui`'s `component/ReadProgressLine.kt`, `library/ReadingMarks.kt` |
 | Novel page: read count, main button | `ui/screen/browse/NovelProgress.kt` |
 | Chapters read per week | `data/reading/ReadingWeeks.kt`, `ui/screen/more/statistics/WeeklyChart.kt` |
 | More tab dot and More's update counts (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `ui/screen/more/MoreViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
 | Selection bar (three labeled actions + overflow) | `SelectionActionBar` in `shared-ui`'s `component/SelectionBars.kt` |
-| Room schema (version 41; exported to `app/schemas`) | `data/local/AppDatabase.kt`, `data/local/entity/*` |
+| Room schema (version 42; exported to `app/schemas`) | `data/local/AppDatabase.kt`, `data/local/entity/*` |
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |
 | Replacing a novel's chapter list (every refresh goes through it; what follows a chapter to a new address, when a list is refused) | `data/libraryupdate/ChapterListRefresher.kt` |
 | Which fetched chapter is which saved one (pure) | `data/libraryupdate/ChapterMerge.kt`, `ChapterNumberMatch.kt` + `ChapterListReplacedTest`, `ChapterListMatchTest`, `ChapterListNewsTest` |
 | Backup format | `data/backup/BackupModels.kt` |
+| The text of an EPUB chapter: what counts, paragraphs, title (one rule for Android and Desktop, `docs/epub-text.md`) | `reading-core`'s `io.grimoire.reading.epub` + `EpubDocumentTest`; reading the file is `data/epub/EpubParser.kt` |
+| Storing a parsed book (rows stay, the saved place moves), and new text for books already in the library | `data/book/BookChapterWriter.kt`, `BookText.kt` + `BookTextTest`, `BookTextUpdater.kt` |
+| The name to show for a category ("Uncategorized" for the built-in one until the user names it; never show `CategoryEntity.name`) | `ui/component/CategoryName.kt` + `CategoryNameTest` |
+| Which imported books are in the Book Locker only | `data/library/CloudBooks.kt` |
 | Why a book was not imported (typed failure → localized text) | `data/book/BookImportFailure.kt` |
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |
 | GitHub OAuth | `auth/github/*` and `di/GitHubAuthModule.kt` |

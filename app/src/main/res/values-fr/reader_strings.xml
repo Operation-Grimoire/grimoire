@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">Le site web n’a pas répondu</string>
     <string name="reader_exit_unsaved">Votre dernière progression de lecture n’est pas enregistrée</string>
     <string name="reader_leave_without_saving">Quitter sans enregistrer</string>
+    <string name="reader_offer_chapter">Dernière lecture sur un autre appareil : « %1$s »</string>
+    <string name="reader_offer_finished">Vous avez terminé ce chapitre sur un autre appareil</string>
+    <string name="reader_offer_further">Vous étiez plus loin sur un autre appareil (%1$d %%)</string>
+    <string name="reader_offer_go_there">Y aller</string>
+    <string name="reader_offer_opened">Ouvert là où vous étiez sur un autre appareil</string>
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Paysage</string>
     <string name="reader_orientation_portrait">Portrait</string>

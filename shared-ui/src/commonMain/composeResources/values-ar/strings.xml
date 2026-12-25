@@ -66,6 +66,8 @@
     <string name="reader_previous_chapter">الفصل السابق</string>
     <string name="reader_next_chapter">الفصل التالي</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">في السحابة فقط</string>
+    <string name="library_cloud_downloading">قيد التنزيل</string>
     <string name="library_locked_chapters">فصول مقفلة</string>
     <string name="library_unread_count">غير مقروء: %1$d</string>
     <string name="novel_your_rating">تقييمك</string>

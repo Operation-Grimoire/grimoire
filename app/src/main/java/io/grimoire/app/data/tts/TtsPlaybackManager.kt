@@ -28,6 +28,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,6 +89,11 @@ class TtsPlaybackManager @Inject constructor(
     private val _progress = MutableStateFlow(TtsProgress())
     val progress: StateFlow<TtsProgress> = _progress.asStateFlow()
 
+    private val _savedPlaces = MutableSharedFlow<SpokenPlace>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each place when it is saved. The one before is gone: a page that opens reads it from the database. */
+    val savedPlaces: SharedFlow<SpokenPlace> = _savedPlaces.asSharedFlow()
+
     private val _failure = MutableStateFlow<TtsFailure?>(null)
     val failure: StateFlow<TtsFailure?> = _failure.asStateFlow()
 
@@ -109,6 +118,7 @@ class TtsPlaybackManager @Inject constructor(
     private var activeEngine: TtsEngine? = null
     private var engineInitialized = false
     private var utterances: List<Utterance> = emptyList()
+    private var places: SpokenPlaces? = null
     private var utteranceIndex = 0
     private var generation = 0
     private var speechAttempt = 0
@@ -325,7 +335,13 @@ class TtsPlaybackManager @Inject constructor(
         currentCoroutineContext().ensureActive()
         _nowPlaying.value?.let { _chapterContent.value = TtsChapterContent(it, input.loaded) }
         val locale = languageResolver.resolveLocale(novelLanguage)
-        utterances = TtsTextChunker.chunk(input.pages, locale)
+        val (spoken, places) = withContext(Dispatchers.Default) {
+            val spoken = TtsTextChunker.chunk(input.spokenPages, locale)
+            spoken to SpokenPlaces(input.spokenPages, spoken)
+        }
+        currentCoroutineContext().ensureActive()
+        utterances = spoken
+        this.places = places
         if (utterances.isEmpty()) {
             if (autoAdvance() && chapterIndex < chapters.size - 1) {
                 return startChapter(chapterIndex + 1, null, startIndex = 0)
@@ -333,7 +349,7 @@ class TtsPlaybackManager @Inject constructor(
             return fail(TtsFailure.NO_TEXT)
         }
 
-        utteranceIndex = chapterStartUtterance(chapter.read, chapter.readProgress, utterances.size, startIndex)
+        utteranceIndex = places.start(chapter.read, chapter.readProgress.toDouble(), startIndex)
         configureEngine(locale)
         currentCoroutineContext().ensureActive()
         completionWriter.bind(input)
@@ -416,10 +432,10 @@ class TtsPlaybackManager @Inject constructor(
 
     private suspend fun persistProgress() {
         val chapter = chapters.getOrNull(chapterIndex) ?: return
-        if (utterances.isEmpty()) return
-        val fraction = ((utteranceIndex + 1).toFloat() / utterances.size).coerceIn(0f, 1f)
+        val place = places?.takeIf { utterances.isNotEmpty() }?.after(utteranceIndex) ?: return
         try {
-            chapterDao.setReadProgress(chapter.id, fraction)
+            chapterDao.setReadProgress(chapter.id, place.toFloat())
+            _savedPlaces.tryEmit(SpokenPlace(chapter.id, place.toFloat()))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

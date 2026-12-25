@@ -118,13 +118,30 @@
     <string name="library_update_category">تحديث «%1$s»</string>
     <string name="library_updating_category">جارٍ تحديث «%1$s»</string>
     <string name="library_remove_from_library">إزالة من المكتبة</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="zero">هل تريد إزالة %1$d رواية من مكتبتك؟ ستبقى الفصول المنزّلة وتقدّم القراءة محفوظة.</item>
-        <item quantity="one">هل تريد إزالة %1$d رواية من مكتبتك؟ ستبقى الفصول المنزّلة وتقدّم القراءة محفوظة.</item>
-        <item quantity="two">هل تريد إزالة %1$d روايتين من مكتبتك؟ ستبقى الفصول المنزّلة وتقدّم القراءة محفوظة.</item>
-        <item quantity="few">هل تريد إزالة %1$d روايات من مكتبتك؟ ستبقى الفصول المنزّلة وتقدّم القراءة محفوظة.</item>
-        <item quantity="many">هل تريد إزالة %1$d روايةً من مكتبتك؟ ستبقى الفصول المنزّلة وتقدّم القراءة محفوظة.</item>
-        <item quantity="other">هل تريد إزالة %1$d رواية من مكتبتك؟ ستبقى الفصول المنزّلة وتقدّم القراءة محفوظة.</item>
+    <string name="library_remove_title">إزالة %1$s؟</string>
+    <string name="library_remove_everywhere">سيُزال من مكتبتك على جميع أجهزتك.</string>
+    <string name="library_remove_here">سيُزال من مكتبتك.</string>
+    <string name="library_remove_keeps_file">يبقى ملفه في Book Locker.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="zero">إزالة الروايات المحددة (%1$d) من المكتبة؟</item>
+        <item quantity="one">إزالة الروايات المحددة (%1$d) من المكتبة؟</item>
+        <item quantity="two">إزالة الروايات المحددة (%1$d) من المكتبة؟</item>
+        <item quantity="few">إزالة الروايات المحددة (%1$d) من المكتبة؟</item>
+        <item quantity="many">إزالة الروايات المحددة (%1$d) من المكتبة؟</item>
+        <item quantity="other">إزالة الروايات المحددة (%1$d) من المكتبة؟</item>
+    </plurals>
+    <string name="library_remove_imported">الكتب المستوردة: %1$d.</string>
+    <string name="library_remove_novels_everywhere">ستُزال من مكتبتك على جميع أجهزتك.</string>
+    <string name="library_remove_novels_here">ستُزال من مكتبتك.</string>
+    <string name="library_remove_keeps_files">تبقى الملفات الموجودة في Book Locker مكانها.</string>
+    <string name="library_removed">تمت الإزالة من المكتبة</string>
+    <plurals name="library_removed_novels">
+        <item quantity="zero">الروايات التي أُزيلت: %1$d</item>
+        <item quantity="one">الروايات التي أُزيلت: %1$d</item>
+        <item quantity="two">الروايات التي أُزيلت: %1$d</item>
+        <item quantity="few">الروايات التي أُزيلت: %1$d</item>
+        <item quantity="many">الروايات التي أُزيلت: %1$d</item>
+        <item quantity="other">الروايات التي أُزيلت: %1$d</item>
     </plurals>
 
     <!-- Library selection and category picker -->
@@ -147,6 +164,7 @@
     <string name="action_select_all">تحديد الكل</string>
     <string name="move_to_category_title">نقل إلى فئة</string>
     <string name="current_category">الفئة الحالية</string>
+    <string name="category_uncategorized">بدون فئة</string>
     <string name="unlock_hidden_categories">فتح قفل الفئات المخفية</string>
 
     <!-- Library filters and sorting -->

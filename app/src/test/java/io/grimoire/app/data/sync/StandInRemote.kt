@@ -7,6 +7,7 @@ import io.grimoire.reading.sync.Rejection
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
 import kotlinx.coroutines.CompletableDeferred
@@ -21,11 +22,20 @@ internal class StandInRemote : SyncRemote {
     /** In place of the next of [failures], with more in it than its kind. */
     var refusal: SyncRemoteException? = null
 
+    /** Each push takes the next of these, and fails with it. */
+    val pushRefusals = ArrayDeque<SyncRemoteException>()
+
     /** Every edit sent, also one the service never answered. */
     val sent = ArrayList<StampedEdit>()
 
+    /** What the next pull brings, once. */
+    val changes = ArrayList<SyncRecord>()
+
     /** The cursor each pull answers with. */
     var cursor = "cursor"
+
+    /** What the service's clock says in each answer. */
+    var serverTime = 0L
 
     /** When set, a pull waits for it. */
     var hold: CompletableDeferred<Unit>? = null
@@ -43,13 +53,14 @@ internal class StandInRemote : SyncRemote {
     override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
         sent += edits
         answer("push ${edits.size}")
-        return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, 0)
+        pushRefusals.removeFirstOrNull()?.let { throw it }
+        return PushResponse(edits.map { EditResult.Rejected(Rejection.OTHER) }, serverTime)
     }
 
     override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
         answer("pull")
         hold?.await()
-        return PullResponse(emptyList(), this.cursor, upToDate = true, serverTime = 0)
+        return PullResponse(changes.toList().also { changes.clear() }, this.cursor, upToDate = true, serverTime = serverTime)
     }
 
     fun pulls() = calls.count { it == "pull" }

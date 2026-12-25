@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">Die Website hat nicht geantwortet</string>
     <string name="reader_exit_unsaved">Dein letzter Lesefortschritt ist nicht gespeichert</string>
     <string name="reader_leave_without_saving">Ohne Speichern verlassen</string>
+    <string name="reader_offer_chapter">Zuletzt auf einem anderen Gerät gelesen: „%1$s“</string>
+    <string name="reader_offer_finished">Du hast dieses Kapitel auf einem anderen Gerät beendet</string>
+    <string name="reader_offer_further">Du warst auf einem anderen Gerät schon weiter (%1$d %%)</string>
+    <string name="reader_offer_go_there">Dorthin springen</string>
+    <string name="reader_offer_opened">An deiner Stelle von einem anderen Gerät geöffnet</string>
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Querformat</string>
     <string name="reader_orientation_portrait">Hochformat</string>

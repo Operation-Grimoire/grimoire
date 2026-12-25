@@ -15,6 +15,7 @@ internal val UpdateProblem.text: Int
         UpdateProblem.UNREADABLE -> R.string.update_issue_unreadable
         UpdateProblem.NO_CHAPTERS -> R.string.update_issue_no_chapters
         UpdateProblem.CHAPTERS_GONE -> R.string.update_issue_chapter_list_changed
+        UpdateProblem.CHAPTERS_UNRECOGNISED -> R.string.update_issue_chapters_unrecognised
         UpdateProblem.MANY_CHAPTERS -> R.string.update_issue_many_chapters
         UpdateProblem.INCOMPLETE_DATA -> R.string.update_issue_incomplete_data
     }

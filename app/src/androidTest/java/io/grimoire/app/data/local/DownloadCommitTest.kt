@@ -55,8 +55,8 @@ class DownloadCommitTest {
 
     private fun open() {
         database = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
-        assertEquals(41, db.openHelper.writableDatabase.version)
+            .addMigrations(MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+        assertEquals(42, db.openHelper.writableDatabase.version)
         owner = DownloadWriteOwner(File(directory, "owner.lock")).also { owners += it }
         adapter = RoomDownloadDao(db, owner)
         repository = DownloadRepository(adapter)
@@ -162,7 +162,6 @@ class DownloadCommitTest {
             { db.chapterDao().setDownloadedContent(1, encodeChapterContent(pages), 3) },
             { db.openHelper.writableDatabase.execSQL("UPDATE chapters SET locked=1 WHERE id=1") },
             { db.openHelper.writableDatabase.execSQL("UPDATE novels SET url='/moved' WHERE id=1") },
-            { db.chapterDao().replaceChaptersWithContent(1, listOf(metadata), listOf(encodeChapterContent(pages))) },
             { db.chapterDao().upsertAll(listOf(metadata.copy(readProgress = 0.75f))) },
         )
         for (action in actions) {
@@ -263,7 +262,7 @@ class DownloadCommitTest {
         })
         val images = pages + NovelPage(1, PageContent.Image("https://fixture.invalid/i"))
         db.chapterDao().setDownloadedContent(1, encodeChapterContent(images), 3)
-        store.saveLocalImages(1, key.url, listOf(1 to byteArrayOf(1)))
+        store.saveLocalImages(1, key.url, listOf(1 to { byteArrayOf(1) }))
         val saved = SavedChapterRepository(RoomSavedChapterDao(db))
         assertNull(saved.readSnapshot(key)!!.cacheRevision)
         assertNotNull(store.localImageUri(1, key.url, 1))
@@ -271,18 +270,18 @@ class DownloadCommitTest {
         val snapshotA = saved.readSnapshot(key)!!
         assertEquals(a.receipt.revision, snapshotA.cacheRevision)
         assertNull(store.localImageUri(1, key.url, 1, snapshotA.cacheRevision)) // no stale legacy fallback
-        store.saveLocalImages(1, key.url, listOf(1 to byteArrayOf(2)), a.receipt.revision)
+        store.saveLocalImages(1, key.url, listOf(1 to { byteArrayOf(2) }), a.receipt.revision)
         val b = repository.commit(claim(true), images) as DownloadCommit.Committed
         assertNotEquals(a.receipt.revision, b.receipt.revision)
-        store.saveLocalImages(1, key.url, listOf(1 to byteArrayOf(3)), a.receipt.revision) // late A
+        store.saveLocalImages(1, key.url, listOf(1 to { byteArrayOf(3) }), a.receipt.revision) // late A
         val snapshotB = saved.readSnapshot(key)!!
         assertEquals(b.receipt.revision, snapshotB.cacheRevision)
         assertNull(store.localImageUri(1, key.url, 1, snapshotB.cacheRevision))
-        store.saveLocalImages(1, key.url, listOf(1 to byteArrayOf(4)), b.receipt.revision)
+        store.saveLocalImages(1, key.url, listOf(1 to { byteArrayOf(4) }), b.receipt.revision)
         assertArrayEquals(byteArrayOf(3), store.localImageFile(1, key.url, 1, snapshotA.cacheRevision)!!.readBytes())
         assertArrayEquals(byteArrayOf(4), store.localImageFile(1, key.url, 1, snapshotB.cacheRevision)!!.readBytes())
         db.chapterDao().deleteDownload(1)
-        store.saveLocalImages(1, key.url, listOf(1 to byteArrayOf(5)), b.receipt.revision)
+        store.saveLocalImages(1, key.url, listOf(1 to { byteArrayOf(5) }), b.receipt.revision)
         assertNull(saved.readSnapshot(key))
         val c = repository.commit(claim(), images) as DownloadCommit.Committed
         assertNull(store.localImageUri(1, key.url, 1, c.receipt.revision))

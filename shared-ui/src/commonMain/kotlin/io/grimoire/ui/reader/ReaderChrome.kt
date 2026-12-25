@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -258,15 +259,23 @@ fun ReaderNotice(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+        val action: @Composable () -> Unit = {
             if (actionLabel != null) TextButton(
                 onClick = onAction,
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.background),
             ) { Text(actionLabel) }
-            PlainTooltipIconButton(onClick = onDismiss, tooltip = stringResource(Res.string.action_close)) {
-                Icon(AppIcons.Close, contentDescription = stringResource(Res.string.action_close))
+        }
+        // Side by side, large text would leave the message a word or two per line.
+        val below = LocalDensity.current.fontScale > 1.3f
+        Column(horizontalAlignment = Alignment.End) {
+            Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+                if (!below) action()
+                PlainTooltipIconButton(onClick = onDismiss, tooltip = stringResource(Res.string.action_close)) {
+                    Icon(AppIcons.Close, contentDescription = stringResource(Res.string.action_close))
+                }
             }
+            if (below) action()
         }
     }
 }

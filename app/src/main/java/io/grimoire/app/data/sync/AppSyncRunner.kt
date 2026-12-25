@@ -28,6 +28,7 @@ fun appSyncRunner(
     books: SyncedBookFiles? = null,
     sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
     deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
+    isChapterOpen: (Long) -> Boolean = { false },
     deferredReleases: Flow<DeferredChapterRelease> = emptyFlow(),
     onDeferredReconcileFailure: (Exception) -> Unit = { Log.w("GrimoireSync", "Failed to reconcile deferred chapter progress", it) },
 ): SyncRunner {
@@ -44,6 +45,7 @@ fun appSyncRunner(
         books = books,
         sourcePackageFor = sourcePackageFor,
         deferIfChapterActive = deferIfChapterActive,
+        isChapterOpen = isChapterOpen,
         deferredReleases = deferredReleases,
         fallbackChapterName = { number ->
             if (number != null && number >= 0.0 && number.isFinite()) {

@@ -76,6 +76,9 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
         override suspend fun sendable(limit: Int): List<QueuedEdit> =
             outbox("WHERE rejection IS NULL ORDER BY position LIMIT ?", listOf(limit.toLong()))
 
+        override suspend fun unanswered(): List<QueuedEdit> =
+            outbox("WHERE batch IS NOT NULL AND rejection IS NULL ORDER BY position", emptyList())
+
         override suspend fun queuedFor(target: RecordRef, after: Long): List<QueuedEdit> =
             outbox("WHERE kind = ? AND record = ? AND position > ? ORDER BY position", listOf(target.kind.name, target.id, after))
 
@@ -106,8 +109,9 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
         }
 
         override suspend fun put(record: SyncRecord, generation: Long) {
+            val previous = (record as? SyncRecord.ChapterState)?.takeIf { mirror != null }?.let { SyncRecords(sql).chapterState(it.chapterId) }
             write(record, generation)
-            mirror?.stored(sql, this, record)
+            mirror?.stored(sql, this, record, previous)
         }
 
         private fun write(record: SyncRecord, generation: Long) = when (record) {
@@ -152,6 +156,12 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             is SyncRecord.Deleted, is SyncRecord.Other -> throw IllegalArgumentException("Not a record to store: ${record.ref}")
         }
 
+        override suspend fun stored(ref: RecordRef): StoredRecord? {
+            val record = SyncRecords(sql).record(ref) ?: return null
+            val table = SyncRecords.table(ref.kind) ?: return null
+            return StoredRecord(record, sql.query("SELECT generation FROM $table WHERE id = ?", listOf(ref.id)) { it.long(0)!! }.single())
+        }
+
         override suspend fun remove(ref: RecordRef) {
             val table = SyncRecords.table(ref.kind) ?: return
             val gone = if (mirror == null) null else SyncRecords(sql).record(ref)
@@ -163,6 +173,10 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             sql.query("SELECT enabled, pin, seq, hlc FROM sync_hidden_lock WHERE id = 1") {
                 HiddenLockRecord(it.long(0) != 0L, it.text(1)?.let(::decodePin), it.long(2)!!, decodeHlc(it.text(3)!!))
             }.firstOrNull()
+
+        override suspend fun accountReset() {
+            mirror?.accountReset(sql, this)
+        }
 
         override suspend fun saveHiddenLock(record: HiddenLockRecord) {
             sql.execute(

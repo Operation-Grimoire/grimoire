@@ -27,11 +27,18 @@ internal const val DOWNLOAD_COUNT_QUERY = """
 
 /**
  * When each chapter was first finished, for counts by week. Finishing a chapter in Incognito
- * marks it read like any other, so only chapters that also are in History count: Incognito
- * writes nothing there. Marking chapters read without opening them doesn't count either.
+ * marks it read like any other, so what this device finished counts only when it also is in
+ * History: Incognito writes nothing there. Marking chapters read without opening them doesn't
+ * count either.
+ *
+ * A chapter finished on another device comes by sync with its time, but only the last one opened
+ * of each novel gets a row in History. Such a chapter has no receipt of being finished here, and
+ * counts by its time alone. Several of one novel with the very same time were marked there, not read.
+ * One finished or marked in Incognito is known by what is kept of it, also without a receipt.
  *
  * No index of History starts with the novel's address, so its rows are put in one list that is
- * searched for each chapter. An address has no line break.
+ * searched for each chapter. Two sources can have a novel at the same address, so a row that knows its
+ * novel counts for that one only. An address has no line break. The other two lists are for the same reason.
  */
 internal const val CHAPTER_READ_TIMES_QUERY = """
     SELECT ch.firstReadAt FROM chapters ch
@@ -39,7 +46,14 @@ internal const val CHAPTER_READ_TIMES_QUERY = """
     LEFT JOIN categories c ON c.id = n.categoryId
     WHERE ch.firstReadAt >= :since
       AND (:excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0)
-      AND n.url || char(10) || ch.url IN (SELECT novelUrl || char(10) || chapterUrl FROM reading_history)
+      AND (n.id || char(10) || ch.url IN (SELECT novelId || char(10) || chapterUrl FROM reading_history WHERE novelId IS NOT NULL)
+        OR n.url || char(10) || ch.url IN (SELECT novelUrl || char(10) || chapterUrl FROM reading_history
+          WHERE novelId IS NULL OR novelId NOT IN (SELECT id FROM novels))
+        OR (ch.id NOT IN (SELECT chapterId FROM reading_state_receipts)
+          AND ch.id NOT IN (SELECT chapterId FROM read_requests WHERE onlyHere > 0)
+          AND ch.novelId || ' ' || ch.firstReadAt NOT IN (
+            SELECT novelId || ' ' || firstReadAt FROM chapters WHERE firstReadAt >= :since
+            GROUP BY novelId, firstReadAt HAVING COUNT(*) > 1)))
 """
 
 private const val HIDDEN_NOVELS = "FROM novels n INNER JOIN categories c ON c.id = n.categoryId WHERE c.isHidden = 1"

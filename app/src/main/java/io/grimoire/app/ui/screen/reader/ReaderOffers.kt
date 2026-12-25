@@ -1,0 +1,159 @@
+package io.grimoire.app.ui.screen.reader
+
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.KeptPlaceEntity
+import io.grimoire.reading.place.PlaceOffer
+import io.grimoire.reading.place.PlaceRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
+
+/** What the reader is told of the account's other devices, one thing at a time. The page never moves by itself. */
+internal sealed interface ReaderOffer {
+    /** The chapter opened at a place that just came from another device. Nothing to answer. */
+    data object Opened : ReaderOffer
+
+    data class Further(val fraction: Double) : ReaderOffer {
+        val percent: Int get() = (fraction * 100).roundToInt()
+    }
+
+    /** The open chapter was finished on another device. */
+    data object Finished : ReaderOffer
+
+    /** The reader asked to continue, and another device had opened this chapter since. */
+    data class OtherChapter(val chapterId: Long, val name: String) : ReaderOffer
+}
+
+/** Asks for what other devices changed when a chapter opens, and says how long that is worth waiting for. */
+internal class LatestPlace(
+    private val scope: CoroutineScope,
+    private val canFetch: () -> Boolean,
+    private val sinceFetch: () -> Long?,
+    private val fetch: suspend () -> Unit,
+) {
+    /** One request. Without a [job] none was needed, or none can be answered. */
+    class Asked(private val wait: Long, val job: Job?) {
+        /** Waits for the answer, but never longer than what is left of the wait since the request. */
+        suspend fun await() {
+            val since = System.nanoTime()
+            job?.let { withTimeoutOrNull(wait - (since - started) / 1_000_000) { it.join() } }
+        }
+
+        private val started = System.nanoTime()
+    }
+
+    fun ask(): Asked {
+        val wait = PlaceRule.openWait(canFetch(), sinceFetch())
+        return Asked(wait, if (wait > 0) scope.launch { fetch() } else null)
+    }
+}
+
+/**
+ * The opening of a chapter by "Continue". Other devices follow the chapter that was opened last, and
+ * this device may not know of a newer one yet. So the opening is recorded only once the account was
+ * asked. If another chapter was opened elsewhere, it is recorded only when the reader stays with this
+ * one: they dismiss the offer, or go on in the chapter while they can see it. The chapter counts as
+ * opened then, and as private when Incognito is on by then or was before. All on the main thread.
+ */
+internal class ContinuedOpening(private val incognito: () -> Boolean, private val record: (private: Boolean) -> Unit) {
+    private val openedInIncognito = incognito()
+
+    private enum class State { LOOKING, MOVED_WHILE_LOOKING, OFFERED, SETTLED }
+
+    private var state = State.LOOKING
+
+    /** The account answered, or cannot be asked. */
+    fun looked(offered: Boolean) {
+        if (state == State.SETTLED) return
+        if (offered) state = State.OFFERED else chosen()
+    }
+
+    /** The reader moved the page by hand. */
+    fun moved() {
+        when (state) {
+            State.LOOKING -> state = State.MOVED_WHILE_LOOKING
+            State.OFFERED -> chosen()
+            else -> Unit
+        }
+    }
+
+    /** The chapter was shown whole for long enough to be read, and left. That is no answer to an offer. */
+    fun readWhole() {
+        if (state == State.LOOKING) moved()
+    }
+
+    /** The reader stays with this chapter, or went on from it. */
+    fun chosen() {
+        if (state == State.SETTLED) return
+        state = State.SETTLED
+        record(openedInIncognito || incognito())
+    }
+
+    /** The reader took the other chapter. This one was not read. */
+    fun leftForOther() { state = State.SETTLED }
+
+    /** The reader closed. Without an answer by then, only a chapter that was read in counts. */
+    fun closed() {
+        if (state == State.MOVED_WHILE_LOOKING) chosen()
+    }
+}
+
+/** Where a chapter opens: the row as it is read, and what there is to say about it. */
+internal class ReaderOpening(val chapter: ChapterEntity, val moved: Boolean = false, val finished: Boolean = false)
+
+/**
+ * The chapter was as [before] when the reader opened it, and is as [after] once other devices
+ * were [asked]. It opens at the newer place. One that was finished meanwhile does not jump to
+ * its end: it opens where this device was.
+ */
+internal fun readerOpening(before: ChapterEntity, after: ChapterEntity, asked: Boolean): ReaderOpening {
+    val finished = asked && after.read && !before.read
+    if (finished) {
+        val here = after.copy(
+            readProgress = before.readProgress,
+            readAnchorItemIndex = before.readAnchorItemIndex,
+            readAnchorItemOffset = before.readAnchorItemOffset,
+        )
+        return ReaderOpening(here, finished = true)
+    }
+    val place = PlaceRule.opensAt(before.readProgress.toDouble(), after.readProgress.toDouble(), hasMoved = false, finishedMeanwhile = false)
+    return ReaderOpening(after, moved = asked && place != null)
+}
+
+private fun standing(chapter: ChapterEntity, kept: KeptPlaceEntity?, finished: Boolean, now: Long): PlaceOffer? {
+    val offer = kept?.takeIf { it.chapterId == chapter.id }?.let {
+        if (it.fraction == null) PlaceOffer.Finished(it.keptAt) else PlaceOffer.Further(it.fraction, it.keptAt)
+    } ?: if (finished) PlaceOffer.Finished(now) else null
+    // A chapter that was finished elsewhere is marked read in the table before the page knows.
+    return PlaceRule.moved(offer, chapter.readProgress.toDouble(), chapter.read || offer is PlaceOffer.Finished, now)
+}
+
+/** Whether [chapter] is read by now although the page does not know. Also the last one, where nothing is offered. */
+internal fun isFinishedElsewhere(chapter: ChapterEntity?, kept: KeptPlaceEntity?, finished: Boolean, incognito: Boolean, now: Long): Boolean =
+    chapter != null && !incognito && standing(chapter, kept, finished, now) is PlaceOffer.Finished
+
+/** The one thing to show for [chapter], as it stands on the page now, or null. */
+internal fun readerOffer(
+    chapter: ChapterEntity?,
+    kept: KeptPlaceEntity?,
+    /** It was finished elsewhere while it opened. */
+    finished: Boolean,
+    /** Opened at a place from another device, and the reader has not moved since. */
+    opened: Boolean,
+    other: ReaderOffer.OtherChapter?,
+    hasNext: Boolean,
+    incognito: Boolean,
+    now: Long,
+): ReaderOffer? {
+    if (chapter == null || incognito) return null
+    val standing = standing(chapter, kept, finished, now)
+    return when {
+        standing is PlaceOffer.Finished && hasNext -> ReaderOffer.Finished
+        standing is PlaceOffer.Further -> ReaderOffer.Further(standing.fraction)
+        other != null && other.chapterId != chapter.id -> other
+        opened -> ReaderOffer.Opened
+        else -> null
+    }
+}

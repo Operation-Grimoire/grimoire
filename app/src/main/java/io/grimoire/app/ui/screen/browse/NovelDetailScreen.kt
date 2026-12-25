@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.app.ui.component.shownName
 import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.launchPicker
@@ -68,6 +69,8 @@ import io.grimoire.app.ui.component.ChapterItem
 import io.grimoire.app.ui.component.CloudflareBlockedCard
 import io.grimoire.app.ui.component.FastScroller
 import io.grimoire.app.ui.component.GenreChips
+import io.grimoire.app.ui.component.LibraryRemovalHost
+import io.grimoire.app.ui.component.LibraryRemovalViewModel
 import io.grimoire.app.ui.component.MoveToCategorySheet
 import io.grimoire.app.ui.component.ReadingCompletionErrorDialog
 import io.grimoire.app.ui.component.ScrollToTopButton
@@ -95,6 +98,7 @@ import kotlinx.coroutines.launch
 fun NovelDetailScreen(
     onNavigateBack: () -> Unit,
     onChapterClick: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit = { _, _, _, _ -> },
+    onContinue: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit,
     onOpenWebView: (url: String) -> Unit = {},
     onOpenNuSeries: (slug: String) -> Unit = {},
     onNavigateToLogin: (pkg: String) -> Unit = {},
@@ -106,6 +110,7 @@ fun NovelDetailScreen(
     modifier: Modifier = Modifier,
     viewModel: NovelDetailViewModel = hiltViewModel(),
     bookLocker: BookLockerViewModel = hiltViewModel(),
+    removal: LibraryRemovalViewModel = hiltViewModel(),
 ) {
     val novel by viewModel.novel.collectAsState()
     val bookFile by bookLocker.view.collectAsState()
@@ -220,6 +225,7 @@ fun NovelDetailScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    LibraryRemovalHost(snackbarHostState, viewModel = removal)
     val isExporting by viewModel.isExporting.collectAsState()
     val exportEvent by viewModel.exportEvent.collectAsState()
     LaunchedEffect(exportEvent) {
@@ -504,7 +510,7 @@ fun NovelDetailScreen(
             if (chapter != null && !viewModel.isMigrationTarget && !selectionMode) {
                 val label = readButtonLabel(chapter, continuing = showContinueLabel, fromBook = viewModel.isLocal)
                 ExtendedFloatingActionButton(
-                    onClick = { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
+                    onClick = { onContinue(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
                     // The same margin on both sides, however long the chapter's name is.
                     modifier = Modifier.padding(start = 32.dp).tourTarget(TourKey.NovelRead),
                 ) {
@@ -711,13 +717,13 @@ fun NovelDetailScreen(
 
                                 DetailItem.ACTIONS -> NovelActionRow(
                                     inLibrary = isFavorite,
-                                    onToggleLibrary = viewModel::toggleFavorite,
+                                    onToggleLibrary = { if (isFavorite) removal.remove(setOf(novelId)) else viewModel.addToLibrary() },
                                     showWebView = !viewModel.isLocal && !sourceMissing,
                                     onOpenWebView = { onOpenWebView(viewModel.novelWebUrl) },
                                     categoryName = if (isFavorite && categories.isNotEmpty()) {
                                         categories.firstOrNull { cat ->
                                             if (cat.isDefault) categoryId == null else cat.id == categoryId
-                                        }?.name ?: "—"
+                                        }?.shownName() ?: "—"
                                     } else {
                                         null
                                     },

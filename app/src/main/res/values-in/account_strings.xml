@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Keluar?</string>
     <string name="account_sign_out_confirm_body">Pustaka Anda tetap ada di perangkat ini. Sinkronisasi dijeda selama Anda keluar. Sebagian perubahan yang belum disinkronkan mungkin hilang.</string>
     <string name="account_what_syncs">Yang disinkronkan</string>
-    <string name="account_what_syncs_local">Ekstensi dan setelan aplikasi tetap di perangkat ini.</string>
+    <string name="account_what_syncs_local">Riwayat baca, ekstensi, dan setelan aplikasi tetap di perangkat ini.</string>
     <string name="account_what_syncs_books">Buku EPUB dan TXT yang diimpor</string>
     <string name="account_what_syncs_pin">PIN kategori tersembunyi</string>
     <string name="account_what_syncs_reading">Bab yang sudah dibaca dan posisi baca</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Perubahan yang gagal disinkronkan: %1$d</string>
     <string name="sync_status_synced">Terakhir disinkronkan: %1$s</string>
     <string name="sync_status_retrying">Belum dapat menyinkronkan. Percobaan berikutnya: %1$s</string>
+    <string name="sync_status_waiting">Ada perubahan yang menunggu dikirim</string>
+    <string name="sync_status_waiting_body">Perubahan tersimpan di perangkat ini. Percobaan berikutnya: %1$s</string>
     <string name="sync_status_not_accepted">Info masuk Anda tidak dapat dikonfirmasi. Sinkronkan sekarang, atau keluar lalu masuk lagi.</string>
     <string name="sync_status_not_provisioned">Akun Anda masih disiapkan. Ketuk Sinkronkan sekarang sebentar lagi.</string>
     <string name="sync_status_deleting">Akun ini sedang dihapus, jadi tidak lagi disinkronkan.</string>

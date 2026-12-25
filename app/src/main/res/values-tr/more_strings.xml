@@ -217,6 +217,7 @@
     <string name="update_issue_source_missing">Kaynak yüklü değil</string>
     <string name="update_issue_no_chapters">Kaynak bölüm döndürmedi. Listeniz korundu.</string>
     <string name="update_issue_chapter_list_changed">Kaynakta birçok bölüm artık yok. Listeniz korundu.</string>
+    <string name="update_issue_chapters_unrecognised">Kaynaktaki bölümler kayıtlı olanlarla eşleşmiyor. Listeniz korundu.</string>
     <string name="update_issue_incomplete_data">Başlık veya kapak kaynakta yok. Sizinki korundu.</string>
     <string name="update_issue_many_chapters">Aynı anda çok fazla bölüm geldiği için Güncellemeler’de gösterilmedi</string>
     <string name="update_issue_no_connection">İnternet bağlantısı yok</string>
@@ -259,7 +260,7 @@
     <string name="tts_error_source_unavailable">Kaynak kullanılamıyor. Çevrimdışı dinlemek için bölümü indirin</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Geçmişinizi duraklatır</string>
+    <string name="more_incognito_summary">Geçmişinizi ve okuma eşitlemesini duraklatır</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d yeni</item><item quantity="other">%1$d yeni</item></plurals>
     <string name="more_history_today">Bugün okundu</string>
     <string name="more_history_yesterday">Dün okundu</string>

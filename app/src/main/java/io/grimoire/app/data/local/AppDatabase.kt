@@ -16,15 +16,18 @@ import io.grimoire.app.data.local.dao.LibraryUpdateDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.NuBookmarkDao
 import io.grimoire.app.data.local.dao.ReadingHistoryDao
+import io.grimoire.app.data.local.dao.ReadingPlaceDao
 import io.grimoire.app.data.local.dao.RepoDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.local.entity.BrowsingHistoryEntity
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterContentEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.KeptPlaceEntity
 import io.grimoire.app.data.local.entity.LibraryUpdateEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.NuBookmarkEntity
+import io.grimoire.app.data.local.entity.ReadRequestEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.local.entity.UpdateIssueEntity
@@ -45,11 +48,13 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
         NuBookmarkEntity::class,
         ReadingHistoryEntity::class,
         BrowsingHistoryEntity::class,
+        KeptPlaceEntity::class,
+        ReadRequestEntity::class,
     ],
     // 37 adds the sync tables, which are not entities: see LibrarySyncSchema. 39 adds the hidden-categories lock to them,
     // 40 the Book Locker files of imported books.
     // Every version from 40 on has its schema in app/schemas.
-    version = 41,
+    version = 42,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun readingStateStorageDao(): ReadingStateStorageDao
@@ -64,4 +69,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun nuBookmarkDao(): NuBookmarkDao
     abstract fun readingHistoryDao(): ReadingHistoryDao
     abstract fun browsingHistoryDao(): BrowsingHistoryDao
+    abstract fun readingPlaceDao(): ReadingPlaceDao
 }

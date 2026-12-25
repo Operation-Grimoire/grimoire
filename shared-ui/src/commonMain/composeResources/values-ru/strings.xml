@@ -62,6 +62,8 @@
     <string name="reader_previous_chapter">Предыдущая глава</string>
     <string name="reader_next_chapter">Следующая глава</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">Только в облаке</string>
+    <string name="library_cloud_downloading">Загружается</string>
     <string name="library_locked_chapters">Закрытые главы</string>
     <string name="library_unread_count">Не прочитано: %1$d</string>
     <string name="novel_your_rating">Ваша оценка</string>

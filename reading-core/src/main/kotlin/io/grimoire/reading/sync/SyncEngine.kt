@@ -36,11 +36,16 @@ class SyncAccountException(message: String) : IllegalStateException(message)
  * Keeps one device in step with the sync service for one [account].
  *
  * A local change is queued as an edit ([queue]). [sync] sends the queue in order,
- * stores what the service answers, then pulls every change made elsewhere. The
- * service decides each record's final value and the device stores it as is, so
- * devices converge without merging with each other.
+ * stores what the service answers, then pulls every change made elsewhere. [fetch] only
+ * pulls. The service decides each record's final value and the device stores it as is,
+ * so devices converge without merging with each other.
  *
- * Three rules keep this safe:
+ * The newest place in a chapter wins, wherever the reader was before. So when a place,
+ * or the chapter opened last, waits to be sent, [sync] pulls before it sends it as well:
+ * the store sees the place that this device's own is about to replace, and an app can tell
+ * the reader of it. The first pull of all records is not moved ahead of the queue.
+ *
+ * Four rules keep this safe:
  * - **A push is fixed before it is sent.** Its edits get one client token, saved
  *   with them. If the answer is lost, the same token and edits go again and the
  *   service returns its first answer, so nothing is applied twice.
@@ -48,7 +53,13 @@ class SyncAccountException(message: String) : IllegalStateException(message)
  *   is still at least as new as the service state stored here, because only a pull
  *   brings newer state, and the pull that follows corrects what is left. An edit
  *   queued while the push was unanswered is not in the answer; it goes in the
- *   next push, before that pull.
+ *   next push, before that pull or, for a place, after it. A push the service turned
+ *   away at a rate limit is answered: nothing of it was applied, and it goes again as a
+ *   new one.
+ * - **A push the service has no room for gets smaller.** The service says how long to wait
+ *   until that push fits, which is much longer for a full one than for a single edit. So
+ *   one edit goes at once in its place, the newest reading place if one waits, and pushes
+ *   grow again while the service takes them. Only a push that was answered is made smaller.
  * - **Storage decides nothing.** [SyncStore] reads and writes inside transactions
  *   this class composes.
  *
@@ -83,6 +94,12 @@ class SyncEngine(
     @Volatile
     private var anchor: MonotonicAnchor? = initialAnchor
 
+    /** The most edits the next push may have: fewer than [MAX_BATCH] after the service had no room for more. */
+    private var room = MAX_BATCH
+
+    /** How long the service asked to wait before it takes the larger push that was made smaller, until a push goes through. */
+    private var largerWaits: Long? = null
+
     /**
      * The in-memory monotonic anchor `M` paired with the latest persisted server
      * response, or null before any response or when [clock] provides no monotonic
@@ -114,23 +131,48 @@ class SyncEngine(
      * [SyncRemoteException] and loses nothing: what the service had answered by then
      * stays stored, the rest of the queue stays queued, and the next call continues.
      * When the failure is a push the service could not read
-     * ([RemoteFailure.INVALID]), the pull has run and its cursor is stored.
+     * ([RemoteFailure.INVALID]) or turned away at a rate limit
+     * ([SyncRemoteException.throttled], which no other failure of this call has), the pull
+     * has run and its cursor is stored. What it brought is in [SyncRemoteException.report].
      */
     suspend fun sync(): SyncReport = running.withLock {
         val deviceId = store.transaction { open() }.deviceId
         var report = SyncReport()
         for (round in 1..MAX_ROUNDS) {
-            report = pushLock(deviceId, report)
-            val pushed = push(deviceId, report)
-            report = pull(deviceId, pushed.report)
-            // The service could not read what was sent. That is an answer, so the
-            // pull above was safe to run; the sync still fails.
-            pushed.refused?.let { throw it }
+            var refused: SyncRemoteException? = null
+            try {
+                report = pushLock(deviceId, report)
+            } catch (failure: SyncRemoteException) {
+                if (!failure.throttled) throw failure
+                refused = failure
+            }
+            if (refused == null) {
+                val looked = look(deviceId, report)
+                val pushed = if (looked.refused != null) looked else push(deviceId, looked.report)
+                report = pushed.report
+                refused = pushed.refused
+            }
+            report = pull(deviceId, report)
+            // The service could not read what was sent, or takes nothing more today. That is
+            // an answer, so the pull above was safe to run; the sync still fails.
+            refused?.let { throw it.also { failure -> failure.report = report } }
             // An edit or a lock set meanwhile goes in the next round. A lock already sent
             // waits for the next sync: the service answered it with nothing.
             if (store.transaction { sendable(1).isEmpty() && pendingHiddenLock()?.takeIf { it.rejection == null && it.batch == null } == null }) break
         }
         report
+    }
+
+    /**
+     * Pulls every change made elsewhere and sends nothing, for an app that is about to
+     * show something, or whose edits the service takes no more of today. It fails as
+     * [sync] does. Null, with nothing asked, while a push is unanswered: only a [sync] can
+     * settle that.
+     */
+    suspend fun fetch(): SyncReport? = running.withLock {
+        val deviceId = store.transaction { open() }.deviceId
+        val lockWaits = store.transaction { pendingHiddenLock()?.takeIf { it.rejection == null }?.batch != null }
+        if (lockWaits || waiting().unanswered.isNotEmpty()) null else pull(deviceId, SyncReport())
     }
 
     /**
@@ -167,19 +209,127 @@ class SyncEngine(
     /** Registers on the first call, and again if the service has forgotten the device. */
     private suspend fun <T> call(deviceId: String, request: suspend () -> T): T {
         if (!registered) {
-            remote.register(deviceId, device)
+            register(deviceId)
             registered = true
         }
         return try {
             request()
         } catch (failure: SyncRemoteException) {
             if (failure.failure != RemoteFailure.DEVICE_NOT_REGISTERED) throw failure
-            remote.register(deviceId, device)
+            register(deviceId)
             request()
         }
     }
 
+    private suspend fun register(deviceId: String) = noPush { remote.register(deviceId, device) }
+
+    /** A rate limit [request] ran into says nothing of a push. */
+    private suspend fun <T> noPush(request: suspend () -> T): T = try {
+        request()
+    } catch (failure: SyncRemoteException) {
+        if (!failure.throttled) throw failure
+        throw SyncRemoteException(failure.failure, failure.message, failure, retryAfterSeconds = failure.retryAfterSeconds)
+    }
+
     private class Pushed(val report: SyncReport, val refused: SyncRemoteException? = null)
+
+    /** What the queue holds: the push still waiting for its answer, and whether a place waits besides it. */
+    private class Waiting(val unanswered: List<QueuedEdit>, val place: Boolean)
+
+    private suspend fun waiting(): Waiting {
+        val unanswered = ArrayList<QueuedEdit>()
+        var place = false
+        var after = 0L
+        while (true) {
+            val page = store.transaction { queued(after, SCAN_PAGE) }
+            for (entry in page) {
+                if (entry.rejection != null) continue
+                if (entry.batch != null) unanswered += entry
+                else if (entry.edit is SyncEdit.PutResume || (entry.edit as? SyncEdit.PutChapterState)?.progress != null) place = true
+            }
+            if (page.size < SCAN_PAGE) return Waiting(unanswered, place)
+            after = page.last().position
+        }
+    }
+
+    /**
+     * Pulls before a place that waits is sent over the one the service has. A push still
+     * waiting for its answer is settled first, by itself. Before the first pull of all
+     * records has ended there is nothing to compare with, and nothing is done.
+     */
+    private suspend fun look(deviceId: String, start: SyncReport): Pushed {
+        val current = store.transaction { checkNotNull(state()) }
+        if (current.cursor == null || current.fullResync) return Pushed(start)
+        val waiting = waiting()
+        if (!waiting.place) return Pushed(start)
+        val settled = if (waiting.unanswered.isEmpty()) Pushed(start) else pushAgain(deviceId, waiting.unanswered, start)
+        if (settled.refused != null) return settled
+        return try {
+            Pushed(pull(deviceId, settled.report))
+        } catch (failure: SyncRemoteException) {
+            // Pulls that cannot go on are no reason to keep what this device has from the service.
+            if (failure.failure != RemoteFailure.INVALID && failure.failure != RemoteFailure.CURSOR_EXPIRED) throw failure
+            settled
+        }
+    }
+
+    /**
+     * Sends [batch], the push still waiting for its answer, again as it was. When the
+     * service refuses it whole, its edits wait like any others and go in the pushes that
+     * follow, which look for the ones at fault.
+     */
+    private suspend fun pushAgain(deviceId: String, batch: List<QueuedEdit>, start: SyncReport): Pushed {
+        val response = try {
+            send(deviceId, batch)
+        } catch (failure: SyncRemoteException) {
+            if (!failure.throttled && failure.failure != RemoteFailure.TOKEN_MISMATCH && failure.failure != RemoteFailure.INVALID) throw failure
+            store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+            return Pushed(start, failure.takeIf { it.throttled && !smaller(batch.size, it) })
+        }
+        grow()
+        val settled = store.transaction { settle(batch, response, park = false) }
+        anchor = settled.anchor
+        return Pushed(start.plus(settled))
+    }
+
+    private fun SyncReport.plus(settled: Settled) = copy(
+        pushed = pushed + settled.answered,
+        rejected = rejected + settled.parked,
+        fileRefusals = fileRefusals + settled.fileRefusals,
+    )
+
+    /**
+     * The service had no room for a push of [size] edits. True when a smaller one goes at
+     * once: it may still fit, or fit much sooner. A single edit that has to wait as long as
+     * the larger push was not refused for its size, so the next push is a full one again.
+     */
+    private fun smaller(size: Int, refusal: SyncRemoteException): Boolean {
+        val wait = refusal.retryAfterSeconds
+        if (size > 1) {
+            room = 1
+            largerWaits = wait ?: 0
+            return true
+        }
+        largerWaits?.let { if (wait == null || wait + SAME_WAIT >= it) room = MAX_BATCH }
+        largerWaits = null
+        return false
+    }
+
+    /** The service took a push: the next may be twice as large, up to a full one. */
+    private fun grow() {
+        room = (room * 2).coerceAtMost(MAX_BATCH)
+        largerWaits = null
+    }
+
+    /** Sends [batch] under the token its edits carry. */
+    private suspend fun send(deviceId: String, batch: List<QueuedEdit>): PushResponse {
+        val token = checkNotNull(batch.first().batch)
+        val answer = call(deviceId) { remote.push(deviceId, token, batch.map { StampedEdit(it.edit, it.hlc) }) }
+        if (answer.results.size != batch.size) {
+            throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "${answer.results.size} results for ${batch.size} edits")
+        }
+        return answer
+    }
 
     /**
      * The service refused a push as unreadable and did not say which of its edits
@@ -249,18 +399,18 @@ class SyncEngine(
 
         while (true) {
             val found = search
-            val batch = store.transaction { nextBatch(if (found == null) MAX_BATCH else 1, found?.unread.orEmpty()) }
+            val batch = store.transaction { nextBatch(if (found == null) room else 1, found?.unread.orEmpty()) }
             // A search that runs out of edits has nothing left to compare with.
             if (batch.isEmpty()) return Pushed(report, found?.refused)
-            val token = checkNotNull(batch.first().batch)
             val response = try {
-                val answer = call(deviceId) { remote.push(deviceId, token, batch.map { StampedEdit(it.edit, it.hlc) }) }
-                if (answer.results.size != batch.size) {
-                    throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "${answer.results.size} results for ${batch.size} edits")
-                }
-                answer
+                send(deviceId, batch)
             } catch (failure: SyncRemoteException) {
                 when {
+                    failure.throttled -> {
+                        store.transaction { batch.forEach { replace(it.copy(batch = null)) } }
+                        // Ends: every push but a single edit makes the next smaller, and each one taken uses up room.
+                        if (!smaller(batch.size, failure)) return Pushed(report, failure)
+                    }
                     // The edits no longer read as they did under this token. They are
                     // "set this value" edits, so they are safe to send as a new push.
                     failure.failure == RemoteFailure.TOKEN_MISMATCH && !retokened -> {
@@ -297,12 +447,9 @@ class SyncEngine(
             }
             val settled = store.transaction { settle(batch, response, park = restamps >= MAX_RESTAMPS) }
             anchor = settled.anchor
+            grow()
             if (settled.restamped) restamps++
-            report = report.copy(
-                pushed = report.pushed + settled.answered,
-                rejected = report.rejected + settled.parked,
-                fileRefusals = report.fileRefusals + settled.fileRefusals,
-            )
+            report = report.plus(settled)
             if (found != null) {
                 for (entry in batch) {
                     val choice = (entry.edit as? SyncEdit.PutNovel)?.membership
@@ -335,21 +482,61 @@ class SyncEngine(
      * edits, with a token saved on each. A push holds one membership choice per
      * novel, so each later choice is sent knowing how the one before it went.
      * A waiting push goes whole, whatever [limit] is.
+     *
+     * While the service has no room for a full push, the reading places that wait go before
+     * the other edits, the newest first: they are what the reader's other devices show next.
      */
     private suspend fun SyncTransaction.nextBatch(limit: Int, skip: Set<Long>): List<QueuedEdit> {
         val head = sendable(MAX_BATCH + skip.size).filter { it.position !in skip }
-        val waiting = head.firstOrNull()?.batch
-        if (waiting != null) return head.takeWhile { it.batch == waiting }
+        // A store may keep its queue back, whatever else it shows of it.
+        if (head.isEmpty()) return emptyList()
+        // Not always the first of the queue: a place may have gone before older edits. Those
+        // follow it while there is little room. Nobody remembers after a restart that there was, so
+        // a push that waits with a place in it is always repeated before anything else is sent.
+        // One without a place may wait while the edits before it go: when those are refused, its answer
+        // shows that the service can read. A pull may pass it meanwhile, see [keepAnswer].
+        val waiting = unanswered().let { all -> all.filter { it.batch == all.first().batch } }
+        if (waiting.isNotEmpty() && (room < MAX_BATCH || head.first().batch != null || waiting.any { it.edit.placeOf() != null })) return waiting
+        val order = if (room < MAX_BATCH && skip.isEmpty()) (newestPlaces(limit) + head).distinctBy { it.position } else head
         val token = SyncIds.random(random)
         val members = HashSet<String>()
         val batch = ArrayList<QueuedEdit>()
-        for (entry in head) {
+        for (entry in order) {
             val edit = entry.edit
             if (entry.batch != null || batch.size == limit) break
             if (edit is SyncEdit.PutNovel && edit.membership != null && !members.add(edit.novelId)) break
-            batch += entry.copy(batch = token).also { replace(it) }
+            batch += entry.copy(batch = token)
         }
+        // A push that is repeated has to list its edits as it did before: by position.
+        batch.sortBy { it.position }
+        batch.forEach { replace(it) }
         return batch
+    }
+
+    /**
+     * The places and resumes that wait, the newest first, at most [limit]. One whose novel
+     * has an earlier edit that waits is left out: other devices would get a place in a novel
+     * they have not heard of.
+     */
+    private suspend fun SyncTransaction.newestPlaces(limit: Int): List<QueuedEdit> {
+        val unsent = HashSet<String>()
+        val places = ArrayDeque<QueuedEdit>()
+        scan { entry ->
+            if (entry.rejection != null) return@scan
+            (entry.edit as? SyncEdit.PutNovel)?.let { unsent += it.novelId }
+            val novelId = entry.edit.placeOf()
+            if (novelId == null || novelId in unsent) return@scan
+            places.addFirst(entry)
+            if (places.size > limit) places.removeLast()
+        }
+        return places
+    }
+
+    /** The novel an edit gives a reading place or a resume, or null for any other edit. */
+    private fun SyncEdit.placeOf(): String? = when (this) {
+        is SyncEdit.PutResume -> novelId
+        is SyncEdit.PutChapterState -> novelId.takeIf { progress != null }
+        else -> null
     }
 
     private class Settled(
@@ -379,7 +566,7 @@ class SyncEngine(
                     // The edit leaves the queue before its record is stored: whatever
                     // keeps the app's tables in step must not read it as still waiting.
                     dequeue(listOf(entry.position))
-                    keep(result.record, current.generation)
+                    keepAnswer(result.record, current)
                     membershipTaken(entry, result.record)
                     done += entry.position
                 }
@@ -423,6 +610,24 @@ class SyncEngine(
         if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(entry.position))
         else replace(entry.copy(edit = rest, batch = null, rejection = null))
         return refusal
+    }
+
+    /**
+     * Stores the [answer] to an edit. The service answers a repeated push as it did the first
+     * time, and a pull may have gone past that by then. What the pull brought is newer, and no
+     * later pull brings it again, so it stays: the record it stored, or that there is none any
+     * more. A mirror hears of what stays, now that the edit no longer waits.
+     *
+     * In the middle of a pull of everything, a record that has not come yet may only be further on.
+     * So the answer is stored as one from before that pull: whatever still exists comes with it, and
+     * what does not is removed at its end.
+     */
+    private suspend fun SyncTransaction.keepAnswer(answer: SyncRecord, current: SyncState) {
+        val held = stored(answer.ref)
+        if (held != null && held.record.seq > answer.seq) return put(held.record, held.generation)
+        keep(answer, if (current.fullResync) held?.generation ?: (current.generation - 1) else current.generation)
+        if (held != null || current.fullResync) return
+        if (answer.seq <= (cursorSeq(current.cursor) ?: return)) remove(answer.ref)
     }
 
     private suspend fun SyncTransaction.keep(record: SyncRecord, generation: Long) {
@@ -538,7 +743,12 @@ class SyncEngine(
                         store.transaction { setLockAside(token, Rejection.INVALID) }
                         return report.copy(pushed = report.pushed + 1, rejected = report.rejected + 1)
                     }
-                    else -> throw failure
+                    else -> {
+                        if (failure.throttled) {
+                            store.transaction { if (pendingHiddenLock()?.batch == token) savePendingHiddenLock(pending.copy(batch = null)) }
+                        }
+                        throw failure
+                    }
                 }
             }
             val result = response.hiddenLock
@@ -627,23 +837,26 @@ class SyncEngine(
     private suspend fun pull(deviceId: String, start: SyncReport): SyncReport {
         var report = start
         var restarted = false
+        // The cursor the service refused, until the first page of the pull that starts again is stored.
+        var refused: String? = null
         while (true) {
-            val cursor = store.transaction { checkNotNull(state()).cursor }
+            val cursor = if (refused == null) store.transaction { checkNotNull(state()).cursor } else null
             val page = try {
-                call(deviceId) { remote.pull(deviceId, cursor, PAGE_SIZE) }
+                call(deviceId) { noPush { remote.pull(deviceId, cursor, PAGE_SIZE) } }
             } catch (failure: SyncRemoteException) {
                 if (failure.failure != RemoteFailure.CURSOR_EXPIRED || cursor == null || restarted) throw failure
                 restarted = true
-                store.transaction {
-                    val current = checkNotNull(state())
-                    saveState(current.copy(cursor = null, fullResync = true, generation = current.generation + 1))
-                }
+                refused = cursor
                 continue
             }
             if (!page.upToDate && page.changes.isEmpty() && page.cursor == cursor) {
                 throw SyncRemoteException(RemoteFailure.INVALID, "The pull does not move")
             }
-            val taken = store.transaction { take(page) }
+            val taken = store.transaction {
+                refused?.let { startAgain(it, page.cursor) }
+                take(page)
+            }
+            refused = null
             anchor = taken.anchor
             report = report.copy(
                 pulled = report.pulled + page.changes.size,
@@ -652,6 +865,13 @@ class SyncEngine(
             )
             if (page.upToDate) return report
         }
+    }
+
+    /** The first page of a full pull is here: the service refused [refused], and now stands at [cursor]. */
+    private suspend fun SyncTransaction.startAgain(refused: String, cursor: String) {
+        val current = checkNotNull(state())
+        saveState(current.copy(cursor = null, fullResync = true, generation = current.generation + 1))
+        if (cursorEpoch(refused) != cursorEpoch(cursor)) accountReset()
     }
 
     private class Taken(val finished: Boolean, val anchor: MonotonicAnchor?, val lock: HiddenLockRecord? = null)
@@ -701,5 +921,8 @@ class SyncEngine(
         private const val SCAN_PAGE = 200
         private const val MAX_ROUNDS = 3
         private const val MAX_RESTAMPS = 2
+
+        /** Two waits this close, in seconds, are one: time passes between two answers. */
+        private const val SAME_WAIT = 10L
     }
 }

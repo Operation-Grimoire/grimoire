@@ -25,11 +25,27 @@ interface SyncMirror {
     suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord)
 
     /**
+     * As the other [stored], which it calls by default. A chapter's [record] took the place
+     * of [previous], or of none: what a mirror needs to tell which place is lost, see
+     * [PlaceRule][io.grimoire.reading.place.PlaceRule]. Null for every other kind.
+     */
+    suspend fun stored(sql: SyncSql, sync: SyncTransaction, record: SyncRecord, previous: SyncRecord.ChapterState?) =
+        stored(sql, sync, record)
+
+    /**
      * [record] was stored, was deleted on the service, and is stored no longer. The
      * app's tables go back to what they hold for a record that never was, with the
      * same exception as in [stored].
      */
     suspend fun removed(sql: SyncSql, sync: SyncTransaction, record: SyncRecord)
+
+    /**
+     * The service put the account's data back to an earlier state, and every record of it
+     * follows in [stored]. What the user asked for before that must not win over those
+     * records, though it can be later than they are. By default nothing: for a mirror
+     * that keeps no such requests.
+     */
+    suspend fun accountReset(sql: SyncSql, sync: SyncTransaction) {}
 
     /**
      * Called last in every transaction. What the mirror itself wrote to the app's

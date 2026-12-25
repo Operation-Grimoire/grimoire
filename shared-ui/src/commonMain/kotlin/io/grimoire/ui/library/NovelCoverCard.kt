@@ -7,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,6 +55,8 @@ fun NovelCoverCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Set for a book that is not on this device; shown whatever badges are chosen. */
+    cloud: CloudBookState? = null,
 ) {
     Box(modifier) {
         Column(
@@ -87,47 +91,44 @@ fun NovelCoverCard(
                         // covers and selecting one does not move its count.
                         .padding(end = 4.dp, bottom = if (showReadBadge) 10.dp else 4.dp),
                 )
-                if (showEpubBadge && isEpub) {
-                    NovelEpubBadgeOverlay(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(4.dp),
-                    )
-                }
-                // Download / locked counts and the user rating share the top-right
-                // column, away from the unread count in the bottom corner.
-                val ratingBadge = userRating?.takeIf { showRatingBadge }
-                val showCounts = stats != null && (visibility.showDownloaded || visibility.showLocked)
-                if (showCounts || ratingBadge != null) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp),
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        if (stats != null && visibility.showDownloaded) {
-                            NovelCountBadgeOverlay(
-                                count = stats.downloadedCount,
-                                icon = AppIcons.Download,
-                                iconContentDescription = null,
-                                iconTint = Color.White,
-                            )
-                        }
-                        if (stats != null && visibility.showLocked) {
-                            NovelCountBadgeOverlay(
-                                count = stats.lockedCount,
-                                icon = AppIcons.Lock,
-                                iconContentDescription = stringResource(
-                                    Res.string.library_locked_chapters,
-                                ),
-                                iconTint = MaterialTheme.colorScheme.premiumGold,
-                            )
-                        }
-                        if (ratingBadge != null) {
-                            NovelRatingBadgeOverlay(rating = ratingBadge)
+                Column(
+                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth()) {
+                        if (showEpubBadge && isEpub) NovelEpubBadgeOverlay()
+                        Spacer(Modifier.weight(1f))
+                        // Download / locked counts and the user rating share the top-right
+                        // column, away from the unread count in the bottom corner.
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            if (stats != null && visibility.showDownloaded) {
+                                NovelCountBadgeOverlay(
+                                    count = stats.downloadedCount,
+                                    icon = AppIcons.Download,
+                                    iconContentDescription = null,
+                                    iconTint = Color.White,
+                                )
+                            }
+                            if (stats != null && visibility.showLocked) {
+                                NovelCountBadgeOverlay(
+                                    count = stats.lockedCount,
+                                    icon = AppIcons.Lock,
+                                    iconContentDescription = stringResource(
+                                        Res.string.library_locked_chapters,
+                                    ),
+                                    iconTint = MaterialTheme.colorScheme.premiumGold,
+                                )
+                            }
+                            if (showRatingBadge && userRating != null) {
+                                NovelRatingBadgeOverlay(rating = userRating)
+                            }
                         }
                     }
+                    // Below the others, where it has the whole width of the cover.
+                    if (cloud != null) NovelCloudBadgeOverlay(cloud)
                 }
             }
             Text(

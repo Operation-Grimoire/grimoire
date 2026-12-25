@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Вийти?</string>
     <string name="account_sign_out_confirm_body">Бібліотека залишиться на цьому пристрої. Поки ви не ввійдете знову, синхронізацію призупинено. Частину несинхронізованих змін може бути втрачено.</string>
     <string name="account_what_syncs">Що синхронізується</string>
-    <string name="account_what_syncs_local">Розширення й налаштування застосунку залишаються на цьому пристрої.</string>
+    <string name="account_what_syncs_local">Історія читання, розширення й налаштування застосунку залишаються на цьому пристрої.</string>
     <string name="account_what_syncs_books">Імпортовані книжки EPUB і TXT</string>
     <string name="account_what_syncs_pin">PIN-код прихованих категорій</string>
     <string name="account_what_syncs_reading">Прочитані розділи й місце читання</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Не синхронізовано змін: %1$d</string>
     <string name="sync_status_synced">Остання синхронізація: %1$s</string>
     <string name="sync_status_retrying">Зараз синхронізувати не вдалося. Наступна спроба: %1$s</string>
+    <string name="sync_status_waiting">Зміни чекають на надсилання</string>
+    <string name="sync_status_waiting_body">Їх збережено на цьому пристрої. Наступна спроба: %1$s</string>
     <string name="sync_status_not_accepted">Не вдалося підтвердити вхід. Синхронізуйте зараз або вийдіть і ввійдіть знову.</string>
     <string name="sync_status_not_provisioned">Ваш обліковий запис ще налаштовується. Натисніть «Синхронізувати» трохи згодом.</string>
     <string name="sync_status_deleting">Цей обліковий запис видаляється, тому більше не синхронізується.</string>

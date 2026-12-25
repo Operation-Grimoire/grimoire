@@ -215,6 +215,7 @@
     <string name="update_issue_source_missing">Chưa cài nguồn</string>
     <string name="update_issue_no_chapters">Nguồn không trả về chương nào. Danh sách của bạn được giữ nguyên.</string>
     <string name="update_issue_chapter_list_changed">Nhiều chương đã biến mất khỏi nguồn. Danh sách của bạn được giữ nguyên.</string>
+    <string name="update_issue_chapters_unrecognised">Các chương của nguồn không khớp với các chương đã lưu. Danh sách của bạn được giữ nguyên.</string>
     <string name="update_issue_incomplete_data">Nguồn thiếu tiêu đề hoặc ảnh bìa. Thông tin của bạn được giữ nguyên.</string>
     <string name="update_issue_many_chapters">Quá nhiều chương xuất hiện cùng lúc nên không hiện trong Cập nhật</string>
     <string name="update_issue_no_connection">Không có kết nối internet</string>
@@ -257,7 +258,7 @@
     <string name="tts_error_source_unavailable">Nguồn không khả dụng. Hãy tải chương xuống để nghe ngoại tuyến</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Tạm dừng lịch sử của bạn</string>
+    <string name="more_incognito_summary">Tạm dừng lịch sử và đồng bộ việc đọc</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d mới</item></plurals>
     <string name="more_history_today">Đã đọc hôm nay</string>
     <string name="more_history_yesterday">Đã đọc hôm qua</string>

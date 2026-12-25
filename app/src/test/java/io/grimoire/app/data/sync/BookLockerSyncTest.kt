@@ -2,6 +2,7 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.ui.screen.browse.canUploadToBookLocker
 import io.grimoire.reading.sync.BookFileBlockedException
 import io.grimoire.reading.sync.BookFileMismatchException
 import io.grimoire.reading.sync.BookFileRefusal
@@ -21,7 +22,17 @@ import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +56,7 @@ class BookLockerSyncTest {
     private val imported = ArrayList<Pair<String, String?>>()
     private var importFailure: Throwable? = null
     private var changes = 0
+    private var whileImporting: suspend () -> Unit = {}
     private val books by lazy { folder.newFolder("books") }
 
     private val sync = BookLockerSync(
@@ -53,6 +65,7 @@ class BookLockerSyncTest {
         original = { url -> place(url)?.takeIf { it.isFile } },
         place = ::place,
         imported = { url, name ->
+            whileImporting()
             importFailure?.let { failure ->
                 if (failure is CancellationException) throw failure
                 return@BookLockerSync Result.failure<Unit>(failure)
@@ -213,6 +226,26 @@ class BookLockerSyncTest {
         assertEquals(1, upload().size)
     }
 
+    /**
+     * A restore on the website can return a book without its file. The page says so as soon
+     * as the record is here, also when it came with a fetch, which uploads nothing.
+     */
+    @Test fun aBookRestoredWithoutItsFileCanBeUploadedAgainAtOnce() {
+        row(); keep()
+        record(file)
+        assertEquals(emptyList<SyncEdit>(), upload())
+        // Removed from the library, then restored to a version without a file.
+        record(file, inLibrary = false)
+        assertFalse(canUploadToBookLocker(view()))
+        record(null)
+        assertTrue(canUploadToBookLocker(view()))
+        runBlocking { sync.uploadAgain(url) }
+        assertEquals(1, changes)
+        assertEquals(listOf(SyncEdit.PutNovel(novelId, -1, url, file = file)), upload())
+        record(file)
+        assertFalse(canUploadToBookLocker(view()))
+    }
+
     @Test fun removingFromTheCloudKeepsTheCopyHere() = runBlocking {
         row(); keep(); record(file)
         assertTrue(sync.removeFromCloud(url))
@@ -309,6 +342,47 @@ class BookLockerSyncTest {
         assertTrue(place(url)!!.isFile)
         assertFalse(view().cloudOnly)
         assertNull(view().transfer)
+    }
+
+    @Test fun aDownloadGoesOnWhenThePageIsLeft() = runBlocking {
+        row(); record(file)
+        val begun = CompletableDeferred<Unit>()
+        val goOn = CompletableDeferred<Unit>()
+        whileImporting = { begun.complete(Unit); goOn.await() }
+        val page = launch(Dispatchers.Default) { sync.download(url) }
+        begun.await()
+        page.cancelAndJoin()
+        goOn.complete(Unit)
+        withTimeout(5_000) { sync.transfers.first { url !in it } }
+        assertTrue(place(url)!!.isFile)
+        assertEquals(listOf(url), imported.map { it.first })
+    }
+
+    @Test fun signingOutEndsADownload() = runBlocking {
+        row(); record(file)
+        val begun = CompletableDeferred<Unit>()
+        whileImporting = { begun.complete(Unit); awaitCancellation() }
+        val page = launch(Dispatchers.Default) { sync.download(url) }
+        begun.await()
+        sync.reset()
+        withTimeout(5_000) { page.join() }
+        assertEquals(emptyList<String>(), imported.map { it.first })
+        assertFalse(place(url)!!.exists())
+        assertEquals(emptyMap<String, BookTransfer>(), sync.transfers.value)
+    }
+
+    @Test fun ofTwoDownloadsOfABookThatComeAtOnceOneBegins() = runBlocking {
+        row(); record(file)
+        repeat(50) {
+            val finish = CompletableDeferred<Unit>()
+            whileImporting = { finish.await() }
+            val refused = Channel<Unit>(Channel.UNLIMITED)
+            val asked = List(4) { async(Dispatchers.Default) { sync.download(url).also { if (!it) refused.trySend(Unit) } } }
+            withTimeout(5_000) { repeat(3) { refused.receive() } }
+            finish.complete(Unit)
+            assertEquals(1, asked.awaitAll().count { it })
+            assertTrue(place(url)!!.isFile)
+        }
     }
 
     @Test fun aCancelledImportDuringDownloadRemovesThePlacedFileAndClearsTransfer() = runBlocking {

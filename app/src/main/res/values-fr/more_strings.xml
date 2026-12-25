@@ -219,6 +219,7 @@
     <string name="update_issue_source_missing">Source non installée</string>
     <string name="update_issue_no_chapters">La source n’a renvoyé aucun chapitre. Votre liste a été conservée.</string>
     <string name="update_issue_chapter_list_changed">De nombreux chapitres ont disparu de la source. Votre liste a été conservée.</string>
+    <string name="update_issue_chapters_unrecognised">Les chapitres de la source ne correspondent pas à ceux enregistrés. Votre liste a été conservée.</string>
     <string name="update_issue_incomplete_data">Le titre ou la couverture manque dans la source. Les vôtres ont été conservés.</string>
     <string name="update_issue_many_chapters">Trop de chapitres sont apparus à la fois pour figurer dans les mises à jour</string>
     <string name="update_issue_no_connection">Pas de connexion Internet</string>
@@ -261,7 +262,7 @@
     <string name="tts_error_source_unavailable">Source indisponible. Téléchargez le chapitre pour l’écouter hors ligne</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Met votre historique en pause</string>
+    <string name="more_incognito_summary">Met en pause votre historique et la synchronisation de la lecture</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d nouveau</item><item quantity="many">%1$d nouveaux</item><item quantity="other">%1$d nouveaux</item></plurals>
     <string name="more_history_today">Lu aujourd’hui</string>
     <string name="more_history_yesterday">Lu hier</string>

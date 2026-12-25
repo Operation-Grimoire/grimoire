@@ -102,6 +102,9 @@ interface SyncStore {
     suspend fun clear()
 }
 
+/** A record of the service as a store holds it, and the generation it was last confirmed under. */
+class StoredRecord(val record: SyncRecord, val generation: Long)
+
 interface SyncTransaction {
     suspend fun state(): SyncState?
 
@@ -115,6 +118,17 @@ interface SyncTransaction {
 
     /** The first queued edits that have no rejection, by position. */
     suspend fun sendable(limit: Int): List<QueuedEdit>
+
+    /** Every queued edit that was sent and not answered, by position: those of one push. */
+    suspend fun unanswered(): List<QueuedEdit> {
+        val found = ArrayList<QueuedEdit>()
+        var after = 0L
+        while (true) {
+            val page = queued(after, 200)
+            page.filterTo(found) { it.batch != null && it.rejection == null }
+            after = page.lastOrNull()?.position ?: return found
+        }
+    }
 
     /** Queued edits for one record after [after], by position. */
     suspend fun queuedFor(target: RecordRef, after: Long): List<QueuedEdit>
@@ -131,6 +145,9 @@ interface SyncTransaction {
      */
     suspend fun put(record: SyncRecord, generation: Long)
 
+    /** The record as it is stored, or null. */
+    suspend fun stored(ref: RecordRef): StoredRecord?
+
     /** The record was deleted on the service. Absent here is fine. */
     suspend fun remove(ref: RecordRef)
 
@@ -140,6 +157,12 @@ interface SyncTransaction {
      * queued.
      */
     suspend fun removeOlderThan(generation: Long)
+
+    /**
+     * The service put the account's data back to an earlier state, and the first page of
+     * it is about to be stored. Not called when a cursor was only too old.
+     */
+    suspend fun accountReset() {}
 
     /**
      * The account's hidden-categories lock as the service last returned it, or null. A
@@ -193,7 +216,16 @@ suspend fun SyncTransaction.queue(
     val state = state() ?: return null
     val stamp = Hlc.stamp(state.time(wallNow, monotonicNow, generation, anchor), state.deviceId, state.floor, state.lastQueued)
     saveState(state.copy(lastQueued = stamp))
+    // While nothing can be sent for a day, a chapter that is read on still waits as one edit.
+    dequeue(queuedFor(edit.target, 0).filter { it.batch == null && it.rejection == null && edit.replaces(it.edit) }.map { it.position })
     return enqueue(edit.notAfter(stamp), stamp, Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor))
+}
+
+/** Whether [older], which was never sent, says nothing that this edit does not say anew. */
+private fun SyncEdit.replaces(older: SyncEdit): Boolean = when (this) {
+    is SyncEdit.PutResume -> older is SyncEdit.PutResume
+    is SyncEdit.PutChapterState -> progress != null && older is SyncEdit.PutChapterState && older.copy(progress = progress) == this
+    else -> false
 }
 
 /** Default number of edits queued per transaction during chunked initial seeding. */

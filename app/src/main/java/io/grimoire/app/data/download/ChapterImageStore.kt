@@ -71,7 +71,7 @@ class ChapterImageStore @Inject constructor(
     suspend fun saveLocalImages(
         novelId: Long,
         chapterUrl: String,
-        images: List<Pair<Int, ByteArray>>,
+        images: List<Pair<Int, () -> ByteArray>>,
         revision: String? = null,
     ) {
         if (images.isEmpty()) return
@@ -79,7 +79,7 @@ class ChapterImageStore @Inject constructor(
         withContext(Dispatchers.IO) {
             maintenance.prepare()
             updateImageFiles(chapterDir(novelId, chapterUrl, revision), indexed.keys) { index, destination ->
-                val bytes = indexed.getValue(index)
+                val bytes = indexed.getValue(index)()
                 writeImageAtomically(destination, bytes.size.toLong()) { it.write(bytes) }
             }
         }
@@ -113,6 +113,14 @@ class ChapterImageStore @Inject constructor(
     /** Removes the saved illustrations for a single chapter. */
     suspend fun deleteChapter(novelId: Long, chapterUrl: String) {
         withContext(Dispatchers.IO) { chapterDir(novelId, chapterUrl).deleteRecursively() }
+    }
+
+    /** Removes the illustrations a chapter had before its content got [revision]. */
+    suspend fun deleteOtherRevisions(novelId: Long, chapterUrl: String, revision: String?) {
+        withContext(Dispatchers.IO) {
+            val kept = revision?.let { chapterDir(novelId, chapterUrl, it) } ?: return@withContext
+            kept.parentFile?.listFiles().orEmpty().forEach { if (it != kept) it.deleteRecursively() }
+        }
     }
 
     /** Removes the saved illustrations for every chapter of a novel. */

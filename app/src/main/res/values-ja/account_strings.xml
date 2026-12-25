@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">ログアウトしますか？</string>
     <string name="account_sign_out_confirm_body">ライブラリはこのデバイスに残ります。ログアウト中は同期が停止します。未同期の変更の一部が失われる可能性があります。</string>
     <string name="account_what_syncs">同期される項目</string>
-    <string name="account_what_syncs_local">拡張機能とアプリの設定はこのデバイスにのみ保存されます。</string>
+    <string name="account_what_syncs_local">読書履歴、拡張機能、アプリの設定はこのデバイスにのみ保存されます。</string>
     <string name="account_what_syncs_books">取り込んだ EPUB と TXT の本</string>
     <string name="account_what_syncs_pin">非表示カテゴリの PIN</string>
     <string name="account_what_syncs_reading">既読の章と読書位置</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">同期できなかった変更: %1$d</string>
     <string name="sync_status_synced">最終同期: %1$s</string>
     <string name="sync_status_retrying">今は同期できませんでした。次回の再試行: %1$s</string>
+    <string name="sync_status_waiting">送信待ちの変更があります</string>
+    <string name="sync_status_waiting_body">変更はこのデバイスに保存されています。次回の再試行: %1$s</string>
     <string name="sync_status_not_accepted">サインインを確認できませんでした。今すぐ同期するか、サインアウトして再度サインインしてください。</string>
     <string name="sync_status_not_provisioned">アカウントはまだ準備中です。少ししてから「今すぐ同期」をタップしてください。</string>
     <string name="sync_status_deleting">このアカウントは削除中のため、同期されなくなりました。</string>

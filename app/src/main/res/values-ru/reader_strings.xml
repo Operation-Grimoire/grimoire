@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">Сайт не ответил</string>
     <string name="reader_exit_unsaved">Последний прогресс чтения не сохранён</string>
     <string name="reader_leave_without_saving">Выйти без сохранения</string>
+    <string name="reader_offer_chapter">Последнее, что вы читали на другом устройстве: «%1$s»</string>
+    <string name="reader_offer_finished">Вы дочитали эту главу на другом устройстве</string>
+    <string name="reader_offer_further">На другом устройстве вы дочитали дальше (%1$d%%)</string>
+    <string name="reader_offer_go_there">Перейти туда</string>
+    <string name="reader_offer_opened">Открыто на месте с другого устройства</string>
     <string name="reader_orientation_auto">Авто</string>
     <string name="reader_orientation_landscape">Альбомная</string>
     <string name="reader_orientation_portrait">Книжная</string>

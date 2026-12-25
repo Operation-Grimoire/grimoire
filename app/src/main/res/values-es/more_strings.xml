@@ -219,6 +219,7 @@
     <string name="update_issue_source_missing">Fuente no instalada</string>
     <string name="update_issue_no_chapters">La fuente no devolvió capítulos. Se conservó tu lista.</string>
     <string name="update_issue_chapter_list_changed">Faltan muchos capítulos en la fuente. Se conservó tu lista.</string>
+    <string name="update_issue_chapters_unrecognised">Los capítulos de la fuente no coinciden con los guardados. Se conservó tu lista.</string>
     <string name="update_issue_incomplete_data">Falta el título o la portada en la fuente. Se conservaron los tuyos.</string>
     <string name="update_issue_many_chapters">Aparecieron demasiados capítulos a la vez para mostrarlos en Actualizaciones</string>
     <string name="update_issue_no_connection">Sin conexión a internet</string>
@@ -261,7 +262,7 @@
     <string name="tts_error_source_unavailable">Fuente no disponible. Descarga el capítulo para escucharlo sin conexión</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Pausa tu historial</string>
+    <string name="more_incognito_summary">Pausa tu historial y la sincronización de la lectura</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d nuevo</item><item quantity="many">%1$d nuevos</item><item quantity="other">%1$d nuevos</item></plurals>
     <string name="more_history_today">Leíste hoy</string>
     <string name="more_history_yesterday">Leíste ayer</string>

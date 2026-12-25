@@ -56,6 +56,8 @@
     <string name="reader_previous_chapter">上一章</string>
     <string name="reader_next_chapter">下一章</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">僅在雲端</string>
+    <string name="library_cloud_downloading">下載中</string>
     <string name="library_locked_chapters">鎖定章節</string>
     <string name="library_unread_count">未讀：%1$d</string>
     <string name="novel_your_rating">你的評分</string>

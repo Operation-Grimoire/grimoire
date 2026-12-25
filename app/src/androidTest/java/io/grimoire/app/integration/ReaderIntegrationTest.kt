@@ -45,6 +45,8 @@ import io.grimoire.app.ui.tour.TourId
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.anchor.*
+import io.grimoire.reading.place.TextPlaces
+import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.storage.CheckpointCommand
 import io.grimoire.reading.storage.CheckpointCommit
 import io.grimoire.reading.storage.decodeReadingStateRecord
@@ -139,6 +141,14 @@ class ReaderIntegrationTest {
         val route = "novel?pkg=$LOCAL_PKG&url=${Uri.encode(novelUrl)}&sourceId=$LOCAL_SOURCE_ID"
         activity = ActivityScenario.launch(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route))
         waitText(firstName)
+    }
+    /**
+     * Scrolls the novel page to its end. A row that was only just scrolled into view is under the main button on
+     * a small screen, and that opens a chapter. The list has room below its last row.
+     */
+    private fun clearMainButton() {
+        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        compose.waitForIdle()
     }
     private fun openFirst() {
         openDetail()
@@ -294,8 +304,8 @@ class ReaderIntegrationTest {
         val continueLabel = context.getString(R.string.novel_continue_named, firstName)
         waitText(continueLabel)
         compose.onNodeWithText(continueLabel).performClick()
-        // 40 paragraphs + title + end = 42 items; round(0.6 * 41) = 25 -> paragraphs[24].
-        val expectedParagraph = paragraphs[24].trim()
+        // The paragraph that holds 60% of the letters.
+        val expectedParagraph = paragraphs[(TextPlaces.of(pages).topFor(0.6) as TopOfPage.Text).ordinal].trim()
         waitText(expectedParagraph)
         compose.onNodeWithText(expectedParagraph).assertIsDisplayed()
         compose.waitForIdle()
@@ -309,6 +319,55 @@ class ReaderIntegrationTest {
         assertEquals(0, first().readAnchorItemOffset)
         assertFalse(first().read)
         snapshot("synced-progress-restore-passed")
+    }
+
+    @Test fun aChapterOnOneScreenIsReadOnceItWasShownAndLeft() = journey("one-screen") {
+        val text = "Second chapter saved offline."
+        fun second() = io { requireNotNull(db.chapterDao().getByUrl(1, "/integration/second")) }
+        fun open() {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
+            compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+            compose.onNodeWithText(secondName).performClick()
+            waitText(text)
+        }
+        openDetail()
+        open()
+        back()
+        assertFalse("It only flashed past", second().read)
+        open()
+        Thread.sleep(3_500)
+        compose.waitForIdle()
+        assertFalse("Still open", second().read)
+        back()
+        compose.waitUntil(10_000) { second().read }
+        assertEquals(1f, second().readProgress, 0f)
+    }
+
+    @Test fun goingToAFurtherPlaceNearTheEndIsNotReadingToTheEnd() = journey("further-place") {
+        val offered = 0.97
+        openFirst()
+        io {
+            db.openHelper.writableDatabase.execSQL(
+                "INSERT INTO kept_places (chapterId, fraction, keptAt) VALUES (1, $offered, ${System.currentTimeMillis()})",
+            )
+            db.invalidationTracker.refreshVersionsAsync()
+        }
+        waitText(context.getString(R.string.reader_offer_further, 97))
+        snapshot("further-place-offered")
+        compose.onNodeWithText(context.getString(R.string.reader_offer_go_there)).performClick()
+        // The end of the text shows now, below the place.
+        waitText(context.getString(R.string.reader_next_chapter))
+        compose.waitUntil(10_000) { first().readProgress > 0f }
+        Thread.sleep(1_000)
+        compose.waitForIdle()
+        assertEquals(offered.toFloat(), first().readProgress, 0.0001f)
+        assertFalse(first().read)
+
+        // A move of the reader counts again.
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Integration paragraph", substring = true)))
+            .performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.85f, durationMillis = 600) }
+        compose.waitUntil(10_000) { first().readProgress < offered }
+        back()
     }
 
     @Test fun restoredEndDoesNotMarkReadUntilExplicitNextNavigation() = journey("completion") {
@@ -332,7 +391,7 @@ class ReaderIntegrationTest {
         compose.waitUntil(10_000) { first().read }
         assertNotNull(first().firstReadAt)
         assertEquals(1L, completionRecord().intentRevision); assertEquals(1, receipts())
-        assertEquals(0f, first().readProgress, 0f)
+        compose.waitUntil(10_000) { first().readProgress == 1f }
         assertFalse(io { requireNotNull(db.chapterDao().getByUrl(1, "/integration/second")).read })
         snapshot("completion-passed")
         back()
@@ -562,7 +621,9 @@ class ReaderIntegrationTest {
         val before = chapterRows()
         val expected = before.map { if (it.id == 2L) it.copy(read = false) else it }
 
-        compose.onNodeWithText(firstName).performScrollTo().performTouchInput { longClick() }
+        compose.onNodeWithText(firstName).performScrollTo()
+        clearMainButton()
+        compose.onNodeWithText(firstName).performTouchInput { longClick() }
         compose.onNodeWithText(context.getString(R.string.action_select_all)).assertExists()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
         compose.onNodeWithText(secondName).performClick()
@@ -847,10 +908,9 @@ class ReaderIntegrationTest {
         }
 
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
-        // On a small screen the row is now under the main button, which opens the first chapter.
-        // The list has room for it below its last row.
-        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        clearMainButton()
         compose.onNodeWithText(secondName).performClick()
+        // A book of this device needs no connection, so the reader does not blame a missing one.
         waitText(context.getString(R.string.error_source_not_available))
         val accepted = io {
             history.delete(listOf(-1L))!!.await().getOrThrow()

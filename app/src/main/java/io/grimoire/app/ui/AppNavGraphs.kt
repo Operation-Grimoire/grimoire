@@ -550,6 +550,11 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
                     "reader?pkg=${Uri.encode(pkg)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}&novelId=$novelId"
                 )
             },
+            onContinue = { pkg, novelUrl, chapterUrl, novelId ->
+                navController.navigate(
+                    "reader?pkg=${Uri.encode(pkg)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}&novelId=$novelId&continued=true"
+                )
+            },
             onOpenWebView = { url ->
                 navController.navigate("webview?url=${Uri.encode(url)}")
             },
@@ -602,6 +607,8 @@ internal fun NavGraphBuilder.readerDestinations(navController: NavHostController
             navArgument("novelUrl") { type = NavType.StringType },
             navArgument("chapterUrl") { type = NavType.StringType },
             navArgument("novelId") { type = NavType.LongType; defaultValue = -1L },
+            // Opened to go on where the novel was left, and not for this chapter as such.
+            navArgument("continued") { type = NavType.BoolType; defaultValue = false },
         ),
     ) {
         ReaderScreen(

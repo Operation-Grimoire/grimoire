@@ -87,7 +87,18 @@ class SyncRemoteException(
      * `device_limit`, `book_storage`), if given via `quotaCode` or `reason`.
      */
     val quotaCode: String? = null,
-) : Exception(message ?: failure.name, cause)
+    /**
+     * With [RemoteFailure.UNAVAILABLE]: the service itself turned the request away at a
+     * rate limit, and applied nothing of it. That is an answer, so a push that failed
+     * this way does not wait for one. Not set for a refusal by something between here
+     * and the service, which says nothing of an earlier try.
+     */
+    val throttled: Boolean = false,
+) : Exception(message ?: failure.name, cause) {
+    /** What [SyncEngine.sync] had done all the same, when it fails with an answer to a push: the pull has run then. */
+    var report: SyncReport? = null
+        internal set
+}
 
 /**
  * The sync service as the engine uses it. An implementation maps these calls to the

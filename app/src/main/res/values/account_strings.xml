@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Sign out?</string>
     <string name="account_sign_out_confirm_body">Your library stays on this device. Sync stops and some unsynced changes may be lost.</string>
     <string name="account_what_syncs">What syncs</string>
-    <string name="account_what_syncs_local">Extensions and app settings stay on this device.</string>
+    <string name="account_what_syncs_local">Your reading history, extensions and app settings stay on this device.</string>
     <string name="account_what_syncs_books">Imported EPUB and TXT books</string>
     <string name="account_what_syncs_pin">Hidden-categories PIN</string>
     <string name="account_what_syncs_reading">Read chapters and reading position</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Changes that could not sync: %1$d</string>
     <string name="sync_status_synced">Last synced: %1$s</string>
     <string name="sync_status_retrying">Couldn\'t sync just now. Next try: %1$s</string>
+    <string name="sync_status_waiting">Changes are waiting to be sent</string>
+    <string name="sync_status_waiting_body">They are saved on this device. Next try: %1$s</string>
     <string name="sync_status_not_accepted">Could not confirm your sign-in. Sync now, or sign out and in again.</string>
     <string name="sync_status_not_provisioned">Your account is still being set up. Tap Sync now in a moment.</string>
     <string name="sync_status_deleting">This account is being deleted, so it no longer syncs.</string>

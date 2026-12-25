@@ -112,10 +112,24 @@
     <string name="library_update_category">Mettre à jour « %1$s »</string>
     <string name="library_updating_category">Mise à jour de « %1$s »</string>
     <string name="library_remove_from_library">Retirer de la bibliothèque</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="one">Retirer %1$d roman de votre bibliothèque ? Les chapitres téléchargés et la progression de lecture sont conservés.</item>
-        <item quantity="many">Retirer %1$d romans de votre bibliothèque ? Les chapitres téléchargés et la progression de lecture sont conservés.</item>
-        <item quantity="other">Retirer %1$d romans de votre bibliothèque ? Les chapitres téléchargés et la progression de lecture sont conservés.</item>
+    <string name="library_remove_title">Retirer %1$s ?</string>
+    <string name="library_remove_everywhere">Ce livre sera retiré de votre bibliothèque sur tous vos appareils.</string>
+    <string name="library_remove_here">Ce livre sera retiré de votre bibliothèque.</string>
+    <string name="library_remove_keeps_file">Son fichier reste dans votre Book Locker.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="one">Retirer %1$d roman de la bibliothèque ?</item>
+        <item quantity="many">Retirer %1$d romans de la bibliothèque ?</item>
+        <item quantity="other">Retirer %1$d romans de la bibliothèque ?</item>
+    </plurals>
+    <string name="library_remove_imported">Livres importés : %1$d.</string>
+    <string name="library_remove_novels_everywhere">Ils seront retirés de votre bibliothèque sur tous vos appareils.</string>
+    <string name="library_remove_novels_here">Ils seront retirés de votre bibliothèque.</string>
+    <string name="library_remove_keeps_files">Les fichiers de votre Book Locker y restent.</string>
+    <string name="library_removed">Retiré de la bibliothèque</string>
+    <plurals name="library_removed_novels">
+        <item quantity="one">%1$d roman retiré</item>
+        <item quantity="many">%1$d romans retirés</item>
+        <item quantity="other">%1$d romans retirés</item>
     </plurals>
 
     <!-- Library selection and category picker -->
@@ -132,6 +146,7 @@
     <string name="action_select_all">Tout sélectionner</string>
     <string name="move_to_category_title">Déplacer vers une catégorie</string>
     <string name="current_category">Catégorie actuelle</string>
+    <string name="category_uncategorized">Sans catégorie</string>
     <string name="unlock_hidden_categories">Déverrouiller les catégories masquées</string>
 
     <!-- Library filters and sorting -->

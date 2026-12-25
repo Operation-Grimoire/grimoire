@@ -26,6 +26,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -70,7 +72,11 @@ fun NovelQuickViewSheet(
         key = "quickview::$packageName::$novelUrl",
     ) { factory -> factory.create(packageName, novelUrl) }
 
+    val removal = hiltViewModel<LibraryRemovalViewModel>()
+    val snackbarHostState = remember { SnackbarHostState() }
+
     val novel by vm.novel.collectAsState()
+    val novelId by vm.novelId.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
     val isLoadingChapters by vm.isLoadingChapters.collectAsState()
     val error by vm.error.collectAsState()
@@ -95,95 +101,100 @@ fun NovelQuickViewSheet(
 
     // One surface at a time: the sheet comes back once the category is picked.
     if (!showCategorySheet) ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp),
-        ) {
-            if (novel.title.isBlank() && isLoading) {
-                Box(
-                    Modifier.fillMaxWidth().padding(48.dp),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
-            } else {
-                if (novel.title.isNotBlank()) {
-                    NovelQuickHero(
-                        title = novel.title,
-                        author = novel.author,
-                        sourceName = vm.sourceName,
-                        thumbnailUrl = novel.thumbnailUrl,
-                        status = novel.status,
-                        rating = novel.rating,
-                    )
-                }
+        // In the sheet, which would cover a message behind it.
+        LibraryRemovalHost(snackbarHostState, viewModel = removal)
+        Box {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
+            ) {
+                if (novel.title.isBlank() && isLoading) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator() }
+                } else {
+                    if (novel.title.isNotBlank()) {
+                        NovelQuickHero(
+                            title = novel.title,
+                            author = novel.author,
+                            sourceName = vm.sourceName,
+                            thumbnailUrl = novel.thumbnailUrl,
+                            status = novel.status,
+                            rating = novel.rating,
+                        )
+                    }
 
-                if (error != null) {
-                    Text(
-                        error!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
+                    if (error != null) {
+                        Text(
+                            error!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
 
-                if (!isLoading && error == null) {
-                    NovelActionRow(
-                        inLibrary = isFavorite,
-                        onToggleLibrary = vm::toggleFavorite,
-                        showWebView = false,
-                        onOpenWebView = {},
-                        categoryName = categories.firstOrNull { cat ->
-                            if (cat.isDefault) categoryId == null else cat.id == categoryId
-                        }?.name.takeIf { isFavorite },
-                        onEditCategory = { showCategorySheet = true },
-                        userRating = null,
-                        onRate = {},
-                        showCategory = categories.isNotEmpty(),
-                        showRating = false,
-                    )
-                }
-                Button(
-                    onClick = { dismissAndRun(onOpenDetails) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                ) { Text(stringResource(R.string.novel_quick_open)) }
+                    if (!isLoading && error == null) {
+                        NovelActionRow(
+                            inLibrary = isFavorite,
+                            onToggleLibrary = { if (isFavorite) removal.remove(setOf(novelId)) else vm.addToLibrary() },
+                            showWebView = false,
+                            onOpenWebView = {},
+                            categoryName = categories.firstOrNull { cat ->
+                                if (cat.isDefault) categoryId == null else cat.id == categoryId
+                            }?.shownName().takeIf { isFavorite },
+                            onEditCategory = { showCategorySheet = true },
+                            userRating = null,
+                            onRate = {},
+                            showCategory = categories.isNotEmpty(),
+                            showRating = false,
+                        )
+                    }
+                    Button(
+                        onClick = { dismissAndRun(onOpenDetails) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) { Text(stringResource(R.string.novel_quick_open)) }
 
-                if (novel.genres.isNotEmpty()) {
-                    GenreChips(
-                        genres = novel.genres,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
+                    if (novel.genres.isNotEmpty()) {
+                        GenreChips(
+                            genres = novel.genres,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
 
-                if (!novel.description.isNullOrBlank()) {
-                    ExpandableText(
-                        text = novel.description!!,
-                        collapsedMaxLines = 4,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
+                    if (!novel.description.isNullOrBlank()) {
+                        ExpandableText(
+                            text = novel.description!!,
+                            collapsedMaxLines = 4,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
 
-                if (chapterCount > 0 || isLoadingChapters) {
-                    ChapterSection(
-                        chapterCount = chapterCount,
-                        latestChapters = latestChapters,
-                        allowDownloadChanges = packageName != LOCAL_PKG,
-                        expanded = chaptersExpanded,
-                        loading = isLoadingChapters,
-                        onToggle = { chaptersExpanded = !chaptersExpanded },
-                        onChapterClick = { chapter ->
-                            dismissAndRun { onChapterClick(chapter.url) }
-                        },
-                        onDownload = vm::downloadChapter,
-                        onCancelDownload = vm::cancelDownload,
-                        onDeleteDownload = vm::deleteDownload,
-                        onRedownload = vm::redownloadChapter,
-                        // Locked rows route through full detail so its unlock dialog handles them.
-                        onLockedClick = { dismissAndRun(onOpenDetails) },
-                    )
+                    if (chapterCount > 0 || isLoadingChapters) {
+                        ChapterSection(
+                            chapterCount = chapterCount,
+                            latestChapters = latestChapters,
+                            allowDownloadChanges = packageName != LOCAL_PKG,
+                            expanded = chaptersExpanded,
+                            loading = isLoadingChapters,
+                            onToggle = { chaptersExpanded = !chaptersExpanded },
+                            onChapterClick = { chapter ->
+                                dismissAndRun { onChapterClick(chapter.url) }
+                            },
+                            onDownload = vm::downloadChapter,
+                            onCancelDownload = vm::cancelDownload,
+                            onDeleteDownload = vm::deleteDownload,
+                            onRedownload = vm::redownloadChapter,
+                            // Locked rows route through full detail so its unlock dialog handles them.
+                            onLockedClick = { dismissAndRun(onOpenDetails) },
+                        )
+                    }
                 }
             }
+            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     }
 

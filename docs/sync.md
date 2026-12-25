@@ -54,8 +54,28 @@ flowchart LR
 - **A push is fixed before it is sent.** Its edits get one client token, saved with
   them. If the answer is lost, the same token and edits go again and the service
   returns its first answer.
+- **A place waits for a pull.** When a reading place or a resume waits to be sent, the
+  sync pulls first, pushes, and pulls again if it pushed: the store sees the place this
+  device's own is about to replace (see [Reading places](#reading-places)). The first
+  pull of all records is not moved ahead of the queue.
+- **A push the service has no room for gets smaller.** The wait it names is the time until
+  *that* push fits, up to 58 minutes for 40 edits and at most 144 seconds for one. So after
+  such a refusal one edit goes at once, and each push that is taken doubles the next, up to
+  40. Until then the reading places and resumes that wait go first, the newest before the
+  others, except one whose novel has an earlier edit in the queue. When the single edit has
+  to wait as long as the full push, the limit is one of pushes and the size stays. Only a
+  push that was answered is made smaller: an unanswered one goes again whole, wherever its
+  edits are in the queue (`SyncTransaction.unanswered`). One that holds a place goes before
+  anything else also after a restart, when nobody remembers that there was little room.
 - **No pull runs while a push is unanswered,** so a repeated answer is never older
-  than the service state the device has stored. An edit queued while the push was
+  than the service state the device has stored. There are two exceptions: a sync in which the
+  hidden-categories lock was turned away at a rate limit, and one in which that happened to an edit
+  queued before the push that waits, after a search was cut off.
+  So an answer never replaces a newer record, and one that comes in the middle of a pull of all
+  records is stored as from before that pull (`keepAnswer`). `sync` settles that push first, and
+  `fetch`, which only pulls, does nothing and answers null. A push the service turned
+  away at a rate limit (`SyncRemoteException.throttled`) is answered: nothing of it was
+  applied, the pull still runs, and its edits go again as a new push. An edit queued while the push was
   unanswered is not in that answer: the record shows the service's value until that
   edit goes in the next push, before the pull. An edit queued later, during the last
   pull of a sync, waits for the next sync.
@@ -71,8 +91,12 @@ flowchart LR
   on the revision that answer gave.
 - **An expired cursor means a full pull.** The service drops old deletions. A device
   that was away for longer pulls every record again, and removes each confirmed
-  record the pull did not return. "Full pull under way" is saved with the cursor, so
-  a restart continues it.
+  record the pull did not return. "Full pull under way" is saved with the first page and
+  its cursor, so a restart continues it.
+- **An old answer does not undo a pull.** A push whose answer was lost is repeated, and
+  answered as it was the first time. A pull can have gone past that answer: it still runs
+  when the service takes nothing at its limit. A stored record with a higher `seq` than the
+  answer stays, and so does the deletion of one the cursor is past.
 - **A refused edit is set aside.** It stays queued, does not block later edits, and
   is sent again only after `SyncEngine.retryRejected`. A refused library choice is
   dropped once the service accepts a later choice for the same novel.
@@ -116,6 +140,134 @@ may hold nothing but a label.
 
 `PutResume` sets the chapter to resume a novel at: one `SyncRecord.Resume` for each
 novel. Here the label is part of the value, so a newer resume without one clears it.
+
+## Reading places
+
+### What a place means
+
+**The text at the top of the page, measured in the chapter's text.** It opens with that
+same text at the top, on a screen of any size. `TextPlaces` in `reading-core` does the
+arithmetic for every app; an app only finds its top line and scrolls to it.
+
+- **Counting.** Letters count: every UTF-16 unit that is not white space
+  (`Char.isWhitespace()`; a no-break space is white space, U+200B is a letter). An image
+  counts 500, separators and the chapter's title nothing.
+- **Place** = what comes before the first whole line below the top edge, and below
+  anything that always covers the page, divided by the total. An image that reaches over
+  the edge counts by the share of its height above it. Always below 1.
+- **1 is a finished chapter**, and nothing else is: the end of the text came on screen by
+  a move of the reader, read-aloud spoke the last sentence, the reader went on to the next
+  chapter, or left one that was wholly on the screen for at least 3 s.
+- **Opening** puts the line that holds the letter at the top: never later than the text
+  that was there, at most a line earlier.
+- **Opening writes nothing**, and neither does another font size, a turned screen, or a
+  bar that comes and goes. Only a move of the reader or read-aloud does.
+- **Going to an offered place** stores that place, also when the page ends before it is at
+  the top. The end that shows then was not read.
+- **Only the number travels**, never a paragraph's: two apps may split a chapter
+  differently.
+
+Chapter: 100 letters, 300 letters, an image, a separator, 100 letters; 1000 in all.
+
+| At the top | Place |
+| --- | --- |
+| The title, or the first line | 0 |
+| The line 50 letters into the second paragraph | 0.15 |
+| The image, and half of it scrolled past | 0.4, 0.65 |
+| The separator | 0.9 |
+| 40 letters into the last paragraph | 0.94 |
+
+The rest of the examples are `TextPlacesTest`, and with lines on a page `ReaderPageTest`.
+
+On Android `ReaderPage` reads the page. The reader's own position (`readAnchorItemIndex`,
+`reading_checkpoints`) still chooses the paragraph on this device, which also works when
+the text changed, and the place the line in it. Without one, the place chooses both: that
+is a place from another device, or from read-aloud, which empties the position. Marking a
+chapter as read by itself looks at the bottom of the screen, as before, and not at the
+place. Shown percentages are the place rounded down.
+
+Versions before this wrote another number under the same name: Android the share of
+paragraphs down to the *bottom* of the screen, Desktop the scrolled share of the window's
+own pixels. Their places open up to a screen too far, until both devices are updated.
+
+### Which place counts
+
+**The newest place wins, and a clearly further one is never dropped silently.** The
+service keeps the newest place in a chapter, so that going back to re-read works.
+`PlaceRule` in `reading-core` is the other half, the same for every app: which place a
+device keeps to offer (`arrived`), when it forgets it (`moved`), and what a chapter that
+is being opened does with a place that arrives (`opensAt`, `openWait`). "Clearly further"
+is at least 5 percentage points in the same chapter, not marked read.
+`ContinueRule` chooses the chapter Continue names. Both are pure: they store, wait for
+and send nothing.
+
+| Case | What happens |
+| --- | --- |
+| The second device opens the chapter before its fetch ended | It waits up to 1.5 s and opens at the newer place, and says so. If the answer comes later the page stays, and a clearly further place is offered. |
+| Both devices have the chapter open | Neither page moves by itself. The last one to move sets the place. The device behind gets the offer once. |
+| One was offline | It fetches before it sends. The later place wins; a clearly further one that loses, or was not taken, is kept and offered. |
+| Someone goes back to re-read | The lower place wins everywhere. That device offers nothing. Another one offers at most once, and not at all when the same device had set both places. |
+| The chapter is finished on another device | It is read here too, and a kept place in it is forgotten. If it is open here and unfinished, "Next chapter" is offered once. It never jumps to its end. |
+| The app closes, or is offline, before an answer | This device's place is sent as always. The offer comes back when the chapter is next opened, for 30 days. |
+| Marked unread | Only the mark changes. The place stays. |
+| Incognito | Nothing is sent, moves the page, is kept or is offered. |
+
+An offer goes away when the reader answers it, reads up to its place or to the end, or
+marks the chapter read. Going there is an ordinary move, saved and sent as one.
+
+**On Android** two tables hold what `sync_*` cannot. They belong to this device: they are
+never sent, not in the app's own backup, and emptied on sign-out.
+
+| Table | A row |
+| --- | --- |
+| `kept_places` | The further place of a chapter (`fraction`), or that it was finished elsewhere (`fraction` null), and since when. The mirror writes it in the transaction of the record that arrives; a trigger removes it when the reader gets there. |
+| `read_requests` | What someone asked for with "mark read" or "mark unread" on this device, and when, for a chapter that already looked that way. Without it, chapters another device had read, which this one had not heard of yet, came back as read after "Mark all as unread". When an older mark arrives that says the opposite, the mirror answers it with an edit and forgets the request. It also forgets one from a time that has not come yet, made while the clock was wrong. |
+
+A restore wins over every request made before it. On the website it gives the records it
+writes its own, later time. When the service puts the whole account back, the records keep
+their old times and the cursor gets a new epoch: `SyncMirror.accountReset` then forgets the
+requests, before the first record is stored. A cursor that is only too old keeps them.
+
+"Continue" records the chapter it opens, which other devices then follow, only once the
+account was asked (`ContinuedOpening`). If a newer chapter was opened elsewhere, that one stays
+the last until the reader dismisses the offer or reads on in this chapter with the offer in
+sight. Closed before the answer, the chapter counts when they had moved in it. Offline, and
+for a chapter picked from the list, it is recorded at once.
+
+The reader asks for the newest places when a chapter opens (`SyncRunner.latest`), tells
+the mirror a chapter is open only once its page shows, and shows an offer at the bottom,
+above its bar (`ReaderOffers.kt`). The page makes room for it, so no text is covered.
+
+`PlaceRuleTest`, `ReadingPlacesTest` and `ReaderOffersTest` hold every row of the table.
+
+### What is read in incognito
+
+Nothing of it is sent, also not after incognito ends: not the places, not the marks. A
+mark stays on the device it was made on. In `read_requests` such a row has `onlyHere`
+set, with no time and nothing about where it came from. With 2 instead of 1 the time of the
+chapter's first read belongs to it, and stays here too. Triggers that work with nobody
+signed in write it (`LibraryMirror.watchPrivately`).
+
+- The mirror leaves the mark out of what it compares and sends: after incognito, in the
+  first sync of an account, and when the queue is made again. It follows the chapter to
+  another address, and to another source when the novel is moved there.
+- News of the chapter from another device keeps the mark here, and does not send it.
+- Marking the chapter outside incognito, or reading it to its end again, sends it with
+  the time of that, also as its first read, and removes the row. So does a mark back to what it was before, and
+  the chapter being removed. The 30 days do not apply.
+- Signing out keeps these rows and no other.
+- A backup says which marks and places are private (`privateMark`, `privatePlace` of
+  `BackupChapter`), and restoring writes those as if in incognito. A version without the two
+  fields ignores them and restores ordinary ones.
+- One row, in `sync_incognito`, says whether what is written now is private, and only
+  `IncognitoWrites` sets it: as the first statement of every transaction, to what the switch says
+  then. So the switch counts from the next write on, however busy the database is, and after a
+  start incognito is off, also for a process that ended with it on. What was on its way to the
+  database in the moment incognito is switched off counts as written after it.
+- What is private is read in the transaction that reads the marks themselves. A backup says it, and
+  a restore follows the backup, whatever the switch says meanwhile (`SyncIncognito.marking`).
+
+`PrivateMarksTest`, `SyncIncognitoTest`, `BackupRestoreMergeTest` and `ReadingStateTest` cover these.
 
 ## The hidden-categories lock
 
@@ -405,7 +557,8 @@ A dataless nudge brings a change from another open device in about a second. The
 stays the one source of truth: a nudge only says "pull now".
 
 - **Ticket.** `POST /v1/ws-ticket` with `{"deviceId":"dev_..."}`, this device's
-  registered id, so its own pushes never nudge it back. The answer is
+  registered id, so its own pushes never nudge it back, and a new socket replaces the
+  device's old one. The answer is
   `{"wsUrl":"wss://...","ticket":"<opaque>","expiresAt":"..."}`. A ticket lasts 30
   seconds and opens one socket, so the client asks for a new one before **every**
   connect and reconnect. `WsTicket.toString()` leaves the ticket out, and a failure
@@ -419,6 +572,18 @@ stays the one source of truth: a nudge only says "pull now".
   the sequence of the local cursor (`c1.<epoch>.<seq>`, read by `cursorSeq`), the
   client asks for one sync, once per burst within 250 ms. A nudge at or below it is
   ignored. Other and malformed frames are passed over.
+- **Given up.** `{"type":"reconnect"}` in answer to a ping means that the service gave the
+  socket up, for example to a sixth other device: the client asks for a fetch and opens
+  another socket, both at once.
+- **Refused** with HTTP 429: the account may hold no more sockets. The connector throws
+  `NudgeRefusedException`, and the client asks again only after a minute, doubling to 15
+  minutes with jitter.
+- **Coming back to the app** cuts either wait short. Android ends `run` when the app is
+  left and starts it again on return, which tries at once; an app that keeps it running
+  calls `retry`.
+- **Without a socket,** for whatever reason, the client asks for a fetch at the first
+  failure and every 60 s (`NudgeTiming.fetch`), so nothing is missed for long while the
+  app is open.
 - **Reconnect** with jittered exponential backoff (1 s doubling to 5 minutes; a socket
   that stayed up a minute or answered a ping starts over), with a new ticket each
   time. API Gateway closes every socket after 2 hours. Each socket that opens asks for
@@ -523,13 +688,13 @@ in sync. The hidden-categories PIN's hash, as the account's lock (see
 is written to `chapters.readProgress` on pull and when late-fetched chapters arrive
 (`chapter_added`), resetting stale local viewport offsets (`readAnchorItemIndex`,
 `readAnchorItemOffset`) and deleting stale `reading_checkpoints` rows so opening the
-chapter jumps straight to the synced percentage (without replacing fine-grained local
+chapter goes straight to the synced place (without replacing fine-grained local
 checkpoints when the fraction is unchanged, and without touching `read`/`firstReadAt`
 when unchanged so guarded `reading_states` bindings stay intact). Chapters with a queued
 local progress edit, chapters actively open in the reader (`ActiveReaderTracker`), and
 chapters whose progress was saved in the current incognito session are never overwritten;
 if remote progress is deferred while a chapter is active, it is reconciled once the reader
-flushes and closes without writing newer local progress. Incoming `Resume` records update
+flushes and closes; a newer place set here meanwhile waits to be sent, and so stays. Incoming `Resume` records update
 `reading_history` (when the source package is known) and `novels.lastReadAt` when the
 resume's HLC timestamp is at least as new as the novel's latest local reading-history
 entry (and never while incognito is on or while a local `PutResume` edit is queued),
@@ -549,9 +714,9 @@ names the chapter and not a paragraph anchor inside it.
 - A resume comes from a new row in `reading_history`. While incognito is on, neither
   progress nor resumes are noted: `SyncIncognito` keeps one row in `sync_incognito`
   that the triggers check, and notes each chapter whose progress was saved then in
-  `sync_incognito_progress`, so that progress never fills a gap later either. The app
-  retries a failed switch, with waits up to 30 s, until it holds. A chapter marked read in
-  incognito is synced as before. A novel that enters the library sends the last
+  `sync_incognito_progress`, so that progress never fills a gap later either. Each
+  transaction that writes begins by setting that row (`IncognitoWrites`). A mark made in incognito stays
+  on this device too (see [What is read in incognito](#what-is-read-in-incognito)). A novel that enters the library sends the last
   chapter in its history, unless sync has a resume for it.
 - **A chapter whose address changes gets another id**, because the id is derived from the
   address. The row's read state, first read, progress and label go under the new id; the
@@ -561,8 +726,8 @@ names the chapter and not a paragraph anchor inside it.
   does a chapter that was opened just before it moved. If sync already has the new id
   as read, from a device that moved first, the chapter is read here too, and of two
   different places in it the further one counts for both.
-- The first `install` after an update from a version without these notes the chapters
-  read by then, and the novels with a history, once.
+- The first `install` after an update from a version without the triggers for these notes the
+  chapters read by then, and the novels with a history, once.
 - **Filling a gap waits for a full pull.** A label for a chapter sync holds without one,
   progress sync has none for, and a resume from this device's history (the backfill
   above, or a novel that enters the library) are sent only once sync holds all the
@@ -680,29 +845,40 @@ a time:
 | When | |
 | --- | --- |
 | `start` | At once. The first start on a device installs the mirror, so the whole library goes in that sync. |
-| A change of `novels`, `categories`, `chapters` or `reading_history` | 5 s after the last one, and only if the mirror noted something. When all it noted is progress, also not within 30 s of the last sync. |
+| A change of `novels`, `categories`, `chapters` or `reading_history` | 5 s after the last one, and only if the mirror noted something. Not later than 60 s after the first one. When all it noted is progress, also not within 60 s of the last sync that sent. |
+| `sendNow` | At once, if anything waits: the app was left, or read-aloud ended in the background. |
+| `latest`, `nudge` | At once, and it only fetches. It does not put off the interval. |
 | Every interval | 15 minutes by default, counted from the last sync. |
 | `refresh` | At once, but not while a sync runs, within 30 s of the last one, or before the first one ended. |
 | `syncNow` | At once, or after the sync under way. |
 
 **While someone reads,** the reader saves its place to `chapters` half a second after
 each scroll stops, and when it is left. The 5 s wait starts over with each save, so the
-place is sent once the reader has rested for that long. The reader has no timer of its
+place is sent once the reader has rested for that long, and at least once a minute while
+they do not rest. The reader has no timer of its
 own for it, and nothing more is written to the database.
+
+**When the app is left,** `SendOnLeave` asks the runner to send what waits, and never
+holds up the screen. Android closes the network to an app soon after nobody looks at it,
+so it also hands WorkManager one job (`SendOnLeaveWorker`: needs a network, expedited
+from Android 12, at most 45 s a try) that sends whatever is still waiting then. Neither
+runs in Incognito or with nobody signed in, and with nothing to send no job is made.
 
 **When someone comes to look,** the app asks for what other devices changed with
 `refresh`: when the process comes to the foreground (`SyncOnForeground`, on
 `ProcessLifecycleOwner`), and when a novel's page opens (`NovelDetailViewModel`, not for
 a local book with an older key). Both may ask as often as they like. A `refresh` is dropped rather than
-kept for later, and cuts no backoff short and ends no halt.
+kept for later, and cuts no backoff short and ends no halt. Coming to the foreground
+(`returned`) does cut a backoff short, for the network may be back.
 
 What the runner does after a failure depends on what failed. Nothing is lost
 either way (see `SyncEngine.sync`).
 
 | Failure | Next sync |
 | --- | --- |
-| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` cuts the wait short; a change of the library or a `refresh` does not |
-| The same, with a wait the service asked for (`retryAfterSeconds`) | Not before that wait is over, also when it is longer than the interval. `syncNow` does not cut it short: the sync then comes at its end. More than a day is taken for a day |
+| `UNAVAILABLE`, `REQUEST_IN_FLIGHT` | After 30 s, then twice as long each time in a row, up to the interval. `syncNow` and `returned` cut the wait short; a change of the library or a `refresh` does not |
+| The same, with a wait the service asked for (`retryAfterSeconds`) | After that wait, but at most an hour. `syncNow` always tries once, and `returned` after 15 minutes |
+| A push turned away at a rate limit (`throttled`), when the account's allowance is used up | The fetch of the same sync still runs, and later ones go on as usual. Only sending waits: as long as the service asked, at most an hour, then one try. `syncNow` tries at once, `returned` after 15 minutes. `SyncStatus.Synced.sendsAt` holds the next try, and the account page says that changes wait to be sent. Every edit stays queued |
 | `SIGNED_OUT`, `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE`, `QUOTA_EXCEEDED`, or the store belongs to another account | None until `syncNow` or `start`. The queue stays as it is. `SyncStatus.Failed.quotaCode` names the limit of a `QUOTA_EXCEEDED` |
 | Anything else, also a failure on the device | After the interval |
 
@@ -819,9 +995,10 @@ in the foreground** (the process lifecycle, next to the foreground refresh) and
 is registered, and not halted on the account. A first sync that registers the device
 opens the socket right after. Leaving the app, signing out, a halt or a store of
 another account closes it at once and stops reconnecting. A nudge or a catch-up asks
-`SyncRunner.nudge`, which syncs like a change of the library does, without the
+`SyncRunner.nudge`, which only fetches, without the
 foreground refresh's 30-second spacing, and not while the runner backs off or is
-halted. A debug build's `adb` connection has no `wsUrl` and holds no socket.
+halted. The same `SyncNudgeClient` serves a session each time the app comes back, so
+that a refused socket is not asked for again at once. A debug build's `adb` connection has no `wsUrl` and holds no socket.
 `OkHttpNudgeConnector` follows no redirect and keeps the URL out of its failures.
 Android in the background keeps its usual cadence; a push message for it is later work.
 
@@ -889,7 +1066,7 @@ service's local build.
 
 ## Not here yet
 
-- Syncs while the app is not running.
+- Syncs while the app is not running, other than the send after it is left.
 - The desktop app's database, in its own repository.
 - A way past 40 edits in a row that the service refuses without naming one. The
   search above stops there, so that a service that reads nothing costs a device
@@ -902,6 +1079,4 @@ service's local build.
 - Local books: the offer to upload books that were imported before their original was
   kept, and PDFs or other formats.
 - Merging categories of the same name from two devices.
-- Opening a novel at the place another device left it. Progress and resumes are sent and
-  kept, and nothing shows what came from elsewhere.
 - Installed sources. The engine passes over records of a kind it does not keep.

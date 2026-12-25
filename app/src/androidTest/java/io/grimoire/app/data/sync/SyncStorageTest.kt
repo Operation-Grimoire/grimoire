@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
 import io.grimoire.app.data.local.MIGRATION_40_41
+import io.grimoire.app.data.local.MIGRATION_41_42
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -56,7 +57,7 @@ class SyncStorageTest {
 
     /** The app's database as the app builds it, with the migrations a version 36 file needs. */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
+        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42)
         .addCallback(DOWNLOAD_SCHEMA_CALLBACK)
         .addCallback(SYNC_SCHEMA_CALLBACK)
         .build()
@@ -128,7 +129,7 @@ class SyncStorageTest {
 
         db = open()
         assertEquals(library, db.library())
-        assertEquals(41, db.openHelper.readableDatabase.version)
+        assertEquals(42, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         for (table in TABLES) assertEquals(table, 0L, db.count(table))
         // Nothing notes a change until sync is set up.
@@ -158,7 +159,7 @@ class SyncStorageTest {
         }
 
         db = open()
-        assertEquals(41, db.openHelper.readableDatabase.version)
+        assertEquals(42, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         assertEquals(1L, db.count("sync_outbox"))
         assertEquals(1L, db.count("sync_chapter_states WHERE read = 1 AND firstReadAt = $T AND chapterTitle IS NULL AND chapterNumber IS NULL"))
@@ -179,7 +180,7 @@ class SyncStorageTest {
         }
 
         db = open()
-        assertEquals(41, db.openHelper.readableDatabase.version)
+        assertEquals(42, db.openHelper.readableDatabase.version)
         val issue = db.updateIssueDao().getAll(excludeHidden = false).first().single()
         assertEquals(
             UpdateIssueEntity(

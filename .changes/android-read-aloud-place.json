@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Start reading aloud at the place the page shows, and keep that place while the page follows the voice"
+    }
+  ],
+  "desktop": []
+}

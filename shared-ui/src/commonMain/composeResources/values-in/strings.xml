@@ -56,6 +56,8 @@
     <string name="reader_previous_chapter">Bab sebelumnya</string>
     <string name="reader_next_chapter">Bab berikutnya</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">Hanya di cloud</string>
+    <string name="library_cloud_downloading">Mengunduh</string>
     <string name="library_locked_chapters">Bab terkunci</string>
     <string name="library_unread_count">Belum dibaca: %1$d</string>
     <string name="novel_your_rating">Rating Anda</string>

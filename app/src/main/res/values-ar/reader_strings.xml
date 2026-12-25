@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">لم يستجب الموقع</string>
     <string name="reader_exit_unsaved">لم يُحفظ آخر تقدّم لك في القراءة</string>
     <string name="reader_leave_without_saving">الخروج دون حفظ</string>
+    <string name="reader_offer_chapter">آخر ما قرأته على جهاز آخر: «%1$s»</string>
+    <string name="reader_offer_finished">أنهيت هذا الفصل على جهاز آخر</string>
+    <string name="reader_offer_further">وصلت إلى موضع أبعد على جهاز آخر (%1$d%%)</string>
+    <string name="reader_offer_go_there">الانتقال إليه</string>
+    <string name="reader_offer_opened">فُتح عند موضعك من جهاز آخر</string>
     <string name="reader_orientation_auto">تلقائي</string>
     <string name="reader_orientation_landscape">أفقي</string>
     <string name="reader_orientation_portrait">عمودي</string>

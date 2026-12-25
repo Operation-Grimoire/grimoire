@@ -174,6 +174,7 @@ class SyncCellTest {
     @Test fun framesAndCursorsRead() {
         assertEquals(NudgeFrame.Sync(7597), NudgeFrame.parse("""{"type":"sync","seq":7597}"""))
         assertEquals(NudgeFrame.Pong, NudgeFrame.parse("""{"type":"pong"}"""))
+        assertEquals(NudgeFrame.Reconnect, NudgeFrame.parse("""{"type":"reconnect"}"""))
         assertNull(NudgeFrame.parse("""{"type":"sync","seq":"7597"}"""))
         assertNull(NudgeFrame.parse("""{"type":"sync","seq":-1}"""))
         assertNull(NudgeFrame.parse("""{"type":"sync"}"""))

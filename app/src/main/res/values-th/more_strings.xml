@@ -214,6 +214,7 @@
     <string name="update_issue_source_missing">ไม่ได้ติดตั้งแหล่งที่มา</string>
     <string name="update_issue_no_chapters">แหล่งที่มาไม่ส่งตอนกลับมา เก็บรายการเดิมของคุณไว้แล้ว</string>
     <string name="update_issue_chapter_list_changed">หลายตอนหายไปจากแหล่งที่มา เก็บรายการเดิมของคุณไว้แล้ว</string>
+    <string name="update_issue_chapters_unrecognised">ตอนจากแหล่งที่มาไม่ตรงกับตอนที่บันทึกไว้ เก็บรายการเดิมของคุณไว้แล้ว</string>
     <string name="update_issue_incomplete_data">ไม่มีชื่อเรื่องหรือปกในแหล่งที่มา เก็บของเดิมไว้แล้ว</string>
     <string name="update_issue_many_chapters">มีตอนปรากฏพร้อมกันมากเกินไปจึงไม่แสดงในรายการอัปเดต</string>
     <string name="update_issue_no_connection">ไม่มีการเชื่อมต่ออินเทอร์เน็ต</string>
@@ -256,7 +257,7 @@
     <string name="tts_error_source_unavailable">ใช้งานแหล่งที่มาไม่ได้ ดาวน์โหลดตอนเพื่อฟังแบบออฟไลน์</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">หยุดบันทึกประวัติชั่วคราว</string>
+    <string name="more_incognito_summary">หยุดบันทึกประวัติและซิงค์การอ่านชั่วคราว</string>
     <plurals name="more_updates_new"><item quantity="other">ใหม่ %1$d</item></plurals>
     <string name="more_history_today">อ่านวันนี้</string>
     <string name="more_history_yesterday">อ่านเมื่อวาน</string>

@@ -114,11 +114,26 @@
     <string name="library_update_category">Оновити «%1$s»</string>
     <string name="library_updating_category">Оновлення «%1$s»</string>
     <string name="library_remove_from_library">Вилучити з бібліотеки</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="one">Вилучити %1$d новелу з бібліотеки? Завантажені розділи й прогрес читання збережуться.</item>
-        <item quantity="few">Вилучити %1$d новели з бібліотеки? Завантажені розділи й прогрес читання збережуться.</item>
-        <item quantity="many">Вилучити %1$d новел з бібліотеки? Завантажені розділи й прогрес читання збережуться.</item>
-        <item quantity="other">Вилучити %1$d новели з бібліотеки? Завантажені розділи й прогрес читання збережуться.</item>
+    <string name="library_remove_title">Вилучити %1$s?</string>
+    <string name="library_remove_everywhere">Книга зникне з бібліотеки на всіх ваших пристроях.</string>
+    <string name="library_remove_here">Книга зникне з вашої бібліотеки.</string>
+    <string name="library_remove_keeps_file">Її файл залишиться в Book Locker.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="one">Вилучити %1$d роман з бібліотеки?</item>
+        <item quantity="few">Вилучити %1$d романи з бібліотеки?</item>
+        <item quantity="many">Вилучити %1$d романів з бібліотеки?</item>
+        <item quantity="other">Вилучити %1$d роману з бібліотеки?</item>
+    </plurals>
+    <string name="library_remove_imported">Імпортовані книги: %1$d.</string>
+    <string name="library_remove_novels_everywhere">Вони зникнуть з бібліотеки на всіх ваших пристроях.</string>
+    <string name="library_remove_novels_here">Вони зникнуть з вашої бібліотеки.</string>
+    <string name="library_remove_keeps_files">Файли в Book Locker залишаться там.</string>
+    <string name="library_removed">Вилучено з бібліотеки</string>
+    <plurals name="library_removed_novels">
+        <item quantity="one">Вилучено %1$d роман</item>
+        <item quantity="few">Вилучено %1$d романи</item>
+        <item quantity="many">Вилучено %1$d романів</item>
+        <item quantity="other">Вилучено %1$d роману</item>
     </plurals>
 
     <!-- Library selection and category picker -->
@@ -137,6 +152,7 @@
     <string name="action_select_all">Вибрати все</string>
     <string name="move_to_category_title">Перемістити в категорію</string>
     <string name="current_category">Поточна категорія</string>
+    <string name="category_uncategorized">Без категорії</string>
     <string name="unlock_hidden_categories">Розблокувати приховані категорії</string>
 
     <!-- Library filters and sorting -->

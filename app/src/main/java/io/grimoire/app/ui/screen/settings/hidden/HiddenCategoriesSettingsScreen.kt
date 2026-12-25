@@ -1,6 +1,7 @@
 package io.grimoire.app.ui.screen.settings.hidden
 
 import androidx.compose.ui.focus.onFocusChanged
+import io.grimoire.app.ui.component.shownName
 import io.grimoire.app.ui.screen.settings.common.SettingsSwitchRow
 import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
@@ -105,7 +106,7 @@ fun HiddenCategoriesSettingsScreen(
                 SettingsSectionHeader(stringResource(R.string.hidden_categories_section))
                 categories.forEach { category ->
                     SettingsSwitchRow(
-                        title = category.name,
+                        title = category.shownName(),
                         subtitle = if (category.isDefault) stringResource(R.string.hidden_default_category) else null,
                         checked = category.isHidden,
                         enabled = !category.isDefault,

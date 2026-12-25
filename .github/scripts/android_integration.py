@@ -34,6 +34,8 @@ TESTS = (
     "privateAndFailedOpensRespectOrderedHistoryClear",
     "historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem",
     "onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels",
+    "aChapterOnOneScreenIsReadOnceItWasShownAndLeft",
+    "goingToAFurtherPlaceNearTheEndIsNotReadingToTheEnd",
 )
 PACKAGE = "io.grimoire.app"
 # Sync's tables and store on the device's SQLite, through Room: an upgrade and the two directions.
@@ -61,6 +63,9 @@ BOOK_TESTS = (
     "aTextFileIsKeyedByItsFileAndTheFileStays",
     "anOldTextBookTakesItsKeyAndKeepsItsProgress",
     "importKeptMakesADownloadedTextFileReadable",
+    "aBookInTheLibraryGetsTheTextItLacked",
+    "aFileThatCannotBeReadLeavesTheTextThatWasThere",
+    "aBookThatFailsAtEveryStartIsLeftAsItIs",
 )
 CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"

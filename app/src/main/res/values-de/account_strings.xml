@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Abmelden?</string>
     <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Solange du abgemeldet bist, pausiert die Synchronisierung. Einige noch nicht synchronisierte Änderungen können verloren gehen.</string>
     <string name="account_what_syncs">Was synchronisiert wird</string>
-    <string name="account_what_syncs_local">Erweiterungen und App-Einstellungen bleiben auf diesem Gerät.</string>
+    <string name="account_what_syncs_local">Leseverlauf, Erweiterungen und App-Einstellungen bleiben auf diesem Gerät.</string>
     <string name="account_what_syncs_books">Importierte EPUB- und TXT-Bücher</string>
     <string name="account_what_syncs_pin">PIN für versteckte Kategorien</string>
     <string name="account_what_syncs_reading">Gelesene Kapitel und Leseposition</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Nicht synchronisierte Änderungen: %1$d</string>
     <string name="sync_status_synced">Zuletzt synchronisiert: %1$s</string>
     <string name="sync_status_retrying">Synchronisierung gerade nicht möglich. Nächster Versuch: %1$s</string>
+    <string name="sync_status_waiting">Änderungen warten darauf, gesendet zu werden</string>
+    <string name="sync_status_waiting_body">Sie sind auf diesem Gerät gespeichert. Nächster Versuch: %1$s</string>
     <string name="sync_status_not_accepted">Deine Anmeldung konnte nicht bestätigt werden. Synchronisiere jetzt oder melde dich ab und wieder an.</string>
     <string name="sync_status_not_provisioned">Dein Konto wird noch eingerichtet. Tippe gleich auf „Jetzt synchronisieren“.</string>
     <string name="sync_status_deleting">Dieses Konto wird gelöscht und synchronisiert daher nicht mehr.</string>

@@ -1,5 +1,8 @@
 package io.grimoire.app.data.tts
 
+import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.reading.place.TextPlaces
+import io.grimoire.reading.place.TopOfPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -31,9 +34,23 @@ internal class TtsPlaybackTask(
     }
 }
 
-internal fun chapterStartUtterance(read: Boolean, progress: Float, count: Int, startIndex: Int?): Int {
-    if (count <= 0) return 0
-    if (startIndex != null) return startIndex.coerceIn(0, count - 1)
-    if (read || progress <= 0.01f || progress >= 0.97f) return 0
-    return (progress * count).toInt().coerceIn(0, count - 1)
+/** The utterances of a chapter and its reading place (docs/sync.md): the start of what is spoken next. */
+internal class SpokenPlaces(pages: List<NovelPage>, private val utterances: List<Utterance>) {
+    private val places = TextPlaces.of(pages)
+
+    /** After [index] was spoken. */
+    fun after(index: Int): Double =
+        utterances.getOrNull(index + 1)?.let { places.placeAt(TopOfPage.Text(it.ordinal, it.letter)) } ?: 1.0
+
+    /** Where to begin: at [startIndex], or with what holds [place]. A chapter that is finished begins again. */
+    fun start(read: Boolean, place: Double, startIndex: Int?): Int {
+        val last = utterances.lastIndex.coerceAtLeast(0)
+        if (startIndex != null) return startIndex.coerceIn(0, last)
+        if (read) return 0
+        return when (val top = places.topFor(place)) {
+            null, TopOfPage.Start, TopOfPage.End -> 0
+            is TopOfPage.Text -> utterances.indexOfLast { it.ordinal < top.ordinal || it.ordinal == top.ordinal && it.letter <= top.letter }
+            is TopOfPage.Image -> utterances.indexOfFirst { it.ordinal > top.ordinal }.let { if (it < 0) last else it }
+        }.coerceIn(0, last)
+    }
 }

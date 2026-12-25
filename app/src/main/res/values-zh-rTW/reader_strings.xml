@@ -16,6 +16,11 @@
     <string name="reader_error_timeout">網站沒有回應</string>
     <string name="reader_exit_unsaved">最新的閱讀進度尚未儲存</string>
     <string name="reader_leave_without_saving">不儲存並離開</string>
+    <string name="reader_offer_chapter">您在另一部裝置上最近閱讀：「%1$s」</string>
+    <string name="reader_offer_finished">您已在另一部裝置上讀完本章</string>
+    <string name="reader_offer_further">您在另一部裝置上讀得更後面（%1$d%%）</string>
+    <string name="reader_offer_go_there">前往該處</string>
+    <string name="reader_offer_opened">已在另一部裝置的閱讀位置開啟</string>
     <string name="reader_orientation_auto">自動</string>
     <string name="reader_orientation_landscape">橫向</string>
     <string name="reader_orientation_portrait">直向</string>

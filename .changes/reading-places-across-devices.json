@@ -1,0 +1,41 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Send your reading place when you leave the app, and at least once a minute while you read"
+    },
+    {
+      "category": "fix",
+      "text": "Open a chapter with the same text at the top as on your other device, whatever the size of its screen"
+    },
+    {
+      "category": "fix",
+      "text": "Open a chapter at the newest place from your other devices, and offer a further place instead of losing it"
+    },
+    {
+      "category": "fix",
+      "text": "Keep chapters unread after \"Mark all as unread\" when another device had read them"
+    },
+    {
+      "category": "fix",
+      "text": "Keep getting changes from other devices when a sync limit is reached, and say when changes are waiting to be sent"
+    },
+    {
+      "category": "fix",
+      "text": "Connect again for live changes as soon as you come back to the app"
+    },
+    {
+      "category": "fix",
+      "text": "Offer \"Upload to Book Locker\" at once for a book that was restored without its file"
+    },
+    {
+      "category": "fix",
+      "text": "Keep chapters you finish in Incognito on this device, also after Incognito is turned off"
+    },
+    {
+      "category": "fix",
+      "text": "Mark a chapter that fits on one screen as read when you leave it"
+    }
+  ],
+  "desktop": []
+}

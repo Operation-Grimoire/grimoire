@@ -108,8 +108,20 @@
     <string name="library_update_category">Perbarui “%1$s”</string>
     <string name="library_updating_category">Memperbarui “%1$s”</string>
     <string name="library_remove_from_library">Hapus dari pustaka</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="other">Hapus %1$d novel dari pustaka Anda? Bab yang diunduh dan progres baca tetap disimpan.</item>
+    <string name="library_remove_title">Hapus %1$s?</string>
+    <string name="library_remove_everywhere">Buku ini akan dihapus dari pustaka di semua perangkat Anda.</string>
+    <string name="library_remove_here">Buku ini akan dihapus dari pustaka Anda.</string>
+    <string name="library_remove_keeps_file">File-nya tetap ada di Book Locker Anda.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="other">Hapus %1$d novel dari pustaka?</item>
+    </plurals>
+    <string name="library_remove_imported">Buku yang diimpor: %1$d.</string>
+    <string name="library_remove_novels_everywhere">Semuanya akan dihapus dari pustaka di semua perangkat Anda.</string>
+    <string name="library_remove_novels_here">Semuanya akan dihapus dari pustaka Anda.</string>
+    <string name="library_remove_keeps_files">File di Book Locker Anda tetap ada di sana.</string>
+    <string name="library_removed">Dihapus dari pustaka</string>
+    <plurals name="library_removed_novels">
+        <item quantity="other">%1$d novel dihapus</item>
     </plurals>
 
     <!-- Library selection and category picker -->
@@ -122,6 +134,7 @@
     <string name="action_select_all">Pilih semua</string>
     <string name="move_to_category_title">Pindahkan ke kategori</string>
     <string name="current_category">Kategori saat ini</string>
+    <string name="category_uncategorized">Tanpa kategori</string>
     <string name="unlock_hidden_categories">Buka kunci kategori tersembunyi</string>
 
     <!-- Library filters and sorting -->

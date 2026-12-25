@@ -4,6 +4,7 @@ import android.database.Cursor
 import androidx.room.RoomOpenDelegate
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteProgram
 import androidx.sqlite.db.SupportSQLiteQuery
@@ -13,6 +14,11 @@ import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.SyncSqlRow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 import java.lang.reflect.Proxy
 import java.sql.Connection
 import java.sql.DriverManager
@@ -25,10 +31,16 @@ import java.sql.Types
  * triggers are the ones the app makes: Room's generated code creates the tables, and
  * the app's own callbacks and migration run on [support].
  */
-internal class LibraryDatabase : SyncSqlDatabase {
+internal class LibraryDatabase(
+    /** Its tables as this earlier version of the app made them, from the schema Room exported then. */
+    version: Int? = null,
+) : SyncSqlDatabase {
     private val connection: Connection = DriverManager.getConnection("jdbc:sqlite::memory:")
     private val lock = Mutex()
     private val room = room()
+
+    /** Of the transaction [support] is in, or null when it is in none. They do not nest here. */
+    private var successful: Boolean? = null
 
     /** As much of Room's database handle as a migration or a callback uses. */
     val support: SupportSQLiteDatabase = Proxy.newProxyInstance(
@@ -37,12 +49,23 @@ internal class LibraryDatabase : SyncSqlDatabase {
         when {
             method.name == "execSQL" && args.size == 1 -> sql.execute(args[0] as String)
             method.name == "execSQL" && args.size == 2 -> sql.execute(args[0] as String, (args[1] as Array<*>).toList())
+            method.name == "inTransaction" -> successful != null
+            method.name.startsWith("beginTransaction") -> { connection.autoCommit = false; successful = false }
+            method.name == "setTransactionSuccessful" -> successful = true
+            method.name == "endTransaction" -> {
+                if (successful == true) connection.commit() else connection.rollback()
+                connection.autoCommit = true
+                successful = null
+            }
             method.name == "query" && args.size == 1 && args[0] is SupportSQLiteQuery -> cursor(args[0] as SupportSQLiteQuery)
+            method.name == "query" && args.size == 1 -> cursor(SimpleSQLiteQuery(args[0] as String))
+            method.name == "query" && args.size == 2 -> cursor(SimpleSQLiteQuery(args[0] as String, args[1] as Array<*>))
+            method.name == "isReadOnly" -> false
             else -> error("Not available without Android: ${method.name}")
         }
     } as SupportSQLiteDatabase
 
-    /** Rows of one column, which is all a migration asks for. */
+    /** Rows of the first two columns, which is all that is asked for. */
     private fun cursor(query: SupportSQLiteQuery): Cursor {
         val values = ArrayList<Any?>()
         query.bindTo(
@@ -55,14 +78,16 @@ internal class LibraryDatabase : SyncSqlDatabase {
                 }
             } as SupportSQLiteProgram,
         )
-        val rows = sql.query(query.sql, values) { it.text(0) }
+        val rows = sql.query(query.sql, values) { row -> listOf(row.text(0), runCatching { row.text(1) }.getOrNull()) }
         var at = -1
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Cursor::class.java)) { _, method, args ->
             when (method.name) {
+                "moveToFirst" -> { at = 0; rows.isNotEmpty() }
                 "moveToNext" -> ++at < rows.size
-                "isNull" -> rows[at] == null
-                "getString" -> rows[at].also { check(args[0] == 0) }
-                "getLong" -> rows[at]!!.toLong().also { check(args[0] == 0) }
+                "isNull" -> rows[at][args[0] as Int] == null
+                "getString" -> rows[at][args[0] as Int]
+                "getLong" -> rows[at][args[0] as Int]!!.toLong()
+                "getInt" -> rows[at][args[0] as Int]!!.toInt()
                 "close" -> Unit
                 else -> error("Not available without Android: ${method.name}")
             }
@@ -86,9 +111,19 @@ internal class LibraryDatabase : SyncSqlDatabase {
     init {
         // What a new install has before sync: version 36.
         sql.execute("PRAGMA foreign_keys = ON")
-        room.createAllTables(Driver(connection))
+        if (version == null) room.createAllTables(Driver(connection)) else exported(version).forEach { sql.execute(it) }
         DOWNLOAD_SCHEMA_CALLBACK.onCreate(support)
         sql.execute("INSERT INTO categories (name, `order`, isDefault, isHidden) VALUES ('Default', 0, 1, 0)")
+    }
+
+    private fun exported(version: Int): List<String> {
+        val schema = Json.parseToJsonElement(File("schemas/io.grimoire.app.data.local.AppDatabase/$version.json").readText()).jsonObject.getValue("database").jsonObject
+        return schema.getValue("entities").jsonArray.flatMap { entity ->
+            val indices = entity.jsonObject["indices"]?.jsonArray.orEmpty()
+            (listOf(entity) + indices).map {
+                it.jsonObject.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", entity.jsonObject.getValue("tableName").jsonPrimitive.content)
+            }
+        }
     }
 
     /** Room's own check that the tables are the ones its entities describe. */
@@ -189,4 +224,9 @@ internal class LibraryDatabase : SyncSqlDatabase {
             return delegate.invoke(database) as RoomOpenDelegate
         }
     }
+}
+
+/** Turns incognito on and off for a database that no app passes the switch to. */
+internal class IncognitoSwitch(private val database: SyncSqlDatabase) {
+    suspend fun set(on: Boolean) = database.transaction { sql -> SyncIncognito.set(sql, on) }
 }

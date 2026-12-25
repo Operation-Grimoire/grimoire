@@ -21,9 +21,15 @@ import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSqlDatabase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import java.io.File
 
@@ -130,6 +136,8 @@ class BookLockerSync(
     private val session: () -> SyncSession?,
     /** Asks for a sync, after something changed the service's records. */
     private val changed: () -> Unit = {},
+    /** A download goes on here when the page it was asked for on is left. */
+    private val downloads: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : SyncedBookFiles {
     private val _transfers = MutableStateFlow<Map<String, BookTransfer>>(emptyMap())
 
@@ -156,6 +164,8 @@ class BookLockerSync(
     @Volatile private var lastAccount: String? = null
 
     override fun reset() {
+        // What still comes is of the account that was left.
+        downloads.coroutineContext.cancelChildren()
         _transfers.value = emptyMap()
         enabled = null
         storageUsage = null
@@ -185,11 +195,12 @@ class BookLockerSync(
         val account = session()?.accountId
         val (cloud, kept) = database.transaction { sql ->
             sql.execute(TABLE)
-            val cloud = sql.query("SELECT fileSha256 FROM sync_novels WHERE id = ?", listOf(key.novelId)) { it.text(0) }.firstOrNull()
+            val record = sql.query("SELECT fileSha256 FROM sync_novels WHERE id = ?", listOf(key.novelId)) { it.text(0) }
+            // Seen in the cloud and without a file now, it left: the next upload notes that, and a fetch does not.
             val kept = account != null && sql.query(
-                "SELECT 1 FROM book_locker_files WHERE account = ? AND url = ? AND state = '$KEPT_LOCAL'", listOf(account, novelUrl),
-            ) { it }.isNotEmpty()
-            cloud to kept
+                "SELECT state FROM book_locker_files WHERE account = ? AND url = ?", listOf(account, novelUrl),
+            ) { it.text(0) }.any { it == KEPT_LOCAL || record.isNotEmpty() }
+            record.firstOrNull() to kept
         }
         return BookFileView(
             local = original(novelUrl) != null,
@@ -333,14 +344,18 @@ class BookLockerSync(
 
     /**
      * Downloads the file of the book at [novelUrl] from the Book Locker and makes the book
-     * readable from it. False, with the reason in [transfers], when it could not.
+     * readable from it. False, with the reason in [transfers], when it could not. It goes on
+     * when the caller is cancelled.
      */
-    suspend fun download(novelUrl: String): Boolean {
+    suspend fun download(novelUrl: String): Boolean = downloads.async { fetch(novelUrl) }.await()
+
+    private suspend fun fetch(novelUrl: String): Boolean {
         val key = LocalBooks.parse(novelUrl) ?: return false
         val running = session() ?: return false
         val target = place(novelUrl) ?: return false
-        if (_transfers.value[novelUrl] == BookTransfer.Downloading) return false
-        set(novelUrl, BookTransfer.Downloading)
+        // Of two that come at once, one begins.
+        if (_transfers.getAndUpdate { it + (novelUrl to BookTransfer.Downloading) }[novelUrl] == BookTransfer.Downloading) return false
+        touched()
         val expected = database.transaction { sql ->
             sql.query(
                 "SELECT fileSha256, fileSize, fileFormat, fileMediaType, fileName FROM sync_novels WHERE id = ?", listOf(key.novelId),

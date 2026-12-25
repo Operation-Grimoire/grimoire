@@ -4,6 +4,7 @@ import io.grimoire.api.model.novel.*
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.reading.*
 import io.grimoire.reading.anchor.*
+import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.storage.ChapterStorageObservation
 import io.grimoire.reading.storage.ChapterContentPresence
 import io.grimoire.reading.storage.CheckpointCommand
@@ -60,6 +61,44 @@ class ReaderContentTest {
         assertFalse(chapter.withReaderPosition(position).read)
     }
 
+    /** The place in a book, its marks and its document all stand on the stored text. */
+    @Test fun aPlainTextBookShowsWholeSentencesAndKeepsEveryPlace() = runBlocking {
+        val lines = listOf(
+            "It was a bright cold day in the middle of spring, and the clocks in\nthe old town were striking noon when the two travellers came over the\nlast hill and saw the river below them.",
+            "They had walked for three days and nights along the edge of the well-\nknown road, and neither of them had spoken since the morning, not even\nto ask the way.",
+        )
+        val stored = lines.mapIndexed { index, text -> NovelPage(index, PageContent.Text(text)) }
+        fun open(key: ChapterKey) = androidReaderContent(7, key, LoadedChapter(stored, ChapterOrigin.SAVED))
+        val txt = ChapterKey(NovelKey(0, "txt:sha256:${"a".repeat(64)}"), "txt:sha256:${"a".repeat(64)}/1")
+        val content = open(txt)
+
+        val shown = content.projection.body.map(content::textOf)
+        assertEquals(lines.map { it.replace("well-\n", "well-").replace('\n', ' ') }, shown)
+        // A place counted in letters is the same in the file's lines and in the joined ones.
+        fun letters(text: String) = text.count { !it.isWhitespace() }
+        for ((before, after) in lines.zip(shown)) {
+            assertEquals(letters(before), letters(after))
+            assertEquals(letters(before.substringBefore("neither of them")), letters(after.substringBefore("neither of them")))
+        }
+
+        assertEquals(stored, content.projection.originalPages)
+        assertEquals(stored, content.projection.body.map { it.page })
+        assertEquals(CanonicalDocument.fromPages(txt, stored).logicalRevision, content.projection.document!!.logicalRevision)
+        val nothingSaved = object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? = null
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit = error("Nothing to save")
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = null
+        }
+        val reopened = prepareReaderCheckpoint(content, ReaderCheckpoints(nothingSaved), legacy = null)
+        assertEquals(shown, reopened.projection.body.map(reopened::textOf))
+
+        // Books keyed before the file's hash was the key, and nothing but plain text.
+        assertEquals(shown, open(ChapterKey(NovelKey(0, "txt:5f1c"), "/1")).let { it.projection.body.map(it::textOf) })
+        for (other in listOf(NovelKey(0, "epub:sha256:${"a".repeat(64)}"), NovelKey(17, "txt:novel"))) {
+            assertEquals(lines, open(ChapterKey(other, "/1")).let { it.projection.body.map(it::textOf) })
+        }
+    }
+
     @Test fun staleSameChapterReloadAndOtherChapterCallbacksAreRejected() {
         val old = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SAVED))
         val fresh = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SAVED))
@@ -85,18 +124,7 @@ class ReaderContentTest {
         assertEquals(0, block.textOffset)
     }
 
-    @Test fun syncedProgressViewportMapsFractionToRenderedItemIndex() {
-        assertNull(syncedProgressViewport(0f, 100))
-        assertNull(syncedProgressViewport(-0.2f, 100))
-        assertNull(syncedProgressViewport(Float.NaN, 100))
-        assertNull(syncedProgressViewport(0.5f, 1))
-        assertEquals(ReaderViewport(50, 0, end = false), syncedProgressViewport(0.5f, 101))
-        assertEquals(ReaderViewport(65, 0, end = false), syncedProgressViewport(0.65f, 101))
-        assertEquals(ReaderViewport(100, 0, end = true), syncedProgressViewport(1f, 101))
-        assertEquals(ReaderViewport(100, 0, end = true), syncedProgressViewport(1.5f, 101))
-    }
-
-    @Test fun prepareReaderCheckpointRestoresSyncedProgressOnlyWhenNoLocalCheckpointOrLegacyAnchorExists() = runBlocking {
+    @Test fun whatThisDeviceKeptChoosesTheParagraphAndThePlaceTheLineInIt() = runBlocking {
         var storedAnchor: ReadingAnchor? = null
         val dao = object : ReadingCheckpointDao {
             override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
@@ -107,30 +135,31 @@ class ReaderContentTest {
         }
         val checkpoints = ReaderCheckpoints(dao)
         val loaded = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
-        // projection has 6 items: title(0), 4 body items(1..4), end(5).
+        // Items: title (0), "Plain" (1, 5 letters), image (2, 500), separator (3), "Last" (4, 4 letters), end (5).
+        val second = TopOfPage.Image(3, 495 / 500.0)
+        suspend fun open(place: Float, legacy: LegacyReaderViewport? = null) = prepareReaderCheckpoint(loaded, checkpoints, legacy, place)
 
-        // 1. No checkpoint, no legacy anchor, synced readProgress = 0.6f -> index 3, no LEGACY banner.
-        val fromSync = prepareReaderCheckpoint(loaded, checkpoints, legacy = null, readProgress = 0.6f)
-        assertNull(fromSync.checkpoint!!.restore.notice)
-        assertEquals(ReaderViewport(3, 0, end = false), fromSync.restoreViewport())
+        // Only the place of another device.
+        val fromSync = open(500 / 509f)
+        assertNull(fromSync.notice())
+        assertEquals(PageTarget(2, top = second), fromSync.opening)
+        assertEquals(PageTarget(5), open(1f).opening)
+        assertNull(open(0f).opening)
 
-        // 2. Legacy anchor present -> legacy anchor wins with LEGACY notice, syncedViewport is null.
-        val fromLegacy = prepareReaderCheckpoint(loaded, checkpoints, legacy = LegacyReaderViewport(2, 17), readProgress = 0.6f)
-        assertEquals(CheckpointNotice.LEGACY, fromLegacy.checkpoint!!.restore.notice)
-        assertNull(fromLegacy.syncedViewport)
-        assertEquals(ReaderViewport(2, 17), fromLegacy.restoreViewport())
+        // This device's own position is in another paragraph: that one counts, for the chapter's text may have changed.
+        assertEquals(PageTarget(4, 17), open(500 / 509f, LegacyReaderViewport(4, 17)).opening)
+        // In the same one, the place says where.
+        assertEquals(PageTarget(2, top = second), open(500 / 509f, LegacyReaderViewport(2, 17)).opening)
+        storedAnchor = loaded.projection.capture(4)!!
+        assertEquals(PageTarget(4), open(500 / 509f, LegacyReaderViewport(4, 17)).opening)
 
-        // 3. Portable checkpoint present -> portable anchor wins over synced readProgress.
-        storedAnchor = loaded.projection.capture(1)!!
-        val fromAnchor = prepareReaderCheckpoint(loaded, checkpoints, legacy = null, readProgress = 0.8f)
-        assertNull(fromAnchor.syncedViewport)
-        assertEquals(ReaderViewport(1, 0, end = false), fromAnchor.restoreViewport())
+        // Read aloud, or a place from elsewhere: it is newer than the kept position.
+        assertEquals(PageTarget(2, top = second), open(500 / 509f).opening)
+        assertEquals(PageTarget(4), open(0f).opening)
 
-        // 4. Empty chapter body -> EMPTY notice, syncedViewport is null.
         storedAnchor = null
-        val emptyLoaded = androidReaderContent(7, key, LoadedChapter(emptyList(), ChapterOrigin.SOURCE))
-        val fromEmpty = prepareReaderCheckpoint(emptyLoaded, checkpoints, legacy = null, readProgress = 0.6f)
-        assertEquals(CheckpointNotice.EMPTY, fromEmpty.checkpoint!!.restore.notice)
-        assertNull(fromEmpty.syncedViewport)
+        val empty = prepareReaderCheckpoint(androidReaderContent(7, key, LoadedChapter(emptyList(), ChapterOrigin.SOURCE)), checkpoints, null, 0.6f)
+        assertEquals(CheckpointNotice.EMPTY, empty.checkpoint!!.restore.notice)
+        assertNull(empty.opening)
     }
 }

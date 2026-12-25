@@ -23,10 +23,16 @@ data class TtsProgress(
     val currentPageIndex: Int = -1,
 )
 
+/** Where in the chapter of row [chapterId] read-aloud is, as it has just saved it. */
+data class SpokenPlace(val chapterId: Long, val fraction: Float)
+
 /** One speakable chunk: a paragraph, or a sentence-bounded slice of a long paragraph. */
 data class Utterance(
     val pageIndex: Int,
     val text: String,
+    /** The paragraph's number in the chapter as loaded, and how many of its letters come before this. */
+    val ordinal: Int,
+    val letter: Int = 0,
 )
 
 /** A voice a [TtsEngine] can speak with, shown in the per-language voice picker. */

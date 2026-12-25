@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Wylogować się?</string>
     <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
     <string name="account_what_syncs">Co jest synchronizowane</string>
-    <string name="account_what_syncs_local">Rozszerzenia i ustawienia aplikacji zostają na tym urządzeniu.</string>
+    <string name="account_what_syncs_local">Historia czytania, rozszerzenia i ustawienia aplikacji zostają na tym urządzeniu.</string>
     <string name="account_what_syncs_books">Zaimportowane książki EPUB i TXT</string>
     <string name="account_what_syncs_pin">PIN ukrytych kategorii</string>
     <string name="account_what_syncs_reading">Przeczytane rozdziały i miejsce czytania</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Niezsynchronizowane zmiany: %1$d</string>
     <string name="sync_status_synced">Ostatnia synchronizacja: %1$s</string>
     <string name="sync_status_retrying">Nie udało się teraz zsynchronizować. Następna próba: %1$s</string>
+    <string name="sync_status_waiting">Zmiany czekają na wysłanie</string>
+    <string name="sync_status_waiting_body">Są zapisane na tym urządzeniu. Następna próba: %1$s</string>
     <string name="sync_status_not_accepted">Nie udało się potwierdzić logowania. Zsynchronizuj teraz albo wyloguj się i zaloguj ponownie.</string>
     <string name="sync_status_not_provisioned">Twoje konto jest jeszcze konfigurowane. Za chwilę stuknij Synchronizuj teraz.</string>
     <string name="sync_status_deleting">To konto jest usuwane, więc nie jest już synchronizowane.</string>

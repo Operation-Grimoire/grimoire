@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Chapters read on another device count in the weekly statistics."
+    }
+  ],
+  "desktop": []
+}

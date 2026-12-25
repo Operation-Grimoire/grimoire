@@ -82,6 +82,8 @@ class MemorySyncStore : TestSyncStore {
             generations[record.ref] = generation
         }
 
+        override suspend fun stored(ref: RecordRef) = records[ref]?.let { StoredRecord(it, generations.getValue(ref)) }
+
         override suspend fun remove(ref: RecordRef) {
             records.remove(ref)
             generations.remove(ref)

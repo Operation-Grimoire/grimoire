@@ -36,7 +36,7 @@ class UpdateProblemsTest {
     @Test fun `what may pass by itself warns after three failed updates in a row`() = runTest {
         val messages = listOf(
             UpdateFailure.NO_CONNECTION.code, UpdateFailure.NOT_RESPONDING.code, UpdateFailure.UNREADABLE.code,
-            ISSUE_SOURCE_PAUSED, ISSUE_NO_CHAPTERS, ISSUE_CHAPTER_LIST_CHANGED,
+            ISSUE_SOURCE_PAUSED, ISSUE_NO_CHAPTERS, ISSUE_CHAPTER_LIST_CHANGED, ISSUE_CHAPTERS_UNRECOGNISED,
         )
         for (message in messages) {
             dao.clearForNovel(1)
@@ -116,7 +116,7 @@ class UpdateProblemsTest {
     }
 
     @Test fun `trying again by hand never hides a novel that still fails`() = runTest {
-        val failing = UpdateFailure.entries.map { it.code } + listOf(ISSUE_SOURCE_MISSING, ISSUE_NO_CHAPTERS, ISSUE_CHAPTER_LIST_CHANGED)
+        val failing = UpdateFailure.entries.map { it.code } + listOf(ISSUE_SOURCE_MISSING, ISSUE_NO_CHAPTERS, ISSUE_CHAPTER_LIST_CHANGED, ISSUE_CHAPTERS_UNRECOGNISED)
         for (before in failing) for (byHand in failing) {
             dao.clearForNovel(1)
             do dao.recordFailure(issue(before)) while (warned() == 0)

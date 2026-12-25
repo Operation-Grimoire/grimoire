@@ -2,6 +2,7 @@ package io.grimoire.app.data.libraryupdate
 
 import io.grimoire.api.model.novel.Chapter
 import io.grimoire.app.data.libraryupdate.LongNovel.saved
+import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -240,8 +241,13 @@ class ChapterListMatchTest {
     @Test fun `another novel at the same address is refused while the reader has something here`() {
         val other = (1..3_300).map { Chapter(url = "/other/$it", name = "Chapter $it: ${it * 7919 % 1009} tales of ${LongNovel.title(it + 900)}", chapterNumber = it.toFloat()) }
         val saved = LongNovel.august().saved(read)
-        assertEquals(ISSUE_CHAPTER_LIST_CHANGED, plan(saved, other).refusal)
+        assertEquals(ISSUE_CHAPTERS_UNRECOGNISED, plan(saved, other).refusal)
         assertEquals(0, plan(saved, other).merge.matchedByNumber)
+        // Downloads alone are worth keeping too, and so is what waits for its download.
+        for (status in listOf(ChapterDownloadStatus.DOWNLOADED, ChapterDownloadStatus.QUEUED)) {
+            val downloaded = LongNovel.august().saved { it.copy(downloadStatus = if (it.id <= 50) status.ordinal else 0) }
+            assertEquals(ISSUE_CHAPTERS_UNRECOGNISED, plan(downloaded, other).refusal)
+        }
         // With nothing read, begun or downloaded, there is nothing to protect.
         assertEquals(null, plan(LongNovel.august().saved(), other).refusal)
     }
@@ -253,7 +259,7 @@ class ChapterListMatchTest {
         }
         val plan = plan(LongNovel.august().saved(read), spanish)
         assertEquals(0, plan.merge.matchedByNumber)
-        assertEquals(ISSUE_CHAPTER_LIST_CHANGED, plan.refusal)
+        assertEquals(ISSUE_CHAPTERS_UNRECOGNISED, plan.refusal)
     }
 
     @Test fun `a list that would take a good part of what the reader has is refused, however long it is`() {
@@ -263,8 +269,8 @@ class ChapterListMatchTest {
         fun refusal(read: Int) = plan(saved.saved { it.copy(read = it.id <= read) }, fetched).refusal
         assertEquals(null, refusal(300))
         assertEquals(null, refusal(320))
-        assertEquals(ISSUE_CHAPTER_LIST_CHANGED, refusal(400))
-        assertEquals(ISSUE_CHAPTER_LIST_CHANGED, refusal(1_000))
+        assertEquals(ISSUE_CHAPTERS_UNRECOGNISED, refusal(400))
+        assertEquals(ISSUE_CHAPTERS_UNRECOGNISED, refusal(1_000))
     }
 
     // ---- What moves with a chapter ----

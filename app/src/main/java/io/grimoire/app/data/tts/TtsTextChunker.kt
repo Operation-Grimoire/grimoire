@@ -2,6 +2,7 @@ package io.grimoire.app.data.tts
 
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.app.util.text
+import io.grimoire.reading.place.lettersBefore
 import java.text.BreakIterator
 import java.util.Locale
 
@@ -18,14 +19,16 @@ object TtsTextChunker {
 
     fun chunk(pages: List<NovelPage>, locale: Locale): List<Utterance> {
         val out = ArrayList<Utterance>()
-        for (page in pages) {
+        for ((ordinal, page) in pages.withIndex()) {
             val text = page.text.trim()
             if (text.isBlank()) continue
             if (text.length <= MAX_CHARS) {
-                out += Utterance(page.index, text)
+                out += Utterance(page.index, text, ordinal)
             } else {
+                var letter = 0
                 for (slice in splitLongParagraph(text, locale)) {
-                    out += Utterance(page.index, slice)
+                    out += Utterance(page.index, slice, ordinal, letter)
+                    letter += lettersBefore(slice, slice.length)
                 }
             }
         }

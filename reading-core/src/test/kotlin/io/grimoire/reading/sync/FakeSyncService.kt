@@ -21,10 +21,29 @@ class FakeSyncService(private val clock: () -> Long) {
         private set
     private var seq = 0L
     private var pruneFloor = 0L
+    private var epoch = 1L
 
     val pushes = ArrayList<Push>()
     var pulls = 0
+
+    /** Every push, by its token, and every pull, in the order they came. */
+    val calls = ArrayList<String>()
+
+    /** The account is at its daily limit: every push with a new token is turned away, and nothing of it applied. */
+    var capped = false
+
+    /**
+     * How many changes the account may still send, or null for no limit. A push of more is
+     * turned away whole, with the wait until it fits, as the service does.
+     */
+    var allowance: Int? = null
     var registrations = 0
+
+    /** The next registration fails with this. */
+    var failRegistration: SyncRemoteException? = null
+
+    /** The next pull fails with this. */
+    var refusePull: SyncRemoteException? = null
     var pageSize = Int.MAX_VALUE
 
     /** The next push is applied, but its answer never arrives. */
@@ -76,6 +95,11 @@ class FakeSyncService(private val clock: () -> Long) {
         pruneFloor = maxOf(pruneFloor, gone.maxOfOrNull { it.seq } ?: 0)
     }
 
+    /** The account's data was put back as a whole: every cursor from before is refused. */
+    fun reset() {
+        epoch++
+    }
+
     /** Adds a record of a kind the engine does not keep, as a newer client would have. */
     fun insertOther(ref: RecordRef, hlc: Hlc) {
         records[ref] = SyncRecord.Other(ref, ++seq, hlc)
@@ -83,6 +107,7 @@ class FakeSyncService(private val clock: () -> Long) {
 
     val remote = object : SyncRemote {
         override suspend fun register(deviceId: String, device: SyncDevice) {
+            failRegistration?.let { failRegistration = null; throw it }
             registrations++
             devices += deviceId
         }
@@ -99,10 +124,24 @@ class FakeSyncService(private val clock: () -> Long) {
             beforePush?.invoke()
             val sent = Push(clientToken, edits, hiddenLock)
             pushes += sent
+            calls += "push $clientToken"
             failPushes.removeFirstOrNull()?.let { throw SyncRemoteException(it) }
             if (pushes.size == failPush) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
             if (deviceId !in devices) throw SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
             val receipt = receipts[clientToken]
+            if (capped && receipt == null) {
+                throw SyncRemoteException(RemoteFailure.UNAVAILABLE, retryAfterSeconds = 40_000, throttled = true)
+            }
+            allowance?.let { left ->
+                if (receipt == null) {
+                    if (edits.size > left) {
+                        throw SyncRemoteException(
+                            RemoteFailure.UNAVAILABLE, "Words nobody reads", retryAfterSeconds = (edits.size - left) * CHANGE_SECONDS, throttled = true,
+                        )
+                    }
+                    allowance = left - edits.size
+                }
+            }
             if (receipt != null && receipt.first != sent) throw SyncRemoteException(RemoteFailure.TOKEN_MISMATCH)
             // A malformed lock costs the whole push, as on the service.
             if (receipt == null && hiddenLock != null && !hiddenLock.lock.isValid) throw SyncRemoteException(RemoteFailure.INVALID)
@@ -125,6 +164,8 @@ class FakeSyncService(private val clock: () -> Long) {
 
         override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
             beforePull?.invoke()
+            calls += "pull"
+            refusePull?.let { refusePull = null; throw it }
             if (++pulls == failPull) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
             if (deviceId !in devices) throw SyncRemoteException(RemoteFailure.DEVICE_NOT_REGISTERED)
             val head = seq
@@ -135,7 +176,7 @@ class FakeSyncService(private val clock: () -> Long) {
             val unfinished = fullFrom?.takeIf { next != head }
             // The lock comes with the page whose range holds its place in the sequence.
             val held = lock?.takeIf { !ignoreLocks && it.seq in (from + 1)..next }
-            return PullResponse(changes, "c1.1.$next" + (unfinished?.let { ".$it" } ?: ""), next == head, clock(), held)
+            return PullResponse(changes, "c1.$epoch.$next" + (unfinished?.let { ".$it" } ?: ""), next == head, clock(), held)
         }
     }
 
@@ -158,7 +199,7 @@ class FakeSyncService(private val clock: () -> Long) {
         val parts = cursor.split('.')
         val from = parts[2].toLong()
         val fullFrom = parts.getOrNull(3)?.toLong()
-        if (parts[1] != "1" || from > head || (fullFrom ?: 0) > head || pruneFloor > maxOf(from, fullFrom ?: 0)) {
+        if (parts[1] != "$epoch" || from > head || (fullFrom ?: 0) > head || pruneFloor > maxOf(from, fullFrom ?: 0)) {
             throw SyncRemoteException(RemoteFailure.CURSOR_EXPIRED)
         }
         return from to fullFrom
@@ -291,7 +332,10 @@ class FakeSyncService(private val clock: () -> Long) {
         is SyncRecord.Other -> copy(seq = seq, hlc = hlc)
     }
 
-    private companion object {
+    companion object {
+        /** How long it takes until the account may send one change more. */
+        const val CHANGE_SECONDS = 87L
+
         /** 2020-01-01T00:00:00Z: before any release. */
         const val FIRST_READ_FLOOR = 1_577_836_800_000L
     }

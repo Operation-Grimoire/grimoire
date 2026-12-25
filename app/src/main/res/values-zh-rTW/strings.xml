@@ -108,8 +108,20 @@
     <string name="library_update_category">更新「%1$s」</string>
     <string name="library_updating_category">正在更新「%1$s」</string>
     <string name="library_remove_from_library">從書櫃移除</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="other">要從書櫃移除 %1$d 本小說嗎？已下載的章節和閱讀進度會保留。</item>
+    <string name="library_remove_title">移除《%1$s》？</string>
+    <string name="library_remove_everywhere">它會從你所有裝置的書櫃中移除。</string>
+    <string name="library_remove_here">它會從你的書櫃中移除。</string>
+    <string name="library_remove_keeps_file">其檔案會保留在你的 Book Locker 中。</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="other">從書櫃移除 %1$d 部小說？</item>
+    </plurals>
+    <string name="library_remove_imported">匯入的書籍：%1$d 本。</string>
+    <string name="library_remove_novels_everywhere">它們會從你所有裝置的書櫃中移除。</string>
+    <string name="library_remove_novels_here">它們會從你的書櫃中移除。</string>
+    <string name="library_remove_keeps_files">你 Book Locker 中的檔案會保留。</string>
+    <string name="library_removed">已從書櫃移除</string>
+    <plurals name="library_removed_novels">
+        <item quantity="other">已移除 %1$d 部小說</item>
     </plurals>
 
     <!-- Library selection and category picker -->
@@ -122,6 +134,7 @@
     <string name="action_select_all">全選</string>
     <string name="move_to_category_title">移至分類</string>
     <string name="current_category">目前分類</string>
+    <string name="category_uncategorized">未分類</string>
     <string name="unlock_hidden_categories">解鎖隱藏分類</string>
 
     <!-- Library filters and sorting -->

@@ -197,8 +197,8 @@ class LibraryMirrorTest {
 
         a.install()
         assertEquals(
-            LibraryMirror.TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}",
+            LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "index index_sync_changes_row",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()
@@ -209,9 +209,9 @@ class LibraryMirrorTest {
         assertEquals(listOf("category 3 changed"), a.notes())
 
         a.uninstall()
-        // Whether incognito is on outlasts a sign-out.
+        // Whether incognito is on, and what notes what is made in it, outlasts a sign-out.
         assertEquals(
-            schema.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+            schema.keys + LibraryMirror.PRIVATE_TRIGGERS.keys.map { "trigger $it" } + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
                 "table ${LibraryMirror.MIRRORED_RESUMES}",
             a.database.schema().keys,
         )
@@ -275,11 +275,13 @@ class LibraryMirrorTest {
         val wanted = a.database.schema()
         a.exec("DROP TRIGGER ${LibraryMirror.PREFIX}novel_rating")
         a.exec("CREATE TRIGGER ${LibraryMirror.PREFIX}old AFTER DELETE ON repos BEGIN DELETE FROM sync_changes; END")
-        a.save(novel(1))
+        a.save(chapter(a.save(novel(1)), 1, read = true, firstReadAt = T))
         a.sent()
 
         a.install()
         assertEquals(wanted, a.database.schema())
+        // That version sent what was read, so nothing is noted again: in a large library that is a lot.
+        assertEquals(emptyList<String>(), a.notes())
         // Only the first install sends the library.
         a.assertQuiet()
     }
@@ -922,6 +924,27 @@ class LibraryMirrorTest {
         assertEquals(emptyList<SyncEdit>(), a.edits())
     }
 
+    @Test fun aPlaceFromIncognitoIsNotSentWhenItsChapterMoves() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c))
+        a.sent()
+        val incognito = IncognitoSwitch(a.database)
+        runBlocking { incognito.set(true) }
+        a.exec("UPDATE chapters SET readProgress = 0.5")
+        runBlocking { incognito.set(false) }
+        fun at(c: Int, progress: Double) = chapterRecord(1, c, read = false).copy(progress = ChapterProgress(progress))
+        // The service has less for one new address, more for another, and nothing for the third.
+        a.pull(at(11, 0.2), at(12, 0.8))
+        a.pulledAll()
+
+        a.exec("UPDATE chapters SET url = '/c/1' || id")
+        assertEquals(emptyList<ChapterProgress>(), a.sent().filterIsInstance<SyncEdit.PutChapterState>().mapNotNull { it.progress })
+        assertEquals(listOf(0.5, 0.8, 0.5), a.database.sql.query("SELECT readProgress FROM chapters ORDER BY id") { it.double(0)!!.toFloat().toDouble() }
+            .map { Math.round(it * 10) / 10.0 })
+        a.assertQuiet()
+    }
+
     @Test fun theServiceTakesThePlaceToResumeOfAChapterThatMoved() = runBlocking {
         val a = Device()
         val b = Device()
@@ -1371,7 +1394,7 @@ class LibraryMirrorTest {
         a.save(chapter(novel, 1))
         a.save(chapter(novel, 2))
         a.sent()
-        val incognito = SyncIncognito(a.database)
+        val incognito = IncognitoSwitch(a.database)
         runBlocking { incognito.set(true) }
 
         // User reads chapter 1 in incognito.
@@ -1501,7 +1524,7 @@ class LibraryMirrorTest {
         // Close chapter 1 without a local write -> deferred reset clears progress, offsets, and checkpoint without echo.
         var release1: DeferredChapterRelease? = null
         val wait1 = launch(start = CoroutineStart.UNDISPATCHED) { release1 = tracker.releasedDeferred.first() }
-        tracker.leave(1L, wroteLocalProgress = false)
+        tracker.leave(1L)
         wait1.join()
         assertEquals(DeferredChapterRelease(1L, reset = true), release1)
         a.mirror.reconcileDeferredChapter(a.store, release1!!.chapterId, release1!!.reset)
@@ -1520,7 +1543,7 @@ class LibraryMirrorTest {
         a.pull(chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.4)))
         var release2: DeferredChapterRelease? = null
         val wait2 = launch(start = CoroutineStart.UNDISPATCHED) { release2 = tracker.releasedDeferred.first() }
-        tracker.leave(2L, wroteLocalProgress = false)
+        tracker.leave(2L)
         wait2.join()
         assertEquals(DeferredChapterRelease(2L, reset = false), release2)
         a.mirror.reconcileDeferredChapter(a.store, release2!!.chapterId, release2!!.reset)
@@ -1544,7 +1567,7 @@ class LibraryMirrorTest {
 
         var release: DeferredChapterRelease? = null
         val wait = launch(start = CoroutineStart.UNDISPATCHED) { release = tracker.releasedDeferred.first() }
-        tracker.leave(chId, wroteLocalProgress = false)
+        tracker.leave(chId)
         wait.join()
         assertEquals(DeferredChapterRelease(chId, reset = false), release)
         a.mirror.reconcileDeferredChapter(a.store, release!!.chapterId, release!!.reset)
@@ -1913,7 +1936,7 @@ class LibraryMirrorTest {
         val novel = a.save(novel(1))
         a.save(chapter(novel, 1))
         a.sent()
-        val incognito = SyncIncognito(a.database)
+        val incognito = IncognitoSwitch(a.database)
         runBlocking { incognito.set(true) }
         a.exec("UPDATE chapters SET readProgress = 0.4")
         a.open(novel, "/c/1", T)
@@ -2477,8 +2500,9 @@ class LibraryMirrorTest {
         const val SOURCE = 17L
         const val DEVICE = "dev_a"
 
-        /** A time of day in 2023. */
         const val HOUR = 3_600_000L
+
+        /** A time of day in 2023. */
         const val T = 1_700_000_000_000L
 
         /** Before the app existed. */

@@ -1,6 +1,7 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.reading.sync.NudgeConnector
+import io.grimoire.reading.sync.NudgeRefusedException
 import io.grimoire.reading.sync.NudgeSocket
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -56,7 +57,10 @@ class OkHttpNudgeConnector(client: OkHttpClient) : NudgeConnector {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 socket.incoming.close()
                 // OkHttp's own message may name the request: say only what kind of failure it was.
-                if (continuation.isActive) continuation.resumeWithException(IOException("The nudge socket failed (${t.javaClass.simpleName})"))
+                val failure = if (response?.code == TOO_MANY) NudgeRefusedException() else {
+                    IOException("The nudge socket failed (${t.javaClass.simpleName})")
+                }
+                if (continuation.isActive) continuation.resumeWithException(failure)
             }
         }
         socket.socket = client.newWebSocket(request, listener)
@@ -79,5 +83,8 @@ class OkHttpNudgeConnector(client: OkHttpClient) : NudgeConnector {
 
     private companion object {
         const val NORMAL = 1000
+
+        /** The account holds as many sockets as it may. */
+        const val TOO_MANY = 429
     }
 }

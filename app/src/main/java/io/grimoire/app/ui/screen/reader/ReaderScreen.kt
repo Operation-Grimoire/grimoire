@@ -13,6 +13,7 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
+import io.grimoire.reading.place.shownPercent
 import io.grimoire.reading.state.AndroidViewportV1
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.LabeledActionButton
@@ -58,17 +59,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -102,11 +106,8 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-private data class ProgressSnapshot(
-    val anchorIndex: Int,
-    val anchorOffset: Int,
-    val fraction: Float,
-)
+/** Where the list is, and what that is in the chapter. */
+private data class PageSnapshot(val index: Int, val offset: Int, val position: PagePosition)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -258,6 +259,10 @@ fun ReaderScreen(
                     isResumed = false
                     viewModel.flushProgress()
                 }
+                Lifecycle.Event.ON_STOP -> if (context.findActivity()?.isChangingConfigurations != true) {
+                    viewModel.leaveShownWhole()
+                    viewModel.flushProgress()
+                }
                 else -> {}
             }
         }
@@ -272,6 +277,18 @@ fun ReaderScreen(
     val wave = remember { GrimoireWaveClock() }
     GrimoireWaveTicker(wave, grimoireEffectActive)
 
+    // The layout of every paragraph that is on the screen. Read after each layout of the list.
+    val paragraphs = remember(projection) { HashMap<Int, TextLayoutResult>() }
+    val page = remember(projection) { projection?.let { ReaderPage(it) { ordinal -> paragraphs[ordinal]?.let(::LaidOutLines) } } }
+    /** Puts [target] at the top edge. The item has to be laid out before its lines are known. */
+    suspend fun ReaderPage.open(target: PageTarget) {
+        val index = target.index.coerceIn(0, (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+        listState.scrollToItem(index)
+        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: return
+        val offset = offset(target, size)
+        if (offset > 0) listState.scrollToItem(index, offset)
+    }
+
     // Restore only after the new chapter has been laid out; old list measurements
     // must never become the new chapter's saved anchor or mark it read.
     LaunchedEffect(currentChapter?.id, pagesChapterId, isLoading, projection) {
@@ -283,43 +300,51 @@ fun ReaderScreen(
         if (restoredScrollContent === readerContent) return@LaunchedEffect
         restoredScrollContent = null
         val prefix = pageKeyPrefix
-        val total = snapshotFlow { listState.layoutInfo }
-            .first { info -> info.visibleItemsInfo.any { it.key.toString().startsWith(prefix) } }
-            .totalItemsCount
-        val viewport = readerContent?.restoreViewport()
-        val targetIndex = (viewport?.index ?: chapter.readAnchorItemIndex).coerceIn(0, total - 1)
-        listState.scrollToItem(targetIndex, viewport?.offset ?: chapter.readAnchorItemOffset.coerceAtLeast(0))
+        snapshotFlow { listState.layoutInfo }.first { info -> info.visibleItemsInfo.any { it.key.toString().startsWith(prefix) } }
+        page?.open(readerContent?.target() ?: PageTarget(0))
         restoredScrollContent = readerContent
     }
 
-    LaunchedEffect(listState, currentChapter?.id, pagesChapterId, restoredScrollContent, projection) {
+    // A new font size or width lays the page out again, with the same text at the top.
+    val configuration = LocalConfiguration.current
+    val layoutKey = listOf(fontSize, lineHeightTimes10, readerFont, textLayout, paragraphSpacing, configuration.screenWidthDp, LocalDensity.current)
+    val laidOut = remember(projection) { arrayOf<Any?>(null) }
+    val jump by viewModel.jump.collectAsStateWithLifecycle()
+    val jumped = remember(projection) { booleanArrayOf(false) }
+    // Read-aloud moved the page last. The place is where the voice is then, and read-aloud keeps it.
+    val followed = remember(projection) { booleanArrayOf(false) }
+    LaunchedEffect(listState, currentChapter?.id, pagesChapterId, restoredScrollContent, projection, layoutKey, jump) {
         val chapterId = currentChapter?.id ?: return@LaunchedEffect
         val observedProjection = projection ?: return@LaunchedEffect
-        if (pagesChapterId != chapterId || restoredScrollContent !== readerContent) return@LaunchedEffect
+        val content = readerContent ?: return@LaunchedEffect
+        if (page == null || jump != null || pagesChapterId != chapterId || restoredScrollContent !== readerContent) return@LaunchedEffect
+        if (laidOut[0] != null && laidOut[0] != layoutKey) {
+            withFrameNanos { }
+            page.open(content.target())
+        }
+        laidOut[0] = layoutKey
+        // Opening a page and laying it out anew is no move of the reader, so neither changes their place.
+        // After a jump the page can also move by itself, when it gets back the room of the offer.
+        if (jumped[0]) snapshotFlow { listState.isScrollInProgress }.first { it }
+        jumped[0] = false
+        val start = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.first { it != start }
         snapshotFlow {
             val info = listState.layoutInfo
-            val total = info.totalItemsCount
-            if (total <= 0) return@snapshotFlow null
-            val first = info.visibleItemsInfo.firstOrNull() ?: return@snapshotFlow null
-            val last = info.visibleItemsInfo.lastOrNull() ?: return@snapshotFlow null
-            if (!first.key.toString().startsWith(pageKeyPrefix)) return@snapshotFlow null
-            // Fraction is last-visible-based so it matches the existing scrollbar percentage
-            // (see ReaderScrollbar `readFraction`) — what the user has actually scrolled past.
-            val fraction = ((last.index + 1).toFloat() / total).coerceIn(0f, 1f)
-            ProgressSnapshot(
-                anchorIndex = first.index,
-                anchorOffset = listState.firstVisibleItemScrollOffset,
-                fraction = fraction,
-            )
+            if (info.visibleItemsInfo.firstOrNull()?.key?.toString()?.startsWith(pageKeyPrefix) != true) return@snapshotFlow null
+            page.position(info.pageItems(), info.viewportStartOffset, info.viewportEndOffset)
+                ?.let { PageSnapshot(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, it) }
         }
             .filterNotNull()
-            .distinctUntilChanged()
-            .collect {
-                viewModel.updateProgress(
+            // An offer that takes room from the page is no step back in the chapter.
+            .distinctUntilChanged { old, new -> old.index == new.index && old.offset == new.offset && new.position.place <= old.position.place }
+            .collect { (_, _, position) ->
+                content.shown = PageTarget(position.index, position.offset, position.top)
+                if (!followed[0]) viewModel.updateProgress(
                     chapterId = chapterId,
-                    fraction = it.fraction,
-                    anchorIndex = it.anchorIndex,
-                    anchorOffset = it.anchorOffset,
+                    fraction = position.place.toFloat(),
+                    anchorIndex = position.index,
+                    anchorOffset = position.offset,
                     projection = observedProjection,
                 )
             }
@@ -329,6 +354,7 @@ fun ReaderScreen(
         ReaderScrollInput(
             onUserInput = {
                 if (restoredScrollContent === readerContent && projection != null) {
+                    followed[0] = false
                     viewModel.userPosition(projection)
                     viewModel.visualAuthority(projection)
                 } else null
@@ -350,6 +376,36 @@ fun ReaderScreen(
         )
     }
 
+    // The reader took an offer. They are at that place then, also when the page ends before it is at the
+    // top: the end of the chapter that shows then was not read.
+    LaunchedEffect(jump, restoredScrollContent, projection) {
+        val (target, place) = jump ?: return@LaunchedEffect
+        val content = readerContent ?: return@LaunchedEffect
+        if (projection == null || page == null || restoredScrollContent !== content) return@LaunchedEffect
+        positionInput.resetVisualInput()
+        followed[0] = false
+        viewModel.userPosition(projection)
+        try {
+            page.open(target)
+            jumped[0] = true
+            content.shown = target
+            pagesChapterId?.let { viewModel.updateProgress(it, place.toFloat(), target.index, 0, projection) }
+        } finally {
+            viewModel.jumped()
+        }
+    }
+
+    // A chapter that fits on the screen cannot be scrolled to its end, so it is read by being shown.
+    var shownImages by remember(projection) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(listState, projection, restoredScrollContent, isResumed, hideInlineImages) {
+        if (projection == null || restoredScrollContent !== readerContent) return@LaunchedEffect
+        val images = if (hideInlineImages) emptyList() else visiblePages.mapNotNull { it.imageUrl }
+        snapshotFlow {
+            isResumed && listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key.toString().startsWith(pageKeyPrefix) &&
+                !listState.canScrollForward && !listState.canScrollBackward && shownImages.containsAll(images)
+        }.collect { viewModel.chapterShownWhole(projection, it) }
+    }
+
     // Follow TTS: scroll the paragraph being spoken into view, unless the user is scrolling.
     LaunchedEffect(ttsSpokenPageIndex, pagesChapterId, restoredScrollContent) {
         if (pagesChapterId != currentChapter?.id || restoredScrollContent !== readerContent) return@LaunchedEffect
@@ -357,6 +413,7 @@ fun ReaderScreen(
         val target = visiblePages.indexOfFirst { it.index == pageIndex }
         if (target >= 0 && !listState.isScrollInProgress) {
             positionInput.resetVisualInput()
+            followed[0] = true
             listState.animateScrollToItem(target + 1) // +1 for the chapter-title item
         }
     }
@@ -364,6 +421,9 @@ fun ReaderScreen(
     val density = LocalDensity.current
     // Higher than this once it is measured with a large text size.
     var bottomBarHeight by remember { mutableStateOf(LabeledBottomBarHeight) }
+    // An offer waits for an answer, so the page makes room for it instead of running under it.
+    var offerHeight by remember { mutableStateOf(0.dp) }
+    val offerSpace = if (offerHeight > 0.dp && barsVisible) offerHeight + bottomBarHeight else offerHeight
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -396,16 +456,16 @@ fun ReaderScreen(
                     state = listState,
                     // The end of the chapter stays clear of the bar, whether it shows or not.
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomBarHeight),
-                    modifier = Modifier.fillMaxSize().nestedScroll(positionInput),
+                    modifier = Modifier.fillMaxSize().padding(bottom = offerSpace).nestedScroll(positionInput),
                 ) {
                     item(key = "${pageKeyPrefix}title") {
                         ReaderChapterTitle(currentChapter?.name ?: "", colors, fontFamily, textLayout)
                     }
                     items(projectedPages, key = { "${pageKeyPrefix}page:${it.canonicalOrdinal}" }) { mapped ->
-                        val page = mapped.page
-                        val imageUrl = page.imageUrl
+                        val paragraph = mapped.page
+                        val imageUrl = paragraph.imageUrl
                         when {
-                            page.isSeparator -> ReaderSeparator(colors, paragraphSpacing)
+                            paragraph.isSeparator -> ReaderSeparator(colors, paragraphSpacing)
                             imageUrl != null -> {
                                 val imageModifier = Modifier
                                     .fillMaxWidth()
@@ -423,19 +483,21 @@ fun ReaderScreen(
                                         model = imageUrl,
                                         contentDescription = null,
                                         modifier = imageModifier,
+                                        onShown = { shownImages += imageUrl },
                                     )
                                 }
                             }
                             else -> {
                                 ReaderParagraph(
-                                    formattedText = page.formattedText,
-                                    plainText = page.text,
-                                    highlighted = page.index == ttsSpokenPageIndex,
+                                    formattedText = paragraph.formattedText,
+                                    plainText = readerContent?.textOf(mapped) ?: paragraph.text,
+                                    highlighted = paragraph.index == ttsSpokenPageIndex,
                                     textStyle = textStyle,
                                     foreground = colors.foreground,
                                     paragraphSpacing = paragraphSpacing,
                                     effectActive = grimoireEffectActive,
                                     wave = wave,
+                                    onTextLayout = { paragraphs[mapped.canonicalOrdinal] = it },
                                 )
                             }
                         }
@@ -455,7 +517,7 @@ fun ReaderScreen(
             colors = colors,
             onBack = requestBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            chapterPercent = if (showChapterProgressPercent) ((currentChapter?.readProgress ?: 0f) * 100).toInt() else null,
+            chapterPercent = if (showChapterProgressPercent) shownPercent(currentChapter?.readProgress?.toDouble() ?: 0.0) else null,
             novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
             val read = currentChapter?.read == true
@@ -490,6 +552,7 @@ fun ReaderScreen(
                 viewModel = viewModel,
                 colors = colors,
                 onOpenTtsSettings = onOpenTtsSettings,
+                onOfferHeight = { offerHeight = with(density) { it.toDp() } },
                 modifier = if (barsVisible) Modifier else Modifier.navigationBarsPadding(),
             )
             ReaderBottomBar(
@@ -596,6 +659,7 @@ private fun ReaderNotices(
     viewModel: ReaderViewModel,
     colors: ReaderColors,
     onOpenTtsSettings: () -> Unit,
+    onOfferHeight: (Int) -> Unit,
     modifier: Modifier,
 ) {
     val exitBlocked by viewModel.exitBlocked.collectAsStateWithLifecycle()
@@ -604,6 +668,7 @@ private fun ReaderNotices(
     val ttsCompletion by viewModel.ttsCompletionNotice.collectAsStateWithLifecycle()
     val ttsFailure by viewModel.ttsFailure.collectAsStateWithLifecycle()
     val position by viewModel.positionMessage.collectAsStateWithLifecycle()
+    val offer by viewModel.offer.collectAsStateWithLifecycle()
     // The dialog about leaving says the same thing.
     if (exitBlocked) return
 
@@ -656,6 +721,27 @@ private fun ReaderNotices(
                 modifier = modifier,
                 actionLabel = if (message == ReaderPositionMessage.RELOAD) stringResource(R.string.reader_reload_chapter) else null,
                 onAction = viewModel::loadPages,
+            )
+        }
+        offer != null -> offer?.let {
+            DisposableEffect(Unit) { onDispose { onOfferHeight(0) } }
+            ReaderNotice(
+                message = when (it) {
+                    is ReaderOffer.Further -> stringResource(R.string.reader_offer_further, it.percent)
+                    ReaderOffer.Finished -> stringResource(R.string.reader_offer_finished)
+                    is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_chapter, it.name)
+                    ReaderOffer.Opened -> stringResource(R.string.reader_offer_opened)
+                },
+                colors = colors,
+                onDismiss = viewModel::dismissOffer,
+                // Its own height, without what the system bar takes: the page already ends above that.
+                modifier = modifier.onSizeChanged { size -> onOfferHeight(size.height) },
+                actionLabel = when (it) {
+                    is ReaderOffer.Further, is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_go_there)
+                    ReaderOffer.Finished -> stringResource(R.string.reader_next_chapter)
+                    ReaderOffer.Opened -> null
+                },
+                onAction = viewModel::acceptOffer,
             )
         }
     }

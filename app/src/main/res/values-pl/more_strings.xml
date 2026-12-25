@@ -261,6 +261,7 @@
     <string name="update_issue_source_missing">Źródło nie jest zainstalowane</string>
     <string name="update_issue_no_chapters">Źródło nie zwróciło rozdziałów. Zachowano Twoją listę.</string>
     <string name="update_issue_chapter_list_changed">Wiele rozdziałów zniknęło ze źródła. Zachowano Twoją listę.</string>
+    <string name="update_issue_chapters_unrecognised">Rozdziały w źródle nie pasują do zapisanych. Zachowano Twoją listę.</string>
     <string name="update_issue_incomplete_data">W źródle brakuje tytułu lub okładki. Zachowano Twoje.</string>
     <string name="update_issue_many_chapters">Pojawiło się zbyt wiele rozdziałów naraz, aby pokazać je w aktualizacjach</string>
     <string name="update_issue_no_connection">Brak połączenia z internetem</string>
@@ -303,7 +304,7 @@
     <string name="tts_error_source_unavailable">Źródło niedostępne. Pobierz rozdział, aby słuchać offline</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Wstrzymuje historię</string>
+    <string name="more_incognito_summary">Wstrzymuje historię i synchronizację czytania</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d nowy</item><item quantity="few">%1$d nowe</item><item quantity="many">%1$d nowych</item><item quantity="other">%1$d nowego</item></plurals>
     <string name="more_history_today">Czytano dziś</string>
     <string name="more_history_yesterday">Czytano wczoraj</string>

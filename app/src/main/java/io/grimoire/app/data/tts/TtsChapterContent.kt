@@ -1,7 +1,11 @@
 package io.grimoire.app.data.tts
 
 import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.txt.WrappedLines
+import io.grimoire.app.data.txt.isPlainText
+import io.grimoire.app.util.text
 import io.grimoire.reading.LoadedChapter
 import io.grimoire.reading.anchor.CanonicalDocument
 import io.grimoire.reading.storage.ChapterStorageObservation
@@ -13,6 +17,20 @@ data class TtsChapterInput(
     val document: CanonicalDocument?,
 ) {
     val observation: ChapterStorageObservation? get() = loaded.storageObservation
+
+    /**
+     * [pages] as they are read out: a line the file broke in the middle of a sentence is no pause.
+     * It goes through the whole chapter, so the first use is not on the main thread.
+     */
+    val spokenPages: List<NovelPage> by lazy {
+        if (loaded.storageObservation?.key?.novel?.isPlainText() != true) {
+            pages
+        } else {
+            pages.zip(WrappedLines.rejoin(pages.map { it.text })) { page, text ->
+                if (text == page.text) page else page.copy(content = PageContent.Text(text))
+            }
+        }
+    }
 
     companion object {
         fun fromLoaded(loaded: LoadedChapter): TtsChapterInput {

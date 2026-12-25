@@ -56,6 +56,8 @@
     <string name="reader_previous_chapter">前の章</string>
     <string name="reader_next_chapter">次の章</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">クラウドのみ</string>
+    <string name="library_cloud_downloading">ダウンロード中</string>
     <string name="library_locked_chapters">ロックされた章</string>
     <string name="library_unread_count">未読: %1$d</string>
     <string name="novel_your_rating">自分の評価</string>

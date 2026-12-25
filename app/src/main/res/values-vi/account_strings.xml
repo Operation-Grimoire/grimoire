@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Đăng xuất?</string>
     <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_what_syncs">Nội dung được đồng bộ</string>
-    <string name="account_what_syncs_local">Tiện ích và cài đặt ứng dụng chỉ lưu trên thiết bị này.</string>
+    <string name="account_what_syncs_local">Lịch sử đọc, tiện ích và cài đặt ứng dụng chỉ lưu trên thiết bị này.</string>
     <string name="account_what_syncs_books">Sách EPUB và TXT đã nhập</string>
     <string name="account_what_syncs_pin">Mã PIN của danh mục ẩn</string>
     <string name="account_what_syncs_reading">Chương đã đọc và vị trí đọc</string>
@@ -36,6 +36,8 @@
     <string name="sync_status_rejected">Thay đổi không đồng bộ được: %1$d</string>
     <string name="sync_status_synced">Đồng bộ lần cuối: %1$s</string>
     <string name="sync_status_retrying">Chưa thể đồng bộ lúc này. Lần thử tiếp theo: %1$s</string>
+    <string name="sync_status_waiting">Có thay đổi đang chờ gửi</string>
+    <string name="sync_status_waiting_body">Các thay đổi đã được lưu trên thiết bị này. Lần thử tiếp theo: %1$s</string>
     <string name="sync_status_not_accepted">Không thể xác nhận đăng nhập. Hãy đồng bộ ngay, hoặc đăng xuất rồi đăng nhập lại.</string>
     <string name="sync_status_not_provisioned">Tài khoản của bạn vẫn đang được thiết lập. Hãy nhấn Đồng bộ ngay sau giây lát.</string>
     <string name="sync_status_deleting">Tài khoản này đang bị xóa nên không còn đồng bộ.</string>

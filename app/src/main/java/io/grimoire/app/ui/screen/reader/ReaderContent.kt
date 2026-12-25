@@ -2,6 +2,8 @@ package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
+import io.grimoire.app.data.txt.WrappedLines
+import io.grimoire.app.data.txt.isPlainText
 import io.grimoire.app.util.imageUrl
 import io.grimoire.app.util.isSeparator
 import io.grimoire.app.util.text
@@ -13,11 +15,9 @@ import io.grimoire.reading.anchor.ReadingProjection
 import io.grimoire.reading.anchor.ReaderCheckpointLoad
 import io.grimoire.reading.anchor.ReaderCheckpoints
 import io.grimoire.reading.anchor.LegacyReaderViewport
-import io.grimoire.reading.anchor.ReaderViewport
 import io.grimoire.reading.storage.ChapterStorageObservation
 import java.util.Collections
 import java.util.UUID
-import kotlin.math.roundToInt
 
 /** Atomically published load. Audio keeps its previous input; the screen uses the mapped body. */
 internal class ReaderContent(
@@ -25,20 +25,27 @@ internal class ReaderContent(
     val storageObservation: ChapterStorageObservation? = null,
     val checkpoint: ReaderCheckpointLoad? = null,
     val loaded: LoadedChapter? = null,
-    val syncedViewport: ReaderViewport? = null,
+    val opening: PageTarget? = null,
+    /** By canonical ordinal, the text of pages that read better than they are stored. See [WrappedLines]. */
+    private val readable: Map<Int, String> = emptyMap(),
 ) {
     // Stable lazy-item identity for this load; not a measured-layout or persistence/session token.
     val loadKey: String = UUID.randomUUID().toString()
 
-    fun restoreViewport(): ReaderViewport? = syncedViewport ?: checkpoint?.restore?.viewport
-}
+    /** The text at the top of the page as last seen, for a page that is laid out again: turned, or in another font size. */
+    var shown: PageTarget? = null
 
-/** Maps a synced fraction-only reading progress (`0 < readProgress <= 1`) to a viewport item index. */
-internal fun syncedProgressViewport(readProgress: Float, itemCount: Int): ReaderViewport? {
-    if (!readProgress.isFinite() || readProgress <= 0f || itemCount <= 1) return null
-    val clamped = readProgress.coerceIn(0f, 1f)
-    val index = (clamped * (itemCount - 1)).roundToInt().coerceIn(0, itemCount - 1)
-    return ReaderViewport(index = index, offset = 0, end = clamped >= 1f)
+    /** What [page] shows as its text: the stored one, or that with only its white space changed. */
+    fun textOf(page: ProjectedPage): String = readable[page.canonicalOrdinal] ?: page.page.text
+
+    fun prepared(checkpoint: ReaderCheckpointLoad, opening: PageTarget?) =
+        ReaderContent(chapterId, projection, pages, storageObservation, checkpoint, loaded, opening, readable)
+
+    fun target(): PageTarget = shown ?: opening ?: PageTarget(0)
+
+    /** What to say about the place. One that this device lost does not matter when the chapter opens at its synced place. */
+    fun notice(): ReaderPositionMessage? = checkpoint?.restore?.notice?.let(::readerPositionMessage)
+        ?.takeUnless { it == ReaderPositionMessage.LOST && opening != null && opening.index != checkpoint.restore.viewport.index }
 }
 
 /** Production preparation, also exercised with real Room in instrumentation. No restore callback writes. */
@@ -49,13 +56,10 @@ internal suspend fun prepareReaderCheckpoint(
     readProgress: Float = 0f,
 ): ReaderContent {
     val load = checkpoints.open(content.projection, content.storageObservation, legacy)
-    val synced = if (legacy == null && load.restore.logical == null && load.restore.notice == null) {
-        syncedProgressViewport(readProgress, content.projection.itemCount)
-    } else null
-    return ReaderContent(
-        content.chapterId, content.projection, content.pages,
-        content.storageObservation, load, content.loaded, synced,
-    )
+    // A place without a legacy position came from another device or from read-aloud, after whatever is kept here.
+    val own = load.restore.viewport.takeIf { legacy != null || load.restore.logical != null && readProgress <= 0f }
+    val opening = if (content.projection.body.isEmpty()) null else ReaderPage.opening(content.projection, own, readProgress.toDouble())
+    return content.prepared(load, opening)
 }
 
 internal fun androidReaderContent(
@@ -73,7 +77,15 @@ internal fun androidReaderContent(
     val projection = ReadingProjection.create(key, raw, mapped, leadingStart = true, trailingEnd = true)
     val legacyPages = if (loaded.origin == ChapterOrigin.SAVED) mapped.map { it.page } else raw
     return ReaderContent(chapterId, projection, Collections.unmodifiableList(legacyPages), loaded.storageObservation,
-        loaded = loaded.copy(pages = Collections.unmodifiableList(raw)))
+        loaded = loaded.copy(pages = Collections.unmodifiableList(raw)), readable = readableText(key, raw))
+}
+
+private fun readableText(key: ChapterKey?, pages: List<NovelPage>): Map<Int, String> {
+    if (key?.novel?.isPlainText() != true) return emptyMap()
+    val stored = pages.map { it.text }
+    return buildMap {
+        WrappedLines.rejoin(stored).forEachIndexed { ordinal, text -> if (text != stored[ordinal]) put(ordinal, text) }
+    }
 }
 
 /** Bind UI observations to the exact loaded projection, including reloads of the same chapter. */

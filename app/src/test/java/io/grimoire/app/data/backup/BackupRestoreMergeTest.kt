@@ -79,4 +79,41 @@ class BackupRestoreMergeTest {
         assertEquals(3L, restored.categoryId)
         assertNotNull(mergeBackupNovel(epub.copy(sourceId = 100), null, null))
     }
+
+    // What was read in Incognito
+
+    private val finished = BackupChapter("chapter", "Chapter", read = true, readProgress = 1f, firstReadAt = 5L, privateMark = 2, privatePlace = true)
+
+    @Test fun `an older version reads the backup and an older backup has nothing private`() {
+        val written = Json { encodeDefaults = true }.encodeToString(finished)
+        assertTrue(""""privateMark":2""" in written && """"privatePlace":true""" in written)
+        val old = Json.decodeFromString<BackupChapter>("""{"url":"chapter","name":"Chapter","read":true}""")
+        assertEquals(false, old.isPrivate)
+        assertEquals(old, old.withoutPrivate(isHere = false))
+    }
+
+    @Test fun `what everybody may know leaves out what was read in Incognito`() {
+        val open = finished.withoutPrivate(isHere = false)
+        assertEquals(listOf(false, 0f, null), listOf(open.read, open.readProgress, open.firstReadAt))
+        // Only the place, or only the mark.
+        assertEquals(listOf(true, 0f, 5L), finished.copy(privateMark = 0).withoutPrivate(false).let { listOf(it.read, it.readProgress, it.firstReadAt) })
+        assertEquals(listOf(false, 1f, null), finished.copy(privatePlace = false).withoutPrivate(false).let { listOf(it.read, it.readProgress, it.firstReadAt) })
+        // Marked unread in Incognito: everybody knows it as read. A chapter that is here keeps its own mark.
+        val unread = finished.copy(read = false, privateMark = 1, privatePlace = false)
+        assertEquals(true to 5L, unread.withoutPrivate(isHere = false).let { it.read to it.firstReadAt })
+        assertEquals(false, unread.withoutPrivate(isHere = true).read)
+    }
+
+    @Test fun `what was read in Incognito comes back on top of the rest`() {
+        val row = mergeBackupChapter(finished.withoutPrivate(isHere = false), null, 4).copy(id = 12)
+        val restored = mergePrivate(finished, row, isNew = true)
+        assertEquals(listOf(true, 1f, 5L), listOf(restored.read, restored.readProgress, restored.firstReadAt))
+        val unread = finished.copy(read = false, privateMark = 1, privatePlace = false)
+        assertEquals(false, mergePrivate(unread, mergeBackupChapter(unread.withoutPrivate(false), null, 4), isNew = true).read)
+        // A time everybody knows stays, and one that is private does not come without the mark that keeps it so.
+        assertEquals(3L, mergePrivate(finished, row.copy(read = true, firstReadAt = 3L), isNew = false).firstReadAt)
+        assertNull(mergePrivate(finished.copy(read = false), row, isNew = true).firstReadAt)
+        // The further place on this device stays.
+        assertEquals(.6f, mergePrivate(finished.copy(readProgress = .2f), local, isNew = false).readProgress)
+    }
 }

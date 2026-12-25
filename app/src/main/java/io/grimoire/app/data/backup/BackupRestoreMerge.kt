@@ -42,6 +42,30 @@ internal fun mergeBackupNovel(novel: BackupNovel, existing: NovelEntity?, catego
     )
 }
 
+internal val BackupChapter.isPrivate: Boolean get() = privateMark > 0 || privatePlace
+
+/** The chapter as everybody may know it: before what was done in Incognito. [isHere]: this device has it already. */
+internal fun BackupChapter.withoutPrivate(isHere: Boolean): BackupChapter = if (!isPrivate) this else copy(
+    // A mark that is private is the opposite of the one before it, unless it was undone in Incognito again.
+    read = when (privateMark) {
+        0 -> read
+        1 -> !read && !isHere
+        else -> false
+    },
+    firstReadAt = firstReadAt.takeIf { privateMark < 2 },
+    readProgress = if (privatePlace) 0f else readProgress,
+    readAnchorItemIndex = readAnchorItemIndex.takeIf { !privatePlace },
+    readAnchorItemOffset = readAnchorItemOffset.takeIf { !privatePlace },
+)
+
+/** The private part of [c] on top of its [row], which has all the rest. To be written as if in Incognito. */
+internal fun mergePrivate(c: BackupChapter, row: ChapterEntity, isNew: Boolean): ChapterEntity {
+    val merged = mergeBackupChapter(c, row, row.novelId)
+    val read = if (isNew) c.read else merged.read
+    // A chapter that was marked unread again has nothing that would keep its time private.
+    return merged.copy(read = read, firstReadAt = row.firstReadAt ?: c.firstReadAt.takeIf { read })
+}
+
 internal fun mergeBackupChapter(c: BackupChapter, existingCh: ChapterEntity?, novelId: Long): ChapterEntity {
     val backupHasAnchor = c.readAnchorItemIndex != null && c.readAnchorItemOffset != null &&
         (c.readAnchorItemIndex != 0 || c.readAnchorItemOffset != 0)

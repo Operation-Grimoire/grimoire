@@ -27,8 +27,16 @@ interface NudgeSocket {
 }
 
 /**
+ * The service took no socket because the account may hold no more (HTTP 429). Its slots
+ * are given back when a device closes its socket or its lease ends, so asking again soon
+ * mostly gets the same answer.
+ */
+class NudgeRefusedException : IOException("The account holds as many nudge sockets as it may")
+
+/**
  * Opens sockets. [connect] returns once the socket is open and throws
- * [java.io.IOException] when it could not be. The URL carries a single-use ticket: an
+ * [java.io.IOException] when it could not be, a [NudgeRefusedException] when the service
+ * answered that the account holds too many. The URL carries a single-use ticket: an
  * implementation never logs it or puts it in an exception's message.
  */
 fun interface NudgeConnector {
@@ -49,6 +57,12 @@ data class NudgeTiming(
     val backoffMax: Long = 5 * 60_000L,
     /** A socket open this long, or that answered a ping, starts the backoff over. */
     val stable: Long = 60_000L,
+    /** The first wait after the service refused a socket for the account's limit; it doubles, with jitter. */
+    val refusedBase: Long = 60_000L,
+    /** The longest of those waits: a socket's lease. */
+    val refusedMax: Long = 15 * 60_000L,
+    /** While no socket is open, how often what may have been missed is fetched. */
+    val fetch: Long = 60_000L,
 )
 
 /**
@@ -67,6 +81,13 @@ data class NudgeTiming(
  * - A socket that closes or fails to open is opened again after a jittered exponential
  *   backoff. None of that is a sync failure: the pull cadence goes on as before, and a
  *   lost nudge only delays a change to the next pull.
+ * - `{"type":"reconnect"}` means that the service gave this socket up: what was missed is
+ *   pulled and another socket opened, both at once.
+ * - A socket the service refused for the account's limit ([NudgeRefusedException]) is asked
+ *   for again much later, unless someone comes back to the app: a new [run], or [retry]
+ *   where the app keeps one running, tries at once.
+ * - While no socket is open, for whatever reason, [fetch] is asked at the first failure and
+ *   every [NudgeTiming.fetch]. Give it something that only pulls.
  *
  * [run] returns only when the service refused the account or its plan limits (signed out,
  * not provisioned, being deleted, unavailable, quota exceeded): asking again would get the
@@ -80,35 +101,77 @@ class SyncNudgeClient(
     private val pull: () -> Unit,
     private val random: Random = SecureRandom(),
     private val timing: NudgeTiming = NudgeTiming(),
+    private val fetch: (() -> Unit)? = null,
 ) {
+    @Volatile private var held = false
+
+    /** Refusals in a row. They outlive a [run], so an app that comes and goes waits longer each time it stays. */
+    private var refusals = 0
+
+    /** Cuts the wait for the next try short. */
+    private val again = Channel<Unit>(Channel.CONFLATED)
+
     /** The highest sequence nudged since the last pull it asked for, or -1. */
     private val nudged = AtomicLong(-1)
     private val burst = Channel<Unit>(Channel.CONFLATED)
 
+    /**
+     * Someone looks at the app again: while no socket is open, one is tried for at once, and
+     * [fetch] asked if that fails. It does nothing while one is open. An app that ends [run]
+     * when it is left and starts it again on coming back has no need of this.
+     */
+    fun retry() {
+        if (!held) again.trySend(Unit)
+    }
+
     /** Holds the socket until cancelled. Returns the refusal that ended it. */
     suspend fun run(): RemoteFailure = coroutineScope {
         val coalescer = launch { coalesce() }
+        val fallback = launch {
+            while (fetch != null) {
+                delay(timing.fetch)
+                if (!held) fetch.invoke()
+            }
+        }
         try {
             var attempt = 0
+            // What was missed is not fetched yet.
+            var behind = true
             while (true) {
+                again.tryReceive()
+                var refused = false
                 val socket = try {
                     open()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (refused: SyncRemoteException) {
-                    if (refused.failure in STOPPING) return@coroutineScope refused.failure
+                } catch (refusal: SyncRemoteException) {
+                    if (refusal.failure in STOPPING) return@coroutineScope refusal.failure
+                    null
+                } catch (_: NudgeRefusedException) {
+                    refused = true
                     null
                 } catch (_: Exception) {
                     // A ticket or socket that failed is no sync failure: try again later.
                     null
                 }
-                if (socket != null && hold(socket)) attempt = 0
-                delay(backoff(attempt++))
+                if (socket != null) {
+                    val end = hold(socket)
+                    behind = true
+                    if (end.stable) attempt = 0
+                    // A service that gives each new socket up is not asked without a pause.
+                    if (end.givenUp && end.stable) continue
+                } else if (behind) {
+                    behind = false
+                    fetch?.invoke()
+                }
+                val wait = if (refused) jittered(timing.refusedBase, timing.refusedMax, refusals++) else backoff(attempt++)
+                if (withTimeoutOrNull(wait) { again.receive() } != null) behind = true
             }
             @Suppress("UNREACHABLE_CODE")
             error("unreachable")
         } finally {
             coalescer.cancel()
+            fallback.cancel()
         }
     }
 
@@ -117,9 +180,15 @@ class SyncNudgeClient(
         return connector.connect(url)
     }
 
-    /** Reads [socket] until it closes. True when it stayed up long enough to count as stable. */
-    private suspend fun hold(socket: NudgeSocket): Boolean {
+    /** How a socket ended: [stable] when it stayed up long enough, [givenUp] when the service asked for another. */
+    private class End(val stable: Boolean, val givenUp: Boolean)
+
+    /** Reads [socket] until it closes, or the service gives it up. */
+    private suspend fun hold(socket: NudgeSocket): End {
         var stable = false
+        var givenUp = false
+        refusals = 0
+        held = true
         try {
             // A nudge sent while there was no socket is lost: pull once now.
             pull()
@@ -130,6 +199,11 @@ class SyncNudgeClient(
                         when (val frame = NudgeFrame.parse(text)) {
                             is NudgeFrame.Sync -> nudge(frame.seq)
                             NudgeFrame.Pong -> pongs.trySend(Unit)
+                            NudgeFrame.Reconnect -> {
+                                givenUp = true
+                                pull()
+                                return@launch
+                            }
                             null -> Unit
                         }
                     }
@@ -153,9 +227,10 @@ class SyncNudgeClient(
                 settle.cancel()
             }
         } finally {
+            held = false
             withContext(NonCancellable) { socket.close() }
         }
-        return stable
+        return End(stable, givenUp)
     }
 
     private fun nudge(seq: Long) {
@@ -181,8 +256,10 @@ class SyncNudgeClient(
     }
 
     /** Full jitter in the upper half: between half and all of the doubled wait. */
-    internal fun backoff(attempt: Int): Long {
-        val ceiling = (timing.backoffBase shl attempt.coerceIn(0, 20)).coerceAtMost(timing.backoffMax)
+    internal fun backoff(attempt: Int): Long = jittered(timing.backoffBase, timing.backoffMax, attempt)
+
+    private fun jittered(base: Long, max: Long, attempt: Int): Long {
+        val ceiling = (base shl attempt.coerceIn(0, 20)).coerceAtMost(max)
         val half = ceiling / 2
         return half + (random.nextDouble() * (ceiling - half)).toLong()
     }

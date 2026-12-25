@@ -1,5 +1,7 @@
 package io.grimoire.app.data.tts
 
+import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.PageContent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,10 +52,31 @@ class TtsPlaybackTaskTest {
         assertEquals(listOf("new"), spoken)
     }
 
+    /** 100 letters, an image, and 400 letters in two parts. */
+    private val spoken = SpokenPlaces(
+        listOf(PageContent.Text("x".repeat(100)), PageContent.Image("i"), PageContent.Text("y".repeat(400))).map { NovelPage(0, it) },
+        listOf(Utterance(0, "", 0), Utterance(0, "", 2), Utterance(0, "", 2, 250)),
+    )
+
     @Test fun explicitRestartIgnoresSavedProgress() {
-        assertEquals(0, chapterStartUtterance(false, 0.6f, 10, 0))
-        assertEquals(6, chapterStartUtterance(false, 0.6f, 10, null))
-        assertEquals(0, chapterStartUtterance(true, 0.6f, 10, null))
-        assertEquals(0, chapterStartUtterance(false, 1f, 10, null))
+        assertEquals(0, spoken.start(false, 0.9, 0))
+        assertEquals(2, spoken.start(false, 0.9, null))
+        assertEquals(0, spoken.start(true, 0.9, null))
+        assertEquals(0, spoken.start(false, 1.0, null))
+    }
+
+    @Test fun readAloudBeginsWithWhatHoldsThePlace() {
+        assertEquals(0, spoken.start(false, 0.0, null))
+        assertEquals(0, spoken.start(false, 0.05, null))
+        assertEquals("After the image", 1, spoken.start(false, 0.4, null))
+        assertEquals(1, spoken.start(false, 0.84, null))
+        assertEquals(2, spoken.start(false, 0.85, null))
+        // Nearly the end is not the end.
+        assertEquals(2, spoken.start(false, 0.99, null))
+    }
+
+    @Test fun thePlaceIsWhatIsSpokenNext() {
+        assertEquals(listOf(0.6, 0.85, 1.0), (0..2).map(spoken::after))
+        for (index in 0..1) assertEquals(index + 1, spoken.start(false, spoken.after(index).toFloat().toDouble(), null))
     }
 }
