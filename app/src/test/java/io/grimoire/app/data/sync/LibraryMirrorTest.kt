@@ -922,6 +922,27 @@ class LibraryMirrorTest {
         assertEquals(emptyList<SyncEdit>(), a.edits())
     }
 
+    @Test fun aPlaceFromIncognitoIsNotSentWhenItsChapterMoves() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c))
+        a.sent()
+        val incognito = SyncIncognito(a.database)
+        runBlocking { incognito.set(true) }
+        a.exec("UPDATE chapters SET readProgress = 0.5")
+        runBlocking { incognito.set(false) }
+        fun at(c: Int, progress: Double) = chapterRecord(1, c, read = false).copy(progress = ChapterProgress(progress))
+        // The service has less for one new address, more for another, and nothing for the third.
+        a.pull(at(11, 0.2), at(12, 0.8))
+        a.pulledAll()
+
+        a.exec("UPDATE chapters SET url = '/c/1' || id")
+        assertEquals(emptyList<ChapterProgress>(), a.sent().filterIsInstance<SyncEdit.PutChapterState>().mapNotNull { it.progress })
+        assertEquals(listOf(0.5, 0.8, 0.5), a.database.sql.query("SELECT readProgress FROM chapters ORDER BY id") { it.double(0)!!.toFloat().toDouble() }
+            .map { Math.round(it * 10) / 10.0 })
+        a.assertQuiet()
+    }
+
     @Test fun theServiceTakesThePlaceToResumeOfAChapterThatMoved() = runBlocking {
         val a = Device()
         val b = Device()
@@ -2477,8 +2498,9 @@ class LibraryMirrorTest {
         const val SOURCE = 17L
         const val DEVICE = "dev_a"
 
-        /** A time of day in 2023. */
         const val HOUR = 3_600_000L
+
+        /** A time of day in 2023. */
         const val T = 1_700_000_000_000L
 
         /** Before the app existed. */

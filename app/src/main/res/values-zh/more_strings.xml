@@ -212,6 +212,7 @@
     <string name="update_issue_source_missing">未安装对应书源</string>
     <string name="update_issue_no_chapters">书源未返回章节，已保留你的列表。</string>
     <string name="update_issue_chapter_list_changed">书源中少了许多章节，已保留你的列表。</string>
+    <string name="update_issue_chapters_unrecognised">书源的章节与已保存的章节不符，已保留你的列表。</string>
     <string name="update_issue_incomplete_data">书源缺少标题或封面，已保留原有内容。</string>
     <string name="update_issue_many_chapters">一次出现的章节过多，未列入更新</string>
     <string name="update_issue_no_connection">无网络连接</string>

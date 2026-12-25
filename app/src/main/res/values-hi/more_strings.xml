@@ -219,6 +219,7 @@
     <string name="update_issue_source_missing">स्रोत इंस्टॉल नहीं है</string>
     <string name="update_issue_no_chapters">स्रोत ने कोई अध्याय नहीं दिया। आपकी सूची रखी गई।</string>
     <string name="update_issue_chapter_list_changed">स्रोत से कई अध्याय हट गए हैं। आपकी सूची रखी गई।</string>
+    <string name="update_issue_chapters_unrecognised">स्रोत के अध्याय सहेजे गए अध्यायों से मेल नहीं खाते। आपकी सूची रखी गई।</string>
     <string name="update_issue_incomplete_data">स्रोत में शीर्षक या कवर नहीं है। आपका रखा गया।</string>
     <string name="update_issue_many_chapters">एक साथ बहुत सारे अध्याय आए, इसलिए अपडेट में नहीं दिखाए गए</string>
     <string name="update_issue_no_connection">इंटरनेट कनेक्शन नहीं है</string>

@@ -223,6 +223,7 @@
     <string name="update_issue_source_missing">Источник не установлен</string>
     <string name="update_issue_no_chapters">Источник не вернул глав. Ваш список сохранён.</string>
     <string name="update_issue_chapter_list_changed">Из источника пропало много глав. Ваш список сохранён.</string>
+    <string name="update_issue_chapters_unrecognised">Главы источника не совпадают с сохранёнными. Ваш список сохранён.</string>
     <string name="update_issue_incomplete_data">В источнике нет названия или обложки. Ваши сохранены.</string>
     <string name="update_issue_many_chapters">Появилось слишком много глав сразу, поэтому их нет в обновлениях</string>
     <string name="update_issue_no_connection">Нет подключения к интернету</string>

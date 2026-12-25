@@ -216,6 +216,7 @@
     <string name="update_issue_source_missing">ไม่ได้ติดตั้งแหล่งที่มา</string>
     <string name="update_issue_no_chapters">แหล่งที่มาไม่ส่งตอนกลับมา เก็บรายการเดิมของคุณไว้แล้ว</string>
     <string name="update_issue_chapter_list_changed">หลายตอนหายไปจากแหล่งที่มา เก็บรายการเดิมของคุณไว้แล้ว</string>
+    <string name="update_issue_chapters_unrecognised">ตอนจากแหล่งที่มาไม่ตรงกับตอนที่บันทึกไว้ เก็บรายการเดิมของคุณไว้แล้ว</string>
     <string name="update_issue_incomplete_data">ไม่มีชื่อเรื่องหรือปกในแหล่งที่มา เก็บของเดิมไว้แล้ว</string>
     <string name="update_issue_many_chapters">มีตอนปรากฏพร้อมกันมากเกินไปจึงไม่แสดงในรายการอัปเดต</string>
     <string name="update_issue_no_connection">ไม่มีการเชื่อมต่ออินเทอร์เน็ต</string>

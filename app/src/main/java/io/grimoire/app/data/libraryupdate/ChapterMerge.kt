@@ -188,6 +188,9 @@ internal val ChapterEntity.hasReaderState: Boolean
 internal const val ISSUE_NO_CHAPTERS = "Source returned no chapters — kept the existing list"
 internal const val ISSUE_CHAPTER_LIST_CHANGED = "Source's chapter list changed too much — kept the existing list"
 
+/** Stored for a list that is not shorter, but holds too few of the reader's chapters. */
+internal const val ISSUE_CHAPTERS_UNRECOGNISED = "Source's chapters could not be matched — kept the existing list"
+
 /**
  * Ceiling on how many "new" chapters one sync may log to the updates feed for a
  * single novel. A count above it is almost always chapters being *re-detected*
@@ -302,7 +305,12 @@ internal fun planChapterRefresh(novelId: Long, existing: List<ChapterEntity>, fe
         ofReader = existing.count { it.hasReaderState },
         readerLoses = existing.count { it.id in deleted && it.hasReaderState },
     )
-    val refusal = if (!refused) null else if (fetched.isEmpty()) ISSUE_NO_CHAPTERS else ISSUE_CHAPTER_LIST_CHANGED
+    val refusal = when {
+        !refused -> null
+        fetched.isEmpty() -> ISSUE_NO_CHAPTERS
+        listed < existing.size -> ISSUE_CHAPTER_LIST_CHANGED
+        else -> ISSUE_CHAPTERS_UNRECOGNISED
+    }
     val new = if (refused) emptyList() else newChapters(existing, fetched, merge)
     return ChapterRefreshPlan(merge, plan, refusal, new, fetched)
 }

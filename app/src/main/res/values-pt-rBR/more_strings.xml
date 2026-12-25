@@ -221,6 +221,7 @@
     <string name="update_issue_source_missing">Fonte não instalada</string>
     <string name="update_issue_no_chapters">A fonte não retornou capítulos. Sua lista foi mantida.</string>
     <string name="update_issue_chapter_list_changed">Muitos capítulos sumiram da fonte. Sua lista foi mantida.</string>
+    <string name="update_issue_chapters_unrecognised">Os capítulos da fonte não correspondem aos salvos. Sua lista foi mantida.</string>
     <string name="update_issue_incomplete_data">O título ou a capa não está na fonte. Os seus foram mantidos.</string>
     <string name="update_issue_many_chapters">Muitos capítulos apareceram de uma vez para listar em Atualizações</string>
     <string name="update_issue_no_connection">Sem conexão com a internet</string>

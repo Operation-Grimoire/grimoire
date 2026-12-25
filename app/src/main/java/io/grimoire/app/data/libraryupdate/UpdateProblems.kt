@@ -24,6 +24,7 @@ internal enum class UpdateProblem(val warnsAfter: Int?) {
     UNREADABLE(3),
     NO_CHAPTERS(3),
     CHAPTERS_GONE(3),
+    CHAPTERS_UNRECOGNISED(3),
     MANY_CHAPTERS(null),
 
     /** No longer recorded, but versions before database 41 did. */
@@ -38,6 +39,7 @@ internal fun updateProblemFor(message: String): UpdateProblem = when {
     message == ISSUE_SOURCE_MISSING -> UpdateProblem.SOURCE_MISSING
     message == ISSUE_NO_CHAPTERS -> UpdateProblem.NO_CHAPTERS
     message == ISSUE_CHAPTER_LIST_CHANGED -> UpdateProblem.CHAPTERS_GONE
+    message == ISSUE_CHAPTERS_UNRECOGNISED -> UpdateProblem.CHAPTERS_UNRECOGNISED
     message == ISSUE_INCOMPLETE_DATA -> UpdateProblem.INCOMPLETE_DATA
     message == ISSUE_SOURCE_PAUSED -> UpdateProblem.NOT_RESPONDING
     isManyChaptersIssue(message) -> UpdateProblem.MANY_CHAPTERS

@@ -217,6 +217,7 @@
     <string name="update_issue_source_missing">ソースがインストールされていません</string>
     <string name="update_issue_no_chapters">ソースから章が返されませんでした。今のリストを保持しました。</string>
     <string name="update_issue_chapter_list_changed">ソースから多くの章がなくなりました。今のリストを保持しました。</string>
+    <string name="update_issue_chapters_unrecognised">ソースの章が保存済みの章と一致しません。今のリストを保持しました。</string>
     <string name="update_issue_incomplete_data">ソースにタイトルまたは表紙がありません。今のものを保持しました。</string>
     <string name="update_issue_many_chapters">一度に多くの章が見つかったため、更新には表示していません</string>
     <string name="update_issue_no_connection">インターネットに接続していません</string>

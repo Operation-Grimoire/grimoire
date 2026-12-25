@@ -26,11 +26,11 @@ import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.cover.CustomCoverStore
 import io.grimoire.app.data.source.fetchAllChapters
 import io.grimoire.app.data.local.dao.CategoryDao
-import io.grimoire.app.data.libraryupdate.ISSUE_NO_CHAPTERS
 import io.grimoire.app.data.libraryupdate.ChapterListRefresher
 import io.grimoire.app.data.libraryupdate.ChapterRefresh
 import io.grimoire.app.data.libraryupdate.MAX_LOGGED_NEW_CHAPTERS
 import io.grimoire.app.data.libraryupdate.NewChapter
+import io.grimoire.app.data.libraryupdate.updateProblemFor
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.reading.BulkReadingCompletion
@@ -71,6 +71,7 @@ import io.grimoire.app.extension.serving
 import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
+import io.grimoire.app.ui.screen.updates.text
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.CancellationException
@@ -966,10 +967,7 @@ class NovelDetailViewModel @Inject constructor(
                         updateIssueDao.clearForNovel(cachedNovelId)
                     }
                     is ChapterRefresh.Refused -> {
-                        _chaptersError.value = localizedContext.getString(
-                            if (result.issue == ISSUE_NO_CHAPTERS) R.string.update_issue_no_chapters
-                            else R.string.update_issue_chapter_list_changed,
-                        )
+                        _chaptersError.value = localizedContext.getString(updateProblemFor(result.issue).text)
                         // Updates only watches the library, so a novel outside it has nothing to report.
                         if (_isFavorite.value) {
                             updateIssueDao.setIssue(

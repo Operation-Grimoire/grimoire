@@ -297,6 +297,7 @@
     <string name="update_issue_source_missing">المصدر غير مثبّت</string>
     <string name="update_issue_no_chapters">لم يُرجع المصدر أي فصول. أُبقيت قائمتك.</string>
     <string name="update_issue_chapter_list_changed">اختفت فصول كثيرة من المصدر. أُبقيت قائمتك.</string>
+    <string name="update_issue_chapters_unrecognised">فصول المصدر لا تطابق الفصول المحفوظة. أُبقيت قائمتك.</string>
     <string name="update_issue_incomplete_data">العنوان أو الغلاف غير موجود في المصدر. أُبقي ما لديك.</string>
     <string name="update_issue_many_chapters">ظهرت فصول كثيرة دفعة واحدة ولم تُدرج في التحديثات</string>
     <string name="update_issue_no_connection">لا يوجد اتصال بالإنترنت</string>

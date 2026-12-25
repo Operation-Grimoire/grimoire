@@ -273,6 +273,7 @@
     <string name="update_issue_source_missing">Źródło nie jest zainstalowane</string>
     <string name="update_issue_no_chapters">Źródło nie zwróciło rozdziałów. Zachowano Twoją listę.</string>
     <string name="update_issue_chapter_list_changed">Wiele rozdziałów zniknęło ze źródła. Zachowano Twoją listę.</string>
+    <string name="update_issue_chapters_unrecognised">Rozdziały w źródle nie pasują do zapisanych. Zachowano Twoją listę.</string>
     <string name="update_issue_incomplete_data">W źródle brakuje tytułu lub okładki. Zachowano Twoje.</string>
     <string name="update_issue_many_chapters">Pojawiło się zbyt wiele rozdziałów naraz, aby pokazać je w aktualizacjach</string>
     <string name="update_issue_no_connection">Brak połączenia z internetem</string>

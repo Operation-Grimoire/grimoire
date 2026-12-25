@@ -273,6 +273,7 @@
     <string name="update_issue_source_missing">Джерело не встановлено</string>
     <string name="update_issue_no_chapters">Джерело не повернуло розділів. Ваш список збережено.</string>
     <string name="update_issue_chapter_list_changed">Із джерела зникло багато розділів. Ваш список збережено.</string>
+    <string name="update_issue_chapters_unrecognised">Розділи джерела не збігаються зі збереженими. Ваш список збережено.</string>
     <string name="update_issue_incomplete_data">У джерелі немає назви або обкладинки. Ваші збережено.</string>
     <string name="update_issue_many_chapters">З’явилося забагато розділів одразу, тому їх немає в оновленнях</string>
     <string name="update_issue_no_connection">Немає підключення до інтернету</string>

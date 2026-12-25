@@ -221,6 +221,7 @@
     <string name="update_issue_source_missing">Source non installée</string>
     <string name="update_issue_no_chapters">La source n’a renvoyé aucun chapitre. Votre liste a été conservée.</string>
     <string name="update_issue_chapter_list_changed">De nombreux chapitres ont disparu de la source. Votre liste a été conservée.</string>
+    <string name="update_issue_chapters_unrecognised">Les chapitres de la source ne correspondent pas à ceux enregistrés. Votre liste a été conservée.</string>
     <string name="update_issue_incomplete_data">Le titre ou la couverture manque dans la source. Les vôtres ont été conservés.</string>
     <string name="update_issue_many_chapters">Trop de chapitres sont apparus à la fois pour figurer dans les mises à jour</string>
     <string name="update_issue_no_connection">Pas de connexion Internet</string>

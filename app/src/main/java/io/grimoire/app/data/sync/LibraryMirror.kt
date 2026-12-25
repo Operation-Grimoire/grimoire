@@ -937,7 +937,8 @@ class LibraryMirror(
             val progress = shareable
                 ?.takeIf { it != normalizedFraction && (PROGRESS in fields || (settled && gap != null) || further) }
                 ?.let { ChapterProgress(it) }
-            // Adopt stored progress for newly fetched or entering chapters that have no local progress yet.
+            // A new or entering chapter without progress here takes what sync has. One that came to this
+            // address takes it when it is further.
             val enteringChapter = NEW in fields || fields.isEmpty()
             val wantsAdopt = normalizedFraction?.takeIf {
                 enteringChapter && PROGRESS !in fields &&

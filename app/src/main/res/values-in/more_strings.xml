@@ -217,6 +217,7 @@
     <string name="update_issue_source_missing">Sumber tidak terpasang</string>
     <string name="update_issue_no_chapters">Sumber tidak memberikan bab. Daftar Anda dipertahankan.</string>
     <string name="update_issue_chapter_list_changed">Banyak bab hilang dari sumber. Daftar Anda dipertahankan.</string>
+    <string name="update_issue_chapters_unrecognised">Bab dari sumber tidak cocok dengan yang tersimpan. Daftar Anda dipertahankan.</string>
     <string name="update_issue_incomplete_data">Judul atau sampul tidak ada di sumber. Milik Anda dipertahankan.</string>
     <string name="update_issue_many_chapters">Terlalu banyak bab muncul sekaligus untuk ditampilkan di Pembaruan</string>
     <string name="update_issue_no_connection">Tidak ada koneksi internet</string>

@@ -218,6 +218,7 @@
     <string name="update_issue_source_missing">Quelle nicht installiert</string>
     <string name="update_issue_no_chapters">Die Quelle lieferte keine Kapitel. Deine Liste wurde behalten.</string>
     <string name="update_issue_chapter_list_changed">Viele Kapitel fehlen in der Quelle. Deine Liste wurde behalten.</string>
+    <string name="update_issue_chapters_unrecognised">Die Kapitel der Quelle passen nicht zu den gespeicherten. Deine Liste wurde behalten.</string>
     <string name="update_issue_incomplete_data">Titel oder Cover fehlt in der Quelle. Deine Daten wurden behalten.</string>
     <string name="update_issue_many_chapters">Zu viele Kapitel auf einmal, um sie unter Updates zu zeigen</string>
     <string name="update_issue_no_connection">Keine Internetverbindung</string>
