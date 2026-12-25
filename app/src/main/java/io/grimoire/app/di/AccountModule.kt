@@ -30,6 +30,7 @@ import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.tts.TtsPlaybackManager
 import io.grimoire.app.data.tts.TtsPlaybackState
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.extension.syncedSourceNameFor
 import io.grimoire.app.data.sync.AndroidSyncNetwork
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.OkHttpBookFileTransport
@@ -126,8 +127,7 @@ object AccountModule {
             else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
         },
         sourceNameFor = { sourceId ->
-            if (sourceId == LOCAL_SOURCE_ID) null
-            else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.label
+            extensionManager.extensions.value.syncedSourceNameFor(sourceId)
         },
         deferIfChapterActive = activeReader::deferIfActive,
         isChapterOpen = activeReader::isActive,
