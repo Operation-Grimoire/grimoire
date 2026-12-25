@@ -21,6 +21,7 @@ import io.grimoire.reading.storage.ReadingStateReceipt
 import io.grimoire.reading.storage.ReadingStateRecord
 import io.grimoire.reading.storage.encodeReadingStateReceipt
 import io.grimoire.reading.storage.encodeReadingStateRecord
+import java.security.MessageDigest
 import java.util.UUID
 import javax.inject.Inject
 
@@ -134,13 +135,20 @@ internal suspend fun recordMigratedReadReceipts(
         val state = ReadingCompletionState(key, if (ch.read) ReadStatus.READ else ReadStatus.UNREAD, ch.firstReadAt)
         val incarnation = UUID.randomUUID().toString()
         val commandId = "migrated:${entry.from}->${ch.id}"
+        val fingerprint = migratedReceiptFingerprint(targetNovel, key.url, ch.id)
         putState(ReadingStateEntity(ch.id, encodeReadingStateRecord(ReadingStateRecord(incarnation, 0, state))))
         putReceipt(
             ReadingStateReceiptEntity(
                 ch.id,
                 commandId,
-                encodeReadingStateReceipt(ReadingStateReceipt(commandId, incarnation, "migrated", state, 0)),
+                encodeReadingStateReceipt(ReadingStateReceipt(commandId, incarnation, fingerprint, state, 0)),
             ),
         )
     }
+}
+
+private fun migratedReceiptFingerprint(targetNovel: NovelKey, chapterUrl: String, chapterId: Long): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("migrated:${targetNovel.sourceId}:${targetNovel.url}:$chapterUrl:$chapterId".toByteArray(Charsets.UTF_8))
+    return digest.joinToString("") { "%02x".format(it) }
 }

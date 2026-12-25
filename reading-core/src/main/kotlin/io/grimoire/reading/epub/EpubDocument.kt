@@ -87,9 +87,11 @@ class EpubDocument(bytes: ByteArray) {
         }
         val firstText = firstVisibleTextNode(body) ?: return null
         val parent = firstText.parent() as? Element ?: return null
-        val scope = outermostPartStartAncestor(body, parent, includeSelf = true)
-        if (scope != null) {
-            return scope.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
+        val pgWrapper = generateSequence(parent) { if (it === body) null else it.parent() }
+            .takeWhile { it !== body }
+            .lastOrNull { it.hasClass("pg-boilerplate") }
+        if (pgWrapper != null) {
+            return pgWrapper.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
                 if (hasHiddenOrNavAncestor(heading)) return@firstNotNullOfOrNull null
                 headingText(heading)
             }

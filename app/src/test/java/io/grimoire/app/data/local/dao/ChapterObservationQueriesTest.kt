@@ -20,6 +20,7 @@ import java.sql.DriverManager
 import java.util.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChapterObservationQueriesTest {
@@ -227,13 +228,22 @@ class ChapterObservationQueriesTest {
                 if (entry.chapter.read) 1 else 0, entry.chapter.readProgress.toDouble(), entry.chapter.firstReadAt, entry.chapter.id,
             )
         }
+        val receipts = mutableListOf<String>()
         recordMigratedReadReceipts(
             targetNovel = NovelKey(8, "/dst"),
             migrated = migrated,
             targetHadFirstRead = emptySet(),
             putState = { app.exec("INSERT OR REPLACE INTO reading_states VALUES (?, ?)", it.chapterId, it.state) },
-            putReceipt = { app.exec("INSERT OR REPLACE INTO reading_state_receipts VALUES (?, ?, ?)", it.chapterId, it.commandId, it.receipt) },
+            putReceipt = {
+                receipts += it.receipt
+                app.exec("INSERT OR REPLACE INTO reading_state_receipts VALUES (?, ?, ?)", it.chapterId, it.commandId, it.receipt)
+            },
         )
+        assertEquals(3, receipts.size)
+        for (raw in receipts) {
+            val decoded = io.grimoire.reading.storage.decodeReadingStateReceipt(raw)
+            assertTrue(Regex("[a-f0-9]{64}").matches(decoded.fingerprint))
+        }
 
         val times = app.database.sql.query(
             CHAPTER_READ_TIMES_QUERY.replace(":since", "100").replace(":excludeHidden", "0"),

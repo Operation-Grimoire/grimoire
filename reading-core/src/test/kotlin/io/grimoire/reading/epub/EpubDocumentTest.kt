@@ -223,6 +223,19 @@ class EpubDocumentTest {
         )
         assertEquals(0, twoSections.lettersBefore("ch1"))
         assertEquals("Part One", twoSections.chapterTitle("Part One", "ch1", "Prologue", 2))
+
+        // Without a TOC entry, a heading after story paragraphs inside a <section> must NOT name the file.
+        val midSectionHeading = document(
+            "<section><p>Continuing the story...</p><p>More story...</p><h2>Subheading halfway down</h2></section>" +
+                "<section><p>Next part</p></section>",
+        )
+        assertEquals("Head", midSectionHeading.chapterTitle(null, null, "Chapter 1", 2))
+        // A heading right at the start of the first <section> (no preceding story text) still names the file.
+        val startSectionHeading = document(
+            "<section><h2>Part Two</h2><p>Story body.</p></section>" +
+                "<section><p>More.</p></section>",
+        )
+        assertEquals("Part Two", startSectionHeading.chapterTitle(null, null, "Part One", 2))
     }
 
     @Test fun `lettersBefore stops at a skipped nav or hidden ancestor without counting text after it`() {

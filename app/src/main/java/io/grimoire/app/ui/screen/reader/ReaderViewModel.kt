@@ -88,7 +88,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -249,17 +249,32 @@ class ReaderViewModel @Inject constructor(
         chapter?.takeIf { it.id == content?.chapterId }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val latestNovelHistory = currentChapter
+        .map { it?.novelId }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else readingHistoryDao.latestForNovel(id) }
+
+    private val syncTick = syncRunner.synced.scan(0L) { count, _ -> count + 1L }
+
+    // Recompute only when the open chapter, finished-elsewhere status, sync state, or novel history changes
+    // — never on scroll frames (livePosition updates).
     private val finishedIsImmediateNext: StateFlow<Boolean> = combine(
-        shownChapter,
+        combine(_chapters, _currentIndex, _content) { chapters, idx, content ->
+            chapters.getOrNull(idx)?.takeIf { it.id == content?.chapterId }
+        },
         keptPlace,
         finishedElsewhere,
         incognitoManager.enabled,
-        syncRunner.synced.onStart { emit(Unit) },
-    ) { chapter, kept, finished, incognito, _ ->
-        chapter?.takeIf { isFinishedElsewhere(it, kept, finished, incognito, System.currentTimeMillis()) }
+        combine(syncTick, latestNovelHistory, ::Pair),
+    ) { chapter, kept, finished, incognito, (tick, history) ->
+        val active = chapter?.takeIf { isFinishedElsewhere(it, kept, finished, incognito, System.currentTimeMillis()) }
+        if (active == null) null else Triple(active.id, tick, history?.chapterUrl to history?.openedAt)
     }
-        .map { chapter ->
-            if (chapter == null) return@map true
+        .distinctUntilChanged()
+        .map { trigger ->
+            val chapterId = trigger?.first ?: return@map true
+            val chapter = _chapters.value.firstOrNull { it.id == chapterId } ?: return@map true
             val (freshChapters, target) = resolveFinishedElsewhereTarget(chapter) ?: return@map true
             val currentIdx = freshChapters.indexOfFirst { it.id == chapter.id }
             currentIdx >= 0 && target == currentIdx + 1
