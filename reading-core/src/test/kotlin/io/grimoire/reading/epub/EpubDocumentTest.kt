@@ -117,6 +117,46 @@ class EpubDocumentTest {
         assertEquals(listOf("a"), shown("<h2>A name</h2><p>a</p>", title = document("<h2>A name</h2>").chapterTitle(null, 1)))
     }
 
+    @Test fun `a mid-file contents entry combines with the previous contents chapter name`() {
+        val midDoc = document("<p>Continuing the story.</p><h2 id='pg-footer-heading'>THE FULL PROJECT GUTENBERG LICENSE</h2><p>Terms.</p>")
+        assertEquals(19, midDoc.lettersBefore("pg-footer-heading"))
+        assertEquals(19, midDoc.lettersBefore("#pg-footer-heading"))
+        assertEquals(0, midDoc.lettersBefore(null))
+        assertEquals(0, midDoc.lettersBefore("missing-id"))
+        // With an earlier chapter named by the contents, combine with middle dot.
+        assertEquals(
+            "The Yellow Wallpaper · THE FULL PROJECT GUTENBERG LICENSE",
+            midDoc.chapterTitle("THE FULL PROJECT GUTENBERG LICENSE", "pg-footer-heading", "The Yellow Wallpaper", 3),
+        )
+        // Without a previous contents chapter (e.g. first entry after a Gutenberg preamble), keep plain label.
+        assertEquals(
+            "The Yellow Wallpaper",
+            midDoc.chapterTitle("The Yellow Wallpaper", "pg-footer-heading", null, 2),
+        )
+        // Entry at start (no fragment, missing id, or only hidden/nav/image before it) keeps plain label.
+        assertEquals("License", midDoc.chapterTitle("License", null, "The Yellow Wallpaper", 3))
+        assertEquals("License", midDoc.chapterTitle("License", "missing", "The Yellow Wallpaper", 3))
+        val hiddenBefore = document("<p hidden=''>Hidden</p><nav><a>Nav</a></nav><img src='a.png'/><h2 id='start'>License</h2><p>Text</p>")
+        assertEquals(0, hiddenBefore.lettersBefore("start"))
+        assertEquals("License", hiddenBefore.chapterTitle("License", "start", "The Yellow Wallpaper", 3))
+        // Heading fallback skips mid-file headings when a previous contents chapter name is available.
+        assertEquals("Head", midDoc.chapterTitle(null, null, "The Yellow Wallpaper", 3))
+        assertEquals(
+            "Chapter 3",
+            EpubDocument("<p>Story tail.</p><h2>THE FULL PROJECT GUTENBERG LICENSE</h2>".toByteArray())
+                .chapterTitle(null, null, "The Yellow Wallpaper", 3),
+        )
+        // Heading at start is still used when a previous contents name is available.
+        assertEquals("License", hiddenBefore.chapterTitle(null, null, "The Yellow Wallpaper", 3))
+        // Without a previous contents name, heading fallback stays as before.
+        assertEquals("THE FULL PROJECT GUTENBERG LICENSE", midDoc.chapterTitle(null, null, null, 3))
+        // Letters of the chapter are unchanged by the combined title.
+        assertEquals(
+            midDoc.shown("THE FULL PROJECT GUTENBERG LICENSE"),
+            midDoc.shown("The Yellow Wallpaper · THE FULL PROJECT GUTENBERG LICENSE"),
+        )
+    }
+
     @Test fun `a document is read as UTF-8 unless its bytes are not`() {
         fun text(bytes: ByteArray) = EpubDocument(bytes).shown(title)
         val page = "<html><head><meta charset='iso-8859-1'/></head><body><p>Café</p></body></html>"

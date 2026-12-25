@@ -231,6 +231,102 @@ class EpubParserTest {
         }
     }
 
+    @Test
+    fun midFileTocEntriesCombineWithPreviousPlainContentsNameWithoutChangingTextOrUrls() {
+        // Mirrors Gutenberg books (cover, preamble+title file with mid-file first entry, story+licence file,
+        // third mid-file entry so names don't grow, and an unlabelled file with a mid-file h2).
+        val epub = temporary.newFile("gutenberg.epub")
+        ZipOutputStream(epub.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>The Yellow Wallpaper</dc:title>
+                  </metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="cover" href="wrap.html" media-type="application/xhtml+xml"/>
+                    <item id="img" href="cover.jpg" media-type="image/jpeg"/>
+                    <item id="p0" href="part0.html" media-type="application/xhtml+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                    <item id="p2" href="part2.html" media-type="application/xhtml+xml"/>
+                    <item id="p3" href="part3.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx">
+                    <itemref idref="cover"/>
+                    <itemref idref="p0"/>
+                    <itemref idref="p1"/>
+                    <itemref idref="p2"/>
+                    <itemref idref="p3"/>
+                  </spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>The Yellow Wallpaper</text></navLabel><content src="part0.html#pgepubid00000"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>THE FULL PROJECT GUTENBERG LICENSE</text></navLabel><content src="part1.html#pg-footer-heading"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>Appendix</text></navLabel><content src="part2.html#app"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/cover.jpg") { "jpg" }
+            zip.entry("OEBPS/wrap.html") {
+                """<html><head><title>Cover</title></head><body><img src="cover.jpg"/></body></html>"""
+            }
+            zip.entry("OEBPS/part0.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><h2>Preamble text before title</h2><h1 id="pgepubid00000">The Yellow Wallpaper</h1><p>Story opening.</p></body></html>"""
+            }
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><p>Ending of the story.</p><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG LICENSE</h2><p>License text.</p></body></html>"""
+            }
+            zip.entry("OEBPS/part2.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><p>More license.</p><h2 id="app">Appendix</h2><p>Notes.</p></body></html>"""
+            }
+            zip.entry("OEBPS/part3.html") {
+                """<html><head><title>Afterword Doc</title></head><body><p>Continuation without TOC.</p><h2>Mid-file License</h2></body></html>"""
+            }
+        }
+
+        val book = EpubParser.parse(epub, "The Yellow Wallpaper.epub")
+        assertEquals(
+            listOf(
+                "Cover",
+                "The Yellow Wallpaper",
+                "The Yellow Wallpaper · THE FULL PROJECT GUTENBERG LICENSE",
+                "THE FULL PROJECT GUTENBERG LICENSE · Appendix",
+                "Afterword Doc",
+            ),
+            book.chapters.map { it.title },
+        )
+        // Canonical sync hrefs stay unchanged so reading places and read marks are preserved.
+        assertEquals(
+            listOf(
+                "OEBPS/wrap.html",
+                "OEBPS/part0.html#pgepubid00000",
+                "OEBPS/part1.html#pg-footer-heading",
+                "OEBPS/part2.html#app",
+                "OEBPS/part3.html",
+            ),
+            book.chapters.map { it.href },
+        )
+        // Story text and license text are all preserved intact in part1.
+        assertEquals(
+            listOf("Ending of the story.", "THE FULL PROJECT GUTENBERG LICENSE", "License text."),
+            book.chapters[2].pages.map { (it as io.grimoire.app.data.book.BookPage.Text).text },
+        )
+    }
+
     private fun ZipOutputStream.entry(path: String, content: () -> String) {
         putNextEntry(ZipEntry(path))
         write(content().toByteArray(Charsets.UTF_8))

@@ -101,8 +101,11 @@ object EpubParser : BookParser {
             (marked?.let { listOf(it) } ?: navs).forEach { el -> el.select("a[href]").forEach { tocTarget(tocPath, it.attr("href")) } }
         }
 
-        // Build href -> chapter title map from the navigation document.
-        val tocTitles = HashMap<String, String>()
+        // Build href -> chapter title (+ optional fragment id) map from the navigation document.
+        data class TocTitle(val label: String, val fragment: String?)
+        fun fragmentOf(rawHref: String): String? =
+            rawHref.trim().substringAfter('#', "").takeIf { it.isNotEmpty() }?.let(::percentDecode)
+        val tocTitles = HashMap<String, TocTitle>()
         // The titles earlier versions gave: any link of the navigation document, the landmarks too.
         val earlierTitles = HashMap<String, String>()
         // EPUB3 nav document.
@@ -112,13 +115,17 @@ object EpubParser : BookParser {
                 val navDir = navPath.substringBeforeLast('/', "")
                 val navs = Jsoup.parse(html).select("nav")
                 val marked = navs.firstOrNull { "toc" in it.attr("epub:type").split(WHITESPACE) }
-                fun titles(from: List<Element>, into: MutableMap<String, String>, own: String) = from.flatMap { it.select("a[href]") }.forEach { a ->
-                    val href = zip.path(navDir, a.attr("href")).ifEmpty { own }
+                (marked?.let { listOf(it) } ?: navs).flatMap { it.select("a[href]") }.forEach { a ->
+                    val raw = a.attr("href")
+                    val href = zip.path(navDir, raw).ifEmpty { navPath }
                     val t = a.text().trim()
-                    if (href.isNotEmpty() && t.isNotEmpty()) into.putIfAbsent(href, t)
+                    if (href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, TocTitle(t, fragmentOf(raw)))
                 }
-                titles(marked?.let { listOf(it) } ?: navs, tocTitles, own = navPath)
-                titles(navs, earlierTitles, own = "")
+                navs.flatMap { it.select("a[href]") }.forEach { a ->
+                    val href = zip.path(navDir, a.attr("href"))
+                    val t = a.text().trim()
+                    if (href.isNotEmpty() && t.isNotEmpty()) earlierTitles.putIfAbsent(href, t)
+                }
             }
         }
         // EPUB2 NCX (referenced by spine `toc` attribute), only for a book whose navigation document has no entry.
@@ -137,7 +144,7 @@ object EpubParser : BookParser {
                         val src = np.selectFirst("content")?.attr("src").orEmpty()
                         val href = zip.path(ncxDir, src).substringBefore('#')
                         val t = np.selectFirst("navLabel > text")?.text()?.trim().orEmpty()
-                        if (!placed && href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, t)
+                        if (!placed && href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, TocTitle(t, fragmentOf(src)))
                         if (!titledEarlier && href.isNotEmpty() && t.isNotEmpty()) earlierTitles.putIfAbsent(href, t)
                         if (!placed && tocPath != null && src.isNotBlank()) tocTarget(tocPath, src)
                     }
@@ -147,6 +154,8 @@ object EpubParser : BookParser {
 
         val chapters = ArrayList<BookChapter>()
         val listed = ArrayList<ListedChapter>()
+        // Plain table-of-contents name of the latest earlier chapter named by the contents.
+        var previousContentsTitle: String? = null
         spineRefs.forEachIndexed { index, idref ->
             val item = manifest[idref] ?: return@forEachIndexed
             val path = zip.path(opfDir, item.href)
@@ -157,7 +166,8 @@ object EpubParser : BookParser {
             val images = IdentityHashMap<Element, String>()
             fun image(element: Element): String? =
                 images[element] ?: EpubDocument.imageAddress(element)?.let { zip.image(zip.path(spineDir, it)) }?.also { images[element] = it }
-            val name = document.chapterTitle(tocTitles[path], index + 1)
+            val tocEntry = tocTitles[path]
+            val name = document.chapterTitle(tocEntry?.label, tocEntry?.fragment, previousContentsTitle, index + 1)
             val earlierName = earlierTitles[path] ?: document.documentTitle ?: "Chapter ${index + 1}"
             val text = document.text(name, isContents = item === navItem) { image(it) != null }
             val known = text?.blocks.orEmpty().mapNotNull { (it as? EpubBlock.Text)?.text }.associateWith { it }
@@ -165,6 +175,7 @@ object EpubParser : BookParser {
             if (earlier != null) listed += ListedChapter(earlier.title, chapters.size.takeIf { text != null }, earlier.words)
             // Earlier versions made a chapter of some documents that show nothing.
             if (text == null) return@forEachIndexed
+            if (tocEntry != null) previousContentsTitle = tocEntry.label
             val pages = text.blocks.map { block ->
                 when (block) {
                     is EpubBlock.Text -> BookPage.Text(block.text)

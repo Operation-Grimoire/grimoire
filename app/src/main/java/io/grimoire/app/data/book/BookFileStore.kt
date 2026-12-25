@@ -107,7 +107,7 @@ class BookFileStore internal constructor(private val root: File) {
 
     private companion object {
         /** The number of the rule in docs/epub-text.md. With another one, every kept EPUB is read again. */
-        const val TEXT_RULE = "1"
+        const val TEXT_RULE = "2"
         private const val ATTEMPT = "$TEXT_RULE, attempt "
     }
 }

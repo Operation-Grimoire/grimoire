@@ -133,6 +133,36 @@ internal class EpubTextWalk(
     }
 }
 
+/**
+ * Counts visible letters (non-whitespace UTF-16 units under Part 1 of docs/epub-text.md)
+ * appearing in [root] before [target] in document order. Returns 0 when [target] is [root]
+ * or is reached before any visible letter.
+ */
+internal fun lettersBeforeElement(root: Element, target: Element): Int {
+    if (root === target) return 0
+    var count = 0
+    NodeTraversor.filter(
+        object : NodeFilter {
+            override fun head(node: Node, depth: Int): FilterResult {
+                if (node === target) return FilterResult.STOP
+                if (node is TextNode) {
+                    val text = node.wholeText
+                    for (i in text.indices) if (!text[i].isWhitespace()) count++
+                    return FilterResult.CONTINUE
+                }
+                if (node is Element && node !== root && (node.localName() == "nav" || node.isHidden())) {
+                    return FilterResult.SKIP_ENTIRELY
+                }
+                return FilterResult.CONTINUE
+            }
+
+            override fun tail(node: Node, depth: Int) = FilterResult.CONTINUE
+        },
+        root,
+    )
+    return count
+}
+
 private val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 
 private val HIDDEN = setOf(
