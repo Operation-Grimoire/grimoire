@@ -2,6 +2,8 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.resolveResume
+import io.grimoire.app.data.reading.selectContinueChapter
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncClock
@@ -24,6 +26,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
@@ -610,6 +614,69 @@ class SyncRunnerReconnectTest {
         runCurrent()
         assertTrue(runner.status.value is SyncStatus.Synced)
         assertEquals(0L, count("sync_outbox WHERE rejection IS NULL"))
+    }
+
+    @Test fun signOutClearsMirroredResumesAndMissingExtensionGetsNoAdoptedPreference() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+        val novelRow = install.long("SELECT id FROM novels WHERE url = '/n/1'")!!
+        val chapters = (1..12).map { c ->
+            val ch = ChapterEntity(novelId = novelRow, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat())
+            val id = install.save(ch)
+            ch.copy(id = id)
+        }
+        val novelId = SyncIds.novelId(17L, "/n/1")
+        // Missing-extension novel: remote resume stored with historyRowId = NULL, appliedLastReadAt != NULL.
+        install.exec(
+            "INSERT OR REPLACE INTO sync_resumes (novelId, chapterId, seq, hlc) VALUES (?, ?, 1, ?)",
+            novelId, SyncIds.chapterId(novelId, "/c/5"), Hlc(1_000L, 0, "dev_other").toString(),
+        )
+        install.exec(
+            "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
+                "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                "VALUES (?, NULL, '/c/5', 1000, NULL, 1000, 0)",
+            novelRow,
+        )
+        val missingExtTarget = runner.resumeTargetFor(17L, "/n/1")
+        assertNotNull(missingExtTarget)
+        assertFalse("Missing-extension row must not get preferOverHistory", missingExtTarget!!.preferOverHistory)
+
+        // Adopted Case 1 resume uses ADOPTED_HISTORY_ROW_ID and gets preferOverHistory = true while signed in.
+        install.exec(
+            "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
+                "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                "VALUES (?, ?, '/c/11', 2000, NULL, NULL, NULL)",
+            novelRow, LibraryMirror.ADOPTED_HISTORY_ROW_ID,
+        )
+        val adoptedTarget = runner.resumeTargetFor(17L, "/n/1")
+        assertNotNull(adoptedTarget)
+        assertTrue(adoptedTarget!!.preferOverHistory)
+
+        // Sign out: sync_mirrored_resumes is emptied, and reading locally after sign-out advances Continue.
+        runner.leave()
+        assertEquals(0L, count(LibraryMirror.MIRRORED_RESUMES))
+        assertNull(runner.resumeTargetFor(17L, "/n/1"))
+
+        val resolvedAfterSignOut = resolveResume(
+            sourceId = 17L,
+            novelUrl = "/n/1",
+            chapters = chapters,
+            latestHistoryChapterUrl = "/c/12",
+            latestHistoryOpenedAt = 9_000L,
+            syncedResume = null,
+            preferSyncedResume = false,
+        )
+        assertEquals("/c/12", selectContinueChapter(chapters, resolvedAfterSignOut)?.url)
+
+        // Pre-fix install recovery: even if a stale sync_mirrored_resumes row was left over from signing out
+        // on an earlier build (with sync_state empty), resumeTargetFor returns null so Continue is never frozen.
+        install.exec(
+            "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
+                "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                "VALUES (?, NULL, '/c/11', 2000, NULL, NULL, NULL)",
+            novelRow,
+        )
+        assertNull(runner.resumeTargetFor(17L, "/n/1"))
     }
 
     private companion object {

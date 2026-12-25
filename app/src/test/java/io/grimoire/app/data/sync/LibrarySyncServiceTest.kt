@@ -219,7 +219,7 @@ class LibrarySyncServiceTest {
         val novelId = SyncIds.novelId(SOURCE, novelUrl)
         val stored = SyncRecords(database.sql).resume(novelId)
         val adopted = database.sql.query(
-            "SELECT 1 FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ? AND historyRowId IS NULL LIMIT 1",
+            "SELECT 1 FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ? AND historyRowId = ${LibraryMirror.ADOPTED_HISTORY_ROW_ID} LIMIT 1",
             listOf(novelRow),
         ) { it }.isNotEmpty()
         val resolved = resolveResume(

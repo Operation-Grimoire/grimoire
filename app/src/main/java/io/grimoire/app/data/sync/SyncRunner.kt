@@ -600,6 +600,13 @@ class SyncRunner(
             SyncSchema.TABLES.forEach { sql.execute("DELETE FROM $it") }
             // What this device kept of the account's other devices, and for them.
             sql.execute("DELETE FROM ${LibraryMirror.KEPT_PLACES}")
+            if (sql.query(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                    listOf(LibraryMirror.MIRRORED_RESUMES),
+                ) { it }.isNotEmpty()
+            ) {
+                sql.execute("DELETE FROM ${LibraryMirror.MIRRORED_RESUMES}")
+            }
             // A mark for this device alone stays one, or the next sign-in would send it.
             sql.execute("DELETE FROM ${LibraryMirror.READ_REQUESTS} WHERE onlyHere = 0")
         }
@@ -791,9 +798,10 @@ class SyncRunner(
         val novelId = SyncIds.novelId(wireSource, novelUrl)
         return database.transaction { sql ->
             val tables = sql.query(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sync_resumes', 'sync_outbox', 'sync_changes', '${LibraryMirror.MIRRORED_RESUMES}')",
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sync_state', 'sync_resumes', 'sync_outbox', 'sync_changes', '${LibraryMirror.MIRRORED_RESUMES}')",
             ) { it.text(0)!! }.toSet()
-            if ("sync_resumes" !in tables) return@transaction null
+            if ("sync_state" !in tables || "sync_resumes" !in tables) return@transaction null
+            if (sql.query("SELECT 1 FROM sync_state LIMIT 1") { it }.isEmpty()) return@transaction null
             if ("sync_outbox" in tables && sql.query(
                     "SELECT 1 FROM sync_outbox WHERE kind = ? AND record = ? AND rejection IS NULL LIMIT 1",
                     listOf(RecordKind.RESUME.name, novelId),
@@ -813,7 +821,8 @@ class SyncRunner(
             val adopted = if (LibraryMirror.MIRRORED_RESUMES in tables) {
                 sql.query(
                     "SELECT m.chapterUrl, m.openedAt FROM ${LibraryMirror.MIRRORED_RESUMES} m " +
-                        "JOIN novels n ON n.id = m.novelId WHERE n.sourceId = ? AND n.url = ? AND m.historyRowId IS NULL LIMIT 1",
+                        "JOIN novels n ON n.id = m.novelId WHERE n.sourceId = ? AND n.url = ? " +
+                        "AND m.historyRowId = ${LibraryMirror.ADOPTED_HISTORY_ROW_ID} LIMIT 1",
                     listOf(sourceId, novelUrl),
                 ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
             } else null

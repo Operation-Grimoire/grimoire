@@ -2564,6 +2564,110 @@ class LibraryMirrorTest {
         assertEquals(SyncReport(), c.engine.sync())
     }
 
+    @Test fun missingExtensionResumeIsNotMarkedAdoptedAndLegacyNullRowsRecoverOnInstall() = runBlocking {
+        val d = Device(sourcePackageFor = { null })
+        val novelRow = d.save(novel(1))
+        for (c in 1..3) d.save(chapter(novelRow, c).copy(chapterNumber = c.toFloat()))
+        d.sent()
+
+        // Missing extension receives an ordinary remote resume: stored with historyRowId = NULL and appliedLastReadAt != NULL.
+        val newer = SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(T + 5_000, 0, "dev_other"))
+        d.pull(newer)
+        assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+        assertEquals(T + 5_000, d.long("SELECT appliedLastReadAt FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+
+        // An older remote resume after a newer local history row must NOT hijack a missing-extension row as Case 1 adopted.
+        d.open(novelRow, "/c/3", T + 10_000)
+        val older = SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 2_000, 0, "dev_other"))
+        d.pull(older)
+        assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+
+        // Recovery on install(): a legacy pre-fix adopted row (historyRowId IS NULL AND appliedLastReadAt IS NULL)
+        // is upgraded to ADOPTED_HISTORY_ROW_ID, while a missing-extension row (appliedLastReadAt IS NOT NULL) stays NULL.
+        val legacyRow = d.save(novel(2))
+        d.exec(
+            "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
+                "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                "VALUES (?, NULL, '/c/11', ?, NULL, NULL, NULL)",
+            legacyRow, T + 1_000,
+        )
+        d.database.transaction { sql -> d.mirror.install(sql) }
+        assertEquals(
+            LibraryMirror.ADOPTED_HISTORY_ROW_ID,
+            d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", legacyRow),
+        )
+        assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+    }
+
+    @Test fun reconcileResumesUsesOnlyTheLatestWaitingReadEditInBothDirections() = runBlocking {
+        // Direction 1 (Case 2): Phone finishes Ch 8 offline, opens Ch 11, then marks Ch 8 UNREAD offline.
+        // Because the latest waiting read edit for Ch 8 is read=false, Case 2 must NOT trigger.
+        val phone1 = Device()
+        val other1 = Device()
+        val p1 = phone1.save(novel(1))
+        for (c in 1..12) phone1.save(chapter(p1, c).copy(chapterNumber = c.toFloat()))
+        phone1.engine.sync()
+        other1.engine.sync()
+        val o1 = other1.long("SELECT id FROM novels WHERE url = '/n/1'")!!
+        for (c in 1..12) other1.save(chapter(o1, c).copy(chapterNumber = c.toFloat()))
+        other1.engine.sync()
+
+        // Phone finishes Ch 8 -> collects into outbox (offline fetch) -> opens Ch 11 -> marks Ch 8 unread.
+        phone1.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", T, p1)
+        phone1.open(p1, "/c/11", T + 1_000)
+        // Collect first batch into outbox without pushing.
+        phone1.store.transaction { }
+        phone1.exec("UPDATE chapters SET read = 0 WHERE novelId = ? AND url = '/c/8'", p1)
+
+        // Other device opens Ch 8 LATER and syncs first.
+        other1.open(o1, "/c/8", T + 50_000)
+        other1.engine.sync()
+
+        // Phone comes online: latest waiting read edit for Ch 8 is read=false, so other1's newer Ch 8 resume wins (no Case 2 re-stamp).
+        phone1.engine.sync()
+        other1.engine.sync()
+        assertEquals(
+            chapterId(1, 8),
+            (service[RecordRef(RecordKind.RESUME, novelId(1))] as SyncRecord.Resume).chapterId,
+        )
+
+        // Direction 2 (Case 1): Ch 8 arrived finished from other device; phone offline marked Ch 8 unread
+        // then marked it read again (latest waiting edit is read=true, not unread) -> localUnreadWaiting is false ->
+        // Case 1 still drops phone's stale Ch 8 open in favor of other device's further Ch 11 resume.
+        val phone2 = Device()
+        val other2 = Device()
+        val p2 = phone2.save(novel(2))
+        for (c in 1..12) phone2.save(chapter(p2, c).copy(chapterNumber = c.toFloat()))
+        phone2.engine.sync()
+        other2.engine.sync()
+        val o2 = other2.long("SELECT id FROM novels WHERE url = '/n/2'")!!
+        for (c in 1..12) other2.save(chapter(o2, c).copy(chapterNumber = c.toFloat()))
+        other2.engine.sync()
+
+        // Other device finishes Ch 8 and moves to Ch 11.
+        other2.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", T, o2)
+        other2.open(o2, "/c/11", T + 1_000)
+        other2.engine.sync()
+
+        // Phone (offline, unaware of other2) opens Ch 8 later, marks unread -> collected -> marks read again.
+        phone2.open(p2, "/c/8", T + 50_000)
+        phone2.exec("UPDATE chapters SET read = 0 WHERE novelId = ? AND url = '/c/8'", p2)
+        phone2.store.transaction { }
+        phone2.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", T + 51_000, p2)
+
+        phone2.engine.sync()
+        other2.engine.sync()
+        // Case 1 dropped phone2's stale Ch 8 resume and adopted Ch 11.
+        assertEquals(
+            chapterId(2, 11),
+            (service[RecordRef(RecordKind.RESUME, novelId(2))] as SyncRecord.Resume).chapterId,
+        )
+        assertEquals(
+            LibraryMirror.ADOPTED_HISTORY_ROW_ID,
+            phone2.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", p2),
+        )
+    }
+
     private companion object {
         const val SOURCE = 17L
         const val DEVICE = "dev_a"

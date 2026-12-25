@@ -152,6 +152,13 @@ class LibraryMirror(
             listOf(MIRRORED_RESUMES),
         ) { it }.isNotEmpty()
         sql.execute(MIRRORED_RESUMES_TABLE)
+        // Migrate pre-fix Case 1 adopted-resume markers (historyRowId IS NULL with no appliedLastReadAt)
+        // to ADOPTED_HISTORY_ROW_ID so missing-extension rows (historyRowId IS NULL, appliedLastReadAt != NULL)
+        // are never misclassified as adopted overrides.
+        sql.execute(
+            "UPDATE $MIRRORED_RESUMES SET historyRowId = $ADOPTED_HISTORY_ROW_ID " +
+                "WHERE historyRowId IS NULL AND appliedLastReadAt IS NULL",
+        )
         // While the notes of a large library wait, each place that is saved still looks for its own.
         sql.execute(CHANGES_INDEX)
         val before = triggers(sql).keys
@@ -1092,7 +1099,7 @@ class LibraryMirror(
             if (url != null && hasMirroredResumesTable()) {
                 val prior = readMirroredResume(localId)
                 if (prior != null) {
-                    if (prior.chapterUrl == url || prior.historyRowId == null) {
+                    if (prior.chapterUrl == url || prior.historyRowId == ADOPTED_HISTORY_ROW_ID) {
                         sql.execute("DELETE FROM $MIRRORED_RESUMES WHERE novelId = ?", listOf(localId))
                     } else {
                         sql.execute(
@@ -1183,9 +1190,10 @@ class LibraryMirror(
                 }
 
                 val syncedWaitingChapter = records.chapterState(edit.chapterId)
-                val localUnreadWaiting = waiting(RecordRef(RecordKind.CHAPTER_STATE, edit.chapterId))
+                val latestWaitingRead = waiting(RecordRef(RecordKind.CHAPTER_STATE, edit.chapterId))
                     .filterIsInstance<SyncEdit.PutChapterState>()
-                    .any { it.read?.read == false }
+                    .lastOrNull { it.read != null }?.read?.read
+                val localUnreadWaiting = latestWaitingRead == false
                 val waitingArrivedRead = syncedWaitingChapter != null && syncedWaitingChapter.read &&
                     syncedWaitingChapter.hlc.deviceId != deviceId && !localUnreadWaiting
 
@@ -1193,7 +1201,7 @@ class LibraryMirror(
                     records.chapterState(arriving.chapterId)?.read != true &&
                     waiting(RecordRef(RecordKind.CHAPTER_STATE, arriving.chapterId))
                         .filterIsInstance<SyncEdit.PutChapterState>()
-                        .any { it.read?.read == true }
+                        .lastOrNull { it.read != null }?.read?.read == true
 
                 val decision = ResumeRule.resolve(
                     ResumeConflict(
@@ -1238,14 +1246,14 @@ class LibraryMirror(
         private fun adoptResumeOverLocalHistory(novelRow: Long, chapterUrl: String, openedAt: Long) {
             if (!hasMirroredResumesTable()) return
             val prior = readMirroredResume(novelRow)
-            if (prior != null && prior.historyRowId != null) {
+            if (prior != null && prior.historyRowId != null && prior.historyRowId > 0L) {
                 revertMirroredHistoryRow(prior)
             }
             sql.execute(
                 "INSERT OR REPLACE INTO $MIRRORED_RESUMES " +
                     "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
-                    "VALUES (?, NULL, ?, ?, NULL, NULL, NULL)",
-                listOf(novelRow, chapterUrl, openedAt),
+                    "VALUES (?, ?, ?, ?, NULL, NULL, NULL)",
+                listOf(novelRow, ADOPTED_HISTORY_ROW_ID, chapterUrl, openedAt),
             )
         }
 
@@ -1547,7 +1555,7 @@ class LibraryMirror(
             // Never let an older remote resume regress a newer local read, unless a remote resume was
             // explicitly adopted over local history (Case 1 of ResumeRule), in which case follow newer remote resumes without touching history.
             if (latest != null && latest.second > resumeAt) {
-                if (priorMirror != null && priorMirror.historyRowId == null) {
+                if (priorMirror != null && priorMirror.historyRowId == ADOPTED_HISTORY_ROW_ID) {
                     adoptResumeOverLocalHistory(novelRow, chapter.url, resumeAt)
                 }
                 return
@@ -1559,7 +1567,7 @@ class LibraryMirror(
                 revertMirroredHistoryRow(priorMirror)
             }
             val sourcePackage = resolveSourcePackage(novel.sourceId, novelRow)
-            var trackedHistoryId: Long? = priorMirror?.historyRowId?.takeIf { priorMirror.chapterUrl == chapter.url }
+            var trackedHistoryId: Long? = priorMirror?.historyRowId?.takeIf { it > 0L && priorMirror.chapterUrl == chapter.url }
             var trackedPreviousOpenedAt: Long? = priorMirror?.previousOpenedAt?.takeIf { priorMirror.chapterUrl == chapter.url }
             if (sourcePackage != null && (latest == null || latest.first != chapter.url || latest.second != resumeAt)) {
                 val chapterName = chapter.rawName.trim().ifEmpty {
@@ -1632,7 +1640,7 @@ class LibraryMirror(
         }.firstOrNull()
 
         private fun revertMirroredHistoryRow(mirrored: MirroredResume) {
-            val rowId = mirrored.historyRowId ?: return
+            val rowId = mirrored.historyRowId?.takeIf { it > 0L } ?: return
             val current = sql.query(
                 "SELECT chapterUrl, openedAt FROM reading_history WHERE id = ?",
                 listOf(rowId),
@@ -1778,6 +1786,14 @@ class LibraryMirror(
 
         /** Provenance of remote resumes projected into `reading_history` and `novels.lastReadAt`. */
         const val MIRRORED_RESUMES = "sync_mirrored_resumes"
+
+        /**
+         * Sentinel `historyRowId` stored in [MIRRORED_RESUMES] when Case 1 of [ResumeRule]
+         * adopted a remote resume over newer local reading history without touching that history.
+         * Distinct from `NULL` (used for missing-extension novels that only updated `lastReadAt`)
+         * and from positive `reading_history.id` row ids.
+         */
+        const val ADOPTED_HISTORY_ROW_ID = -1L
         private const val MIRRORED_RESUMES_TABLE =
             "CREATE TABLE IF NOT EXISTS $MIRRORED_RESUMES (" +
                 "novelId INTEGER PRIMARY KEY NOT NULL, " +
