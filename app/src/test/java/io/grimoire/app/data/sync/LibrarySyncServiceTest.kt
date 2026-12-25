@@ -1,10 +1,32 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.resolveResume
 import io.grimoire.app.data.reading.selectContinueChapter
+import io.grimoire.app.ui.screen.reader.PageTarget
+import io.grimoire.app.ui.screen.reader.ShownWhole
+import io.grimoire.app.ui.screen.reader.androidReaderContent
+import io.grimoire.app.ui.screen.reader.prepareReaderCheckpoint
+import io.grimoire.app.ui.screen.reader.readerChapterPercent
+import io.grimoire.app.ui.screen.reader.readerOpening
+import io.grimoire.reading.ChapterKey
+import io.grimoire.reading.ChapterOrigin
+import io.grimoire.reading.LoadedChapter
+import io.grimoire.reading.NovelKey
+import io.grimoire.reading.anchor.CanonicalDocument
+import io.grimoire.reading.anchor.LegacyReaderViewport
+import io.grimoire.reading.anchor.ReaderCheckpoints
+import io.grimoire.reading.anchor.ReadingAnchor
+import io.grimoire.reading.place.shownPercent
+import io.grimoire.reading.storage.ChapterStorageObservation
+import io.grimoire.reading.storage.CheckpointCommand
+import io.grimoire.reading.storage.CheckpointCommit
+import io.grimoire.reading.storage.ReadingCheckpointDao
+import io.grimoire.reading.storage.ReadingSession
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.LocalSyncService
 import io.grimoire.reading.sync.SyncIds
@@ -14,6 +36,9 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -297,6 +322,106 @@ class LibrarySyncServiceTest {
         assertEquals(SyncReport(), desktop.synced())
         assertEquals(SyncReport(), phone.synced())
     }
+
+    @Test fun chapterReadElsewhereAndBulkMarkedUnreadOpensAtStartShowsZeroAndLeavesUnreadWithoutSending() = runBlocking {
+        val phone = install()
+        val desktop = install()
+        phone.install()
+        desktop.install()
+
+        val dNovel = desktop.save(novel(1))
+        for (c in 1..3) {
+            desktop.save(ChapterEntity(novelId = dNovel, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+        }
+        desktop.synced()
+        phone.synced()
+        val pNovel = phone.novelRow(1)
+        for (c in 1..3) {
+            phone.save(ChapterEntity(novelId = pNovel, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+        }
+        phone.synced()
+
+        // Desktop finishes chapters 1..3 (read = 1, progress = 1.0) and syncs.
+        val finishedAt = System.currentTimeMillis() - 10_000L
+        desktop.exec(
+            "UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url IN ('/c/1', '/c/2', '/c/3')",
+            finishedAt, dNovel,
+        )
+        desktop.synced()
+        phone.synced()
+
+        // Phone bulk-marks chapters 1..3 unread (read = 0, readProgress stays 1.0 in DB) and syncs the unread marks.
+        phone.exec("UPDATE chapters SET read = 0 WHERE novelId = ? AND url IN ('/c/1', '/c/2', '/c/3')", pNovel)
+        phone.synced()
+        desktop.synced()
+
+        // Shown percentage is 0% for all three chapters on both devices.
+        for (c in 1..3) {
+            val row = phone.chapterRow(pNovel, "/c/$c")
+            assertFalse(row.read)
+            assertEquals(1f, row.readProgress)
+            assertEquals(0, shownPercent(row.read, row.readProgress.toDouble()))
+            assertEquals(0, readerChapterPercent(row, live = null))
+        }
+
+        // Open Chapter 2 on Phone (even with a stale saved checkpoint and legacy anchor at the end), then leave at once without moving.
+        val ch2 = phone.chapterRow(pNovel, "/c/2").copy(readAnchorItemIndex = 10, readAnchorItemOffset = 50)
+        val pages = (0..10).map { NovelPage(it, PageContent.Text("Paragraph $it with enough text to scroll.")) }
+        val key = ChapterKey(NovelKey(SOURCE, "/n/1"), "/c/2")
+        val loaded = androidReaderContent(ch2.id, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
+        val staleEndAnchor = loaded.projection.capture(10)!!
+        val checkpoints = ReaderCheckpoints(object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
+                ReadingSession("s1", observation, document, staleEndAnchor)
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit =
+                CheckpointCommit.Committed(command.anchor, command.sequence, false)
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = staleEndAnchor
+        })
+
+        val opening = readerOpening(before = ch2, after = phone.chapterRow(pNovel, "/c/2"), asked = true)
+        assertTrue(opening.resetToStart)
+        assertFalse(opening.finished)
+        assertFalse(opening.moved)
+
+        val prepared = prepareReaderCheckpoint(
+            loaded, checkpoints, legacy = null, opening.chapter.readProgress, opening.chapter.read,
+            resetToStart = opening.resetToStart,
+        )
+        assertEquals(PageTarget(0), prepared.opening)
+        assertNull(prepared.notice())
+        val shown = opening.chapter.copy(readProgress = 0f, readAnchorItemIndex = 0, readAnchorItemOffset = 0)
+        assertEquals(0, readerChapterPercent(shown, live = null))
+
+        // Leaving at once without moving cannot record position or mark read.
+        assertFalse(checkpoints.canRecordPosition(prepared.checkpoint!!))
+        assertFalse(ShownWhole().counts(prepared.projection))
+        checkpoints.retire()
+
+        // Chapter 2 stays unread on Phone, nothing is sent on sync, and Desktop still sees all three unread.
+        assertFalse(phone.chapterRow(pNovel, "/c/2").read)
+        assertEquals(SyncReport(), phone.synced())
+        assertEquals(SyncReport(), desktop.synced())
+        for (c in 1..3) {
+            assertFalse(desktop.chapterRow(dNovel, "/c/$c").read)
+        }
+    }
+
+    private fun LibraryInstall.chapterRow(novelRow: Long, url: String): ChapterEntity =
+        database.sql.query(
+            "SELECT id, novelId, url, name, chapterNumber, read, readProgress, firstReadAt FROM chapters WHERE novelId = ? AND url = ? LIMIT 1",
+            listOf(novelRow, url),
+        ) { r ->
+            ChapterEntity(
+                id = r.long(0)!!,
+                novelId = r.long(1)!!,
+                url = r.text(2)!!,
+                name = r.text(3)!!,
+                chapterNumber = (r.double(4) ?: -1.0).toFloat(),
+                read = (r.long(5) ?: 0L) != 0L,
+                readProgress = (r.double(6) ?: 0.0).toFloat(),
+                firstReadAt = r.long(7),
+            )
+        }.single()
 
     private companion object {
         const val SOURCE = 17L

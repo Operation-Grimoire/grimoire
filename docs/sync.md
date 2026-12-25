@@ -198,18 +198,22 @@ service keeps the newest place in a chapter, so that going back to re-read works
 device keeps to offer (`arrived`), when it forgets it (`moved`), and what a chapter that
 is being opened does with a place that arrives (`opensAt`, `openWait`). "Clearly further"
 is at least 5 percentage points in the same chapter, not marked read.
-`ContinueRule` chooses the chapter Continue names. Both are pure: they store, wait for
-and send nothing.
+`ContinueRule` chooses the chapter Continue names (`select`) and where to jump when the
+open chapter was finished on another device (`afterFinishedElsewhere`). `ResumeRule`
+resolves diverging resumes made while two devices read apart so Continue never rolls back
+to an already-finished chapter without blocking intentional rereads. All three are pure:
+they store, wait for and send nothing.
 
 | Case | What happens |
 | --- | --- |
 | The second device opens the chapter before its fetch ended | It waits up to 1.5 s and opens at the newer place, and says so. If the answer comes later the page stays, and a clearly further place is offered. |
 | Both devices have the chapter open | Neither page moves by itself. The last one to move sets the place. The device behind gets the offer once. |
-| One was offline | It fetches before it sends. The later place wins; a clearly further one that loses, or was not taken, is kept and offered. |
-| Someone goes back to re-read | The lower place wins everywhere. That device offers nothing. Another one offers at most once, and not at all when the same device had set both places. |
-| The chapter is finished on another device | It is read here too, and a kept place in it is forgotten. If it is open here and unfinished, "Next chapter" is offered once. It never jumps to its end. |
+| One was offline | It fetches before it sends. The later place wins; a clearly further one that loses, or was not taken, is kept and offered. When an offline device opened an earlier chapter without knowing the other device had finished it and read further on, `ResumeRule.resolve` (run in `SyncMirror.pulled` before pushing) drops the stale waiting resume (Case 1) or re-stamps the further resume once (Case 2) so both devices converge on the further chapter while keeping local reading history intact. |
+| Someone goes back to re-read | The lower place wins everywhere. That device offers nothing. Another one offers at most once, and not at all when the same device had set both places. A chapter already known as read when opened (`PutResume.knownRead`) keeps newest-wins so rereading works. |
+| The chapter is finished on another device | It is read here too, and a kept place in it is forgotten. If it is open here and unfinished, the reader offers to move on once: looking up fresh chapters and the newest resume at the tap (`ContinueRule.afterFinishedElsewhere`), going to the newest unread resume after this chapter (at its place), else the next unread unlocked chapter, else the plain next chapter. The button says "Next chapter" only when jumping to the immediately following chapter, and "Continue" otherwise, without setting a resume on skipped chapters. It never jumps to the end of the open chapter. |
 | The app closes, or is offline, before an answer | This device's place is sent as always. The offer comes back when the chapter is next opened, for 30 days. |
-| Marked unread | Only the mark changes. A stored place of 1 (finished) counts as 0 (`effectivePlace`) for opening, Continue, read-aloud and shown percentages; any place below 1 stays. While a chapter is still unread, reaching the end stores `TextPlaces.UNFINISHED_END` (`0.9999`, via `storedPlace`) until the read mark lands so stopping at the bottom without marking read never resets to 0 on pause or reopen. Local saved anchors do not bring the end back, and no stale "finished" or 100% further place is offered. |
+| Marked unread | Only the mark changes. A stored place of 1 (finished) counts as 0 (`effectivePlace`) for opening, Continue, read-aloud and shown percentages; any place below 1 stays. Opening an unread-finished chapter and leaving immediately without moving leaves it unread and sends nothing. While a chapter is still unread, reaching the end stores `TextPlaces.UNFINISHED_END` (`0.9999`, via `storedPlace`) until the read mark lands so stopping at the bottom without marking read never resets to 0 on pause or reopen. Local saved anchors do not bring the end back, and no stale "finished" or 100% further place is offered. |
+| Chapter fails to load or is empty | Reading history and resumes are written only once text or an image of the chapter is shown (or read-aloud starts speaking it), never on error, browser check, empty chapter, loading screen, or download. Reloading after "Try again" counts once content is shown. |
 | Incognito | Nothing is sent, moves the page, is kept or is offered. |
 
 An offer goes away when the reader answers it, reads up to its place or to the end, or
@@ -229,10 +233,12 @@ their old times and the cursor gets a new epoch: `SyncMirror.accountReset` then 
 requests, before the first record is stored. A cursor that is only too old keeps them.
 
 "Continue" records the chapter it opens, which other devices then follow, only once the
-account was asked (`ContinuedOpening`). If a newer chapter was opened elsewhere, that one stays
-the last until the reader dismisses the offer or reads on in this chapter with the offer in
-sight. Closed before the answer, the chapter counts when they had moved in it. Offline, and
-for a chapter picked from the list, it is recorded at once.
+chapter's text or image is shown (`ReaderContent.hasShownContent`) and the account was asked
+(`ContinuedOpening`). If a newer chapter was opened elsewhere, that one stays the last until
+the reader dismisses the offer or reads on in this chapter with the offer in sight. Closed
+before the answer, the chapter counts when it was shown and they had moved in it. Offline,
+and for a chapter picked from the list, it is recorded once its content is shown; for
+read-aloud, once speech starts.
 
 The reader asks for the newest places when a chapter opens (`SyncRunner.latest`), tells
 the mirror a chapter is open only once its page shows, and shows an offer at the bottom,
