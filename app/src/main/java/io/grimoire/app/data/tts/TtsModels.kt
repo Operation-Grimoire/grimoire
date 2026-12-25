@@ -23,6 +23,9 @@ data class TtsProgress(
     val currentPageIndex: Int = -1,
 )
 
+/** Where in the chapter of row [chapterId] read-aloud is, as it has just saved it. */
+data class SpokenPlace(val chapterId: Long, val fraction: Float)
+
 /** One speakable chunk: a paragraph, or a sentence-bounded slice of a long paragraph. */
 data class Utterance(
     val pageIndex: Int,

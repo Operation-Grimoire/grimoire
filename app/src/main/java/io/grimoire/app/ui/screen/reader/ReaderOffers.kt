@@ -54,9 +54,12 @@ internal class LatestPlace(
  * The opening of a chapter by "Continue". Other devices follow the chapter that was opened last, and
  * this device may not know of a newer one yet. So the opening is recorded only once the account was
  * asked. If another chapter was opened elsewhere, it is recorded only when the reader stays with this
- * one: they dismiss the offer, or go on in the chapter while they can see it. All on the main thread.
+ * one: they dismiss the offer, or go on in the chapter while they can see it. The chapter counts as
+ * opened then, and as private when Incognito is on by then or was before. All on the main thread.
  */
-internal class ContinuedOpening(private val record: () -> Unit) {
+internal class ContinuedOpening(private val incognito: () -> Boolean, private val record: (private: Boolean) -> Unit) {
+    private val openedInIncognito = incognito()
+
     private enum class State { LOOKING, MOVED_WHILE_LOOKING, OFFERED, SETTLED }
 
     private var state = State.LOOKING
@@ -76,11 +79,16 @@ internal class ContinuedOpening(private val record: () -> Unit) {
         }
     }
 
+    /** The chapter was shown whole for long enough to be read, and left. That is no answer to an offer. */
+    fun readWhole() {
+        if (state == State.LOOKING) moved()
+    }
+
     /** The reader stays with this chapter, or went on from it. */
     fun chosen() {
         if (state == State.SETTLED) return
         state = State.SETTLED
-        record()
+        record(openedInIncognito || incognito())
     }
 
     /** The reader took the other chapter. This one was not read. */

@@ -68,7 +68,7 @@ class ReaderOffersTest {
 
     @Test fun continueRecordsTheChapterOnlyOnceTheAccountWasAsked() {
         var recorded = 0
-        val opening = ContinuedOpening { recorded++ }
+        val opening = ContinuedOpening({ false }) { recorded++ }
         opening.moved()
         assertEquals("Another device may have opened a newer one", 0, recorded)
         opening.looked(offered = false)
@@ -80,7 +80,7 @@ class ReaderOffersTest {
     @Test fun aNewerChapterElsewhereStaysTheLastOneUntilTheReaderStaysWithThisOne() {
         fun recorded(then: ContinuedOpening.() -> Unit): Int {
             var recorded = 0
-            ContinuedOpening { recorded++ }.apply { moved(); looked(offered = true); then() }
+            ContinuedOpening({ false }) { recorded++ }.apply { moved(); looked(offered = true); then() }
             return recorded
         }
         assertEquals("Closed without an answer", 0, recorded { closed() })
@@ -91,10 +91,30 @@ class ReaderOffersTest {
 
     @Test fun aReaderClosedBeforeTheAnswerCountsOnlyWhenTheChapterWasReadIn() {
         var recorded = 0
-        ContinuedOpening { recorded++ }.closed()
+        ContinuedOpening({ false }) { recorded++ }.closed()
         assertEquals(0, recorded)
-        ContinuedOpening { recorded++ }.apply { moved(); closed(); looked(offered = false) }
+        ContinuedOpening({ false }) { recorded++ }.apply { moved(); closed(); looked(offered = false) }
         assertEquals(1, recorded)
+    }
+
+    @Test fun aChapterThatWasReadWholeBeforeTheAnswerCountsAndIsNoAnswerToAnOffer() {
+        var recorded = 0
+        ContinuedOpening({ false }) { recorded++ }.apply { readWhole(); closed() }
+        assertEquals(1, recorded)
+        ContinuedOpening({ false }) { recorded++ }.apply { looked(offered = true); readWhole(); closed() }
+        assertEquals("Chapter 10 of the other device stays the last one", 1, recorded)
+    }
+
+    @Test fun anOpeningIsPrivateWhenIncognitoIsOnByThenOrWasBefore() {
+        val recorded = ArrayList<Boolean>()
+        for ((before, then) in listOf(false to false, false to true, true to false)) {
+            var incognito = before
+            val opening = ContinuedOpening({ incognito }) { recorded += it }
+            opening.looked(offered = true)
+            incognito = then
+            opening.moved()
+        }
+        assertEquals(listOf(false, true, true), recorded)
     }
 
     @Test fun openingWaitsForTheAnswerAndNoLongerThanTheRuleSays() = runBlocking {

@@ -355,13 +355,12 @@ class ReaderViewModel @Inject constructor(
                 chapterDao.getByNovelUrl(sourceId, novelUrl, initialChapterUrl)
             }
         }
-        val opened = opening { requestedChapter.await() }
         if (savedStateHandle.get<Boolean>(CONTINUED) == true) {
-            continued = ContinuedOpening {
+            continued = ContinuedOpening(incognitoManager.enabled::value) { private ->
                 savedStateHandle[CONTINUED] = false
-                opened()
+                recordOpening(private) { requestedChapter.await() }
             }
-        } else opened()
+        } else recordOpening { requestedChapter.await() }
         viewModelScope.launch {
             val chapter = requestedChapter.await() ?: run {
                 _error.value = ReaderLoadError.CHAPTER_MISSING
@@ -396,6 +395,13 @@ class ReaderViewModel @Inject constructor(
                 chapter?.id?.takeIf { it == content?.chapterId && !chapter.read && isFinishedElsewhere(chapter, kept, finished, incognito, System.currentTimeMillis()) }
             }.collect { id ->
                 if (id != null) _chapters.update { list -> list.map { if (it.id == id) it.copy(read = true) else it } }
+            }
+        }
+        // While read-aloud goes on, the place is where the voice is, in the database and here.
+        viewModelScope.launch {
+            ttsController.savedPlaces.collect { place ->
+                livePosition.update { it?.takeIf { live -> live.chapterId != place.chapterId } }
+                _chapters.update { list -> list.map { if (it.id == place.chapterId) it.at(place) else it } }
             }
         }
         // Keep the reader in sync when TTS auto-advances or skips chapters.
@@ -508,17 +514,15 @@ class ReaderViewModel @Inject constructor(
         savedStateHandle["chapterUrl"] = url
         val chapter = _chapters.value.firstOrNull { it.url == url } ?: return
         continued?.chosen()
-        opening { chapter }()
+        recordOpening { chapter }
     }
 
     /**
      * Capture privacy and time before resolving metadata or loading the chapter body.
      * The history owner runs the accepted event in order with history deletion and clear.
      */
-    private fun opening(chapter: suspend () -> ChapterEntity?): () -> Unit {
-        val incognito = incognitoManager.enabled.value
-        val at = System.currentTimeMillis()
-        return { openedHistory.open(pkg, incognito, at, chapter) }
+    private fun recordOpening(private: Boolean = incognitoManager.enabled.value, chapter: suspend () -> ChapterEntity?) {
+        openedHistory.open(pkg, private, System.currentTimeMillis(), chapter)
     }
 
     fun loadPages() = loadPages(preloaded = null)
@@ -543,7 +547,7 @@ class ReaderViewModel @Inject constructor(
         _isLoading.value = true
         _error.value = null
         loadPagesJob = viewModelScope.launch {
-            // A chapter that is on the device needs no connection: when it fails, that is not the reason.
+            // Without a connection only what a source would fetch fails, not a chapter that is here or a missing source.
             var fromWeb = false
             try {
                 progressWriter.flush()?.join()
@@ -556,7 +560,6 @@ class ReaderViewModel @Inject constructor(
                 }
                 // Following playback must display the body whose page indices the engine speaks.
                 val result = preloaded?.loaded ?: chapterLoader.load(key) {
-                    fromWeb = pkg != LOCAL_PKG
                     extensionManager.awaitReady()
                     currentCoroutineContext().ensureActive()
                     val src = source
@@ -564,7 +567,10 @@ class ReaderViewModel @Inject constructor(
                     when {
                         src == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.SOURCE_UNAVAILABLE)
                         pageSource == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.PAGES_UNSUPPORTED)
-                        else -> ChapterPageAccess.Available { pageSource.getPageList(before.toChapter()) }
+                        else -> ChapterPageAccess.Available {
+                            fromWeb = true
+                            pageSource.getPageList(before.toChapter())
+                        }
                     }
                 }
                 val loaded = withContext(Dispatchers.IO) {
@@ -648,14 +654,12 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    /** While the page follows read-aloud ([byVoice]), its place is shown only: read-aloud keeps its own. */
     fun updateProgress(
         chapterId: Long,
         fraction: Float,
         anchorIndex: Int,
         anchorOffset: Int,
         projection: ReadingProjection,
-        byVoice: Boolean = false,
     ) {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
         if (leaving) return
@@ -663,10 +667,6 @@ class ReaderViewModel @Inject constructor(
         if (checkpoint != null && !checkpoints.canRecordPosition(checkpoint)) return
         val position = captureReaderPosition(chapter.id, _content.value, projection,
             chapterId, fraction, anchorIndex, anchorOffset) ?: return
-        if (byVoice) {
-            livePosition.value = position
-            return
-        }
         if (checkpoint != null) {
             checkpoints.capture(checkpoint, anchorIndex)
             // The reader has moved on by hand, so the place that was lost no longer matters.
@@ -710,6 +710,7 @@ class ReaderViewModel @Inject constructor(
         val session = visualAuthority(projection) ?: return
         val viewport = AndroidViewportV1.create(0, projection.itemCount - 1, projection.itemCount, 1f) ?: return
         content.checkpoint?.let(checkpoints::userPosition)
+        continued?.readWhole()
         updateProgress(chapter.id, viewport.fraction, 0, 0, projection)
         completeFromVisualInput(session, projection, viewport)
     }
@@ -724,8 +725,8 @@ class ReaderViewModel @Inject constructor(
 
     override fun onCleared() {
         cleared = true
-        continued?.closed()
         leaveShownWhole()
+        continued?.closed()
         leaving = true
         wordCounts.cancel()
         visualWriter.setTarget(null)

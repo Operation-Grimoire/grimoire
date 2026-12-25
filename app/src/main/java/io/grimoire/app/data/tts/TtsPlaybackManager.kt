@@ -28,6 +28,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,6 +88,11 @@ class TtsPlaybackManager @Inject constructor(
 
     private val _progress = MutableStateFlow(TtsProgress())
     val progress: StateFlow<TtsProgress> = _progress.asStateFlow()
+
+    private val _savedPlaces = MutableSharedFlow<SpokenPlace>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each place when it is saved. The one before is gone: a page that opens reads it from the database. */
+    val savedPlaces: SharedFlow<SpokenPlace> = _savedPlaces.asSharedFlow()
 
     private val _failure = MutableStateFlow<TtsFailure?>(null)
     val failure: StateFlow<TtsFailure?> = _failure.asStateFlow()
@@ -426,6 +435,7 @@ class TtsPlaybackManager @Inject constructor(
         val place = places?.takeIf { utterances.isNotEmpty() }?.after(utteranceIndex) ?: return
         try {
             chapterDao.setReadProgress(chapter.id, place.toFloat())
+            _savedPlaces.tryEmit(SpokenPlace(chapter.id, place.toFloat()))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

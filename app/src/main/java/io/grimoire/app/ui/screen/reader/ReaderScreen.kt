@@ -340,13 +340,12 @@ fun ReaderScreen(
             .distinctUntilChanged { old, new -> old.index == new.index && old.offset == new.offset && new.position.place <= old.position.place }
             .collect { (_, _, position) ->
                 content.shown = PageTarget(position.index, position.offset, position.top)
-                viewModel.updateProgress(
+                if (!followed[0]) viewModel.updateProgress(
                     chapterId = chapterId,
                     fraction = position.place.toFloat(),
                     anchorIndex = position.index,
                     anchorOffset = position.offset,
                     projection = observedProjection,
-                    byVoice = followed[0],
                 )
             }
     }

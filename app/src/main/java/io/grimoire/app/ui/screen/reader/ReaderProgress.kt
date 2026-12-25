@@ -1,6 +1,7 @@
 package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.tts.SpokenPlace
 import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.app.data.preferences.resolveMarkAsReadStrategy
 import io.grimoire.reading.anchor.ReadingAnchor
@@ -31,6 +32,10 @@ internal fun ChapterEntity.withReaderPosition(position: ReaderPosition?): Chapte
         readAnchorItemIndex = position.anchorIndex,
         readAnchorItemOffset = position.anchorOffset,
     ) else this
+
+/** As read-aloud saves it: the page has no position of its own then. */
+internal fun ChapterEntity.at(place: SpokenPlace): ChapterEntity =
+    copy(readProgress = place.fraction, readAnchorItemIndex = 0, readAnchorItemOffset = 0)
 
 internal fun acceptsReaderProgress(currentId: Long?, loadedId: Long?, reportedId: Long): Boolean =
     currentId == reportedId && loadedId == reportedId

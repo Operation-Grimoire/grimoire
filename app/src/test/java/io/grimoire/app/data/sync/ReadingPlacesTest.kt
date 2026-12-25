@@ -262,7 +262,7 @@ class ReadingPlacesTest {
         desktop.sync()
 
         // "Continue" on the phone, which knows of chapter 5 only.
-        val opening = ContinuedOpening { phone.opens(5) }
+        val opening = ContinuedOpening({ false }) { phone.opens(5) }
         phone.fetch()
         opening.looked(offered = true)
         phone.sync()
