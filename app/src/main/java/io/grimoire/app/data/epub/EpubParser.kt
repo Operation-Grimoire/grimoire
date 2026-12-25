@@ -101,11 +101,10 @@ object EpubParser : BookParser {
             (marked?.let { listOf(it) } ?: navs).forEach { el -> el.select("a[href]").forEach { tocTarget(tocPath, it.attr("href")) } }
         }
 
-        // Build href -> chapter title (+ optional fragment id) map from the navigation document.
-        data class TocTitle(val label: String, val fragment: String?)
+        // Build href -> ordered table-of-contents entries `(label, optional fragment id)` from the navigation document.
         fun fragmentOf(rawHref: String): String? =
             rawHref.trim().substringAfter('#', "").takeIf { it.isNotEmpty() }?.let(::percentDecode)
-        val tocTitles = HashMap<String, TocTitle>()
+        val tocEntries = HashMap<String, MutableList<Pair<String, String?>>>()
         // The titles earlier versions gave: any link of the navigation document, the landmarks too.
         val earlierTitles = HashMap<String, String>()
         // EPUB3 nav document.
@@ -119,7 +118,9 @@ object EpubParser : BookParser {
                     val raw = a.attr("href")
                     val href = zip.path(navDir, raw).ifEmpty { navPath }
                     val t = a.text().trim()
-                    if (href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, TocTitle(t, fragmentOf(raw)))
+                    if (href.isNotEmpty() && t.isNotEmpty()) {
+                        tocEntries.getOrPut(href) { ArrayList() } += t to fragmentOf(raw)
+                    }
                 }
                 navs.flatMap { it.select("a[href]") }.forEach { a ->
                     val href = zip.path(navDir, a.attr("href"))
@@ -144,7 +145,9 @@ object EpubParser : BookParser {
                         val src = np.selectFirst("content")?.attr("src").orEmpty()
                         val href = zip.path(ncxDir, src).substringBefore('#')
                         val t = np.selectFirst("navLabel > text")?.text()?.trim().orEmpty()
-                        if (!placed && href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, TocTitle(t, fragmentOf(src)))
+                        if (!placed && href.isNotEmpty() && t.isNotEmpty()) {
+                            tocEntries.getOrPut(href) { ArrayList() } += t to fragmentOf(src)
+                        }
                         if (!titledEarlier && href.isNotEmpty() && t.isNotEmpty()) earlierTitles.putIfAbsent(href, t)
                         if (!placed && tocPath != null && src.isNotBlank()) tocTarget(tocPath, src)
                     }
@@ -166,8 +169,9 @@ object EpubParser : BookParser {
             val images = IdentityHashMap<Element, String>()
             fun image(element: Element): String? =
                 images[element] ?: EpubDocument.imageAddress(element)?.let { zip.image(zip.path(spineDir, it)) }?.also { images[element] = it }
-            val tocEntry = tocTitles[path]
-            val name = document.chapterTitle(tocEntry?.label, tocEntry?.fragment, previousContentsTitle, index + 1)
+            val entriesForPath = tocEntries[path].orEmpty()
+            val firstToc = entriesForPath.firstOrNull()
+            val name = document.chapterTitle(firstToc?.first, firstToc?.second, previousContentsTitle, index + 1)
             val earlierName = earlierTitles[path] ?: document.documentTitle ?: "Chapter ${index + 1}"
             val text = document.text(name, isContents = item === navItem) { image(it) != null }
             val known = text?.blocks.orEmpty().mapNotNull { (it as? EpubBlock.Text)?.text }.associateWith { it }
@@ -175,7 +179,7 @@ object EpubParser : BookParser {
             if (earlier != null) listed += ListedChapter(earlier.title, chapters.size.takeIf { text != null }, earlier.words)
             // Earlier versions made a chapter of some documents that show nothing.
             if (text == null) return@forEachIndexed
-            if (tocEntry != null) previousContentsTitle = tocEntry.label
+            document.continuationTitle(entriesForPath)?.let { previousContentsTitle = it }
             val pages = text.blocks.map { block ->
                 when (block) {
                     is EpubBlock.Text -> BookPage.Text(block.text)

@@ -68,13 +68,51 @@ class EpubDocument(bytes: ByteArray) {
         return firstHeading(requireAtStart = prev != null) ?: documentTitle ?: "Chapter $position"
     }
 
-    private fun firstHeading(requireAtStart: Boolean = false): String? = body.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
-        if (generateSequence(heading) { if (it === body) null else it.parent() }.any { it !== body && it.isHidden() }) return@firstNotNullOfOrNull null
-        if (requireAtStart && lettersBeforeElement(body, partStart(body, heading)) > 0) return@firstNotNullOfOrNull null
+    /**
+     * Plain table-of-contents name of this document to pass as `previousTitle` to later spine
+     * documents (Part 4 of docs/epub-text.md): the last entry in [entries] (pairs of `(label, fragment)`
+     * in contents order) that has visible text outside headings (`h1`..`h6`) between it and the next
+     * entry (or the end of [body]). When no entry has any, returns the first entry's label; returns
+     * null when [entries] has no non-blank label. Measured in a single O(N + E) walk of [body].
+     */
+    fun continuationTitle(entries: List<Pair<String, String?>>): String? =
+        continuationTitleWalk(body, entries)
+
+    private fun firstHeading(requireAtStart: Boolean = false): String? {
+        if (!requireAtStart) {
+            return body.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
+                if (hasHiddenAncestor(heading)) return@firstNotNullOfOrNull null
+                headingText(heading)
+            }
+        }
+        val firstText = firstVisibleTextNode(body) ?: return null
+        val parent = firstText.parent() as? Element ?: return null
+        val scope = outermostPartStartAncestor(body, parent, includeSelf = true)
+        if (scope != null) {
+            return scope.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
+                if (hasHiddenOrNavAncestor(heading)) return@firstNotNullOfOrNull null
+                headingText(heading)
+            }
+        }
+        val heading = generateSequence(parent) { if (it === body) null else it.parent() }
+            .takeWhile { it !== body }
+            .filter { it.localName() in TITLE_HEADINGS }
+            .lastOrNull()
+            ?: return null
+        return headingText(heading)
+    }
+
+    private fun hasHiddenAncestor(element: Element): Boolean =
+        generateSequence(element) { if (it === body) null else it.parent() }.any { it !== body && it.isHidden() }
+
+    private fun hasHiddenOrNavAncestor(element: Element): Boolean =
+        generateSequence(element) { if (it === body) null else it.parent() }
+            .any { it !== body && (it.localName() == "nav" || it.isHidden()) }
+
+    private fun headingText(heading: Element): String? =
         EpubTextWalk(heading, emptyList()) { false }.blocks.filterIsInstance<EpubBlock.Text>()
             .joinToString(" ") { it.text.replace('\n', ' ') }
             .filterNot { it == SOFT_HYPHEN || it == ZERO_WIDTH_SPACE }.trim().takeIf { it.isNotEmpty() }
-    }
 
     /**
      * The text of the chapter, or null for a document that shows neither text nor an image, which is no
@@ -94,6 +132,7 @@ class EpubDocument(bytes: ByteArray) {
     companion object {
         private const val SOFT_HYPHEN = '\u00AD'
         private const val ZERO_WIDTH_SPACE = '\u200B'
+        private val TITLE_HEADINGS = setOf("h1", "h2", "h3")
         private val WHITE_SPACE = Regex("\\s+")
         private val ELSEWHERE = Regex("^([A-Za-z][A-Za-z0-9+.-]*:|//)")
 

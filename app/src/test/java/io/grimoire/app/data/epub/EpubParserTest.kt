@@ -393,6 +393,103 @@ class EpubParserTest {
         )
     }
 
+    @Test
+    fun multiEntryEarlierFileUsesLastBodyEntryOrFirstEntryWhenHeadingsOnly() {
+        // Case 1: part1.html has two real chapters ("Chapter 1" and "Chapter 2"), and part2.html
+        // continues Chapter 2 before mid-file #ch3 ("Chapter 3") -> "Chapter 2 · Chapter 3".
+        val multiChapter = temporary.newFile("multi-chapter.epub")
+        ZipOutputStream(multiChapter.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Anthology</dc:title></metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                    <item id="p2" href="part2.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx"><itemref idref="p1"/><itemref idref="p2"/></spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>Chapter 1</text></navLabel><content src="part1.html#ch1"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>Chapter 2</text></navLabel><content src="part1.html#ch2"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>Chapter 3</text></navLabel><content src="part2.html#ch3"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>Part 1</title></head><body><h1 id="ch1">Chapter 1</h1><p>First chapter text.</p><h1 id="ch2">Chapter 2</h1><p>Second chapter opening.</p></body></html>"""
+            }
+            zip.entry("OEBPS/part2.html") {
+                """<html><head><title>Part 2</title></head><body><p>End of chapter two.</p><h1 id="ch3">Chapter 3</h1><p>Third chapter text.</p></body></html>"""
+            }
+        }
+        val parsedMulti = EpubParser.parse(multiChapter, "Anthology.epub")
+        assertEquals(listOf("Chapter 1", "Chapter 2 · Chapter 3"), parsedMulti.chapters.map { it.title })
+
+        // Case 2: mirrors A Modest Proposal's title-page file with 3 flat NCX headings and no non-heading
+        // text after any of them -> falls back to the first entry ("A Modest Proposal").
+        val modestProposal = temporary.newFile("modest-proposal.epub")
+        ZipOutputStream(modestProposal.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>A Modest Proposal</dc:title></metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="p0" href="part0.html" media-type="application/xhtml+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx"><itemref idref="p0"/><itemref idref="p1"/></spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>A Modest Proposal</text></navLabel><content src="part0.html#p0"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>For preventing the children...</text></navLabel><content src="part0.html#p1"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>1729</text></navLabel><content src="part0.html#p2"/></navPoint>
+                    <navPoint id="n4"><navLabel><text>THE FULL PROJECT GUTENBERG™ LICENSE</text></navLabel><content src="part1.html#pg-footer-heading"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/part0.html") {
+                """<html><head><title>A Modest Proposal</title></head><body><div class="pg-boilerplate"><p>Preamble.</p></div><h1 id="p0">A Modest Proposal</h1><h3 id="p1">For preventing the children...</h3><h2>by Dr. Jonathan Swift</h2><h3 id="p2">1729</h3></body></html>"""
+            }
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>A Modest Proposal</title></head><body><p>It is a melancholy object to those who walk through this great town.</p><div class="pg-boilerplate pgheader footer" id="pg-footer"><div>*** END ***</div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG™ LICENSE</h2><p>Terms.</p></div></body></html>"""
+            }
+        }
+        val parsedModest = EpubParser.parse(modestProposal, "A Modest Proposal.epub")
+        assertEquals(
+            listOf("A Modest Proposal", "A Modest Proposal · THE FULL PROJECT GUTENBERG™ LICENSE"),
+            parsedModest.chapters.map { it.title },
+        )
+    }
+
     private fun ZipOutputStream.entry(path: String, content: () -> String) {
         putNextEntry(ZipEntry(path))
         write(content().toByteArray(Charsets.UTF_8))

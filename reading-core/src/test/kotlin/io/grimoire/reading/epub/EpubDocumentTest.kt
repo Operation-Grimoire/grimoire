@@ -225,6 +225,88 @@ class EpubDocumentTest {
         assertEquals("Part One", twoSections.chapterTitle("Part One", "ch1", "Prologue", 2))
     }
 
+    @Test fun `lettersBefore stops at a skipped nav or hidden ancestor without counting text after it`() {
+        val inNav = document("<nav><a id='toc-entry'>Contents</a></nav><p>Visible body after nav.</p>")
+        assertEquals(0, inNav.lettersBefore("toc-entry"))
+        assertEquals("Contents", inNav.chapterTitle("Contents", "toc-entry", "Cover", 2))
+
+        val inHidden = document("<p>Before</p><div hidden=''><span id='hid'>Secret</span></div><p>After visible text.</p>")
+        assertEquals(6, inHidden.lettersBefore("hid"))
+
+        val hiddenAtStart = document("<div style='display:none'><h2 id='hid2'>Hidden</h2></div><p>After visible text.</p>")
+        assertEquals(0, hiddenAtStart.lettersBefore("hid2"))
+        assertEquals("Intro", hiddenAtStart.chapterTitle("Intro", "hid2", "Cover", 2))
+    }
+
+    @Test fun `firstHeading with previousTitle runs in linear time on files with thousands of headings`() {
+        val manyHeadings = buildString {
+            append("<p>Opening paragraph.</p>")
+            repeat(2000) { i -> append("<h2>Heading $i</h2><p>Body $i.</p>") }
+        }
+        val doc = document(manyHeadings)
+        val started = System.nanoTime()
+        assertEquals("Head", doc.chapterTitle(null, null, "Previous", 2))
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("Expected linear scan (<2000 ms), took ${elapsedMs}ms", elapsedMs < 2_000)
+
+        // Same when wrapped in a whole-body <section>.
+        val wrapped = document("<section>$manyHeadings</section>")
+        val startedWrapped = System.nanoTime()
+        assertEquals("Head", wrapped.chapterTitle(null, null, "Previous", 2))
+        val elapsedWrappedMs = (System.nanoTime() - startedWrapped) / 1_000_000
+        assertTrue("Expected linear scan on whole-body section (<2000 ms), took ${elapsedWrappedMs}ms", elapsedWrappedMs < 2_000)
+    }
+
+    @Test fun `continuationTitle picks the last entry with non-heading text in a single walk`() {
+        // Two real chapters in one file -> carries forward the second.
+        val twoChapters = document(
+            "<h1 id='ch1'>Chapter 1</h1><p>First story.</p><h1 id='ch2'>Chapter 2</h1><p>Second story.</p>",
+        )
+        assertEquals(
+            "Chapter 2",
+            twoChapters.continuationTitle(listOf("Chapter 1" to "ch1", "Chapter 2" to "ch2")),
+        )
+
+        // Title-page file with headings only after each entry (like A Modest Proposal) -> falls back to first entry.
+        val titlePage = document(
+            "<div class='pg-boilerplate'><p>Preamble.</p></div>" +
+                "<h1 id='p0'>A Modest Proposal</h1>" +
+                "<h3 id='p1'>For preventing the children...</h3>" +
+                "<h2>by Dr. Jonathan Swift</h2>" +
+                "<h3 id='p2'>1729</h3>",
+        )
+        assertEquals(
+            "A Modest Proposal",
+            titlePage.continuationTitle(
+                listOf("A Modest Proposal" to "p0", "For preventing the children..." to "p1", "1729" to "p2"),
+            ),
+        )
+
+        // Trailing heading-only entry after a real chapter does not replace the real chapter.
+        val trailingHeading = document(
+            "<h1 id='ch1'>Chapter 1</h1><p>Real text.</p><h2 id='end'>End of Part I</h2>",
+        )
+        assertEquals(
+            "Chapter 1",
+            trailingHeading.continuationTitle(listOf("Chapter 1" to "ch1", "End of Part I" to "end")),
+        )
+
+        // Scales linearly with thousands of TOC entries in one file.
+        val entries = ArrayList<Pair<String, String?>>(2000)
+        val body = buildString {
+            repeat(2000) { i ->
+                entries += "Entry $i" to "e$i"
+                append("<h2 id='e$i'>Entry $i</h2>")
+                if (i == 1500) append("<p>Real text only here.</p>")
+            }
+        }
+        val huge = document(body)
+        val started = System.nanoTime()
+        assertEquals("Entry 1500", huge.continuationTitle(entries))
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("Expected single-walk continuationTitle (<2000 ms), took ${elapsedMs}ms", elapsedMs < 2_000)
+    }
+
     @Test fun `a document is read as UTF-8 unless its bytes are not`() {
         fun text(bytes: ByteArray) = EpubDocument(bytes).shown(title)
         val page = "<html><head><meta charset='iso-8859-1'/></head><body><p>Café</p></body></html>"
