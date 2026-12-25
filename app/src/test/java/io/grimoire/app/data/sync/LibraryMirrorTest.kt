@@ -968,6 +968,25 @@ class LibraryMirrorTest {
         })
     }
 
+    @Test fun thePlaceToResumeKeepsTheServicesTimeWhenTheClockIsOff() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c))
+        a.sent()
+        // This device's clock is an hour slow.
+        val opened = System.currentTimeMillis() + HOUR
+        val state = SyncState("owner", DEVICE, serverTime = opened + 1, wallAtServerTime = opened + 1 - HOUR)
+        a.sync { saveState(state.copy(floor = Hlc(opened, 0, "dev_other"))) }
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 2), "", ++seq, Hlc(opened, 0, "dev_other"), "Chapter 2", null))
+
+        a.exec("UPDATE chapters SET url = '/new/' || id")
+        a.exec("UPDATE reading_history SET chapterUrl = '/new/2'")
+        val queued = a.queue().single()
+        assertEquals(resumeAt("/new/2", "Chapter 2"), queued.edit)
+        assertEquals(opened, queued.hlc.wallMillis)
+        assertTrue(queued.hlc > Hlc(opened, 0, "dev_other"))
+    }
+
     @Test fun aChapterOpenedJustBeforeItMovedIsStillWhereToResume() {
         val a = Device()
         val novel = a.save(novel(1))
@@ -2459,6 +2478,7 @@ class LibraryMirrorTest {
         const val DEVICE = "dev_a"
 
         /** A time of day in 2023. */
+        const val HOUR = 3_600_000L
         const val T = 1_700_000_000_000L
 
         /** Before the app existed. */

@@ -4,6 +4,7 @@ import java.text.Normalizer
 import java.util.Locale
 import java.util.TreeMap
 import java.util.TreeSet
+import kotlin.math.abs
 
 /**
  * What a chapter's title says once the punctuation is gone: its [volume] and [number], if it states
@@ -50,7 +51,8 @@ internal class NumberedChapter(name: String, sourceNumber: Float) {
  * matches. Returns how many there are.
  *
  * Two chapters are the same when they have the same words in their title, no other chapter has those
- * words, and their numbers do not differ. Without the words, the number has to occur once in each
+ * words, and their numbers do not differ, or differ as much as those of the chapters next to them:
+ * then the list was numbered again. Without the words, the number has to occur once in each
  * list, and nothing may say that the numbers moved:
  *
  * - **Renumbered.** Chapters that are known to be the same show whether a number still names what
@@ -86,7 +88,8 @@ internal fun matchByNumber(saved: List<NumberedChapter>, fetched: List<NumberedC
         found++
     }
 
-    // The same words, once in each list.
+    // The same words, once in each list. Under another number, they wait for their neighbours.
+    val shifted = TreeMap<Float, Pair<Int, Int>>()
     for ((text, at) in savedText) {
         val i = fetchedText[text] ?: continue
         val old = saved[at]
@@ -94,14 +97,31 @@ internal fun matchByNumber(saved: List<NumberedChapter>, fetched: List<NumberedC
         if (taken[at] || matched[i] >= 0 || otherVolume(old, new)) continue
         learn(old, new)
         if (old.number == null || new.number == null || old.number == new.number) match(i, at)
+        else shifted[old.number] = i to at
     }
-
-    // The number alone.
     if (numbersRestart(saved) || numbersRestart(fetched)) return found
     val savedNumber = onlyIndexBy(saved) { it.number }
     val fetchedNumber = onlyIndexBy(fetched) { it.number }
     val savedNumbers = saved.mapNotNullTo(TreeSet()) { it.number }
     val fetchedNumbers = fetched.mapNotNullTo(TreeSet()) { it.number }
+
+    // Numbered again: chapters in a row, each with words of its own, that all moved by as much.
+    val run = ArrayList<Map.Entry<Float, Pair<Int, Int>>>()
+    fun shiftOf(entry: Map.Entry<Float, Pair<Int, Int>>) = fetched[entry.value.first].number!! - entry.key
+    fun endRun() {
+        if (run.size >= SHIFTED_RUN) run.forEach { (_, pair) -> match(pair.first, pair.second) }
+        run.clear()
+    }
+    for (entry in shifted.entries) {
+        val last = run.lastOrNull()
+        val follows = last != null && abs(shiftOf(last) - shiftOf(entry)) < 0.01f && savedNumbers.higher(last.key) == entry.key &&
+            fetchedNumbers.higher(fetched[last.value.first].number!!) == fetched[entry.value.first].number
+        if (!follows) endRun()
+        run += entry
+    }
+    endRun()
+
+    // The number alone.
     val pairs = TreeMap<Float, Pair<Int, Int>>()
     for ((number, at) in savedNumber) {
         val i = fetchedNumber[number] ?: continue
@@ -131,6 +151,9 @@ internal fun matchByNumber(saved: List<NumberedChapter>, fetched: List<NumberedC
     }
     return found
 }
+
+/** So many chapters in a row that moved alike are the same ones under other numbers, and no coincidence. */
+private const val SHIFTED_RUN = 3
 
 /** Index of each key that occurs once. */
 private fun <K : Any> onlyIndexBy(chapters: List<NumberedChapter>, key: (NumberedChapter) -> K?): Map<K, Int> {

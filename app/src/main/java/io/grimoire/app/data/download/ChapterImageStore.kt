@@ -2,6 +2,7 @@ package io.grimoire.app.data.download
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.network.defaultOkHttpClient
@@ -96,7 +97,8 @@ class ChapterImageStore @Inject constructor(
     suspend fun moveChapters(novelId: Long, moves: Map<String, String>) {
         withContext(Dispatchers.IO) {
             if (!File(rootDir, novelId.toString()).isDirectory) return@withContext
-            for ((from, to) in moves) moveImageFiles(chapterDir(novelId, from), chapterDir(novelId, to))
+            val failed = moves.count { (from, to) -> !moveImageFiles(chapterDir(novelId, from), chapterDir(novelId, to)) }
+            if (failed > 0) Log.w("ChapterImageStore", "Illustrations of $failed chapters of novel $novelId did not move")
         }
     }
 

@@ -127,6 +127,22 @@ class ChapterListMatchTest {
         }
     }
 
+    @Test fun `chapters with titles of their own follow when the list was numbered again`() {
+        val old = plain(1..200)
+        val prologue = listOf(1f to "C.1 Prologue") + numbered(2..201) { "C.$it ${LongNovel.title(it - 1)}" }
+        val byPrologue = follow(old, prologue)
+        for (n in 1..200) assertEquals("C.${n + 1} ${LongNovel.title(n)}", byPrologue["Chapter $n: ${LongNovel.title(n)}"])
+
+        val removed = older(1..99) + numbered(100..199) { "C.$it ${LongNovel.title(it + 1)}" }
+        val byRemoved = follow(old, removed)
+        assertEquals(null, byRemoved["Chapter 100: ${LongNovel.title(100)}"])
+        for (n in 101..200) assertEquals("C.${n - 1} ${LongNovel.title(n)}", byRemoved["Chapter $n: ${LongNovel.title(n)}"])
+
+        // One title under another number is no list that was numbered again.
+        val lone = older(1..199) + (250f to "C.250 ${LongNovel.title(200)}")
+        assertEquals(null, follow(old, lone)["Chapter 200: ${LongNovel.title(200)}"])
+    }
+
     @Test fun `chapters with titles alike stay apart when the numbers moved`() {
         // "The Trial (3)" is the third part under whatever number.
         val old = plain(1..50) + numbered(51..60) { "Chapter $it: The Trial (${it - 50})" } + plain(61..80)
@@ -238,6 +254,17 @@ class ChapterListMatchTest {
         val plan = plan(LongNovel.august().saved(read), spanish)
         assertEquals(0, plan.merge.matchedByNumber)
         assertEquals(ISSUE_CHAPTER_LIST_CHANGED, plan.refusal)
+    }
+
+    @Test fun `a list that would take a good part of what the reader has is refused, however long it is`() {
+        // 300 chapters are the same. The others have new addresses, and titles nobody can match.
+        val saved = LongNovel.december(1_000)
+        val fetched = saved.map { if (it.chapterNumber <= 300) it else it.copy(url = "/new" + it.url, name = "Part ${it.chapterNumber.toInt() * 37}") }
+        fun refusal(read: Int) = plan(saved.saved { it.copy(read = it.id <= read) }, fetched).refusal
+        assertEquals(null, refusal(300))
+        assertEquals(null, refusal(320))
+        assertEquals(ISSUE_CHAPTER_LIST_CHANGED, refusal(400))
+        assertEquals(ISSUE_CHAPTER_LIST_CHANGED, refusal(1_000))
     }
 
     // ---- What moves with a chapter ----
