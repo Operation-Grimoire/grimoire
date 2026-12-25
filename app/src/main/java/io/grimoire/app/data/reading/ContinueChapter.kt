@@ -31,6 +31,7 @@ internal fun resolveResume(
     latestHistoryOpenedAt: Long?,
     syncedResume: SyncRecord.Resume?,
     hasPendingLocalResume: Boolean = false,
+    preferSyncedResume: Boolean = false,
 ): ResolvedResume? {
     val effectiveSyncedResume = syncedResume.takeUnless { hasPendingLocalResume }
     val syncedChapterUrl = effectiveSyncedResume?.let { resume ->
@@ -44,7 +45,8 @@ internal fun resolveResume(
     val syncedAt = effectiveSyncedResume?.hlc?.wallMillis
     return when {
         syncedChapterUrl != null &&
-            (latestHistoryChapterUrl == null || (syncedAt != null && (latestHistoryOpenedAt == null || syncedAt >= latestHistoryOpenedAt))) ->
+            (preferSyncedResume || latestHistoryChapterUrl == null ||
+                (syncedAt != null && (latestHistoryOpenedAt == null || syncedAt >= latestHistoryOpenedAt))) ->
             ResolvedResume(syncedChapterUrl, syncedAt)
         latestHistoryChapterUrl != null -> ResolvedResume(latestHistoryChapterUrl, latestHistoryOpenedAt)
         syncedChapterUrl != null -> ResolvedResume(syncedChapterUrl, syncedAt)

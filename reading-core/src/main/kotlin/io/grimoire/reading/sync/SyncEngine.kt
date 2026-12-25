@@ -875,7 +875,7 @@ class SyncEngine(
             }
             val taken = store.transaction {
                 refused?.let { startAgain(it, page.cursor) }
-                take(page)
+                take(page).also { if (page.upToDate) pulled() }
             }
             refused = null
             anchor = taken.anchor

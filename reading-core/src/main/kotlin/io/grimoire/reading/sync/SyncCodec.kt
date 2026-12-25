@@ -89,6 +89,7 @@ internal fun encodeEdit(edit: SyncEdit): String = buildJsonObject {
             put("chapter", edit.chapterId)
             text("anchor", edit.anchor)
             chapterLabel(edit.chapterTitle, edit.chapterNumber)
+            if (edit.knownRead) put("knownRead", true)
         }
     }
 }.toString()
@@ -141,11 +142,12 @@ internal fun decodeEdit(text: String): SyncEdit {
             chapterNumber = json["chapterNumber"]?.double(),
         )
         "resume" -> SyncEdit.PutResume(
-            novelId = json.edit("id", "chapter", "anchor", "chapterTitle", "chapterNumber").required("id").string(),
+            novelId = json.edit("id", "chapter", "anchor", "chapterTitle", "chapterNumber", "knownRead").required("id").string(),
             chapterId = json.required("chapter").string(),
             anchor = json.text("anchor"),
             chapterTitle = json.text("chapterTitle"),
             chapterNumber = json["chapterNumber"]?.double(),
+            knownRead = json["knownRead"]?.flag() == true,
         )
         else -> throw IllegalArgumentException("A queued edit of a type this version does not read: $type")
     }

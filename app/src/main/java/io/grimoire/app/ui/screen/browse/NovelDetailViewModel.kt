@@ -25,6 +25,7 @@ import io.grimoire.api.source.feature.WebViewLoginSource
 import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.cover.CustomCoverStore
 import io.grimoire.app.data.source.fetchAllChapters
+import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.libraryupdate.ChapterListRefresher
 import io.grimoire.app.data.libraryupdate.ChapterRefresh
@@ -309,25 +310,26 @@ class NovelDetailViewModel @Inject constructor(
         .flatMapLatest { id -> if (id > 0L) readingHistoryDao.latestForNovel(id) else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val syncedResume: StateFlow<SyncRecord.Resume?> = combine(
+    private val syncedResume: StateFlow<SyncRunner.SyncedResume?> = combine(
         syncRunner.synced.onStart { emit(Unit) },
         latestReadingHistory,
     ) { _, _ -> Unit }
-        .map { syncRunner.resumeFor(canonicalSourceId, novelUrl) }
+        .map { syncRunner.resumeTargetFor(canonicalSourceId, novelUrl) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val resolvedResume: StateFlow<ResolvedResume?> = combine(
         chapters,
         latestReadingHistory,
         syncedResume,
-    ) { list, history, resume ->
+    ) { list, history, target ->
         resolveResume(
             sourceId = canonicalSourceId,
             novelUrl = novelUrl,
             chapters = list,
             latestHistoryChapterUrl = history?.chapterUrl,
             latestHistoryOpenedAt = history?.openedAt,
-            syncedResume = resume,
+            syncedResume = target?.resume,
+            preferSyncedResume = target?.preferOverHistory == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

@@ -5,6 +5,9 @@ import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.reading.place.PlaceArrival
 import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
+import io.grimoire.reading.place.ResumeConflict
+import io.grimoire.reading.place.ResumeDecision
+import io.grimoire.reading.place.ResumeRule
 import io.grimoire.reading.place.StampedPlace
 import io.grimoire.reading.sync.ChapterProgress
 import io.grimoire.reading.sync.Choice
@@ -16,6 +19,7 @@ import io.grimoire.reading.sync.Membership
 import io.grimoire.reading.sync.MonotonicAnchor
 import io.grimoire.reading.sync.NovelOverrides
 import io.grimoire.reading.sync.NovelSnapshot
+import io.grimoire.reading.sync.QueuedEdit
 import io.grimoire.reading.sync.ReadCause
 import io.grimoire.reading.sync.ReadIntent
 import io.grimoire.reading.sync.RecordKind
@@ -344,6 +348,11 @@ class LibraryMirror(
         sql.execute("DELETE FROM $READ_REQUESTS WHERE onlyHere = 0")
     }
 
+    /** Reconciles waiting local resumes against pulled read marks and remote resumes before pushing. */
+    override suspend fun pulled(sql: SyncSql, sync: SyncTransaction) {
+        Pass(sql, sync, emptySet()).reconcileResumes()
+    }
+
     /**
      * Reconciles stored remote progress for [localId] after the active reader closes without
      * writing newer local progress. When [reset] is true and no newer stored progress exists,
@@ -376,6 +385,8 @@ class LibraryMirror(
 
         /** The address of the chapter opened last, of a [RESUME] note that names one. */
         var opened: String? = null
+        /** Latest `sync_changes.id` for an [OPENED] note on this novel. */
+        var openedId = 0L
 
         /** The addresses the chapter had before, of a [CHAPTER] note that names them. */
         val moved = LinkedHashSet<String>()
@@ -400,7 +411,10 @@ class LibraryMirror(
             note.ids += row.long(6)!!
             if (field == BACKFILL) note.waiting += row.long(6)!!
             note.fields += field
-            if (field == OPENED) note.opened = row.text(5) ?: note.opened
+            if (field == OPENED) {
+                note.opened = row.text(5) ?: note.opened
+                note.openedId = maxOf(note.openedId, row.long(6)!!)
+            }
             if (field == NEW) row.text(5)?.let { note.moved += it }
             note.at = maxOf(note.at, row.long(3)!!)
             notes[key] = note
@@ -649,7 +663,7 @@ class LibraryMirror(
                 note.kind == NOVEL -> return novelChanged(note.localId, note.fields, note.at)
                 note.kind == CATEGORY -> categoryChanged(note.localId, note.at)
                 note.kind == CHAPTER -> chapterChanged(note.localId, note.fields, note.at)
-                note.kind == RESUME -> resumed(note.localId, note.opened, note.at)
+                note.kind == RESUME -> resumed(note.localId, note.opened, note.at, note.openedId)
                 note.kind == UPGRADE && RECONCILE in note.fields -> reconcileStoredState()
             }
             return null
@@ -1073,12 +1087,12 @@ class LibraryMirror(
         ) { it.text(0)!! }.firstOrNull() ?: url
 
         /** The reader opened the chapter at [opened] of the novel in row [localId]. */
-        private suspend fun resumed(localId: Long, opened: String?, at: Long) {
+        private suspend fun resumed(localId: Long, opened: String?, at: Long, openedId: Long = 0L) {
             val url = opened?.let { currentUrl(localId, it) }
             if (url != null && hasMirroredResumesTable()) {
                 val prior = readMirroredResume(localId)
                 if (prior != null) {
-                    if (prior.chapterUrl == url) {
+                    if (prior.chapterUrl == url || prior.historyRowId == null) {
                         sql.execute("DELETE FROM $MIRRORED_RESUMES WHERE novelId = ?", listOf(localId))
                     } else {
                         sql.execute(
@@ -1089,14 +1103,14 @@ class LibraryMirror(
                 }
             }
             val row = novelRow("n.id = ?", localId) ?: return
-            if (row.synced && row.inLibrary) resume(row.novelId, localId, url, at)
+            if (row.synced && row.inLibrary) resume(row.novelId, localId, url, at, openedId)
         }
 
         /**
          * Queues the chapter at [url] as where to resume the novel. Without a [url] it is the
          * last one in this device's history, and only if sync knows of none: it may be old.
          */
-        private suspend fun resume(novelId: String, localId: Long, url: String?, at: Long) {
+        private suspend fun resume(novelId: String, localId: Long, url: String?, at: Long, openedId: Long = 0L) {
             var known = records.resume(novelId)?.let { it.chapterId to Label(it.chapterTitle, it.chapterNumber) }
             for (edit in waiting(RecordRef(RecordKind.RESUME, novelId), weighing = true)) {
                 if (edit is SyncEdit.PutResume) known = edit.chapterId to Label(edit.chapterTitle, edit.chapterNumber)
@@ -1113,8 +1127,126 @@ class LibraryMirror(
             }.firstOrNull()?.takeIf { SyncLimits.url(it.url) != null } ?: return
             val id = SyncIds.chapterId(novelId, chapter.url)
             if (known != id to chapter.label) {
-                queue(SyncEdit.PutResume(novelId, id, chapterTitle = chapter.label.title, chapterNumber = chapter.label.number), at)
+                val markedReadAfterOpen = chapter.read && records.chapterState(id)?.read != true && openedId > 0L &&
+                    sql.query(
+                        "SELECT 1 FROM sync_changes WHERE kind = '$CHAPTER' AND localId = ? AND field = '$READ' AND id > ? LIMIT 1",
+                        listOf(chapter.localId, openedId),
+                    ) { it }.isNotEmpty()
+                val knownRead = chapter.read && !markedReadAfterOpen
+                queue(
+                    SyncEdit.PutResume(
+                        novelId, id, chapterTitle = chapter.label.title, chapterNumber = chapter.label.number,
+                        knownRead = knownRead,
+                    ),
+                    at,
+                )
             }
+        }
+
+        /**
+         * Reconciles waiting unsent resumes against pulled read marks and remote resumes using
+         * [ResumeRule.resolve], so two devices reading apart converge on the further chapter
+         * without rolling Continue back onto an already-finished chapter.
+         */
+        suspend fun reconcileResumes() {
+            val state = sync.state() ?: return
+            val deviceId = state.deviceId
+            var after = 0L
+            val waitingResumes = ArrayList<QueuedEdit>()
+            while (true) {
+                val page = sync.queued(after, 200)
+                for (entry in page) {
+                    if (entry.rejection == null && entry.batch == null && entry.edit is SyncEdit.PutResume) {
+                        waitingResumes += entry
+                    }
+                }
+                if (page.size < 200) break
+                after = page.last().position
+            }
+            if (waitingResumes.isEmpty()) return
+            for ((_, group) in waitingResumes.groupBy { (it.edit as SyncEdit.PutResume).novelId }) {
+                val entry = group.last()
+                val edit = entry.edit as SyncEdit.PutResume
+                val arriving = records.resume(edit.novelId)?.takeUnless { it.hlc.deviceId == deviceId }
+                val novelRow = libraryRow(edit.novelId) ?: continue
+                val chapters = sql.query(
+                    "SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? ORDER BY c.chapterNumber ASC, c.id ASC",
+                    listOf(novelRow), ::chapterRow,
+                )
+                val waitingIndex = chapters.indexOfFirst {
+                    SyncLimits.url(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == edit.chapterId
+                }.takeIf { it >= 0 }
+                val arrivingIndex = arriving?.let { remote ->
+                    chapters.indexOfFirst {
+                        SyncLimits.url(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == remote.chapterId
+                    }.takeIf { it >= 0 }
+                }
+
+                val syncedWaitingChapter = records.chapterState(edit.chapterId)
+                val localUnreadWaiting = waiting(RecordRef(RecordKind.CHAPTER_STATE, edit.chapterId))
+                    .filterIsInstance<SyncEdit.PutChapterState>()
+                    .any { it.read?.read == false }
+                val waitingArrivedRead = syncedWaitingChapter != null && syncedWaitingChapter.read &&
+                    syncedWaitingChapter.hlc.deviceId != deviceId && !localUnreadWaiting
+
+                val arrivingFinishWaitingHere = arriving != null &&
+                    records.chapterState(arriving.chapterId)?.read != true &&
+                    waiting(RecordRef(RecordKind.CHAPTER_STATE, arriving.chapterId))
+                        .filterIsInstance<SyncEdit.PutChapterState>()
+                        .any { it.read?.read == true }
+
+                val decision = ResumeRule.resolve(
+                    ResumeConflict(
+                        waitingChapterId = edit.chapterId,
+                        waitingStamp = entry.hlc,
+                        waitingOrder = waitingIndex,
+                        waitingKnownRead = edit.knownRead,
+                        waitingArrivedRead = waitingArrivedRead,
+                        arrivingChapterId = arriving?.chapterId,
+                        arrivingStamp = arriving?.hlc,
+                        arrivingOrder = arrivingIndex,
+                        arrivingFinishWaitingHere = arrivingFinishWaitingHere,
+                    ),
+                )
+                when (decision) {
+                    ResumeDecision.NEWEST_WINS -> Unit
+                    ResumeDecision.TAKE_ARRIVING -> {
+                        sync.dequeue(group.map { it.position })
+                        if (arriving != null) {
+                            val arrivingChapter = arrivingIndex?.let(chapters::get)
+                                ?: chapterForResume(edit.novelId, novelRow, arriving.chapterId)
+                            if (arrivingChapter != null) {
+                                adoptResumeOverLocalHistory(novelRow, arrivingChapter.url, arriving.hlc.wallMillis)
+                            }
+                        } else {
+                            // Chapter was finished elsewhere with no remote resume further on:
+                            // record a suppressed marker so local Continue does not treat it as a reread.
+                            val waitingChapter = waitingIndex?.let(chapters::get)
+                            if (waitingChapter != null) {
+                                adoptResumeOverLocalHistory(novelRow, waitingChapter.url, syncedWaitingChapter?.firstReadAt ?: 0L)
+                            }
+                        }
+                    }
+                    ResumeDecision.KEEP_WAITING_FRESH -> {
+                        sync.dequeue(group.map { it.position })
+                        sync.queue(edit, clock, anchor())
+                    }
+                }
+            }
+        }
+
+        private fun adoptResumeOverLocalHistory(novelRow: Long, chapterUrl: String, openedAt: Long) {
+            if (!hasMirroredResumesTable()) return
+            val prior = readMirroredResume(novelRow)
+            if (prior != null && prior.historyRowId != null) {
+                revertMirroredHistoryRow(prior)
+            }
+            sql.execute(
+                "INSERT OR REPLACE INTO $MIRRORED_RESUMES " +
+                    "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                    "VALUES (?, NULL, ?, ?, NULL, NULL, NULL)",
+                listOf(novelRow, chapterUrl, openedAt),
+            )
         }
 
         // ---- What stays on this device ----
@@ -1411,12 +1543,18 @@ class LibraryMirror(
                 "SELECT chapterUrl, openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1",
                 listOf(novelRow),
             ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
-            // Never let an older remote resume regress a newer local read.
-            if (latest != null && latest.second > resumeAt) return
+            val priorMirror = if (hasMirroredResumesTable()) readMirroredResume(novelRow) else null
+            // Never let an older remote resume regress a newer local read, unless a remote resume was
+            // explicitly adopted over local history (Case 1 of ResumeRule), in which case follow newer remote resumes without touching history.
+            if (latest != null && latest.second > resumeAt) {
+                if (priorMirror != null && priorMirror.historyRowId == null) {
+                    adoptResumeOverLocalHistory(novelRow, chapter.url, resumeAt)
+                }
+                return
+            }
             // The answer to this device's own resume is no news here. One sent again for a chapter that
             // moved is dated later than the chapter was opened (see [resumesFollow]).
             if (latest?.first == chapter.url && record.hlc.deviceId == sync.state()?.deviceId) return
-            val priorMirror = if (hasMirroredResumesTable()) readMirroredResume(novelRow) else null
             if (priorMirror != null && priorMirror.chapterUrl != chapter.url) {
                 revertMirroredHistoryRow(priorMirror)
             }

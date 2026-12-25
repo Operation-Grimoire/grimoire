@@ -3,8 +3,12 @@ package io.grimoire.app.data.sync
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.resolveResume
+import io.grimoire.app.data.reading.selectContinueChapter
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.LocalSyncService
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecords
 import io.grimoire.reading.sync.SyncReport
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -169,6 +173,128 @@ class LibrarySyncServiceTest {
         renamed.synced()
         assertEquals("Royal Road", renamed.text("SELECT sourceName FROM sync_novels WHERE url = '/n/1'"))
         assertEquals(SyncReport(), renamed.synced())
+        assertEquals(SyncReport(), phone.synced())
+    }
+
+    private fun LibraryInstall.continueUrl(novelRow: Long, novelUrl: String): String? {
+        val chapters = database.sql.query(
+            "SELECT id, novelId, url, name, chapterNumber, read, readProgress, firstReadAt, locked FROM chapters WHERE novelId = ?",
+            listOf(novelRow),
+        ) {
+            ChapterEntity(
+                id = it.long(0)!!, novelId = it.long(1)!!, url = it.text(2)!!, name = it.text(3)!!,
+                chapterNumber = it.double(4)!!.toFloat(), read = it.long(5)!! != 0L,
+                readProgress = it.double(6)!!.toFloat(), firstReadAt = it.long(7), locked = it.long(8)!! != 0L,
+            )
+        }
+        val latest = database.sql.query(
+            "SELECT chapterUrl, openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1",
+            listOf(novelRow),
+        ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
+        val novelId = SyncIds.novelId(SOURCE, novelUrl)
+        val stored = SyncRecords(database.sql).resume(novelId)
+        val adopted = database.sql.query(
+            "SELECT 1 FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ? AND historyRowId IS NULL LIMIT 1",
+            listOf(novelRow),
+        ) { it }.isNotEmpty()
+        val resolved = resolveResume(
+            sourceId = SOURCE,
+            novelUrl = novelUrl,
+            chapters = chapters,
+            latestHistoryChapterUrl = latest?.first,
+            latestHistoryOpenedAt = latest?.second,
+            syncedResume = stored,
+            preferSyncedResume = adopted,
+        )
+        return selectContinueChapter(chapters, resolved)?.url
+    }
+
+    @Test fun continueDoesNotRollBackToFinishedChapterAcrossBothConflictDirectionsAndKeepsTrueRereads() {
+        val phone = install()
+        val desktop = install()
+        phone.install()
+        desktop.install()
+
+        // Seed novel 1 (Case 1: phone syncs first, desktop offline later) and novel 2 (Case 2: desktop syncs first, phone offline earlier).
+        val p1 = phone.save(novel(1))
+        val p2 = phone.save(novel(2))
+        for (c in 1..12) {
+            phone.save(ChapterEntity(novelId = p1, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+            phone.save(ChapterEntity(novelId = p2, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+        }
+        phone.synced()
+        desktop.synced()
+        val d1 = desktop.novelRow(1)
+        val d2 = desktop.novelRow(2)
+        for (c in 1..12) {
+            desktop.save(ChapterEntity(novelId = d1, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+            desktop.save(ChapterEntity(novelId = d2, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+        }
+        desktop.synced()
+        phone.synced()
+
+        val baseTime = System.currentTimeMillis() - 60_000L
+
+        // --- Case 1 (Trial 2 of report-d): Phone finishes 1..10 & opens Ch 11 (31%) online;
+        // Desktop offline opens Ch 8 (11%, unread) at a LATER timestamp and comes back second.
+        for (c in 1..10) {
+            phone.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = ?", baseTime + c * 100L, p1, "/c/$c")
+        }
+        phone.exec("UPDATE chapters SET readProgress = 0.31 WHERE novelId = ? AND url = '/c/11'", p1)
+        phone.open(p1, "/c/11", baseTime + 2_000L)
+        phone.synced()
+
+        Thread.sleep(30)
+        desktop.exec("UPDATE chapters SET readProgress = 0.11 WHERE novelId = ? AND url = '/c/8'", d1)
+        desktop.open(d1, "/c/8", baseTime + 20_000L)
+        desktop.synced()
+        phone.synced()
+
+        assertEquals("Case 1: phone Continue stays on Ch 11", "/c/11", phone.continueUrl(p1, "/n/1"))
+        assertEquals("Case 1: desktop Continue follows Ch 11", "/c/11", desktop.continueUrl(d1, "/n/1"))
+        // Desktop's own reading_history stays untouched (Ch 8 row still there).
+        assertEquals(
+            "/c/8",
+            desktop.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", d1),
+        )
+        // Zero ping-pong on repeated syncs.
+        assertEquals(SyncReport(), desktop.synced())
+        assertEquals(SyncReport(), phone.synced())
+
+        // --- Case 2 (opposite order, both offline): Phone finishes 1..10 & opens Ch 11 earlier;
+        // Desktop opens Ch 8 later and syncs FIRST; Phone comes back SECOND -> re-stamps Ch 11 once -> both converge on Ch 11.
+        for (c in 1..10) {
+            phone.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = ?", baseTime + c * 100L, p2, "/c/$c")
+        }
+        phone.exec("UPDATE chapters SET readProgress = 0.31 WHERE novelId = ? AND url = '/c/11'", p2)
+        phone.open(p2, "/c/11", baseTime + 2_000L)
+
+        Thread.sleep(30)
+        desktop.exec("UPDATE chapters SET readProgress = 0.11 WHERE novelId = ? AND url = '/c/8'", d2)
+        desktop.open(d2, "/c/8", baseTime + 20_000L)
+        // Desktop comes back FIRST!
+        desktop.synced()
+        // Phone comes back SECOND!
+        phone.synced()
+        // Desktop pulls Phone's freshly stamped Ch 11 resume!
+        desktop.synced()
+
+        assertEquals("Case 2: phone Continue stays on Ch 11", "/c/11", phone.continueUrl(p2, "/n/2"))
+        assertEquals("Case 2: desktop Continue converges on Ch 11", "/c/11", desktop.continueUrl(d2, "/n/2"))
+        assertEquals(SyncReport(), phone.synced())
+        assertEquals(SyncReport(), desktop.synced())
+
+        // --- True reread: Desktop already knows Ch 8 is read on Novel 1, opens Ch 8 to reread at 45% -> Continue goes to Ch 8 on both.
+        Thread.sleep(30)
+        val rereadAt = System.currentTimeMillis() + 5_000L
+        desktop.exec("UPDATE chapters SET readProgress = 0.45 WHERE novelId = ? AND url = '/c/8'", d1)
+        desktop.open(d1, "/c/8", rereadAt)
+        desktop.synced()
+        phone.synced()
+
+        assertEquals("True reread: desktop Continue goes to Ch 8", "/c/8", desktop.continueUrl(d1, "/n/1"))
+        assertEquals("True reread: phone Continue goes to Ch 8", "/c/8", phone.continueUrl(p1, "/n/1"))
+        assertEquals(SyncReport(), desktop.synced())
         assertEquals(SyncReport(), phone.synced())
     }
 

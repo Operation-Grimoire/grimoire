@@ -48,6 +48,13 @@ interface SyncMirror {
     suspend fun accountReset(sql: SyncSql, sync: SyncTransaction) {}
 
     /**
+     * Called at the end of the final transaction of a pull once all pages are caught up, after
+     * every pulled record has been passed to [stored] / [removed]. Used to reconcile waiting
+     * resumes against pulled read marks and resumes before pushing ([io.grimoire.reading.place.ResumeRule]).
+     */
+    suspend fun pulled(sql: SyncSql, sync: SyncTransaction) {}
+
+    /**
      * Called last in every transaction. What the mirror itself wrote to the app's
      * tables since [collect] is not a change to queue. A mirror may still leave
      * itself word that a row is to be compared with sync in the next [collect].

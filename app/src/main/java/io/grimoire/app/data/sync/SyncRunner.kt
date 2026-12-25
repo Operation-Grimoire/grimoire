@@ -766,18 +766,32 @@ class SyncRunner(
     )
 
     /**
+     * A settled synced resume for a novel, plus whether this device adopted it over a newer local
+     * history row (Case 1 of [io.grimoire.reading.place.ResumeRule]) so Continue follows it while
+     * leaving reading history intact.
+     */
+    data class SyncedResume(
+        val resume: SyncRecord.Resume,
+        val preferOverHistory: Boolean = false,
+    )
+
+    /**
      * The latest synced resume record for the novel at ([sourceId], [novelUrl]), or null when
      * sync is not set up on this device, no resume record is stored for the novel, or a local
      * resume edit is still queued or uncollected (so the device's pending open wins over a
      * stored remote record).
      */
-    suspend fun resumeFor(sourceId: Long, novelUrl: String): SyncRecord.Resume? {
+    suspend fun resumeFor(sourceId: Long, novelUrl: String): SyncRecord.Resume? =
+        resumeTargetFor(sourceId, novelUrl)?.resume
+
+    /** Like [resumeFor], also reporting when an adopted remote resume takes precedence over local history. */
+    suspend fun resumeTargetFor(sourceId: Long, novelUrl: String): SyncedResume? {
         val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return null
         if (SyncLimits.url(novelUrl) == null) return null
         val novelId = SyncIds.novelId(wireSource, novelUrl)
         return database.transaction { sql ->
             val tables = sql.query(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sync_resumes', 'sync_outbox', 'sync_changes')",
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sync_resumes', 'sync_outbox', 'sync_changes', '${LibraryMirror.MIRRORED_RESUMES}')",
             ) { it.text(0)!! }.toSet()
             if ("sync_resumes" !in tables) return@transaction null
             if ("sync_outbox" in tables && sql.query(
@@ -796,7 +810,27 @@ class SyncRunner(
             ) {
                 return@transaction null
             }
-            SyncRecords(sql).resume(novelId)
+            val adopted = if (LibraryMirror.MIRRORED_RESUMES in tables) {
+                sql.query(
+                    "SELECT m.chapterUrl, m.openedAt FROM ${LibraryMirror.MIRRORED_RESUMES} m " +
+                        "JOIN novels n ON n.id = m.novelId WHERE n.sourceId = ? AND n.url = ? AND m.historyRowId IS NULL LIMIT 1",
+                    listOf(sourceId, novelUrl),
+                ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
+            } else null
+            val stored = SyncRecords(sql).resume(novelId)
+            when {
+                stored != null -> SyncedResume(stored, preferOverHistory = adopted != null)
+                adopted != null && SyncLimits.url(adopted.first) != null -> SyncedResume(
+                    SyncRecord.Resume(
+                        novelId = novelId,
+                        chapterId = SyncIds.chapterId(novelId, adopted.first),
+                        seq = 0L,
+                        hlc = io.grimoire.reading.sync.Hlc(adopted.second, 0, ""),
+                    ),
+                    preferOverHistory = true,
+                )
+                else -> null
+            }
         }
     }
 
