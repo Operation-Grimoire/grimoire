@@ -72,12 +72,11 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s z %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker: użyto %1$s z %2$s.</string>
-    <string name="cloud_intro_subtitle">Synchronizuj czytanie między urządzeniami.</string>
+    <string name="cloud_intro_title">Czytaj dalej od miejsca, w którym skończyłeś</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud synchronizuje Twoje czytanie na wszystkich urządzeniach.</string>
     <string name="cloud_intro_benefit_place">Miejsce czytania i przeczytane rozdziały podążają za Tobą</string>
     <string name="cloud_intro_benefit_library">Biblioteka, kategorie i oceny pozostają zsynchronizowane</string>
     <string name="cloud_intro_benefit_locker">Przechowuj zaimportowane książki EPUB i TXT w Book Locker</string>
     <string name="cloud_intro_not_now">Nie teraz</string>
     <string name="cloud_intro_find_later">Znajdziesz to zawsze w: %1$s › %2$s › %3$s</string>
-    <string name="cloud_intro_ghost_title">Czytaj dalej od miejsca, w którym skończyłeś</string>
-    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud synchronizuje Twoje czytanie na wszystkich urządzeniach.</string>
 </resources>

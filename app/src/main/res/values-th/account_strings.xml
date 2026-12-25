@@ -72,12 +72,11 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s จาก %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker: ใช้ไปแล้ว %1$s จาก %2$s</string>
-    <string name="cloud_intro_subtitle">ซิงค์การอ่านของคุณข้ามอุปกรณ์</string>
+    <string name="cloud_intro_title">อ่านต่อจากจุดที่ค้างไว้</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud ซิงค์การอ่านของคุณให้ตรงกันทุกอุปกรณ์</string>
     <string name="cloud_intro_benefit_place">ตำแหน่งที่อ่านและตอนที่อ่านแล้วจะติดตามคุณไปทุกอุปกรณ์</string>
     <string name="cloud_intro_benefit_library">คลังหนังสือ หมวดหมู่ และคะแนนจะซิงค์ตรงกันเสมอ</string>
     <string name="cloud_intro_benefit_locker">เก็บหนังสือ EPUB และ TXT ที่นำเข้าไว้ใน Book Locker</string>
     <string name="cloud_intro_not_now">ไว้ทีหลัง</string>
     <string name="cloud_intro_find_later">เปิดได้ตลอดเวลาที่ %1$s › %2$s › %3$s</string>
-    <string name="cloud_intro_ghost_title">อ่านต่อจากจุดที่ค้างไว้</string>
-    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud ซิงค์การอ่านของคุณให้ตรงกันทุกอุปกรณ์</string>
 </resources>

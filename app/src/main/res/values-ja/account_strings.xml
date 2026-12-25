@@ -72,12 +72,11 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s 中 %1$s を使用しています。</string>
-    <string name="cloud_intro_subtitle">すべての端末で読書を同期します。</string>
+    <string name="cloud_intro_title">前回の続きからすぐ読める</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloudは、すべての端末で読書状況を同期します。</string>
     <string name="cloud_intro_benefit_place">読書位置と既読チャプターを他の端末へ引き継ぎます</string>
     <string name="cloud_intro_benefit_library">ライブラリ、カテゴリ、評価を同期します</string>
     <string name="cloud_intro_benefit_locker">インポートした EPUB・TXT 書籍を Book Locker に保存</string>
     <string name="cloud_intro_not_now">今はしない</string>
     <string name="cloud_intro_find_later">いつでも「%1$s › %2$s › %3$s」から開けます</string>
-    <string name="cloud_intro_ghost_title">前回の続きからすぐ読める</string>
-    <string name="cloud_intro_ghost_subtitle">Grimoire Cloudは、すべての端末で読書状況を同期します。</string>
 </resources>

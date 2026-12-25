@@ -72,12 +72,11 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker: đã dùng %1$s trên %2$s.</string>
-    <string name="cloud_intro_subtitle">Đồng bộ việc đọc trên các thiết bị của bạn.</string>
+    <string name="cloud_intro_title">Đọc tiếp từ chỗ bạn dừng lại</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud đồng bộ việc đọc trên mọi thiết bị của bạn.</string>
     <string name="cloud_intro_benefit_place">Vị trí đọc và các chương đã đọc luôn theo bạn</string>
     <string name="cloud_intro_benefit_library">Thư viện, danh mục và đánh giá luôn đồng bộ</string>
     <string name="cloud_intro_benefit_locker">Lưu sách EPUB và TXT đã nhập trong Book Locker</string>
     <string name="cloud_intro_not_now">Để sau</string>
     <string name="cloud_intro_find_later">Tìm lại bất cứ lúc nào tại %1$s › %2$s › %3$s</string>
-    <string name="cloud_intro_ghost_title">Đọc tiếp từ chỗ bạn dừng lại</string>
-    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud đồng bộ việc đọc trên mọi thiết bị của bạn.</string>
 </resources>
