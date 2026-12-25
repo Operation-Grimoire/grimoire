@@ -50,6 +50,48 @@ internal class LatestPlace(
     }
 }
 
+/**
+ * The opening of a chapter by "Continue". Other devices follow the chapter that was opened last, and
+ * this device may not know of a newer one yet. So the opening is recorded only once the account was
+ * asked. If another chapter was opened elsewhere, it is recorded only when the reader stays with this
+ * one: they dismiss the offer, or go on in the chapter while they can see it. All on the main thread.
+ */
+internal class ContinuedOpening(private val record: () -> Unit) {
+    private enum class State { LOOKING, MOVED_WHILE_LOOKING, OFFERED, SETTLED }
+
+    private var state = State.LOOKING
+
+    /** The account answered, or cannot be asked. */
+    fun looked(offered: Boolean) {
+        if (state == State.SETTLED) return
+        if (offered) state = State.OFFERED else chosen()
+    }
+
+    /** The reader moved the page by hand. */
+    fun moved() {
+        when (state) {
+            State.LOOKING -> state = State.MOVED_WHILE_LOOKING
+            State.OFFERED -> chosen()
+            else -> Unit
+        }
+    }
+
+    /** The reader stays with this chapter, or went on from it. */
+    fun chosen() {
+        if (state == State.SETTLED) return
+        state = State.SETTLED
+        record()
+    }
+
+    /** The reader took the other chapter. This one was not read. */
+    fun leftForOther() { state = State.SETTLED }
+
+    /** The reader closed. Without an answer by then, only a chapter that was read in counts. */
+    fun closed() {
+        if (state == State.MOVED_WHILE_LOOKING) chosen()
+    }
+}
+
 /** Where a chapter opens: the row as it is read, and what there is to say about it. */
 internal class ReaderOpening(val chapter: ChapterEntity, val moved: Boolean = false, val finished: Boolean = false)
 
@@ -72,6 +114,18 @@ internal fun readerOpening(before: ChapterEntity, after: ChapterEntity, asked: B
     return ReaderOpening(after, moved = asked && place != null)
 }
 
+private fun standing(chapter: ChapterEntity, kept: KeptPlaceEntity?, finished: Boolean, now: Long): PlaceOffer? {
+    val offer = kept?.takeIf { it.chapterId == chapter.id }?.let {
+        if (it.fraction == null) PlaceOffer.Finished(it.keptAt) else PlaceOffer.Further(it.fraction, it.keptAt)
+    } ?: if (finished) PlaceOffer.Finished(now) else null
+    // A chapter that was finished elsewhere is marked read in the table before the page knows.
+    return PlaceRule.moved(offer, chapter.readProgress.toDouble(), chapter.read || offer is PlaceOffer.Finished, now)
+}
+
+/** Whether [chapter] is read by now although the page does not know. Also the last one, where nothing is offered. */
+internal fun isFinishedElsewhere(chapter: ChapterEntity?, kept: KeptPlaceEntity?, finished: Boolean, incognito: Boolean, now: Long): Boolean =
+    chapter != null && !incognito && standing(chapter, kept, finished, now) is PlaceOffer.Finished
+
 /** The one thing to show for [chapter], as it stands on the page now, or null. */
 internal fun readerOffer(
     chapter: ChapterEntity?,
@@ -86,11 +140,7 @@ internal fun readerOffer(
     now: Long,
 ): ReaderOffer? {
     if (chapter == null || incognito) return null
-    val offer = kept?.takeIf { it.chapterId == chapter.id }?.let {
-        if (it.fraction == null) PlaceOffer.Finished(it.keptAt) else PlaceOffer.Further(it.fraction, it.keptAt)
-    } ?: if (finished) PlaceOffer.Finished(now) else null
-    // A chapter that was finished elsewhere is marked read in the table before the page knows.
-    val standing = PlaceRule.moved(offer, chapter.readProgress.toDouble(), chapter.read || offer is PlaceOffer.Finished, now)
+    val standing = standing(chapter, kept, finished, now)
     return when {
         standing is PlaceOffer.Finished && hasNext -> ReaderOffer.Finished
         standing is PlaceOffer.Further -> ReaderOffer.Further(standing.fraction)

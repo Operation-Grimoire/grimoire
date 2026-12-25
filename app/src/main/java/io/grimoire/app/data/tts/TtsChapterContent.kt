@@ -18,12 +18,17 @@ data class TtsChapterInput(
 ) {
     val observation: ChapterStorageObservation? get() = loaded.storageObservation
 
-    /** [pages] as they are read out: a line the file broke in the middle of a sentence is no pause. */
-    val spokenPages: List<NovelPage> = if (loaded.storageObservation?.key?.novel?.isPlainText() != true) {
-        pages
-    } else {
-        pages.zip(WrappedLines.rejoin(pages.map { it.text })) { page, text ->
-            if (text == page.text) page else page.copy(content = PageContent.Text(text))
+    /**
+     * [pages] as they are read out: a line the file broke in the middle of a sentence is no pause.
+     * It goes through the whole chapter, so the first use is not on the main thread.
+     */
+    val spokenPages: List<NovelPage> by lazy {
+        if (loaded.storageObservation?.key?.novel?.isPlainText() != true) {
+            pages
+        } else {
+            pages.zip(WrappedLines.rejoin(pages.map { it.text })) { page, text ->
+                if (text == page.text) page else page.copy(content = PageContent.Text(text))
+            }
         }
     }
 

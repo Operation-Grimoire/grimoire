@@ -23,8 +23,8 @@ internal enum class ReaderLoadError(@StringRes val message: Int) {
 internal class PositionUnsavedException : Exception("An earlier reading position is not saved yet")
 
 /**
- * [offline] tells that the phone has no connection. A chapter that is not saved needs one before anything
- * else, so then that is the reason, whatever failed first.
+ * [offline] tells that the chapter is not on the device and the phone has no connection. It needs one before
+ * anything else, so then that is the reason, whatever failed first.
  */
 internal fun readerLoadError(failure: Throwable, offline: Boolean = false): ReaderLoadError = when {
     failure is PositionUnsavedException -> ReaderLoadError.POSITION_UNSAVED

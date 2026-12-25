@@ -53,6 +53,50 @@ class ReaderOffersTest {
         assertFalse(readerOpening(chapter(1f, read = true), chapter(1f, read = true), asked = true).finished)
     }
 
+    @Test fun theLastChapterFinishedElsewhereIsReadAlthoughNothingIsOffered() {
+        val done = KeptPlaceEntity(1, null, NOW)
+        assertNull(offer(kept = done, hasNext = false))
+        assertTrue(isFinishedElsewhere(chapter(0.44f), done, finished = false, incognito = false, now = NOW))
+        assertTrue(isFinishedElsewhere(chapter(0.44f), null, finished = true, incognito = false, now = NOW))
+        assertFalse(isFinishedElsewhere(chapter(0.44f), further, finished = false, incognito = false, now = NOW))
+        assertFalse(isFinishedElsewhere(chapter(0.44f), done, finished = false, incognito = true, now = NOW))
+        assertFalse(isFinishedElsewhere(chapter(0.44f), done.copy(chapterId = 2), finished = false, incognito = false, now = NOW))
+        assertFalse(isFinishedElsewhere(null, done, finished = false, incognito = false, now = NOW))
+    }
+
+    // Continue: other devices follow the chapter that is recorded as opened last.
+
+    @Test fun continueRecordsTheChapterOnlyOnceTheAccountWasAsked() {
+        var recorded = 0
+        val opening = ContinuedOpening { recorded++ }
+        opening.moved()
+        assertEquals("Another device may have opened a newer one", 0, recorded)
+        opening.looked(offered = false)
+        assertEquals(1, recorded)
+        opening.moved(); opening.chosen(); opening.closed()
+        assertEquals(1, recorded)
+    }
+
+    @Test fun aNewerChapterElsewhereStaysTheLastOneUntilTheReaderStaysWithThisOne() {
+        fun recorded(then: ContinuedOpening.() -> Unit): Int {
+            var recorded = 0
+            ContinuedOpening { recorded++ }.apply { moved(); looked(offered = true); then() }
+            return recorded
+        }
+        assertEquals("Closed without an answer", 0, recorded { closed() })
+        assertEquals("Took the other chapter", 0, recorded { leftForOther(); chosen(); closed() })
+        assertEquals("Dismissed the offer", 1, recorded { chosen() })
+        assertEquals("Read on with the offer in sight", 1, recorded { moved(); moved() })
+    }
+
+    @Test fun aReaderClosedBeforeTheAnswerCountsOnlyWhenTheChapterWasReadIn() {
+        var recorded = 0
+        ContinuedOpening { recorded++ }.closed()
+        assertEquals(0, recorded)
+        ContinuedOpening { recorded++ }.apply { moved(); closed(); looked(offered = false) }
+        assertEquals(1, recorded)
+    }
+
     @Test fun openingWaitsForTheAnswerAndNoLongerThanTheRuleSays() = runBlocking {
         val answer = CompletableDeferred<Unit>()
         var asked = 0

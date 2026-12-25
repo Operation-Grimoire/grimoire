@@ -4,6 +4,7 @@ import io.grimoire.app.data.local.dao.REQUEST_READ
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.ActiveReaderTracker
+import io.grimoire.app.ui.screen.reader.ContinuedOpening
 import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
 import io.grimoire.reading.sync.EditResult
@@ -17,6 +18,7 @@ import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncEngine
+import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
@@ -246,6 +248,29 @@ class ReadingPlacesTest {
     }
 
     // The newest place wins, and a further one is not lost.
+
+    @Test fun continuingOnADeviceThatIsBehindLeavesTheChapterOpenedElsewhere() {
+        val phone = Device(chapters = 10)
+        val desktop = Device(chapters = 10)
+        fun Device.opens(chapter: Int) = open(novel = 1, url = "/c/$chapter", at = System.currentTimeMillis()).also { tick() }
+        fun isLast(chapter: Int) = account.records.values.filterIsInstance<SyncRecord.Resume>().single()
+            .let { it.chapterId == SyncIds.chapterId(it.novelId, "/c/$chapter") }
+        phone.opens(5)
+        phone.sync()
+        desktop.sync()
+        desktop.opens(10)
+        desktop.sync()
+
+        // "Continue" on the phone, which knows of chapter 5 only.
+        val opening = ContinuedOpening { phone.opens(5) }
+        phone.fetch()
+        opening.looked(offered = true)
+        phone.sync()
+        assertTrue("Chapter 10 is still the last one", isLast(10))
+        opening.moved()
+        phone.sync()
+        assertTrue("The reader stayed with chapter 5", isLast(5))
+    }
 
     @Test fun aLowerPlaceFromAnotherDeviceWinsAndTheFurtherOneIsKept() {
         val phone = Device()
@@ -666,6 +691,31 @@ class ReadingPlacesTest {
         desktop.sync()
         phone.sync()
         assertEquals(listOf(1L), phone.readChapters())
+    }
+
+    @Test fun aRequestThatWasSentIsForgotten() {
+        val phone = Device(chapters = 2)
+        val desktop = Device(chapters = 2)
+        desktop.mark(true, 1..2)
+        phone.mark(false, 1..2)
+        desktop.sync()
+        phone.sync()
+        assertEquals("The service holds it now", 0L, phone.long("SELECT COUNT(*) FROM read_requests"))
+        desktop.sync()
+        assertEquals(emptyList<Long>(), phone.readChapters() + desktop.readChapters())
+    }
+
+    @Test fun aRequestFromAClockThatWasAheadHoldsNothingBack() {
+        val phone = Device(chapters = 2)
+        val desktop = Device(chapters = 2)
+        desktop.mark(true, 1..2)
+        // Asked while the clock said next year. It has been set right since.
+        phone.mark(false, 1..2)
+        phone.exec("UPDATE read_requests SET at = at + ${365L * 24 * 60 * 60 * 1000}")
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(1L, 2L), phone.readChapters())
+        assertEquals(0L, phone.long("SELECT COUNT(*) FROM read_requests"))
     }
 
     // A restore is a deliberate act: nothing that was asked for before it undoes it.

@@ -42,7 +42,6 @@ import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.app.testing.IntegrationTestEntryPoint
 import io.grimoire.app.ui.NAV_TARGET_UPDATES
 import io.grimoire.app.ui.tour.TourId
-import io.grimoire.app.util.PhoneConnection
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.anchor.*
@@ -911,10 +910,8 @@ class ReaderIntegrationTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
         clearMainButton()
         compose.onNodeWithText(secondName).performClick()
-        // The source is missing too, but without a connection that is what the reader says first.
-        waitText(context.getString(
-            if (PhoneConnection(context).isOffline()) R.string.reader_error_offline else R.string.error_source_not_available,
-        ))
+        // A book of this device needs no connection, so the reader does not blame a missing one.
+        waitText(context.getString(R.string.error_source_not_available))
         val accepted = io {
             history.delete(listOf(-1L))!!.await().getOrThrow()
             history.entries(excludeHidden = false).first().single()

@@ -259,7 +259,10 @@ fun ReaderScreen(
                     isResumed = false
                     viewModel.flushProgress()
                 }
-                Lifecycle.Event.ON_STOP -> if (context.findActivity()?.isChangingConfigurations != true) viewModel.leaveShownWhole()
+                Lifecycle.Event.ON_STOP -> if (context.findActivity()?.isChangingConfigurations != true) {
+                    viewModel.leaveShownWhole()
+                    viewModel.flushProgress()
+                }
                 else -> {}
             }
         }
@@ -308,6 +311,8 @@ fun ReaderScreen(
     val laidOut = remember(projection) { arrayOf<Any?>(null) }
     val jump by viewModel.jump.collectAsStateWithLifecycle()
     val jumped = remember(projection) { booleanArrayOf(false) }
+    // Read-aloud moved the page last. The place is where the voice is then, and read-aloud keeps it.
+    val followed = remember(projection) { booleanArrayOf(false) }
     LaunchedEffect(listState, currentChapter?.id, pagesChapterId, restoredScrollContent, projection, layoutKey, jump) {
         val chapterId = currentChapter?.id ?: return@LaunchedEffect
         val observedProjection = projection ?: return@LaunchedEffect
@@ -341,6 +346,7 @@ fun ReaderScreen(
                     anchorIndex = position.index,
                     anchorOffset = position.offset,
                     projection = observedProjection,
+                    byVoice = followed[0],
                 )
             }
     }
@@ -349,6 +355,7 @@ fun ReaderScreen(
         ReaderScrollInput(
             onUserInput = {
                 if (restoredScrollContent === readerContent && projection != null) {
+                    followed[0] = false
                     viewModel.userPosition(projection)
                     viewModel.visualAuthority(projection)
                 } else null
@@ -377,6 +384,7 @@ fun ReaderScreen(
         val content = readerContent ?: return@LaunchedEffect
         if (projection == null || page == null || restoredScrollContent !== content) return@LaunchedEffect
         positionInput.resetVisualInput()
+        followed[0] = false
         viewModel.userPosition(projection)
         try {
             page.open(target)
@@ -406,6 +414,7 @@ fun ReaderScreen(
         val target = visiblePages.indexOfFirst { it.index == pageIndex }
         if (target >= 0 && !listState.isScrollInProgress) {
             positionInput.resetVisualInput()
+            followed[0] = true
             listState.animateScrollToItem(target + 1) // +1 for the chapter-title item
         }
     }
