@@ -473,7 +473,7 @@ fun ReaderScreen(
                             else -> {
                                 ReaderParagraph(
                                     formattedText = paragraph.formattedText,
-                                    plainText = paragraph.text,
+                                    plainText = readerContent?.textOf(mapped) ?: paragraph.text,
                                     highlighted = paragraph.index == ttsSpokenPageIndex,
                                     textStyle = textStyle,
                                     foreground = colors.foreground,

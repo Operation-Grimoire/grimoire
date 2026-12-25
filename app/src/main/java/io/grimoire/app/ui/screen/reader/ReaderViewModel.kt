@@ -116,6 +116,7 @@ class ReaderViewModel @Inject constructor(
     private val ttsController: TtsController,
     private val ttsPreferences: TtsPreferences,
     private val chapterImageStore: ChapterImageStore,
+    private val connection: io.grimoire.app.util.PhoneConnection,
     private val analytics: io.grimoire.app.data.analytics.Analytics,
     private val syncRunner: SyncRunner,
     private val readingPlaceDao: ReadingPlaceDao,
@@ -575,7 +576,7 @@ class ReaderViewModel @Inject constructor(
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
                 Log.w(TAG, "Chapter was not loaded", failure)
-                _error.value = readerLoadError(failure)
+                _error.value = readerLoadError(failure, connection.isOffline())
             } finally {
                 if (currentCoroutineContext().isActive) _isLoading.value = false
             }
