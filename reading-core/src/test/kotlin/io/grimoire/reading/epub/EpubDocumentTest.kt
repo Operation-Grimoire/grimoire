@@ -157,6 +157,74 @@ class EpubDocumentTest {
         )
     }
 
+    @Test fun `pg-boilerplate and section wrappers define where an entry part begins`() {
+        // Licence-only file wrapped in pg-boilerplate (like The Yellow Wallpaper's last file):
+        // preamble inside pg-boilerplate belongs to the licence, so lettersBefore is 0.
+        val licenceOnly = document(
+            "<div/><div class='pg-boilerplate pgheader footer' id='pg-footer'>" +
+                "<div>*** END OF THE PROJECT GUTENBERG EBOOK ***</div>" +
+                "<div>Updated editions will replace the previous one.</div>" +
+                "<h2 id='pg-footer-heading'>THE FULL PROJECT GUTENBERG™ LICENSE</h2>" +
+                "<p>Terms.</p></div>",
+        )
+        assertEquals(0, licenceOnly.lettersBefore("pg-footer-heading"))
+        assertEquals(
+            "THE FULL PROJECT GUTENBERG™ LICENSE",
+            licenceOnly.chapterTitle("THE FULL PROJECT GUTENBERG™ LICENSE", "pg-footer-heading", "The Yellow Wallpaper", 3),
+        )
+        // Heading fallback also accepts the licence heading when its pg-boilerplate wrapper starts at 0.
+        assertEquals(
+            "THE FULL PROJECT GUTENBERG™ LICENSE",
+            licenceOnly.chapterTitle(null, null, "The Yellow Wallpaper", 3),
+        )
+
+        // Story + pg-boilerplate in the same file (like A Modest Proposal's last file):
+        // only the story text before pg-boilerplate counts, not the licence preamble inside it.
+        val storyAndLicence = document(
+            "<p>Essay text.</p>" +
+                "<div class='pg-boilerplate pgheader footer' id='pg-footer'>" +
+                "<div>*** END ***</div>" +
+                "<h2 id='pg-footer-heading'>THE FULL PROJECT GUTENBERG™ LICENSE</h2>" +
+                "<p>Terms.</p></div>",
+        )
+        assertEquals(10, storyAndLicence.lettersBefore("pg-footer-heading"))
+        assertEquals(
+            "A Modest Proposal · THE FULL PROJECT GUTENBERG™ LICENSE",
+            storyAndLicence.chapterTitle("THE FULL PROJECT GUTENBERG™ LICENSE", "pg-footer-heading", "A Modest Proposal", 3),
+        )
+        assertEquals("Head", storyAndLicence.chapterTitle(null, null, "A Modest Proposal", 3))
+
+        // A <section> holding the entire body's text does NOT hide story text before a mid-file entry.
+        val wholeBodySection = document(
+            "<section id='whole'><p>Story before.</p><h2 id='mid'>Appendix</h2><p>Notes.</p></section>",
+        )
+        assertEquals(12, wholeBodySection.lettersBefore("mid"))
+        assertEquals(
+            "Chapter 1 · Appendix",
+            wholeBodySection.chapterTitle("Appendix", "mid", "Chapter 1", 2),
+        )
+
+        // When an outer <section> holds all text of body, the next inner <section> is used instead.
+        val nestedSection = document(
+            "<section id='whole'><p>Story before.</p>" +
+                "<section id='part2'><p>Part preamble.</p><h2 id='mid'>Appendix</h2><p>Notes.</p></section>" +
+                "</section>",
+        )
+        assertEquals(12, nestedSection.lettersBefore("mid"))
+        assertEquals(
+            "Chapter 1 · Appendix",
+            nestedSection.chapterTitle("Appendix", "mid", "Chapter 1", 2),
+        )
+
+        // A <section> that does NOT hold the whole body's text starts the entry's part at that <section>.
+        val twoSections = document(
+            "<section id='first'><p>Epigraph.</p><h2 id='ch1'>Part One</h2><p>Body.</p></section>" +
+                "<section id='second'><p>Part Two.</p></section>",
+        )
+        assertEquals(0, twoSections.lettersBefore("ch1"))
+        assertEquals("Part One", twoSections.chapterTitle("Part One", "ch1", "Prologue", 2))
+    }
+
     @Test fun `a document is read as UTF-8 unless its bytes are not`() {
         fun text(bytes: ByteArray) = EpubDocument(bytes).shown(title)
         val page = "<html><head><meta charset='iso-8859-1'/></head><body><p>Café</p></body></html>"

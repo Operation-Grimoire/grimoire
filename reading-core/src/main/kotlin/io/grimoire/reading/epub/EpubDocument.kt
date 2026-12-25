@@ -20,13 +20,16 @@ class EpubDocument(bytes: ByteArray) {
     val documentTitle: String? get() = document.title().trim().takeIf { it.isNotEmpty() }
 
     /**
-     * How many visible letters (Part 1 of docs/epub-text.md) come before the element with [fragment]
-     * as its `id` in [body]. No fragment, or an id not found in [body], means the start (0).
+     * How many visible letters (Part 1 of docs/epub-text.md) come before the part of the element
+     * with [fragment] as its `id` in [body]. That part begins at the outermost ancestor of the
+     * element strictly below [body] that has class `pg-boilerplate` (always counts) or is a
+     * `<section>` not containing the whole visible text of [body]; without such an ancestor, at
+     * the element itself. No fragment, or an id not found in [body], means the start (0).
      */
     fun lettersBefore(fragment: String?): Int {
         val id = fragment?.removePrefix("#")?.takeIf { it.isNotEmpty() } ?: return 0
         val target = body.getAllElements().firstOrNull { it.id() == id } ?: return 0
-        return lettersBeforeElement(body, target)
+        return lettersBeforeElement(body, partStart(body, target))
     }
 
     /**
@@ -67,7 +70,7 @@ class EpubDocument(bytes: ByteArray) {
 
     private fun firstHeading(requireAtStart: Boolean = false): String? = body.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
         if (generateSequence(heading) { if (it === body) null else it.parent() }.any { it !== body && it.isHidden() }) return@firstNotNullOfOrNull null
-        if (requireAtStart && lettersBeforeElement(body, heading) > 0) return@firstNotNullOfOrNull null
+        if (requireAtStart && lettersBeforeElement(body, partStart(body, heading)) > 0) return@firstNotNullOfOrNull null
         EpubTextWalk(heading, emptyList()) { false }.blocks.filterIsInstance<EpubBlock.Text>()
             .joinToString(" ") { it.text.replace('\n', ' ') }
             .filterNot { it == SOFT_HYPHEN || it == ZERO_WIDTH_SPACE }.trim().takeIf { it.isNotEmpty() }

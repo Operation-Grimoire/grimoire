@@ -134,6 +134,61 @@ internal class EpubTextWalk(
 }
 
 /**
+ * Finds where the part for [target] begins inside [body]: the outermost ancestor of [target]
+ * strictly below [body] that either has class `pg-boilerplate` (always counts, even when it holds
+ * the whole body) or is a `<section>` that does not contain all visible text of [body]; without
+ * such an ancestor, [target] itself.
+ */
+internal fun partStart(body: Element, target: Element): Element {
+    if (target === body) return body
+    val ancestors = generateSequence(target.parent()) { if (it === body) null else it.parent() }
+        .takeWhile { it !== body }
+        .toList()
+        .asReversed()
+    var bodyLetters: Int? = null
+    for (ancestor in ancestors) {
+        if (ancestor.hasClass("pg-boilerplate")) return ancestor
+        if (ancestor.localName() == "section") {
+            val total = bodyLetters ?: visibleLetters(body, body).also { bodyLetters = it }
+            if (total == 0 || visibleLetters(body, ancestor) < total) return ancestor
+        }
+    }
+    return target
+}
+
+/**
+ * Counts visible letters (non-whitespace UTF-16 units under Part 1 of docs/epub-text.md)
+ * inside [root] as seen when walking [body].
+ */
+internal fun visibleLetters(body: Element, root: Element): Int {
+    if (root !== body && generateSequence(root) { if (it === body) null else it.parent() }
+            .any { it !== body && (it.localName() == "nav" || it.isHidden()) }
+    ) {
+        return 0
+    }
+    var count = 0
+    NodeTraversor.filter(
+        object : NodeFilter {
+            override fun head(node: Node, depth: Int): FilterResult {
+                if (node is TextNode) {
+                    val text = node.wholeText
+                    for (i in text.indices) if (!text[i].isWhitespace()) count++
+                    return FilterResult.CONTINUE
+                }
+                if (node is Element && node !== body && (node.localName() == "nav" || node.isHidden())) {
+                    return FilterResult.SKIP_ENTIRELY
+                }
+                return FilterResult.CONTINUE
+            }
+
+            override fun tail(node: Node, depth: Int) = FilterResult.CONTINUE
+        },
+        root,
+    )
+    return count
+}
+
+/**
  * Counts visible letters (non-whitespace UTF-16 units under Part 1 of docs/epub-text.md)
  * appearing in [root] before [target] in document order. Returns 0 when [target] is [root]
  * or is reached before any visible letter.

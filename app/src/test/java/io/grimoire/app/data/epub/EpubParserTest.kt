@@ -288,7 +288,7 @@ class EpubParserTest {
                 """<html><head><title>The Yellow Wallpaper</title></head><body><h2>Preamble text before title</h2><h1 id="pgepubid00000">The Yellow Wallpaper</h1><p>Story opening.</p></body></html>"""
             }
             zip.entry("OEBPS/part1.html") {
-                """<html><head><title>The Yellow Wallpaper</title></head><body><p>Ending of the story.</p><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG LICENSE</h2><p>License text.</p></body></html>"""
+                """<html><head><title>The Yellow Wallpaper</title></head><body><p>Ending of the story.</p><div class="pg-boilerplate pgheader footer" id="pg-footer"><div>*** END ***</div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG LICENSE</h2><p>License text.</p></div></body></html>"""
             }
             zip.entry("OEBPS/part2.html") {
                 """<html><head><title>The Yellow Wallpaper</title></head><body><p>More license.</p><h2 id="app">Appendix</h2><p>Notes.</p></body></html>"""
@@ -322,8 +322,74 @@ class EpubParserTest {
         )
         // Story text and license text are all preserved intact in part1.
         assertEquals(
-            listOf("Ending of the story.", "THE FULL PROJECT GUTENBERG LICENSE", "License text."),
+            listOf("Ending of the story.", "*** END ***", "THE FULL PROJECT GUTENBERG LICENSE", "License text."),
             book.chapters[2].pages.map { (it as io.grimoire.app.data.book.BookPage.Text).text },
+        )
+    }
+
+    @Test
+    fun pgBoilerplateLicenceOnlyFileKeepsPlainTitleWhileSectionWholeBodyDoesNotHidePrecedingStory() {
+        val epub = temporary.newFile("gutenberg-wrappers.epub")
+        ZipOutputStream(epub.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>The Yellow Wallpaper</dc:title>
+                  </metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="p0" href="part0.html" media-type="application/xhtml+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                    <item id="p2" href="part2.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx">
+                    <itemref idref="p0"/>
+                    <itemref idref="p1"/>
+                    <itemref idref="p2"/>
+                  </spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>The Yellow Wallpaper</text></navLabel><content src="part0.html#pgepubid00000"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>THE FULL PROJECT GUTENBERG™ LICENSE</text></navLabel><content src="part1.html#pg-footer-heading"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>Afterword</text></navLabel><content src="part2.html#after"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/part0.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><div class="pg-boilerplate">Header</div><h1 id="pgepubid00000">The Yellow Wallpaper</h1><p>Full story.</p></body></html>"""
+            }
+            // Mirrors The Yellow Wallpaper's licence-only last file: pg-boilerplate wraps the whole body.
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><div/><div class="pg-boilerplate pgheader footer" id="pg-footer"><div>*** END OF THE PROJECT GUTENBERG EBOOK ***</div><div>Updated editions will replace the previous one.</div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG™ LICENSE</h2><p>Terms.</p></div></body></html>"""
+            }
+            // A <section> wrapping the entire body must not hide preceding text before a mid-file heading.
+            zip.entry("OEBPS/part2.html") {
+                """<html><head><title>Notes</title></head><body><section><p>Story epilogue.</p><h2 id="after">Afterword</h2><p>Notes.</p></section></body></html>"""
+            }
+        }
+
+        val book = EpubParser.parse(epub, "The Yellow Wallpaper.epub")
+        assertEquals(
+            listOf(
+                "The Yellow Wallpaper",
+                "THE FULL PROJECT GUTENBERG™ LICENSE",
+                "THE FULL PROJECT GUTENBERG™ LICENSE · Afterword",
+            ),
+            book.chapters.map { it.title },
         )
     }
 
