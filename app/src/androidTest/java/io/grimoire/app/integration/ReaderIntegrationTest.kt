@@ -40,6 +40,7 @@ import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.app.testing.IntegrationTestEntryPoint
 import io.grimoire.app.ui.NAV_TARGET_UPDATES
 import io.grimoire.app.ui.tour.TourId
+import io.grimoire.app.util.PhoneConnection
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.anchor.*
@@ -139,6 +140,14 @@ class ReaderIntegrationTest {
         val route = "novel?pkg=$LOCAL_PKG&url=${Uri.encode(novelUrl)}&sourceId=$LOCAL_SOURCE_ID"
         activity = ActivityScenario.launch(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route))
         waitText(firstName)
+    }
+    /**
+     * Scrolls the novel page to its end. A row that was only just scrolled into view is under the main button on
+     * a small screen, and that opens a chapter. The list has room below its last row.
+     */
+    private fun clearMainButton() {
+        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        compose.waitForIdle()
     }
     private fun openFirst() {
         openDetail()
@@ -584,7 +593,9 @@ class ReaderIntegrationTest {
         val before = chapterRows()
         val expected = before.map { if (it.id == 2L) it.copy(read = false) else it }
 
-        compose.onNodeWithText(firstName).performScrollTo().performTouchInput { longClick() }
+        compose.onNodeWithText(firstName).performScrollTo()
+        clearMainButton()
+        compose.onNodeWithText(firstName).performTouchInput { longClick() }
         compose.onNodeWithText(context.getString(R.string.action_select_all)).assertExists()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
         compose.onNodeWithText(secondName).performClick()
@@ -866,11 +877,12 @@ class ReaderIntegrationTest {
         }
 
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
-        // On a small screen the row is now under the main button, which opens the first chapter.
-        // The list has room for it below its last row.
-        compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        clearMainButton()
         compose.onNodeWithText(secondName).performClick()
-        waitText(context.getString(R.string.error_source_not_available))
+        // The source is missing too, but without a connection that is what the reader says first.
+        waitText(context.getString(
+            if (PhoneConnection(context).isOffline()) R.string.reader_error_offline else R.string.error_source_not_available,
+        ))
         val accepted = io {
             history.delete(listOf(-1L))!!.await().getOrThrow()
             history.entries(excludeHidden = false).first().single()
