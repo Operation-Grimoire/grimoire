@@ -3,6 +3,7 @@ package io.grimoire.app.data.tts
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.reading.place.TextPlaces
 import io.grimoire.reading.place.TopOfPage
+import io.grimoire.reading.place.effectivePlace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -47,7 +48,7 @@ internal class SpokenPlaces(pages: List<NovelPage>, private val utterances: List
         val last = utterances.lastIndex.coerceAtLeast(0)
         if (startIndex != null) return startIndex.coerceIn(0, last)
         if (read) return 0
-        return when (val top = places.topFor(place)) {
+        return when (val top = places.topFor(effectivePlace(read, place))) {
             null, TopOfPage.Start, TopOfPage.End -> 0
             is TopOfPage.Text -> utterances.indexOfLast { it.ordinal < top.ordinal || it.ordinal == top.ordinal && it.letter <= top.letter }
             is TopOfPage.Image -> utterances.indexOfFirst { it.ordinal > top.ordinal }.let { if (it < 0) last else it }

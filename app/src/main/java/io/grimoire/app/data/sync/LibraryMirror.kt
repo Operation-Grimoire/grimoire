@@ -1789,7 +1789,7 @@ class LibraryMirror(
                 "WHEN (OLD.readProgress != NEW.readProgress OR OLD.read != NEW.read) AND $NOT_INCOGNITO " +
                 "BEGIN DELETE FROM $KEPT_PLACES WHERE chapterId = NEW.id AND CASE WHEN fraction IS NULL " +
                 "THEN NEW.read = 0 OR NEW.readProgress >= 1 " +
-                "ELSE NEW.read = 1 OR fraction - NEW.readProgress < ${PlaceRule.FURTHER - PlaceRule.ROUNDING} END; END",
+                "ELSE NEW.read = 1 OR fraction >= 1 OR fraction - (CASE WHEN NEW.read = 0 AND NEW.readProgress >= 1 THEN 0.0 ELSE NEW.readProgress END) < ${PlaceRule.FURTHER - PlaceRule.ROUNDING} END; END",
         ).mapKeys { PREFIX + it.key }
 
         /** `onlyHere` of a mark that gave the chapter its first read: the time of that stays here with it. */

@@ -15,6 +15,7 @@ import io.grimoire.reading.anchor.ReadingProjection
 import io.grimoire.reading.anchor.ReaderCheckpointLoad
 import io.grimoire.reading.anchor.ReaderCheckpoints
 import io.grimoire.reading.anchor.LegacyReaderViewport
+import io.grimoire.reading.place.effectivePlace
 import io.grimoire.reading.storage.ChapterStorageObservation
 import java.util.Collections
 import java.util.UUID
@@ -28,6 +29,7 @@ internal class ReaderContent(
     val opening: PageTarget? = null,
     /** By canonical ordinal, the text of pages that read better than they are stored. See [WrappedLines]. */
     private val readable: Map<Int, String> = emptyMap(),
+    private val suppressRestoreNotice: Boolean = false,
 ) {
     // Stable lazy-item identity for this load; not a measured-layout or persistence/session token.
     val loadKey: String = UUID.randomUUID().toString()
@@ -38,13 +40,13 @@ internal class ReaderContent(
     /** What [page] shows as its text: the stored one, or that with only its white space changed. */
     fun textOf(page: ProjectedPage): String = readable[page.canonicalOrdinal] ?: page.page.text
 
-    fun prepared(checkpoint: ReaderCheckpointLoad, opening: PageTarget?) =
-        ReaderContent(chapterId, projection, pages, storageObservation, checkpoint, loaded, opening, readable)
+    fun prepared(checkpoint: ReaderCheckpointLoad, opening: PageTarget?, suppressRestoreNotice: Boolean = false) =
+        ReaderContent(chapterId, projection, pages, storageObservation, checkpoint, loaded, opening, readable, suppressRestoreNotice)
 
     fun target(): PageTarget = shown ?: opening ?: PageTarget(0)
 
     /** What to say about the place. One that this device lost does not matter when the chapter opens at its synced place. */
-    fun notice(): ReaderPositionMessage? = checkpoint?.restore?.notice?.let(::readerPositionMessage)
+    fun notice(): ReaderPositionMessage? = if (suppressRestoreNotice) null else checkpoint?.restore?.notice?.let(::readerPositionMessage)
         ?.takeUnless { it == ReaderPositionMessage.LOST && opening != null && opening.index != checkpoint.restore.viewport.index }
 }
 
@@ -54,11 +56,17 @@ internal suspend fun prepareReaderCheckpoint(
     checkpoints: ReaderCheckpoints,
     legacy: LegacyReaderViewport?,
     readProgress: Float = 0f,
+    read: Boolean = true,
 ): ReaderContent {
-    val load = checkpoints.open(content.projection, content.storageObservation, legacy)
+    val place = effectivePlace(read, readProgress.toDouble())
+    val resetToStart = !read && place == 0.0 && readProgress.toDouble().let { it.isFinite() && it >= 1.0 }
+    val load = checkpoints.open(content.projection, content.storageObservation, if (resetToStart) null else legacy)
+    if (resetToStart) {
+        return content.prepared(load, PageTarget(0), suppressRestoreNotice = true)
+    }
     // A place without a legacy position came from another device or from read-aloud, after whatever is kept here.
-    val own = load.restore.viewport.takeIf { legacy != null || load.restore.logical != null && readProgress <= 0f }
-    val opening = if (content.projection.body.isEmpty()) null else ReaderPage.opening(content.projection, own, readProgress.toDouble())
+    val own = load.restore.viewport.takeIf { legacy != null || load.restore.logical != null && place <= 0.0 }
+    val opening = if (content.projection.body.isEmpty()) null else ReaderPage.opening(content.projection, own, place)
     return content.prepared(load, opening)
 }
 

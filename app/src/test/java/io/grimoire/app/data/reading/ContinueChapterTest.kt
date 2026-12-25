@@ -167,6 +167,10 @@ class ContinueChapterTest {
         assertTrue(shouldShowContinueLabel(untouched, ResolvedResume("/c/1", 2_000L)))
         assertTrue(shouldShowContinueLabel(listOf(chapter(1, progress = 0.4f), chapter(2)), null))
         assertTrue(shouldShowContinueLabel(listOf(chapter(1, read = true), chapter(2)), null))
+        // Unread chapter whose stored progress stayed at 1.0 (marked unread after finishing) counts as 0.
+        assertFalse(shouldShowContinueLabel(listOf(chapter(1, read = false, progress = 1f), chapter(2)), null))
+        // Partial progress below 1.0 still shows Continue.
+        assertTrue(shouldShowContinueLabel(listOf(chapter(1, read = false, progress = 0.99f), chapter(2)), null))
     }
 
     @Test

@@ -4,6 +4,7 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.reading.place.ContinueChapter
 import io.grimoire.reading.place.ContinueRule
+import io.grimoire.reading.place.effectivePlace
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncLimits
 import io.grimoire.reading.sync.SyncRecord
@@ -61,7 +62,7 @@ internal fun selectContinueChapter(
 ): ChapterEntity? {
     val sorted = chapters.sortedBy { it.chapterNumber }
     val opened = resume?.let { last -> sorted.indexOfFirst { it.url == last.chapterUrl } }
-    val states = sorted.map { ContinueChapter(it.read, it.locked, it.readProgress.toDouble(), it.firstReadAt) }
+    val states = sorted.map { ContinueChapter(it.read, it.locked, effectivePlace(it.read, it.readProgress.toDouble()), it.firstReadAt) }
     return ContinueRule.select(states, opened, resume?.openedAt)?.let(sorted::get)
 }
 
@@ -72,4 +73,4 @@ internal fun selectContinueChapter(
 internal fun shouldShowContinueLabel(
     chapters: List<ChapterEntity>,
     resume: ResolvedResume?,
-): Boolean = resume != null || chapters.any { it.read || it.readProgress > 0f }
+): Boolean = resume != null || chapters.any { it.read || effectivePlace(it.read, it.readProgress.toDouble()) > 0.0 }

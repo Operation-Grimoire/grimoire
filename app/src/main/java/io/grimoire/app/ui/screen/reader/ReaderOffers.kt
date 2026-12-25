@@ -4,6 +4,7 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.KeptPlaceEntity
 import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
+import io.grimoire.reading.place.effectivePlace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -109,16 +110,19 @@ internal class ReaderOpening(val chapter: ChapterEntity, val moved: Boolean = fa
  * its end: it opens where this device was.
  */
 internal fun readerOpening(before: ChapterEntity, after: ChapterEntity, asked: Boolean): ReaderOpening {
+    val beforePlace = effectivePlace(before.read, before.readProgress.toDouble())
     val finished = asked && after.read && !before.read
     if (finished) {
+        val resetToStart = !before.read && before.readProgress >= 1f
         val here = after.copy(
-            readProgress = before.readProgress,
-            readAnchorItemIndex = before.readAnchorItemIndex,
-            readAnchorItemOffset = before.readAnchorItemOffset,
+            readProgress = beforePlace.toFloat(),
+            readAnchorItemIndex = if (resetToStart) 0 else before.readAnchorItemIndex,
+            readAnchorItemOffset = if (resetToStart) 0 else before.readAnchorItemOffset,
         )
         return ReaderOpening(here, finished = true)
     }
-    val place = PlaceRule.opensAt(before.readProgress.toDouble(), after.readProgress.toDouble(), hasMoved = false, finishedMeanwhile = false)
+    val afterPlace = effectivePlace(after.read, after.readProgress.toDouble())
+    val place = PlaceRule.opensAt(beforePlace, afterPlace, hasMoved = false, finishedMeanwhile = false)
     return ReaderOpening(after, moved = asked && place != null)
 }
 

@@ -210,6 +210,15 @@ class ReaderViewModel @Inject constructor(
         chapters.getOrNull(idx)?.withReaderPosition(position)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    /**
+     * Chapter percentage shown in the reader top bar. Uses the live viewport position while the
+     * reader is scrolling (so reaching the end shows 100% before the async read mark lands), and
+     * applies the shared unread-finished rule otherwise.
+     */
+    val chapterPercent: StateFlow<Int> = combine(_chapters, _currentIndex, livePosition) { chapters, idx, position ->
+        readerChapterPercent(chapters.getOrNull(idx), position)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     val hasPrev: StateFlow<Boolean> = combine(_chapters, _currentIndex) { _, idx ->
         idx > 0
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -585,15 +594,17 @@ class ReaderViewModel @Inject constructor(
                 withTimeoutOrNull(APPLIED_MILLIS) { syncRunner.applied() }
                 val opening = readerOpening(before, chapterDao.getByUrl(chapter.novelId, chapter.url) ?: before, asked = asked?.job != null)
                 val fresh = opening.chapter
+                val resetToStart = !fresh.read && fresh.readProgress >= 1f
                 val legacyViewport = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
-                    fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0
+                    !resetToStart && (fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0)
                 }
-                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress)
+                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress, fresh.read)
                 // Some extensions return normally even after cancellation.
                 currentCoroutineContext().ensureActive()
                 if (_chapters.value.getOrNull(_currentIndex.value)?.id != chapter.id) return@launch
-                if (fresh != chapter && livePosition.value?.chapterId != chapter.id) {
-                    _chapters.update { list -> list.map { if (it.id == fresh.id) fresh else it } }
+                val shown = if (resetToStart) fresh.copy(readProgress = 0f, readAnchorItemIndex = 0, readAnchorItemOffset = 0) else fresh
+                if (shown != chapter && livePosition.value?.chapterId != chapter.id) {
+                    _chapters.update { list -> list.map { if (it.id == shown.id) shown else it } }
                 }
                 openedElsewhere.value = opening.moved
                 finishedElsewhere.value = opening.finished

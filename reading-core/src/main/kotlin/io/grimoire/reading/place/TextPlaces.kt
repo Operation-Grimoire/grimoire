@@ -112,6 +112,14 @@ fun offsetOfLetter(text: CharSequence, letter: Int): Int {
     return if (last > 0 && text[last].isLowSurrogate() && text[last - 1].isHighSurrogate()) last - 1 else last
 }
 
+/**
+ * The effective reading place of a chapter for opening, Continue and percentages:
+ * an unread chapter whose stored place is finished (`>= 1.0`) counts as `0.0` (the start).
+ * Any finite place below `1.0`, and any read chapter, stays as it is.
+ */
+fun effectivePlace(read: Boolean, place: Double): Double =
+    if (!read && place.isFinite() && place >= 1.0) 0.0 else place
+
 /** [place] in whole percent. 100 is a finished chapter and nothing less. */
 fun shownPercent(place: Double): Int = when {
     !place.isFinite() || place <= 0 -> 0
@@ -119,3 +127,6 @@ fun shownPercent(place: Double): Int = when {
     // 0.29 * 100 is a little less than 29, and more so when 0.29 was kept as a Float.
     else -> Math.floor(place * 100 + 1e-5).toInt().coerceAtMost(99)
 }
+
+/** [place] in whole percent, applying [effectivePlace] so an unread finished chapter shows 0. */
+fun shownPercent(read: Boolean, place: Double): Int = shownPercent(effectivePlace(read, place))

@@ -107,4 +107,21 @@ class TextPlacesTest {
         assertEquals(listOf(0, 0, 0, 29, 93, 99, 100, 100, 0), listOf(-1.0, 0.0, 0.009, 0.29, 0.939, 0.99999, 1.0, 2.0, Double.NaN).map(::shownPercent))
         for (percent in 0..100) assertEquals(percent, shownPercent((percent / 100f).toDouble()))
     }
+
+    @Test fun anUnreadFinishedChapterCountsAsStartWhilePartialPlacesStay() {
+        assertEquals(0.0, effectivePlace(read = false, place = 1.0), 0.0)
+        assertEquals(0.0, effectivePlace(read = false, place = 1.5), 0.0)
+        assertEquals(0.99999, effectivePlace(read = false, place = 0.99999), 0.0)
+        assertEquals(0.45, effectivePlace(read = false, place = 0.45), 0.0)
+        assertEquals(0.0, effectivePlace(read = false, place = 0.0), 0.0)
+        assertTrue(effectivePlace(read = false, place = Double.NaN).isNaN())
+        assertEquals(1.0, effectivePlace(read = true, place = 1.0), 0.0)
+        assertEquals(0.45, effectivePlace(read = true, place = 0.45), 0.0)
+
+        assertEquals(0, shownPercent(read = false, place = 1.0))
+        assertEquals(0, shownPercent(read = false, place = 1.5))
+        assertEquals(99, shownPercent(read = false, place = 0.99999))
+        assertEquals(45, shownPercent(read = false, place = 0.45))
+        assertEquals(100, shownPercent(read = true, place = 1.0))
+    }
 }

@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.tts.SpokenPlace
+import io.grimoire.reading.place.shownPercent
 import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.app.data.preferences.resolveMarkAsReadStrategy
 import io.grimoire.reading.anchor.ReadingAnchor
@@ -36,6 +37,17 @@ internal fun ChapterEntity.withReaderPosition(position: ReaderPosition?): Chapte
 /** As read-aloud saves it: the page has no position of its own then. */
 internal fun ChapterEntity.at(place: SpokenPlace): ChapterEntity =
     copy(readProgress = place.fraction, readAnchorItemIndex = 0, readAnchorItemOffset = 0)
+
+/**
+ * Chapter percentage for the reader top bar: active scrolling shows the live position directly
+ * (so finishing right now never drops to 0% before the read mark arrives); otherwise an unread
+ * finished chapter counts as 0%.
+ */
+internal fun readerChapterPercent(chapter: ChapterEntity?, live: ReaderPosition?): Int {
+    if (chapter == null) return 0
+    if (live != null && live.chapterId == chapter.id) return shownPercent(live.fraction.toDouble())
+    return shownPercent(chapter.read, chapter.readProgress.toDouble())
+}
 
 internal fun acceptsReaderProgress(currentId: Long?, loadedId: Long?, reportedId: Long): Boolean =
     currentId == reportedId && loadedId == reportedId

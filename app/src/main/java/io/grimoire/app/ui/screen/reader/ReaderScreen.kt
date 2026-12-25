@@ -13,7 +13,6 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
-import io.grimoire.reading.place.shownPercent
 import io.grimoire.reading.state.AndroidViewportV1
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.LabeledActionButton
@@ -147,6 +146,7 @@ fun ReaderScreen(
         onDismiss = viewModel::stayInReader,
     )
     val currentChapter by viewModel.currentChapter.collectAsStateWithLifecycle()
+    val chapterPercent by viewModel.chapterPercent.collectAsStateWithLifecycle()
     val hasPrev by viewModel.hasPrev.collectAsStateWithLifecycle()
     val hasNext by viewModel.hasNext.collectAsStateWithLifecycle()
 
@@ -517,7 +517,7 @@ fun ReaderScreen(
             colors = colors,
             onBack = requestBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            chapterPercent = if (showChapterProgressPercent) shownPercent(currentChapter?.readProgress?.toDouble() ?: 0.0) else null,
+            chapterPercent = if (showChapterProgressPercent) chapterPercent else null,
             novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
             val read = currentChapter?.read == true

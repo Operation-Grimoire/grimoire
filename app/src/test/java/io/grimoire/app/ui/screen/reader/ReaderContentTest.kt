@@ -162,4 +162,27 @@ class ReaderContentTest {
         assertEquals(CheckpointNotice.EMPTY, empty.checkpoint!!.restore.notice)
         assertNull(empty.opening)
     }
+
+    @Test fun anUnreadFinishedChapterOpensAtStartEvenWithSavedLocalAnchors() = runBlocking {
+        val loaded = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
+        val endAnchor = loaded.projection.capture(4)!!
+        val dao = object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
+                ReadingSession("s1", observation, document, endAnchor)
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit =
+                CheckpointCommit.Committed(command.anchor, command.sequence, false)
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = endAnchor
+        }
+        val checkpoints = ReaderCheckpoints(dao)
+        // Stored progress = 1f, legacy anchor = end, reading_checkpoints = end, but read = false -> must open at Start (0)!
+        val opened = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 1f, read = false)
+        assertEquals(PageTarget(0), opened.opening)
+        assertNull(opened.notice())
+        // Partial progress below 1.0 still restores the saved anchor (index 4).
+        val partial = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 0.5f, read = false)
+        assertEquals(PageTarget(4), partial.opening)
+        // Read chapter at 1.0 still opens at the end.
+        val readEnd = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 1f, read = true)
+        assertEquals(PageTarget(4), readEnd.opening)
+    }
 }

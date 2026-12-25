@@ -51,6 +51,23 @@ class ReaderOffersTest {
         assertEquals(ReaderOffer.Finished, offer(opening.chapter, finished = true))
         // One that was read before opens as always.
         assertFalse(readerOpening(chapter(1f, read = true), chapter(1f, read = true), asked = true).finished)
+        // One marked unread locally (read = false, stored progress = 1f, stale anchor) still opens at 0 and shows the offer.
+        val unreadFinished = readerOpening(chapter(1f, read = false, anchor = 42), chapter(1f, read = true), asked = true)
+        assertEquals(0f, unreadFinished.chapter.readProgress)
+        assertEquals(0, unreadFinished.chapter.readAnchorItemIndex)
+        assertTrue(unreadFinished.finished)
+        assertEquals(ReaderOffer.Finished, offer(unreadFinished.chapter, finished = true))
+        // Marked unread locally, fetch brings nothing new: does not falsely report moved.
+        assertFalse(readerOpening(chapter(1f, read = false), chapter(1f, read = false), asked = true).moved)
+    }
+
+    @Test fun readerChapterPercentCountsUnreadFinishedAsZeroButNeverJumpsWhileFinishingLive() {
+        val unreadFinished = chapter(1f, read = false)
+        assertEquals(0, readerChapterPercent(unreadFinished, live = null))
+        // Reader just scrolled to the bottom right now, before the async read mark arrives: shows 100%.
+        assertEquals(100, readerChapterPercent(unreadFinished, live = ReaderPosition(1, 1f, 5, 0)))
+        assertEquals(50, readerChapterPercent(chapter(0.5f, read = false), live = null))
+        assertEquals(100, readerChapterPercent(chapter(1f, read = true), live = null))
     }
 
     @Test fun theLastChapterFinishedElsewhereIsReadAlthoughNothingIsOffered() {
