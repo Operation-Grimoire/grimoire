@@ -5,6 +5,7 @@ import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.reading.sync.LocalBooks
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,12 +57,12 @@ class LibraryRemoval internal constructor(
     val removed: StateFlow<RemovedNovels?> = _removed.asStateFlow()
 
     /** Null when [ids] can go without a question. */
-    suspend fun question(ids: Set<Long>): RemovalQuestion? {
+    suspend fun question(ids: Set<Long>): RemovalQuestion? = withContext(Dispatchers.IO) {
         val novels = ids.chunked(QUERY_LIMIT).flatMap { novelDao.getByIds(it) }
         val imported = novels.filter { it.sourceId == LOCAL_SOURCE_ID }
-        if (imported.isEmpty()) return null
+        if (imported.isEmpty()) return@withContext null
         val account = signedIn()
-        return RemovalQuestion(
+        RemovalQuestion(
             ids = ids,
             title = novels.singleOrNull()?.effectiveTitle,
             imported = imported.size,
@@ -81,7 +82,9 @@ class LibraryRemoval internal constructor(
         novels.ids.chunked(QUERY_LIMIT).forEach { novelDao.returnToLibrary(it) }
     }
 
-    fun isRecent(novels: RemovedNovels): Boolean = now() - novels.at in 0..MESSAGE_LIFE_MS
+    /** Whether the message is still worth showing: it is not long ago, and none of them was added again since. */
+    suspend fun isCurrent(novels: RemovedNovels): Boolean = now() - novels.at in 0..MESSAGE_LIFE_MS &&
+        novels.ids.chunked(QUERY_LIMIT).none { ids -> novelDao.getByIds(ids).any { it.favorite } }
 
     fun messageShown(novels: RemovedNovels) {
         _removed.compareAndSet(novels, null)

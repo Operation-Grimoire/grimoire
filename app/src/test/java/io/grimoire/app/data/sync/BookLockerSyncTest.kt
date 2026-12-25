@@ -22,7 +22,13 @@ import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +52,7 @@ class BookLockerSyncTest {
     private val imported = ArrayList<Pair<String, String?>>()
     private var importFailure: Throwable? = null
     private var changes = 0
+    private var whileImporting: suspend () -> Unit = {}
     private val books by lazy { folder.newFolder("books") }
 
     private val sync = BookLockerSync(
@@ -54,6 +61,7 @@ class BookLockerSyncTest {
         original = { url -> place(url)?.takeIf { it.isFile } },
         place = ::place,
         imported = { url, name ->
+            whileImporting()
             importFailure?.let { failure ->
                 if (failure is CancellationException) throw failure
                 return@BookLockerSync Result.failure<Unit>(failure)
@@ -330,6 +338,20 @@ class BookLockerSyncTest {
         assertTrue(place(url)!!.isFile)
         assertFalse(view().cloudOnly)
         assertNull(view().transfer)
+    }
+
+    @Test fun aDownloadGoesOnWhenThePageIsLeft() = runBlocking {
+        row(); record(file)
+        val begun = CompletableDeferred<Unit>()
+        val goOn = CompletableDeferred<Unit>()
+        whileImporting = { begun.complete(Unit); goOn.await() }
+        val page = launch(Dispatchers.Default) { sync.download(url) }
+        begun.await()
+        page.cancelAndJoin()
+        goOn.complete(Unit)
+        withTimeout(5_000) { sync.transfers.first { url !in it } }
+        assertTrue(place(url)!!.isFile)
+        assertEquals(listOf(url), imported.map { it.first })
     }
 
     @Test fun aCancelledImportDuringDownloadRemovesThePlacedFileAndClearsTransfer() = runBlocking {

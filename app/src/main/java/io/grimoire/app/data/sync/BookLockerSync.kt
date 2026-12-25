@@ -21,6 +21,10 @@ import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSqlDatabase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -130,6 +134,8 @@ class BookLockerSync(
     private val session: () -> SyncSession?,
     /** Asks for a sync, after something changed the service's records. */
     private val changed: () -> Unit = {},
+    /** A download goes on here when the page it was asked for on is left. */
+    private val downloads: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : SyncedBookFiles {
     private val _transfers = MutableStateFlow<Map<String, BookTransfer>>(emptyMap())
 
@@ -334,9 +340,12 @@ class BookLockerSync(
 
     /**
      * Downloads the file of the book at [novelUrl] from the Book Locker and makes the book
-     * readable from it. False, with the reason in [transfers], when it could not.
+     * readable from it. False, with the reason in [transfers], when it could not. It goes on
+     * when the caller is cancelled.
      */
-    suspend fun download(novelUrl: String): Boolean {
+    suspend fun download(novelUrl: String): Boolean = downloads.async { fetch(novelUrl) }.await()
+
+    private suspend fun fetch(novelUrl: String): Boolean {
         val key = LocalBooks.parse(novelUrl) ?: return false
         val running = session() ?: return false
         val target = place(novelUrl) ?: return false

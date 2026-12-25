@@ -12,7 +12,10 @@ import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.ui.library.CloudBookState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,10 +37,12 @@ class CloudBooks internal constructor(
     private val transfers: StateFlow<Map<String, BookTransfer>>,
     private val database: SyncSqlDatabase,
     private val hasFile: (novelUrl: String) -> Boolean,
+    /** Where the rest of the books go on when the page they were asked for on is left. */
+    private val downloads: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val fetch: suspend (novelUrl: String) -> Boolean,
 ) {
     @Inject constructor(favorites: LibraryFavorites, books: BookLockerSync, database: AppDatabase, files: BookFileStore) : this(
-        favorites.favorites, books.version, books.transfers, RoomSyncDatabase(database), { files.original(it) != null }, books::download,
+        favorites.favorites, books.version, books.transfers, RoomSyncDatabase(database), { files.original(it) != null }, fetch = books::download,
     )
 
     /** The books that are not here, by novel URL. */
@@ -64,7 +69,9 @@ class CloudBooks internal constructor(
     }
 
     /** Downloads the books at [urls], one after another. Null, or why the first of them that failed did. */
-    suspend fun download(urls: List<String>): BookFileProblem? {
+    suspend fun download(urls: List<String>): BookFileProblem? = downloads.async { fetchAll(urls) }.await()
+
+    private suspend fun fetchAll(urls: List<String>): BookFileProblem? {
         var first: BookFileProblem? = null
         for (url in urls) {
             if (transfers.value[url] == BookTransfer.Downloading || fetch(url)) continue

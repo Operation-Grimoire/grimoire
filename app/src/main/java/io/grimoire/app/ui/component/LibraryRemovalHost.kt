@@ -60,7 +60,7 @@ class LibraryRemovalViewModel @Inject constructor(private val removal: LibraryRe
         viewModelScope.launch { removal.undo(novels) }
     }
 
-    fun isRecent(novels: RemovedNovels): Boolean = removal.isRecent(novels)
+    suspend fun isCurrent(novels: RemovedNovels): Boolean = removal.isCurrent(novels)
     fun messageShown(novels: RemovedNovels) = removal.messageShown(novels)
 }
 
@@ -84,7 +84,7 @@ fun LibraryRemovalHost(
     LaunchedEffect(removed) {
         val novels = removed ?: return@LaunchedEffect
         currentOnRemoved(novels.ids)
-        if (viewModel.isRecent(novels)) {
+        if (viewModel.isCurrent(novels)) {
             snackbarHostState.currentSnackbarData?.dismiss()
             val result = snackbarHostState.showSnackbar(
                 if (novels.ids.size == 1) resources.getString(R.string.library_removed)

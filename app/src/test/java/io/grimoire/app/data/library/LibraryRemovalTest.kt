@@ -27,8 +27,8 @@ class LibraryRemovalTest {
 
     private val dao = object : NovelDao by unused() {
         override suspend fun getByIds(ids: List<Long>) = phone.database.sql.query(
-            "SELECT id, sourceId, url, title, overrideTitle FROM novels WHERE id IN (${ids.joinToString()})", emptyList(),
-        ) { NovelEntity(id = it.long(0)!!, sourceId = it.long(1)!!, url = it.text(2)!!, title = it.text(3)!!, overrideTitle = it.text(4)) }
+            "SELECT id, sourceId, url, title, overrideTitle, favorite FROM novels WHERE id IN (${ids.joinToString()})", emptyList(),
+        ) { NovelEntity(id = it.long(0)!!, sourceId = it.long(1)!!, url = it.text(2)!!, title = it.text(3)!!, overrideTitle = it.text(4), favorite = it.long(5) == 1L) }
 
         override suspend fun leaveLibrary(ids: List<Long>, now: Long) =
             phone.exec(LEAVE_LIBRARY.replace(":ids", ids.joinToString()).replace(":now", "$now"))
@@ -126,9 +126,14 @@ class LibraryRemovalTest {
         removal.remove(setOf(novel), canUndo = true)
         val removed = removal.removed.value!!
         assertEquals(RemovedNovels(setOf(novel), canUndo = true, at = now), removed)
-        assertTrue(removal.isRecent(removed))
+        assertTrue(removal.isCurrent(removed))
+        // Added again on the page it was removed on: the library has nothing to say about it.
+        removal.undo(removed)
+        assertFalse(removal.isCurrent(removed))
+        removal.remove(setOf(novel), canUndo = true)
+        assertTrue(removal.isCurrent(removed))
         now += 11_000
-        assertFalse(removal.isRecent(removed))
+        assertFalse(removal.isCurrent(removed))
         // The message of a later removal is not cleared by an earlier one.
         removal.remove(setOf(novel), canUndo = false)
         removal.messageShown(removed)
