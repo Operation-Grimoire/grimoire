@@ -32,7 +32,7 @@ ui/                  Compose UI (Scaffold, NavHost, screens, ViewModels)
   theme/               Android wrapper (dynamic color, system bars); palettes live in :shared-ui
   update/
 data/
-  local/               Room: AppDatabase, 12 DAOs, 14 entities
+  local/               Room: AppDatabase, 13 DAOs, 16 entities
   preferences/         16 DataStore-backed pref classes + PreferenceStore
   source/              ChapterListFetcher + paginated-source helpers
   download/            DownloadManager / Service / ChapterImageStore
