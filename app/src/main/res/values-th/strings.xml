@@ -133,6 +133,7 @@
     <string name="action_select_all">เลือกทั้งหมด</string>
     <string name="move_to_category_title">ย้ายไปยังหมวดหมู่</string>
     <string name="current_category">หมวดหมู่ปัจจุบัน</string>
+    <string name="category_uncategorized">ไม่มีหมวดหมู่</string>
     <string name="unlock_hidden_categories">ปลดล็อกหมวดหมู่ที่ซ่อน</string>
 
     <!-- Library filters and sorting -->

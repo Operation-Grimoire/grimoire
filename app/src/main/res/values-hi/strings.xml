@@ -140,6 +140,7 @@
     <string name="action_select_all">सभी चुनें</string>
     <string name="move_to_category_title">श्रेणी में ले जाएँ</string>
     <string name="current_category">मौजूदा श्रेणी</string>
+    <string name="category_uncategorized">बिना श्रेणी</string>
     <string name="unlock_hidden_categories">छिपी श्रेणियाँ अनलॉक करें</string>
 
     <!-- Library filters and sorting -->

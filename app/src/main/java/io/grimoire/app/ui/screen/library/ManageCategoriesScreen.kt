@@ -2,6 +2,8 @@ package io.grimoire.app.ui.screen.library
 
 import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.ActionsMenu
+import io.grimoire.app.ui.component.changedCategoryName
+import io.grimoire.app.ui.component.shownName
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
@@ -82,7 +84,7 @@ fun ManageCategoriesScreen(
 
     BackHandler(enabled = editingId != null) { editingId = null }
 
-    val deletedMessage = deleted?.let { stringResource(R.string.library_category_deleted, it.category.name) }
+    val deletedMessage = deleted?.let { stringResource(R.string.library_category_deleted, it.category.shownName()) }
     val undoLabel = stringResource(R.string.action_undo)
     LaunchedEffect(deleted) {
         val notice = deleted ?: return@LaunchedEffect
@@ -128,10 +130,10 @@ fun ManageCategoriesScreen(
                     ReorderableItem {
                         if (editingId == category.id) {
                             CategoryNameField(
-                                initial = category.name,
+                                initial = category.shownName(),
                                 saveLabel = stringResource(R.string.action_save),
                                 onSave = { name ->
-                                    if (name != category.name) viewModel.rename(category, name)
+                                    viewModel.rename(category, name)
                                     editingId = null
                                 },
                                 onCancel = { editingId = null },
@@ -203,7 +205,7 @@ private fun CategoryRow(
 ) {
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = { Text(category.name) },
+        headlineContent = { Text(category.shownName()) },
         leadingContent = {
             Icon(
                 AppIcons.DragHandle,
@@ -244,7 +246,7 @@ private fun CategoryMenu(
     )
 }
 
-/** A category's name being typed, in the place of its row. */
+/** A category's name being typed, in the place of its row. [onSave] gets it only when it is another than [initial]. */
 @Composable
 private fun CategoryNameField(
     initial: String,
@@ -255,7 +257,10 @@ private fun CategoryNameField(
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length)))
     }
-    val name = value.text.trim()
+    // What the field began with stays with what was typed, also when the language changes in between.
+    val began = rememberSaveable { initial }
+    val hasName = value.text.isNotBlank()
+    val save = { changedCategoryName(value.text, began)?.let(onSave) ?: onCancel() }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -268,14 +273,14 @@ private fun CategoryNameField(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Done,
             ),
-            keyboardActions = KeyboardActions(onDone = { if (name.isNotEmpty()) onSave(name) }),
+            keyboardActions = KeyboardActions(onDone = { if (hasName) save() }),
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
         )
         Row(Modifier.align(Alignment.End)) {
             TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
-            TextButton(onClick = { onSave(name) }, enabled = name.isNotEmpty()) { Text(saveLabel) }
+            TextButton(onClick = save, enabled = hasName) { Text(saveLabel) }
         }
     }
 }

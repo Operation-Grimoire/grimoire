@@ -140,6 +140,7 @@
     <string name="action_select_all">Select all</string>
     <string name="move_to_category_title">Move to category</string>
     <string name="current_category">Current category</string>
+    <string name="category_uncategorized">Uncategorized</string>
     <string name="unlock_hidden_categories">Unlock hidden categories</string>
 
     <!-- Library filters and sorting -->

@@ -134,6 +134,7 @@
     <string name="action_select_all">Chọn tất cả</string>
     <string name="move_to_category_title">Chuyển vào danh mục</string>
     <string name="current_category">Danh mục hiện tại</string>
+    <string name="category_uncategorized">Chưa phân loại</string>
     <string name="unlock_hidden_categories">Mở khóa danh mục ẩn</string>
 
     <!-- Library filters and sorting -->

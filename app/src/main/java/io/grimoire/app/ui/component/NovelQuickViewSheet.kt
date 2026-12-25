@@ -145,7 +145,7 @@ fun NovelQuickViewSheet(
                             onOpenWebView = {},
                             categoryName = categories.firstOrNull { cat ->
                                 if (cat.isDefault) categoryId == null else cat.id == categoryId
-                            }?.name.takeIf { isFavorite },
+                            }?.shownName().takeIf { isFavorite },
                             onEditCategory = { showCategorySheet = true },
                             userRating = null,
                             onRate = {},

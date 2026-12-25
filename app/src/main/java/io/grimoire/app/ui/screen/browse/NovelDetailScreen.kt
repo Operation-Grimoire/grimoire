@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.app.ui.component.shownName
 import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.launchPicker
@@ -722,7 +723,7 @@ fun NovelDetailScreen(
                                     categoryName = if (isFavorite && categories.isNotEmpty()) {
                                         categories.firstOrNull { cat ->
                                             if (cat.isDefault) categoryId == null else cat.id == categoryId
-                                        }?.name ?: "—"
+                                        }?.shownName() ?: "—"
                                     } else {
                                         null
                                     },

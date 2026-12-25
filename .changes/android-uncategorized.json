@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Novels without a category are under \"Uncategorized\", in your language, instead of \"Default\". A name you gave it stays."
+    }
+  ],
+  "desktop": []
+}

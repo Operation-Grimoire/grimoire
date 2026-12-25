@@ -133,6 +133,7 @@
     <string name="action_select_all">全选</string>
     <string name="move_to_category_title">移动到分类</string>
     <string name="current_category">当前分类</string>
+    <string name="category_uncategorized">未分类</string>
     <string name="unlock_hidden_categories">解锁隐藏分类</string>
 
     <!-- 书库筛选与排序 -->

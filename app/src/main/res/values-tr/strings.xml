@@ -138,6 +138,7 @@
     <string name="action_select_all">Tümünü seç</string>
     <string name="move_to_category_title">Kategoriye taşı</string>
     <string name="current_category">Geçerli kategori</string>
+    <string name="category_uncategorized">Kategorisiz</string>
     <string name="unlock_hidden_categories">Gizli kategorilerin kilidini aç</string>
 
     <!-- Library filters and sorting -->

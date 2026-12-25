@@ -152,6 +152,7 @@
     <string name="action_select_all">Выбрать все</string>
     <string name="move_to_category_title">Переместить в категорию</string>
     <string name="current_category">Текущая категория</string>
+    <string name="category_uncategorized">Без категории</string>
     <string name="unlock_hidden_categories">Разблокировать скрытые категории</string>
 
     <!-- Library filters and sorting -->

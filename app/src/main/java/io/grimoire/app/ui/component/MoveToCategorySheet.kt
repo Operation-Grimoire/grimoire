@@ -88,7 +88,7 @@ fun MoveToCategorySheet(
                         )
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text(cat.name) },
+                            headlineContent = { Text(cat.shownName()) },
                             trailingContent = if (isCurrent) {
                                 {
                                     Icon(

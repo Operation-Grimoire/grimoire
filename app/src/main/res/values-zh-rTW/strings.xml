@@ -134,6 +134,7 @@
     <string name="action_select_all">全選</string>
     <string name="move_to_category_title">移至分類</string>
     <string name="current_category">目前分類</string>
+    <string name="category_uncategorized">未分類</string>
     <string name="unlock_hidden_categories">解鎖隱藏分類</string>
 
     <!-- Library filters and sorting -->

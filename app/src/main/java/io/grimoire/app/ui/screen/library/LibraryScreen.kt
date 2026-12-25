@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.ui.component.shownName
 import io.grimoire.app.ui.component.launchPicker
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.app.ui.tour.TourKey
@@ -226,7 +227,7 @@ fun LibraryScreen(
 
     val allCategoryLabel = stringResource(R.string.library_all)
     val tabs = displayedTabs.map {
-        if (it.categoryId == ALL_TAB_CATEGORY_ID) allCategoryLabel else it.label.orEmpty()
+        it.category?.shownName() ?: allCategoryLabel
     }
     // Parallel to `tabs`: the category id behind each tab, or ALL_TAB_CATEGORY_ID for "All".
     val tabCategoryIds = displayedTabs.map { it.categoryId }

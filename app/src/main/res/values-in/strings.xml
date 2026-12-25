@@ -134,6 +134,7 @@
     <string name="action_select_all">Pilih semua</string>
     <string name="move_to_category_title">Pindahkan ke kategori</string>
     <string name="current_category">Kategori saat ini</string>
+    <string name="category_uncategorized">Tanpa kategori</string>
     <string name="unlock_hidden_categories">Buka kunci kategori tersembunyi</string>
 
     <!-- Library filters and sorting -->

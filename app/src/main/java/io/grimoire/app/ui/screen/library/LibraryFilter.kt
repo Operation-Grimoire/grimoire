@@ -44,7 +44,8 @@ internal data class LibraryFilterInputs(
 
 internal data class LibraryTab(
     val categoryId: Long,
-    val label: String?,
+    /** Null for the All tab. */
+    val category: CategoryEntity?,
     val novels: List<NovelEntity>?,
     /** False when the tab holds nothing even without a search or filter. */
     val hasNovels: Boolean = true,
@@ -100,11 +101,10 @@ internal fun resolveRestoreTargetPage(
 internal fun buildLibraryTabs(inputs: LibraryFilterInputs): List<LibraryTab> {
     val tabSpecs = buildList {
         if (inputs.showAllTab) {
-            // The synthetic tab label is supplied by the UI so it follows the active locale.
-            add(LibraryTab(categoryId = ALL_TAB_CATEGORY_ID, label = null, novels = null))
+            add(LibraryTab(categoryId = ALL_TAB_CATEGORY_ID, category = null, novels = null))
         }
         inputs.categories.forEach { cat ->
-            add(LibraryTab(categoryId = cat.id, label = cat.name, novels = null))
+            add(LibraryTab(categoryId = cat.id, category = cat, novels = null))
         }
     }
     if (tabSpecs.isEmpty()) return emptyList()

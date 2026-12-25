@@ -134,6 +134,7 @@
     <string name="action_select_all">すべて選択</string>
     <string name="move_to_category_title">カテゴリに移動</string>
     <string name="current_category">現在のカテゴリ</string>
+    <string name="category_uncategorized">カテゴリなし</string>
     <string name="unlock_hidden_categories">非表示カテゴリのロックを解除</string>
 
     <!-- Library filters and sorting -->

@@ -194,6 +194,7 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Backup format | `data/backup/BackupModels.kt` |
 | The text of an EPUB chapter: what counts, paragraphs, title (one rule for Android and Desktop, `docs/epub-text.md`) | `reading-core`'s `io.grimoire.reading.epub` + `EpubDocumentTest`; reading the file is `data/epub/EpubParser.kt` |
 | Storing a parsed book (rows stay, the saved place moves), and new text for books already in the library | `data/book/BookChapterWriter.kt`, `BookText.kt` + `BookTextTest`, `BookTextUpdater.kt` |
+| The name to show for a category ("Uncategorized" for the built-in one until the user names it; never show `CategoryEntity.name`) | `ui/component/CategoryName.kt` + `CategoryNameTest` |
 | Which imported books are in the Book Locker only | `data/library/CloudBooks.kt` |
 | Why a book was not imported (typed failure → localized text) | `data/book/BookImportFailure.kt` |
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |

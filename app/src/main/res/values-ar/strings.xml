@@ -164,6 +164,7 @@
     <string name="action_select_all">تحديد الكل</string>
     <string name="move_to_category_title">نقل إلى فئة</string>
     <string name="current_category">الفئة الحالية</string>
+    <string name="category_uncategorized">بدون فئة</string>
     <string name="unlock_hidden_categories">فتح قفل الفئات المخفية</string>
 
     <!-- Library filters and sorting -->

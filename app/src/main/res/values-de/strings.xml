@@ -139,6 +139,7 @@
     <string name="action_select_all">Alle auswählen</string>
     <string name="move_to_category_title">In Kategorie verschieben</string>
     <string name="current_category">Aktuelle Kategorie</string>
+    <string name="category_uncategorized">Ohne Kategorie</string>
     <string name="unlock_hidden_categories">Versteckte Kategorien entsperren</string>
 
     <!-- Library filters and sorting -->

@@ -146,6 +146,7 @@
     <string name="action_select_all">Seleccionar todo</string>
     <string name="move_to_category_title">Mover a categoría</string>
     <string name="current_category">Categoría actual</string>
+    <string name="category_uncategorized">Sin categoría</string>
     <string name="unlock_hidden_categories">Desbloquear categorías ocultas</string>
 
     <!-- Library filters and sorting -->

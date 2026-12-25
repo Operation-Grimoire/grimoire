@@ -152,6 +152,7 @@
     <string name="action_select_all">Zaznacz wszystko</string>
     <string name="move_to_category_title">Przenieś do kategorii</string>
     <string name="current_category">Bieżąca kategoria</string>
+    <string name="category_uncategorized">Bez kategorii</string>
     <string name="unlock_hidden_categories">Odblokuj ukryte kategorie</string>
 
     <!-- Library filters and sorting -->
