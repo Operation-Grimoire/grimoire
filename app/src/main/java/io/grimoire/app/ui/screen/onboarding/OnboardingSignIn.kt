@@ -50,6 +50,7 @@ import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.CheckCircle
 import io.grimoire.ui.icon.ErrorOutline
 import io.grimoire.ui.icon.Info
+import io.grimoire.ui.icon.PauseCircle
 import io.grimoire.ui.icon.Restore
 import io.grimoire.ui.icon.Schedule
 import io.grimoire.ui.icon.Sync
@@ -106,6 +107,7 @@ internal fun onboardingSignInState(
     account: AccountSyncState,
     network: NetworkState,
     offlineAttempted: Boolean,
+    awaitingPostRestoreSync: Boolean = false,
 ): OnboardingSignInState {
     if (account.signingIn) return OnboardingSignInState.SigningIn
     return when (account.mode()) {
@@ -132,15 +134,116 @@ internal fun onboardingSignInState(
             if (account.libraryChoice) {
                 OnboardingSignInState.LibraryChoice(info)
             } else {
+                val rawLine = syncLineOf(account.sync)
+                val effectiveLine = if (awaitingPostRestoreSync && rawLine is SyncLine.Synced) {
+                    SyncLine.Syncing
+                } else {
+                    rawLine
+                }
                 OnboardingSignInState.SignedIn(
                     account = info,
-                    syncLine = syncLineOf(account.sync),
+                    syncLine = effectiveLine,
                     syncProblem = account.problem,
                     signOutPending = account.signOutPending,
                 )
             }
         }
     }
+}
+
+/** Exact account-page message resource for every [AccountProblem]. */
+@StringRes
+internal fun AccountProblem.problemMessageRes(): Int = when (this) {
+    AccountProblem.NO_BROWSER -> R.string.account_problem_no_browser
+    AccountProblem.RESTORE_FAILED -> R.string.account_problem_restore
+    AccountProblem.CLEAR_FAILED -> R.string.account_problem_clear
+    AccountProblem.INVALID_REQUEST -> R.string.account_problem_invalid_request
+    AccountProblem.INVALID_GRANT -> R.string.account_problem_invalid_grant
+    AccountProblem.ACCESS_DENIED -> R.string.account_problem_access_denied
+    AccountProblem.RATE_LIMITED -> R.string.account_problem_rate_limited
+    AccountProblem.UNAVAILABLE -> R.string.account_problem_unavailable
+    AccountProblem.NETWORK -> R.string.account_problem_network
+    AccountProblem.STORAGE -> R.string.account_problem_storage
+    AccountProblem.SYNC_NOT_STARTED -> R.string.account_problem_sync_not_started
+    AccountProblem.SYNC_NOT_STOPPED -> R.string.account_problem_sync_not_stopped
+    AccountProblem.SIGN_IN_FAILED, AccountProblem.CANCELLED -> R.string.account_problem_sign_in_failed
+}
+
+internal enum class SignedInStatusKind {
+    SYNCING,
+    SYNCED,
+    OFF,
+    WAITING,
+    WARNING,
+    ERROR,
+}
+
+internal data class SignedInPresentation(
+    val kind: SignedInStatusKind,
+    @StringRes val problemMessageRes: Int?,
+    val showManage: Boolean,
+    val showRetry: Boolean,
+    val retryEnabled: Boolean,
+    val showSignOut: Boolean,
+    val showDismissProblem: Boolean,
+)
+
+/**
+ * Pure presentation model for [SignedInSummary] on Setup step 0, reusing the exact messages and
+ * recovery actions of Account & sync so no problem or pending sign-out is ever a dead end.
+ */
+internal fun signedInPresentation(state: OnboardingSignInState.SignedIn): SignedInPresentation {
+    val problem = state.syncProblem?.takeUnless { it == AccountProblem.CANCELLED }
+    val line = state.syncLine
+    if (problem != null) {
+        val showRetry = problem == AccountProblem.SYNC_NOT_STARTED
+        val showSignOut = problem == AccountProblem.SYNC_NOT_STOPPED ||
+            problem == AccountProblem.CLEAR_FAILED ||
+            problem == AccountProblem.STORAGE ||
+            state.signOutPending
+        return SignedInPresentation(
+            kind = SignedInStatusKind.ERROR,
+            problemMessageRes = problem.problemMessageRes(),
+            showManage = false,
+            showRetry = showRetry,
+            retryEnabled = !state.signOutPending,
+            showSignOut = showSignOut,
+            showDismissProblem = problem != AccountProblem.SYNC_NOT_STOPPED && !showSignOut,
+        )
+    }
+    if (state.signOutPending) {
+        return SignedInPresentation(
+            kind = SignedInStatusKind.OFF,
+            problemMessageRes = null,
+            showManage = false,
+            showRetry = false,
+            retryEnabled = false,
+            showSignOut = true,
+            showDismissProblem = false,
+        )
+    }
+    val kind = when (line) {
+        SyncLine.Syncing, SyncLine.Off -> SignedInStatusKind.SYNCING
+        is SyncLine.Synced -> SignedInStatusKind.SYNCED
+        SyncLine.Offline, is SyncLine.Waiting, is SyncLine.Retrying, SyncLine.NotProvisioned ->
+            SignedInStatusKind.WAITING
+        is SyncLine.Quota, is SyncLine.Rejected, SyncLine.Deleting -> SignedInStatusKind.WARNING
+        SyncLine.AccountUnavailable, SyncLine.NotAccepted, is SyncLine.Failed -> SignedInStatusKind.ERROR
+    }
+    val showManage = line.showManageAccount || line == SyncLine.AccountUnavailable
+    val showRetry = line is SyncLine.Failed || line == SyncLine.NotProvisioned ||
+        line == SyncLine.NotAccepted || line is SyncLine.Quota
+    val showSignOut = line == SyncLine.Deleting || line == SyncLine.AccountUnavailable ||
+        line == SyncLine.NotAccepted
+    return SignedInPresentation(
+        kind = kind,
+        problemMessageRes = null,
+        showManage = showManage,
+        showRetry = showRetry,
+        retryEnabled = true,
+        showSignOut = showSignOut,
+        showDismissProblem = false,
+    )
 }
 
 internal fun AccountProblem.toOnboardingFailure(): OnboardingSignInFailure = when (this) {
@@ -209,6 +312,9 @@ internal fun ReturningUserCard(
         }
     }
 
+    val isRestoring = restoreState is OnboardingRestoreState.Restoring
+    val isSigningIn = signInState is OnboardingSignInState.SigningIn
+
     OutlinedCard(
         shape = RoundedCornerShape(18.dp),
         modifier = modifier.fillMaxWidth(),
@@ -226,6 +332,7 @@ internal fun ReturningUserCard(
 
             CloudSignInSection(
                 state = signInState,
+                actionsEnabled = !isRestoring,
                 onSignIn = onSignIn,
                 onDismissFailure = onDismissSignInFailure,
                 onRetryRestoreSession = onRetryRestoreSession,
@@ -240,6 +347,7 @@ internal fun ReturningUserCard(
 
             BackupRestoreSection(
                 restoreState = restoreState,
+                actionsEnabled = !isSigningIn,
                 onPickBackup = onPickBackup,
                 onEnterLibrary = onEnterAfterRestore,
                 onDismissError = onDismissRestoreError,
@@ -252,6 +360,7 @@ internal fun ReturningUserCard(
 @Composable
 private fun CloudSignInSection(
     state: OnboardingSignInState,
+    actionsEnabled: Boolean,
     onSignIn: () -> Unit,
     onDismissFailure: () -> Unit,
     onRetryRestoreSession: () -> Unit,
@@ -289,7 +398,7 @@ private fun CloudSignInSection(
                 }
                 FilledTonalButton(
                     onClick = onSignIn,
-                    enabled = state == OnboardingSignInState.Idle,
+                    enabled = actionsEnabled && state == OnboardingSignInState.Idle,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
@@ -357,15 +466,16 @@ private fun CloudSignInSection(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilledTonalButton(onClick = onRetryRestoreSession) {
+                        FilledTonalButton(onClick = onRetryRestoreSession, enabled = actionsEnabled) {
                             Text(stringResource(R.string.account_restore_retry))
                         }
-                        OutlinedButton(onClick = onForgetSavedSignIn) {
+                        OutlinedButton(onClick = onForgetSavedSignIn, enabled = actionsEnabled) {
                             Text(stringResource(R.string.account_restore_forget))
                         }
                     }
                     isExpired -> FilledTonalButton(
                         onClick = onSignIn,
+                        enabled = actionsEnabled,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.account_sign_in_again))
@@ -374,10 +484,10 @@ private fun CloudSignInSection(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OutlinedButton(onClick = onSignIn) {
+                        OutlinedButton(onClick = onSignIn, enabled = actionsEnabled) {
                             Text(stringResource(R.string.account_restore_retry))
                         }
-                        TextButton(onClick = onDismissFailure) {
+                        TextButton(onClick = onDismissFailure, enabled = actionsEnabled) {
                             Text(stringResource(R.string.action_dismiss))
                         }
                     }
@@ -412,10 +522,13 @@ private fun CloudSignInSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilledTonalButton(onClick = { onTakeLibrary(state.account.subject) }) {
+                    FilledTonalButton(
+                        onClick = { onTakeLibrary(state.account.subject) },
+                        enabled = actionsEnabled,
+                    ) {
                         Text(stringResource(R.string.account_library_choice_confirm))
                     }
-                    OutlinedButton(onClick = onSignOut) {
+                    OutlinedButton(onClick = onSignOut, enabled = actionsEnabled) {
                         Text(stringResource(R.string.account_sign_out))
                     }
                 }
@@ -424,9 +537,11 @@ private fun CloudSignInSection(
             is OnboardingSignInState.SignedIn -> {
                 SignedInSummary(
                     state = state,
+                    actionsEnabled = actionsEnabled,
                     onSyncNow = onSyncNow,
                     onSignOut = onSignOut,
                     onManageAccount = onManageAccount,
+                    onDismissProblem = onDismissFailure,
                 )
             }
         }
@@ -437,25 +552,26 @@ private fun CloudSignInSection(
 @Composable
 private fun SignedInSummary(
     state: OnboardingSignInState.SignedIn,
+    actionsEnabled: Boolean,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
     onManageAccount: () -> Unit,
+    onDismissProblem: () -> Unit,
 ) {
     val line = state.syncLine
-    val problem = state.syncProblem
+    val presentation = signedInPresentation(state)
     val time: (Long) -> String = { at ->
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))
     }
     val rawIdentity = state.account.displayName ?: state.account.email ?: stringResource(R.string.account_signed_in)
     val identity = BidiFormatter.getInstance().unicodeWrap(rawIdentity)
 
-    val isSyncing = problem == null && !state.signOutPending &&
-        (line == SyncLine.Syncing || line == SyncLine.Off)
-    val isError = problem != null || line.isProblem
+    val isSyncing = presentation.kind == SignedInStatusKind.SYNCING
+    val isError = presentation.kind == SignedInStatusKind.ERROR
 
     val statusText = when {
-        problem == AccountProblem.SYNC_NOT_STARTED -> stringResource(R.string.account_problem_sync_not_started)
-        problem == AccountProblem.SYNC_NOT_STOPPED -> stringResource(R.string.account_problem_sync_not_stopped)
+        presentation.problemMessageRes != null -> stringResource(presentation.problemMessageRes)
+        presentation.kind == SignedInStatusKind.OFF -> stringResource(R.string.sync_status_off)
         isSyncing -> stringResource(R.string.onboarding_cloud_syncing)
         line is SyncLine.Synced -> stringResource(R.string.onboarding_cloud_synced)
         line == SyncLine.Offline -> stringResource(R.string.sync_status_offline)
@@ -468,11 +584,11 @@ private fun SignedInSummary(
         line == SyncLine.AccountUnavailable -> stringResource(R.string.sync_status_account_unavailable)
         line == SyncLine.NotAccepted -> stringResource(R.string.sync_status_not_accepted)
         line is SyncLine.Failed -> stringResource(R.string.sync_status_failed)
-        else -> stringResource(R.string.onboarding_cloud_syncing)
+        else -> stringResource(R.string.sync_status_off)
     }
 
     val detailText = when {
-        problem != null -> null
+        presentation.problemMessageRes != null || presentation.kind == SignedInStatusKind.OFF -> null
         line !is SyncLine.Quota -> null
         line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
         line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)
@@ -492,16 +608,15 @@ private fun SignedInSummary(
             )
         } else {
             val icon = when {
-                problem != null -> AppIcons.ErrorOutline
-                line is SyncLine.Synced -> AppIcons.CheckCircle
-                line == SyncLine.Offline || line is SyncLine.Waiting || line is SyncLine.Retrying ||
-                    line == SyncLine.NotProvisioned -> AppIcons.Schedule
-                line is SyncLine.Quota || line is SyncLine.Rejected || line == SyncLine.Deleting -> AppIcons.WarningAmber
+                presentation.kind == SignedInStatusKind.SYNCED -> AppIcons.CheckCircle
+                presentation.kind == SignedInStatusKind.OFF -> AppIcons.PauseCircle
+                presentation.kind == SignedInStatusKind.WAITING -> AppIcons.Schedule
+                presentation.kind == SignedInStatusKind.WARNING -> AppIcons.WarningAmber
                 else -> AppIcons.ErrorOutline
             }
             val tint = when {
                 isError -> MaterialTheme.colorScheme.error
-                line is SyncLine.Synced -> MaterialTheme.colorScheme.primary
+                presentation.kind == SignedInStatusKind.SYNCED -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             Icon(
@@ -533,36 +648,38 @@ private fun SignedInSummary(
         }
     }
 
-    val showManage = problem == null && (line.showManageAccount || line == SyncLine.AccountUnavailable)
-    val showRetry = problem == AccountProblem.SYNC_NOT_STARTED ||
-        (problem == null && (line is SyncLine.Failed || line == SyncLine.NotProvisioned || line == SyncLine.NotAccepted || line is SyncLine.Quota))
-    val showSignOut = problem == AccountProblem.SYNC_NOT_STOPPED ||
-        (problem == null && (line == SyncLine.Deleting || line == SyncLine.AccountUnavailable || line == SyncLine.NotAccepted))
-
-    if (showManage || showRetry || showSignOut) {
+    if (presentation.showManage || presentation.showRetry || presentation.showSignOut || presentation.showDismissProblem) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (showManage) {
-                FilledTonalButton(onClick = onManageAccount) {
+            if (presentation.showManage) {
+                FilledTonalButton(onClick = onManageAccount, enabled = actionsEnabled) {
                     Text(stringResource(R.string.account_manage))
                 }
             }
-            if (showRetry) {
-                OutlinedButton(onClick = onSyncNow, enabled = !state.signOutPending) {
+            if (presentation.showRetry) {
+                OutlinedButton(
+                    onClick = onSyncNow,
+                    enabled = actionsEnabled && presentation.retryEnabled,
+                ) {
                     Text(stringResource(R.string.account_sync_now))
                 }
             }
-            if (showSignOut) {
-                if (showManage || showRetry) {
-                    TextButton(onClick = onSignOut) {
+            if (presentation.showSignOut) {
+                if (presentation.showManage || presentation.showRetry) {
+                    TextButton(onClick = onSignOut, enabled = actionsEnabled) {
                         Text(stringResource(R.string.account_sign_out))
                     }
                 } else {
-                    OutlinedButton(onClick = onSignOut) {
+                    OutlinedButton(onClick = onSignOut, enabled = actionsEnabled) {
                         Text(stringResource(R.string.account_sign_out))
                     }
+                }
+            }
+            if (presentation.showDismissProblem) {
+                TextButton(onClick = onDismissProblem, enabled = actionsEnabled) {
+                    Text(stringResource(R.string.action_dismiss))
                 }
             }
         }
@@ -572,6 +689,7 @@ private fun SignedInSummary(
 @Composable
 private fun BackupRestoreSection(
     restoreState: OnboardingRestoreState,
+    actionsEnabled: Boolean,
     onPickBackup: () -> Unit,
     onEnterLibrary: () -> Unit,
     onDismissError: () -> Unit,
@@ -604,6 +722,7 @@ private fun BackupRestoreSection(
                 }
                 FilledTonalButton(
                     onClick = onPickBackup,
+                    enabled = actionsEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
@@ -663,6 +782,7 @@ private fun BackupRestoreSection(
                 }
                 Button(
                     onClick = onEnterLibrary,
+                    enabled = actionsEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.onboarding_enter_library))
@@ -697,11 +817,12 @@ private fun BackupRestoreSection(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onPickBackup,
+                        enabled = actionsEnabled,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(stringResource(R.string.onboarding_restore_action))
                     }
-                    TextButton(onClick = onDismissError) {
+                    TextButton(onClick = onDismissError, enabled = actionsEnabled) {
                         Text(stringResource(R.string.action_cancel))
                     }
                 }

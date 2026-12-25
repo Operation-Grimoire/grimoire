@@ -168,4 +168,73 @@ class OnboardingSignInTest {
         assertEquals(R.string.onboarding_cloud_cancelled, OnboardingSignInFailure.CANCELLED.messageRes())
         assertEquals(R.string.onboarding_cloud_offline, OnboardingSignInFailure.OFFLINE.messageRes())
     }
+
+    @Test
+    fun signedInSummaryShowsAccountPageMessagesAndRecoveryForClearFailedStorageAndPendingSignOut() {
+        // CLEAR_FAILED after Sign out: error message from Account & sync + Sign out recovery (never "syncing").
+        val clearFailed = signedInPresentation(
+            OnboardingSignInState.SignedIn(
+                account = account,
+                syncLine = SyncLine.Off,
+                syncProblem = AccountProblem.CLEAR_FAILED,
+                signOutPending = true,
+            ),
+        )
+        assertEquals(SignedInStatusKind.ERROR, clearFailed.kind)
+        assertEquals(R.string.account_problem_clear, clearFailed.problemMessageRes)
+        assertTrue(clearFailed.showSignOut)
+        assertEquals(false, clearFailed.showRetry)
+
+        // STORAGE problem while signed in: account_problem_storage + Sign out recovery.
+        val storageFailed = signedInPresentation(
+            OnboardingSignInState.SignedIn(
+                account = account,
+                syncLine = SyncLine.Off,
+                syncProblem = AccountProblem.STORAGE,
+                signOutPending = false,
+            ),
+        )
+        assertEquals(SignedInStatusKind.ERROR, storageFailed.kind)
+        assertEquals(R.string.account_problem_storage, storageFailed.problemMessageRes)
+        assertTrue(storageFailed.showSignOut)
+
+        // Interrupted sign-out replaying (signOutPending = true, problem = null): OFF (not SYNCING / not ERROR) + Sign out.
+        val signOutPending = signedInPresentation(
+            OnboardingSignInState.SignedIn(
+                account = account,
+                syncLine = SyncLine.Off,
+                syncProblem = null,
+                signOutPending = true,
+            ),
+        )
+        assertEquals(SignedInStatusKind.OFF, signOutPending.kind)
+        assertEquals(null, signOutPending.problemMessageRes)
+        assertTrue(signOutPending.showSignOut)
+    }
+
+    @Test
+    fun restoredBackupHidesStaleSyncedStatusWhileBooksAwaitSync() {
+        val staleSynced = AccountSyncState(
+            AccountState.SignedIn(account),
+            SyncStatus.Synced(SyncReport(pulled = 5), at = 1_000L, next = 5_000L),
+        )
+        assertEquals(
+            OnboardingSignInState.SignedIn(account, SyncLine.Syncing),
+            onboardingSignInState(
+                account = staleSynced,
+                network = NetworkState.USABLE,
+                offlineAttempted = false,
+                awaitingPostRestoreSync = true,
+            ),
+        )
+        assertEquals(
+            OnboardingSignInState.SignedIn(account, SyncLine.Synced(1_000L)),
+            onboardingSignInState(
+                account = staleSynced,
+                network = NetworkState.USABLE,
+                offlineAttempted = false,
+                awaitingPostRestoreSync = false,
+            ),
+        )
+    }
 }

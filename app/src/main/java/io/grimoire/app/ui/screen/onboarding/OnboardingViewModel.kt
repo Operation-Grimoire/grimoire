@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.api.model.lang.Language
+import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.backup.BackupError
 import io.grimoire.app.data.backup.BackupManager
@@ -19,6 +20,7 @@ import io.grimoire.app.data.preferences.UiPreferences
 import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.SyncNetwork
+import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.ui.tour.TourController
 import io.grimoire.app.ui.tour.TourId
@@ -108,12 +110,28 @@ class OnboardingViewModel @Inject constructor(
 
     private val offlineSignInAttempted = MutableStateFlow(false)
 
+    /**
+     * Holds the pre-restore [SyncStatus.Synced.at] timestamp after a backup restore succeeds
+     * while signed in, so the welcome card does not keep showing "Synced" during SyncRunner's
+     * settle delay before restored books begin syncing.
+     */
+    private val postRestoreSyncedAt = MutableStateFlow<Long?>(null)
+
     internal val signInState: StateFlow<OnboardingSignInState> = combine(
         accountSync.state,
         syncNetwork.snapshot,
         offlineSignInAttempted,
-    ) { account, network, offline ->
-        onboardingSignInState(account, network.state, offline)
+        postRestoreSyncedAt,
+    ) { account, network, offline, restoreAnchor ->
+        val awaitingPostRestoreSync = restoreAnchor != null &&
+            account.sync is SyncStatus.Synced &&
+            account.sync.at == restoreAnchor
+        onboardingSignInState(
+            account = account,
+            network = network.state,
+            offlineAttempted = offline,
+            awaitingPostRestoreSync = awaitingPostRestoreSync,
+        )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, OnboardingSignInState.Loading)
 
     init {
@@ -123,6 +141,22 @@ class OnboardingViewModel @Inject constructor(
             val stored = appLanguages.enabled.changes().first()
             _selected.value = stored.ifEmpty {
                 setOfNotNull(Language.EN, ContentLanguages.parse(Locale.getDefault().language))
+            }
+        }
+        viewModelScope.launch {
+            syncNetwork.snapshot.collect { snap ->
+                if (snap.state != NetworkState.OFFLINE) {
+                    offlineSignInAttempted.value = false
+                }
+            }
+        }
+        viewModelScope.launch {
+            accountSync.state.collect { state ->
+                val anchor = postRestoreSyncedAt.value ?: return@collect
+                val stillStaleSynced = state.sync is SyncStatus.Synced && state.sync.at == anchor
+                if (!stillStaleSynced) {
+                    postRestoreSyncedAt.value = null
+                }
             }
         }
     }
@@ -161,10 +195,17 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun restoreFrom(fileUri: Uri) = viewModelScope.launch {
+        if (accountSync.state.value.signingIn || _restoreState.value is OnboardingRestoreState.Restoring) return@launch
         holdForRestore.value = true
         _restoreState.value = OnboardingRestoreState.Restoring
         when (val result = backupManager.restoreFrom(fileUri)) {
             is RestoreResult.Success -> {
+                if (accountSync.state.value.account is AccountState.SignedIn) {
+                    val syncedAt = (accountSync.state.value.sync as? SyncStatus.Synced)?.at
+                    if (syncedAt != null) {
+                        postRestoreSyncedAt.value = syncedAt
+                    }
+                }
                 _selected.value = appLanguages.enabled.changes().first()
                 _restoreState.value = OnboardingRestoreState.Success(
                     novelCount = result.novelCount,
@@ -183,6 +224,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun signIn() {
+        if (_restoreState.value is OnboardingRestoreState.Restoring) return
         if (syncNetwork.current == NetworkState.OFFLINE) {
             offlineSignInAttempted.value = true
             return
