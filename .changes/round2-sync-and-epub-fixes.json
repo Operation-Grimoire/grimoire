@@ -1,0 +1,25 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Resume syncing within seconds when your connection returns, and show offline status while waiting for the network"
+    },
+    {
+      "category": "fix",
+      "text": "Send pending offline changes even when a fetch runs first after reconnecting"
+    },
+    {
+      "category": "fix",
+      "text": "Open a chapter marked unread from the beginning instead of its end, and clear stale 100% progress and offers"
+    },
+    {
+      "category": "fix",
+      "text": "Include the previous chapter's name when an EPUB table-of-contents entry points into the middle of a file"
+    },
+    {
+      "category": "fix",
+      "text": "Include the installed source name when syncing novels so other devices can identify missing extensions"
+    }
+  ],
+  "desktop": []
+}
