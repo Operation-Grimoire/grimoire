@@ -5,15 +5,12 @@
     <string name="common_yesterday">Учора</string>
     <string name="action_pause">Призупинити</string>
     <string name="action_resume">Відновити</string>
-    <string name="action_expand">Розгорнути</string>
     <string name="action_show_more">Показати більше</string>
-    <string name="action_collapse">Згорнути</string>
     <string name="action_set">Установити час</string>
     <string name="action_disconnect">Від’єднати</string>
     <string name="action_dismiss">Закрити</string>
     <string name="action_skip">Пропустити</string>
     <string name="action_next">Далі</string>
-    <string name="status_error">Помилка</string>
     <string name="status_completed">Завершено</string>
     <string name="status_queued">У черзі</string>
     <string name="status_downloaded">Завантажено</string>
@@ -149,8 +146,6 @@
     <!-- Downloads -->
     <string name="downloads_title">Завантаження</string>
     <string name="downloads_settings">Налаштування завантажень</string>
-    <string name="downloads_no_filter_matches">Немає завантажень, що відповідають вибраним фільтрам.</string>
-    <string name="downloads_clear_filters">Очистити фільтри</string>
     <string name="downloads_parallel">Паралельні завантаження</string>
     <string name="downloads_parallel_summary">Кількість розділів, що завантажуються одночасно</string>
     <string name="downloads_move_to_top">Перемістити на початок</string>
@@ -158,33 +153,19 @@
     <string name="downloads_redownload">Завантажити знову</string>
     <string name="downloads_delete_download">Видалити завантаження</string>
     <string name="downloads_empty">Немає завантажень</string>
-    <string name="downloads_filter_downloading">Завантажуються</string>
-    <string name="downloads_filter_queued">У черзі</string>
-    <string name="downloads_filter_done">Готові</string>
-    <string name="downloads_filter_failed">Невдалі</string>
+    <string name="downloads_section_downloading">Завантажуються</string>
+    <string name="downloads_section_failed">Невдалі</string>
     <plurals name="downloads_count_downloaded">
         <item quantity="one">Завантажено: %1$d</item>
         <item quantity="few">Завантажено: %1$d</item>
         <item quantity="many">Завантажено: %1$d</item>
         <item quantity="other">Завантажено: %1$d</item>
     </plurals>
-    <plurals name="downloads_count_queued">
-        <item quantity="one">У черзі: %1$d</item>
-        <item quantity="few">У черзі: %1$d</item>
-        <item quantity="many">У черзі: %1$d</item>
-        <item quantity="other">У черзі: %1$d</item>
-    </plurals>
     <plurals name="downloads_count_downloading">
         <item quantity="one">Завантажується: %1$d</item>
         <item quantity="few">Завантажується: %1$d</item>
         <item quantity="many">Завантажується: %1$d</item>
         <item quantity="other">Завантажується: %1$d</item>
-    </plurals>
-    <plurals name="downloads_count_failed">
-        <item quantity="one">Невдалих: %1$d</item>
-        <item quantity="few">Невдалих: %1$d</item>
-        <item quantity="many">Невдалих: %1$d</item>
-        <item quantity="other">Невдалих: %1$d</item>
     </plurals>
 
     <!-- Statistics -->
@@ -250,6 +231,13 @@
     <string name="updates_unlocked">Розблоковано</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Розділи з %1$s по %2$s</string>
+    <string name="log_two_chapters">Розділи %1$s і %2$s</string>
+    <string name="log_progress">%1$d із %2$d</string>
+    <string name="log_unread">Не прочитано</string>
+    <string name="chapter_download_failed_retry">Помилка завантаження. Повторити.</string>
+    <string name="download_problem_unreadable">Не вдалося прочитати цей розділ із джерела</string>
+    <string name="downloads_section_downloaded">Завантажені</string>
     <string name="history_title">Історія</string>
     <string name="history_reading">Читання</string>
     <string name="history_browsing">Перегляд</string>

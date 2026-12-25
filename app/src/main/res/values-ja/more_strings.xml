@@ -5,15 +5,12 @@
     <string name="common_yesterday">昨日</string>
     <string name="action_pause">一時停止</string>
     <string name="action_resume">再開</string>
-    <string name="action_expand">展開</string>
     <string name="action_show_more">もっと見る</string>
-    <string name="action_collapse">折りたたむ</string>
     <string name="action_set">時刻を設定</string>
     <string name="action_disconnect">連携を解除</string>
     <string name="action_dismiss">閉じる</string>
     <string name="action_skip">スキップ</string>
     <string name="action_next">次へ</string>
-    <string name="status_error">エラー</string>
     <string name="status_completed">完了</string>
     <string name="status_queued">待機中</string>
     <string name="status_downloaded">ダウンロード済み</string>
@@ -143,8 +140,6 @@
     <!-- Downloads -->
     <string name="downloads_title">ダウンロード</string>
     <string name="downloads_settings">ダウンロード設定</string>
-    <string name="downloads_no_filter_matches">選択したフィルタに一致するダウンロードはありません。</string>
-    <string name="downloads_clear_filters">フィルタを解除</string>
     <string name="downloads_parallel">同時ダウンロード</string>
     <string name="downloads_parallel_summary">同時にダウンロードする章の数</string>
     <string name="downloads_move_to_top">先頭に移動</string>
@@ -152,14 +147,10 @@
     <string name="downloads_redownload">もう一度ダウンロード</string>
     <string name="downloads_delete_download">ダウンロードを削除</string>
     <string name="downloads_empty">ダウンロードはありません</string>
-    <string name="downloads_filter_downloading">ダウンロード中</string>
-    <string name="downloads_filter_queued">待機中</string>
-    <string name="downloads_filter_done">完了</string>
-    <string name="downloads_filter_failed">失敗</string>
+    <string name="downloads_section_downloading">ダウンロード中</string>
+    <string name="downloads_section_failed">失敗</string>
     <plurals name="downloads_count_downloaded"><item quantity="other">%1$d件ダウンロード済み</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="other">%1$d件待機中</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="other">%1$d件ダウンロード中</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="other">%1$d件失敗</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">統計</string>
@@ -199,6 +190,13 @@
     <string name="updates_unlocked">ロック解除済み</string>
 
     <!-- History -->
+    <string name="log_chapter_range">第%1$s～%2$s章</string>
+    <string name="log_two_chapters">第%1$s章と第%2$s章</string>
+    <string name="log_progress">%2$d件中%1$d件</string>
+    <string name="log_unread">未読</string>
+    <string name="chapter_download_failed_retry">ダウンロードに失敗しました。再試行</string>
+    <string name="download_problem_unreadable">ソースからこの章を読み込めませんでした</string>
+    <string name="downloads_section_downloaded">ダウンロード済み</string>
     <string name="history_title">履歴</string>
     <string name="history_reading">読書</string>
     <string name="history_browsing">閲覧</string>

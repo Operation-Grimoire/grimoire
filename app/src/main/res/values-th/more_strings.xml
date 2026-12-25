@@ -4,15 +4,12 @@
     <string name="common_yesterday">เมื่อวาน</string>
     <string name="action_pause">หยุดชั่วคราว</string>
     <string name="action_resume">ดำเนินการต่อ</string>
-    <string name="action_expand">ขยาย</string>
     <string name="action_show_more">แสดงเพิ่มเติม</string>
-    <string name="action_collapse">ยุบ</string>
     <string name="action_set">ตั้งเวลา</string>
     <string name="action_disconnect">ยกเลิกการเชื่อมต่อ</string>
     <string name="action_dismiss">ปิด</string>
     <string name="action_skip">ข้าม</string>
     <string name="action_next">ถัดไป</string>
-    <string name="status_error">ข้อผิดพลาด</string>
     <string name="status_completed">เสร็จสมบูรณ์</string>
     <string name="status_queued">อยู่ในคิว</string>
     <string name="status_downloaded">ดาวน์โหลดแล้ว</string>
@@ -142,8 +139,6 @@
     <!-- Downloads -->
     <string name="downloads_title">ดาวน์โหลด</string>
     <string name="downloads_settings">การตั้งค่าการดาวน์โหลด</string>
-    <string name="downloads_no_filter_matches">ไม่มีการดาวน์โหลดที่ตรงกับตัวกรองที่เลือก</string>
-    <string name="downloads_clear_filters">ล้างตัวกรอง</string>
     <string name="downloads_parallel">ดาวน์โหลดพร้อมกัน</string>
     <string name="downloads_parallel_summary">จำนวนตอนที่ดาวน์โหลดพร้อมกัน</string>
     <string name="downloads_move_to_top">ย้ายขึ้นบนสุด</string>
@@ -151,14 +146,10 @@
     <string name="downloads_redownload">ดาวน์โหลดอีกครั้ง</string>
     <string name="downloads_delete_download">ลบการดาวน์โหลด</string>
     <string name="downloads_empty">ไม่มีการดาวน์โหลด</string>
-    <string name="downloads_filter_downloading">กำลังดาวน์โหลด</string>
-    <string name="downloads_filter_queued">อยู่ในคิว</string>
-    <string name="downloads_filter_done">เสร็จแล้ว</string>
-    <string name="downloads_filter_failed">ล้มเหลว</string>
+    <string name="downloads_section_downloading">กำลังดาวน์โหลด</string>
+    <string name="downloads_section_failed">ล้มเหลว</string>
     <plurals name="downloads_count_downloaded"><item quantity="other">ดาวน์โหลดแล้ว %1$d</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="other">อยู่ในคิว %1$d</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="other">กำลังดาวน์โหลด %1$d</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="other">ล้มเหลว %1$d</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">สถิติ</string>
@@ -198,6 +189,13 @@
     <string name="updates_unlocked">ปลดล็อกแล้ว</string>
 
     <!-- History -->
+    <string name="log_chapter_range">ตอนที่ %1$s ถึง %2$s</string>
+    <string name="log_two_chapters">ตอนที่ %1$s และ %2$s</string>
+    <string name="log_progress">%1$d จาก %2$d</string>
+    <string name="log_unread">ยังไม่อ่าน</string>
+    <string name="chapter_download_failed_retry">ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง</string>
+    <string name="download_problem_unreadable">อ่านตอนนี้จากแหล่งที่มาไม่ได้</string>
+    <string name="downloads_section_downloaded">ดาวน์โหลดแล้ว</string>
     <string name="history_title">ประวัติ</string>
     <string name="history_reading">การอ่าน</string>
     <string name="history_browsing">การเรียกดู</string>

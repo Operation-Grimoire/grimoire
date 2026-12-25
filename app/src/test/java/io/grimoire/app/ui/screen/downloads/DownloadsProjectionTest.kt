@@ -1,192 +1,131 @@
 package io.grimoire.app.ui.screen.downloads
 
+import io.grimoire.app.R
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.download.ChapterDownloadStatus
+import io.grimoire.app.data.download.ChapterDownloadStatus.DOWNLOADED
+import io.grimoire.app.data.download.ChapterDownloadStatus.DOWNLOADING
+import io.grimoire.app.data.download.ChapterDownloadStatus.ERROR
+import io.grimoire.app.data.download.ChapterDownloadStatus.QUEUED
+import io.grimoire.app.data.download.ChapterDownloadStatus.REDOWNLOADING
+import io.grimoire.app.data.download.ChapterDownloadStatus.REDOWNLOAD_ERROR
+import io.grimoire.app.data.download.DownloadProblem
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.ui.component.ChapterSpan
+import io.grimoire.app.ui.component.LogProgress
+import io.grimoire.app.ui.screen.downloads.DownloadPart.FAILED
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadsProjectionTest {
+    private val novels = listOf(1L to "Zebra", 2L to "apple", 3L to "Mango")
+        .associate { (id, title) -> id to NovelEntity(id = id, sourceId = 1L, url = "u$id", title = title) }
 
-    private fun novel(id: Long, title: String = "Novel $id") =
-        NovelEntity(id = id, sourceId = 1L, url = "u$id", title = title)
-
-    private fun chapter(
-        id: Long,
-        novelId: Long,
-        status: ChapterDownloadStatus,
-        number: Float = id.toFloat(),
-    ) = ChapterEntity(
-        id = id,
-        novelId = novelId,
-        url = "c$id",
-        name = "Chapter $id",
-        chapterNumber = number,
-        downloadStatus = status.ordinal,
+    private fun chapter(id: Long, novel: Long, status: ChapterDownloadStatus, queueOrder: Long = 0) = ChapterEntity(
+        id = id, novelId = novel, url = "c$id", name = "Chapter $id", chapterNumber = id.toFloat(),
+        downloadStatus = status.ordinal, queueOrder = queueOrder,
     )
 
-    private fun novelMap(vararg novels: NovelEntity) = novels.associateBy { it.id }
+    private fun project(
+        vararg chapters: ChapterEntity,
+        started: Map<Long, Set<Long>> = emptyMap(),
+        problems: Map<Long, DownloadProblem> = emptyMap(),
+    ) = downloadsByPart(chapters.toList(), novels, started, problems)
+
+    private fun DownloadsList.titles() = sections.associate { section -> section.heading to section.rows.map { it.title } }
+    private fun DownloadsList.rows(part: DownloadPart) = sections.single { it.heading == part }.rows
 
     @Test
-    fun `groups chapters by novel and drops chapters with no matching novel`() {
-        val chapters = listOf(
-            chapter(1, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED),
-            chapter(2, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED),
-            chapter(3, novelId = 99, status = ChapterDownloadStatus.DOWNLOADED), // novel missing
-        )
-
-        val result = groupDownloads(chapters, novelMap(novel(1)))
-
-        assertEquals(1, result.size)
-        assertEquals(1L, result[0].novel.id)
-        assertEquals(listOf(1L, 2L), result[0].chapters.map { it.id })
+    fun `parts come in their order and only with content`() {
+        assertTrue(project().isEmpty)
+        assertEquals(listOf(DownloadPart.DOWNLOADED), project(chapter(1, 1, DOWNLOADED)).sections.map { it.heading })
+        val all = project(chapter(1, 1, DOWNLOADED), chapter(2, 1, ERROR), chapter(3, 1, QUEUED))
+        assertEquals(DownloadPart.entries, all.sections.map { it.heading })
+        assertEquals("One novel can be in all three", List(3) { listOf("Zebra") }, all.titles().values.toList())
+        assertEquals("Keys differ between the parts", 3, all.sections.flatMap { it.rows }.map { it.key }.distinct().size)
     }
 
     @Test
-    fun `sorts chapters within a novel by status then chapter number`() {
-        val chapters = listOf(
-            chapter(1, novelId = 1, status = ChapterDownloadStatus.ERROR, number = 1f),
-            chapter(2, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED, number = 2f),
-            chapter(3, novelId = 1, status = ChapterDownloadStatus.QUEUED, number = 3f),
-            chapter(4, novelId = 1, status = ChapterDownloadStatus.DOWNLOADING, number = 4f),
-        )
-
-        val sorted = groupDownloads(chapters, novelMap(novel(1)))[0].chapters.map { it.id }
-
-        // downloading (4) → queued (3) → downloaded (2) → error (1)
-        assertEquals(listOf(4L, 3L, 2L, 1L), sorted)
+    fun `chapters of a novel that is gone are left out`() {
+        assertEquals(setOf(1L), project(chapter(1, 1, DOWNLOADED), chapter(2, 99, DOWNLOADED)).ids)
     }
 
     @Test
-    fun `novels with active or queued work sort ahead of fully-downloaded ones`() {
-        val chapters = listOf(
-            chapter(1, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED),
-            chapter(2, novelId = 2, status = ChapterDownloadStatus.DOWNLOADING),
+    fun `finished and failed novels go by title`() {
+        val log = project(
+            chapter(1, 1, DOWNLOADED), chapter(2, 2, DOWNLOADED), chapter(3, 3, DOWNLOADED),
+            chapter(4, 1, ERROR), chapter(5, 2, ERROR),
         )
-
-        val result = groupDownloads(chapters, novelMap(novel(1), novel(2)))
-
-        assertEquals(listOf(2L, 1L), result.map { it.novel.id })
+        assertEquals(listOf("apple", "Mango", "Zebra"), log.titles()[DownloadPart.DOWNLOADED])
+        assertEquals(listOf("apple", "Zebra"), log.titles()[FAILED])
     }
 
     @Test
-    fun `counts tally every status from the full set`() {
-        val chapters = listOf(
-            chapter(1, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED),
-            chapter(2, novelId = 1, status = ChapterDownloadStatus.REDOWNLOAD_QUEUED),
-            chapter(3, novelId = 1, status = ChapterDownloadStatus.REDOWNLOADING),
-            chapter(4, novelId = 1, status = ChapterDownloadStatus.ERROR),
-            chapter(5, novelId = 1, status = ChapterDownloadStatus.REDOWNLOAD_ERROR),
-        )
-
-        val counts = groupDownloads(chapters, novelMap(novel(1)))[0].counts
-
-        assertEquals(1, counts.downloaded)
-        assertEquals(1, counts.queued)
-        assertEquals(1, counts.downloading)
-        assertEquals(2, counts.error)
+    fun `rows and chapters keep their places while downloads run`() {
+        // Novel 1 has an older and a much newer chapter, which now come before and after novel 2.
+        val before = project(chapter(1, 1, DOWNLOADING), chapter(5, 2, QUEUED), chapter(6, 2, QUEUED), chapter(9, 1, QUEUED))
+        val after = project(chapter(1, 1, DOWNLOADED), chapter(5, 2, DOWNLOADING), chapter(6, 2, DOWNLOADING), chapter(9, 1, QUEUED))
+        assertEquals(listOf("Zebra", "apple"), before.titles()[DownloadPart.DOWNLOADING])
+        assertEquals(listOf("Zebra", "apple"), after.titles()[DownloadPart.DOWNLOADING])
+        val swapped = project(chapter(5, 2, QUEUED), chapter(6, 2, DOWNLOADING))
+        assertEquals(listOf(5L, 6L), swapped.rows(DownloadPart.DOWNLOADING).single().lines.map { it.chapter.id })
     }
 
     @Test
-    fun `empty filter returns the input unchanged`() {
-        val downloads = groupDownloads(
-            listOf(chapter(1, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED)),
-            novelMap(novel(1)),
-        )
-
-        assertEquals(downloads, applyStatusFilter(downloads, emptySet()))
+    fun `a novel moved to the top of the queue is first`() {
+        val log = project(chapter(1, 1, DOWNLOADING), chapter(5, 2, QUEUED, queueOrder = 7))
+        assertEquals(listOf("apple", "Zebra"), log.titles()[DownloadPart.DOWNLOADING])
     }
 
     @Test
-    fun `filter narrows chapters, drops emptied novels, and preserves full counts`() {
-        val chapters = listOf(
-            chapter(1, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED),
-            chapter(2, novelId = 1, status = ChapterDownloadStatus.ERROR),
-            chapter(3, novelId = 2, status = ChapterDownloadStatus.DOWNLOADED), // no error → dropped
-        )
-        val downloads = groupDownloads(chapters, novelMap(novel(1), novel(2)))
-
-        val filtered = applyStatusFilter(downloads, setOf(DownloadStatusFilter.FAILED))
-
-        assertEquals(1, filtered.size)
-        assertEquals(1L, filtered[0].novel.id)
-        assertEquals(listOf(2L), filtered[0].chapters.map { it.id })
-        // Header counts still reflect the full set (1 downloaded + 1 failed), not the filter.
-        assertEquals(1, filtered[0].counts.downloaded)
-        assertEquals(1, filtered[0].counts.error)
-        assertNull(filtered.firstOrNull { it.novel.id == 2L })
+    fun `progress counts the chapters of this run only`() {
+        val row = project(
+            chapter(1, 1, DOWNLOADED), chapter(2, 1, DOWNLOADED), chapter(3, 1, DOWNLOADED), chapter(4, 1, ERROR),
+            chapter(5, 1, DOWNLOADING), chapter(6, 1, QUEUED),
+            started = mapOf(1L to setOf(2L, 3L, 4L, 5L), 2L to setOf(9L)),
+        ).rows(DownloadPart.DOWNLOADING).single()
+        assertEquals(LogProgress(done = 2, total = 4), row.progress)
+        assertEquals("What is downloading now", ChapterSpan.One(5f), row.span)
+        assertEquals(listOf(R.string.downloads_section_downloading, R.string.status_queued), row.lines.map { it.status })
     }
 
     @Test
-    fun `multi-select filter unions the selected statuses`() {
-        val chapters = listOf(
-            chapter(1, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED),
-            chapter(2, novelId = 1, status = ChapterDownloadStatus.QUEUED),
-            chapter(3, novelId = 1, status = ChapterDownloadStatus.ERROR),
-        )
-        val downloads = groupDownloads(chapters, novelMap(novel(1)))
-
-        val filtered = applyStatusFilter(
-            downloads,
-            setOf(DownloadStatusFilter.DONE, DownloadStatusFilter.QUEUED),
-        )
-
-        assertTrue(filtered[0].chapters.map { it.id }.containsAll(listOf(1L, 2L)))
-        assertEquals(2, filtered[0].chapters.size)
+    fun `a waiting novel names what waits`() {
+        val row = project(chapter(1, 1, QUEUED), chapter(2, 1, QUEUED)).rows(DownloadPart.DOWNLOADING).single()
+        assertEquals(ChapterSpan.Range(1f, 2f, two = true), row.span)
+        assertEquals(LogProgress(0, 2), row.progress)
     }
 
     @Test
-    fun `countByFilter tallies chapters per category across unfiltered groups`() {
-        val grouped = groupDownloads(
-            listOf(
-                chapter(1, novelId = 1, status = ChapterDownloadStatus.DOWNLOADING),
-                chapter(2, novelId = 1, status = ChapterDownloadStatus.QUEUED),
-                chapter(3, novelId = 1, status = ChapterDownloadStatus.DOWNLOADED),
-                chapter(4, novelId = 2, status = ChapterDownloadStatus.ERROR),
-                chapter(5, novelId = 2, status = ChapterDownloadStatus.REDOWNLOAD_ERROR),
-                chapter(6, novelId = 2, status = ChapterDownloadStatus.DOWNLOADED),
-            ),
-            novelMap(novel(1), novel(2)),
-        )
-
-        val counts = countByFilter(grouped)
-
-        assertEquals(1, counts[DownloadStatusFilter.DOWNLOADING])
-        assertEquals(1, counts[DownloadStatusFilter.QUEUED])
-        assertEquals(2, counts[DownloadStatusFilter.DONE])
-        assertEquals(2, counts[DownloadStatusFilter.FAILED])
+    fun `finished chapters are counted, even when they are in a row`() {
+        assertEquals(ChapterSpan.Count(3), project(*Array(3) { chapter(it + 1L, 1, DOWNLOADED) }).rows(DownloadPart.DOWNLOADED).single().span)
     }
 
     @Test
-    fun `countByFilter is empty-safe`() {
-        val counts = countByFilter(emptyList())
-        assertTrue(counts.values.all { it == 0 })
+    fun `a chapter that is downloaded again stays among the finished`() {
+        val log = project(chapter(1, 1, REDOWNLOADING), chapter(2, 1, REDOWNLOAD_ERROR), chapter(3, 1, DOWNLOADED))
+        assertEquals(listOf(1L, 2L, 3L), log.rows(DownloadPart.DOWNLOADED).single().ids)
+        assertEquals(listOf(1L), log.rows(DownloadPart.DOWNLOADING).single().ids)
+        assertEquals(listOf(2L), log.rows(FAILED).single().ids)
     }
 
     @Test
-    fun `filter chips show only when there is a choice or one is on`() {
-        val one = mapOf(DownloadStatusFilter.QUEUED to 3, DownloadStatusFilter.FAILED to 0)
-        assertEquals(emptyList<DownloadStatusFilter>(), visibleStatusFilters(one, emptySet()))
-        assertEquals(
-            listOf(DownloadStatusFilter.QUEUED, DownloadStatusFilter.FAILED),
-            visibleStatusFilters(one, setOf(DownloadStatusFilter.FAILED)),
-        )
-        assertEquals(listOf(DownloadStatusFilter.QUEUED), visibleStatusFilters(one, setOf(DownloadStatusFilter.QUEUED)))
-        assertEquals(
-            listOf(DownloadStatusFilter.QUEUED, DownloadStatusFilter.FAILED),
-            visibleStatusFilters(mapOf(DownloadStatusFilter.QUEUED to 3, DownloadStatusFilter.FAILED to 1), emptySet()),
-        )
+    fun `a failed chapter says why, if that is known`() {
+        val problems = DownloadProblem.entries.mapIndexed { index, problem -> index + 1L to problem }.toMap()
+        val chapters = Array(problems.size + 1) { chapter(it + 1L, 1, ERROR) }
+        val shown = project(*chapters, problems = problems).rows(FAILED).single().lines.map { it.problem }
+        assertEquals("Each has its own words", chapters.size, shown.distinct().size)
+        assertEquals(R.string.chapter_download_failed, shown.last())
+        assertFalse(project(chapter(1, 1, DOWNLOADED), problems = problems).rows(DownloadPart.DOWNLOADED).single().lines.any { it.problem != null })
     }
 
     @Test
-    fun `there is something to pause only while a chapter downloads or waits`() {
-        fun running(vararg counts: Pair<DownloadStatusFilter, Int>) = DownloadsUiState(emptyList(), mapOf(*counts)).isRunning
-        assertFalse(running())
-        assertFalse(running(DownloadStatusFilter.DONE to 4, DownloadStatusFilter.FAILED to 1, DownloadStatusFilter.QUEUED to 0))
-        assertTrue(running(DownloadStatusFilter.DONE to 4, DownloadStatusFilter.QUEUED to 1))
-        assertTrue(running(DownloadStatusFilter.DOWNLOADING to 1))
+    fun `chapters of an imported book cannot be changed`() {
+        val local = mapOf(1L to NovelEntity(id = 1, sourceId = LOCAL_SOURCE_ID, url = "u", title = "Book"))
+        val line = downloadsByPart(listOf(chapter(1, 1, DOWNLOADED)), local, emptyMap(), emptyMap()).sections.single().rows.single().lines.single()
+        assertFalse(line.editable)
     }
 }

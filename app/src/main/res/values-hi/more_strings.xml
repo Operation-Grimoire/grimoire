@@ -5,15 +5,12 @@
     <string name="common_yesterday">कल</string>
     <string name="action_pause">रोकें</string>
     <string name="action_resume">फिर शुरू करें</string>
-    <string name="action_expand">फैलाएँ</string>
     <string name="action_show_more">और दिखाएँ</string>
-    <string name="action_collapse">समेटें</string>
     <string name="action_set">समय सेट करें</string>
     <string name="action_disconnect">डिस्कनेक्ट करें</string>
     <string name="action_dismiss">ख़ारिज करें</string>
     <string name="action_skip">छोड़ें</string>
     <string name="action_next">अगला</string>
-    <string name="status_error">त्रुटि</string>
     <string name="status_completed">पूरा हुआ</string>
     <string name="status_queued">कतार में</string>
     <string name="status_downloaded">डाउनलोड हो गया</string>
@@ -145,8 +142,6 @@
     <!-- Downloads -->
     <string name="downloads_title">डाउनलोड</string>
     <string name="downloads_settings">डाउनलोड सेटिंग्स</string>
-    <string name="downloads_no_filter_matches">चुने गए फ़िल्टर से कोई डाउनलोड मेल नहीं खाता।</string>
-    <string name="downloads_clear_filters">फ़िल्टर हटाएँ</string>
     <string name="downloads_parallel">एक साथ डाउनलोड</string>
     <string name="downloads_parallel_summary">एक साथ डाउनलोड होने वाले अध्यायों की संख्या</string>
     <string name="downloads_move_to_top">सबसे ऊपर ले जाएँ</string>
@@ -154,14 +149,10 @@
     <string name="downloads_redownload">फिर से डाउनलोड करें</string>
     <string name="downloads_delete_download">डाउनलोड मिटाएँ</string>
     <string name="downloads_empty">कोई डाउनलोड नहीं</string>
-    <string name="downloads_filter_downloading">डाउनलोड हो रहे</string>
-    <string name="downloads_filter_queued">कतार में</string>
-    <string name="downloads_filter_done">पूरे हुए</string>
-    <string name="downloads_filter_failed">विफल</string>
+    <string name="downloads_section_downloading">डाउनलोड हो रहे</string>
+    <string name="downloads_section_failed">विफल</string>
     <plurals name="downloads_count_downloaded"><item quantity="one">%1$d डाउनलोड हुआ</item><item quantity="other">%1$d डाउनलोड हुए</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="one">%1$d कतार में</item><item quantity="other">%1$d कतार में</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="one">%1$d डाउनलोड हो रहा है</item><item quantity="other">%1$d डाउनलोड हो रहे हैं</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="one">%1$d विफल</item><item quantity="other">%1$d विफल</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">आँकड़े</string>
@@ -201,6 +192,13 @@
     <string name="updates_unlocked">अनलॉक हुआ</string>
 
     <!-- History -->
+    <string name="log_chapter_range">अध्याय %1$s से %2$s</string>
+    <string name="log_two_chapters">अध्याय %1$s और %2$s</string>
+    <string name="log_progress">%2$d में से %1$d</string>
+    <string name="log_unread">अनपढ़ा</string>
+    <string name="chapter_download_failed_retry">डाउनलोड विफल। फिर से कोशिश करें।</string>
+    <string name="download_problem_unreadable">स्रोत से यह अध्याय पढ़ा नहीं जा सका</string>
+    <string name="downloads_section_downloaded">डाउनलोड हो गए</string>
     <string name="history_title">इतिहास</string>
     <string name="history_reading">पढ़ाई</string>
     <string name="history_browsing">ब्राउज़िंग</string>

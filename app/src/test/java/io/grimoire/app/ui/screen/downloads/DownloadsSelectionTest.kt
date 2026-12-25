@@ -10,7 +10,7 @@ import org.junit.Test
 class DownloadsSelectionTest {
     @Test
     fun mixedSelectionRetainsLocalSelectionButExcludesItFromDestructiveActions() {
-        val groups = listOf(group(10, 100), group(20, LOCAL_SOURCE_ID), group(30, 300))
+        val groups = downloads(10L to 100, 20L to LOCAL_SOURCE_ID, 30L to 300)
         val target = resolveTargets(groups, setOf(10, 20))
         assertEquals(setOf(10L, 20L), target.novelIds)
         assertEquals(listOf(10L, 20L), target.chapters.map { it.id })
@@ -19,7 +19,7 @@ class DownloadsSelectionTest {
 
     @Test
     fun localOnlySelectionHasNoDestructiveTarget() {
-        val target = resolveTargets(listOf(group(20, LOCAL_SOURCE_ID)), setOf(20))
+        val target = resolveTargets(downloads(20L to LOCAL_SOURCE_ID), setOf(20))
         assertEquals(1, target.chapters.size)
         assertEquals(emptyList<ChapterEntity>(), target.editableChapters)
     }
@@ -38,8 +38,13 @@ class DownloadsSelectionTest {
         assertEquals(listOf("DOWNLOADED", "REDOWNLOAD_ERROR"), actions.downloadAgain.names())
     }
 
-    private fun group(id: Long, sourceId: Long) = NovelDownloads(
-        NovelEntity(id = id, sourceId = sourceId, url = "novel-$id", title = "Novel $id"),
-        listOf(ChapterEntity(id = id, novelId = id, url = "chapter-$id", name = "Chapter $id")),
+    /** One novel with one downloaded chapter for each pair of an id and its source. */
+    private fun downloads(vararg novels: Pair<Long, Long>) = downloadsByPart(
+        chapters = novels.map { (id, _) ->
+            ChapterEntity(id = id, novelId = id, url = "chapter-$id", name = "Chapter $id", downloadStatus = ChapterDownloadStatus.DOWNLOADED.ordinal)
+        },
+        novels = novels.associate { (id, sourceId) -> id to NovelEntity(id = id, sourceId = sourceId, url = "novel-$id", title = "Novel $id") },
+        started = emptyMap(),
+        problems = emptyMap(),
     )
 }

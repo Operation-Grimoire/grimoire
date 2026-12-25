@@ -5,15 +5,12 @@
     <string name="common_yesterday">어제</string>
     <string name="action_pause">일시정지</string>
     <string name="action_resume">재개</string>
-    <string name="action_expand">펼치기</string>
     <string name="action_show_more">더 보기</string>
-    <string name="action_collapse">접기</string>
     <string name="action_set">시간 설정</string>
     <string name="action_disconnect">연결 해제</string>
     <string name="action_dismiss">닫기</string>
     <string name="action_skip">건너뛰기</string>
     <string name="action_next">다음</string>
-    <string name="status_error">오류</string>
     <string name="status_completed">완료됨</string>
     <string name="status_queued">대기 중</string>
     <string name="status_downloaded">다운로드됨</string>
@@ -143,8 +140,6 @@
     <!-- Downloads -->
     <string name="downloads_title">다운로드</string>
     <string name="downloads_settings">다운로드 설정</string>
-    <string name="downloads_no_filter_matches">선택한 필터와 일치하는 다운로드가 없어요.</string>
-    <string name="downloads_clear_filters">필터 지우기</string>
     <string name="downloads_parallel">동시 다운로드</string>
     <string name="downloads_parallel_summary">한 번에 다운로드할 챕터 수</string>
     <string name="downloads_move_to_top">맨 위로 이동</string>
@@ -152,14 +147,10 @@
     <string name="downloads_redownload">다시 다운로드</string>
     <string name="downloads_delete_download">다운로드 삭제</string>
     <string name="downloads_empty">다운로드 없음</string>
-    <string name="downloads_filter_downloading">다운로드 중</string>
-    <string name="downloads_filter_queued">대기 중</string>
-    <string name="downloads_filter_done">완료</string>
-    <string name="downloads_filter_failed">실패</string>
+    <string name="downloads_section_downloading">다운로드 중</string>
+    <string name="downloads_section_failed">실패</string>
     <plurals name="downloads_count_downloaded"><item quantity="other">%1$d개 다운로드됨</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="other">%1$d개 대기 중</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="other">%1$d개 다운로드 중</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="other">%1$d개 실패</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">통계</string>
@@ -199,6 +190,13 @@
     <string name="updates_unlocked">잠금 해제됨</string>
 
     <!-- History -->
+    <string name="log_chapter_range">챕터 %1$s~%2$s</string>
+    <string name="log_two_chapters">챕터 %1$s, %2$s</string>
+    <string name="log_progress">%2$d개 중 %1$d개</string>
+    <string name="log_unread">안 읽음</string>
+    <string name="chapter_download_failed_retry">다운로드 실패. 다시 시도</string>
+    <string name="download_problem_unreadable">소스에서 이 챕터를 읽을 수 없어요</string>
+    <string name="downloads_section_downloaded">다운로드됨</string>
     <string name="history_title">기록</string>
     <string name="history_reading">읽기</string>
     <string name="history_browsing">탐색</string>

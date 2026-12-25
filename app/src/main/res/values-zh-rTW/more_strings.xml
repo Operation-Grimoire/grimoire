@@ -5,15 +5,12 @@
     <string name="common_yesterday">昨天</string>
     <string name="action_pause">暫停</string>
     <string name="action_resume">繼續</string>
-    <string name="action_expand">展開</string>
     <string name="action_show_more">顯示更多</string>
-    <string name="action_collapse">收合</string>
     <string name="action_set">設定時間</string>
     <string name="action_disconnect">中斷連結</string>
     <string name="action_dismiss">關閉</string>
     <string name="action_skip">略過</string>
     <string name="action_next">下一步</string>
-    <string name="status_error">錯誤</string>
     <string name="status_completed">已完成</string>
     <string name="status_queued">已排入佇列</string>
     <string name="status_downloaded">已下載</string>
@@ -143,8 +140,6 @@
     <!-- Downloads -->
     <string name="downloads_title">下載</string>
     <string name="downloads_settings">下載設定</string>
-    <string name="downloads_no_filter_matches">沒有符合所選篩選條件的下載項目。</string>
-    <string name="downloads_clear_filters">清除篩選</string>
     <string name="downloads_parallel">同時下載數</string>
     <string name="downloads_parallel_summary">同時下載的章節數量</string>
     <string name="downloads_move_to_top">移至頂端</string>
@@ -152,14 +147,10 @@
     <string name="downloads_redownload">重新下載</string>
     <string name="downloads_delete_download">刪除下載內容</string>
     <string name="downloads_empty">沒有下載項目</string>
-    <string name="downloads_filter_downloading">下載中</string>
-    <string name="downloads_filter_queued">佇列中</string>
-    <string name="downloads_filter_done">已完成</string>
-    <string name="downloads_filter_failed">失敗</string>
+    <string name="downloads_section_downloading">下載中</string>
+    <string name="downloads_section_failed">失敗</string>
     <plurals name="downloads_count_downloaded"><item quantity="other">%1$d 個已下載</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="other">%1$d 個佇列中</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="other">%1$d 個下載中</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="other">%1$d 個失敗</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">統計資料</string>
@@ -199,6 +190,13 @@
     <string name="updates_unlocked">已解鎖</string>
 
     <!-- History -->
+    <string name="log_chapter_range">第 %1$s 至 %2$s 章</string>
+    <string name="log_two_chapters">第 %1$s 和 %2$s 章</string>
+    <string name="log_progress">%1$d / %2$d</string>
+    <string name="log_unread">未讀</string>
+    <string name="chapter_download_failed_retry">下載失敗，重試</string>
+    <string name="download_problem_unreadable">無法從來源讀取此章節</string>
+    <string name="downloads_section_downloaded">已下載</string>
     <string name="history_title">歷史紀錄</string>
     <string name="history_reading">閱讀</string>
     <string name="history_browsing">瀏覽</string>

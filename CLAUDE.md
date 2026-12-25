@@ -59,7 +59,7 @@ util/                  ContentLanguages, LanguageLabels
 - **Filter / sort / search projections belong in the ViewModel.** Use a pure top-level function (`computeTabNovels` in `screen/library/LibraryFilter.kt`, `projectChapters` in `screen/browse/ChapterProjection.kt`) and back it with a derived `StateFlow` via `combine(...).flowOn(Dispatchers.Default).stateIn(...)`. Don't recompute the projection in the screen body on every recomposition.
 - **Search input is debounced 120 ms at the VM** (`MutableStateFlow<String>.debounce(120L)`) so each keystroke doesn't refire the projection.
 - **Pager pages read precomputed tabs** by index. Never run the per-page filter inside `HorizontalPager`'s page lambda — that triples the work on adjacent-page preload.
-- **Tabs are always swipeable.** Any tabbed surface (screens *and* bottom sheets) uses `ui/component/SwipeTabRow.kt` — a `TabRow` + `HorizontalPager` so tabs change on swipe as well as tap. Don't hand-roll a `TabRow` whose content switches via `when`/`if`; reach for `SwipeTabRow` with the matching `SwipeTabStyle` (`Primary` / `PrimaryScrollable` / `Secondary`) and pass `fillHeight = false` inside a sheet. Pass your own `PagerState` when the selection must persist/restore (the library remembers its category).
+- **Tabs are always swipeable.** Any tabbed surface (screens *and* bottom sheets) uses `ui/component/SwipeTabRow.kt` — a `TabRow` + `HorizontalPager` so tabs change on swipe as well as tap. Don't hand-roll a `TabRow` whose content switches via `when`/`if`; reach for `SwipeTabRow` with the matching `SwipeTabStyle` (`Primary` / `PrimaryScrollable` / `Secondary`) and pass `fillHeight = false` inside a sheet. Pass your own `PagerState` when the selection must persist/restore (the library remembers its category). The exception is Updates and History, whose two short choices are a switch in the pill at the bottom: `ui/component/SwitchPager.kt`, which swipes too.
 - **Hidden categories / locked chapters**: the *locked* visibility state hides hidden-category novels from the All tab regardless of `includeHiddenInAll`; the *unlocked* state honours the pref. Tests in `LibraryFilterTest` cover both.
 - **Book import intent**: the `pendingBookUri: StateFlow<Uri?>` is plumbed through `AppNavigation` → `libraryDestination` → `LibraryScreen` so the EPUB/TXT import-preview dialog renders inside the Library tab.
 
@@ -174,7 +174,10 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
 | The current day (anything that says "today" or counts from it; a page left open moves on at midnight) | `util/CurrentDay.kt` |
 | Which history entries are left out while hidden categories are locked (History, More) | `HISTORY_SHOWN` in `data/local/dao/ChapterObservationQueries.kt` |
-| Updates + History rows (cover, day header, collapsible group, "Show more") | `ui/component/NovelLogRow.kt`, `ui/component/NovelCover.kt` |
+| The one list of Updates, History and Downloads | `ui/component/NovelLog.kt` (grouping, chapter wording, what is open; pure, + `NovelLogTest`), `NovelLogRow.kt`, `NovelLogList.kt`. Each page only makes its rows (`UpdateGroups.kt`, `HistoryGroups.kt`, `DownloadsProjection.kt`) off the main thread and gives the end of a row its action |
+| Day names ("Today", "Friday", "Dec 19") | `ui/component/DateBuckets.kt` (+ `DayNameTest`) |
+| Switch at the bottom between two pages | `ui/component/SwitchPager.kt` |
+| Why a download failed, and "3 of 12" | `data/download/DownloadProblem.kt` (kept in a preference that is no setting and in no backup), `data/download/DownloadRuns.kt` (in memory) |
 | Why a library update failed (stored code → localized text) | `data/libraryupdate/UpdateFailure.kt`, `ui/screen/updates/UpdateProblemText.kt` |
 | Which update problems need attention (More, Updates) | `data/libraryupdate/UpdateProblems.kt`; the list by source is `ui/screen/updates/UpdateIssueSources.kt` |
 | Progress of a running library update | `data/libraryupdate/LibraryUpdateMonitor.kt`, `ui/screen/updates/UpdatesStatusLine.kt` |

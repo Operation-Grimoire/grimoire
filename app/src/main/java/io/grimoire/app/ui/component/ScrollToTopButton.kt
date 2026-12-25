@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import io.grimoire.app.R
@@ -45,11 +46,12 @@ fun LazyGridState.showScrollToTop(): State<Boolean> =
 /**
  * Ready-made wrapper for the common case: owns a [LazyListState], overlays the
  * button bottom-end, and animates back to the top on tap. The [content] lambda
- * must pass the given state to its list.
+ * must pass the given state to its list. [bottomSpace] is what floats below the button.
  */
 @Composable
 fun ScrollToTopBox(
     modifier: Modifier = Modifier,
+    bottomSpace: Dp = 0.dp,
     content: @Composable (LazyListState) -> Unit,
 ) {
     val state = rememberLazyListState()
@@ -60,7 +62,7 @@ fun ScrollToTopBox(
         ScrollToTopButton(
             visible = show,
             onClick = { scope.launch { state.animateScrollToItem(0) } },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = bottomSpace),
         )
     }
 }

@@ -173,7 +173,8 @@ The full rationale lives in [`CLAUDE.md`](./CLAUDE.md); the essentials:
   top-level function backed by a debounced `combine(...).stateIn(...)`. Don't
   recompute projections in the composable body or in `derivedStateOf`.
 - **Swipeable tabs everywhere**: use `ui/component/SwipeTabRow.kt`, not a
-  hand-rolled `TabRow` that switches content via `when`.
+  hand-rolled `TabRow` that switches content via `when`. Updates and History have
+  their two pages on a switch at the bottom instead (`SwitchPager.kt`).
 - **Theme, not literals**: reach for `MaterialTheme.colorScheme.*` /
   `MaterialTheme.shapes.*`; no raw `Color.Black` / hex for surfaces and scrims.
 - **Depend on the extension API, not concrete extensions.** App-side code uses

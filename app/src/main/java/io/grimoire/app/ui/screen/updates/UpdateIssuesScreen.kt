@@ -35,7 +35,7 @@ import io.grimoire.app.R
 import io.grimoire.app.data.libraryupdate.UpdateProblem
 import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.MenuAction
-import io.grimoire.app.ui.component.ShowMoreRow
+import io.grimoire.app.ui.component.ShowMoreLine
 import io.grimoire.app.ui.component.rememberDelayedVisibility
 import io.grimoire.app.ui.component.rememberLogGroupState
 import io.grimoire.ui.component.PlainTooltipIconButton
@@ -128,7 +128,7 @@ fun UpdateIssuesScreen(
                     )
                 }
                 if (shown < source.novels.size) {
-                    item(key = "more-$key") { ShowMoreRow(onClick = { groups.showAll(key) }, indent = 0.dp) }
+                    item(key = "more-$key") { ShowMoreLine(onClick = { groups.showAll(key) }, start = 16.dp) }
                 }
             }
         }

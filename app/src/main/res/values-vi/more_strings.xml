@@ -5,15 +5,12 @@
     <string name="common_yesterday">Hôm qua</string>
     <string name="action_pause">Tạm dừng</string>
     <string name="action_resume">Tiếp tục</string>
-    <string name="action_expand">Mở rộng</string>
     <string name="action_show_more">Xem thêm</string>
-    <string name="action_collapse">Thu gọn</string>
     <string name="action_set">Đặt giờ</string>
     <string name="action_disconnect">Ngắt kết nối</string>
     <string name="action_dismiss">Bỏ qua</string>
     <string name="action_skip">Bỏ qua</string>
     <string name="action_next">Tiếp</string>
-    <string name="status_error">Lỗi</string>
     <string name="status_completed">Hoàn thành</string>
     <string name="status_queued">Đang chờ</string>
     <string name="status_downloaded">Đã tải</string>
@@ -143,8 +140,6 @@
     <!-- Downloads -->
     <string name="downloads_title">Tải xuống</string>
     <string name="downloads_settings">Cài đặt tải xuống</string>
-    <string name="downloads_no_filter_matches">Không có bản tải xuống nào khớp với bộ lọc đã chọn.</string>
-    <string name="downloads_clear_filters">Xóa bộ lọc</string>
     <string name="downloads_parallel">Tải song song</string>
     <string name="downloads_parallel_summary">Số chương được tải cùng lúc</string>
     <string name="downloads_move_to_top">Chuyển lên đầu</string>
@@ -152,14 +147,10 @@
     <string name="downloads_redownload">Tải xuống lại</string>
     <string name="downloads_delete_download">Xóa bản tải xuống</string>
     <string name="downloads_empty">Không có bản tải xuống</string>
-    <string name="downloads_filter_downloading">Đang tải</string>
-    <string name="downloads_filter_queued">Đang chờ</string>
-    <string name="downloads_filter_done">Xong</string>
-    <string name="downloads_filter_failed">Thất bại</string>
+    <string name="downloads_section_downloading">Đang tải</string>
+    <string name="downloads_section_failed">Thất bại</string>
     <plurals name="downloads_count_downloaded"><item quantity="other">%1$d đã tải</item></plurals>
-    <plurals name="downloads_count_queued"><item quantity="other">%1$d đang chờ</item></plurals>
     <plurals name="downloads_count_downloading"><item quantity="other">%1$d đang tải</item></plurals>
-    <plurals name="downloads_count_failed"><item quantity="other">%1$d thất bại</item></plurals>
 
     <!-- Statistics -->
     <string name="statistics_title">Thống kê</string>
@@ -199,6 +190,13 @@
     <string name="updates_unlocked">Đã mở khóa</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Chương %1$s đến %2$s</string>
+    <string name="log_two_chapters">Chương %1$s và %2$s</string>
+    <string name="log_progress">%1$d trên %2$d</string>
+    <string name="log_unread">Chưa đọc</string>
+    <string name="chapter_download_failed_retry">Tải xuống thất bại. Thử lại.</string>
+    <string name="download_problem_unreadable">Không thể đọc chương này từ nguồn</string>
+    <string name="downloads_section_downloaded">Đã tải</string>
     <string name="history_title">Lịch sử</string>
     <string name="history_reading">Đọc</string>
     <string name="history_browsing">Duyệt</string>

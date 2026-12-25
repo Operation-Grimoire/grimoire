@@ -5,15 +5,12 @@
     <string name="common_yesterday">Wczoraj</string>
     <string name="action_pause">Wstrzymaj</string>
     <string name="action_resume">Wznów</string>
-    <string name="action_expand">Rozwiń</string>
     <string name="action_show_more">Pokaż więcej</string>
-    <string name="action_collapse">Zwiń</string>
     <string name="action_set">Ustaw godzinę</string>
     <string name="action_disconnect">Rozłącz</string>
     <string name="action_dismiss">Odrzuć</string>
     <string name="action_skip">Pomiń</string>
     <string name="action_next">Dalej</string>
-    <string name="status_error">Błąd</string>
     <string name="status_completed">Ukończono</string>
     <string name="status_queued">W kolejce</string>
     <string name="status_downloaded">Pobrano</string>
@@ -149,8 +146,6 @@
     <!-- Downloads -->
     <string name="downloads_title">Pobrane</string>
     <string name="downloads_settings">Ustawienia pobierania</string>
-    <string name="downloads_no_filter_matches">Żadne pobieranie nie pasuje do wybranych filtrów.</string>
-    <string name="downloads_clear_filters">Wyczyść filtry</string>
     <string name="downloads_parallel">Równoległe pobieranie</string>
     <string name="downloads_parallel_summary">Liczba rozdziałów pobieranych jednocześnie</string>
     <string name="downloads_move_to_top">Przenieś na początek</string>
@@ -158,33 +153,19 @@
     <string name="downloads_redownload">Pobierz ponownie</string>
     <string name="downloads_delete_download">Usuń pobrany plik</string>
     <string name="downloads_empty">Brak pobrań</string>
-    <string name="downloads_filter_downloading">Pobierane</string>
-    <string name="downloads_filter_queued">W kolejce</string>
-    <string name="downloads_filter_done">Gotowe</string>
-    <string name="downloads_filter_failed">Nieudane</string>
+    <string name="downloads_section_downloading">Pobierane</string>
+    <string name="downloads_section_failed">Nieudane</string>
     <plurals name="downloads_count_downloaded">
         <item quantity="one">Pobrane: %1$d</item>
         <item quantity="few">Pobrane: %1$d</item>
         <item quantity="many">Pobrane: %1$d</item>
         <item quantity="other">Pobrane: %1$d</item>
     </plurals>
-    <plurals name="downloads_count_queued">
-        <item quantity="one">W kolejce: %1$d</item>
-        <item quantity="few">W kolejce: %1$d</item>
-        <item quantity="many">W kolejce: %1$d</item>
-        <item quantity="other">W kolejce: %1$d</item>
-    </plurals>
     <plurals name="downloads_count_downloading">
         <item quantity="one">Pobierane: %1$d</item>
         <item quantity="few">Pobierane: %1$d</item>
         <item quantity="many">Pobierane: %1$d</item>
         <item quantity="other">Pobierane: %1$d</item>
-    </plurals>
-    <plurals name="downloads_count_failed">
-        <item quantity="one">Nieudane: %1$d</item>
-        <item quantity="few">Nieudane: %1$d</item>
-        <item quantity="many">Nieudane: %1$d</item>
-        <item quantity="other">Nieudane: %1$d</item>
     </plurals>
 
     <!-- Statistics -->
@@ -250,6 +231,13 @@
     <string name="updates_unlocked">Odblokowane</string>
 
     <!-- History -->
+    <string name="log_chapter_range">Rozdziały od %1$s do %2$s</string>
+    <string name="log_two_chapters">Rozdziały %1$s i %2$s</string>
+    <string name="log_progress">%1$d z %2$d</string>
+    <string name="log_unread">Nieprzeczytane</string>
+    <string name="chapter_download_failed_retry">Pobieranie nie powiodło się. Ponów.</string>
+    <string name="download_problem_unreadable">Nie udało się odczytać tego rozdziału ze źródła</string>
+    <string name="downloads_section_downloaded">Pobrane</string>
     <string name="history_title">Historia</string>
     <string name="history_reading">Czytanie</string>
     <string name="history_browsing">Przeglądanie</string>

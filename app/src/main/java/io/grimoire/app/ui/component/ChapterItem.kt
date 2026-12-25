@@ -105,6 +105,8 @@ fun ChapterStatusTrailing(
     onCancelDownload: () -> Unit,
     onDeleteDownload: () -> Unit,
     onRedownload: () -> Unit,
+    /** For what is settled in a row that is faded. Work in progress and failures keep their color. */
+    fadedTint: Color? = null,
 ) {
     val dlStatus = ChapterDownloadStatus.entries.getOrElse(chapter.downloadStatus) { ChapterDownloadStatus.NONE }
     when {
@@ -112,20 +114,20 @@ fun ChapterStatusTrailing(
             ChapterTrailingIcon(
                 icon = AppIcons.DownloadDone,
                 description = stringResource(R.string.status_downloaded),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = fadedTint ?: MaterialTheme.colorScheme.primary,
                 onClick = null,
             )
         }
         chapter.locked -> ChapterTrailingIcon(
             icon = AppIcons.Lock,
             description = stringResource(R.string.content_description_locked),
-            tint = MaterialTheme.colorScheme.premiumGold,
+            tint = fadedTint ?: MaterialTheme.colorScheme.premiumGold,
             onClick = if (selectionMode) null else onLockedClick,
         )
         dlStatus == ChapterDownloadStatus.NONE -> ChapterTrailingIcon(
             icon = AppIcons.Download,
             description = stringResource(R.string.library_download),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = fadedTint ?: MaterialTheme.colorScheme.onSurfaceVariant,
             onClick = if (selectionMode) null else onDownload,
         )
         dlStatus == ChapterDownloadStatus.QUEUED -> ChapterTrailingIcon(
@@ -140,6 +142,7 @@ fun ChapterStatusTrailing(
             }
         dlStatus == ChapterDownloadStatus.DOWNLOADED -> StatusMenuButton(
             description = stringResource(R.string.status_downloaded),
+            tint = fadedTint ?: MaterialTheme.colorScheme.primary,
             selectionMode = selectionMode,
             menuActions = listOf(
                 stringResource(R.string.downloads_redownload) to onRedownload,

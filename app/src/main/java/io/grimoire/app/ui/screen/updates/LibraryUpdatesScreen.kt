@@ -2,14 +2,11 @@ package io.grimoire.app.ui.screen.updates
 
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -30,44 +27,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
-import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
-import io.grimoire.app.data.local.entity.LibraryUpdateEntity
 import io.grimoire.app.ui.component.ActionsMenu
-import io.grimoire.app.ui.component.ChapterItem
-import io.grimoire.app.ui.component.ChapterStatusTrailing
-import io.grimoire.app.ui.component.DayHeader
-import io.grimoire.app.ui.component.LogChildIndent
-import io.grimoire.app.ui.component.LogSupportingText
-import io.grimoire.app.ui.component.LogTime
+import io.grimoire.app.ui.component.LogHeading
+import io.grimoire.app.ui.component.LogSelection
 import io.grimoire.app.ui.component.MenuAction
-import io.grimoire.app.ui.component.NovelLogGroupHeader
-import io.grimoire.app.ui.component.NovelLogRow
+import io.grimoire.app.ui.component.NovelLogList
 import io.grimoire.app.ui.component.ReadingCompletionErrorDialog
-import io.grimoire.app.ui.component.ScrollToTopBox
-import io.grimoire.app.ui.component.ShowMoreRow
+import io.grimoire.app.ui.component.SwitchPager
+import io.grimoire.app.ui.component.dayLabel
 import io.grimoire.app.ui.component.rememberDelayedVisibility
 import io.grimoire.app.ui.component.rememberLogGroupState
-import io.grimoire.app.ui.component.timeLabel
+import io.grimoire.app.ui.component.rememberToday
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.component.SelectionAction
 import io.grimoire.ui.component.SelectionActionBar
 import io.grimoire.ui.component.SelectionTopBar
-import io.grimoire.ui.component.SwipeTabRow
-import io.grimoire.ui.component.SwipeTabStyle
-import io.grimoire.ui.component.chapterTitleColor
-import io.grimoire.ui.theme.premiumGold
-
-private const val NOTIFICATIONS_TAB = 0
-private const val ALL_TAB = 1
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,78 +59,61 @@ fun LibraryUpdatesScreen(
     onOpenUpdateSettings: () -> Unit,
     viewModel: LibraryUpdatesViewModel = hiltViewModel(),
 ) {
-    val loadedEntries by viewModel.entries.collectAsState()
-    val chaptersByEntryId by viewModel.chaptersByEntryId.collectAsState()
-    val loadedSubscribedIds by viewModel.subscribedNovelIds.collectAsState()
+    val loaded by viewModel.log.collectAsState()
     val status by viewModel.status.collectAsState()
     val completionSaving by viewModel.bulkCompletion.saving.collectAsState()
     val completionNotice by viewModel.bulkCompletion.notice.collectAsState()
     completionNotice?.let { notice ->
         ReadingCompletionErrorDialog(notice, viewModel::retryEntriesRead, viewModel.bulkCompletion::dismiss)
     }
-    LaunchedEffect(loadedEntries) { viewModel.markSeen() }
+    LaunchedEffect(loaded) { viewModel.markSeen() }
 
-    // Each decides what the screen looks like, so nothing shows until all are known.
-    val loading = loadedEntries == null || loadedSubscribedIds == null || status == null
-    val showLoader = rememberDelayedVisibility(loading)
-    val entries = loadedEntries.orEmpty()
-    val subscribedNovelIds = loadedSubscribedIds.orEmpty()
+    // Both decide what the screen looks like, so nothing shows until both are known.
+    val log = loaded?.takeIf { status != null }
+    val showLoader = rememberDelayedVisibility(log == null)
 
     var showClearConfirm by remember { mutableStateOf(false) }
     val groups = rememberLogGroupState()
+    val selection = remember { LogSelection() }
 
-    // Novels with notifications on get their own tab. Each tab is its own day-grouped
-    // timeline, so the day headers (Today / Yesterday / …) never bleed across the two
-    // groupings. Without any such novel there is one timeline and no tab row.
-    val hasSubscribed = subscribedNovelIds.isNotEmpty()
-    val allDays = remember(loadedEntries) { bucketDays(entries) }
-    val subscribedDays = remember(loadedEntries, loadedSubscribedIds) {
-        bucketDays(entries.filter { it.novelId in subscribedNovelIds })
+    // Novels with notifications on get a page of their own. Without any there is one page and no
+    // switch.
+    val pages = log?.let { listOfNotNull(it.notified, it.all) }.orEmpty()
+    val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
+    // If notifications go off everywhere while "All" shows, settle on the only page that is left.
+    LaunchedEffect(pages.size) {
+        if (pages.size == 1 && pagerState.currentPage != 0) pagerState.scrollToPage(0)
     }
-    val pagerState = rememberPagerState(pageCount = { if (hasSubscribed) 2 else 1 })
-    val currentPage = pagerState.currentPage.coerceIn(0, if (hasSubscribed) ALL_TAB else 0)
-    fun daysForPage(page: Int) =
-        if (hasSubscribed && page == NOTIFICATIONS_TAB) subscribedDays else allDays
-    // If notifications go off everywhere while the "All" page is showing, the
-    // page count drops to 1 — settle back onto the only remaining page.
-    LaunchedEffect(hasSubscribed) {
-        if (!hasSubscribed && pagerState.currentPage != 0) pagerState.scrollToPage(0)
-    }
-    val visibleEntryIds = remember(currentPage, subscribedDays, allDays) {
-        daysForPage(currentPage)
-            .flatMap { (_, dayGroups) -> dayGroups.flatMap { group -> group.entries.map { it.id } } }
-            .toSet()
-    }
+    val shownIds = pages.getOrNull(pagerState.currentPage.coerceAtMost(pages.lastIndex))?.ids.orEmpty()
+    val allSelected = selection.active && selection.containsAll(shownIds)
+    LaunchedEffect(log) { if (log != null) selection.keepOnly(log.all.ids) }
 
-    var selectedEntryIds by remember { mutableStateOf(emptySet<Long>()) }
-    val selectionMode = selectedEntryIds.isNotEmpty()
-    val allSelected = selectionMode && selectedEntryIds.containsAll(visibleEntryIds)
-    val clearSelection: () -> Unit = { selectedEntryIds = emptySet() }
-    val toggleEntry: (Long) -> Unit = { id ->
-        selectedEntryIds = if (id in selectedEntryIds) selectedEntryIds - id else selectedEntryIds + id
-    }
-    // Selecting a novel header (long-press, or tap while in selection mode)
-    // toggles every entry under it: if all are already selected, deselect them;
-    // otherwise add the ones that aren't. The header's "selected" state is then
-    // derived from "all its entries are selected", so unselecting any single
-    // chapter automatically un-highlights the header.
-    val toggleNovelEntries: (List<Long>) -> Unit = { entryIds ->
-        selectedEntryIds = if (entryIds.all { it in selectedEntryIds }) {
-            selectedEntryIds - entryIds.toSet()
-        } else {
-            selectedEntryIds + entryIds
-        }
-    }
+    // The log can have a chapter twice, and it still is one.
+    val selected = remember(log, selection.ids) { log?.all?.linesOf(selection.ids).orEmpty() }
 
-    BackHandler(enabled = selectionMode) { clearSelection() }
+    BackHandler(enabled = selection.active) { selection.clear() }
+
+    val actions = remember(viewModel, onOpenNovel) {
+        UpdateDownloadActions(
+            download = viewModel::download,
+            cancel = viewModel::cancelDownloads,
+            delete = { viewModel.deleteDownloads(listOf(it)) },
+            downloadAgain = viewModel::downloadAgain,
+            openNovel = { onOpenNovel(it.entry.sourcePackage, it.entry.novelUrl) },
+        )
+    }
+    val openChapter: (FoundChapter) -> Unit = {
+        if (it.locked) actions.openNovel(it)
+        else onOpenReader(it.entry.sourcePackage, it.entry.novelUrl, it.entry.chapterUrl, it.entry.novelId)
+    }
 
     Scaffold(
         topBar = {
-            if (selectionMode) {
+            if (selection.active) {
                 SelectionTopBar(
-                    count = selectedEntryIds.size,
-                    onClear = clearSelection,
-                    onSelectAll = { selectedEntryIds = if (allSelected) emptySet() else visibleEntryIds },
+                    count = selected.size,
+                    onClear = selection::clear,
+                    onSelectAll = { selection.set(if (allSelected) emptySet() else shownIds) },
                     allSelected = allSelected,
                 )
             } else {
@@ -167,29 +130,31 @@ fun LibraryUpdatesScreen(
                             Icon(AppIcons.Settings, contentDescription = settingsLabel)
                         }
                         ActionsMenu(
-                            MenuAction(stringResource(R.string.updates_clear), entries.isNotEmpty()) { showClearConfirm = true },
+                            MenuAction(stringResource(R.string.updates_clear), log?.all?.isEmpty == false) { showClearConfirm = true },
                         )
                     },
                 )
             }
         },
         bottomBar = {
+            val chapters = selected.mapNotNull { it.chapter }
+            fun act(action: () -> Unit): () -> Unit = { action(); selection.clear() }
             UpdatesSelectionBar(
-                visible = selectionMode,
-                chapters = selectedEntryIds.mapNotNull { chaptersByEntryId[it] },
+                visible = selection.active,
+                chapters = chapters,
                 saving = completionSaving,
                 // Opening the novel only makes sense for one of them.
-                novel = entries.filter { it.id in selectedEntryIds }.distinctBy { it.novelId }.singleOrNull(),
-                onSetRead = { viewModel.setEntriesRead(selectedEntryIds, it); clearSelection() },
-                onDownload = { viewModel.downloadEntries(selectedEntryIds); clearSelection() },
-                onDelete = { viewModel.deleteEntries(selectedEntryIds); clearSelection() },
-                onCancelDownload = { viewModel.cancelDownloadEntries(selectedEntryIds); clearSelection() },
-                onDeleteDownload = { viewModel.deleteDownloadEntries(selectedEntryIds); clearSelection() },
-                onOpenNovel = { onOpenNovel(it.sourcePackage, it.novelUrl); clearSelection() },
+                novel = selected.distinctBy { it.entry.novelId }.singleOrNull(),
+                onSetRead = { read -> act { viewModel.setEntriesRead(selection.ids, read) }() },
+                onDownload = act { viewModel.download(chapters) },
+                onDelete = act { viewModel.deleteEntries(selection.ids) },
+                onCancelDownload = act { viewModel.cancelDownloads(chapters) },
+                onDeleteDownload = act { viewModel.deleteDownloads(chapters) },
+                onOpenNovel = { act { actions.openNovel(it) }() },
             )
         },
     ) { padding ->
-        if (loading) {
+        if (log == null) {
             if (showLoader) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -200,112 +165,33 @@ fun LibraryUpdatesScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             UpdatesStatusLine(status, onCancel = viewModel::cancelUpdate, onOpenProblems = onOpenProblems)
             val updateEnabled = status !is UpdatesStatus.Updating
-            if (entries.isEmpty()) {
-                EmptyUpdates(viewModel::updateLibrary, updateEnabled)
-                return@Column
-            }
-            SwipeTabRow(
-                tabs = if (hasSubscribed) listOf(
-                    stringResource(R.string.novel_notifications_on),
-                    stringResource(R.string.updates_tab_all),
-                ) else listOf(stringResource(R.string.updates_title)),
+            val today = rememberToday()
+            SwitchPager(
+                tabs = listOf(stringResource(R.string.novel_notifications_on), stringResource(R.string.updates_tab_all))
+                    .takeLast(if (log.all.isEmpty) 1 else pages.size),
                 pagerState = pagerState,
-                style = SwipeTabStyle.Primary,
-                hideTabRowForSingleTab = true,
-            ) { page ->
-                val days = daysForPage(page)
-                if (days.isEmpty()) {
+                showSwitch = !selection.active,
+            ) { page, bottomSpace ->
+                val shown = pages.getOrNull(page) ?: return@SwitchPager
+                if (shown.isEmpty) {
                     EmptyUpdates(viewModel::updateLibrary, updateEnabled)
-                    return@SwipeTabRow
+                    return@SwitchPager
                 }
-                ScrollToTopBox { listState ->
-                    LazyColumn(state = listState) {
-                        days.forEach { (dayKeyValue, dayGroups) ->
-                            item(key = "day-$dayKeyValue") { DayHeader(dayGroups.first().first.foundAt) }
-                            dayGroups.forEach { group ->
-                                val single = group.entries.singleOrNull()
-                                if (single != null) {
-                                    item(key = "single-${single.id}") {
-                                        val chapter = chaptersByEntryId[single.id]
-                                        UpdateRow(
-                                            entry = single,
-                                            chapter = chapter ?: stubChapterFromEntry(single),
-                                            selected = single.id in selectedEntryIds,
-                                            selectionMode = selectionMode,
-                                            onClick = {
-                                                when {
-                                                    selectionMode -> toggleEntry(single.id)
-                                                    chapter?.locked == true ->
-                                                        onOpenNovel(single.sourcePackage, single.novelUrl)
-                                                    else -> onOpenReader(
-                                                        single.sourcePackage, single.novelUrl, single.chapterUrl, single.novelId,
-                                                    )
-                                                }
-                                            },
-                                            onLongClick = { toggleEntry(single.id) },
-                                            onDownload = { chapter?.let(viewModel::downloadChapter) },
-                                            onCancelDownload = { chapter?.let(viewModel::cancelDownload) },
-                                            onDeleteDownload = { chapter?.let(viewModel::deleteDownload) },
-                                            onRedownload = { chapter?.let(viewModel::redownloadChapter) },
-                                        )
-                                    }
-                                    return@forEach
-                                }
-                                val expanded = groups.isExpanded(group.key)
-                                item(key = "group-${group.key}") {
-                                    val ids = group.entries.map { it.id }
-                                    NovelLogGroupHeader(
-                                        coverUrl = group.first.novelThumbnailUrl,
-                                        title = group.first.novelTitle,
-                                        summary = pluralStringResource(
-                                            R.plurals.library_update_new_chapters, ids.size, ids.size,
-                                        ),
-                                        expanded = expanded,
-                                        selected = ids.all { it in selectedEntryIds },
-                                        onClick = {
-                                            if (selectionMode) toggleNovelEntries(ids) else groups.toggle(group.key)
-                                        },
-                                        onLongClick = {
-                                            if (selectionMode) groups.toggle(group.key) else toggleNovelEntries(ids)
-                                        },
-                                        onToggleExpanded = { groups.toggle(group.key) },
-                                        details = {
-                                            LogTime(timeLabel(group.first.foundAt))
-                                            if (group.entries.any { it.unlockedFromLocked }) UnlockedTag()
-                                        },
-                                    )
-                                }
-                                if (!expanded) return@forEach
-                                val shown = groups.visibleRows(group.key, group.entries.size)
-                                items(count = shown, key = { "chapter-${group.entries[it].id}" }) { index ->
-                                    val entry = group.entries[index]
-                                    val chapter = chaptersByEntryId[entry.id]
-                                    ChapterItem(
-                                        chapter = chapter ?: stubChapterFromEntry(entry),
-                                        allowDownloadChanges = entry.sourcePackage != LOCAL_PKG,
-                                        selected = entry.id in selectedEntryIds,
-                                        selectionMode = selectionMode,
-                                        onClick = {
-                                            onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId)
-                                        },
-                                        onLockedClick = { onOpenNovel(entry.sourcePackage, entry.novelUrl) },
-                                        onToggleSelection = { toggleEntry(entry.id) },
-                                        onDownload = { chapter?.let(viewModel::downloadChapter) },
-                                        onCancelDownload = { chapter?.let(viewModel::cancelDownload) },
-                                        onDeleteDownload = { chapter?.let(viewModel::deleteDownload) },
-                                        onRedownload = { chapter?.let(viewModel::redownloadChapter) },
-                                        modifier = Modifier.padding(start = LogChildIndent),
-                                    )
-                                }
-                                if (shown < group.entries.size) {
-                                    item(key = "more-${group.key}") {
-                                        ShowMoreRow(onClick = { groups.showAll(group.key) })
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                NovelLogList(
+                    log = shown,
+                    groups = groups,
+                    selection = selection,
+                    onOpen = { row -> row.single?.let(openChapter) },
+                    onOpenChapter = openChapter,
+                    bottomSpace = bottomSpace,
+                    trailing = { row ->
+                        val single = row.single
+                        if (single != null) FoundChapterDownload(single, selection.active, actions)
+                        else GroupDownloadIcon(row, selection.active, actions)
+                    },
+                    lineTrailing = { FoundChapterDownload(it, selection.active, actions) },
+                    heading = { LogHeading(dayLabel(it, today)) },
+                )
             }
         }
     }
@@ -350,13 +236,13 @@ private fun UpdatesSelectionBar(
     visible: Boolean,
     chapters: List<ChapterEntity>,
     saving: Boolean,
-    novel: LibraryUpdateEntity?,
+    novel: FoundChapter?,
     onSetRead: (Boolean) -> Unit,
     onDownload: () -> Unit,
     onDelete: () -> Unit,
     onCancelDownload: () -> Unit,
     onDeleteDownload: () -> Unit,
-    onOpenNovel: (LibraryUpdateEntity) -> Unit,
+    onOpenNovel: (FoundChapter) -> Unit,
 ) {
     SelectionActionBar(
         visible = visible,
@@ -407,80 +293,5 @@ private fun UpdatesSelectionBar(
                 onClick = onDeleteDownload,
             ),
         ),
-    )
-}
-
-/**
- * Fallback ChapterEntity built from the log snapshot when the real row has been
- * replaced by a later refresh. Keeps the locked badge visible at least.
- */
-private fun stubChapterFromEntry(entry: LibraryUpdateEntity): ChapterEntity = ChapterEntity(
-    id = entry.id,
-    novelId = entry.novelId,
-    url = entry.chapterUrl,
-    name = entry.chapterName,
-    chapterNumber = entry.chapterNumber,
-    locked = entry.locked,
-)
-
-@Composable
-private fun UpdateRow(
-    entry: LibraryUpdateEntity,
-    chapter: ChapterEntity,
-    selected: Boolean,
-    selectionMode: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onDownload: () -> Unit,
-    onCancelDownload: () -> Unit,
-    onDeleteDownload: () -> Unit,
-    onRedownload: () -> Unit,
-) {
-    val stateColor = if (chapter.read || chapter.locked) {
-        chapterTitleColor(read = chapter.read, locked = chapter.locked)
-    } else Color.Unspecified
-    NovelLogRow(
-        coverUrl = entry.novelThumbnailUrl,
-        title = entry.novelTitle,
-        titleColor = if (chapter.locked) Color.Unspecified else stateColor,
-        selected = selected,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        supporting = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LogSupportingText(entry.chapterName, Modifier.weight(1f, fill = false), stateColor)
-                LogTime(timeLabel(entry.foundAt))
-                if (entry.unlockedFromLocked) UnlockedTag()
-            }
-        },
-        trailing = {
-            ChapterStatusTrailing(
-                chapter = chapter,
-                allowDownloadChanges = entry.sourcePackage != LOCAL_PKG,
-                selectionMode = selectionMode,
-                onLockedClick = onClick,
-                onDownload = onDownload,
-                onCancelDownload = onCancelDownload,
-                onDeleteDownload = onDeleteDownload,
-                onRedownload = onRedownload,
-            )
-        },
-    )
-}
-
-/** Marks chapters the source has just unlocked. */
-@Composable
-private fun UnlockedTag() {
-    Text(
-        text = stringResource(R.string.updates_unlocked),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.premiumGold,
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(MaterialTheme.colorScheme.premiumGold.copy(alpha = 0.15f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }

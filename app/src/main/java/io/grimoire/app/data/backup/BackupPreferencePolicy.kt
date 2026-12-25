@@ -1,12 +1,14 @@
 package io.grimoire.app.data.backup
 
 import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY_PREFIX
+import io.grimoire.app.data.preferences.DOWNLOAD_PROBLEMS_KEY
 
 private val deviceOnlyPreferences = setOf(
     "tts_elevenlabs_api_key",
     "hidden_pin_hash",
     "hidden_pin_salt",
     "hidden_biometric_enabled",
+    DOWNLOAD_PROBLEMS_KEY,
 )
 
 // Source settings have no persisted password metadata. Exclude the entire namespace,
