@@ -10,6 +10,9 @@ import androidx.fragment.app.FragmentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -138,6 +141,7 @@ class MainActivity : FragmentActivity() {
                                     val updateRelease by updateVm.availableRelease.collectAsState()
                                     val updateCheckFinished by updateVm.startupCheckFinished.collectAsState()
                                     val isQuietLaunch by quietLaunch.collectAsState()
+                                    var cloudIntroOpen by rememberSaveable { mutableStateOf(false) }
                                     AppNavigation(
                                         pendingTarget = pendingTarget.asStateFlow(),
                                         onTargetHandled = { pendingTarget.value = null },
@@ -148,10 +152,14 @@ class MainActivity : FragmentActivity() {
                                         pendingSignInRedirect = pendingSignInRedirect.asStateFlow(),
                                         onSignInRedirectHandled = { pendingSignInRedirect.value = false },
                                         launchedQuietly = isQuietLaunch,
-                                        otherDialogVisible = updateRelease != null,
+                                        otherDialogVisible = !cloudIntroOpen && updateRelease != null,
                                         updateCheckFinished = updateCheckFinished,
+                                        onCloudIntroVisibleChange = { cloudIntroOpen = it },
                                     )
-                                    AppUpdateUi(viewModel = updateVm)
+                                    // Never stack an update dialog on top of an already-open cloud intro sheet.
+                                    if (!cloudIntroOpen) {
+                                        AppUpdateUi(viewModel = updateVm)
+                                    }
                                 }
                             }
                         }

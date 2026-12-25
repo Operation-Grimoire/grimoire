@@ -108,8 +108,16 @@ class AccountSettingsViewModelTest {
             downloads = backgroundScope,
         )
 
+        // Instantiating AccountSettingsViewModel alone (as SettingsScreen does) fetches nothing, even online.
+        network.set(NetworkState.USABLE)
+        val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network)
+        advanceUntilIdle()
+        assertEquals(0, statusCalls.get())
+
         // Open Account & sync while offline: must not make a guaranteed-to-fail status fetch.
+        network.set(NetworkState.OFFLINE)
         val vm = AccountSettingsViewModel(accountSync, bookLocker, network)
+        vm.onAccountScreenEntered()
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())
         assertNull(vm.bookLockerUsage.value)
@@ -125,7 +133,8 @@ class AccountSettingsViewModelTest {
         assertEquals(1, statusCalls.get())
         assertEquals(BookLockerUsage(389_000L, 500_000_000L), vm.bookLockerUsage.value)
 
-        // Further network generation bumps while already online do not trigger duplicate fetches.
+        // Rotation re-invoking onAccountScreenEntered() and network bumps do not trigger duplicate fetches.
+        vm.onAccountScreenEntered()
         network.set(NetworkState.USABLE)
         advanceUntilIdle()
         assertEquals(1, statusCalls.get())

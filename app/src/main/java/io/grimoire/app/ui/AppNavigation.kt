@@ -93,6 +93,7 @@ fun AppNavigation(
     launchedQuietly: Boolean = false,
     otherDialogVisible: Boolean = false,
     updateCheckFinished: Boolean = true,
+    onCloudIntroVisibleChange: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -235,53 +236,27 @@ fun AppNavigation(
     // One-time Grimoire Cloud intro sheet on quiet first normal screen.
     val cloudIntroVm: CloudIntroViewModel = hiltViewModel()
     val cloudIntroVisible by cloudIntroVm.visible.collectAsStateWithLifecycle()
-    val cloudIntroFeedback by cloudIntroVm.feedbackMessageRes.collectAsStateWithLifecycle()
-    val cloudIntroNavigateToAccount by cloudIntroVm.navigateToAccount.collectAsStateWithLifecycle()
     val addRepoPending by pendingAddRepo.collectAsStateWithLifecycle()
     val signInRedirectPending by pendingSignInRedirect.collectAsStateWithLifecycle()
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     var libraryOverlayActive by remember { mutableStateOf(false) }
-    val isFirstScreen = currentRoute == TopLevelDestination.Library.route
     val blockedByPending = target != null || bookUri != null || addRepoPending != null ||
         otherDialogVisible || libraryOverlayActive
-    val toastContext = LocalContext.current
 
-    LaunchedEffect(
-        isFirstScreen,
-        launchedQuietly,
-        tourState.running,
-        blockedByPending,
-        isResumed,
-        updateCheckFinished,
-    ) {
-        cloudIntroVm.evaluate(
-            isOnFirstScreen = isFirstScreen,
-            launchedQuietly = launchedQuietly,
-            tourRunning = tourState.running,
-            otherDialogVisible = blockedByPending,
-            isResumed = isResumed,
-            updateCheckFinished = updateCheckFinished,
-        )
-    }
-    LaunchedEffect(signInRedirectPending, currentRoute) {
-        if (!signInRedirectPending) return@LaunchedEffect
-        if (currentRoute != ROUTE_SETTINGS_ACCOUNT) {
-            cloudIntroVm.onOrphanSignInRedirect()
-        }
-        onSignInRedirectHandled()
-    }
-    LaunchedEffect(cloudIntroNavigateToAccount) {
-        if (!cloudIntroNavigateToAccount) return@LaunchedEffect
-        navController.currentBackStackEntryFlow.first()
-        runCatching { navController.navigate(ROUTE_SETTINGS_ACCOUNT) { launchSingleTop = true } }
-        cloudIntroVm.consumeNavigateToAccount()
-    }
-    LaunchedEffect(cloudIntroFeedback) {
-        val resId = cloudIntroFeedback ?: return@LaunchedEffect
-        Toast.makeText(toastContext, resId, Toast.LENGTH_LONG).show()
-        cloudIntroVm.consumeFeedback()
-    }
+    CloudIntroNavigationEffect(
+        cloudIntroVm = cloudIntroVm,
+        currentRoute = currentRoute,
+        launchedQuietly = launchedQuietly,
+        tourRunning = tourState.running,
+        otherDialogVisible = blockedByPending,
+        updateCheckFinished = updateCheckFinished,
+        signInRedirectPending = signInRedirectPending,
+        onSignInRedirectHandled = onSignInRedirectHandled,
+        onCloudIntroVisibleChange = onCloudIntroVisibleChange,
+        onNavigateToAccount = {
+            navController.currentBackStackEntryFlow.first()
+            runCatching { navController.navigate(ROUTE_SETTINGS_ACCOUNT) { launchSingleTop = true } }
+        },
+    )
 
     CompositionLocalProvider(LocalTourRegistry provides tourRegistry) {
         Box(modifier.fillMaxSize()) {
@@ -461,6 +436,76 @@ fun AppNavigation(
                 )
             }
         }
+    }
+}
+
+/**
+ * Bridges navigation/lifecycle state to [CloudIntroViewModel]. Does nothing while
+ * [currentRoute] is null (frame 1 before NavHost sets/restores its graph) so rotation,
+ * theme changes, and process death neither dismiss an open popup nor misroute an orphan
+ * sign-in redirect returning to Account & sync.
+ */
+@Composable
+internal fun CloudIntroNavigationEffect(
+    cloudIntroVm: CloudIntroViewModel,
+    currentRoute: String?,
+    launchedQuietly: Boolean,
+    tourRunning: Boolean,
+    otherDialogVisible: Boolean,
+    updateCheckFinished: Boolean,
+    signInRedirectPending: Boolean,
+    onSignInRedirectHandled: () -> Unit,
+    onCloudIntroVisibleChange: (Boolean) -> Unit,
+    onNavigateToAccount: suspend () -> Unit,
+    settleMillis: Long = CloudIntroViewModel.SETTLE_MS,
+) {
+    val cloudIntroVisible by cloudIntroVm.visible.collectAsStateWithLifecycle()
+    val cloudIntroFeedback by cloudIntroVm.feedbackMessageRes.collectAsStateWithLifecycle()
+    val cloudIntroNavigateToAccount by cloudIntroVm.navigateToAccount.collectAsStateWithLifecycle()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val isFirstScreen = currentRoute == TopLevelDestination.Library.route
+    val toastContext = LocalContext.current
+
+    LaunchedEffect(cloudIntroVisible) {
+        onCloudIntroVisibleChange(cloudIntroVisible)
+    }
+    LaunchedEffect(
+        currentRoute,
+        isFirstScreen,
+        launchedQuietly,
+        tourRunning,
+        otherDialogVisible,
+        isResumed,
+        updateCheckFinished,
+    ) {
+        if (currentRoute == null) return@LaunchedEffect
+        cloudIntroVm.evaluate(
+            isOnFirstScreen = isFirstScreen,
+            launchedQuietly = launchedQuietly,
+            tourRunning = tourRunning,
+            otherDialogVisible = otherDialogVisible,
+            isResumed = isResumed,
+            updateCheckFinished = updateCheckFinished,
+            settleMillis = settleMillis,
+        )
+    }
+    LaunchedEffect(signInRedirectPending, currentRoute) {
+        if (!signInRedirectPending || currentRoute == null) return@LaunchedEffect
+        if (currentRoute != ROUTE_SETTINGS_ACCOUNT) {
+            cloudIntroVm.onOrphanSignInRedirect()
+        }
+        onSignInRedirectHandled()
+    }
+    LaunchedEffect(cloudIntroNavigateToAccount) {
+        if (!cloudIntroNavigateToAccount) return@LaunchedEffect
+        onNavigateToAccount()
+        cloudIntroVm.consumeNavigateToAccount()
+    }
+    LaunchedEffect(cloudIntroFeedback) {
+        val resId = cloudIntroFeedback ?: return@LaunchedEffect
+        Toast.makeText(toastContext, resId, Toast.LENGTH_LONG).show()
+        cloudIntroVm.consumeFeedback()
     }
 }
 

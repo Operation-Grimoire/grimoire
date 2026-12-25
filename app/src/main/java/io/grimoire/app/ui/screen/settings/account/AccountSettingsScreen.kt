@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,10 @@ fun AccountSettingsScreen(
     val state by viewModel.state.collectAsState()
     val bookLockerUsage by viewModel.bookLockerUsage.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.onAccountScreenEntered()
+    }
 
     AccountSettingsContent(
         state = state,

@@ -12,6 +12,7 @@ import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.data.sync.SyncStatus
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -81,11 +82,17 @@ class AccountSettingsViewModel @Inject constructor(
     ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private var refreshedSubject: String? = null
+    private var storageWatchJob: Job? = null
 
-    init {
-        // Refresh Book Locker storage once when the account page opens online, and again if
-        // the device reconnects while staying on this page — without re-fetching on rotation.
-        viewModelScope.launch {
+    /**
+     * Called when [AccountSettingsScreen] enters composition. Starts watching online/account
+     * state once per ViewModel instance so opening Settings alone fetches nothing, opening
+     * Account & sync fetches once (and again on offline->online reconnect), and rotation does
+     * not re-fetch.
+     */
+    fun onAccountScreenEntered() {
+        if (storageWatchJob != null) return
+        storageWatchJob = viewModelScope.launch {
             combine(
                 sync.state
                     .map { (it.account as? AccountState.SignedIn)?.account?.subject to (it.sync != SyncStatus.Off) }

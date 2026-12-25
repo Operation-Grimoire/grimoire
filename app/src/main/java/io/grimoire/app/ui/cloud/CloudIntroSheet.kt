@@ -127,7 +127,12 @@ internal fun CloudIntroSheetContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1.05f),
             ) {
-                CloudIntroBenefits(modifier = Modifier.semantics { traversalIndex = 2f })
+                CloudIntroBenefits(
+                    modifier = Modifier.semantics {
+                        isTraversalGroup = true
+                        traversalIndex = 2f
+                    },
+                )
                 Spacer(Modifier.height(2.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

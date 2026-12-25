@@ -225,6 +225,58 @@ class CloudIntroTest {
     }
 
     @Test
+    fun slowUpdateCheckExceedingFiveSecondsSkipsThisStartWithoutConsumingMark() = runTest(mainDispatcher) {
+        val store = InMemoryPreferenceStore()
+        val onboardingPrefs = OnboardingPreferences(store).apply { done.set(true) }
+        val tourPrefs = TourPreferences(store).apply {
+            completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
+        }
+        val sync = makeAccountSync(FakeIdentity(AccountState.SignedOut))
+        sync.start()
+        runCurrent()
+        val network = MutableNetwork(NetworkState.USABLE)
+
+        val vmSlow = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        vmSlow.evaluate(
+            isOnFirstScreen = true,
+            launchedQuietly = true,
+            tourRunning = false,
+            otherDialogVisible = false,
+            isResumed = true,
+            updateCheckFinished = false,
+            settleMillis = 500L,
+            updateCheckTimeoutMillis = 5_000L,
+        )
+        advanceTimeBy(5_001L)
+        runCurrent()
+        assertFalse(vmSlow.visible.value)
+        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+
+        // Even if the hanging check finally finishes at 6s, no popup in this start.
+        vmSlow.evaluate(
+            isOnFirstScreen = true,
+            launchedQuietly = true,
+            tourRunning = false,
+            otherDialogVisible = false,
+            isResumed = true,
+            updateCheckFinished = true,
+            settleMillis = 500L,
+            updateCheckTimeoutMillis = 5_000L,
+        )
+        advanceTimeBy(2_000L)
+        runCurrent()
+        assertFalse(vmSlow.visible.value)
+        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+
+        // Next quiet start still shows the popup because cloud_intro_seen was not consumed.
+        val vmNext = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        vmNext.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = true, updateCheckFinished = true, settleMillis = 0L)
+        runCurrent()
+        assertTrue(vmNext.visible.value)
+        assertTrue(onboardingPrefs.cloudIntroSeen.changes().first())
+    }
+
+    @Test
     fun inboundLinkOrNotificationClosesOpenPopup() = runTest(mainDispatcher) {
         val store = InMemoryPreferenceStore()
         val onboardingPrefs = OnboardingPreferences(store).apply { done.set(true) }

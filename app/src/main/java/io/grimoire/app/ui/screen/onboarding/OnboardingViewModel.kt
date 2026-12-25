@@ -200,7 +200,9 @@ class OnboardingViewModel @Inject constructor(
         _restoreState.value = OnboardingRestoreState.Restoring
         when (val result = backupManager.restoreFrom(fileUri)) {
             is RestoreResult.Success -> {
-                if (accountSync.state.value.account is AccountState.SignedIn) {
+                if (accountSync.state.value.account is AccountState.SignedIn &&
+                    (result.novelCount > 0 || result.chapterCount > 0)
+                ) {
                     val syncedAt = (accountSync.state.value.sync as? SyncStatus.Synced)?.at
                     if (syncedAt != null) {
                         postRestoreSyncedAt.value = syncedAt

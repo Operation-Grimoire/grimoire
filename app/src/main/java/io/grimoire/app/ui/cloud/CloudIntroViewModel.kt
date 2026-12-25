@@ -85,6 +85,7 @@ class CloudIntroViewModel internal constructor(
     private val awaitingSignIn = MutableStateFlow(savedStateHandle[KEY_AWAITING_SIGN_IN] ?: false)
 
     private var settleJob: Job? = null
+    private var updateCheckWaitJob: Job? = null
 
     private var decidedForThisSession: Boolean
         get() = savedStateHandle[KEY_DECIDED_SESSION] ?: false
@@ -156,6 +157,7 @@ class CloudIntroViewModel internal constructor(
         isResumed: Boolean = true,
         updateCheckFinished: Boolean = true,
         settleMillis: Long = SETTLE_MS,
+        updateCheckTimeoutMillis: Long = UPDATE_CHECK_TIMEOUT_MS,
     ) {
         latestIsOnFirstScreen = isOnFirstScreen
         latestLaunchedQuietly = launchedQuietly
@@ -168,6 +170,7 @@ class CloudIntroViewModel internal constructor(
             if (!launchedQuietly || !isOnFirstScreen || tourRunning || otherDialogVisible) {
                 decidedForThisSession = true
                 settleJob?.cancel()
+                updateCheckWaitJob?.cancel()
                 setVisible(false)
             }
             return
@@ -179,14 +182,33 @@ class CloudIntroViewModel internal constructor(
 
         // Any dialog, tour, update notice, or non-quiet launch defers the popup to the next quiet start.
         if (!launchedQuietly || tourRunning || otherDialogVisible) {
+            updateCheckWaitJob?.cancel()
             decidedForThisSession = true
             return
         }
 
-        // Wait (without consuming this session) until the first screen is resumed and the update check finishes.
-        if (!isOnFirstScreen || !isResumed || !updateCheckFinished) {
+        // Wait (without consuming this session) while away from the first screen or backgrounded.
+        if (!isOnFirstScreen || !isResumed) {
+            updateCheckWaitJob?.cancel()
+            updateCheckWaitJob = null
             return
         }
+
+        // Wait at most [updateCheckTimeoutMillis] for the startup update check. If it has not
+        // finished by then, skip the popup for this start without marking it seen.
+        if (!updateCheckFinished) {
+            if (updateCheckWaitJob?.isActive != true) {
+                updateCheckWaitJob = viewModelScope.launch {
+                    if (updateCheckTimeoutMillis > 0L) delay(updateCheckTimeoutMillis)
+                    if (!latestUpdateCheckFinished && !_visible.value) {
+                        decidedForThisSession = true
+                    }
+                }
+            }
+            return
+        }
+        updateCheckWaitJob?.cancel()
+        updateCheckWaitJob = null
 
         settleJob = viewModelScope.launch {
             if (settleMillis > 0L) delay(settleMillis)
@@ -235,12 +257,14 @@ class CloudIntroViewModel internal constructor(
     fun dismiss() {
         decidedForThisSession = true
         settleJob?.cancel()
+        updateCheckWaitJob?.cancel()
         setVisible(false)
     }
 
     fun signIn() {
         decidedForThisSession = true
         settleJob?.cancel()
+        updateCheckWaitJob?.cancel()
         setVisible(false)
         if (syncNetwork.current == NetworkState.OFFLINE) {
             _feedbackMessageRes.value = R.string.onboarding_cloud_offline
@@ -260,6 +284,7 @@ class CloudIntroViewModel internal constructor(
 
     internal companion object {
         const val SETTLE_MS = 1_200L
+        const val UPDATE_CHECK_TIMEOUT_MS = 5_000L
         private const val KEY_VISIBLE = "cloud_intro_visible"
         private const val KEY_DECIDED_SESSION = "cloud_intro_decided_session"
         private const val KEY_AWAITING_SIGN_IN = "cloud_intro_awaiting_sign_in"
