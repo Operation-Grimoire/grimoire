@@ -72,4 +72,10 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker：已使用 %1$s，共 %2$s。</string>
+    <string name="cloud_intro_subtitle">在各设备间同步你的阅读进度。</string>
+    <string name="cloud_intro_benefit_place">阅读位置和已读章节随你跨设备同步</string>
+    <string name="cloud_intro_benefit_library">书架、分类与评分保持一致</string>
+    <string name="cloud_intro_benefit_locker">将导入的 EPUB 和 TXT 书籍存放在 Book Locker 中</string>
+    <string name="cloud_intro_not_now">暂不</string>
+    <string name="cloud_intro_find_later">随时可在「%1$s › %2$s › %3$s」中找到</string>
 </resources>

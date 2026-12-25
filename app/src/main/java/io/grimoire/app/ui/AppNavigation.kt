@@ -1,6 +1,7 @@
 package io.grimoire.app.ui
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -42,6 +43,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.grimoire.app.data.crash.CrashContext
+import io.grimoire.app.ui.cloud.CloudIntroBottomSheet
+import io.grimoire.app.ui.cloud.CloudIntroViewModel
 import io.grimoire.app.ui.component.IncognitoBanner
 import io.grimoire.app.ui.screen.more.MoreViewModel
 import io.grimoire.app.ui.tour.LocalTourRegistry
@@ -80,6 +84,8 @@ fun AppNavigation(
     onBookUriHandled: () -> Unit = {},
     pendingAddRepo: StateFlow<PendingAddRepo?> = EmptyAddRepo,
     onAddRepoHandled: () -> Unit = {},
+    launchedQuietly: Boolean = true,
+    otherDialogVisible: Boolean = false,
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -217,6 +223,29 @@ fun AppNavigation(
             TourActionId.OpenExtensions ->
                 navController.navigate(extensionManageRoute()) { launchSingleTop = true }
         }
+    }
+
+    // One-time Grimoire Cloud intro sheet on quiet first normal screen.
+    val cloudIntroVm: CloudIntroViewModel = hiltViewModel()
+    val cloudIntroVisible by cloudIntroVm.visible.collectAsStateWithLifecycle()
+    val cloudIntroFeedback by cloudIntroVm.feedbackMessageRes.collectAsStateWithLifecycle()
+    val addRepoPending by pendingAddRepo.collectAsStateWithLifecycle()
+    val isFirstScreen = currentRoute == TopLevelDestination.Library.route
+    val blockedByPending = target != null || bookUri != null || addRepoPending != null || otherDialogVisible
+    val toastContext = LocalContext.current
+
+    LaunchedEffect(isFirstScreen, launchedQuietly, tourState.running, blockedByPending) {
+        cloudIntroVm.evaluate(
+            isOnFirstScreen = isFirstScreen,
+            launchedQuietly = launchedQuietly,
+            tourRunning = tourState.running,
+            otherDialogVisible = blockedByPending,
+        )
+    }
+    LaunchedEffect(cloudIntroFeedback) {
+        val resId = cloudIntroFeedback ?: return@LaunchedEffect
+        Toast.makeText(toastContext, resId, Toast.LENGTH_LONG).show()
+        cloudIntroVm.consumeFeedback()
     }
 
     CompositionLocalProvider(LocalTourRegistry provides tourRegistry) {
@@ -388,6 +417,13 @@ fun AppNavigation(
                 onSkip = tourController::skip,
                 onAction = onTourAction,
             )
+
+            if (cloudIntroVisible) {
+                CloudIntroBottomSheet(
+                    onSignIn = cloudIntroVm::signIn,
+                    onDismiss = cloudIntroVm::dismiss,
+                )
+            }
         }
     }
 }

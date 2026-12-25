@@ -72,4 +72,10 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s из %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker: занято %1$s из %2$s.</string>
+    <string name="cloud_intro_subtitle">Синхронизируйте чтение на всех устройствах.</string>
+    <string name="cloud_intro_benefit_place">Место чтения и прочитанные главы следуют за вами</string>
+    <string name="cloud_intro_benefit_library">Библиотека, категории и оценки остаются синхронизированными</string>
+    <string name="cloud_intro_benefit_locker">Храните импортированные книги EPUB и TXT в Book Locker</string>
+    <string name="cloud_intro_not_now">Не сейчас</string>
+    <string name="cloud_intro_find_later">Всегда доступно в разделе «%1$s › %2$s › %3$s»</string>
 </resources>

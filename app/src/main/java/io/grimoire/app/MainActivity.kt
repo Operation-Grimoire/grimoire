@@ -24,12 +24,14 @@ import io.grimoire.app.ui.AppNavigation
 import io.grimoire.app.ui.NAV_TARGET_CRASH
 import io.grimoire.app.ui.NAV_TARGET_EXTENSIONS
 import io.grimoire.app.ui.PendingAddRepo
+import io.grimoire.app.ui.cloud.isQuietLaunchIntent
 import io.grimoire.app.ui.isAddRepoLink
 import io.grimoire.app.ui.parseAddRepoLink
 import io.grimoire.ui.component.LocalSynopsisRenderLinks
 import io.grimoire.app.ui.component.ProvideAppHaptics
 import io.grimoire.app.ui.theme.GrimoireTheme
 import io.grimoire.app.ui.update.AppUpdateUi
+import io.grimoire.app.ui.update.AppUpdateViewModel
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +61,9 @@ class MainActivity : FragmentActivity() {
     /** Inbound "add this extension repo" deep link; cleared once Extensions picks it up. */
     private val pendingAddRepo = MutableStateFlow<PendingAddRepo?>(null)
 
+    /** True only when this launch started quietly from the launcher (not a link, share, notification, or crash). */
+    private val quietLaunch = MutableStateFlow(true)
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
     }
@@ -81,7 +86,13 @@ class MainActivity : FragmentActivity() {
             }
         }
         // A recreated activity already handed its launch's sign-in answer on.
-        if (savedInstanceState == null) finishOrphanSignIn(intent)
+        val quiet = isQuietLaunchIntent(intent) && !crashLogStore.hasPendingCrash()
+        if (savedInstanceState == null) {
+            quietLaunch.value = quiet
+            finishOrphanSignIn(intent)
+        } else {
+            quietLaunch.value = savedInstanceState.getBoolean(STATE_QUIET_LAUNCH, true) && quiet
+        }
         pendingTarget.value = consumeNavTarget(intent)
         pendingAddRepo.value = consumeAddRepoLink(intent)
         pendingBookUri.value = consumeBookUri(intent)
@@ -120,6 +131,9 @@ class MainActivity : FragmentActivity() {
                                     onImportBook = { uri -> pendingBookUri.value = uri },
                                 )
                                 true -> {
+                                    val updateVm: AppUpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+                                    val updateRelease by updateVm.availableRelease.collectAsState()
+                                    val isQuietLaunch by quietLaunch.collectAsState()
                                     AppNavigation(
                                         pendingTarget = pendingTarget.asStateFlow(),
                                         onTargetHandled = { pendingTarget.value = null },
@@ -127,8 +141,10 @@ class MainActivity : FragmentActivity() {
                                         onBookUriHandled = { pendingBookUri.value = null },
                                         pendingAddRepo = pendingAddRepo.asStateFlow(),
                                         onAddRepoHandled = { pendingAddRepo.value = null },
+                                        launchedQuietly = isQuietLaunch,
+                                        otherDialogVisible = updateRelease != null,
                                     )
-                                    AppUpdateUi()
+                                    AppUpdateUi(viewModel = updateVm)
                                 }
                             }
                         }
@@ -138,9 +154,15 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_QUIET_LAUNCH, quietLaunch.value)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (!isQuietLaunchIntent(intent)) quietLaunch.value = false
         finishOrphanSignIn(intent)
         consumeNavTarget(intent)?.let { pendingTarget.value = it }
         consumeAddRepoLink(intent)?.let { pendingAddRepo.value = it }
@@ -208,5 +230,6 @@ class MainActivity : FragmentActivity() {
     companion object {
         /** Intent extra carrying a [io.grimoire.app.ui.NAV_TARGET_*] value to route to on launch. */
         const val EXTRA_NAV_TARGET = "io.grimoire.app.NAV_TARGET"
+        private const val STATE_QUIET_LAUNCH = "io.grimoire.app.QUIET_LAUNCH"
     }
 }

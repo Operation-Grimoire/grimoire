@@ -72,4 +72,10 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%2$s में से %1$s</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s में से %1$s उपयोग किया गया।</string>
+    <string name="cloud_intro_subtitle">अपने सभी डिवाइस पर अपना पठन सिंक करें।</string>
+    <string name="cloud_intro_benefit_place">आपकी पढ़ने की जगह और पढ़े गए अध्याय आपके साथ चलते हैं</string>
+    <string name="cloud_intro_benefit_library">आपकी लाइब्रेरी, श्रेणियाँ और रेटिंग सिंक रहती हैं</string>
+    <string name="cloud_intro_benefit_locker">आयात की गई EPUB और TXT किताबें Book Locker में रखें</string>
+    <string name="cloud_intro_not_now">अभी नहीं</string>
+    <string name="cloud_intro_find_later">इसे कभी भी %1$s › %2$s › %3$s में पाएँ</string>
 </resources>

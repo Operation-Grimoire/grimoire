@@ -72,4 +72,10 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s of %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s of %2$s used.</string>
+    <string name="cloud_intro_subtitle">Sync your reading across your devices.</string>
+    <string name="cloud_intro_benefit_place">Your reading place and read chapters follow you</string>
+    <string name="cloud_intro_benefit_library">Your library, categories, and ratings stay in sync</string>
+    <string name="cloud_intro_benefit_locker">Keep imported EPUB and TXT books in Book Locker</string>
+    <string name="cloud_intro_not_now">Not now</string>
+    <string name="cloud_intro_find_later">Find this anytime in %1$s › %2$s › %3$s</string>
 </resources>

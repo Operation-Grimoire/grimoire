@@ -72,4 +72,10 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s dari %2$s</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s dari %2$s terpakai.</string>
+    <string name="cloud_intro_subtitle">Sinkronkan bacaan Anda di semua perangkat.</string>
+    <string name="cloud_intro_benefit_place">Posisi baca dan bab yang sudah dibaca mengikuti Anda</string>
+    <string name="cloud_intro_benefit_library">Perpustakaan, kategori, dan penilaian tetap tersinkron</string>
+    <string name="cloud_intro_benefit_locker">Simpan buku EPUB dan TXT impor di Book Locker</string>
+    <string name="cloud_intro_not_now">Nanti saja</string>
+    <string name="cloud_intro_find_later">Temukan kapan saja di %1$s › %2$s › %3$s</string>
 </resources>
