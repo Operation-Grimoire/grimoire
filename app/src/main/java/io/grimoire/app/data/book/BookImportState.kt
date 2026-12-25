@@ -58,23 +58,29 @@ internal fun ParsedBook.withEachPlaceOnce(): ParsedBook {
     val once = chapters.distinctBy { it.href }
     if (once.size == chapters.size) return this
     val places = once.withIndex().associate { (index, chapter) -> chapter.href to index }
-    return copy(chapters = once, listed = chapters.map { ListedChapter(it.title, places.getValue(it.href)) })
+    return copy(
+        chapters = once,
+        listed = readingOrder().map { entry -> entry.copy(chapter = entry.chapter?.let { places.getValue(chapters[it].href) }) },
+    )
 }
 
-/** The reading order of the file, with a document it lists twice there twice. */
+/** The reading order of the file as earlier versions stored it, with a document it lists twice there twice. */
 internal fun ParsedBook.readingOrder(): List<ListedChapter> =
-    listed ?: chapters.mapIndexed { index, chapter -> ListedChapter(chapter.title, index) }
+    listed ?: chapters.mapIndexed { index, chapter -> ListedChapter(chapter.earlier?.title ?: chapter.title, index, chapter.earlier?.words) }
 
 /**
  * Whether [previous], the stored chapters of a book, are the chapters of [parsed]: the
  * same titles in the same order, with as many words in each. A count of 0 is from before
  * words were counted and says nothing. Such a book has a row for every entry of the
  * reading order, also for a document listed twice.
+ *
+ * Only earlier versions stored a book without its key, so their titles and words are compared.
  */
 internal fun isSameBook(previous: List<ChapterEntity>, parsed: ParsedBook, wordCounts: List<Int>): Boolean =
     parsed.readingOrder().let { order ->
         previous.size == order.size && previous.sortedBy { it.chapterNumber }.zip(order).all { (chapter, entry) ->
-            chapter.name == entry.title && (chapter.wordCount == 0 || chapter.wordCount == wordCounts[entry.chapter])
+            chapter.name == entry.title &&
+                (chapter.wordCount == 0 || chapter.wordCount == (entry.words ?: entry.chapter?.let(wordCounts::get)))
         }
     }
 
@@ -85,14 +91,6 @@ internal fun isSameBook(previous: List<ChapterEntity>, parsed: ParsedBook, wordC
  */
 internal fun previousRows(previous: List<ChapterEntity>, parsed: ParsedBook): List<List<ChapterEntity>> {
     val rows = List(parsed.chapters.size) { ArrayList<ChapterEntity>() }
-    previous.sortedBy { it.chapterNumber }.zip(parsed.readingOrder()).forEach { (chapter, entry) -> rows[entry.chapter] += chapter }
+    previous.sortedBy { it.chapterNumber }.zip(parsed.readingOrder()).forEach { (chapter, entry) -> entry.chapter?.let { rows[it] += chapter } }
     return rows.map { same -> same.sortedWith(compareByDescending<ChapterEntity> { it.read }.thenByDescending { it.readProgress }) }
 }
-
-internal fun ChapterEntity.withBookReadingState(previous: ChapterEntity?): ChapterEntity = copy(
-    read = previous?.read ?: false,
-    readProgress = previous?.readProgress ?: 0f,
-    readAnchorItemIndex = previous?.readAnchorItemIndex ?: 0,
-    readAnchorItemOffset = previous?.readAnchorItemOffset ?: 0,
-    firstReadAt = previous?.firstReadAt,
-)

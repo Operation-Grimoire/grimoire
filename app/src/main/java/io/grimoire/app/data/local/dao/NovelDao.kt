@@ -89,6 +89,10 @@ interface NovelDao {
     @Query("SELECT * FROM novels WHERE sourceId = :sourceId AND url = :url")
     suspend fun getBySourceUrl(sourceId: Long, url: String): NovelEntity?
 
+    /** The URLs of local EPUBs that are keyed by their file. */
+    @Query("SELECT url FROM novels WHERE sourceId = 0 AND url LIKE 'epub:sha256:%'")
+    suspend fun getKeyedEpubUrls(): List<String>
+
     /** Local EPUBs with this title from before a book was keyed by its file: `epub:<random>`. */
     @Query("""
         SELECT * FROM novels WHERE sourceId = 0 AND title = :title

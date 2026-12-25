@@ -40,6 +40,12 @@ interface ReadingHistoryDao {
     """)
     suspend fun rekey(source: String, novel: String, chapter: String, toNovel: String, toChapter: String)
 
+    @Query("""
+        UPDATE reading_history SET chapterName = :name
+        WHERE sourcePackage = :source AND novelUrl = :novel AND chapterUrl = :chapter
+    """)
+    suspend fun rename(source: String, novel: String, chapter: String, name: String)
+
     @Query(HISTORY_ADDRESSES_QUERY)
     suspend fun chapterAddresses(novelId: Long, source: String, novel: String): List<HistoryAddress>
 

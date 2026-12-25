@@ -25,6 +25,10 @@ internal class StandInService : SyncRemote {
     fun novel(url: String): SyncRecord.Novel? =
         records.values.filterIsInstance<SyncRecord.Novel>().firstOrNull { it.novelUrl == url }
 
+    /** Each chapter's id, address and read mark. */
+    fun chapters(): List<List<Any?>> = records.values.filterIsInstance<SyncRecord.ChapterState>()
+        .map { listOf(it.chapterId, it.chapterUrl, it.read, it.firstReadAt) }
+
     override suspend fun register(deviceId: String, device: SyncDevice) = Unit
 
     override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
@@ -53,10 +57,14 @@ internal class StandInService : SyncRemote {
             is SyncEdit.PutCategory -> SyncRecord.Category(
                 edit.categoryId, edit.name.orEmpty(), edit.order ?: 0, edit.hidden ?: false, ++seq, hlc,
             )
-            is SyncEdit.PutChapterState -> SyncRecord.ChapterState(
-                edit.chapterId, edit.novelId, edit.chapterUrl, edit.read?.read ?: false, edit.firstReadAt, edit.progress,
-                ++seq, hlc, edit.chapterTitle, edit.chapterNumber,
-            )
+            is SyncEdit.PutChapterState -> {
+                val old = records[edit.target] as? SyncRecord.ChapterState
+                SyncRecord.ChapterState(
+                    edit.chapterId, edit.novelId, edit.chapterUrl, edit.read?.read ?: old?.read ?: false,
+                    edit.firstReadAt ?: old?.firstReadAt, edit.progress ?: old?.progress,
+                    ++seq, hlc, edit.chapterTitle, edit.chapterNumber,
+                )
+            }
             is SyncEdit.PutResume ->
                 SyncRecord.Resume(edit.novelId, edit.chapterId, edit.anchor, ++seq, hlc, edit.chapterTitle, edit.chapterNumber)
             is SyncEdit.DeleteCategory -> SyncRecord.Deleted(edit.target, ++seq, hlc)

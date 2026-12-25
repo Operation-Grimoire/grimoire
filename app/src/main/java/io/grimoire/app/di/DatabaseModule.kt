@@ -16,6 +16,8 @@ import io.grimoire.app.data.local.MIGRATION_33_34
 import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
 import io.grimoire.app.data.local.RoomDownloadDao
 import io.grimoire.reading.storage.DownloadRepository
+import io.grimoire.app.data.book.BookTextUpdater
+import io.grimoire.app.data.book.UpToDateSavedChapterDao
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.RoomReadingStateDao
 import io.grimoire.reading.storage.ReadingStateDao
@@ -452,7 +454,8 @@ object DatabaseModule {
         NovelReadingCompletionFacade(dao) { chapters.backfillWordCountsFromDownloads() }
 
     @Provides @Singleton
-    fun provideSavedChapterRepository(dao: RoomSavedChapterDao): SavedChapterRepository = SavedChapterRepository(dao)
+    fun provideSavedChapterRepository(dao: RoomSavedChapterDao, books: BookTextUpdater): SavedChapterRepository =
+        SavedChapterRepository(UpToDateSavedChapterDao(dao, books))
 
     @Provides @Singleton
     fun provideDownloads(dao: RoomDownloadDao): DownloadRepository = DownloadRepository(dao)

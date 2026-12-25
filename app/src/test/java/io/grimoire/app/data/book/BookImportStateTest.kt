@@ -63,24 +63,6 @@ class BookImportStateTest {
         }
     }
 
-    @Test fun shiftedChapterKeepsItsReadingAnchorAndNewDownloadIdentity() {
-        val previous = ChapterEntity(id = 9, novelId = 42, url = "book/0", name = "Chapter 1",
-            chapterNumber = 1f, readProgress = 0.4f, readAnchorItemIndex = 8,
-            readAnchorItemOffset = 25, firstReadAt = 123)
-        val prior = matchPreviousBookChapters(listOf(previous), listOf("Prologue", "Chapter 1"))
-        val current = ChapterEntity(novelId = 42, url = "book/1", name = "Chapter 1",
-            chapterNumber = 2f, downloadStatus = 3, wordCount = 700).withBookReadingState(prior[1])
-        assertEquals(8, current.readAnchorItemIndex)
-        assertEquals(25, current.readAnchorItemOffset)
-        assertEquals(0.4f, current.readProgress, 0f)
-        assertEquals(123L, current.firstReadAt)
-        assertEquals("book/1", current.url)
-        assertEquals(0L, current.id)
-        assertEquals(700, current.wordCount)
-        assertEquals(3, current.downloadStatus)
-        assertNull(prior[0])
-    }
-
     @Test fun addingABookAgainBringsItBackAndASourceDownloadDoesNot() {
         val left = NovelEntity(id = 1, sourceId = 0, url = "book", title = "Old", favorite = false)
         assertTrue(mergeBookMetadata(left, parsed, 0, "book", null, true, true, 500).favorite)
@@ -118,14 +100,6 @@ class BookImportStateTest {
         )
         // A source's EPUB and a text file keep the URLs they had.
         assertEquals(listOf("book/0", "book/1", "book/2", "book/3"), bookChapterUrls("book", book, keyed = false))
-    }
-
-    @Test fun aChapterKeyedByItsPlaceKeepsItsStateWhateverItsTitle() {
-        fun row(url: String, name: String, n: Int) = ChapterEntity(id = n.toLong(), novelId = 1, url = url, name = name, chapterNumber = n.toFloat())
-        val previous = listOf(row("b/a", "Same", 1), row("b/b", "Old", 2), row("b/c", "Moved", 3))
-        val prior = matchPreviousBookChapters(previous, listOf("Same", "Same", "Moved", "Old"), listOf("b/b", "b/a", "b/new", "b/d"))
-        // By URL first, then by a title no other chapter took: "Old" is taken by its URL.
-        assertEquals(listOf(2L, 1L, 3L, null), prior.map { it?.id })
     }
 
     @Test fun onlyTheSameChaptersMakeItTheSameBook() {

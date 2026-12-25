@@ -82,6 +82,37 @@ class EpubParserTest {
         assertEquals(listOf("One", "b"), parsed.chapters.map { it.title })
     }
 
+    @Test fun `titles come from the table of contents alone, and images are found as the address means them`() {
+        val parsed = parse(
+            container("book.opf"),
+            "book.opf" to """<package><metadata/><manifest><item id="nav" href="nav.xhtml" properties="nav"/>
+                <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                <item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/></manifest>
+                <spine toc="ncx"><itemref idref="nav"/><itemref idref="a"/><itemref idref="b"/></spine></package>""",
+            "nav.xhtml" to """<html><body><nav epub:type="landmarks"><a href="a.xhtml">Start of Content</a></nav>
+                <nav epub:type="toc" hidden=""><a href="#toc">Contents</a><a href="a.xhtml"><img src="x.png"/></a></nav></body></html>""",
+            "toc.ncx" to "<ncx><navMap><navPoint><navLabel><text>From the NCX</text></navLabel><content src=\"b.xhtml\"/></navPoint></navMap></ncx>",
+            "a.xhtml" to "\uFEFF<html><body><h2>A name</h2><p>Text</p><img src='Art/Pic%201.PNG?x=1#y'/><img src='gone.png'/></body></html>",
+            "b.xhtml" to "<html><body><p>End</p></body></html>",
+            "art/pic 1.png" to "png",
+        )
+        assertEquals(listOf("Contents", "A name", "Chapter 3"), parsed.chapters.map { it.title })
+        assertEquals(listOf("Chapter 1", "Start of Content", "Chapter 3"), parsed.chapters.map { it.earlier!!.title })
+        assertEquals(listOf(BookPage.Text("Text"), "png"), parsed.chapters[1].pages.map { if (it is BookPage.Image) it.bytes.decodeToString() else it })
+    }
+
+    /** `EPUB_TEXT_BOOKS=<folder>` prints what each document of the EPUBs in it gave before and gives now. */
+    @Test fun `letters of real books`() {
+        fun letters(text: String?) = text.orEmpty().count { !it.isWhitespace() }
+        val folder = System.getenv("EPUB_TEXT_BOOKS") ?: return
+        File(folder).listFiles { it -> it.extension == "epub" }.orEmpty().sorted().forEach { file ->
+            EpubParser.parse(file, null).chapters.forEach { chapter ->
+                println("${file.name} | ${chapter.title} | before ${chapter.earlier?.pages.orEmpty().sumOf(::letters)} | now " +
+                    chapter.pages.sumOf { letters((it as? BookPage.Text)?.text) })
+            }
+        }
+    }
+
     private fun writeMinimalEpub(file: File, title: String?) {
         val titleElement = title?.let { "<dc:title>$it</dc:title>" }.orEmpty()
         ZipOutputStream(file.outputStream()).use { zip ->

@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Imported EPUB books show all of their text. Text outside of ordinary paragraphs was left out and some of it shown twice. Books in your library get the missing text and keep your place."
+    }
+  ],
+  "desktop": []
+}
