@@ -62,7 +62,10 @@ class MainActivity : FragmentActivity() {
     private val pendingAddRepo = MutableStateFlow<PendingAddRepo?>(null)
 
     /** True only when this launch started quietly from the launcher (not a link, share, notification, or crash). */
-    private val quietLaunch = MutableStateFlow(true)
+    private val quietLaunch = MutableStateFlow(false)
+
+    /** Set when an orphan browser sign-in redirect arrives so the app can report errors or library choice. */
+    private val pendingSignInRedirect = MutableStateFlow(false)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
@@ -91,7 +94,7 @@ class MainActivity : FragmentActivity() {
             quietLaunch.value = quiet
             finishOrphanSignIn(intent)
         } else {
-            quietLaunch.value = savedInstanceState.getBoolean(STATE_QUIET_LAUNCH, true) && quiet
+            quietLaunch.value = savedInstanceState.getBoolean(STATE_QUIET_LAUNCH, false) && quiet
         }
         pendingTarget.value = consumeNavTarget(intent)
         pendingAddRepo.value = consumeAddRepoLink(intent)
@@ -133,6 +136,7 @@ class MainActivity : FragmentActivity() {
                                 true -> {
                                     val updateVm: AppUpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                                     val updateRelease by updateVm.availableRelease.collectAsState()
+                                    val updateCheckFinished by updateVm.startupCheckFinished.collectAsState()
                                     val isQuietLaunch by quietLaunch.collectAsState()
                                     AppNavigation(
                                         pendingTarget = pendingTarget.asStateFlow(),
@@ -141,8 +145,11 @@ class MainActivity : FragmentActivity() {
                                         onBookUriHandled = { pendingBookUri.value = null },
                                         pendingAddRepo = pendingAddRepo.asStateFlow(),
                                         onAddRepoHandled = { pendingAddRepo.value = null },
+                                        pendingSignInRedirect = pendingSignInRedirect.asStateFlow(),
+                                        onSignInRedirectHandled = { pendingSignInRedirect.value = false },
                                         launchedQuietly = isQuietLaunch,
                                         otherDialogVisible = updateRelease != null,
+                                        updateCheckFinished = updateCheckFinished,
                                     )
                                     AppUpdateUi(viewModel = updateVm)
                                 }
@@ -178,6 +185,7 @@ class MainActivity : FragmentActivity() {
 
     private fun finishOrphanSignIn(intent: Intent?) {
         val redirect = intent?.let(CardeaBrowserContract::redirectFrom) ?: return
+        pendingSignInRedirect.value = true
         orphanSignInJob = accountSync.completeSignIn(BrowserResult.Redirect(redirect))
     }
 

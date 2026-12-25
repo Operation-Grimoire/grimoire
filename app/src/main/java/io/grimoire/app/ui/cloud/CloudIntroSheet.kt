@@ -31,6 +31,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -93,7 +96,8 @@ internal fun CloudIntroSheetContent(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 20.dp)
+                .semantics { isTraversalGroup = true },
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -104,23 +108,26 @@ internal fun CloudIntroSheetContent(
                     text = stringResource(R.string.cloud_intro_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { traversalIndex = 0f },
                 )
                 Text(
                     text = stringResource(R.string.cloud_intro_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { traversalIndex = 1f },
                 )
                 Text(
                     text = findLaterPath,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { traversalIndex = 5f },
                 )
             }
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1.05f),
             ) {
-                CloudIntroBenefits()
+                CloudIntroBenefits(modifier = Modifier.semantics { traversalIndex = 2f })
                 Spacer(Modifier.height(2.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -128,13 +135,17 @@ internal fun CloudIntroSheetContent(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { traversalIndex = 4f },
                     ) {
                         Text(stringResource(R.string.cloud_intro_not_now))
                     }
                     Button(
                         onClick = onSignIn,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { traversalIndex = 3f },
                     ) {
                         Text(stringResource(R.string.account_sign_in))
                     }
@@ -197,8 +208,11 @@ internal fun CloudIntroSheetContent(
 }
 
 @Composable
-private fun CloudIntroBenefits() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun CloudIntroBenefits(modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier,
+    ) {
         CloudBenefitRow(
             icon = AppIcons.MenuBook,
             text = stringResource(R.string.cloud_intro_benefit_place),

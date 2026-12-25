@@ -72,6 +72,7 @@ import io.grimoire.app.ui.settings.openSetting
 internal fun NavGraphBuilder.libraryDestination(
     navController: NavHostController,
     onSelectionActiveChange: (Boolean) -> Unit,
+    onOverlayActiveChange: (Boolean) -> Unit = {},
     pendingBookUri: StateFlow<Uri?>,
     onBookUriHandled: () -> Unit,
     scrollToTopSignal: () -> Int,
@@ -93,6 +94,7 @@ internal fun NavGraphBuilder.libraryDestination(
                 }
             },
             onSelectionActiveChange = onSelectionActiveChange,
+            onOverlayActiveChange = onOverlayActiveChange,
             pendingBookUri = pendingBookUri,
             onBookUriHandled = onBookUriHandled,
             onManageCategories = { navController.navigate(ROUTE_MANAGE_CATEGORIES) },

@@ -47,15 +47,23 @@ class AppUpdateViewModel @Inject constructor(
     // survives this ViewModel being recreated.
     val checkState: StateFlow<CheckState> = checkStore.state
 
+    // True once the cold-start auto-update check has completed, failed, or been skipped.
+    private val _startupCheckFinished = MutableStateFlow(false)
+    val startupCheckFinished: StateFlow<Boolean> = _startupCheckFinished.asStateFlow()
+
     init {
         viewModelScope.launch {
-            val autoPopupEnabled = updatePreferences.autoPopupEnabled.changes().first()
-            if (!autoPopupEnabled) return@launch
-            val channel = updatePreferences.channel.changes().first()
-            val release = checker.checkForUpdate(channel).getOrNull() ?: return@launch
-            val skippedVersion = updatePreferences.skippedVersion.changes().first()
-            if (release.tagName == skippedVersion) return@launch
-            _availableRelease.value = release
+            try {
+                val autoPopupEnabled = updatePreferences.autoPopupEnabled.changes().first()
+                if (!autoPopupEnabled) return@launch
+                val channel = updatePreferences.channel.changes().first()
+                val release = checker.checkForUpdate(channel).getOrNull() ?: return@launch
+                val skippedVersion = updatePreferences.skippedVersion.changes().first()
+                if (release.tagName == skippedVersion) return@launch
+                _availableRelease.value = release
+            } finally {
+                _startupCheckFinished.value = true
+            }
         }
     }
 

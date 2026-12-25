@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -47,7 +48,7 @@ import kotlin.math.sin
 internal fun CloudIntroIllustration(
     modifier: Modifier = Modifier,
     height: Dp = 156.dp,
-    reducedMotion: Boolean = remember { !ValueAnimator.areAnimatorsEnabled() },
+    reducedMotion: Boolean = !ValueAnimator.areAnimatorsEnabled(),
 ) {
     val scheme = MaterialTheme.colorScheme
     // Kept as a State<Float> and read strictly inside Canvas draw scope so the animation
@@ -87,7 +88,8 @@ internal fun CloudIntroIllustration(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(20.dp)),
+            .clip(RoundedCornerShape(20.dp))
+            .clearAndSetSemantics {},
     ) {
         Canvas(modifier = Modifier.fillMaxWidth().height(height)) {
             val w = size.width

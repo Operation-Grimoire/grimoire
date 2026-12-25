@@ -9,6 +9,7 @@ import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.FakeIdentity
+import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.OnboardingPreferences
 import io.grimoire.app.data.preferences.Preference
 import io.grimoire.app.data.preferences.PreferenceStore
@@ -46,6 +47,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.util.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -75,6 +77,8 @@ class CloudIntroTest {
         tourRunningOrDue = false,
         otherDialogVisible = false,
         readAloudActive = false,
+        isResumed = true,
+        updateCheckFinished = true,
     )
 
     @Test
@@ -98,104 +102,238 @@ class CloudIntroTest {
         assertFalse(shouldShowCloudIntro(base.copy(tourRunningOrDue = true)))
         assertFalse(shouldShowCloudIntro(base.copy(otherDialogVisible = true)))
         assertFalse(shouldShowCloudIntro(base.copy(readAloudActive = true)))
+        assertFalse(shouldShowCloudIntro(base.copy(isResumed = false)))
+        assertFalse(shouldShowCloudIntro(base.copy(updateCheckFinished = false)))
     }
 
     @Test
-    fun launchIntentExcludesLinksSharesNotificationsAndAuthRedirects() {
-        assertTrue(isQuietLaunch(Intent.ACTION_MAIN, hasNavTarget = false, hasData = false, hasRedirect = false))
-        assertTrue(isQuietLaunch(null, hasNavTarget = false, hasData = false, hasRedirect = false))
-        assertFalse(isQuietLaunch(Intent.ACTION_VIEW, hasNavTarget = false, hasData = true, hasRedirect = false))
-        assertFalse(isQuietLaunch(Intent.ACTION_SEND, hasNavTarget = false, hasData = false, hasRedirect = false))
-        assertFalse(isQuietLaunch(Intent.ACTION_SEND_MULTIPLE, hasNavTarget = false, hasData = false, hasRedirect = false))
-        assertFalse(isQuietLaunch(Intent.ACTION_MAIN, hasNavTarget = true, hasData = false, hasRedirect = false))
-        assertFalse(isQuietLaunch(Intent.ACTION_MAIN, hasNavTarget = false, hasData = false, hasRedirect = true))
+    fun launchIntentAllowsOnlyQuietLauncherStart() {
+        // Only ACTION_MAIN + CATEGORY_LAUNCHER with no nav target, data, or redirect is quiet.
+        assertTrue(
+            isQuietLaunch(
+                action = Intent.ACTION_MAIN,
+                hasLauncherCategory = true,
+                hasNavTarget = false,
+                hasData = false,
+                hasRedirect = false,
+            ),
+        )
+        // Notification intents (Download, AppUpdate, LibraryUpdate, Read-Aloud) carry action = null
+        // and no CATEGORY_LAUNCHER -> must NOT be quiet.
+        assertFalse(
+            isQuietLaunch(
+                action = null,
+                hasLauncherCategory = false,
+                hasNavTarget = false,
+                hasData = false,
+                hasRedirect = false,
+            ),
+        )
+        // ACTION_MAIN without CATEGORY_LAUNCHER is not a launcher start.
+        assertFalse(
+            isQuietLaunch(
+                action = Intent.ACTION_MAIN,
+                hasLauncherCategory = false,
+                hasNavTarget = false,
+                hasData = false,
+                hasRedirect = false,
+            ),
+        )
+        assertFalse(isQuietLaunch(Intent.ACTION_VIEW, false, hasNavTarget = false, hasData = true, hasRedirect = false))
+        assertFalse(isQuietLaunch(Intent.ACTION_SEND, false, hasNavTarget = false, hasData = false, hasRedirect = false))
+        assertFalse(isQuietLaunch(Intent.ACTION_SEND_MULTIPLE, false, hasNavTarget = false, hasData = false, hasRedirect = false))
+        assertFalse(isQuietLaunch(Intent.ACTION_MAIN, true, hasNavTarget = true, hasData = false, hasRedirect = false))
+        assertFalse(isQuietLaunch(Intent.ACTION_MAIN, true, hasNavTarget = false, hasData = true, hasRedirect = false))
+        assertFalse(isQuietLaunch(Intent.ACTION_MAIN, true, hasNavTarget = false, hasData = false, hasRedirect = true))
     }
 
     @Test
-    fun showsOncePersistsAcrossRestartAndSurvivesRecompositionWhileOpen() = runTest(mainDispatcher) {
+    fun backgroundingDuringSettleDoesNotShowOrConsumeSeenMark() = runTest(mainDispatcher) {
         val store = InMemoryPreferenceStore()
         val onboardingPrefs = OnboardingPreferences(store).apply { done.set(true) }
         val tourPrefs = TourPreferences(store).apply {
             completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
         }
-        val identity = FakeIdentity(AccountState.SignedOut)
-        val sync = makeAccountSync(identity)
+        val sync = makeAccountSync(FakeIdentity(AccountState.SignedOut))
+        sync.start()
+        runCurrent()
+
+        val vm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, MutableNetwork(NetworkState.USABLE), { false }, SavedStateHandle())
+        vm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = true, updateCheckFinished = true, settleMillis = 1_200L)
+        advanceTimeBy(600L)
+        runCurrent()
+        // User switches apps / locks screen before settle finishes.
+        vm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = false, updateCheckFinished = true, settleMillis = 1_200L)
+        advanceTimeBy(2_000L)
+        runCurrent()
+
+        assertFalse(vm.visible.value)
+        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+    }
+
+    @Test
+    fun waitsForUpdateCheckAndDefersToNextQuietStartWhenDialogOrTourShown() = runTest(mainDispatcher) {
+        val store = InMemoryPreferenceStore()
+        val onboardingPrefs = OnboardingPreferences(store).apply { done.set(true) }
+        val tourPrefs = TourPreferences(store).apply {
+            completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
+        }
+        val sync = makeAccountSync(FakeIdentity(AccountState.SignedOut))
+        sync.start()
+        runCurrent()
+        val network = MutableNetwork(NetworkState.USABLE)
+
+        // While startup update check is still running, popup must NOT open even past settleMillis.
+        val vmUpdate = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        vmUpdate.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = true, updateCheckFinished = false, settleMillis = 500L)
+        advanceTimeBy(3_000L)
+        runCurrent()
+        assertFalse(vmUpdate.visible.value)
+        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+
+        // Update check completes and shows UpdateDialog -> popup must wait for the NEXT quiet start
+        // even after the user dismisses UpdateDialog in the same session.
+        vmUpdate.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = true, isResumed = true, updateCheckFinished = true, settleMillis = 500L)
+        runCurrent()
+        vmUpdate.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = true, updateCheckFinished = true, settleMillis = 500L)
+        advanceTimeBy(3_000L)
+        runCurrent()
+        assertFalse(vmUpdate.visible.value)
+        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+
+        // Same for a tour running and finishing in this start.
+        val vmTour = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        vmTour.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = true, otherDialogVisible = false, isResumed = true, updateCheckFinished = true, settleMillis = 500L)
+        runCurrent()
+        vmTour.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = true, updateCheckFinished = true, settleMillis = 500L)
+        advanceTimeBy(3_000L)
+        runCurrent()
+        assertFalse(vmTour.visible.value)
+        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+
+        // Next quiet start where update check finishes with no dialog -> popup appears!
+        val vmQuiet = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        vmQuiet.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = true, updateCheckFinished = false, settleMillis = 500L)
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertFalse(vmQuiet.visible.value)
+        vmQuiet.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, isResumed = true, updateCheckFinished = true, settleMillis = 500L)
+        advanceTimeBy(501L)
+        runCurrent()
+        assertTrue(vmQuiet.visible.value)
+        assertTrue(onboardingPrefs.cloudIntroSeen.changes().first())
+    }
+
+    @Test
+    fun inboundLinkOrNotificationClosesOpenPopup() = runTest(mainDispatcher) {
+        val store = InMemoryPreferenceStore()
+        val onboardingPrefs = OnboardingPreferences(store).apply { done.set(true) }
+        val tourPrefs = TourPreferences(store).apply {
+            completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
+        }
+        val sync = makeAccountSync(FakeIdentity(AccountState.SignedOut))
+        sync.start()
+        runCurrent()
+
+        val vm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, MutableNetwork(NetworkState.USABLE), { false }, SavedStateHandle())
+        vm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        runCurrent()
+        assertTrue(vm.visible.value)
+
+        // Link / notification arrives via onNewIntent -> launchedQuietly flips false -> sheet closes.
+        vm.evaluate(isOnFirstScreen = true, launchedQuietly = false, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        runCurrent()
+        assertFalse(vm.visible.value)
+    }
+
+    @Test
+    fun processDeathWhileOpenRestoresPopupOnceWithoutRepeatingOnFreshLaunch() = runTest(mainDispatcher) {
+        val store = InMemoryPreferenceStore()
+        val onboardingPrefs = OnboardingPreferences(store).apply { done.set(true) }
+        val tourPrefs = TourPreferences(store).apply {
+            completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
+        }
+        val sync = makeAccountSync(FakeIdentity(AccountState.SignedOut))
         sync.start()
         runCurrent()
 
         val network = MutableNetwork(NetworkState.USABLE)
-        val readAloud = { false }
+        val saved = SavedStateHandle()
 
-        // First quiet start -> shows after settle and persists cloud_intro_seen = true immediately.
-        val vm1 = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, readAloud, SavedStateHandle())
-        vm1.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 500L)
-        advanceTimeBy(499L)
-        runCurrent()
-        assertFalse(vm1.visible.value)
-        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
-
-        advanceTimeBy(2L)
+        // First quiet start -> opens sheet and persists cloud_intro_seen = true.
+        val vm1 = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, saved)
+        vm1.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
         runCurrent()
         assertTrue(vm1.visible.value)
         assertTrue(onboardingPrefs.cloudIntroSeen.changes().first())
 
-        // Re-evaluating (e.g. rotation / dark mode recomposition) does not hide the open sheet.
-        vm1.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        // Process dies while sheet is still open; Android restores SavedStateHandle into a new VM.
+        val restoredState = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        val vmRestored = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, restoredState)
+        assertTrue("Popup must come back once after process death while open", vmRestored.visible.value)
+        vmRestored.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
         runCurrent()
-        assertTrue(vm1.visible.value)
+        assertTrue(vmRestored.visible.value)
 
-        // Fresh ViewModel after process kill / restart sees the persisted mark and never repeats.
-        val vmAfterRestart = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, readAloud, SavedStateHandle())
-        vmAfterRestart.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        // User dismisses -> fresh launch with new empty SavedStateHandle never repeats it.
+        vmRestored.dismiss()
+        assertFalse(vmRestored.visible.value)
+
+        val vmFreshLaunch = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        vmFreshLaunch.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
         runCurrent()
-        assertFalse(vmAfterRestart.visible.value)
+        assertFalse(vmFreshLaunch.visible.value)
     }
 
     @Test
-    fun offlineOrBlockedStartWaitsForNextQuietStartWithoutConsumingMark() = runTest(mainDispatcher) {
+    fun signInFromSheetNavigatesToAccountOnLibraryChoiceAndShowsMessageOnOrphanFailure() = runTest(mainDispatcher) {
         val store = InMemoryPreferenceStore()
         val onboardingPrefs = OnboardingPreferences(store).apply { done.set(true) }
         val tourPrefs = TourPreferences(store).apply {
             completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
         }
-        val identity = FakeIdentity(AccountState.SignedOut)
-        val sync = makeAccountSync(identity)
+        val network = MutableNetwork(NetworkState.USABLE)
+
+        // 6A: Library previously synced with Account A, then signed out -> signing in as Account B
+        // from the popup triggers libraryChoice and navigates to Account & sync.
+        val install = LibraryInstall(StandInRemote(), Random(1), Random(2))
+        install.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel 1", favorite = true))
+        val accountA = AccountInfo("account-a", "a@example.com", "A")
+        val accountB = AccountInfo("account-b", "b@example.com", "B")
+        val identity = FakeIdentity(AccountState.SignedIn(accountA)).apply {
+            next = accountB
+        }
+        val sync = makeAccountSync(identity, install = install)
         sync.start()
         runCurrent()
-
-        val network = MutableNetwork(NetworkState.OFFLINE)
-        var readAloudActive = false
-
-        // Offline start: does not show, does not mark seen.
-        val offlineVm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { readAloudActive }, SavedStateHandle())
-        offlineVm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        sync.signOut()
         runCurrent()
-        assertFalse(offlineVm.visible.value)
-        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+        assertEquals(AccountState.SignedOut, sync.state.value.account)
 
-        // Read-aloud active: does not show, does not mark seen.
-        network.set(NetworkState.USABLE)
-        readAloudActive = true
-        val ttsVm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { readAloudActive }, SavedStateHandle())
-        ttsVm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        val vm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        vm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
         runCurrent()
-        assertFalse(ttsVm.visible.value)
-        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
-        readAloudActive = false
+        vm.signIn()
+        runCurrent()
+        sync.finishSignIn(BrowserResult.Redirect("grimoire://auth?code=ok"))
+        runCurrent()
+        assertTrue("Expected libraryChoice in AccountSync", sync.state.value.libraryChoice)
+        assertTrue("Expected popup sign-in to navigate to Account & sync for libraryChoice", vm.navigateToAccount.value)
+        vm.consumeNavigateToAccount()
+        assertFalse(vm.navigateToAccount.value)
 
-        // Next start online but with another dialog / non-quiet launch: still waits.
-        val busyVm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { readAloudActive }, SavedStateHandle())
-        busyVm.evaluate(isOnFirstScreen = true, launchedQuietly = false, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        // 6B: Orphan sign-in redirect after process death that fails -> fresh VM still shows short error message.
+        val identityFail = FakeIdentity(AccountState.SignedOut).apply { signInFailure = AccountProblem.INVALID_GRANT }
+        val syncFail = makeAccountSync(identityFail)
+        syncFail.start()
         runCurrent()
-        assertFalse(busyVm.visible.value)
-        assertFalse(onboardingPrefs.cloudIntroSeen.changes().first())
+        syncFail.finishSignIn(BrowserResult.Redirect("grimoire://auth?code=expired"))
+        runCurrent()
 
-        // Next quiet online start -> appears!
-        val quietVm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { readAloudActive }, SavedStateHandle())
-        quietVm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
+        val vmFreshAfterDeath = CloudIntroViewModel(onboardingPrefs, tourPrefs, syncFail, network, { false }, SavedStateHandle())
+        vmFreshAfterDeath.onOrphanSignInRedirect()
         runCurrent()
-        assertTrue(quietVm.visible.value)
-        assertTrue(onboardingPrefs.cloudIntroSeen.changes().first())
+        assertEquals(R.string.account_problem_invalid_grant, vmFreshAfterDeath.feedbackMessageRes.value)
     }
 
     @Test
@@ -205,25 +343,24 @@ class CloudIntroTest {
         val tourPrefs = TourPreferences(store).apply {
             completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
         }
-        val identity = FakeIdentity(AccountState.SignedOut)
+        val identity = FakeIdentity(AccountState.SignedOut).apply {
+            next = AccountInfo("account-b", "b@example.com", "B")
+        }
         val sync = makeAccountSync(identity)
         sync.start()
         runCurrent()
 
         val network = MutableNetwork(NetworkState.USABLE)
-        val readAloud = { false }
-        val vm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, readAloud, SavedStateHandle())
+        val vm = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
         vm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
         runCurrent()
         assertTrue(vm.visible.value)
 
-        // Tap Sign in -> sheet closes and browser sign-in starts.
         vm.signIn()
         runCurrent()
         assertFalse(vm.visible.value)
         assertTrue(sync.state.value.signingIn)
 
-        // User cancels in browser -> short message surfaced, sheet stays closed.
         sync.finishSignIn(BrowserResult.Cancelled)
         runCurrent()
         assertEquals(R.string.onboarding_cloud_cancelled, vm.feedbackMessageRes.value)
@@ -231,12 +368,10 @@ class CloudIntroTest {
         vm.consumeFeedback()
         assertNull(vm.feedbackMessageRes.value)
 
-        // Even if evaluated again or on a fresh ViewModel, the popup does not return.
         vm.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
         runCurrent()
         assertFalse(vm.visible.value)
 
-        // Failure case also surfaces a short message.
         val store2 = InMemoryPreferenceStore()
         val onboardingPrefs2 = OnboardingPreferences(store2).apply { done.set(true) }
         val tourPrefs2 = TourPreferences(store2).apply {
@@ -246,7 +381,7 @@ class CloudIntroTest {
         val sync2 = makeAccountSync(identity2)
         sync2.start()
         runCurrent()
-        val vm2 = CloudIntroViewModel(onboardingPrefs2, tourPrefs2, sync2, network, readAloud, SavedStateHandle())
+        val vm2 = CloudIntroViewModel(onboardingPrefs2, tourPrefs2, sync2, network, { false }, SavedStateHandle())
         vm2.evaluate(isOnFirstScreen = true, launchedQuietly = true, tourRunning = false, otherDialogVisible = false, settleMillis = 0L)
         runCurrent()
         vm2.signIn()
@@ -255,9 +390,23 @@ class CloudIntroTest {
         assertFalse(vm2.visible.value)
     }
 
-    private fun TestScope.makeAccountSync(identity: FakeIdentity): AccountSync {
+    @Test
+    fun arabicFindLaterUsesLogicalForwardChevronForBidiMirroring() {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null && !File(dir, "app/src/main/res/values-ar/account_strings.xml").isFile) {
+            dir = dir.parentFile
+        }
+        val arFile = File(dir!!, "app/src/main/res/values-ar/account_strings.xml")
+        val line = arFile.readLines().first { it.contains("cloud_intro_find_later") }
+        assertTrue("Expected U+203A (›) so Android BiDi mirrors it cleanly in RTL", line.contains('\u203A'))
+        assertFalse("Must not use U+2039 (‹) which double-mirrors backwards in RTL", line.contains('\u2039'))
+    }
+
+    private fun TestScope.makeAccountSync(
+        identity: FakeIdentity,
+        install: LibraryInstall = LibraryInstall(StandInRemote(), Random(1), Random(2)),
+    ): AccountSync {
         val remote = StandInRemote()
-        val install = LibraryInstall(remote, Random(1), Random(2))
         val runner = SyncRunner(
             install.database,
             backgroundScope,

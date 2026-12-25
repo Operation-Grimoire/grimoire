@@ -18,6 +18,8 @@ internal data class CloudIntroEligibility(
     val tourRunningOrDue: Boolean,
     val otherDialogVisible: Boolean,
     val readAloudActive: Boolean,
+    val isResumed: Boolean = true,
+    val updateCheckFinished: Boolean = true,
 )
 
 /**
@@ -32,18 +34,22 @@ internal fun shouldShowCloudIntro(input: CloudIntroEligibility): Boolean =
         input.networkState == NetworkState.USABLE &&
         input.isOnFirstScreen &&
         input.launchedQuietly &&
+        input.isResumed &&
+        input.updateCheckFinished &&
         !input.tourRunningOrDue &&
         !input.otherDialogVisible &&
         !input.readAloudActive
 
 /**
- * False when the app was opened by a link, a share, a notification, a file open-with,
- * or a browser sign-in redirect.
+ * True only when the app was started quietly from the launcher ([Intent.ACTION_MAIN] with
+ * [Intent.CATEGORY_LAUNCHER] and no nav target, URI data, or browser sign-in redirect).
+ * Notifications, links, shares, file open-with, and auth redirects all return false.
  */
 internal fun isQuietLaunchIntent(intent: Intent?): Boolean {
-    if (intent == null) return true
+    if (intent == null) return false
     return isQuietLaunch(
         action = intent.action,
+        hasLauncherCategory = intent.hasCategory(Intent.CATEGORY_LAUNCHER),
         hasNavTarget = intent.getStringExtra(MainActivity.EXTRA_NAV_TARGET) != null,
         hasData = intent.data != null,
         hasRedirect = CardeaBrowserContract.redirectFrom(intent) != null,
@@ -52,12 +58,13 @@ internal fun isQuietLaunchIntent(intent: Intent?): Boolean {
 
 internal fun isQuietLaunch(
     action: String?,
+    hasLauncherCategory: Boolean,
     hasNavTarget: Boolean,
     hasData: Boolean,
     hasRedirect: Boolean,
-): Boolean {
-    if (hasNavTarget || hasRedirect) return false
-    if (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE) return false
-    if (action == Intent.ACTION_VIEW && hasData) return false
-    return true
-}
+): Boolean =
+    action == Intent.ACTION_MAIN &&
+        hasLauncherCategory &&
+        !hasNavTarget &&
+        !hasData &&
+        !hasRedirect

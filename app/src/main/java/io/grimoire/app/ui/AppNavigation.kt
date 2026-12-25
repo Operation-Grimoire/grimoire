@@ -33,7 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +77,7 @@ import kotlinx.coroutines.flow.first
 private val EmptyNavTarget: StateFlow<String?> = MutableStateFlow(null)
 private val EmptyBookUri: StateFlow<Uri?> = MutableStateFlow(null)
 private val EmptyAddRepo: StateFlow<PendingAddRepo?> = MutableStateFlow(null)
+private val EmptySignInRedirect: StateFlow<Boolean> = MutableStateFlow(false)
 
 @Composable
 fun AppNavigation(
@@ -84,8 +88,11 @@ fun AppNavigation(
     onBookUriHandled: () -> Unit = {},
     pendingAddRepo: StateFlow<PendingAddRepo?> = EmptyAddRepo,
     onAddRepoHandled: () -> Unit = {},
-    launchedQuietly: Boolean = true,
+    pendingSignInRedirect: StateFlow<Boolean> = EmptySignInRedirect,
+    onSignInRedirectHandled: () -> Unit = {},
+    launchedQuietly: Boolean = false,
     otherDialogVisible: Boolean = false,
+    updateCheckFinished: Boolean = true,
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -229,18 +236,46 @@ fun AppNavigation(
     val cloudIntroVm: CloudIntroViewModel = hiltViewModel()
     val cloudIntroVisible by cloudIntroVm.visible.collectAsStateWithLifecycle()
     val cloudIntroFeedback by cloudIntroVm.feedbackMessageRes.collectAsStateWithLifecycle()
+    val cloudIntroNavigateToAccount by cloudIntroVm.navigateToAccount.collectAsStateWithLifecycle()
     val addRepoPending by pendingAddRepo.collectAsStateWithLifecycle()
+    val signInRedirectPending by pendingSignInRedirect.collectAsStateWithLifecycle()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    var libraryOverlayActive by remember { mutableStateOf(false) }
     val isFirstScreen = currentRoute == TopLevelDestination.Library.route
-    val blockedByPending = target != null || bookUri != null || addRepoPending != null || otherDialogVisible
+    val blockedByPending = target != null || bookUri != null || addRepoPending != null ||
+        otherDialogVisible || libraryOverlayActive
     val toastContext = LocalContext.current
 
-    LaunchedEffect(isFirstScreen, launchedQuietly, tourState.running, blockedByPending) {
+    LaunchedEffect(
+        isFirstScreen,
+        launchedQuietly,
+        tourState.running,
+        blockedByPending,
+        isResumed,
+        updateCheckFinished,
+    ) {
         cloudIntroVm.evaluate(
             isOnFirstScreen = isFirstScreen,
             launchedQuietly = launchedQuietly,
             tourRunning = tourState.running,
             otherDialogVisible = blockedByPending,
+            isResumed = isResumed,
+            updateCheckFinished = updateCheckFinished,
         )
+    }
+    LaunchedEffect(signInRedirectPending, currentRoute) {
+        if (!signInRedirectPending) return@LaunchedEffect
+        if (currentRoute != ROUTE_SETTINGS_ACCOUNT) {
+            cloudIntroVm.onOrphanSignInRedirect()
+        }
+        onSignInRedirectHandled()
+    }
+    LaunchedEffect(cloudIntroNavigateToAccount) {
+        if (!cloudIntroNavigateToAccount) return@LaunchedEffect
+        navController.currentBackStackEntryFlow.first()
+        runCatching { navController.navigate(ROUTE_SETTINGS_ACCOUNT) { launchSingleTop = true } }
+        cloudIntroVm.consumeNavigateToAccount()
     }
     LaunchedEffect(cloudIntroFeedback) {
         val resId = cloudIntroFeedback ?: return@LaunchedEffect
@@ -382,6 +417,7 @@ fun AppNavigation(
             libraryDestination(
                 navController = navController,
                 onSelectionActiveChange = { libraryInSelection = it },
+                onOverlayActiveChange = { libraryOverlayActive = it },
                 pendingBookUri = pendingBookUri,
                 onBookUriHandled = onBookUriHandled,
                 scrollToTopSignal = { reselects[TopLevelDestination.Library] ?: 0 },

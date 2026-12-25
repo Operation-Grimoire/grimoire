@@ -1,6 +1,5 @@
 package io.grimoire.app.ui.cloud
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,10 +12,10 @@ import io.grimoire.app.data.preferences.OnboardingPreferences
 import io.grimoire.app.data.preferences.TourPreferences
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.SyncNetwork
+import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.app.data.tts.TtsPlaybackManager
 import io.grimoire.app.data.tts.TtsPlaybackState
-import io.grimoire.app.ui.screen.onboarding.messageRes
-import io.grimoire.app.ui.screen.onboarding.toOnboardingFailure
+import io.grimoire.app.ui.screen.onboarding.problemMessageRes
 import io.grimoire.app.ui.tour.TourId
 import io.grimoire.app.ui.tour.tourById
 import kotlinx.coroutines.Job
@@ -31,12 +30,16 @@ import javax.inject.Inject
 
 /**
  * Coordinates the one-time Grimoire Cloud bottom sheet:
- * - Lives in ViewModel scope, so rotation and dark-mode changes keep an open sheet visible
- *   even after the one-time seen flag has already been persisted to DataStore.
- * - Persists `cloud_intro_seen = true` the moment the sheet actually opens, so process death
- *   or dismissal never repeats it.
- * - Watches sign-in started from the sheet so cancellation or failure surfaces one short
- *   message in the app without reopening the sheet.
+ * - Persists visibility in [SavedStateHandle], so rotation, dark-mode changes, and process death
+ *   while the sheet is open bring it back once without repeating it on a fresh launch.
+ * - Persists `cloud_intro_seen = true` only when the screen is resumed and the sheet actually
+ *   opens, never while backgrounded.
+ * - If any dialog, tour, update notice, or other sheet appears during this start, defers to the
+ *   next quiet start instead of popping up in the same session.
+ * - Dismisses an already-open sheet if inbound navigation (link, notification, non-quiet launch)
+ *   interrupts the first screen.
+ * - Watches sign-in started from the sheet (including orphan redirects after process death) so
+ *   `libraryChoice` navigates to Account & sync and failures/cancellations surface one short message.
  */
 @HiltViewModel
 class CloudIntroViewModel internal constructor(
@@ -68,75 +71,136 @@ class CloudIntroViewModel internal constructor(
         savedStateHandle = savedStateHandle,
     )
 
-    /**
-     * Set to true once the sheet actually appeared in this ViewModel session. Kept separate
-     * from DataStore so rotation / theme changes keep the sheet on screen until dismissed.
-     */
-    private val _visible = MutableStateFlow(false)
+    private val _visible = MutableStateFlow(savedStateHandle[KEY_VISIBLE] ?: false)
     val visible: StateFlow<Boolean> = _visible.asStateFlow()
 
     /** One-shot string resource feedback when a sign-in started from this sheet fails or is cancelled. */
     private val _feedbackMessageRes = MutableStateFlow<Int?>(null)
     val feedbackMessageRes: StateFlow<Int?> = _feedbackMessageRes.asStateFlow()
 
-    private var settleJob: Job? = null
-    private var decidedForThisSession = false
+    /** One-shot navigation request to Account & sync when popup sign-in requires a library choice. */
+    private val _navigateToAccount = MutableStateFlow(false)
+    val navigateToAccount: StateFlow<Boolean> = _navigateToAccount.asStateFlow()
 
-    private var awaitingSignInResult: Boolean
-        get() = savedStateHandle[KEY_AWAITING_SIGN_IN] ?: false
+    private val awaitingSignIn = MutableStateFlow(savedStateHandle[KEY_AWAITING_SIGN_IN] ?: false)
+
+    private var settleJob: Job? = null
+
+    private var decidedForThisSession: Boolean
+        get() = savedStateHandle[KEY_DECIDED_SESSION] ?: false
         set(value) {
-            savedStateHandle[KEY_AWAITING_SIGN_IN] = value
+            savedStateHandle[KEY_DECIDED_SESSION] = value
         }
+
+    // Live UI conditions observed by any in-flight settle job right before opening the sheet.
+    private var latestIsOnFirstScreen = false
+    private var latestLaunchedQuietly = false
+    private var latestTourRunning = false
+    private var latestOtherDialogVisible = false
+    private var latestIsResumed = false
+    private var latestUpdateCheckFinished = false
 
     init {
         viewModelScope.launch {
-            accountSync.state.collect { state ->
-                if (!awaitingSignInResult) return@collect
-                if (state.signingIn) return@collect
-                when {
-                    state.account is AccountState.SignedIn -> {
-                        awaitingSignInResult = false
-                    }
-                    state.problem != null && state.problem != AccountProblem.CANCELLED -> {
-                        awaitingSignInResult = false
-                        _feedbackMessageRes.value = state.problem.toOnboardingFailure().messageRes()
-                        accountSync.dismissProblem()
-                    }
-                    state.signInCancelled -> {
-                        awaitingSignInResult = false
-                        _feedbackMessageRes.value = R.string.onboarding_cloud_cancelled
-                        accountSync.dismissProblem()
+            combine(accountSync.state, awaitingSignIn) { state, waiting -> state to waiting }
+                .collect { (state, waiting) ->
+                    if (!waiting || state.signingIn) return@collect
+                    when {
+                        state.libraryChoice -> {
+                            setAwaitingSignIn(false)
+                            _navigateToAccount.value = true
+                        }
+                        state.account is AccountState.SignedIn && state.sync != SyncStatus.Off -> {
+                            setAwaitingSignIn(false)
+                        }
+                        state.problem != null && state.problem != AccountProblem.CANCELLED -> {
+                            setAwaitingSignIn(false)
+                            _feedbackMessageRes.value = state.problem.problemMessageRes()
+                            accountSync.dismissProblem()
+                        }
+                        state.signInCancelled -> {
+                            setAwaitingSignIn(false)
+                            _feedbackMessageRes.value = R.string.onboarding_cloud_cancelled
+                            accountSync.dismissProblem()
+                        }
                     }
                 }
-            }
         }
     }
 
+    private fun setVisible(value: Boolean) {
+        savedStateHandle[KEY_VISIBLE] = value
+        _visible.value = value
+    }
+
+    private fun setAwaitingSignIn(value: Boolean) {
+        savedStateHandle[KEY_AWAITING_SIGN_IN] = value
+        awaitingSignIn.value = value
+    }
+
     /**
-     * Re-evaluates whether this quiet app start should present the one-time sheet.
-     * Any blocking condition cancels the pending settle timer and leaves `cloud_intro_seen`
-     * untouched so the sheet waits for the next quiet start.
+     * Re-evaluates whether this quiet app start should present or dismiss the one-time sheet.
+     * - If the sheet is open and interrupted by inbound navigation, a link/notification, or
+     *   another dialog/tour, closes it immediately.
+     * - If any dialog, tour, or non-quiet launch happens before the sheet opens, marks this
+     *   session decided without consuming `cloud_intro_seen` so the popup waits for the next
+     *   quiet start.
+     * - Backgrounding or waiting for the startup update check cancels any pending timer without
+     *   consuming `cloud_intro_seen`.
      */
     fun evaluate(
         isOnFirstScreen: Boolean,
         launchedQuietly: Boolean,
         tourRunning: Boolean,
         otherDialogVisible: Boolean,
+        isResumed: Boolean = true,
+        updateCheckFinished: Boolean = true,
         settleMillis: Long = SETTLE_MS,
     ) {
-        if (_visible.value || decidedForThisSession) return
-        settleJob?.cancel()
-        if (!isOnFirstScreen || !launchedQuietly || tourRunning || otherDialogVisible) {
+        latestIsOnFirstScreen = isOnFirstScreen
+        latestLaunchedQuietly = launchedQuietly
+        latestTourRunning = tourRunning
+        latestOtherDialogVisible = otherDialogVisible
+        latestIsResumed = isResumed
+        latestUpdateCheckFinished = updateCheckFinished
+
+        if (_visible.value) {
+            if (!launchedQuietly || !isOnFirstScreen || tourRunning || otherDialogVisible) {
+                decidedForThisSession = true
+                settleJob?.cancel()
+                setVisible(false)
+            }
             return
         }
+
+        if (decidedForThisSession) return
+
+        settleJob?.cancel()
+
+        // Any dialog, tour, update notice, or non-quiet launch defers the popup to the next quiet start.
+        if (!launchedQuietly || tourRunning || otherDialogVisible) {
+            decidedForThisSession = true
+            return
+        }
+
+        // Wait (without consuming this session) until the first screen is resumed and the update check finishes.
+        if (!isOnFirstScreen || !isResumed || !updateCheckFinished) {
+            return
+        }
+
         settleJob = viewModelScope.launch {
             if (settleMillis > 0L) delay(settleMillis)
+            if (!latestIsResumed) return@launch
             // Wait until saved account state finishes loading (usually a few milliseconds).
             val accountState = accountSync.state.first { it.account != AccountState.Loading || it.restoreFailed }
             val onboardingDone = onboardingPreferences.done.changes().first()
             val alreadySeen = onboardingPreferences.cloudIntroSeen.changes().first()
             val welcomeTourVersion = tourPreferences.completedVersion(TourId.Welcome.key).changes().first()
             val welcomeTourDue = welcomeTourVersion < tourById(TourId.Welcome).version
+            if (welcomeTourDue) {
+                decidedForThisSession = true
+                return@launch
+            }
             val readAloudActive = isReadAloudActive()
             val eligible = shouldShowCloudIntro(
                 CloudIntroEligibility(
@@ -145,43 +209,44 @@ class CloudIntroViewModel internal constructor(
                     accountState = accountState.account,
                     restoreFailed = accountState.restoreFailed,
                     networkState = syncNetwork.current,
-                    isOnFirstScreen = isOnFirstScreen,
-                    launchedQuietly = launchedQuietly,
-                    tourRunningOrDue = tourRunning || welcomeTourDue,
-                    otherDialogVisible = otherDialogVisible,
+                    isOnFirstScreen = latestIsOnFirstScreen,
+                    launchedQuietly = latestLaunchedQuietly,
+                    tourRunningOrDue = latestTourRunning || welcomeTourDue,
+                    otherDialogVisible = latestOtherDialogVisible,
                     readAloudActive = readAloudActive,
+                    isResumed = latestIsResumed,
+                    updateCheckFinished = latestUpdateCheckFinished,
                 ),
             )
             if (eligible) {
                 decidedForThisSession = true
-                _visible.value = true
-                // Counts as shown the moment it actually appears; survives process death and never repeats.
+                setVisible(true)
+                // Only persisted when the screen is resumed and the sheet actually appeared.
                 onboardingPreferences.cloudIntroSeen.set(true)
             }
         }
     }
 
-    /** Called when an external event interrupts the first screen before the sheet opened. */
-    fun cancelPending() {
-        settleJob?.cancel()
-        settleJob = null
+    /** Called when an orphan browser sign-in redirect arrives outside Account & sync after process death. */
+    fun onOrphanSignInRedirect() {
+        setAwaitingSignIn(true)
     }
 
     fun dismiss() {
         decidedForThisSession = true
         settleJob?.cancel()
-        _visible.value = false
+        setVisible(false)
     }
 
     fun signIn() {
         decidedForThisSession = true
         settleJob?.cancel()
-        _visible.value = false
+        setVisible(false)
         if (syncNetwork.current == NetworkState.OFFLINE) {
             _feedbackMessageRes.value = R.string.onboarding_cloud_offline
             return
         }
-        awaitingSignInResult = true
+        setAwaitingSignIn(true)
         accountSync.signInAsync()
     }
 
@@ -189,8 +254,14 @@ class CloudIntroViewModel internal constructor(
         _feedbackMessageRes.value = null
     }
 
+    fun consumeNavigateToAccount() {
+        _navigateToAccount.value = false
+    }
+
     internal companion object {
         const val SETTLE_MS = 1_200L
+        private const val KEY_VISIBLE = "cloud_intro_visible"
+        private const val KEY_DECIDED_SESSION = "cloud_intro_decided_session"
         private const val KEY_AWAITING_SIGN_IN = "cloud_intro_awaiting_sign_in"
     }
 }

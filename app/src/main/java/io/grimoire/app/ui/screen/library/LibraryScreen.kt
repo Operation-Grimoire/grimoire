@@ -84,6 +84,7 @@ fun LibraryScreen(
     onSelectionActiveChange: (Boolean) -> Unit = {},
     pendingBookUri: StateFlow<Uri?> = EmptyExternalBookUri,
     onBookUriHandled: () -> Unit = {},
+    onOverlayActiveChange: (Boolean) -> Unit = {},
     /** Changes when the Library tab is tapped again; scrolls the open category to the top. */
     scrollToTopSignal: Int = 0,
     viewModel: LibraryViewModel = hiltViewModel(),
@@ -175,6 +176,14 @@ fun LibraryScreen(
 
     // Let the app nav hide while selecting so the selection bar can replace it.
     LaunchedEffect(selectionMode) { onSelectionActiveChange(selectionMode) }
+
+    val removalQuestion by removal.question.collectAsStateWithLifecycle()
+    val hasOverlay = showFilterSheet || showUnlock || staging || pendingImport != null ||
+        showBulkMove || completionNotice != null || removalQuestion != null || selectionMode
+    LaunchedEffect(hasOverlay) { onOverlayActiveChange(hasOverlay) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onOverlayActiveChange(false) }
+    }
 
     val bookPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
