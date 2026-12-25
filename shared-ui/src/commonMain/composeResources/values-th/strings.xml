@@ -56,6 +56,8 @@
     <string name="reader_previous_chapter">ตอนก่อนหน้า</string>
     <string name="reader_next_chapter">ตอนถัดไป</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">อยู่บนคลาวด์เท่านั้น</string>
+    <string name="library_cloud_downloading">กำลังดาวน์โหลด</string>
     <string name="library_locked_chapters">ตอนที่ถูกล็อก</string>
     <string name="library_unread_count">ยังไม่อ่าน: %1$d</string>
     <string name="novel_your_rating">คะแนนของคุณ</string>

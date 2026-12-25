@@ -260,7 +260,7 @@
     <string name="tts_error_source_unavailable">Source unavailable. Download the chapter to listen offline</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Pauses your history</string>
+    <string name="more_incognito_summary">Pauses your history and reading sync</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d new</item><item quantity="other">%1$d new</item></plurals>
     <string name="more_history_today">Read today</string>
     <string name="more_history_yesterday">Read yesterday</string>

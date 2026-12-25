@@ -254,7 +254,7 @@
     <string name="tts_error_source_unavailable">来源不可用。下载本章即可离线收听</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">暂停记录历史</string>
+    <string name="more_incognito_summary">暂停记录历史和同步阅读进度</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d 个新章节</item></plurals>
     <string name="more_history_today">今天读过</string>
     <string name="more_history_yesterday">昨天读过</string>

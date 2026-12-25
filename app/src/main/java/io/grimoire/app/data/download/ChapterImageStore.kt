@@ -105,6 +105,14 @@ class ChapterImageStore @Inject constructor(
         withContext(Dispatchers.IO) { chapterDir(novelId, chapterUrl).deleteRecursively() }
     }
 
+    /** Removes the illustrations a chapter had before its content got [revision]. */
+    suspend fun deleteOtherRevisions(novelId: Long, chapterUrl: String, revision: String?) {
+        withContext(Dispatchers.IO) {
+            val kept = revision?.let { chapterDir(novelId, chapterUrl, it) } ?: return@withContext
+            kept.parentFile?.listFiles().orEmpty().forEach { if (it != kept) it.deleteRecursively() }
+        }
+    }
+
     /** Removes the saved illustrations for every chapter of a novel. */
     suspend fun deleteNovel(novelId: Long) {
         withContext(Dispatchers.IO) { File(rootDir, novelId.toString()).deleteRecursively() }

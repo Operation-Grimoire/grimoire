@@ -112,10 +112,24 @@
     <string name="library_update_category">Atualizar “%1$s”</string>
     <string name="library_updating_category">Atualizando “%1$s”</string>
     <string name="library_remove_from_library">Remover da biblioteca</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="one">Remover %1$d novel da sua biblioteca? Os capítulos baixados e o progresso de leitura serão mantidos.</item>
-        <item quantity="many">Remover %1$d novels da sua biblioteca? Os capítulos baixados e o progresso de leitura serão mantidos.</item>
-        <item quantity="other">Remover %1$d novels da sua biblioteca? Os capítulos baixados e o progresso de leitura serão mantidos.</item>
+    <string name="library_remove_title">Remover %1$s?</string>
+    <string name="library_remove_everywhere">Será removido da sua biblioteca em todos os seus dispositivos.</string>
+    <string name="library_remove_here">Será removido da sua biblioteca.</string>
+    <string name="library_remove_keeps_file">O arquivo continua no seu Book Locker.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="one">Remover %1$d novel da biblioteca?</item>
+        <item quantity="many">Remover %1$d novels da biblioteca?</item>
+        <item quantity="other">Remover %1$d novels da biblioteca?</item>
+    </plurals>
+    <string name="library_remove_imported">Livros importados: %1$d.</string>
+    <string name="library_remove_novels_everywhere">Serão removidos da sua biblioteca em todos os seus dispositivos.</string>
+    <string name="library_remove_novels_here">Serão removidos da sua biblioteca.</string>
+    <string name="library_remove_keeps_files">Os arquivos no seu Book Locker continuam lá.</string>
+    <string name="library_removed">Removido da biblioteca</string>
+    <plurals name="library_removed_novels">
+        <item quantity="one">%1$d novel removida</item>
+        <item quantity="many">%1$d novels removidas</item>
+        <item quantity="other">%1$d novels removidas</item>
     </plurals>
 
     <!-- Library selection and category picker -->

@@ -8,10 +8,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import android.net.Uri
 import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.book.BookImporter
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.StagedBook
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.libraryupdate.LibraryUpdateScheduler
 import io.grimoire.app.data.local.LibraryFavorites
+import io.grimoire.app.data.library.CloudBooks
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
@@ -27,10 +29,12 @@ import io.grimoire.app.data.preferences.SortDirection
 import io.grimoire.app.data.preferences.SortField
 import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.data.reading.BulkReadingCompletion
+import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.ui.component.sheet.FilterTriState
 import io.grimoire.reading.state.NovelReadingCompletionFacade
+import io.grimoire.ui.library.CloudBookState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -90,6 +94,7 @@ class LibraryViewModel @Inject constructor(
     private val bookImporter: BookImporter,
     private val downloadManager: DownloadManager,
     private val libraryUpdateScheduler: LibraryUpdateScheduler,
+    private val cloud: CloudBooks,
     readingCompletionFacade: NovelReadingCompletionFacade,
 ) : ViewModel() {
 
@@ -387,12 +392,6 @@ class LibraryViewModel @Inject constructor(
         ids.forEach { novelDao.updateCategory(it, categoryId) }
     }
 
-    fun removeNovelsFromLibrary(ids: Set<Long>) = viewModelScope.launch {
-        ids.forEach { id ->
-            novelDao.getById(id)?.let { novelDao.upsert(it.copy(favorite = false)) }
-        }
-    }
-
     fun setNovelsRead(ids: Set<Long>, read: Boolean) {
         if (ids.isEmpty() || bulkCompletion.saving.value || bulkCompletion.notice.value != null) return
         val hidden = includesHiddenNovel(ids)
@@ -415,8 +414,23 @@ class LibraryViewModel @Inject constructor(
         return novels.value.orEmpty().any { it.id in ids && it.categoryId in hidden }
     }
 
+    /** Imported books whose file is only in the Book Locker, by novel URL. */
+    val cloudBooks: StateFlow<Map<String, CloudBookState>> = cloud.states
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private val _cloudProblem = MutableStateFlow<BookFileProblem?>(null)
+
+    /** Why a book could not be downloaded from the Book Locker, until it was said. */
+    val cloudProblem: StateFlow<BookFileProblem?> = _cloudProblem.asStateFlow()
+
+    fun consumeCloudProblem() {
+        _cloudProblem.value = null
+    }
+
     fun downloadNovels(ids: Set<Long>) = viewModelScope.launch {
-        ids.forEach { id ->
+        val inCloud = novels.value.orEmpty().filter { it.id in ids && it.sourceId == LOCAL_SOURCE_ID && it.url in cloudBooks.value }
+        if (inCloud.isNotEmpty()) launch { cloud.download(inCloud.map { it.url })?.let { _cloudProblem.value = it } }
+        (ids - inCloud.map { it.id }.toSet()).forEach { id ->
             val chapters = chapterDao.getChaptersOnce(id).filter { !it.locked }
             if (chapters.isNotEmpty()) downloadManager.enqueue(chapters)
         }

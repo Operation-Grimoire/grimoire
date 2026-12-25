@@ -192,6 +192,9 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Replacing a novel's chapter list (every refresh goes through it; what follows a chapter to a new address, when a list is refused) | `data/libraryupdate/ChapterListRefresher.kt` |
 | Which fetched chapter is which saved one (pure) | `data/libraryupdate/ChapterMerge.kt`, `ChapterNumberMatch.kt` + `ChapterListReplacedTest`, `ChapterListMatchTest`, `ChapterListNewsTest` |
 | Backup format | `data/backup/BackupModels.kt` |
+| The text of an EPUB chapter: what counts, paragraphs, title (one rule for Android and Desktop, `docs/epub-text.md`) | `reading-core`'s `io.grimoire.reading.epub` + `EpubDocumentTest`; reading the file is `data/epub/EpubParser.kt` |
+| Storing a parsed book (rows stay, the saved place moves), and new text for books already in the library | `data/book/BookChapterWriter.kt`, `BookText.kt` + `BookTextTest`, `BookTextUpdater.kt` |
+| Which imported books are in the Book Locker only | `data/library/CloudBooks.kt` |
 | Why a book was not imported (typed failure → localized text) | `data/book/BookImportFailure.kt` |
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |
 | GitHub OAuth | `auth/github/*` and `di/GitHubAuthModule.kt` |

@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.browse
 
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -243,25 +244,30 @@ private fun Line(text: String, icon: ImageVector, iconTint: Color) {
     }
 }
 
+/** What to say about it, wherever a book's file could not be moved. */
+@get:StringRes
+internal val BookFileProblem.messageRes: Int
+    get() = when (this) {
+        BookFileProblem.TOO_LARGE -> R.string.book_locker_error_too_large
+        BookFileProblem.STORAGE_FULL -> R.string.book_locker_error_full
+        BookFileProblem.BLOCKED -> R.string.book_locker_error_blocked
+        BookFileProblem.UNAVAILABLE -> R.string.book_locker_error_unavailable
+        BookFileProblem.NOT_FOUND -> R.string.book_locker_error_not_found
+        BookFileProblem.DAMAGED -> R.string.book_locker_error_damaged
+        BookFileProblem.FAILED -> R.string.book_locker_error_failed
+    }
+
 @Composable
 private fun Problem(problem: BookFileProblem, storageUsage: BookLockerUsage? = null) {
     val context = LocalContext.current
-    val text = when (problem) {
-        BookFileProblem.TOO_LARGE -> stringResource(R.string.book_locker_error_too_large)
-        BookFileProblem.STORAGE_FULL -> if (storageUsage != null) {
-            stringResource(
-                R.string.book_locker_error_full_usage,
-                Formatter.formatShortFileSize(context, storageUsage.usedBytes),
-                Formatter.formatShortFileSize(context, storageUsage.limitBytes),
-            )
-        } else {
-            stringResource(R.string.book_locker_error_full)
-        }
-        BookFileProblem.BLOCKED -> stringResource(R.string.book_locker_error_blocked)
-        BookFileProblem.UNAVAILABLE -> stringResource(R.string.book_locker_error_unavailable)
-        BookFileProblem.NOT_FOUND -> stringResource(R.string.book_locker_error_not_found)
-        BookFileProblem.DAMAGED -> stringResource(R.string.book_locker_error_damaged)
-        BookFileProblem.FAILED -> stringResource(R.string.book_locker_error_failed)
+    val text = if (problem == BookFileProblem.STORAGE_FULL && storageUsage != null) {
+        stringResource(
+            R.string.book_locker_error_full_usage,
+            Formatter.formatShortFileSize(context, storageUsage.usedBytes),
+            Formatter.formatShortFileSize(context, storageUsage.limitBytes),
+        )
+    } else {
+        stringResource(problem.messageRes)
     }
     Text(
         text,

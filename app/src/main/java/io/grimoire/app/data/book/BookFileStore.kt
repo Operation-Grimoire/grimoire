@@ -78,6 +78,16 @@ class BookFileStore internal constructor(private val root: File) {
      */
     fun place(novelUrl: String): File? = LocalBooks.parse(novelUrl)?.let(::file)?.also { root.mkdirs() }
 
+    /** Whether the chapters of the book with this URL hold the text its original gives by the present rule. */
+    internal fun hasCurrentText(novelUrl: String): Boolean =
+        runCatching { textMark(novelUrl)?.readText() }.getOrNull() == TEXT_RULE
+
+    internal fun markCurrentText(novelUrl: String) {
+        textMark(novelUrl)?.apply { parentFile?.mkdirs() }?.writeText(TEXT_RULE)
+    }
+
+    private fun textMark(novelUrl: String): File? = LocalBooks.parse(novelUrl)?.let { File(File(root, "text"), it.sha256) }
+
     /** Bytes of every original kept here. */
     fun usage(): Long = root.listFiles { file -> file.isFile }.orEmpty().sumOf { it.length() }
 
@@ -86,4 +96,9 @@ class BookFileStore internal constructor(private val root: File) {
     }
 
     private fun file(key: LocalBookKey) = File(root, "${key.sha256}.${key.format.wire}")
+
+    private companion object {
+        /** The number of the rule in docs/epub-text.md. With another one, every kept EPUB is read again. */
+        const val TEXT_RULE = "1"
+    }
 }

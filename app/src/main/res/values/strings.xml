@@ -109,9 +109,23 @@
     <string name="library_update_category">Update “%1$s”</string>
     <string name="library_updating_category">Updating “%1$s”</string>
     <string name="library_remove_from_library">Remove from library</string>
-    <plurals name="library_remove_confirmation">
-        <item quantity="one">Remove %1$d novel from your library? Downloaded chapters and read progress are kept.</item>
-        <item quantity="other">Remove %1$d novels from your library? Downloaded chapters and read progress are kept.</item>
+    <!-- Asked before an imported book leaves the library. %1$s is the book. The sentences below follow each other -->
+    <string name="library_remove_title">Remove %1$s?</string>
+    <string name="library_remove_everywhere">It will leave your library on all your devices.</string>
+    <string name="library_remove_here">It will leave your library.</string>
+    <string name="library_remove_keeps_file">Its file stays in your Book Locker.</string>
+    <plurals name="library_remove_novels_title">
+        <item quantity="one">Remove %1$d novel from library?</item>
+        <item quantity="other">Remove %1$d novels from library?</item>
+    </plurals>
+    <string name="library_remove_imported">Imported books: %1$d.</string>
+    <string name="library_remove_novels_everywhere">They will leave your library on all your devices.</string>
+    <string name="library_remove_novels_here">They will leave your library.</string>
+    <string name="library_remove_keeps_files">Files in your Book Locker stay there.</string>
+    <string name="library_removed">Removed from library</string>
+    <plurals name="library_removed_novels">
+        <item quantity="one">Removed %1$d novel</item>
+        <item quantity="other">Removed %1$d novels</item>
     </plurals>
 
     <!-- Library selection and category picker -->

@@ -263,7 +263,7 @@
     <string name="tts_error_source_unavailable">Fonte non disponibile. Scarica il capitolo per ascoltarlo offline</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Sospende la cronologia</string>
+    <string name="more_incognito_summary">Sospende la cronologia e la sincronizzazione della lettura</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d nuovo</item><item quantity="many">%1$d nuovi</item><item quantity="other">%1$d nuovi</item></plurals>
     <string name="more_history_today">Letto oggi</string>
     <string name="more_history_yesterday">Letto ieri</string>

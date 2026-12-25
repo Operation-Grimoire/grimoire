@@ -53,28 +53,6 @@ interface ChapterDao {
     @Insert
     suspend fun insertAll(chapters: List<ChapterEntity>): List<Long>
 
-    @Query("DELETE FROM chapters WHERE novelId = :novelId")
-    suspend fun deleteByNovelId(novelId: Long)
-
-    /**
-     * Replaces a novel's whole chapter list with [chapters], saving [contents][i] as
-     * the downloaded text of [chapters][i] (null = none). Old rows and their content
-     * are deleted (content cascades). Only for sources whose list is rebuilt from
-     * scratch (local book import); web sources reconcile in place via [reconcileChapters]
-     * so row ids, and the content keyed by them, survive a refresh.
-     */
-    @Transaction
-    suspend fun replaceChaptersWithContent(
-        novelId: Long,
-        chapters: List<ChapterEntity>,
-        contents: List<StoredChapterContent?>,
-    ) {
-        require(chapters.size == contents.size) { "chapters/contents size mismatch" }
-        deleteByNovelId(novelId)
-        val ids = insertAll(chapters)
-        ids.forEachIndexed { i, id -> contents[i]?.let { upsertContent(ChapterContentEntity(id, it)) } }
-    }
-
     /** Downloaded text of one chapter, or null when nothing is saved. */
     @Transaction
     suspend fun getContent(chapterId: Long): StoredChapterContent? {
@@ -205,6 +183,13 @@ interface ChapterDao {
 
     @Query("UPDATE chapters SET readProgress = :progress, readAnchorItemIndex = :index, readAnchorItemOffset = :offset WHERE id = :id")
     suspend fun setReadAnchor(id: Long, progress: Float, index: Int, offset: Int)
+
+    /** The saved place after the chapter's text changed. What was read, and sync, stay as they are. */
+    @Query("UPDATE chapters SET readAnchorItemIndex = :index, readAnchorItemOffset = :offset WHERE id = :id")
+    suspend fun moveReadAnchor(id: Long, index: Int, offset: Int)
+
+    @Query("UPDATE chapters SET url = :url, name = :name, chapterNumber = :number WHERE id = :id")
+    suspend fun setIdentity(id: Long, url: String, name: String, number: Float)
 
     @Query("UPDATE chapters SET wordCount = :count WHERE id = :id AND wordCount != :count")
     suspend fun setWordCount(id: Long, count: Int)
@@ -381,7 +366,7 @@ interface ChapterDao {
     fun getDownloadedCount(excludeHidden: Boolean): Flow<Int> =
         getActiveDownloadCount(excludeHidden, ChapterDownloadStatus.HAS_CONTENT_ORDINALS.toList())
 
-    /** When chapters were finished, for `ReadingWeeks.count`. Excludes what was read in Incognito. */
+    /** When chapters were finished, here or on another device, for `ReadingWeeks.count`. Excludes what was read in Incognito here. */
     @Query(CHAPTER_READ_TIMES_QUERY)
     fun getChapterReadTimes(excludeHidden: Boolean, since: Long): Flow<List<Long>>
 

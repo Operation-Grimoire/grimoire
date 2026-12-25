@@ -33,6 +33,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +64,7 @@ import io.grimoire.app.ui.component.AutoRetryOnReturn
 import io.grimoire.app.ui.component.CatalogNovelCard
 import io.grimoire.app.ui.component.CloudflareBlockedCard
 import io.grimoire.app.ui.component.FiltersButton
+import io.grimoire.app.ui.component.LibraryRemovalHost
 import io.grimoire.app.ui.component.NovelQuickViewSheet
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -148,8 +151,13 @@ fun SourceBrowseScreen(
         }
     }
 
+    // The quick view shows its own messages. One it had no time for comes here.
+    val snackbarHostState = remember { SnackbarHostState() }
+    if (quickView == null) LibraryRemovalHost(snackbarHostState)
+
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Box {
                 TopAppBar(

@@ -25,7 +25,17 @@ class ReaderMessagesTest {
         assertEquals(ReaderLoadError.NO_TEXT, readerLoadError(ChapterLoadException(ChapterLoadFailure.PAGES_UNSUPPORTED)))
         assertEquals(ReaderLoadError.POSITION_UNSAVED, readerLoadError(PositionUnsavedException()))
         assertEquals(ReaderLoadError.FAILED, readerLoadError(IllegalStateException("HTTP 503")))
+        assertEquals(ReaderLoadError.OFFLINE, readerLoadError(ChapterLoadException(ChapterLoadFailure.OFFLINE)))
         assertEquals(R.string.reader_error_load, ReaderLoadError.FAILED.message)
+    }
+
+    @Test fun `without a connection that is the reason, whatever failed first`() {
+        assertEquals(ReaderLoadError.OFFLINE, readerLoadError(ChapterLoadException(ChapterLoadFailure.SOURCE_UNAVAILABLE), offline = true))
+        assertEquals(ReaderLoadError.OFFLINE, readerLoadError(SocketTimeoutException("timeout"), offline = true))
+        assertEquals(ReaderLoadError.OFFLINE, readerLoadError(IllegalStateException("anything"), offline = true))
+        // A connection would not help with these.
+        assertEquals(ReaderLoadError.NO_TEXT, readerLoadError(ChapterLoadException(ChapterLoadFailure.PAGES_UNSUPPORTED), offline = true))
+        assertEquals(ReaderLoadError.POSITION_UNSAVED, readerLoadError(PositionUnsavedException(), offline = true))
     }
 
     @Test fun `a restored position is only mentioned when something is left to do`() {

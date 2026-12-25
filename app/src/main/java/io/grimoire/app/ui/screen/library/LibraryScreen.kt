@@ -18,18 +18,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,12 +53,15 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.ALL_TAB_CATEGORY_ID
 import io.grimoire.app.data.preferences.AdultFilter
 import io.grimoire.app.data.preferences.NovelTypeFilter
+import io.grimoire.app.ui.component.LibraryRemovalHost
+import io.grimoire.app.ui.component.LibraryRemovalViewModel
 import io.grimoire.app.ui.component.MoveToCategorySheet
 import io.grimoire.app.ui.component.ReadingCompletionErrorDialog
 import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.ui.component.SwipeTabRow
 import io.grimoire.ui.component.SwipeTabStyle
 import io.grimoire.app.ui.component.rememberDelayedVisibility
+import io.grimoire.app.ui.screen.browse.messageRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,6 +86,7 @@ fun LibraryScreen(
     /** Changes when the Library tab is tapped again; scrolls the open category to the top. */
     scrollToTopSignal: Int = 0,
     viewModel: LibraryViewModel = hiltViewModel(),
+    removal: LibraryRemovalViewModel = hiltViewModel(),
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val chapterStats by viewModel.chapterStats.collectAsStateWithLifecycle()
@@ -115,6 +115,8 @@ fun LibraryScreen(
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
     val importMessage by viewModel.importMessage.collectAsStateWithLifecycle()
+    val cloudBooks by viewModel.cloudBooks.collectAsStateWithLifecycle()
+    val cloudProblem by viewModel.cloudProblem.collectAsStateWithLifecycle()
     val completionSaving by viewModel.bulkCompletion.saving.collectAsStateWithLifecycle()
     val completionNotice by viewModel.bulkCompletion.notice.collectAsStateWithLifecycle()
     val persistedCategoryId by viewModel.persistedCategoryId.collectAsStateWithLifecycle()
@@ -135,7 +137,6 @@ fun LibraryScreen(
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     val selectionMode = selectedIds.isNotEmpty()
     var showBulkMove by remember { mutableStateOf(false) }
-    var showBulkRemoveConfirm by remember { mutableStateOf(false) }
     val libraryUpdateMessage = stringResource(R.string.library_update_running)
     val queuedDownloadsMessage = pluralStringResource(
         R.plurals.library_downloads_queued,
@@ -161,6 +162,8 @@ fun LibraryScreen(
         keyboard?.hide()
         Unit
     }
+
+    LibraryRemovalHost(snackbarHostState, onRemoved = { selectedIds = selectedIds - it }, viewModel = removal)
 
     BackHandler(enabled = searchActive && !selectionMode) { closeSearch() }
     BackHandler(enabled = selectionMode) { clearSelection() }
@@ -205,6 +208,14 @@ fun LibraryScreen(
             }
             null -> Unit
         }
+    }
+
+    LaunchedEffect(cloudProblem) {
+        val problem = cloudProblem ?: return@LaunchedEffect
+        // "Queued downloads" is still up when the first book fails at once.
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(resources.getString(problem.messageRes))
+        viewModel.consumeCloudProblem()
     }
 
     val isFilterActive = filterStatuses.isNotEmpty() || filterStatusesExclude.isNotEmpty() || filterUnreadOnly || filterDownloadedOnly ||
@@ -360,7 +371,7 @@ fun LibraryScreen(
                     SelectionAction(
                         label = stringResource(R.string.library_remove_from_library),
                         destructive = true,
-                        onClick = { showBulkRemoveConfirm = true },
+                        onClick = { removal.remove(selectedIds) },
                     ),
                 ),
             )
@@ -406,6 +417,7 @@ fun LibraryScreen(
                             chapterStats = chapterStats,
                             badges = badges,
                             epubSourceIds = epubSourceIds,
+                            cloudBooks = cloudBooks,
                             displayMode = displayMode,
                             gridColumns = gridColumns,
                             selectedIds = selectedIds,
@@ -508,40 +520,6 @@ fun LibraryScreen(
                     onUnlockedByBiometric = viewModel::unlockFromBiometric,
                 )
             } else null,
-        )
-    }
-
-    if (showBulkRemoveConfirm) {
-        val count = selectedIds.size
-        AlertDialog(
-            onDismissRequest = { showBulkRemoveConfirm = false },
-            title = { Text(stringResource(R.string.library_remove_from_library)) },
-            text = {
-                Text(
-                    pluralStringResource(
-                        R.plurals.library_remove_confirmation,
-                        count,
-                        count,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.removeNovelsFromLibrary(selectedIds)
-                    showBulkRemoveConfirm = false
-                    clearSelection()
-                }) {
-                    Text(
-                        stringResource(R.string.library_remove_from_library),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBulkRemoveConfirm = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
         )
     }
 }

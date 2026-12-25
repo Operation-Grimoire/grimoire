@@ -162,7 +162,6 @@ class DownloadCommitTest {
             { db.chapterDao().setDownloadedContent(1, encodeChapterContent(pages), 3) },
             { db.openHelper.writableDatabase.execSQL("UPDATE chapters SET locked=1 WHERE id=1") },
             { db.openHelper.writableDatabase.execSQL("UPDATE novels SET url='/moved' WHERE id=1") },
-            { db.chapterDao().replaceChaptersWithContent(1, listOf(metadata), listOf(encodeChapterContent(pages))) },
             { db.chapterDao().upsertAll(listOf(metadata.copy(readProgress = 0.75f))) },
         )
         for (action in actions) {

@@ -265,7 +265,7 @@
     <string name="tts_error_source_unavailable">Источник недоступен. Скачайте главу, чтобы слушать офлайн</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Приостанавливает историю</string>
+    <string name="more_incognito_summary">Приостанавливает историю и синхронизацию чтения</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d новая</item><item quantity="few">%1$d новые</item><item quantity="many">%1$d новых</item><item quantity="other">%1$d новой</item></plurals>
     <string name="more_history_today">Читали сегодня</string>
     <string name="more_history_yesterday">Читали вчера</string>

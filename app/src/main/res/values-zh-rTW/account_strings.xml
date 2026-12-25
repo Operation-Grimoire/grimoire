@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">要登出嗎？</string>
     <string name="account_sign_out_confirm_body">你的書櫃會保留在此裝置上。登出期間會暫停同步。部分未同步的變更可能會遺失。</string>
     <string name="account_what_syncs">同步哪些內容</string>
-    <string name="account_what_syncs_local">擴充功能和應用程式設定只會留在這部裝置上。</string>
+    <string name="account_what_syncs_local">閱讀紀錄、擴充功能和應用程式設定只會留在這部裝置上。</string>
     <string name="account_what_syncs_books">匯入的 EPUB 和 TXT 書籍</string>
     <string name="account_what_syncs_pin">隱藏分類的 PIN</string>
     <string name="account_what_syncs_reading">已讀章節和閱讀位置</string>

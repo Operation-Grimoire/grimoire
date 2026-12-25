@@ -16,8 +16,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.grimoire.ui.theme.premiumGold
+
+/** An imported book that is not on this device, but in the account's Book Locker. */
+enum class CloudBookState { CLOUD_ONLY, DOWNLOADING }
+
+@Composable
+private fun CloudBookState.label(): String = stringResource(
+    when (this) {
+        CloudBookState.CLOUD_ONLY -> Res.string.library_cloud_only
+        CloudBookState.DOWNLOADING -> Res.string.library_cloud_downloading
+    },
+)
 
 data class NovelBadgeVisibility(
     val showDownloaded: Boolean,
@@ -44,12 +56,21 @@ fun NovelStatsRowInline(
     visibility: NovelBadgeVisibility,
     modifier: Modifier = Modifier,
     userRating: Int? = null,
+    cloud: CloudBookState? = null,
 ) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (cloud != null) {
+            InlineBadge(
+                icon = AppIcons.CloudDownload,
+                contentDescription = null,
+                text = cloud.label(),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
         if (stats != null && visibility.showDownloaded) {
             InlineBadge(
                 icon = AppIcons.Download,
@@ -192,6 +213,38 @@ fun NovelEpubBadgeOverlay(
             text = stringResource(Res.string.library_epub_badge),
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
+        )
+    }
+}
+
+/** Cover overlay of an imported book that has to be downloaded before it can be read. */
+@Composable
+fun NovelCloudBadgeOverlay(
+    state: CloudBookState,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .background(
+                MaterialTheme.colorScheme.scrim.copy(alpha = 0.7f),
+                MaterialTheme.shapes.extraSmall,
+            )
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(
+            AppIcons.CloudDownload,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(11.dp),
+        )
+        Text(
+            text = state.label(),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

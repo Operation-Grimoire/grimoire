@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Plain-text books show whole paragraphs instead of the file's own line breaks, also books you already imported"
+    }
+  ],
+  "desktop": []
+}

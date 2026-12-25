@@ -61,6 +61,44 @@ class ReaderContentTest {
         assertFalse(chapter.withReaderPosition(position).read)
     }
 
+    /** The place in a book, its marks and its document all stand on the stored text. */
+    @Test fun aPlainTextBookShowsWholeSentencesAndKeepsEveryPlace() = runBlocking {
+        val lines = listOf(
+            "It was a bright cold day in the middle of spring, and the clocks in\nthe old town were striking noon when the two travellers came over the\nlast hill and saw the river below them.",
+            "They had walked for three days and nights along the edge of the well-\nknown road, and neither of them had spoken since the morning, not even\nto ask the way.",
+        )
+        val stored = lines.mapIndexed { index, text -> NovelPage(index, PageContent.Text(text)) }
+        fun open(key: ChapterKey) = androidReaderContent(7, key, LoadedChapter(stored, ChapterOrigin.SAVED))
+        val txt = ChapterKey(NovelKey(0, "txt:sha256:${"a".repeat(64)}"), "txt:sha256:${"a".repeat(64)}/1")
+        val content = open(txt)
+
+        val shown = content.projection.body.map(content::textOf)
+        assertEquals(lines.map { it.replace("well-\n", "well-").replace('\n', ' ') }, shown)
+        // A place counted in letters is the same in the file's lines and in the joined ones.
+        fun letters(text: String) = text.count { !it.isWhitespace() }
+        for ((before, after) in lines.zip(shown)) {
+            assertEquals(letters(before), letters(after))
+            assertEquals(letters(before.substringBefore("neither of them")), letters(after.substringBefore("neither of them")))
+        }
+
+        assertEquals(stored, content.projection.originalPages)
+        assertEquals(stored, content.projection.body.map { it.page })
+        assertEquals(CanonicalDocument.fromPages(txt, stored).logicalRevision, content.projection.document!!.logicalRevision)
+        val nothingSaved = object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? = null
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit = error("Nothing to save")
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = null
+        }
+        val reopened = prepareReaderCheckpoint(content, ReaderCheckpoints(nothingSaved), legacy = null)
+        assertEquals(shown, reopened.projection.body.map(reopened::textOf))
+
+        // Books keyed before the file's hash was the key, and nothing but plain text.
+        assertEquals(shown, open(ChapterKey(NovelKey(0, "txt:5f1c"), "/1")).let { it.projection.body.map(it::textOf) })
+        for (other in listOf(NovelKey(0, "epub:sha256:${"a".repeat(64)}"), NovelKey(17, "txt:novel"))) {
+            assertEquals(lines, open(ChapterKey(other, "/1")).let { it.projection.body.map(it::textOf) })
+        }
+    }
+
     @Test fun staleSameChapterReloadAndOtherChapterCallbacksAreRejected() {
         val old = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SAVED))
         val fresh = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SAVED))

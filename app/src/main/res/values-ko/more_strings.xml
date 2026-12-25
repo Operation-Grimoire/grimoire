@@ -259,7 +259,7 @@
     <string name="tts_error_source_unavailable">소스를 사용할 수 없어요. 오프라인으로 들으려면 챕터를 다운로드하세요</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">기록을 일시정지해요</string>
+    <string name="more_incognito_summary">기록과 읽기 동기화를 일시정지해요</string>
     <plurals name="more_updates_new"><item quantity="other">새 챕터 %1$d개</item></plurals>
     <string name="more_history_today">오늘 읽음</string>
     <string name="more_history_yesterday">어제 읽음</string>

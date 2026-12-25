@@ -68,6 +68,8 @@ import io.grimoire.app.ui.component.ChapterItem
 import io.grimoire.app.ui.component.CloudflareBlockedCard
 import io.grimoire.app.ui.component.FastScroller
 import io.grimoire.app.ui.component.GenreChips
+import io.grimoire.app.ui.component.LibraryRemovalHost
+import io.grimoire.app.ui.component.LibraryRemovalViewModel
 import io.grimoire.app.ui.component.MoveToCategorySheet
 import io.grimoire.app.ui.component.ReadingCompletionErrorDialog
 import io.grimoire.app.ui.component.ScrollToTopButton
@@ -107,6 +109,7 @@ fun NovelDetailScreen(
     modifier: Modifier = Modifier,
     viewModel: NovelDetailViewModel = hiltViewModel(),
     bookLocker: BookLockerViewModel = hiltViewModel(),
+    removal: LibraryRemovalViewModel = hiltViewModel(),
 ) {
     val novel by viewModel.novel.collectAsState()
     val bookFile by bookLocker.view.collectAsState()
@@ -221,6 +224,7 @@ fun NovelDetailScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    LibraryRemovalHost(snackbarHostState, viewModel = removal)
     val isExporting by viewModel.isExporting.collectAsState()
     val exportEvent by viewModel.exportEvent.collectAsState()
     LaunchedEffect(exportEvent) {
@@ -712,7 +716,7 @@ fun NovelDetailScreen(
 
                                 DetailItem.ACTIONS -> NovelActionRow(
                                     inLibrary = isFavorite,
-                                    onToggleLibrary = viewModel::toggleFavorite,
+                                    onToggleLibrary = { if (isFavorite) removal.remove(setOf(novelId)) else viewModel.addToLibrary() },
                                     showWebView = !viewModel.isLocal && !sourceMissing,
                                     onOpenWebView = { onOpenWebView(viewModel.novelWebUrl) },
                                     categoryName = if (isFavorite && categories.isNotEmpty()) {

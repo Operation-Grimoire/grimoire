@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "\"What syncs\" says that reading history stays on this device."
+    }
+  ],
+  "desktop": []
+}

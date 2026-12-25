@@ -101,6 +101,9 @@ class NovelQuickViewViewModel @AssistedInject constructor(
 
     private val _liveNovelId = MutableStateFlow(-1L)
 
+    /** Database id of the saved novel, or <= 0 before it has been persisted. */
+    val novelId: StateFlow<Long> = _liveNovelId.asStateFlow()
+
     @OptIn(FlowPreview::class)
     val chapters: StateFlow<List<ChapterEntity>> = _liveNovelId
         .flatMapLatest { id -> if (id > 0L) chapterDao.getChapters(id) else flowOf(emptyList()) }
@@ -146,6 +149,10 @@ class NovelQuickViewViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch { loadNovel() }
+        viewModelScope.launch {
+            _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observe(id) else flowOf(null) }
+                .collect { row -> if (row != null) _isFavorite.value = row.favorite }
+        }
     }
 
     private suspend fun loadNovel() {
@@ -227,15 +234,15 @@ class NovelQuickViewViewModel @AssistedInject constructor(
             }
     }
 
-    fun toggleFavorite() {
-        val src = source ?: return
-        val next = !_isFavorite.value
-        _isFavorite.value = next
-        if (next) trackNovelAdded()
+    /** Leaving the library goes through `LibraryRemoval`. */
+    fun addToLibrary() {
+        if (source == null) return
+        _isFavorite.value = true
+        trackNovelAdded()
         viewModelScope.launch {
-            libraryRepository.setMembership(NovelKey(canonicalSourceId, novelUrl), next) ?: return@launch
+            libraryRepository.setMembership(NovelKey(canonicalSourceId, novelUrl), true) ?: return@launch
             // Browsing history is only for non-library novels: drop the row once added.
-            if (next) browsingHistoryDao.deleteByNovel(pkg, novelUrl)
+            browsingHistoryDao.deleteByNovel(pkg, novelUrl)
         }
     }
 

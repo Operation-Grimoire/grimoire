@@ -339,7 +339,7 @@
     <string name="tts_error_source_unavailable">المصدر غير متاح. نزّل الفصل للاستماع إليه دون اتصال</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">يوقف تسجيل السجل مؤقتًا</string>
+    <string name="more_incognito_summary">يوقف السجل ومزامنة القراءة مؤقتًا</string>
     <plurals name="more_updates_new"><item quantity="zero">%1$d جديد</item><item quantity="one">%1$d جديد</item><item quantity="two">%1$d جديدان</item><item quantity="few">%1$d جديدة</item><item quantity="many">%1$d جديدًا</item><item quantity="other">%1$d جديد</item></plurals>
     <string name="more_history_today">قرأت اليوم</string>
     <string name="more_history_yesterday">قرأت أمس</string>

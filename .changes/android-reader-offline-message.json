@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Opening a chapter that is not downloaded says that the phone is offline when it is."
+    }
+  ],
+  "desktop": []
+}

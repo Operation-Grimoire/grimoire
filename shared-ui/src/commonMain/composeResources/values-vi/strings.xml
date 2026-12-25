@@ -56,6 +56,8 @@
     <string name="reader_previous_chapter">Chương trước</string>
     <string name="reader_next_chapter">Chương tiếp theo</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">Chỉ trên đám mây</string>
+    <string name="library_cloud_downloading">Đang tải</string>
     <string name="library_locked_chapters">Chương bị khóa</string>
     <string name="library_unread_count">Chưa đọc: %1$d</string>
     <string name="novel_your_rating">Đánh giá của bạn</string>

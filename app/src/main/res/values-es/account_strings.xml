@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">¿Cerrar sesión?</string>
     <string name="account_sign_out_confirm_body">Tu biblioteca se queda en este dispositivo. La sincronización se pausa mientras la sesión está cerrada. Es posible que se pierdan algunos cambios sin sincronizar.</string>
     <string name="account_what_syncs">Qué se sincroniza</string>
-    <string name="account_what_syncs_local">Las extensiones y los ajustes de la app se quedan en este dispositivo.</string>
+    <string name="account_what_syncs_local">El historial de lectura, las extensiones y los ajustes de la app se quedan en este dispositivo.</string>
     <string name="account_what_syncs_books">Libros EPUB y TXT importados</string>
     <string name="account_what_syncs_pin">PIN de las categorías ocultas</string>
     <string name="account_what_syncs_reading">Capítulos leídos y posición de lectura</string>
