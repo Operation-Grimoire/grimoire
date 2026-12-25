@@ -299,9 +299,10 @@ class SyncNudgesTest {
         assertEquals(0, sockets.size)
     }
 
-    @Test fun networkReturnReconnectsTheSocketRightAway() = runTest {
-        val state = kotlinx.coroutines.flow.MutableStateFlow(NetworkState.USABLE)
-        val network = object : SyncNetwork { override val state = state }
+    @Test fun networkReturnAndSwitchReconnectTheSocketRightAway() = runTest {
+        var gen = 0L
+        val snap = kotlinx.coroutines.flow.MutableStateFlow(NetworkSnapshot(NetworkState.USABLE, gen))
+        val network = object : SyncNetwork { override val snapshot = snap }
         val (runner, nudges) = setUp(network)
         nudges.foreground()
         runner.start(SyncConnection(session(), INTERVAL))
@@ -310,7 +311,7 @@ class SyncNudgesTest {
 
         // Drop offline and fail socket reconnects so SyncNudgeClient enters long backoff.
         connectFailure = IOException("offline")
-        state.value = NetworkState.OFFLINE
+        snap.value = NetworkSnapshot(NetworkState.OFFLINE, gen)
         open().single().close()
         runCurrent()
         advanceTimeBy(timing.backoffMax * 2)
@@ -318,9 +319,17 @@ class SyncNudgesTest {
 
         // Network returns: SyncNudges wakes the client once reconnect settles.
         connectFailure = null
-        state.value = NetworkState.USABLE
+        snap.value = NetworkSnapshot(NetworkState.USABLE, ++gen)
         advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
         assertEquals(1, open().size)
+        val beforeSwitch = open().single()
+
+        // Make-before-break switch between two USABLE networks renews the open (potentially zombie) socket.
+        snap.value = NetworkSnapshot(NetworkState.USABLE, ++gen)
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
+        assertTrue(beforeSwitch.closed)
+        assertEquals(1, open().size)
+        assertTrue(open().single() !== beforeSwitch)
     }
 
     private companion object {

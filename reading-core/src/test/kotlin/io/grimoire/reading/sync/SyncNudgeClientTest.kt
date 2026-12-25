@@ -412,4 +412,54 @@ class SyncNudgeClientTest {
         runCurrent()
         assertEquals("429 refusal wait is still respected", refusedTries, tickets.size)
     }
+
+    @Test fun networkReturnedRenewsOpenZombieSocketImmediately() = runTest {
+        val client = client()
+        started(client)
+        val first = sockets.single()
+        assertFalse(first.closed)
+        pulls = 0
+
+        // Default network switches while the old socket looks open (no TCP FIN/RST arrived).
+        client.networkReturned()
+        runCurrent()
+
+        assertTrue("Old socket was closed for renewal", first.closed)
+        assertEquals("Fresh socket opened immediately without backoff", 2, sockets.size)
+        assertFalse(sockets.last().closed)
+        assertEquals("Reconnecting pulled missed news", 1, pulls)
+    }
+
+    @Test fun networkReturnedDuringInFlightRefusedOpenDoesNotBypass429Hold() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var attempts = 0
+        val client = SyncNudgeClient(
+            ticket = {
+                attempts++
+                if (attempts == 1) gate.await()
+                WsTicket("wss://ws.example", "t-$attempts", null)
+            },
+            wsUrl = "wss://ws.example",
+            connector = {
+                if (attempts == 1) throw NudgeRefusedException()
+                FakeSocket().also { sockets += it }
+            },
+            cursorSeq = { local },
+            pull = { pulls++ },
+            random = Random(1),
+            timing = timing,
+        )
+        started(client)
+        assertEquals(1, attempts)
+
+        // Network returns while the first open() is in flight, then open() gets a 429 refusal.
+        client.networkReturned()
+        gate.complete(Unit)
+        runCurrent()
+
+        // Must stay in the 429 refusal wait instead of immediately retrying.
+        assertEquals(1, attempts)
+        advanceTimeBy(timing.refusedBase / 2 - 1)
+        assertEquals(1, attempts)
+    }
 }

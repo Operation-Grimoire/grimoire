@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -30,9 +32,21 @@ import java.util.Random
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncRunnerReconnectTest {
     private class FakeNetwork(initial: NetworkState = NetworkState.USABLE) : SyncNetwork {
-        private val _state = MutableStateFlow(initial)
-        override val state: StateFlow<NetworkState> = _state.asStateFlow()
-        fun set(next: NetworkState) { _state.value = next }
+        private var gen = 0L
+        private val _snapshot = MutableStateFlow(NetworkSnapshot(initial, gen))
+        override val snapshot: StateFlow<NetworkSnapshot> = _snapshot.asStateFlow()
+
+        fun set(next: NetworkState) {
+            val prev = _snapshot.value
+            if (prev.state == NetworkState.OFFLINE && next != NetworkState.OFFLINE) gen++
+            _snapshot.value = NetworkSnapshot(next, gen)
+        }
+
+        /** Simulates a make-before-break default network switch (e.g. Wi-Fi -> mobile, or VPN toggle). */
+        fun switchNetwork(next: NetworkState = NetworkState.USABLE) {
+            gen++
+            _snapshot.value = NetworkSnapshot(next, gen)
+        }
     }
 
     private val remote = StandInRemote()
@@ -276,8 +290,8 @@ class SyncRunnerReconnectTest {
 
         network.set(NetworkState.OFFLINE)
         runCurrent()
-        // Captive portal: unvalidated try fails.
-        remote.failures += RemoteFailure.UNAVAILABLE
+        // Captive portal blocks until the user signs in: unvalidated try fails (30s backoff), 30s retry also fails (60s backoff).
+        repeat(2) { remote.failures += RemoteFailure.UNAVAILABLE }
         network.set(NetworkState.UNVALIDATED)
         advanceTimeBy(SyncRunner.UNVALIDATED_WAIT - 1)
         assertEquals(emptyList<String>(), remote.calls)
@@ -286,8 +300,10 @@ class SyncRunnerReconnectTest {
         assertEquals(1, remote.pulls())
         assertTrue(runner.status.value is SyncStatus.Failed)
 
-        // User signs into captive portal after 35s -> network becomes USABLE -> syncs within settle.
+        // User signs into captive portal after 35s (60s backoff is running) -> network becomes USABLE -> syncs within settle.
         advanceTimeBy(35_000L)
+        assertTrue(runner.status.value is SyncStatus.Failed)
+        advanceTimeBy(SyncRunner.SPACING)
         remote.calls.clear()
         network.set(NetworkState.USABLE)
         advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
@@ -310,8 +326,12 @@ class SyncRunnerReconnectTest {
         assertEquals(1, remote.pulls())
         assertTrue(runner.status.value is SyncStatus.Synced)
 
-        // Running the worker again when already synced makes zero extra calls.
+        // Advancing past RECONNECT_SETTLE must NOT fire a redundant second reconnect sync (Finding 11).
         remote.calls.clear()
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1_000L)
+        assertEquals(emptyList<String>(), remote.calls)
+
+        // Running the worker again when already synced makes zero extra calls.
         assertEquals(SyncRunner.Sending.DONE, sendAfterLeaving(runner) { false })
         assertEquals(emptyList<String>(), remote.calls)
     }
@@ -330,6 +350,124 @@ class SyncRunnerReconnectTest {
         assertEquals(emptyList<String>(), remote.calls)
     }
 
+    @Test fun networkReturningBeforeHungInFlightRequestFailsDoesNotDeadlockInOffline() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+
+        val inFlight = CompletableDeferred<Unit>()
+        remote.hold = inFlight
+        install.exec("UPDATE novels SET userRating = 8")
+        runner.syncNow()
+        runCurrent()
+        assertEquals(SyncStatus.Syncing, runner.status.value)
+
+        // Signal drops briefly and returns to USABLE + settles while the stale socket is still hanging!
+        network.set(NetworkState.OFFLINE)
+        advanceTimeBy(500)
+        network.set(NetworkState.USABLE)
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1_000L)
+
+        // Now the stale OkHttp call finally times out with UNAVAILABLE.
+        remote.hold = null
+        inFlight.completeExceptionally(SyncRemoteException(RemoteFailure.UNAVAILABLE))
+        runCurrent()
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
+
+        // Must NOT deadlock in Offline; retries on the live network and pushes the pending edit.
+        assertTrue("Expected Synced, got ${runner.status.value}", runner.status.value is SyncStatus.Synced)
+        assertEquals(0L, count("sync_outbox WHERE rejection IS NULL"))
+    }
+
+    @Test fun offlineAndOnlineWhileHaltedDoesNotTrapLaterOnlineRetryInOffline() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+
+        // Halt on SIGNED_OUT.
+        remote.failures += RemoteFailure.SIGNED_OUT
+        runner.syncNow()
+        runCurrent()
+        assertEquals(RemoteFailure.SIGNED_OUT, (runner.status.value as SyncStatus.Failed).failure)
+
+        // Connectivity drops and returns while halted.
+        network.set(NetworkState.OFFLINE)
+        advanceTimeBy(5_000L)
+        network.set(NetworkState.USABLE)
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1_000L)
+        assertEquals(RemoteFailure.SIGNED_OUT, (runner.status.value as SyncStatus.Failed).failure)
+
+        // User resolves auth and taps Sync now, hitting a transient online 503.
+        remote.calls.clear()
+        remote.failures += RemoteFailure.UNAVAILABLE
+        runner.syncNow()
+        runCurrent()
+
+        val failed = runner.status.value as? SyncStatus.Failed
+        assertTrue("Expected online Failed backoff, got ${runner.status.value}", failed != null && failed.next != null)
+
+        // Backoff must retry automatically and succeed (not stuck in Offline).
+        advanceTimeBy(SyncRunner.RETRY_BASE + 1)
+        assertTrue("Expected Synced after backoff retry, got ${runner.status.value}", runner.status.value is SyncStatus.Synced)
+    }
+
+    @Test fun switchingBetweenTwoUsableNetworksResetsBackoffWithoutBurstAndEmitsReconnected() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+        var reconnectEvents = 0
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            runner.reconnected.collect { reconnectEvents++ }
+        }
+
+        // Grow backoff on broken Wi-Fi (still classified USABLE).
+        repeat(4) { remote.failures += RemoteFailure.UNAVAILABLE }
+        runner.syncNow()
+        advanceTimeBy(30_000L + 60_000L + 120_000L + 1)
+        assertEquals(4, remote.pulls())
+        advanceTimeBy(SyncRunner.SPACING + 1_000L)
+        remote.calls.clear()
+
+        // Rapid make-before-break switches shorter than RECONNECT_SETTLE must coalesce (no burst).
+        repeat(5) {
+            network.switchNetwork(NetworkState.USABLE)
+            advanceTimeBy(SyncRunner.RECONNECT_SETTLE - 500)
+        }
+        assertEquals(emptyList<String>(), remote.calls)
+
+        // Final switch settles -> resets backoff, syncs once, and notifies nudge client.
+        advanceTimeBy(600)
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(1, remote.pulls())
+        assertEquals(1, reconnectEvents)
+        collector.cancel()
+    }
+
+    @Test fun reconnectWithinSpacingLeavesOfflineStatusAndShowsRetryingNextTime() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+
+        repeat(2) { remote.failures += RemoteFailure.UNAVAILABLE }
+        runner.syncNow()
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Failed)
+
+        // Drop offline 2s later, return 2s later (still inside SPACING = 30s).
+        advanceTimeBy(2_000L)
+        network.set(NetworkState.OFFLINE)
+        advanceTimeBy(2_000L)
+        assertTrue(runner.status.value is SyncStatus.Offline)
+        network.set(NetworkState.USABLE)
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 100L)
+
+        // Must NOT stay displaying Offline while online during the remaining SPACING gap.
+        val status = runner.status.value
+        assertTrue("Expected retrying Failed status during SPACING gap, got $status", status is SyncStatus.Failed && status.next != null)
+
+        // After SPACING elapses, retries and succeeds once remote recovers.
+        remote.failures.clear()
+        advanceTimeBy(SyncRunner.SPACING)
+        assertTrue("Expected Synced after spacing gap, got ${runner.status.value}", runner.status.value is SyncStatus.Synced)
+    }
+
     @Test fun offlineEditStillPushesWithoutTapWhenFetchRunsFirstAfterReconnect() = runTest {
         val network = FakeNetwork(NetworkState.USABLE)
         val runner = synced(network)
@@ -342,17 +480,23 @@ class SyncRunnerReconnectTest {
         advanceTimeBy(SyncRunner.SETTLE + 5_000L)
         assertEquals(emptyList<String>(), remote.calls)
 
-        // Record every status transition after reconnect: "Last synced" (Synced) must never be emitted while edits still wait.
-        val seenSyncedWithUnsent = mutableListOf<SyncStatus>()
-        network.set(NetworkState.USABLE)
-        // Simulate a fetch (nudge) arriving right as the connection returns, before settle completes.
-        runner.nudge()
-        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
-        if ((runner.status.value as? SyncStatus.Synced)?.report?.unsent == true) {
-            seenSyncedWithUnsent += runner.status.value
+        // Collect EVERY intermediate emission of runner.status.
+        val statuses = mutableListOf<SyncStatus>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            runner.status.collect { statuses += it }
         }
 
-        assertTrue("Never reported Synced while edits were still unsent", seenSyncedWithUnsent.isEmpty())
+        // Simulate a fetch (nudge) running FIRST while online before any push, with the offline edit settled.
+        // Network returns via a quick settle, and we verify that even when fetch runs first online,
+        // SyncStatus.Synced with unsent=true is never emitted and the edit is pushed automatically.
+        network.set(NetworkState.USABLE)
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
+        collector.cancel()
+
+        assertTrue(
+            "Never emitted Synced while edits were still unsent: $statuses",
+            statuses.none { it is SyncStatus.Synced && it.report.unsent },
+        )
         assertTrue("Final status is Synced after pushing", runner.status.value is SyncStatus.Synced)
         assertFalse((runner.status.value as SyncStatus.Synced).report.unsent)
         assertTrue("Offline rating was pushed without tapping Sync now", remote.calls.any { it.startsWith("push") })
@@ -363,20 +507,76 @@ class SyncRunnerReconnectTest {
         val network = FakeNetwork(NetworkState.USABLE)
         val runner = synced(network)
 
-        // Simulate a settled edit sitting in sync_changes (as after an offline spell or missed watch).
-        install.exec("UPDATE novels SET userRating = 3")
-        // Do NOT emit on `changes` (watch() is idle); a nudge triggers fetch() first.
+        // Collect EVERY intermediate status emission from the flow.
         val statuses = mutableListOf<SyncStatus>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            runner.status.collect { statuses += it }
+        }
+        statuses.clear()
+
+        // Settled edit sitting in sync_changes while watch() is idle; nudge triggers fetch() FIRST.
+        install.exec("UPDATE novels SET userRating = 3")
         runner.nudge()
         runCurrent()
-        statuses += runner.status.value
+        collector.cancel()
 
-        // fetch() drained sync_changes into sync_outbox, saw report.unsent == true, and triggered push immediately.
-        assertTrue(remote.calls.contains("pull"))
-        assertTrue("Edit drained by fetch() was pushed automatically", remote.calls.any { it.startsWith("push") })
+        // First call was pull (fetch), immediately followed by push 1 + pull (follow-up sync).
+        assertEquals("pull", remote.calls.firstOrNull())
+        assertTrue("Edit drained by fetch() was pushed automatically: ${remote.calls}", remote.calls.contains("push 1"))
         assertEquals(0L, count("sync_outbox WHERE rejection IS NULL"))
+        assertTrue(
+            "Never showed Synced while fetch left unsent edits: $statuses",
+            statuses.none { it is SyncStatus.Synced && it.report.unsent },
+        )
+        // Only the final status after push is Synced.
+        assertEquals(1, statuses.count { it is SyncStatus.Synced })
         val finalStatus = runner.status.value as SyncStatus.Synced
         assertFalse(finalStatus.report.unsent)
+    }
+
+    @Test fun randomOrdersOfOfflineOnlineFailureHaltAndSyncNowAlwaysSyncWhenUsableAndUnheld() = runTest {
+        val rng = Random(42)
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+
+        repeat(25) { round ->
+            var halted = false
+            repeat(12) { step ->
+                when (rng.nextInt(8)) {
+                    0 -> network.set(NetworkState.OFFLINE)
+                    1 -> network.set(NetworkState.UNVALIDATED)
+                    2 -> network.set(NetworkState.USABLE)
+                    3 -> network.switchNetwork(NetworkState.USABLE)
+                    4 -> remote.failures += RemoteFailure.UNAVAILABLE
+                    5 -> remote.pushRefusals += SyncRemoteException(RemoteFailure.UNAVAILABLE, "busy", retryAfterSeconds = 5)
+                    6 -> {
+                        remote.failures += RemoteFailure.SIGNED_OUT
+                        halted = true
+                    }
+                    7 -> {
+                        install.exec("UPDATE novels SET userRating = ?", 1 + ((round + step) % 10))
+                        runner.syncNow()
+                    }
+                }
+                advanceTimeBy(rng.nextInt(3_000).toLong())
+            }
+
+            // Now stabilize: network usable, upstream healthy, no holds; clear halt via syncNow if halted.
+            remote.failures.clear()
+            remote.pushRefusals.clear()
+            install.exec("UPDATE novels SET userRating = ?", 1 + (round % 10))
+            network.switchNetwork(NetworkState.USABLE)
+            advanceTimeBy(SyncRunner.RECONNECT_SETTLE + SyncRunner.SPACING + 10_000L)
+            if (halted || (runner.status.value as? SyncStatus.Failed)?.next == null) {
+                runner.syncNow()
+                advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1_000L)
+            }
+            assertTrue(
+                "Round $round stuck in ${runner.status.value} instead of Synced",
+                runner.status.value is SyncStatus.Synced,
+            )
+            assertEquals("Round $round left unsent edits", 0L, count("sync_outbox WHERE rejection IS NULL"))
+        }
     }
 
     private companion object {

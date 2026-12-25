@@ -34,17 +34,7 @@ data class SyncReport(
      * round limit). Callers must not treat the device as fully synced while this is true.
      */
     val unsent: Boolean = false,
-) {
-    /** Binary-compatibility constructor for reading-core 0.7.0 callers. */
-    constructor(
-        pushed: Int,
-        pulled: Int,
-        rejected: Int,
-        fullResync: Boolean,
-        hiddenLock: HiddenLockRecord?,
-        fileRefusals: List<BookFileRefusal>,
-    ) : this(pushed, pulled, rejected, fullResync, hiddenLock, fileRefusals, unsent = false)
-}
+)
 
 /** The sync state on this device belongs to another account. */
 class SyncAccountException(message: String) : IllegalStateException(message)

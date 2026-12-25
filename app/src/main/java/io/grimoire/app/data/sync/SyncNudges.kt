@@ -31,7 +31,7 @@ class SyncNudges(
     private val scope: CoroutineScope,
     private val clientFor: (LiveSync) -> SyncNudgeClient,
 ) {
-    private var client: Pair<LiveSync, SyncNudgeClient>? = null
+    @Volatile private var client: Pair<LiveSync, SyncNudgeClient>? = null
     private val foreground = MutableStateFlow(false)
     private var job: Job? = null
 

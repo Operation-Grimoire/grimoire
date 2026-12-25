@@ -9,10 +9,11 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicLong
 
 /** Whether the device has a usable network right now. */
 enum class NetworkState {
-    /** No active network with internet capability (e.g. airplane mode or no signal). */
+    /** No active network with internet capability (e.g. airplane mode, no signal, or blocked background data). */
     OFFLINE,
 
     /** A network with internet capability is up, not yet validated (connecting, captive portal, or blocked probe). */
@@ -22,13 +23,25 @@ enum class NetworkState {
     USABLE,
 }
 
+/**
+ * Current network state together with a monotonic [generation] that advances whenever the
+ * default network switches to a different network handle or returns from [NetworkState.OFFLINE],
+ * so make-before-break Wi-Fi/mobile/VPN switches are never conflated by [StateFlow].
+ */
+data class NetworkSnapshot(
+    val state: NetworkState,
+    val generation: Long = 0L,
+)
+
 /** Observes usable network availability without polling. */
 interface SyncNetwork {
-    val state: StateFlow<NetworkState>
+    val snapshot: StateFlow<NetworkSnapshot>
+
+    val current: NetworkState get() = snapshot.value.state
 
     companion object {
         val AlwaysUsable: SyncNetwork = object : SyncNetwork {
-            override val state: StateFlow<NetworkState> = MutableStateFlow(NetworkState.USABLE)
+            override val snapshot: StateFlow<NetworkSnapshot> = MutableStateFlow(NetworkSnapshot(NetworkState.USABLE, 0L))
         }
     }
 }
@@ -39,34 +52,67 @@ interface SyncNetwork {
  */
 class AndroidSyncNetwork(context: Context) : SyncNetwork {
     private val manager = context.getSystemService(ConnectivityManager::class.java)
-    private val _state = MutableStateFlow(currentState())
-    override val state: StateFlow<NetworkState> = _state.asStateFlow()
+    private val generation = AtomicLong(0L)
+    private val _snapshot = MutableStateFlow(NetworkSnapshot(currentState(), 0L))
+    override val snapshot: StateFlow<NetworkSnapshot> = _snapshot.asStateFlow()
 
     @Volatile private var activeNetwork: Network? = null
+    @Volatile private var activeCaps: NetworkCapabilities? = null
+    @Volatile private var activeBlocked: Boolean = false
+
+    private fun publish(newState: NetworkState, switched: Boolean) {
+        val prev = _snapshot.value
+        val nextGen = if (switched || (prev.state == NetworkState.OFFLINE && newState != NetworkState.OFFLINE)) {
+            generation.incrementAndGet()
+        } else {
+            generation.get()
+        }
+        _snapshot.value = NetworkSnapshot(newState, nextGen)
+    }
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            val switched = activeNetwork != null && activeNetwork != network
             activeNetwork = network
+            activeBlocked = false
             val caps = runCatching { manager?.getNetworkCapabilities(network) }.getOrNull()
+            activeCaps = caps
             // onAvailable can precede capability population on some builds; treat as at least unvalidated.
-            _state.value = caps?.let(::classify) ?: NetworkState.UNVALIDATED
+            val next = caps?.let(::classify) ?: NetworkState.UNVALIDATED
+            publish(next, switched = switched)
         }
 
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            val switched = activeNetwork != null && activeNetwork != network
             activeNetwork = network
-            _state.value = classify(networkCapabilities)
+            activeCaps = networkCapabilities
+            val next = if (activeBlocked) NetworkState.OFFLINE else classify(networkCapabilities)
+            publish(next, switched = switched)
+        }
+
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+            if (activeNetwork != null && activeNetwork != network) return
+            activeNetwork = network
+            activeBlocked = blocked
+            val caps = activeCaps ?: runCatching { manager?.getNetworkCapabilities(network) }.getOrNull()
+            val next = if (blocked) NetworkState.OFFLINE else classify(caps)
+            publish(next, switched = false)
         }
 
         override fun onLost(network: Network) {
             if (activeNetwork == null || activeNetwork == network) {
                 activeNetwork = null
-                _state.value = NetworkState.OFFLINE
+                activeCaps = null
+                activeBlocked = false
+                publish(NetworkState.OFFLINE, switched = false)
             }
         }
 
         override fun onUnavailable() {
             activeNetwork = null
-            _state.value = NetworkState.OFFLINE
+            activeCaps = null
+            activeBlocked = false
+            publish(NetworkState.OFFLINE, switched = false)
         }
     }
 
@@ -74,10 +120,11 @@ class AndroidSyncNetwork(context: Context) : SyncNetwork {
         if (manager != null) {
             try {
                 activeNetwork = manager.activeNetwork
+                activeCaps = activeNetwork?.let { manager.getNetworkCapabilities(it) }
                 manager.registerDefaultNetworkCallback(callback)
             } catch (failure: Exception) {
                 Log.w("GrimoireSync", "Could not register network callback", failure)
-                _state.value = NetworkState.USABLE
+                _snapshot.value = NetworkSnapshot(NetworkState.USABLE, 0L)
             }
         }
     }

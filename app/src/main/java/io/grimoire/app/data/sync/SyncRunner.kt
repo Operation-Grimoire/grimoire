@@ -295,11 +295,16 @@ class SyncRunner(
         /** True while [watch] is actively waiting out its settle or reading-pace delay. */
         @Volatile var watchPending = false
 
-        /** True while waiting for a usable network to return and settle. */
-        @Volatile var waitingForNetwork = network.state.value == NetworkState.OFFLINE
+        /** The latest network generation that stayed up through its settle window. */
+        @Volatile var settledGeneration: Long =
+            if (network.current == NetworkState.USABLE) network.snapshot.value.generation else -1L
 
-        /** True when the device went offline and has not completed a sync since returning online. */
-        @Volatile var needsReconnectSync = network.state.value == NetworkState.OFFLINE
+        /** The latest network generation on which a sending sync started or completed cleanly. */
+        @Volatile var lastAttemptedGeneration: Long = -1L
+        @Volatile var lastSyncedGeneration: Long = -1L
+
+        /** True when the device went offline or failed mid-switch and has not completed a sync since. */
+        @Volatile var needsReconnectSync = network.current == NetworkState.OFFLINE
 
         /** True if the network dropped to offline during an in-flight sync call. */
         @Volatile var offlineDuringCall = false
@@ -331,10 +336,8 @@ class SyncRunner(
         }
 
         fun onReconnect() {
-            waitingForNetwork = false
             reconnected.set(true)
             request(send = true)
-            _reconnected.tryEmit(Unit)
         }
 
         /**
@@ -349,7 +352,7 @@ class SyncRunner(
             while (true) {
                 wake.receive()
                 if (asked.get()) return
-                if (allowOfflineBreak && waitingForNetwork) return
+                if (allowOfflineBreak && isOffline()) return
                 if (untilReturn != null && returned.getAndSet(false) && left(untilReturn, ended) == 0L) return
                 if (allowReconnect && workerWake.get()) return
                 if (allowReconnect && reconnected.get()) {
@@ -448,6 +451,7 @@ class SyncRunner(
                     fullResync = report.fullResync || kept.fullResync,
                     hiddenLock = kept.hiddenLock ?: report.hiddenLock,
                     fileRefusals = report.fileRefusals + kept.fileRefusals,
+                    unsent = kept.unsent,
                 )
             } finally {
                 anchors.save(engine.monotonicAnchor)
@@ -708,7 +712,7 @@ class SyncRunner(
      */
     suspend fun sendWaiting(): Sending {
         val running = session ?: return Sending.STOPPED
-        if (network.state.value == NetworkState.OFFLINE) return Sending.LATER
+        if (isOffline()) return Sending.LATER
         if (running.busy) {
             val current = running.began
             running.done.first { it >= current }
@@ -717,11 +721,10 @@ class SyncRunner(
         repeat(2) {
             if (!running.waits() && !running.needsReconnectSync) return Sending.DONE
             if (session !== running || running.halted) return Sending.STOPPED
-            if (network.state.value == NetworkState.OFFLINE) return Sending.LATER
+            if (isOffline()) return Sending.LATER
             running.full?.let { if (elapsed() < it.until && !running.needsReconnectSync) return Sending.LATER }
             running.heldUntil?.let { if (elapsed() < it) return Sending.LATER }
             await(running) {
-                waitingForNetwork = false
                 workerWake.set(true)
                 request(send = true)
             }
@@ -732,6 +735,8 @@ class SyncRunner(
             else -> Sending.LATER
         }
     }
+
+    private fun isOffline(): Boolean = network.current == NetworkState.OFFLINE
 
     private val Session.halted get() = (_status.value as? SyncStatus.Failed)?.let { it.next == null } == true
 
@@ -843,8 +848,12 @@ class SyncRunner(
         // The part of the wait the service asked for: nothing cuts it short.
         var held = 0L
         var heldFailure: SyncStatus.Failed? = null
+        var lastBackoffFailure: SyncStatus.Failed? = null
         while (true) {
-            if (wait != null && session.waitingForNetwork && !session.asked.get()) {
+            val needsSettle = !isOffline() && session.needsReconnectSync &&
+                session.settledGeneration != network.snapshot.value.generation &&
+                !session.workerWake.get()
+            if (wait != null && (isOffline() || needsSettle) && !session.asked.get()) {
                 awaitNetwork(session)
                 val remainingHeld = session.heldUntil?.let { (it - elapsed()).coerceAtLeast(0) } ?: 0L
                 if (session.asked.get()) {
@@ -853,19 +862,21 @@ class SyncRunner(
                 } else if (remainingHeld > 0L) {
                     held = remainingHeld
                     wait = maxOf(session.left(wait, session.ended), remainingHeld)
-                    heldFailure?.let { _status.value = it.copy(next = clock.wallMillis() + remainingHeld) }
+                    heldFailure?.let { _status.value = it.copy(next = clock.wallMillis() + wait) }
                 } else {
                     held = 0L
                     session.heldUntil = null
                     heldFailure = null
-                    if (session.reconnected.get() || session.workerWake.get()) {
+                    if (session.reconnected.get() || session.workerWake.get() || session.needsReconnectSync) {
                         val gap = if (backingOff && !session.workerWake.get()) session.left(SPACING, session.lastOnlineFailure) else 0L
                         if (gap == 0L) {
                             failures = 0
                             backingOff = false
+                            lastBackoffFailure = null
                             wait = 0L
                         } else {
                             wait = gap
+                            lastBackoffFailure?.let { _status.value = it.copy(next = clock.wallMillis() + gap) }
                         }
                     }
                 }
@@ -874,7 +885,7 @@ class SyncRunner(
             val early = held > 0 && withTimeoutOrNull(held) {
                 session.awaitRequest(RETRY_ON_RETURN, allowOfflineBreak = true)
             } != null
-            if (wait != null && session.waitingForNetwork && !session.asked.get()) continue
+            if (wait != null && isOffline() && !session.asked.get()) continue
             val woken = early || when (val time = wait?.minus(held)?.coerceAtLeast(0)) {
                 // A halted runner hears only a person, for the same reason.
                 null -> { session.awaitRequest(null); true }
@@ -884,7 +895,7 @@ class SyncRunner(
                     else session.wake.receive()
                 } != null
             }
-            if (wait != null && session.waitingForNetwork && !session.asked.get()) continue
+            if (wait != null && isOffline() && !session.asked.get()) continue
             // Whoever asked while the service's own wait ran is answered by this sync.
             session.wake.tryReceive()
             val asked = session.asked.getAndSet(false)
@@ -896,6 +907,7 @@ class SyncRunner(
                 if (workerWake || session.left(SPACING, session.lastOnlineFailure) == 0L) {
                     failures = 0
                     backingOff = false
+                    lastBackoffFailure = null
                 }
             }
             session.full?.let { full ->
@@ -903,11 +915,13 @@ class SyncRunner(
                 if (asked || opened || elapsed() >= full.until) session.full = null
             }
             val fetches = !asked && (!sends || session.full != null)
+            val callStartGen = network.snapshot.value.generation
             session.began++
-            session.offlineDuringCall = network.state.value == NetworkState.OFFLINE
+            session.offlineDuringCall = isOffline()
             // Fetching is no news to the person: only what it brings is.
             if (!fetches) {
                 session.changed = null
+                if (!isOffline()) session.lastAttemptedGeneration = callStartGen
                 _status.value = SyncStatus.Syncing
             }
             var sent = !fetches
@@ -935,7 +949,7 @@ class SyncRunner(
                 if (asked && session.full == null) session.request(send = true)
                 // A fetch may have drained pending edits from sync_changes into sync_outbox; if watch() is not
                 // currently waiting to push them (e.g. edits made offline), send them now instead of showing "Last synced".
-                val followUpSend = fetches && report.unsent && session.full == null && !session.watchPending
+                val followUpSend = !sent && report.unsent && session.full == null && !session.watchPending
                 if (followUpSend) session.request(send = true)
                 if (deviceId != null && this@SyncRunner.session === session) _live.value = LiveSync(session.connection.session, deviceId)
                 Result.success(Triple(report, rejected.toInt(), (session.full != null && session.waits()) to followUpSend))
@@ -957,9 +971,11 @@ class SyncRunner(
                 val (sending, followUpSend) = flags
                 failures = 0
                 backingOff = false
+                lastBackoffFailure = null
                 session.lastOnlineFailure = null
-                session.waitingForNetwork = network.state.value == NetworkState.OFFLINE
-                session.needsReconnectSync = session.waitingForNetwork
+                val nowOffline = isOffline()
+                if (!nowOffline) session.lastSyncedGeneration = network.snapshot.value.generation
+                session.needsReconnectSync = nowOffline
                 val untilSending = session.full?.let { (it.until - ended).coerceAtLeast(0) }
                 // Fetching does not put off the next sync that sends.
                 wait = untilSending?.let { minOf(interval, it) } ?: session.left(interval, session.sent)
@@ -969,7 +985,7 @@ class SyncRunner(
                         sendsAt = untilSending?.takeIf { sending }?.let { now + it },
                     )
                 }
-                session.ready = !session.waitingForNetwork
+                session.ready = !nowOffline
                 session.done.value = session.began
                 if (!followUpSend) _synced.tryEmit(Unit)
                 continue
@@ -977,23 +993,27 @@ class SyncRunner(
             val failure = outcome.exceptionOrNull()!!
             val refusal = failure as? SyncRemoteException
             val remote = refusal?.failure
-            // A failure caused by being offline does not grow backoff: wait for a usable network instead.
-            if (remote == RemoteFailure.UNAVAILABLE && refusal.retryAfterSeconds == null &&
-                (session.offlineDuringCall || network.state.value == NetworkState.OFFLINE)
-            ) {
+            // A failure caused by going offline or switching networks does not grow backoff.
+            val lostOrSwitched = session.offlineDuringCall || isOffline() || network.snapshot.value.generation != callStartGen
+            if (remote == RemoteFailure.UNAVAILABLE && refusal.retryAfterSeconds == null && lostOrSwitched) {
                 backingOff = false
-                session.waitingForNetwork = true
+                lastBackoffFailure = null
                 session.needsReconnectSync = true
-                session.ready = false
                 wait = 0L
-                _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
-                onOfflineWait()
+                if (isOffline()) {
+                    session.ready = false
+                    _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
+                    onOfflineWait()
+                }
                 session.done.value = session.began
                 continue
             }
             backingOff = remote == RemoteFailure.UNAVAILABLE || remote == RemoteFailure.REQUEST_IN_FLIGHT
             // Another kind of failure ends the row: the next backoff starts from the beginning.
-            if (!backingOff) failures = 0
+            if (!backingOff) {
+                failures = 0
+                lastBackoffFailure = null
+            }
             if (failure is SyncAccountException || remote in HALTING) _live.value = null
             wait = when {
                 failure is SyncAccountException -> null
@@ -1010,39 +1030,95 @@ class SyncRunner(
                 remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it }, refusal?.quotaCode,
             )
             if (held > 0) heldFailure = failedStatus
+            if (backingOff) lastBackoffFailure = failedStatus
             _status.value = failedStatus
-            session.ready = !backingOff && wait != null && network.state.value != NetworkState.OFFLINE
+            session.ready = !backingOff && wait != null && !isOffline()
             session.done.value = session.began
         }
     }
 
+    /**
+     * Waits while the current network is offline, or until a newly returned network has stayed up
+     * through its settle window. Depends directly on [SyncNetwork.snapshot] so it can never stay
+     * blocked while the network is usable and settled.
+     */
     private suspend fun awaitNetwork(session: Session) {
-        session.ready = false
-        session.needsReconnectSync = true
-        _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
-        onOfflineWait()
-        while (session.waitingForNetwork && !session.asked.get()) {
-            session.wake.receive()
-            if (session.asked.get() || !session.waitingForNetwork) break
-            val waiting = runCatching { session.waits() }.getOrDefault(false)
-            if ((_status.value as? SyncStatus.Offline)?.waiting != waiting) {
-                _status.value = SyncStatus.Offline(waiting = waiting)
-            }
+        val current = network.snapshot.value
+        if (current.state == NetworkState.USABLE && session.settledGeneration == current.generation) return
+        if (!isOffline() && (session.asked.get() || session.workerWake.get())) return
+        if (isOffline()) {
+            session.ready = false
+            session.needsReconnectSync = true
+            _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
             onOfflineWait()
+        }
+        coroutineScope {
+            val done = Channel<Unit>(Channel.CONFLATED)
+            val netJob = launch {
+                network.snapshot.collectLatest { snap ->
+                    when (snap.state) {
+                        NetworkState.OFFLINE -> {
+                            session.ready = false
+                            session.needsReconnectSync = true
+                            _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
+                            onOfflineWait()
+                        }
+                        NetworkState.UNVALIDATED -> {
+                            if (session.settledGeneration != snap.generation) {
+                                delay(unvalidatedWaitMillis)
+                                session.settledGeneration = snap.generation
+                            }
+                            done.trySend(Unit)
+                        }
+                        NetworkState.USABLE -> {
+                            if (session.settledGeneration != snap.generation) {
+                                delay(reconnectSettleMillis)
+                                session.settledGeneration = snap.generation
+                            }
+                            done.trySend(Unit)
+                        }
+                    }
+                }
+            }
+            val wakeJob = launch {
+                while (true) {
+                    session.wake.receive()
+                    if (session.asked.get() || (session.workerWake.get() && !isOffline())) {
+                        done.trySend(Unit)
+                        break
+                    }
+                    if (isOffline()) {
+                        val waiting = runCatching { session.waits() }.getOrDefault(false)
+                        if ((_status.value as? SyncStatus.Offline)?.waiting != waiting) {
+                            _status.value = SyncStatus.Offline(waiting = waiting)
+                        }
+                        onOfflineWait()
+                    }
+                }
+            }
+            try {
+                done.receive()
+            } finally {
+                netJob.cancel()
+                wakeJob.cancel()
+            }
         }
     }
 
-    /** Watches usable network transitions without polling and wakes sync once connectivity settles. */
+    /** Watches usable network transitions and default-network switches without polling. */
     private suspend fun watchNetwork(session: Session) {
-        var sawOffline = network.state.value == NetworkState.OFFLINE
-        var sawUnvalidated = network.state.value == NetworkState.UNVALIDATED
-        network.state.collectLatest { state ->
-            when (state) {
+        val initial = network.snapshot.value
+        var sawOffline = initial.state == NetworkState.OFFLINE
+        var sawUnvalidated = initial.state == NetworkState.UNVALIDATED
+        var lastGeneration = initial.generation
+        network.snapshot.collectLatest { snap ->
+            val switched = snap.generation != lastGeneration
+            when (snap.state) {
                 NetworkState.OFFLINE -> {
                     sawOffline = true
                     sawUnvalidated = false
+                    lastGeneration = snap.generation
                     session.offlineDuringCall = true
-                    session.waitingForNetwork = true
                     session.needsReconnectSync = true
                     session.ready = false
                     if (!session.halted) {
@@ -1055,18 +1131,35 @@ class SyncRunner(
                 }
                 NetworkState.UNVALIDATED -> {
                     sawUnvalidated = true
-                    if (sawOffline) {
+                    if (sawOffline || switched) {
                         delay(unvalidatedWaitMillis)
                         sawOffline = false
-                        if (!session.halted) session.onReconnect()
+                        lastGeneration = snap.generation
+                        session.settledGeneration = snap.generation
+                        if (!session.halted) {
+                            _reconnected.tryEmit(Unit)
+                            if (session.lastAttemptedGeneration != snap.generation && session.lastSyncedGeneration != snap.generation) {
+                                session.onReconnect()
+                            }
+                        }
                     }
                 }
                 NetworkState.USABLE -> {
-                    if (sawOffline || sawUnvalidated) {
+                    val validatedNow = sawUnvalidated
+                    if (sawOffline || validatedNow || switched) {
                         delay(reconnectSettleMillis)
                         sawOffline = false
                         sawUnvalidated = false
-                        if (!session.halted) session.onReconnect()
+                        lastGeneration = snap.generation
+                        session.settledGeneration = snap.generation
+                        if (!session.halted) {
+                            _reconnected.tryEmit(Unit)
+                            if (session.lastSyncedGeneration != snap.generation &&
+                                (validatedNow || session.lastAttemptedGeneration != snap.generation)
+                            ) {
+                                session.onReconnect()
+                            }
+                        }
                     }
                 }
             }

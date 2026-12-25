@@ -60,6 +60,7 @@ internal fun syncLineOf(status: SyncStatus): SyncLine = when (status) {
     is SyncStatus.Offline -> SyncLine.Offline
     is SyncStatus.Synced -> when {
         status.sendsAt != null -> SyncLine.Waiting(status.sendsAt)
+        status.report.unsent -> SyncLine.Syncing
         status.rejected > 0 -> SyncLine.Rejected(status.rejected)
         else -> SyncLine.Synced(status.at)
     }
