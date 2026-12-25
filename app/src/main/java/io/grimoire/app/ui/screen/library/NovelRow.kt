@@ -37,6 +37,7 @@ internal fun NovelRow(
     stats: NovelChapterStats?,
     badges: LibraryBadges,
     isEpub: Boolean,
+    cloud: CloudBookState?,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -57,12 +58,13 @@ internal fun NovelRow(
         ),
         headlineContent = { Text(novel.effectiveTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = when {
-            visibility.any || rating != null -> {
+            cloud != null || visibility.any || rating != null -> {
                 {
                     NovelStatsRowInline(
                         stats = counts,
                         visibility = visibility,
                         userRating = rating,
+                        cloud = cloud,
                     )
                 }
             }

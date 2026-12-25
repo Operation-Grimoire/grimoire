@@ -56,6 +56,8 @@
     <string name="reader_previous_chapter">이전 챕터</string>
     <string name="reader_next_chapter">다음 챕터</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">클라우드에만 있음</string>
+    <string name="library_cloud_downloading">다운로드 중</string>
     <string name="library_locked_chapters">잠긴 챕터</string>
     <string name="library_unread_count">안 읽음: %1$d</string>
     <string name="novel_your_rating">내 평점</string>

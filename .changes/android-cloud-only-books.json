@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "feature",
+      "text": "The library marks imported books that are only in your Book Locker, and Download in the selection bar fetches them."
+    }
+  ],
+  "desktop": []
+}

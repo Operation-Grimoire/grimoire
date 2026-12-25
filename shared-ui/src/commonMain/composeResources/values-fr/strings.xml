@@ -60,6 +60,8 @@
     <string name="reader_previous_chapter">Chapitre précédent</string>
     <string name="reader_next_chapter">Chapitre suivant</string>
     <string name="library_epub_badge">EPUB</string>
+    <string name="library_cloud_only">Cloud uniquement</string>
+    <string name="library_cloud_downloading">Téléchargement</string>
     <string name="library_locked_chapters">Chapitres verrouillés</string>
     <string name="library_unread_count">Non lus : %1$d</string>
     <string name="novel_your_rating">Votre note</string>

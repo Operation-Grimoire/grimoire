@@ -6,6 +6,7 @@ import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.counts
 import io.grimoire.app.ui.component.NovelCover
+import io.grimoire.ui.library.CloudBookState
 import io.grimoire.ui.library.NovelCoverCard
 
 @Composable
@@ -14,6 +15,7 @@ internal fun NovelCard(
     stats: NovelChapterStats?,
     badges: LibraryBadges,
     isEpub: Boolean,
+    cloud: CloudBookState?,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -30,6 +32,7 @@ internal fun NovelCard(
     showRatingBadge = badges.rating,
     showEpubBadge = badges.epub,
     isEpub = isEpub,
+    cloud = cloud,
     userRating = novel.userRating,
     selected = selected,
     onClick = onClick,

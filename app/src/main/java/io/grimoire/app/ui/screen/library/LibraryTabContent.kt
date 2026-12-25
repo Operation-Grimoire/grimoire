@@ -34,9 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.LibraryDisplayMode
+import io.grimoire.ui.library.CloudBookState
 import kotlinx.coroutines.launch
 
 /** Room for the floating search and filter pill, under the last row and the button to the top. */
@@ -52,6 +54,7 @@ internal fun LibraryNovels(
     chapterStats: Map<Long, NovelChapterStats>,
     badges: LibraryBadges,
     epubSourceIds: Set<Long>,
+    cloudBooks: Map<String, CloudBookState>,
     displayMode: LibraryDisplayMode,
     gridColumns: Int,
     selectedIds: Set<Long>,
@@ -82,6 +85,7 @@ internal fun LibraryNovels(
                         stats = chapterStats[novel.id],
                         badges = badges,
                         isEpub = novel.isEpubType(epubSourceIds),
+                        cloud = if (novel.sourceId == LOCAL_SOURCE_ID) cloudBooks[novel.url] else null,
                         selected = novel.id in selectedIds,
                         onClick = { onClick(novel) },
                         onLongClick = { onToggleSelection(novel.id) },
@@ -110,6 +114,7 @@ internal fun LibraryNovels(
                         stats = chapterStats[novel.id],
                         badges = badges,
                         isEpub = novel.isEpubType(epubSourceIds),
+                        cloud = if (novel.sourceId == LOCAL_SOURCE_ID) cloudBooks[novel.url] else null,
                         selected = novel.id in selectedIds,
                         onClick = { onClick(novel) },
                         onLongClick = { onToggleSelection(novel.id) },

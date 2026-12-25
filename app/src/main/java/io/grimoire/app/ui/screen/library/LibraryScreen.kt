@@ -61,6 +61,7 @@ import io.grimoire.ui.component.SelectionTopBar
 import io.grimoire.ui.component.SwipeTabRow
 import io.grimoire.ui.component.SwipeTabStyle
 import io.grimoire.app.ui.component.rememberDelayedVisibility
+import io.grimoire.app.ui.screen.browse.messageRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +115,8 @@ fun LibraryScreen(
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
     val importMessage by viewModel.importMessage.collectAsStateWithLifecycle()
+    val cloudBooks by viewModel.cloudBooks.collectAsStateWithLifecycle()
+    val cloudProblem by viewModel.cloudProblem.collectAsStateWithLifecycle()
     val completionSaving by viewModel.bulkCompletion.saving.collectAsStateWithLifecycle()
     val completionNotice by viewModel.bulkCompletion.notice.collectAsStateWithLifecycle()
     val persistedCategoryId by viewModel.persistedCategoryId.collectAsStateWithLifecycle()
@@ -205,6 +208,14 @@ fun LibraryScreen(
             }
             null -> Unit
         }
+    }
+
+    LaunchedEffect(cloudProblem) {
+        val problem = cloudProblem ?: return@LaunchedEffect
+        // "Queued downloads" is still up when the first book fails at once.
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(resources.getString(problem.messageRes))
+        viewModel.consumeCloudProblem()
     }
 
     val isFilterActive = filterStatuses.isNotEmpty() || filterStatusesExclude.isNotEmpty() || filterUnreadOnly || filterDownloadedOnly ||
@@ -406,6 +417,7 @@ fun LibraryScreen(
                             chapterStats = chapterStats,
                             badges = badges,
                             epubSourceIds = epubSourceIds,
+                            cloudBooks = cloudBooks,
                             displayMode = displayMode,
                             gridColumns = gridColumns,
                             selectedIds = selectedIds,
