@@ -224,7 +224,39 @@ class PrivateMarksTest {
         assertEquals(1, kept().size)
         runner.syncNow()
         runCurrent()
-        assertEquals(emptyList<SyncEdit>(), sent("/c/2").filter { it.read?.read == true })
+        assertEquals(emptyList<SyncEdit>(), sent("/c/2"))
+    }
+
+    @Test fun aFirstReadThatAReadChapterGetsInIncognitoIsKeptBackToo() = runTest {
+        // Marked read by an older version, or restored: without a time.
+        mark(1, read = true)
+        val runner = synced()
+        privately { install.exec("UPDATE chapters SET firstReadAt = $PRIVATELY WHERE id = 1") }
+        runner.syncNow()
+        runCurrent()
+        assertEquals(emptyList<SyncEdit>(), sent())
+        assertEquals(listOf("1|1|0|2"), kept())
+        // The place it is read at later goes alone.
+        install.exec("UPDATE chapters SET readProgress = 0.4 WHERE id = 1")
+        runner.syncNow()
+        runCurrent()
+        assertEquals(listOf(null to null), sent().map { it.read?.read to it.firstReadAt })
+    }
+
+    @Test fun aMovedChapterMarkedUnreadInIncognitoIsNotSentUnderItsNewAddress() = runTest {
+        finish(1)
+        val runner = synced()
+        privately { mark(1, read = false) }
+        install.exec("UPDATE chapters SET url = '/moved/1' WHERE id = 1")
+        runner.syncNow()
+        runCurrent()
+        assertEquals(emptyList<SyncEdit>(), sent("/moved/1").filter { it.read != null || it.firstReadAt != null })
+        // Another device brings the chapter under the new address, still read: it stays as it was marked here.
+        remote.changes += record(1, read = true, url = "/moved/1")
+        runner.syncNow()
+        runCurrent()
+        assertTrue(!isRead(1))
+        assertEquals(listOf("1|0|0|1"), kept())
     }
 
     @Test fun aChapterMarkedReadAndUnreadInIncognitoDoesNotSayWhenItWasRead() = runTest {
@@ -266,6 +298,25 @@ class PrivateMarksTest {
         incognito.set(false)
         assertTrue(isRead(1))
         assertEquals(emptyList<String>(), kept())
+    }
+
+    /** `BackupManager` writes the chapter as everybody may know it, and then this on top, for a chapter that is new here too. */
+    @Test fun whatABackupHoldsOfIncognitoComesBackAsPrivate() = runTest {
+        val runner = synced()
+        val chapter = install.save(ChapterEntity(novelId = novel, url = "/c/9", name = "Chapter 9"))
+        database.transaction {
+            SyncIncognito.privately(database.support) {
+                install.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = $PRIVATELY WHERE id = ?", chapter)
+            }
+        }
+        assertEquals(false, SyncIncognito.isOn(database.support))
+        val kept = SyncIncognito.kept(database.support)
+        assertEquals(mapOf(chapter to 2), kept.marks)
+        assertEquals(setOf(chapter), kept.places)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(emptyList<SyncEdit>(), sent("/c/9"))
+        assertTrue(isRead(chapter.toInt()))
     }
 
     @Test fun aNovelMovedToAnotherSourceTakesItAlong() = runTest {

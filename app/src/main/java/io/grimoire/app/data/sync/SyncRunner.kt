@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -356,7 +357,16 @@ class SyncRunner(
             if (!offered) engine.retryRejected()
             offered = true
             return try {
-                val report = engine.sync()
+                val report = try {
+                    engine.sync()
+                } catch (failure: SyncRemoteException) {
+                    // Nothing more is taken, but the pull has run: what it brought is brought.
+                    failure.report?.let {
+                        reconcilePendingDeferred()
+                        books?.synced(it)
+                    }
+                    throw failure
+                }
                 reconcilePendingDeferred()
                 val files = books ?: return report
                 files.synced(report)
@@ -799,7 +809,7 @@ class SyncRunner(
                     // The changes stay queued, and what other devices changed has been brought.
                     val at = elapsed()
                     session.full = Full(at, at + maxOf(heldFor(limit.retryAfterSeconds), RETRY_BASE))
-                    SyncReport()
+                    limit.report ?: SyncReport()
                 }
                 val (rejected, waiting, asked, deviceId) = database.transaction { sql ->
                     sql.query(
@@ -915,7 +925,11 @@ class SyncRunner(
                 return@collectLatest
             }
             if (!beyondProgress) delay(session.left(READING, session.sent))
-            session.request(send = true)
+            // While the service takes no changes there is nothing to ask it for. They go once it does.
+            val full = session.full ?: return@collectLatest session.request(send = true)
+            _status.update {
+                if (it is SyncStatus.Synced && it.sendsAt == null) it.copy(sendsAt = clock.wallMillis() + (full.until - elapsed()).coerceAtLeast(0)) else it
+            }
         }
     }
 

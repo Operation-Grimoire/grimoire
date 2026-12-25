@@ -141,6 +141,13 @@ class ChapterObservationQueriesTest {
         app.open(novel, "/3", 503)
         // Finished here in Incognito, or marked as read here without being opened.
         read("/4", 600, here = true)
+        // The same, and since moved to another source or address, where the receipt does not follow it.
+        read("/9", 650)
+        app.exec("INSERT INTO read_requests SELECT id, 1, 0, 2 FROM chapters WHERE url = '/9'")
+        // At the same address in another source, read here in Incognito: opened there, not in this one.
+        val other = app.save(NovelEntity(sourceId = 8, url = "/n1", title = "Elsewhere", favorite = true))
+        app.exec("INSERT INTO reading_state_receipts VALUES (?, '/3', '')",
+            app.save(ChapterEntity(novelId = other, url = "/3", name = "Chapter", read = true, firstReadAt = 660)))
         // Marked as read on the computer, all at once.
         for (chapter in 5..8) read("/$chapter", 700)
         val query = CHAPTER_READ_TIMES_QUERY.replace(":since", "100").replace(":excludeHidden", "1")
@@ -245,6 +252,7 @@ class ChapterObservationQueriesTest {
             db.createStatement().use { statement ->
                 statement.execute("CREATE TABLE chapters (id INTEGER, novelId INTEGER, url TEXT, firstReadAt INTEGER)")
                 statement.execute("CREATE TABLE reading_state_receipts (chapterId INTEGER)")
+                statement.execute("CREATE TABLE read_requests (chapterId INTEGER, onlyHere INTEGER)")
                 statement.execute("CREATE TABLE novels (id INTEGER, url TEXT, categoryId INTEGER)")
                 statement.execute("CREATE TABLE categories (id INTEGER, isHidden INTEGER)")
                 statement.execute("CREATE TABLE reading_history (novelId INTEGER, novelUrl TEXT, chapterUrl TEXT, openedAt INTEGER)")

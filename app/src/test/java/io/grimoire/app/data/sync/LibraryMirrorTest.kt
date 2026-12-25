@@ -198,7 +198,7 @@ class LibraryMirrorTest {
         a.install()
         assertEquals(
             LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}",
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "index index_sync_changes_row",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()
@@ -275,11 +275,13 @@ class LibraryMirrorTest {
         val wanted = a.database.schema()
         a.exec("DROP TRIGGER ${LibraryMirror.PREFIX}novel_rating")
         a.exec("CREATE TRIGGER ${LibraryMirror.PREFIX}old AFTER DELETE ON repos BEGIN DELETE FROM sync_changes; END")
-        a.save(novel(1))
+        a.save(chapter(a.save(novel(1)), 1, read = true, firstReadAt = T))
         a.sent()
 
         a.install()
         assertEquals(wanted, a.database.schema())
+        // That version sent what was read, so nothing is noted again: in a large library that is a lot.
+        assertEquals(emptyList<String>(), a.notes())
         // Only the first install sends the library.
         a.assertQuiet()
     }

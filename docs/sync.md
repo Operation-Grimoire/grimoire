@@ -65,9 +65,13 @@ flowchart LR
   others, except one whose novel has an earlier edit in the queue. When the single edit has
   to wait as long as the full push, the limit is one of pushes and the size stays. Only a
   push that was answered is made smaller: an unanswered one goes again whole, wherever its
-  edits are in the queue (`SyncTransaction.unanswered`).
+  edits are in the queue (`SyncTransaction.unanswered`). One that holds a place goes before
+  anything else also after a restart, when nobody remembers that there was little room.
 - **No pull runs while a push is unanswered,** so a repeated answer is never older
-  than the service state the device has stored. `sync` settles that push first, and
+  than the service state the device has stored. The one exception is a sync in which only the
+  hidden-categories lock was turned away at a rate limit: its pull may pass a push that waits.
+  So an answer never replaces a newer record, and one that comes in the middle of a pull of all
+  records is stored as from before that pull (`keepAnswer`). `sync` settles that push first, and
   `fetch`, which only pulls, does nothing and answers null. A push the service turned
   away at a rate limit (`SyncRemoteException.throttled`) is answered: nothing of it was
   applied, the pull still runs, and its edits go again as a new push. An edit queued while the push was
@@ -216,12 +220,18 @@ never sent, not in the app's own backup, and emptied on sign-out.
 | Table | A row |
 | --- | --- |
 | `kept_places` | The further place of a chapter (`fraction`), or that it was finished elsewhere (`fraction` null), and since when. The mirror writes it in the transaction of the record that arrives; a trigger removes it when the reader gets there. |
-| `read_requests` | What someone asked for with "mark read" or "mark unread" on this device, and when, for a chapter that already looked that way. Without it, chapters another device had read, which this one had not heard of yet, came back as read after "Mark all as unread". When an older mark arrives that says the opposite, the mirror answers it with an edit and forgets the request. |
+| `read_requests` | What someone asked for with "mark read" or "mark unread" on this device, and when, for a chapter that already looked that way. Without it, chapters another device had read, which this one had not heard of yet, came back as read after "Mark all as unread". When an older mark arrives that says the opposite, the mirror answers it with an edit and forgets the request. It also forgets one from a time that has not come yet, made while the clock was wrong. |
 
 A restore wins over every request made before it. On the website it gives the records it
 writes its own, later time. When the service puts the whole account back, the records keep
 their old times and the cursor gets a new epoch: `SyncMirror.accountReset` then forgets the
 requests, before the first record is stored. A cursor that is only too old keeps them.
+
+"Continue" records the chapter it opens, which other devices then follow, only once the
+account was asked (`ContinuedOpening`). If a newer chapter was opened elsewhere, that one stays
+the last until the reader dismisses the offer or reads on in this chapter with the offer in
+sight. Closed before the answer, the chapter counts when they had moved in it. Offline, and
+for a chapter picked from the list, it is recorded at once.
 
 The reader asks for the newest places when a chapter opens (`SyncRunner.latest`), tells
 the mirror a chapter is open only once its page shows, and shows an offer at the bottom,
@@ -245,10 +255,15 @@ signed in write it (`LibraryMirror.watchPrivately`).
   the time of that, also as its first read, and removes the row. So does a mark back to what it was before, and
   the chapter being removed. The 30 days do not apply.
 - Signing out keeps these rows and no other.
-- A backup does not say which marks are private. A mark that is restored on another
-  install is an ordinary one there, and is sent.
+- A backup says which marks and places are private (`privateMark`, `privatePlace` of
+  `BackupChapter`), and restoring writes those as if in incognito. A version without the two
+  fields ignores them and restores ordinary ones.
+- The switch counts from the next write on, however busy the database is: `IncognitoWrites`
+  passes it on as the first statement of every transaction. After a start incognito is off, also for a
+  database that was closed with it on. What is still on its way to the database in the
+  moment incognito is switched off counts as written after it.
 
-`PrivateMarksTest` covers each of these but the last.
+`PrivateMarksTest`, `SyncIncognitoTest`, `BackupRestoreMergeTest` and `ReadingStateTest` cover these.
 
 ## The hidden-categories lock
 
@@ -695,8 +710,8 @@ names the chapter and not a paragraph anchor inside it.
 - A resume comes from a new row in `reading_history`. While incognito is on, neither
   progress nor resumes are noted: `SyncIncognito` keeps one row in `sync_incognito`
   that the triggers check, and notes each chapter whose progress was saved then in
-  `sync_incognito_progress`, so that progress never fills a gap later either. The app
-  retries a failed switch, with waits up to 30 s, until it holds. A mark made in incognito stays
+  `sync_incognito_progress`, so that progress never fills a gap later either. Each
+  transaction that writes begins by setting that row (`IncognitoWrites`). A mark made in incognito stays
   on this device too (see [What is read in incognito](#what-is-read-in-incognito)). A novel that enters the library sends the last
   chapter in its history, unless sync has a resume for it.
 - **A chapter whose address changes gets another id**, because the id is derived from the
@@ -707,8 +722,8 @@ names the chapter and not a paragraph anchor inside it.
   does a chapter that was opened just before it moved. If sync already has the new id
   as read, from a device that moved first, the chapter is read here too, and of two
   different places in it the further one counts for both.
-- The first `install` after an update from a version without these notes the chapters
-  read by then, and the novels with a history, once.
+- The first `install` after an update from a version without the triggers for these notes the
+  chapters read by then, and the novels with a history, once.
 - **Filling a gap waits for a full pull.** A label for a chapter sync holds without one,
   progress sync has none for, and a resume from this device's history (the backfill
   above, or a novel that enters the library) are sent only once sync holds all the

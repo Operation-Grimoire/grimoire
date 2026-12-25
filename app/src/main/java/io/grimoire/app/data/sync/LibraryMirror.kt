@@ -146,7 +146,10 @@ class LibraryMirror(
             listOf(MIRRORED_RESUMES),
         ) { it }.isNotEmpty()
         sql.execute(MIRRORED_RESUMES_TABLE)
-        val installed = triggers(sql).isNotEmpty()
+        // While the notes of a large library wait, each place that is saved still looks for its own.
+        sql.execute(CHANGES_INDEX)
+        val before = triggers(sql).keys
+        val installed = before.isNotEmpty()
         val changed = replaceTriggers(sql, PREFIX, TRIGGERS)
         if (!hadMirroredResumes && hasStoredProgressOrResumes(sql)) {
             sql.execute(
@@ -155,11 +158,9 @@ class LibraryMirror(
             )
         }
         if (installed) {
+            if (changed) noteImportedBooks(sql)
             // An older version sent no labels, progress or resumes: they go once, for what was read by then.
-            if (changed) {
-                noteImportedBooks(sql)
-                noteWhatWasRead(sql)
-            }
+            if (!before.containsAll(SENDS_WHAT_WAS_READ)) noteWhatWasRead(sql)
             return
         }
         sql.execute("DELETE FROM sync_category_rows WHERE localId NOT IN (SELECT id FROM categories WHERE isDefault = 0)")
@@ -199,6 +200,7 @@ class LibraryMirror(
     fun uninstall(sql: SyncSql) {
         triggers(sql).keys.forEach { sql.execute("DROP TRIGGER $it") }
         sql.execute("DELETE FROM sync_changes")
+        sql.execute("DROP INDEX IF EXISTS index_sync_changes_row")
     }
 
     override suspend fun collect(sql: SyncSql, sync: SyncTransaction) {
@@ -914,7 +916,8 @@ class LibraryMirror(
                     fields = fields + READ
                 } else {
                     // Sync says the same by now, or it is not told: either way the row has nothing to say.
-                    if (row.read == read) forgetOnlyHere(row, firstReadAt)
+                    // Of the address the chapter has just come to, sync may only not have heard yet.
+                    if (row.read == read && (NEW !in fields || record != null || waiting.isNotEmpty())) forgetOnlyHere(row, firstReadAt)
                     row = row.copy(read = read, firstReadAt = firstReadAt)
                     fields = fields - READ
                 }
@@ -991,6 +994,8 @@ class LibraryMirror(
                 // An answer without the mark would carry the time of this edit, and seem newer than the request.
                 val again = said.read == null && READ in fields && askedAt(row) != null
                 queue(if (again) said.copy(read = ReadIntent(shownRead, ReadCause.EXPLICIT)) else said, at)
+                // The edit carries the time of the request to the service, where an older mark loses against it.
+                if (asked) forgetAsked(row.localId)
             }
             if (NEW in fields) reconcileStoredResume(novelId, id, row)
         }
@@ -1122,10 +1127,19 @@ class LibraryMirror(
             return record.hlc.wallMillis < (sync.state()?.time(at, monotonicAt(at), clock.generation(), anchor()) ?: at)
         }
 
-        /** When the user last marked the chapter as it is in [row], if that is not too long ago. */
+        /**
+         * When the user last marked the chapter as it is in [row], if that is not too long ago. A time
+         * that has not come yet was read from a clock that was wrong: nobody knows when it was.
+         */
         private fun askedAt(row: ChapterRow): Long? = sql.query(
             "SELECT at FROM $READ_REQUESTS WHERE chapterId = ? AND read = ? AND onlyHere = 0", listOf(row.localId, if (row.read) 1L else 0L),
-        ) { it.long(0)!! }.firstOrNull()?.takeIf { clock.wallMillis() - it < PlaceRule.KEEP_MILLIS }
+        ) { it.long(0)!! }.firstOrNull()?.takeIf {
+            val ago = clock.wallMillis() - it
+            if (ago < -SAME_MOMENT) forgetAsked(row.localId)
+            ago in -SAME_MOMENT until PlaceRule.KEEP_MILLIS
+        }
+
+        private fun forgetAsked(localId: Long) = sql.execute("DELETE FROM $READ_REQUESTS WHERE chapterId = ? AND onlyHere = 0", listOf(localId))
 
         // ---- The place that would be lost ----
 
@@ -1649,6 +1663,9 @@ class LibraryMirror(
         /** SQLite takes at most 999 arguments in one statement before version 3.32. */
         private const val MAX_ARGUMENTS = 500
 
+        private const val CHANGES_INDEX = "CREATE INDEX IF NOT EXISTS index_sync_changes_row ON sync_changes (kind, localId, field)"
+        /** A version with these triggers noted all of what was read. */
+        private val SENDS_WHAT_WAS_READ = listOf("chapter_label", "chapter_progress", "chapter_opened").map { PREFIX + it }
         private const val NOTE = "INSERT INTO sync_changes (kind, localId, field, at, sourceId, url)"
 
         private fun note(kind: String, row: String, field: String, identity: String = "NULL, NULL", where: String = "") =
@@ -1787,15 +1804,23 @@ class LibraryMirror(
             "place_over" to "AFTER UPDATE OF readProgress ON chapters WHEN OLD.readProgress != NEW.readProgress AND $NOT_INCOGNITO " +
                 "BEGIN DELETE FROM $INCOGNITO_PROGRESS WHERE chapterId = NEW.id; END",
             // Marked back to what it was before, there is nothing to keep, unless it now has a first read.
-            "mark" to "AFTER UPDATE OF read ON chapters WHEN OLD.read != NEW.read AND NOT $NOT_INCOGNITO BEGIN " +
+            // A first read that a chapter gets while it stays read is a mark too.
+            "mark" to "AFTER UPDATE OF read, firstReadAt ON chapters WHEN (OLD.read != NEW.read OR " +
+                "(NEW.read = 1 AND OLD.firstReadAt IS NULL AND NEW.firstReadAt IS NOT NULL)) AND NOT $NOT_INCOGNITO BEGIN " +
                 "INSERT OR REPLACE INTO $READ_REQUESTS (chapterId, read, at, onlyHere) SELECT NEW.id, NEW.read, 0, " +
                 "CASE WHEN OLD.firstReadAt IS NULL AND NEW.firstReadAt IS NOT NULL THEN $ONLY_HERE_DATED ELSE 1 END " +
                 "WHERE NOT EXISTS (SELECT 1 FROM $READ_REQUESTS WHERE chapterId = NEW.id AND onlyHere > 0); " +
                 "UPDATE $READ_REQUESTS SET read = NEW.read WHERE chapterId = NEW.id AND onlyHere = $ONLY_HERE_DATED; " +
+                "UPDATE $READ_REQUESTS SET onlyHere = $ONLY_HERE_DATED WHERE chapterId = NEW.id AND onlyHere = 1 AND read = NEW.read " +
+                "AND OLD.firstReadAt IS NULL AND NEW.firstReadAt IS NOT NULL; " +
                 "DELETE FROM $READ_REQUESTS WHERE chapterId = NEW.id AND read != NEW.read; END",
-            // Any other mark takes the place of the one before, private or asked for.
+            // Any other mark takes the place of the one before, private or asked for. The time of a first
+            // read that only this device knew goes with it.
             "mark_over" to "AFTER UPDATE OF read ON chapters WHEN OLD.read != NEW.read AND $NOT_INCOGNITO " +
-                "BEGIN DELETE FROM $READ_REQUESTS WHERE chapterId = NEW.id AND read != NEW.read; END",
+                "BEGIN UPDATE chapters SET firstReadAt = CASE WHEN NEW.read = 1 THEN $NOW END WHERE id = NEW.id " +
+                "AND NEW.firstReadAt IS OLD.firstReadAt AND EXISTS " +
+                "(SELECT 1 FROM $READ_REQUESTS WHERE chapterId = NEW.id AND onlyHere = $ONLY_HERE_DATED); " +
+                "DELETE FROM $READ_REQUESTS WHERE chapterId = NEW.id AND read != NEW.read; END",
         ).mapKeys { PRIVATE_PREFIX + it.key }
 
         private fun earliest(a: Long?, b: Long?): Long? = if (a == null || (b != null && b < a)) b else a

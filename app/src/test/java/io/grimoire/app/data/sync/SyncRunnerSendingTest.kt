@@ -450,6 +450,48 @@ class SyncRunnerSendingTest {
         assertEquals(0L, waiting())
     }
 
+    @Test fun readingAtTheLimitAsksTheServiceForNothing() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        runner.syncNow()
+        runCurrent()
+        // Another chapter is marked too, so that more than a place waits.
+        install.exec("UPDATE chapters SET read = 1")
+        remote.calls.clear()
+        repeat(60) { scrollTo(0.41 + it / 1_000.0); advanceTimeBy(6_000) }
+        assertTrue("${remote.pulls()} pulls in six minutes", remote.pulls() <= 6 * 60_000 / INTERVAL + 1)
+        assertFalse(remote.calls.any { it.startsWith("push") })
+        assertTrue(waiting() > 0)
+    }
+
+    @Test fun aChangeMadeAtTheLimitSaysWhenItGoes() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        runner.syncNow()
+        runCurrent()
+        install.exec("DELETE FROM sync_outbox")
+        install.exec("DELETE FROM sync_changes")
+        runner.nudge()
+        runCurrent()
+        assertNull((runner.status.value as SyncStatus.Synced).sendsAt)
+        install.exec("UPDATE chapters SET read = 1")
+        changes.emit(Unit)
+        advanceTimeBy(SyncRunner.SETTLE + 1)
+        assertEquals(SyncRunner.MAX_HELD, (runner.status.value as SyncStatus.Synced).sendsAt)
+    }
+
+    @Test fun whatTheSyncAtTheLimitBroughtIsReported() = runTest {
+        val runner = synced()
+        scrollTo(0.4)
+        remote.pushRefusals += limit(20 * 3_600)
+        remote.changes += SyncRecord.Category("cat_theirs", "Theirs", 1, false, seq = 900, hlc = Hlc(1, 0, "dev_theirs"))
+        runner.syncNow()
+        runCurrent()
+        assertEquals(1, (runner.status.value as SyncStatus.Synced).report.pulled)
+    }
+
     @Test fun aShortLimitIsWaitedOutAndNoMore() = runTest {
         val runner = synced()
         scrollTo(0.4)

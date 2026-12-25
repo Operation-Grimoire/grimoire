@@ -34,9 +34,11 @@ internal const val DOWNLOAD_COUNT_QUERY = """
  * A chapter finished on another device comes by sync with its time, but only the last one opened
  * of each novel gets a row in History. Such a chapter has no receipt of being finished here, and
  * counts by its time alone. Several of one novel with the very same time were marked there, not read.
+ * One finished or marked in Incognito is known by what is kept of it, also without a receipt.
  *
  * No index of History starts with the novel's address, so its rows are put in one list that is
- * searched for each chapter. An address has no line break. The other two lists are for the same reason.
+ * searched for each chapter. Two sources can have a novel at the same address, so a row that knows its
+ * novel counts for that one only. An address has no line break. The other two lists are for the same reason.
  */
 internal const val CHAPTER_READ_TIMES_QUERY = """
     SELECT ch.firstReadAt FROM chapters ch
@@ -44,8 +46,11 @@ internal const val CHAPTER_READ_TIMES_QUERY = """
     LEFT JOIN categories c ON c.id = n.categoryId
     WHERE ch.firstReadAt >= :since
       AND (:excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0)
-      AND (n.url || char(10) || ch.url IN (SELECT novelUrl || char(10) || chapterUrl FROM reading_history)
+      AND (n.id || char(10) || ch.url IN (SELECT novelId || char(10) || chapterUrl FROM reading_history WHERE novelId IS NOT NULL)
+        OR n.url || char(10) || ch.url IN (SELECT novelUrl || char(10) || chapterUrl FROM reading_history
+          WHERE novelId IS NULL OR novelId NOT IN (SELECT id FROM novels))
         OR (ch.id NOT IN (SELECT chapterId FROM reading_state_receipts)
+          AND ch.id NOT IN (SELECT chapterId FROM read_requests WHERE onlyHere > 0)
           AND ch.novelId || ' ' || ch.firstReadAt NOT IN (
             SELECT novelId || ' ' || firstReadAt FROM chapters WHERE firstReadAt >= :since
             GROUP BY novelId, firstReadAt HAVING COUNT(*) > 1)))
