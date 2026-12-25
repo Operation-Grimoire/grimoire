@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">أزل جهازًا قديمًا أو قم بالترقية، ثم زامن مجددًا.</string>
     <string name="sync_status_book_storage_limit">مساحة تخزين Book Locker ممتلئة</string>
     <string name="sync_status_book_storage_limit_body">أزل بعض الكتب أو قم بالترقية، ثم زامن مجددًا.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s من %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: تم استخدام %1$s من %2$s.</string>
 </resources>

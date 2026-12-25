@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">Retirez un ancien appareil ou changez de forfait, puis synchronisez à nouveau.</string>
     <string name="sync_status_book_storage_limit">Stockage Book Locker plein</string>
     <string name="sync_status_book_storage_limit_body">Supprimez des livres ou changez de forfait, puis synchronisez à nouveau.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s sur %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker : %1$s sur %2$s utilisés.</string>
 </resources>

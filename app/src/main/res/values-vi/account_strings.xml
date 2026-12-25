@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">Gỡ một thiết bị cũ hoặc nâng cấp rồi đồng bộ lại.</string>
     <string name="sync_status_book_storage_limit">Dung lượng Book Locker đã đầy</string>
     <string name="sync_status_book_storage_limit_body">Xóa bớt sách hoặc nâng cấp rồi đồng bộ lại.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: đã dùng %1$s trên %2$s.</string>
 </resources>

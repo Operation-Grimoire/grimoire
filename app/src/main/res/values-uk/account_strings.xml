@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">Видаліть старий пристрій або підвищте тариф, а тоді синхронізуйте знову.</string>
     <string name="sync_status_book_storage_limit">Сховище Book Locker заповнене</string>
     <string name="sync_status_book_storage_limit_body">Видаліть частину книжок або підвищте тариф, а тоді синхронізуйте знову.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s із %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: використано %1$s із %2$s.</string>
 </resources>

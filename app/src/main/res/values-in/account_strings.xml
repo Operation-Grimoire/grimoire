@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">Hapus perangkat lama atau tingkatkan paket, lalu sinkronkan lagi.</string>
     <string name="sync_status_book_storage_limit">Penyimpanan Book Locker penuh</string>
     <string name="sync_status_book_storage_limit_body">Hapus beberapa buku atau tingkatkan paket, lalu sinkronkan lagi.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s dari %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %1$s dari %2$s terpakai.</string>
 </resources>

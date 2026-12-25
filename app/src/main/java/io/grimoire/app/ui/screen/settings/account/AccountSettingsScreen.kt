@@ -1,10 +1,9 @@
 package io.grimoire.app.ui.screen.settings.account
 
-import io.grimoire.ui.component.sheet.sheetListItemColors
-import io.grimoire.ui.component.sheet.SheetTitle
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.foundation.clickable
+import android.text.BidiFormatter
+import android.text.format.Formatter
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +22,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
@@ -45,11 +48,15 @@ import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.data.sync.BookLockerUsage
+import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.app.ui.settings.SettingEntry
 import io.grimoire.app.ui.settings.settingAnchor
 import io.grimoire.app.ui.settings.titleText
+import io.grimoire.ui.component.sheet.SheetTitle
+import io.grimoire.ui.component.sheet.sheetListItemColors
 import io.grimoire.ui.icon.AccountCircle
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.CheckCircle
@@ -57,6 +64,7 @@ import io.grimoire.ui.icon.ErrorOutline
 import io.grimoire.ui.icon.Info
 import io.grimoire.ui.icon.PauseCircle
 import io.grimoire.ui.icon.Schedule
+import io.grimoire.ui.icon.Storage
 import io.grimoire.ui.icon.Sync
 import io.grimoire.ui.icon.WarningAmber
 import java.text.DateFormat
@@ -72,49 +80,30 @@ fun AccountSettingsScreen(
     viewModel: AccountSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val bookLockerUsage by viewModel.bookLockerUsage.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
-    SettingsPageScaffold(stringResource(R.string.settings_account_title), onNavigateBack, modifier) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            // The restore card says it already, with what to do.
-            state.problem?.takeUnless { it == AccountProblem.CANCELLED || (state.restoreFailed && it == AccountProblem.RESTORE_FAILED) }?.let { problem ->
-                ProblemCard(problem, onDismiss = viewModel::dismissProblem)
-            }
-            when (state.mode()) {
-                AccountScreenMode.LOADING -> Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
-                AccountScreenMode.RESTORE_FAILED -> RestoreFailedCard(
-                    onRetry = viewModel::retryRestore,
-                    onForget = viewModel::forgetSavedSignIn,
-                )
-                AccountScreenMode.SIGNED_OUT -> SignInCard(
-                    title = stringResource(R.string.account_intro_title),
-                    body = stringResource(R.string.account_intro_body),
-                    action = stringResource(R.string.account_sign_in),
-                    signingIn = state.signingIn,
-                    onSignIn = viewModel::signIn,
-                )
-                AccountScreenMode.EXPIRED -> SignInCard(
-                    title = stringResource(R.string.account_expired_title),
-                    body = stringResource(R.string.account_expired_body),
-                    action = stringResource(R.string.account_sign_in_again),
-                    signingIn = state.signingIn,
-                    onSignIn = viewModel::signIn,
-                )
-                AccountScreenMode.SIGNED_IN -> SignedInBody(
-                    state = state,
-                    account = (state.account as AccountState.SignedIn).account,
-                    onSyncNow = viewModel::syncNow,
-                    onTakeLibrary = viewModel::takeLibrary,
-                    onSignOut = { confirmSignOut = true },
-                )
-            }
+    val signedInSubject = (state.account as? AccountState.SignedIn)?.account?.subject
+    val syncConnected = state.sync != SyncStatus.Off
+    LaunchedEffect(signedInSubject, syncConnected) {
+        if (signedInSubject != null && syncConnected) {
+            viewModel.refreshBookLocker()
         }
     }
+
+    AccountSettingsContent(
+        state = state,
+        bookLockerUsage = bookLockerUsage,
+        onNavigateBack = onNavigateBack,
+        onSignIn = viewModel::signIn,
+        onSignOut = { confirmSignOut = true },
+        onSyncNow = viewModel::syncNow,
+        onTakeLibrary = viewModel::takeLibrary,
+        onRetryRestore = viewModel::retryRestore,
+        onForgetSavedSignIn = viewModel::forgetSavedSignIn,
+        onDismissProblem = viewModel::dismissProblem,
+        modifier = modifier,
+    )
 
     if (confirmSignOut) {
         AlertDialog(
@@ -131,6 +120,64 @@ fun AccountSettingsScreen(
                 TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+@Composable
+internal fun AccountSettingsContent(
+    state: AccountSyncState,
+    bookLockerUsage: BookLockerUsage?,
+    onNavigateBack: () -> Unit,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onSyncNow: () -> Unit,
+    onTakeLibrary: (String) -> Unit,
+    onRetryRestore: () -> Unit,
+    onForgetSavedSignIn: () -> Unit,
+    onDismissProblem: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsPageScaffold(stringResource(R.string.settings_account_title), onNavigateBack, modifier) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            // The restore card says it already, with what to do.
+            state.problem?.takeUnless { it == AccountProblem.CANCELLED || (state.restoreFailed && it == AccountProblem.RESTORE_FAILED) }?.let { problem ->
+                ProblemCard(problem, onDismiss = onDismissProblem)
+            }
+            when (state.mode()) {
+                AccountScreenMode.LOADING -> Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) { CircularProgressIndicator() }
+                AccountScreenMode.RESTORE_FAILED -> RestoreFailedCard(
+                    onRetry = onRetryRestore,
+                    onForget = onForgetSavedSignIn,
+                )
+                AccountScreenMode.SIGNED_OUT -> SignInCard(
+                    title = stringResource(R.string.account_intro_title),
+                    body = stringResource(R.string.account_intro_body),
+                    action = stringResource(R.string.account_sign_in),
+                    signingIn = state.signingIn,
+                    onSignIn = onSignIn,
+                )
+                AccountScreenMode.EXPIRED -> SignInCard(
+                    title = stringResource(R.string.account_expired_title),
+                    body = stringResource(R.string.account_expired_body),
+                    action = stringResource(R.string.account_sign_in_again),
+                    signingIn = state.signingIn,
+                    onSignIn = onSignIn,
+                )
+                AccountScreenMode.SIGNED_IN -> SignedInBody(
+                    state = state,
+                    account = (state.account as AccountState.SignedIn).account,
+                    bookLockerUsage = bookLockerUsage,
+                    onSyncNow = onSyncNow,
+                    onTakeLibrary = onTakeLibrary,
+                    onSignOut = onSignOut,
+                )
+            }
+        }
     }
 }
 
@@ -194,6 +241,7 @@ private fun RestoreFailedCard(onRetry: () -> Unit, onForget: () -> Unit) {
 private fun SignedInBody(
     state: AccountSyncState,
     account: AccountInfo,
+    bookLockerUsage: BookLockerUsage?,
     onSyncNow: () -> Unit,
     onTakeLibrary: (String) -> Unit,
     onSignOut: () -> Unit,
@@ -245,12 +293,37 @@ private fun SignedInBody(
             SignOutButton(onSignOut)
         }
     }
+    if (bookLockerUsage != null) {
+        BookLockerStorageItem(bookLockerUsage)
+    }
     ListItem(
         leadingContent = { Icon(AppIcons.Info, contentDescription = null) },
         headlineContent = { Text(stringResource(R.string.account_what_syncs)) },
         modifier = Modifier.clickable { showWhatSyncs = true },
     )
     if (showWhatSyncs) WhatSyncsSheet(onDismiss = { showWhatSyncs = false })
+}
+
+@Composable
+private fun BookLockerStorageItem(usage: BookLockerUsage) {
+    val context = LocalContext.current
+    val bidi = BidiFormatter.getInstance()
+    val used = bidi.unicodeWrap(Formatter.formatShortFileSize(context, usage.usedBytes))
+    val limit = bidi.unicodeWrap(Formatter.formatShortFileSize(context, usage.limitBytes))
+    val usageText = stringResource(R.string.book_locker_storage_usage, used, limit)
+    val spoken = stringResource(R.string.book_locker_storage_a11y, used, limit)
+    ListItem(
+        leadingContent = { Icon(AppIcons.Storage, contentDescription = null) },
+        headlineContent = { Text(stringResource(R.string.book_locker_title)) },
+        trailingContent = {
+            Text(
+                text = usageText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+    )
 }
 
 @Composable

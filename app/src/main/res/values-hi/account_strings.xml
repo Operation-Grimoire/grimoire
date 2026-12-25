@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">कोई पुराना डिवाइस हटाएँ या अपग्रेड करें, फिर दोबारा सिंक करें।</string>
     <string name="sync_status_book_storage_limit">Book Locker स्टोरेज भर गया है</string>
     <string name="sync_status_book_storage_limit_body">कुछ किताबें हटाएँ या अपग्रेड करें, फिर दोबारा सिंक करें।</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%2$s में से %1$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %2$s में से %1$s उपयोग किया गया।</string>
 </resources>

@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">ลบอุปกรณ์เก่าหรืออัปเกรด แล้วซิงค์อีกครั้ง</string>
     <string name="sync_status_book_storage_limit">พื้นที่จัดเก็บ Book Locker เต็มแล้ว</string>
     <string name="sync_status_book_storage_limit_body">ลบหนังสือบางเล่มหรืออัปเกรด แล้วซิงค์อีกครั้ง</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s จาก %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: ใช้ไปแล้ว %1$s จาก %2$s</string>
 </resources>

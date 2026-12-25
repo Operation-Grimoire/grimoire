@@ -1,11 +1,19 @@
 package io.grimoire.app.ui.screen.settings.account
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.data.sync.AccountBookLocker
+import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.BookLockerUsage
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** What the account screen offers, for the state it is in. */
@@ -34,12 +42,37 @@ internal fun AccountSyncState.mode(): AccountScreenMode = when (account) {
 }
 
 /**
+ * Book Locker storage usage to show on the account page, or null when hidden (signed out,
+ * another account's cached figure, Book Locker disabled, or unknown while offline).
+ */
+internal fun bookLockerStorageLine(
+    state: AccountSyncState,
+    locker: AccountBookLocker?,
+): BookLockerUsage? {
+    val signedIn = state.account as? AccountState.SignedIn ?: return null
+    val current = locker?.takeIf { it.account == signedIn.account.subject } ?: return null
+    if (!current.enabled) return null
+    val usage = current.usage ?: return null
+    if (usage.usedBytes < 0 || usage.limitBytes <= 0) return null
+    return usage
+}
+
+/**
  * The account screen and the settings row that leads to it. Sign-in and sign-out finish
  * in [AccountSync]'s own scope, so leaving the screen part way cuts neither short.
  */
 @HiltViewModel
-class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync) : ViewModel() {
+class AccountSettingsViewModel @Inject constructor(
+    private val sync: AccountSync,
+    private val bookLocker: BookLockerSync,
+) : ViewModel() {
     val state: StateFlow<AccountSyncState> = sync.state
+
+    val bookLockerUsage: StateFlow<BookLockerUsage?> = combine(
+        sync.state,
+        bookLocker.accountStorage,
+        ::bookLockerStorageLine,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun signIn() {
         sync.signInAsync()
@@ -50,6 +83,10 @@ class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync
     }
 
     fun syncNow() = sync.syncNow()
+
+    fun refreshBookLocker() {
+        viewModelScope.launch { bookLocker.refreshStatus() }
+    }
 
     fun retryRestore() = sync.retryRestore()
 

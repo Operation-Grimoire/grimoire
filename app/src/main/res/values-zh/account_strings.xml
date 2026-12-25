@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">移除旧设备或升级套餐，然后重新同步。</string>
     <string name="sync_status_book_storage_limit">Book Locker 存储空间已满</string>
     <string name="sync_status_book_storage_limit_body">移除部分图书或升级套餐，然后重新同步。</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker：已使用 %1$s，共 %2$s。</string>
 </resources>

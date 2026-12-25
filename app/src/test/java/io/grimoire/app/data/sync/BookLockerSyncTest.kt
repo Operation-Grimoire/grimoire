@@ -529,6 +529,53 @@ class BookLockerSyncTest {
         assertEquals("Fate-Zero.epub", locker.uploads.single().fileName)
     }
 
+    @Test fun accountStorageRefreshesAfterUploadAndKeepsLastKnownOffline() = runBlocking {
+        // Before any check, storage is unknown (null, never 0).
+        assertNull(sync.accountStorage.value)
+
+        // Initial page open fetches current status.
+        locker.status = BookLockerStatus(true, 100_000L, 500_000_000L)
+        assertTrue(sync.refreshStatus())
+        assertEquals(
+            AccountBookLocker("owner", enabled = true, usage = BookLockerUsage(100_000L, 500_000_000L)),
+            sync.accountStorage.value,
+        )
+
+        // Idle sync with no upload and no pull does NOT poll status again.
+        val callsBeforeIdle = locker.calls.count { it == "status" }
+        sync.synced(SyncReport(pushed = 0, pulled = 0))
+        assertEquals(callsBeforeIdle, locker.calls.count { it == "status" })
+
+        // Upload a book, then synced(kept) immediately refreshes the new total from the server.
+        row(); record(); keep()
+        assertEquals(1, upload().size)
+        locker.status = BookLockerStatus(true, 389_000L, 500_000_000L)
+        record(file)
+        sync.synced(SyncReport(pushed = 1, pulled = 0))
+        assertEquals(
+            AccountBookLocker("owner", enabled = true, usage = BookLockerUsage(389_000L, 500_000_000L)),
+            sync.accountStorage.value,
+        )
+
+        // Going offline keeps the last known value instead of resetting to 0.
+        locker.statusFailure = BookTransferException(null, "Offline")
+        assertFalse(sync.refreshStatus())
+        assertEquals(
+            AccountBookLocker("owner", enabled = true, usage = BookLockerUsage(389_000L, 500_000_000L)),
+            sync.accountStorage.value,
+        )
+
+        // Signing out clears accountStorage completely.
+        sync.reset()
+        assertNull(sync.accountStorage.value)
+    }
+
+    @Test fun disabledLockerClearsUsageAndDoesNotShowOnAccountPage() = runBlocking {
+        locker.status = BookLockerStatus(enabled = false, bookBytes = null, bookStorageLimitBytes = null)
+        assertTrue(sync.refreshStatus())
+        assertEquals(AccountBookLocker("owner", enabled = false, usage = null), sync.accountStorage.value)
+    }
+
     private inner class Locker : BookLockerRemote {
         var status = BookLockerStatus(true, 0, 1_000_000)
         var statusFailure: Exception? = null

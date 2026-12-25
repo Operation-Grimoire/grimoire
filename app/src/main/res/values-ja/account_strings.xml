@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">古いデバイスを削除するかアップグレードしてから、もう一度同期してください。</string>
     <string name="sync_status_book_storage_limit">Book Locker の容量がいっぱいです</string>
     <string name="sync_status_book_storage_limit_body">本を減らすかアップグレードしてから、もう一度同期してください。</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %2$s 中 %1$s を使用しています。</string>
 </resources>

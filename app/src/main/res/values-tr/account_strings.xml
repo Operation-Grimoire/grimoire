@@ -69,4 +69,7 @@
     <string name="sync_status_device_limit_body">Eski bir cihazı kaldırın veya planınızı yükseltin, sonra yeniden eşitleyin.</string>
     <string name="sync_status_book_storage_limit">Book Locker depolama alanı dolu</string>
     <string name="sync_status_book_storage_limit_body">Bazı kitapları kaldırın veya planınızı yükseltin, sonra yeniden eşitleyin.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %2$s üzerinden %1$s kullanıldı.</string>
 </resources>

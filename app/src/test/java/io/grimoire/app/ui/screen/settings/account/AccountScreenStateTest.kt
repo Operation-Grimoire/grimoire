@@ -4,11 +4,14 @@ import io.grimoire.app.R
 import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.data.sync.AccountBookLocker
+import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -133,5 +136,37 @@ class AccountScreenStateTest {
         // A retry on its own needs no action.
         assertEquals(AccountRowLine.SIGNED_IN, line(failed(RemoteFailure.UNAVAILABLE, next = 30)))
         assertEquals(AccountRowLine.SIGNED_IN, line(failed(RemoteFailure.ACCOUNT_NOT_PROVISIONED)))
+    }
+
+    @Test fun bookLockerStorageShowsOnlyWhenSignedInAndEnabledWithKnownUsage() {
+        val usage = BookLockerUsage(389_000L, 500_000_000L)
+        val locker = AccountBookLocker("sub", enabled = true, usage = usage)
+
+        // Signed in + enabled + matching account -> shown
+        assertEquals(usage, bookLockerStorageLine(AccountSyncState(signedIn), locker))
+
+        // Offline after fetching -> keeps last known value
+        assertEquals(usage, bookLockerStorageLine(AccountSyncState(signedIn, SyncStatus.Offline()), locker))
+
+        // Signed out or expired -> hidden
+        assertNull(bookLockerStorageLine(AccountSyncState(AccountState.SignedOut), locker))
+        assertNull(bookLockerStorageLine(AccountSyncState(AccountState.Expired), locker))
+
+        // Offline before ever fetched (null) -> hidden, never a wrong 0
+        assertNull(bookLockerStorageLine(AccountSyncState(signedIn, SyncStatus.Offline()), null))
+
+        // Account does not have Book Locker -> hidden
+        assertNull(bookLockerStorageLine(AccountSyncState(signedIn), AccountBookLocker("sub", enabled = false, usage = usage)))
+
+        // Cached figure from another account -> hidden
+        assertNull(bookLockerStorageLine(AccountSyncState(signedIn), AccountBookLocker("other", enabled = true, usage = usage)))
+
+        // Genuine zero usage when enabled and reported by server -> shown
+        val empty = BookLockerUsage(0L, 500_000_000L)
+        assertEquals(empty, bookLockerStorageLine(AccountSyncState(signedIn), AccountBookLocker("sub", enabled = true, usage = empty)))
+
+        // Invalid bounds -> hidden
+        assertNull(bookLockerStorageLine(AccountSyncState(signedIn), AccountBookLocker("sub", enabled = true, usage = BookLockerUsage(-1L, 500L))))
+        assertNull(bookLockerStorageLine(AccountSyncState(signedIn), AccountBookLocker("sub", enabled = true, usage = BookLockerUsage(0L, 0L))))
     }
 }
