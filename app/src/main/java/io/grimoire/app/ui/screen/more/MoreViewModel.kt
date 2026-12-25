@@ -14,6 +14,7 @@ import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.preferences.IncognitoManager
 import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.reading.ReadingWeeks
+import io.grimoire.app.data.reading.readTimesSince
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.util.currentDay
@@ -101,8 +102,15 @@ class MoreViewModel @Inject constructor(
      * tab, updates count from when Updates was last open.
      */
     internal val tiles: StateFlow<MoreTiles?> =
-        combine(excludeHidden, libraryPreferences.updatesLastSeenAt.changes(), currentDay(), ::Triple)
-            .flatMapLatest { (hidden, seenAt, today) ->
+        combine(
+            excludeHidden,
+            libraryPreferences.updatesLastSeenAt.changes(),
+            libraryPreferences.readingHistoryClearedAt.changes(),
+            currentDay(),
+        ) { hidden, seenAt, clearedAt, today ->
+            MoreInputs(hidden, seenAt, clearedAt, today)
+        }
+            .flatMapLatest { (hidden, seenAt, clearedAt, today) ->
                 combine(
                     libraryUpdateDao.count(hidden, seenAt).map(::updatesStatus),
                     updateProblems.needingAttention(hidden),
@@ -112,12 +120,15 @@ class MoreViewModel @Inject constructor(
                         chapterDao.getDownloadedCount(hidden),
                         ::downloadsStatus,
                     ),
-                    chapterDao.getChapterReadTimes(hidden, ReadingWeeks(today).start(1)).map { statisticsStatus(it.size) },
+                    chapterDao.getChapterReadTimes(hidden, readTimesSince(ReadingWeeks(today).start(1), clearedAt))
+                        .map { statisticsStatus(it.size) },
                     ::MoreTiles,
                 )
             }
             // Dropped when the page closes: counts from before hidden categories were locked must not come back.
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
+
+    private data class MoreInputs(val hidden: Boolean, val seenAt: Long, val clearedAt: Long, val today: java.time.LocalDate)
 
     /** Installed extensions with an update available — drives the Browse tab badge. */
     val extensionUpdateCount: StateFlow<Int> = extensionRepository.updateCount

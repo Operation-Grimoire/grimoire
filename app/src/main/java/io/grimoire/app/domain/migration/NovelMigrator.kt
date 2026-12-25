@@ -11,6 +11,17 @@ import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.ReadingStateEntity
+import io.grimoire.app.data.local.entity.ReadingStateReceiptEntity
+import io.grimoire.reading.ChapterKey
+import io.grimoire.reading.NovelKey
+import io.grimoire.reading.state.ReadStatus
+import io.grimoire.reading.state.ReadingCompletionState
+import io.grimoire.reading.storage.ReadingStateReceipt
+import io.grimoire.reading.storage.ReadingStateRecord
+import io.grimoire.reading.storage.encodeReadingStateReceipt
+import io.grimoire.reading.storage.encodeReadingStateRecord
+import java.util.UUID
 import javax.inject.Inject
 
 /** Progress of an in-flight or completed migration. */
@@ -70,8 +81,19 @@ class NovelMigrator @Inject constructor(
                         copiedCover = coverStore.copyForMigration(target.id, path)
                     }
                 }
-                val migrated = migratedChapters(chapterDao.getChaptersOnce(fromNovelId), chapterDao.getChaptersOnce(toNovelId))
-                if (migrated.isNotEmpty()) chapterDao.upsertAll(migrated.map { it.chapter })
+                val targetChapters = chapterDao.getChaptersOnce(toNovelId)
+                val targetHadFirstRead = targetChapters.filter { it.firstReadAt != null }.mapTo(HashSet()) { it.id }
+                val migrated = migratedChapters(chapterDao.getChaptersOnce(fromNovelId), targetChapters)
+                if (migrated.isNotEmpty()) {
+                    chapterDao.upsertAll(migrated.map { it.chapter })
+                    recordMigratedReadReceipts(
+                        targetNovel = NovelKey(target.sourceId, target.url),
+                        migrated = migrated,
+                        targetHadFirstRead = targetHadFirstRead,
+                        putState = { database.readingStateStorageDao().put(it) },
+                        putReceipt = { database.readingStateStorageDao().putReceipt(it) },
+                    )
+                }
                 for (chapter in migrated) SyncIncognito.follow(database.openHelper.writableDatabase, chapter.from, chapter.chapter.id)
                 novelDao.upsert(target.withMigratedMetadata(source, copiedCover?.absolutePath))
                 // Keep the original's history while moving its library membership.
@@ -90,5 +112,35 @@ class NovelMigrator @Inject constructor(
                 }
             }
         }
+    }
+}
+
+/**
+ * Records a local reading-state receipt for each migrated chapter whose [ChapterEntity.firstReadAt]
+ * came from the source novel, so weekly statistics do not treat the migrated copy as a chapter
+ * newly finished on another device (preventing double counting and Incognito leakage through moves).
+ */
+internal suspend fun recordMigratedReadReceipts(
+    targetNovel: NovelKey,
+    migrated: List<MigratedChapter>,
+    targetHadFirstRead: Set<Long>,
+    putState: suspend (ReadingStateEntity) -> Unit,
+    putReceipt: suspend (ReadingStateReceiptEntity) -> Unit,
+) {
+    for (entry in migrated) {
+        val ch = entry.chapter
+        if (ch.firstReadAt == null || ch.id in targetHadFirstRead) continue
+        val key = ChapterKey(targetNovel, ch.url.ifBlank { "legacy-blank-chapter:${ch.id}" })
+        val state = ReadingCompletionState(key, if (ch.read) ReadStatus.READ else ReadStatus.UNREAD, ch.firstReadAt)
+        val incarnation = UUID.randomUUID().toString()
+        val commandId = "migrated:${entry.from}->${ch.id}"
+        putState(ReadingStateEntity(ch.id, encodeReadingStateRecord(ReadingStateRecord(incarnation, 0, state))))
+        putReceipt(
+            ReadingStateReceiptEntity(
+                ch.id,
+                commandId,
+                encodeReadingStateReceipt(ReadingStateReceipt(commandId, incarnation, "migrated", state, 0)),
+            ),
+        )
     }
 }

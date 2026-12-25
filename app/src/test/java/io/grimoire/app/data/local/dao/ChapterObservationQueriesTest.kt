@@ -7,9 +7,14 @@ import io.grimoire.app.data.local.entity.effectiveTotal
 import io.grimoire.app.data.local.entity.readPercent
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.readTimesSince
 import io.grimoire.app.data.sync.LibraryDatabase
 import io.grimoire.app.data.sync.LibraryInstall
 import io.grimoire.app.data.sync.StandInRemote
+import io.grimoire.app.domain.migration.migratedChapters
+import io.grimoire.app.domain.migration.recordMigratedReadReceipts
+import io.grimoire.reading.NovelKey
+import kotlinx.coroutines.runBlocking
 import io.grimoire.ui.library.unreadCount
 import java.sql.DriverManager
 import java.util.Random
@@ -152,6 +157,90 @@ class ChapterObservationQueriesTest {
         for (chapter in 5..8) read("/$chapter", 700)
         val query = CHAPTER_READ_TIMES_QUERY.replace(":since", "100").replace(":excludeHidden", "1")
         assertEquals(listOf(501L, 502L, 503L), app.database.sql.query(query, emptyList()) { it.long(0)!! }.sorted())
+    }
+
+    @Test fun clearingReadingHistoryExcludesPriorChaptersWhereverTheyWereRead() {
+        val app = LibraryInstall(StandInRemote(), Random(1), Random(2))
+        val novel = app.save(NovelEntity(sourceId = 7, url = "/n1", title = "Novel", favorite = true))
+        // Finished locally before clear (has receipt + History row).
+        val localBefore = app.save(ChapterEntity(novelId = novel, url = "/1", name = "Ch 1", read = true, firstReadAt = 500))
+        app.exec("INSERT INTO reading_state_receipts VALUES (?, 'c1', '')", localBefore)
+        app.open(novel, "/1", 500)
+        // Finished on another device before clear (no receipt, no History row).
+        app.save(ChapterEntity(novelId = novel, url = "/2", name = "Ch 2", read = true, firstReadAt = 600))
+        // Finished on another device at the exact clear timestamp.
+        app.save(ChapterEntity(novelId = novel, url = "/3", name = "Ch 3", read = true, firstReadAt = 700))
+
+        fun count(since: Long) = app.database.sql.query(
+            CHAPTER_READ_TIMES_QUERY.replace(":since", "$since").replace(":excludeHidden", "0"),
+            emptyList(),
+        ) { it.long(0)!! }.sorted()
+
+        assertEquals(listOf(500L, 600L, 700L), count(readTimesSince(periodStart = 100L, clearedAt = 0L)))
+
+        // User clears reading history at t = 700: reading_history emptied and clearedAt = 700 recorded.
+        app.exec("DELETE FROM reading_history")
+        val clearedAt = 700L
+        assertEquals(emptyList<Long>(), count(readTimesSince(periodStart = 100L, clearedAt = clearedAt)))
+
+        // New reads after clearing (both local and from another device) count again.
+        val localAfter = app.save(ChapterEntity(novelId = novel, url = "/4", name = "Ch 4", read = true, firstReadAt = 800))
+        app.exec("INSERT INTO reading_state_receipts VALUES (?, 'c4', '')", localAfter)
+        app.open(novel, "/4", 800)
+        app.save(ChapterEntity(novelId = novel, url = "/5", name = "Ch 5", read = true, firstReadAt = 900))
+        assertEquals(listOf(800L, 900L), count(readTimesSince(periodStart = 100L, clearedAt = clearedAt)))
+    }
+
+    @Test fun migratingANovelDoesNotDoubleCountChaptersOrLeakIncognitoReads() = runBlocking {
+        val app = LibraryInstall(StandInRemote(), Random(1), Random(2))
+        val sourceNovelId = app.save(NovelEntity(sourceId = 7, url = "/src", title = "Novel", favorite = true))
+        val targetNovelId = app.save(NovelEntity(sourceId = 8, url = "/dst", title = "Novel", favorite = false))
+
+        // 1. Read normally on this device (receipt + reading_history).
+        val s1 = app.save(ChapterEntity(novelId = sourceNovelId, url = "/s1", name = "Chapter 1", chapterNumber = 1f, read = true, firstReadAt = 501))
+        app.exec("INSERT INTO reading_state_receipts VALUES (?, 'c1', '')", s1)
+        app.open(sourceNovelId, "/s1", 501)
+        // 2. Finished on another device (no receipt, no reading_history).
+        val s2 = app.save(ChapterEntity(novelId = sourceNovelId, url = "/s2", name = "Chapter 2", chapterNumber = 2f, read = true, firstReadAt = 502))
+        // 3. Finished in Incognito on this device (receipt only, no reading_history, even without read_requests).
+        val s3 = app.save(ChapterEntity(novelId = sourceNovelId, url = "/s3", name = "Chapter 3", chapterNumber = 3f, read = true, firstReadAt = 503))
+        app.exec("INSERT INTO reading_state_receipts VALUES (?, 'c3', '')", s3)
+
+        val sourceChapters = listOf(
+            ChapterEntity(id = s1, novelId = sourceNovelId, url = "/s1", name = "Chapter 1", chapterNumber = 1f, read = true, firstReadAt = 501),
+            ChapterEntity(id = s2, novelId = sourceNovelId, url = "/s2", name = "Chapter 2", chapterNumber = 2f, read = true, firstReadAt = 502),
+            ChapterEntity(id = s3, novelId = sourceNovelId, url = "/s3", name = "Chapter 3", chapterNumber = 3f, read = true, firstReadAt = 503),
+        )
+        val t1 = app.save(ChapterEntity(novelId = targetNovelId, url = "/t1", name = "Chapter 1", chapterNumber = 1f))
+        val t2 = app.save(ChapterEntity(novelId = targetNovelId, url = "/t2", name = "Chapter 2", chapterNumber = 2f))
+        val t3 = app.save(ChapterEntity(novelId = targetNovelId, url = "/t3", name = "Chapter 3", chapterNumber = 3f))
+        val targetChapters = listOf(
+            ChapterEntity(id = t1, novelId = targetNovelId, url = "/t1", name = "Chapter 1", chapterNumber = 1f),
+            ChapterEntity(id = t2, novelId = targetNovelId, url = "/t2", name = "Chapter 2", chapterNumber = 2f),
+            ChapterEntity(id = t3, novelId = targetNovelId, url = "/t3", name = "Chapter 3", chapterNumber = 3f),
+        )
+
+        val migrated = migratedChapters(sourceChapters, targetChapters)
+        for (entry in migrated) {
+            app.exec(
+                "UPDATE chapters SET read = ?, readProgress = ?, firstReadAt = ? WHERE id = ?",
+                if (entry.chapter.read) 1 else 0, entry.chapter.readProgress.toDouble(), entry.chapter.firstReadAt, entry.chapter.id,
+            )
+        }
+        recordMigratedReadReceipts(
+            targetNovel = NovelKey(8, "/dst"),
+            migrated = migrated,
+            targetHadFirstRead = emptySet(),
+            putState = { app.exec("INSERT OR REPLACE INTO reading_states VALUES (?, ?)", it.chapterId, it.state) },
+            putReceipt = { app.exec("INSERT OR REPLACE INTO reading_state_receipts VALUES (?, ?, ?)", it.chapterId, it.commandId, it.receipt) },
+        )
+
+        val times = app.database.sql.query(
+            CHAPTER_READ_TIMES_QUERY.replace(":since", "100").replace(":excludeHidden", "0"),
+            emptyList(),
+        ) { it.long(0)!! }.sorted()
+        // Chapter 1 (local) and Chapter 2 (remote) each count once; Chapter 3 (Incognito) never counts.
+        assertEquals(listOf(501L, 502L), times)
     }
 
     @Test fun theLastOpenedTimeNeverComesFromAHiddenNovel() {

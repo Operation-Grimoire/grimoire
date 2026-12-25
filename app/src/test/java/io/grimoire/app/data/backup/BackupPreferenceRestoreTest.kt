@@ -2,8 +2,10 @@ package io.grimoire.app.data.backup
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.grimoire.app.data.preferences.READING_HISTORY_CLEARED_AT_KEY
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,6 +66,14 @@ class BackupPreferenceRestoreTest {
             restoreBackupPreferences(prefs, listOf(BackupPreference(key, "b", "true")))
             assertNull(prefs[booleanPreferencesKey(key)])
         }
+    }
+
+    @Test fun `reading history clear timestamp never exports and never overwrites local clear on restore`() {
+        assertFalse(shouldExportPreference(READING_HISTORY_CLEARED_AT_KEY))
+        val key = longPreferencesKey(READING_HISTORY_CLEARED_AT_KEY)
+        val prefs = mutablePreferencesOf(key to 5000L)
+        restoreBackupPreferences(prefs, listOf(BackupPreference(READING_HISTORY_CLEARED_AT_KEY, "l", "100")))
+        assertEquals(5000L, prefs[key])
     }
 
 }

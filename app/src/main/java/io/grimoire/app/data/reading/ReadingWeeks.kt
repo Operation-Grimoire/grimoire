@@ -33,3 +33,10 @@ class ReadingWeeks(
         return counts.toList()
     }
 }
+
+/**
+ * Earliest chapter completion time included in weekly statistics: [periodStart], or right after
+ * [clearedAt] when reading history was cleared more recently so pre-clear reads stay excluded.
+ */
+internal fun readTimesSince(periodStart: Long, clearedAt: Long): Long =
+    if (clearedAt > 0L) maxOf(periodStart, clearedAt + 1L) else periodStart
