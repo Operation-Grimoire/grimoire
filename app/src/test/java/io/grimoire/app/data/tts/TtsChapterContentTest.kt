@@ -30,7 +30,7 @@ class TtsChapterContentTest {
         fun input(novel: NovelKey) = TtsChapterInput.fromLoaded(LoadedChapter(pages, ChapterOrigin.SAVED,
             storageObservation = ChapterStorageObservation(ChapterKey(novel, "/1"), "scope", "generation", ChapterContentPresence.SAVED)))
         val book = input(NovelKey(0, "txt:sha256:${"a".repeat(64)}"))
-        assertEquals(listOf(Utterance(4, lines.replace('\n', ' ')), Utterance(5, "\"Come.\"")),
+        assertEquals(listOf(Utterance(4, lines.replace('\n', ' '), 0), Utterance(5, "\"Come.\"", 1)),
             TtsTextChunker.chunk(book.spokenPages, Locale.ENGLISH))
         assertEquals(pages, book.pages)
         assertEquals(pages, input(NovelKey(17, "/novel")).spokenPages)
