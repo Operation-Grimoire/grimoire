@@ -335,6 +335,11 @@ class LibraryMirror(
         }
     }
 
+    /** What comes now is older than some requests, and still wins: the account was put back on purpose. */
+    override suspend fun accountReset(sql: SyncSql, sync: SyncTransaction) {
+        sql.execute("DELETE FROM $READ_REQUESTS WHERE onlyHere = 0")
+    }
+
     /**
      * Reconciles stored remote progress for [localId] after the active reader closes without
      * writing newer local progress. When [reset] is true and no newer stored progress exists,

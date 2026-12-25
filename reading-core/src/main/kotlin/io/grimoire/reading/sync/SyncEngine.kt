@@ -813,23 +813,26 @@ class SyncEngine(
     private suspend fun pull(deviceId: String, start: SyncReport): SyncReport {
         var report = start
         var restarted = false
+        // The cursor the service refused, until the first page of the pull that starts again is stored.
+        var refused: String? = null
         while (true) {
-            val cursor = store.transaction { checkNotNull(state()).cursor }
+            val cursor = if (refused == null) store.transaction { checkNotNull(state()).cursor } else null
             val page = try {
                 call(deviceId) { noPush { remote.pull(deviceId, cursor, PAGE_SIZE) } }
             } catch (failure: SyncRemoteException) {
                 if (failure.failure != RemoteFailure.CURSOR_EXPIRED || cursor == null || restarted) throw failure
                 restarted = true
-                store.transaction {
-                    val current = checkNotNull(state())
-                    saveState(current.copy(cursor = null, fullResync = true, generation = current.generation + 1))
-                }
+                refused = cursor
                 continue
             }
             if (!page.upToDate && page.changes.isEmpty() && page.cursor == cursor) {
                 throw SyncRemoteException(RemoteFailure.INVALID, "The pull does not move")
             }
-            val taken = store.transaction { take(page) }
+            val taken = store.transaction {
+                refused?.let { startAgain(it, page.cursor) }
+                take(page)
+            }
+            refused = null
             anchor = taken.anchor
             report = report.copy(
                 pulled = report.pulled + page.changes.size,
@@ -838,6 +841,13 @@ class SyncEngine(
             )
             if (page.upToDate) return report
         }
+    }
+
+    /** The first page of a full pull is here: the service refused [refused], and now stands at [cursor]. */
+    private suspend fun SyncTransaction.startAgain(refused: String, cursor: String) {
+        val current = checkNotNull(state())
+        saveState(current.copy(cursor = null, fullResync = true, generation = current.generation + 1))
+        if (cursorEpoch(refused) != cursorEpoch(cursor)) accountReset()
     }
 
     private class Taken(val finished: Boolean, val anchor: MonotonicAnchor?, val lock: HiddenLockRecord? = null)

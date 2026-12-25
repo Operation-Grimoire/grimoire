@@ -40,6 +40,14 @@ interface SyncMirror {
     suspend fun removed(sql: SyncSql, sync: SyncTransaction, record: SyncRecord)
 
     /**
+     * The service put the account's data back to an earlier state, and every record of it
+     * follows in [stored]. What the user asked for before that must not win over those
+     * records, though it can be later than they are. By default nothing: for a mirror
+     * that keeps no such requests.
+     */
+    suspend fun accountReset(sql: SyncSql, sync: SyncTransaction) {}
+
+    /**
      * Called last in every transaction. What the mirror itself wrote to the app's
      * tables since [collect] is not a change to queue. A mirror may still leave
      * itself word that a row is to be compared with sync in the next [collect].

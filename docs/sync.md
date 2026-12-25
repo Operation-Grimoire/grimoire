@@ -86,8 +86,8 @@ flowchart LR
   on the revision that answer gave.
 - **An expired cursor means a full pull.** The service drops old deletions. A device
   that was away for longer pulls every record again, and removes each confirmed
-  record the pull did not return. "Full pull under way" is saved with the cursor, so
-  a restart continues it.
+  record the pull did not return. "Full pull under way" is saved with the first page and
+  its cursor, so a restart continues it.
 - **A refused edit is set aside.** It stays queued, does not block later edits, and
   is sent again only after `SyncEngine.retryRejected`. A refused library choice is
   dropped once the service accepts a later choice for the same novel.
@@ -211,6 +211,11 @@ never sent, not in the app's own backup, and emptied on sign-out.
 | --- | --- |
 | `kept_places` | The further place of a chapter (`fraction`), or that it was finished elsewhere (`fraction` null), and since when. The mirror writes it in the transaction of the record that arrives; a trigger removes it when the reader gets there. |
 | `read_requests` | What someone asked for with "mark read" or "mark unread" on this device, and when, for a chapter that already looked that way. Without it, chapters another device had read, which this one had not heard of yet, came back as read after "Mark all as unread". When an older mark arrives that says the opposite, the mirror answers it with an edit and forgets the request. |
+
+A restore wins over every request made before it. On the website it gives the records it
+writes its own, later time. When the service puts the whole account back, the records keep
+their old times and the cursor gets a new epoch: `SyncMirror.accountReset` then forgets the
+requests, before the first record is stored. A cursor that is only too old keeps them.
 
 The reader asks for the newest places when a chapter opens (`SyncRunner.latest`), tells
 the mirror a chapter is open only once its page shows, and shows an offer at the bottom,

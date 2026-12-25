@@ -153,6 +153,12 @@ interface SyncTransaction {
     suspend fun removeOlderThan(generation: Long)
 
     /**
+     * The service put the account's data back to an earlier state, and the first page of
+     * it is about to be stored. Not called when a cursor was only too old.
+     */
+    suspend fun accountReset() {}
+
+    /**
      * The account's hidden-categories lock as the service last returned it, or null. A
      * store that keeps no lock (one written before locks were synced) returns null and
      * ignores the writes below, so the engine never sends a lock from it.

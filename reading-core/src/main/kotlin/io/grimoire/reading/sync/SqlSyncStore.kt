@@ -168,6 +168,10 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
                 HiddenLockRecord(it.long(0) != 0L, it.text(1)?.let(::decodePin), it.long(2)!!, decodeHlc(it.text(3)!!))
             }.firstOrNull()
 
+        override suspend fun accountReset() {
+            mirror?.accountReset(sql, this)
+        }
+
         override suspend fun saveHiddenLock(record: HiddenLockRecord) {
             sql.execute(
                 "INSERT OR REPLACE INTO sync_hidden_lock (id, enabled, pin, seq, hlc) VALUES (1, ?, ?, ?, ?)",

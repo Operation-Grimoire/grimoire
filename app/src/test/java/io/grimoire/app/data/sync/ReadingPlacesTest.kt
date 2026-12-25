@@ -32,11 +32,17 @@ import java.util.Random
  * tables: whole installs with their engines, against one account where the newest edit of each field wins.
  */
 class ReadingPlacesTest {
+    // Two moments in a test are never the same one, also on a busy machine: each device judges the
+    // service's time by when an answer came.
+    private fun tick() = Thread.sleep(25)
+
     /** The service's rule for the fields these tests use. The time of a record is that of its latest change. */
-    private class Account : SyncRemote {
+    private inner class Account : SyncRemote {
         val records = LinkedHashMap<RecordRef, SyncRecord>()
         private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
         private var seq = 0L
+        private var epoch = 1
+        private var tooOld = 0L
         var offline = false
         var edits = 0
 
@@ -77,19 +83,59 @@ class ReadingPlacesTest {
 
         override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
             if (offline) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
-            val news = records.values.filter { it.seq > (cursor?.toLong() ?: 0) }.sortedBy { it.seq }
-            return PullResponse(news, "$seq", true, System.currentTimeMillis())
+            val from = cursor?.split('.')?.let { (_, epoch, seq) ->
+                if (epoch.toInt() != this.epoch || seq.toLong() < tooOld) throw SyncRemoteException(RemoteFailure.CURSOR_EXPIRED)
+                seq.toLong()
+            }
+            val news = records.values.filter { it.seq > (from ?: 0) }.sortedBy { it.seq }
+            return PullResponse(news, "c1.$epoch.$seq", true, System.currentTimeMillis())
+        }
+
+        /**
+         * A restore on the website: the marks of [chapters] go back to [read], or to no record at all.
+         * What it writes gets a time after everything before it. What is so already is left alone.
+         */
+        fun restore(chapters: Iterable<Int>, read: Boolean?) {
+            for (n in chapters) {
+                val old = chapter(n) ?: continue
+                if (old.read == read) continue
+                val at = Hlc(maxOf(System.currentTimeMillis(), old.hlc.wallMillis) + 1, 0, "restore")
+                for (field in listOf("read", "progress")) stamps[old.ref to field] = at
+                records[old.ref] =
+                    if (read == null) SyncRecord.Deleted(old.ref, ++seq, at) else old.copy(read = read, seq = ++seq, hlc = at)
+            }
+            tick()
+        }
+
+        /** The whole account as it is now, to go back to: its records keep their old times. */
+        fun saved(): () -> Unit {
+            val then = LinkedHashMap(records)
+            val times = HashMap(stamps)
+            return {
+                records.clear()
+                records.putAll(then)
+                stamps.clear()
+                stamps.putAll(times)
+                epoch++
+            }
+        }
+
+        /** Every device was away for longer than deletions are kept. */
+        fun expireCursors() {
+            tooOld = seq
         }
 
         fun chapter(n: Int) = records.values.filterIsInstance<SyncRecord.ChapterState>().firstOrNull { it.chapterUrl == "/c/$n" }
     }
 
-    private val account = Account()
+    private var account = Account()
     private var seed = 0L
 
     private inner class Device(
         chapters: Int = 1,
         private val reader: ActiveReaderTracker = ActiveReaderTracker(),
+        /** Chapters of a second novel, numbered on from the first one's. */
+        more: Int = 0,
     ) : LibraryInstall(account, Random(++seed), Random(++seed), deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive) {
         private var current: Pair<SqlSyncStore, SyncEngine> = store to engine
         private var closing: LibraryMirror = mirror
@@ -98,6 +144,10 @@ class ReadingPlacesTest {
             install()
             val novel = save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel", favorite = true))
             for (n in 1..chapters) save(ChapterEntity(novelId = novel, url = "/c/$n", name = "Chapter $n", chapterNumber = n.toFloat()))
+            if (more > 0) {
+                val second = save(NovelEntity(sourceId = 17, url = "/n/2", title = "Second", favorite = true))
+                for (n in chapters + 1..chapters + more) save(ChapterEntity(novelId = second, url = "/c/$n", name = "Chapter $n", chapterNumber = n.toFloat()))
+            }
             sync()
         }
 
@@ -164,8 +214,6 @@ class ReadingPlacesTest {
     }
 
     /** Changes made one after the other are never of the same millisecond. */
-    private fun tick() = Thread.sleep(3)
-
     private fun assertPlace(expected: Double, actual: Double) = assertEquals(expected, actual, 1e-6)
 
     // Opening a chapter is no move in it.
@@ -618,6 +666,96 @@ class ReadingPlacesTest {
         desktop.sync()
         phone.sync()
         assertEquals(listOf(1L), phone.readChapters())
+    }
+
+    // A restore is a deliberate act: nothing that was asked for before it undoes it.
+
+    /** Chapters 1 to 3 are of one novel, 4 to 6 of another. */
+    private fun twoNovels() = Device(chapters = 3, more = 3)
+
+    private val scopes = mapOf("one chapter" to 2..2, "one novel" to 1..3, "the account" to 1..6)
+
+    @Test fun aRestoreWinsOverARequestMadeBeforeIt() {
+        for ((scope, restored) in scopes) for (read in listOf(true, false)) {
+            account = Account()
+            val phone = twoNovels()
+            val desktop = twoNovels()
+            // The version that is restored later, and then the opposite of it, also asked for here again.
+            desktop.mark(read, 1..6)
+            desktop.sync()
+            desktop.mark(!read, 1..6)
+            desktop.sync()
+            phone.sync()
+            phone.mark(!read, 1..6)
+            account.restore(restored, read)
+            val sent = account.edits
+            repeat(2) { phone.sync(); desktop.sync() }
+
+            val expected = (1..6).filter { (it in restored) == read }.map { it.toLong() }
+            assertEquals("$scope to $read, here", expected, phone.readChapters())
+            assertEquals("$scope to $read, elsewhere", expected, desktop.readChapters())
+            assertEquals("$scope to $read: nothing is sent against it", sent, account.edits)
+        }
+    }
+
+    @Test fun aRestoreToBeforeAChapterWasReadWinsOverARequest() {
+        for ((scope, restored) in scopes) {
+            account = Account()
+            val phone = twoNovels()
+            phone.mark(true, 1..6)
+            phone.sync()
+            phone.mark(true, 1..6)
+            account.restore(restored, null)
+            repeat(2) { phone.sync() }
+            assertEquals(scope, (1..6).filter { it !in restored }.map { it.toLong() }, phone.readChapters())
+            assertTrue(scope, restored.all { account.chapter(it) == null })
+        }
+    }
+
+    @Test fun aMarkMadeAfterARestoreHolds() {
+        val phone = twoNovels()
+        phone.mark(true, 1..6)
+        phone.mark(false, 1..6)
+        phone.sync()
+        account.restore(1..6, true)
+        phone.mark(false, 4..6)
+        phone.sync()
+        assertEquals(listOf(1L, 2L, 3L), phone.readChapters())
+    }
+
+    @Test fun anAccountPutBackAsAWholeWinsOverALaterRequest() {
+        for (read in listOf(true, false)) {
+            account = Account()
+            val phone = twoNovels()
+            phone.mark(true, 1..5)
+            if (!read) phone.mark(false, 1..5)
+            phone.sync()
+            val putBack = account.saved()
+            // Later than every record that comes back, but made before they do.
+            phone.mark(!read, 1..5)
+            phone.sync()
+            phone.exec("INSERT INTO read_requests (chapterId, read, at, onlyHere) VALUES (6, 0, 0, 1)")
+            putBack()
+            val sent = account.edits
+            repeat(2) { phone.sync() }
+            assertEquals(if (read) (1L..5L).toList() else emptyList(), phone.readChapters())
+            assertEquals("nothing is sent against it", sent, account.edits)
+            // What stays on this device is no request.
+            assertEquals(listOf(6L), phone.database.sql.query("SELECT chapterId FROM read_requests") { it.long(0)!! })
+        }
+    }
+
+    @Test fun aRequestStillHoldsAfterTheDeviceWasAwayForLong() {
+        val phone = Device(chapters = 4)
+        val desktop = Device(chapters = 4)
+        desktop.mark(true, 1..4)
+        phone.mark(false, 1..4)
+        desktop.sync()
+        account.expireCursors()
+        phone.sync()
+        assertEquals(emptyList<Long>(), phone.readChapters())
+        desktop.sync()
+        assertEquals(emptyList<Long>(), desktop.readChapters())
     }
 
     @Test fun aLongNovelSendsOnlyTheMarksThatDisagree() {

@@ -34,6 +34,10 @@ class SyncMirrorTest {
             onRemoved(sql, record)
         }
 
+        override suspend fun accountReset(sql: SyncSql, sync: SyncTransaction) {
+            calls += "reset"
+        }
+
         override suspend fun settle(sql: SyncSql) {
             calls += "settle"
         }
@@ -176,6 +180,37 @@ class SyncMirrorTest {
         engine.sync()
         // Once for each edit of the push, then once for the pull.
         assertEquals(listOf(listOf(order), emptyList(), emptyList()), waiting)
+    }
+
+    @Test fun aResetIsToldBeforeTheFirstRecordAndOnlyOnce() = runBlocking {
+        engine.queue(SyncEdit.PutCategory("cat_one", name = "One"))
+        engine.queue(SyncEdit.PutCategory("cat_two", name = "Two"))
+        engine.sync()
+        server.pageSize = 1
+        server.reset()
+        // The connection breaks before the first page: the next sync must still tell.
+        server.failPull = server.pulls + 2
+        try { engine.sync(); fail("The failure was hidden") } catch (_: SyncRemoteException) {}
+        server.failPull = 0
+        mirror.calls.clear()
+        engine.sync()
+        val told = mirror.calls.filter { it == "reset" || it.startsWith("stored") }
+        assertEquals("reset", told.first())
+        assertEquals(1, told.count { it == "reset" })
+        assertEquals(3, told.size)
+    }
+
+    @Test fun aCursorThatIsOnlyTooOldIsNoReset() = runBlocking {
+        engine.queue(SyncEdit.PutCategory("cat_one", name = "One"))
+        engine.sync()
+        val other = SyncEngine("owner", SyncDevice(SyncDevice.Platform.DESKTOP_LINUX, "1.0"), SqliteSyncStore(), server.remote, { START }, Random(8))
+        other.queue(SyncEdit.PutCategory("cat_two", name = "Two"))
+        other.queue(SyncEdit.DeleteCategory("cat_two"))
+        other.sync()
+        server.prune()
+        mirror.calls.clear()
+        assertTrue(engine.sync().fullResync)
+        assertTrue("reset" !in mirror.calls)
     }
 
     private companion object {
