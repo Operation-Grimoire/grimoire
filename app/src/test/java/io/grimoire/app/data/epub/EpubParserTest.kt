@@ -11,6 +11,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -78,6 +80,30 @@ class EpubParserTest {
             .chapters.single().pages
         assertEquals(listOf(BookPage.Text("Text")), pages)
         assertEquals(1, parse(EpubLimits(), *book("OEBPS/a.xhtml" to short)).chapters.size)
+    }
+
+    /** What the file says of the size of an entry need not be true. */
+    @Test fun `images count by what they really hold`() {
+        val file = temporary.newFile()
+        val picture = "x".repeat(5_000)
+        ZipOutputStream(file.outputStream()).use { zip ->
+            book("OEBPS/a.xhtml" to "<html><body><p>Text</p>${"<img src='p.png'/>".repeat(10)}</body></html>", "OEBPS/p.png" to picture).forEach { (path, text) -> zip.entry(path) { text } }
+        }
+        // In the list at the end of the file: the real size of the image, and then 1.
+        val bytes = file.readBytes()
+        val name = "OEBPS/p.png".toByteArray()
+        val at = (0..bytes.size - name.size).last { start -> name.indices.all { bytes[start + it] == name[it] } } - 46
+        val size = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(picture.length, size.getInt(at + 24))
+        size.putInt(at + 24, 1)
+        file.writeBytes(bytes)
+
+        val parsed = EpubParser.parse(file, null, EpubLimits(book = 20_000))
+        val images = parsed.chapters.single().pages.filterIsInstance<BookPage.Image>()
+        assertEquals(10, images.size)
+        var read = 0
+        assertThrows(UnreadableBookException::class.java) { images.forEach { read += it.bytes.size } }
+        assertTrue("$read bytes were read", read <= 20_000)
     }
 
     @Test fun `an illustration is read from where the file is when it is stored`() {

@@ -4,6 +4,7 @@ import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.reading.chapterWordCount
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 /** One page within an imported chapter: a paragraph, an embedded illustration or a break between scenes. */
 sealed interface BookPage {
@@ -33,7 +34,10 @@ class EarlierText(val title: String, val pages: List<String?>, val places: List<
 }
 
 /** The [file] a book is read from. It may be moved between parsing and storing. */
-class BookSource(@Volatile var file: File)
+class BookSource(@Volatile var file: File) {
+    /** The bytes of all illustrations read from it so far. */
+    internal val read = AtomicLong()
+}
 
 /** Cover image bytes plus the file extension to store it under. */
 data class BookCover(val bytes: ByteArray, val extension: String)

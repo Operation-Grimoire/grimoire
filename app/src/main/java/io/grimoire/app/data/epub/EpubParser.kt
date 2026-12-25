@@ -168,7 +168,7 @@ object EpubParser : BookParser {
             val pages = text.blocks.map { block ->
                 when (block) {
                     is EpubBlock.Text -> BookPage.Text(block.text)
-                    is EpubBlock.Image -> image(block.element)!!.let { entry -> BookPage.Image { EpubZip.image(source.file, entry, limits) } }
+                    is EpubBlock.Image -> image(block.element)!!.let { entry -> BookPage.Image { EpubZip.image(source, entry, limits) } }
                     EpubBlock.Separator -> BookPage.Separator
                 }
             }

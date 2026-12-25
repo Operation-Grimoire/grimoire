@@ -1,9 +1,9 @@
 package io.grimoire.app.data.epub
 
 import io.grimoire.app.data.book.BookImportFailure
+import io.grimoire.app.data.book.BookSource
 import io.grimoire.app.data.book.UnreadableBookException
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
@@ -75,8 +75,15 @@ internal class EpubZip(private val zip: ZipFile, private val limits: EpubLimits)
     }
 
     companion object {
-        /** An image that [EpubZip.image] named, from the book in [file]. */
-        fun image(file: File, name: String, limits: EpubLimits): ByteArray = ZipFile(file).use { it.read(it.getEntry(name), limits.image) }
+        /**
+         * An image that [EpubZip.image] named, from the book in [source]. All that are read of a book
+         * count together, by what they really hold.
+         */
+        fun image(source: BookSource, name: String, limits: EpubLimits): ByteArray {
+            val bytes = ZipFile(source.file).use { it.read(it.getEntry(name), limits.image) }
+            if (source.read.addAndGet(bytes.size.toLong()) > limits.book) tooLarge("the book")
+            return bytes
+        }
 
         /** What the entry says of its size need not be true, so the bytes are counted as they come. */
         private fun ZipFile.read(entry: ZipEntry, limit: Long): ByteArray = getInputStream(entry).use { input ->

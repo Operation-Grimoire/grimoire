@@ -65,6 +65,7 @@ BOOK_TESTS = (
     "importKeptMakesADownloadedTextFileReadable",
     "aBookInTheLibraryGetsTheTextItLacked",
     "aFileThatCannotBeReadLeavesTheTextThatWasThere",
+    "aBookThatFailsAtEveryStartIsLeftAsItIs",
 )
 CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"

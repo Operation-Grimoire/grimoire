@@ -24,7 +24,11 @@ import io.grimoire.reading.sync.SyncSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -352,6 +356,33 @@ class BookLockerSyncTest {
         withTimeout(5_000) { sync.transfers.first { url !in it } }
         assertTrue(place(url)!!.isFile)
         assertEquals(listOf(url), imported.map { it.first })
+    }
+
+    @Test fun signingOutEndsADownload() = runBlocking {
+        row(); record(file)
+        val begun = CompletableDeferred<Unit>()
+        whileImporting = { begun.complete(Unit); awaitCancellation() }
+        val page = launch(Dispatchers.Default) { sync.download(url) }
+        begun.await()
+        sync.reset()
+        withTimeout(5_000) { page.join() }
+        assertEquals(emptyList<String>(), imported.map { it.first })
+        assertFalse(place(url)!!.exists())
+        assertEquals(emptyMap<String, BookTransfer>(), sync.transfers.value)
+    }
+
+    @Test fun ofTwoDownloadsOfABookThatComeAtOnceOneBegins() = runBlocking {
+        row(); record(file)
+        repeat(50) {
+            val finish = CompletableDeferred<Unit>()
+            whileImporting = { finish.await() }
+            val refused = Channel<Unit>(Channel.UNLIMITED)
+            val asked = List(4) { async(Dispatchers.Default) { sync.download(url).also { if (!it) refused.trySend(Unit) } } }
+            withTimeout(5_000) { repeat(3) { refused.receive() } }
+            finish.complete(Unit)
+            assertEquals(1, asked.awaitAll().count { it })
+            assertTrue(place(url)!!.isFile)
+        }
     }
 
     @Test fun aCancelledImportDuringDownloadRemovesThePlacedFileAndClearsTransfer() = runBlocking {

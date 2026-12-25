@@ -25,9 +25,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import java.io.File
 
@@ -162,6 +164,8 @@ class BookLockerSync(
     @Volatile private var lastAccount: String? = null
 
     override fun reset() {
+        // What still comes is of the account that was left.
+        downloads.coroutineContext.cancelChildren()
         _transfers.value = emptyMap()
         enabled = null
         storageUsage = null
@@ -349,8 +353,9 @@ class BookLockerSync(
         val key = LocalBooks.parse(novelUrl) ?: return false
         val running = session() ?: return false
         val target = place(novelUrl) ?: return false
-        if (_transfers.value[novelUrl] == BookTransfer.Downloading) return false
-        set(novelUrl, BookTransfer.Downloading)
+        // Of two that come at once, one begins.
+        if (_transfers.getAndUpdate { it + (novelUrl to BookTransfer.Downloading) }[novelUrl] == BookTransfer.Downloading) return false
+        touched()
         val expected = database.transaction { sql ->
             sql.query(
                 "SELECT fileSha256, fileSize, fileFormat, fileMediaType, fileName FROM sync_novels WHERE id = ?", listOf(key.novelId),
