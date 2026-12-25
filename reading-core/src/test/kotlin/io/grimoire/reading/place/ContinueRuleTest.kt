@@ -2,6 +2,7 @@ package io.grimoire.reading.place
 
 import io.grimoire.reading.sync.Hlc
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The Continue rule as a table. Every app shows the same chapter for the same row. */
@@ -161,5 +162,33 @@ class ContinueRuleTest {
                 ),
             ),
         )
+    }
+
+    @Test fun afterFinishedElsewhereJumpsToFurtherUnreadResumeThenNextUnreadThenPlainNext() {
+        val chapters = listOf(
+            ContinueChapter(read = true),  // 0 (current)
+            ContinueChapter(read = true),  // 1
+            ContinueChapter(read = true),  // 2
+            ContinueChapter(read = false), // 3 (first unread after 0)
+            ContinueChapter(read = false), // 4 (other device is here)
+            ContinueChapter(read = false, locked = true), // 5
+        )
+        // Newest resume is after current and unread -> jump straight there.
+        assertEquals(4, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 4))
+        // Resume is already read or not after current -> next unread after current.
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 2))
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 0))
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = null))
+        // Resume is locked -> next unread unlocked after current.
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 5))
+        // Immediate next is unread and resume is null -> immediate next (index 1).
+        val immediateUnread = listOf(ContinueChapter(read = true), ContinueChapter(read = false), ContinueChapter(read = false))
+        assertEquals(1, ContinueRule.afterFinishedElsewhere(immediateUnread, current = 0, resume = null))
+        assertEquals(1, ContinueRule.afterFinishedElsewhere(immediateUnread, current = 0, resume = 1))
+        // All remaining chapters are read -> plain next chapter (current + 1).
+        val allRead = listOf(ContinueChapter(read = true), ContinueChapter(read = true), ContinueChapter(read = true))
+        assertEquals(1, ContinueRule.afterFinishedElsewhere(allRead, current = 0, resume = 2))
+        // Last chapter -> null.
+        assertNull(ContinueRule.afterFinishedElsewhere(allRead, current = 2, resume = null))
     }
 }

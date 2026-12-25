@@ -20,8 +20,11 @@ internal sealed interface ReaderOffer {
         val percent: Int get() = shownPercent(fraction)
     }
 
-    /** The open chapter was finished on another device. */
-    data object Finished : ReaderOffer
+    /**
+     * The open chapter was finished on another device.
+     * [isImmediateNext] is true only when accepting the offer opens the immediately following chapter.
+     */
+    data class Finished(val isImmediateNext: Boolean = true) : ReaderOffer
 
     /** The reader asked to continue, and another device had opened this chapter since. */
     data class OtherChapter(val chapterId: Long, val name: String) : ReaderOffer
@@ -157,11 +160,12 @@ internal fun readerOffer(
     hasNext: Boolean,
     incognito: Boolean,
     now: Long,
+    finishedIsImmediateNext: Boolean = true,
 ): ReaderOffer? {
     if (chapter == null || incognito) return null
     val standing = standing(chapter, kept, finished, now)
     return when {
-        standing is PlaceOffer.Finished && hasNext -> ReaderOffer.Finished
+        standing is PlaceOffer.Finished && hasNext -> ReaderOffer.Finished(finishedIsImmediateNext)
         standing is PlaceOffer.Further -> ReaderOffer.Further(standing.fraction)
         other != null && other.chapterId != chapter.id -> other
         opened -> ReaderOffer.Opened

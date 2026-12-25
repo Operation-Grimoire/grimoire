@@ -69,6 +69,24 @@ internal fun selectContinueChapter(
 }
 
 /**
+ * Picks the 0-based index in [chapters] (already in reading order) to open when the chapter
+ * with [currentChapterId] was finished on another device, using [ContinueRule.afterFinishedElsewhere].
+ */
+internal fun selectChapterAfterFinishedElsewhere(
+    chapters: List<ChapterEntity>,
+    currentChapterId: Long,
+    resume: ResolvedResume?,
+): Int? {
+    val current = chapters.indexOfFirst { it.id == currentChapterId }
+    if (current < 0) return null
+    val resumed = resume?.let { last -> chapters.indexOfFirst { it.url == last.chapterUrl } }?.takeIf { it >= 0 }
+    val states = chapters.map {
+        ContinueChapter(it.read, it.locked, effectivePlace(it.read, it.readProgress.toDouble()), it.firstReadAt)
+    }
+    return ContinueRule.afterFinishedElsewhere(states, current, resumed)
+}
+
+/**
  * True when the Novel Detail primary action should say "Continue" rather than "Start":
  * any chapter is read or has partial progress, or a local/synced resume target exists.
  */

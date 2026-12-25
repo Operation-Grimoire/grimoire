@@ -53,6 +53,27 @@ object ContinueRule {
             chapter.progress > 0 && chapter.progress < 1
     }
 
+    /**
+     * The place in [chapters] to jump to when the open chapter at [current] was finished on
+     * another device, or null when [current] is the last chapter.
+     *
+     * - The chapter of the newest resume ([resume]), when it is after [current] and neither read
+     *   nor locked.
+     * - Otherwise the next chapter after [current] that is neither read nor locked.
+     * - Otherwise the plain next chapter ([current] + 1), when one exists.
+     */
+    fun afterFinishedElsewhere(
+        chapters: List<ContinueChapter>,
+        current: Int,
+        resume: Int?,
+    ): Int? {
+        if (current !in chapters.indices || current >= chapters.lastIndex) return null
+        val resumed = resume?.takeIf { it > current && it in chapters.indices && chapters[it].isNext() }
+        if (resumed != null) return resumed
+        for (next in current + 1 until chapters.size) if (chapters[next].isNext()) return next
+        return current + 1
+    }
+
     private fun ContinueChapter.isNext() = !read && !locked
 }
 

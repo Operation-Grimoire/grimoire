@@ -174,6 +174,33 @@ class ContinueChapterTest {
     }
 
     @Test
+    fun selectChapterAfterFinishedElsewhereSkipsFinishedChaptersToRemoteResumeOrNextUnread() {
+        val chapters = listOf(
+            chapter(1, read = true),
+            chapter(2, read = true),
+            chapter(3, read = true),
+            chapter(4, read = false, progress = 0.25f),
+            chapter(5, read = false, progress = 0.42f),
+        )
+        // Other device finished 1..3 and is reading 5 at 42% -> jumps directly to index 4 (chapter 5).
+        assertEquals(
+            4,
+            selectChapterAfterFinishedElsewhere(chapters, currentChapterId = 1L, resume = ResolvedResume("/c/5", 5_000L)),
+        )
+        // Without a further unread resume -> jumps to next unread (index 3, chapter 4).
+        assertEquals(
+            3,
+            selectChapterAfterFinishedElsewhere(chapters, currentChapterId = 1L, resume = ResolvedResume("/c/3", 3_000L)),
+        )
+        // When immediate next is unread and no later resume -> goes to immediate next (index 1).
+        val nextUnread = listOf(chapter(1, read = true), chapter(2, read = false), chapter(3, read = false))
+        assertEquals(
+            1,
+            selectChapterAfterFinishedElsewhere(nextUnread, currentChapterId = 1L, resume = null),
+        )
+    }
+
+    @Test
     fun activeReaderTrackerHandlesReentrantEnterAtomicDeferAndSuperseding() = runTest {
         val tracker = ActiveReaderTracker()
         val released = ArrayList<DeferredChapterRelease>()

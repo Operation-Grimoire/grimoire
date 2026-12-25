@@ -728,7 +728,7 @@ private fun ReaderNotices(
             ReaderNotice(
                 message = when (it) {
                     is ReaderOffer.Further -> stringResource(R.string.reader_offer_further, it.percent)
-                    ReaderOffer.Finished -> stringResource(R.string.reader_offer_finished)
+                    is ReaderOffer.Finished -> stringResource(R.string.reader_offer_finished)
                     is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_chapter, it.name)
                     ReaderOffer.Opened -> stringResource(R.string.reader_offer_opened)
                 },
@@ -738,7 +738,9 @@ private fun ReaderNotices(
                 modifier = modifier.onSizeChanged { size -> onOfferHeight(size.height) },
                 actionLabel = when (it) {
                     is ReaderOffer.Further, is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_go_there)
-                    ReaderOffer.Finished -> stringResource(R.string.reader_next_chapter)
+                    is ReaderOffer.Finished -> stringResource(
+                        if (it.isImmediateNext) R.string.reader_next_chapter else R.string.novel_continue,
+                    )
                     ReaderOffer.Opened -> null
                 },
                 onAction = viewModel::acceptOffer,

@@ -13,6 +13,8 @@ import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
 import io.grimoire.app.data.reading.QuietRetry
+import io.grimoire.app.data.reading.resolveResume
+import io.grimoire.app.data.reading.selectChapterAfterFinishedElsewhere
 import io.grimoire.app.util.imageUrl
 import io.grimoire.app.util.text
 import io.grimoire.app.data.download.ChapterImageStore
@@ -21,6 +23,7 @@ import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.local.dao.ReadingPlaceDao
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.api.model.lang.Language
@@ -81,9 +84,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -113,6 +118,7 @@ class ReaderViewModel @Inject constructor(
     completionFacade: ReadingStateFacade,
     readingStateDao: ReadingStateDao,
     private val novelDao: NovelDao,
+    private val readingHistoryDao: ReadingHistoryDao,
     private val openedHistory: AndroidOpenedHistory,
     private val activeReaderTracker: ActiveReaderTracker,
     private val incognitoManager: io.grimoire.app.data.preferences.IncognitoManager,
@@ -239,14 +245,37 @@ class ReaderViewModel @Inject constructor(
     private val keptPlace = currentChapter.map { it?.id }.distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(null) else readingPlaceDao.offer(id) }
 
+    private val shownChapter = combine(currentChapter, _content) { chapter, content ->
+        chapter?.takeIf { it.id == content?.chapterId }
+    }
+
+    private val finishedIsImmediateNext: StateFlow<Boolean> = combine(
+        shownChapter,
+        keptPlace,
+        finishedElsewhere,
+        incognitoManager.enabled,
+        syncRunner.synced.onStart { emit(Unit) },
+    ) { chapter, kept, finished, incognito, _ ->
+        chapter?.takeIf { isFinishedElsewhere(it, kept, finished, incognito, System.currentTimeMillis()) }
+    }
+        .map { chapter ->
+            if (chapter == null) return@map true
+            val (freshChapters, target) = resolveFinishedElsewhereTarget(chapter) ?: return@map true
+            val currentIdx = freshChapters.indexOfFirst { it.id == chapter.id }
+            currentIdx >= 0 && target == currentIdx + 1
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     /** What there is to say of the account's other devices. */
     internal val offer: StateFlow<ReaderOffer?> = combine(
         // Only of a chapter whose page shows.
-        combine(currentChapter, _content) { chapter, content -> chapter?.takeIf { it.id == content?.chapterId } },
-        keptPlace, hasNext, incognitoManager.enabled,
+        shownChapter,
+        keptPlace,
+        combine(hasNext, finishedIsImmediateNext, ::Pair),
+        incognitoManager.enabled,
         combine(finishedElsewhere, openedElsewhere, otherChapter, ::Triple),
-    ) { chapter, kept, next, incognito, (finished, opened, other) ->
-        readerOffer(chapter, kept, finished, opened, other, next, incognito, System.currentTimeMillis())
+    ) { chapter, kept, (next, immediateNext), incognito, (finished, opened, other) ->
+        readerOffer(chapter, kept, finished, opened, other, next, incognito, System.currentTimeMillis(), immediateNext)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // Per-novel text alignment + the novel's language (for AUTO direction).
@@ -474,6 +503,26 @@ class ReaderViewModel @Inject constructor(
     private suspend fun openedLast(): SyncRecord.Resume? =
         completionNovelKey?.let { syncRunner.openedElsewhere(it.sourceId, it.url) }
 
+    private suspend fun resolveFinishedElsewhereTarget(chapter: ChapterEntity): Pair<List<ChapterEntity>, Int>? {
+        val freshChapters = chapterDao.getChapterMetadataOnce(chapter.novelId)
+        val key = completionNovelKey ?: novelDao.getById(chapter.novelId)?.let { NovelKey(it.sourceId, it.url) }
+        val synced = key?.let { syncRunner.resumeTargetFor(it.sourceId, it.url) }
+        val history = readingHistoryDao.latestForNovel(chapter.novelId).first()
+        val resume = key?.let {
+            resolveResume(
+                sourceId = it.sourceId,
+                novelUrl = it.url,
+                chapters = freshChapters,
+                latestHistoryChapterUrl = history?.chapterUrl,
+                latestHistoryOpenedAt = history?.openedAt,
+                syncedResume = synced?.resume,
+                preferSyncedResume = synced?.preferOverHistory == true,
+            )
+        }
+        val target = selectChapterAfterFinishedElsewhere(freshChapters, chapter.id, resume) ?: return null
+        return freshChapters to target
+    }
+
     /** Goes where the offer says. An ordinary move: it is saved and sent as one. */
     internal fun acceptOffer() {
         if (leaving) return
@@ -483,9 +532,23 @@ class ReaderViewModel @Inject constructor(
                 _jump.value = ReaderPage.opening(content.projection, own = null, offer.fraction)?.let { ReaderJump(it, offer.fraction) }
                 forgetOffer()
             }
-            ReaderOffer.Finished -> {
+            is ReaderOffer.Finished -> {
+                val current = _chapters.value.getOrNull(_currentIndex.value) ?: return
                 forgetOffer()
-                navigateNext()
+                viewModelScope.launch {
+                    if (leaving) return@launch
+                    val (freshChapters, targetIndex) = resolveFinishedElsewhereTarget(current) ?: return@launch
+                    if (leaving || _chapters.value.getOrNull(_currentIndex.value)?.id != current.id) return@launch
+                    val targetChapter = freshChapters.getOrNull(targetIndex) ?: return@launch
+                    savedStateHandle[CONTINUED] = false
+                    continued?.leftForOther()
+                    continued = null
+                    flushProgress()
+                    _chapters.value = freshChapters
+                    _currentIndex.value = targetIndex
+                    onChapterChanged(targetChapter.url)
+                    loadPages()
+                }
             }
             is ReaderOffer.OtherChapter -> {
                 val index = _chapters.value.indexOfFirst { it.id == offer.chapterId }

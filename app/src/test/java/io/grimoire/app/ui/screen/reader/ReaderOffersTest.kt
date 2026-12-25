@@ -40,7 +40,8 @@ class ReaderOffersTest {
         hasNext: Boolean = true,
         incognito: Boolean = false,
         now: Long = NOW,
-    ) = readerOffer(chapter, kept, finished, opened, other, hasNext, incognito, now)
+        finishedIsImmediateNext: Boolean = true,
+    ) = readerOffer(chapter, kept, finished, opened, other, hasNext, incognito, now, finishedIsImmediateNext)
 
     private val further = KeptPlaceEntity(1, 0.8, NOW)
 
@@ -63,7 +64,7 @@ class ReaderOffersTest {
         assertTrue(opening.chapter.read)
         assertTrue(opening.finished)
         assertFalse(opening.moved)
-        assertEquals(ReaderOffer.Finished, offer(opening.chapter, finished = true))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(opening.chapter, finished = true))
         // One that was read before opens as always.
         assertFalse(readerOpening(chapter(1f, read = true), chapter(1f, read = true), asked = true).finished)
         // One marked unread locally (read = false, stored progress = 1f, stale anchor) still opens at 0 and shows the offer.
@@ -71,7 +72,7 @@ class ReaderOffersTest {
         assertEquals(0f, unreadFinished.chapter.readProgress)
         assertEquals(0, unreadFinished.chapter.readAnchorItemIndex)
         assertTrue(unreadFinished.finished)
-        assertEquals(ReaderOffer.Finished, offer(unreadFinished.chapter, finished = true))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(unreadFinished.chapter, finished = true))
         // Marked unread locally, fetch brings nothing new: does not falsely report moved.
         assertFalse(readerOpening(chapter(1f, read = false), chapter(1f, read = false), asked = true).moved)
     }
@@ -102,7 +103,7 @@ class ReaderOffersTest {
         val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacy, fresh.readProgress, fresh.read, resetToStart = opening.resetToStart)
         assertEquals(PageTarget(0), prepared.opening)
         assertNull(prepared.notice())
-        assertEquals(ReaderOffer.Finished, offer(fresh, finished = true))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(fresh, finished = true))
     }
 
     @Test fun readerChapterPercentCountsUnreadFinishedAsZeroButNeverJumpsWhileFinishingLive() {
@@ -222,8 +223,9 @@ class ReaderOffersTest {
     @Test fun aChapterFinishedElsewhereOffersTheNextOne() {
         val finished = KeptPlaceEntity(1, null, NOW)
         // The page does not know yet that the chapter is read.
-        assertEquals(ReaderOffer.Finished, offer(kept = finished))
-        assertEquals(ReaderOffer.Finished, offer(chapter(0.6f, read = true), finished))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(kept = finished))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = false), offer(kept = finished, finishedIsImmediateNext = false))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(chapter(0.6f, read = true), finished))
         assertNull("Read to the end", offer(chapter(1f, read = true), finished))
         assertNull("There is none", offer(kept = finished, hasNext = false))
     }
