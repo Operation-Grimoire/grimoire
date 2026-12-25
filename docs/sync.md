@@ -88,6 +88,10 @@ flowchart LR
   that was away for longer pulls every record again, and removes each confirmed
   record the pull did not return. "Full pull under way" is saved with the first page and
   its cursor, so a restart continues it.
+- **An old answer does not undo a pull.** A push whose answer was lost is repeated, and
+  answered as it was the first time. A pull can have gone past that answer: it still runs
+  when the service takes nothing at its limit. A stored record with a higher `seq` than the
+  answer stays, and so does the deletion of one the cursor is past.
 - **A refused edit is set aside.** It stays queued, does not block later edits, and
   is sent again only after `SyncEngine.retryRejected`. A refused library choice is
   dropped once the service accepts a later choice for the same novel.

@@ -156,6 +156,12 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             is SyncRecord.Deleted, is SyncRecord.Other -> throw IllegalArgumentException("Not a record to store: ${record.ref}")
         }
 
+        override suspend fun stored(ref: RecordRef): StoredRecord? {
+            val record = SyncRecords(sql).record(ref) ?: return null
+            val table = SyncRecords.table(ref.kind) ?: return null
+            return StoredRecord(record, sql.query("SELECT generation FROM $table WHERE id = ?", listOf(ref.id)) { it.long(0)!! }.single())
+        }
+
         override suspend fun remove(ref: RecordRef) {
             val table = SyncRecords.table(ref.kind) ?: return
             val gone = if (mirror == null) null else SyncRecords(sql).record(ref)

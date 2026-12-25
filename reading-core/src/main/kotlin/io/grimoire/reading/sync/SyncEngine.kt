@@ -560,7 +560,7 @@ class SyncEngine(
                     // The edit leaves the queue before its record is stored: whatever
                     // keeps the app's tables in step must not read it as still waiting.
                     dequeue(listOf(entry.position))
-                    keep(result.record, current.generation)
+                    keepAnswer(result.record, current)
                     membershipTaken(entry, result.record)
                     done += entry.position
                 }
@@ -604,6 +604,21 @@ class SyncEngine(
         if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(entry.position))
         else replace(entry.copy(edit = rest, batch = null, rejection = null))
         return refusal
+    }
+
+    /**
+     * Stores the [answer] to an edit. The service answers a repeated push as it did the first
+     * time, and a pull may have gone past that by then. What the pull brought is newer, and no
+     * later pull brings it again, so it is put back over the answer: the record it stored, or
+     * that there is none any more. A mirror hears of both, in the order they were made.
+     */
+    private suspend fun SyncTransaction.keepAnswer(answer: SyncRecord, current: SyncState) {
+        val held = stored(answer.ref)
+        keep(answer, current.generation)
+        when {
+            held != null -> if (held.record.seq > answer.seq) put(held.record, held.generation)
+            answer.seq <= (cursorSeq(current.cursor) ?: return) -> remove(answer.ref)
+        }
     }
 
     private suspend fun SyncTransaction.keep(record: SyncRecord, generation: Long) {

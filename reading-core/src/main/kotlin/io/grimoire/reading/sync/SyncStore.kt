@@ -102,6 +102,9 @@ interface SyncStore {
     suspend fun clear()
 }
 
+/** A record of the service as a store holds it, and the generation it was last confirmed under. */
+class StoredRecord(val record: SyncRecord, val generation: Long)
+
 interface SyncTransaction {
     suspend fun state(): SyncState?
 
@@ -141,6 +144,9 @@ interface SyncTransaction {
      * [SyncRecord.Other].
      */
     suspend fun put(record: SyncRecord, generation: Long)
+
+    /** The record as it is stored, or null. */
+    suspend fun stored(ref: RecordRef): StoredRecord?
 
     /** The record was deleted on the service. Absent here is fine. */
     suspend fun remove(ref: RecordRef)

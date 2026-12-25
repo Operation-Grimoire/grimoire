@@ -343,6 +343,32 @@ open class SyncEngineOrderTest {
         assertEquals(service.live(), a.store.records)
     }
 
+    /** The answer to a push that is repeated is the first one, and the pull may be past it by then. */
+    @Test fun anAnswerFromBeforeThePullDoesNotReplaceWhatThePullBrought() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val category = SyncEdit.PutCategory("cat_one", name = "One")
+        a.reads(0.3); a.sync(); b.sync()
+        now += 1_000; a.reads(0.4); a.engine.queue(category)
+        service.loseNextPushAnswer = true
+        a.syncFails()
+        now += 1_000; b.reads(0.7); b.engine.queue(SyncEdit.DeleteCategory(category.categoryId)); b.sync()
+
+        // The lock goes before every edit. There is no room for it, so nothing is sent, and the pull runs.
+        a.store.transaction { queueHiddenLock(HiddenLock.DISABLED, SyncClock.wallOnly { now }) }
+        service.capped = true
+        a.syncFails()
+        assertEquals("The push still waits", 2, a.store.outbox.values.count { it.batch != null })
+        assertEquals(0.7, a.progress())
+
+        service.capped = false
+        a.sync()
+        assertEquals(0.7, a.progress())
+        assertNull("Deleted elsewhere since", a.store.records[category.target])
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(service.live(), a.store.records)
+    }
+
     @Test fun aRepeatedPushThereIsNoRoomForIsAnsweredAndGetsSmaller() = runBlocking {
         val a = Device()
         a.sync()

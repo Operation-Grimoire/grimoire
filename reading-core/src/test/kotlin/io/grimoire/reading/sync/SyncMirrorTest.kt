@@ -213,6 +213,26 @@ class SyncMirrorTest {
         assertTrue("reset" !in mirror.calls)
     }
 
+    /** The row showed the device's own edit while that waited: now it has to show what the pull brought. */
+    @Test fun anOldAnswerShowsTheNewerRecordAgain() = runBlocking {
+        val shown = ArrayList<String>()
+        mirror.onStored = { _, sync, record -> if (sync.queuedFor(record.ref, 0).isEmpty()) shown += (record as SyncRecord.Category).name }
+        engine.sync()
+        engine.queue(SyncEdit.PutCategory("cat_one", name = "Mine"))
+        server.loseNextPushAnswer = true
+        try { engine.sync(); fail("The failure was hidden") } catch (_: SyncRemoteException) {}
+        val other = SyncEngine("owner", SyncDevice(SyncDevice.Platform.DESKTOP_LINUX, "1.0"), SqliteSyncStore(), server.remote, { START + 1_000 }, Random(8))
+        other.queue(SyncEdit.PutCategory("cat_one", name = "Theirs"))
+        other.sync()
+        store.transaction { queueHiddenLock(HiddenLock.DISABLED, SyncClock.wallOnly { START }) }
+        server.capped = true
+        try { engine.sync(); fail("The failure was hidden") } catch (_: SyncRemoteException) {}
+        assertEquals(emptyList<String>(), shown)
+        server.capped = false
+        engine.sync()
+        assertEquals("Theirs", shown.last())
+    }
+
     private companion object {
         const val START = 1_800_000_000_000L
     }
