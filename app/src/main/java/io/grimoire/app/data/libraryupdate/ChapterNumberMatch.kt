@@ -172,5 +172,7 @@ internal fun alike(a: String, b: String): Boolean {
     val left = a.zipWithNext().groupingBy { it }.eachCount()
     val right = b.zipWithNext().groupingBy { it }.eachCount()
     val shared = left.entries.sumOf { (pair, count) -> minOf(count, right[pair] ?: 0) }
-    return shared * 10 >= (a.length + b.length - 2) * 3
+    // Two titles of one letter have no pairs, and differ in all they have.
+    val pairs = a.length + b.length - 2
+    return pairs > 0 && shared * 10 >= pairs * 3
 }

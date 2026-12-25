@@ -898,6 +898,50 @@ class LibraryMirrorTest {
         assertEquals(listOf("1|0|$T"), a.chapters())
     }
 
+    @Test fun aChapterThatMovedTakesTheFurtherPlaceOfThisDeviceAndTheService() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c).copy(readProgress = 0.5f, readAnchorItemIndex = 7))
+        a.sent()
+        fun at(c: Int, progress: Double) = chapterRecord(1, c, read = false).copy(progress = ChapterProgress(progress))
+        a.pull(at(11, 0.8), at(12, 0.2), at(13, 0.8))
+
+        a.exec("UPDATE chapters SET readProgress = 0.25 WHERE id = 3")
+        a.exec("UPDATE chapters SET url = '/c/1' || id")
+        assertEquals(
+            // Further here, and chosen here just now.
+            setOf(
+                state(1, 12).copy(progress = ChapterProgress(0.5), chapterTitle = "Chapter 2"),
+                state(1, 13).copy(progress = ChapterProgress(0.25), chapterTitle = "Chapter 3"),
+            ),
+            a.sent().toSet(),
+        )
+        assertEquals(listOf("0.8|0", "0.5|7", "0.25|7"), a.database.sql.query(
+            "SELECT readProgress, readAnchorItemIndex FROM chapters ORDER BY id",
+        ) { "${it.double(0)?.toFloat()}|${it.long(1)}" })
+        assertEquals(emptyList<SyncEdit>(), a.edits())
+    }
+
+    @Test fun theServiceTakesThePlaceToResumeOfAChapterThatMoved() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val novel = a.save(novel(1))
+        b.save(novel(1))
+        for (device in listOf(a, b)) for (c in 1..3) device.save(chapter(novel, c))
+        a.open(novel, "/c/2", System.currentTimeMillis())
+        a.engine.sync()
+        b.engine.sync()
+        // The place came from the other device, and nothing newer was made on this one.
+        b.exec("UPDATE chapters SET url = '/new/' || id")
+        b.exec("UPDATE reading_history SET chapterUrl = '/new/2'")
+        val before = service.getValue(RecordRef(RecordKind.RESUME, novelId(1))).hlc
+        val queued = b.queue().single { it.edit is SyncEdit.PutResume }
+        assertTrue(queued.hlc > before)
+        b.engine.sync()
+        val resume = service.getValue(RecordRef(RecordKind.RESUME, novelId(1))) as SyncRecord.Resume
+        assertEquals(SyncIds.chapterId(novelId(1), "/new/2"), resume.chapterId)
+    }
+
     private fun resumeAt(c: String, title: String) =
         SyncEdit.PutResume(novelId(1), SyncIds.chapterId(novelId(1), c), chapterTitle = title)
 

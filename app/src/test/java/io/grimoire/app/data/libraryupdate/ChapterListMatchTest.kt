@@ -176,6 +176,16 @@ class ChapterListMatchTest {
         assertTrue(alike("return of the king", "the return of the king"))
         assertEquals(false, alike("the trial 1", "the trial 2"))
         assertEquals(false, alike("broken lighthouse", "silent harbor"))
+        // Titles of one letter.
+        assertTrue(alike("剑", "剑"))
+        assertEquals(false, alike("剑", "梦"))
+        assertEquals(false, alike("剑", "剑梦"))
+    }
+
+    @Test fun `a title of one letter is a title too`() {
+        val old = plain(1..20) + (21f to "C.21 剑")
+        assertEquals("Chapter 21: 剑", follow(old, older(1..20) + (21f to "Chapter 21: 剑"))["C.21 剑"])
+        assertEquals(null, follow(old, older(1..20) + (21f to "Chapter 21: 梦"))["C.21 剑"])
     }
 
     @Test fun `the number and the words are read from how sites write them`() {

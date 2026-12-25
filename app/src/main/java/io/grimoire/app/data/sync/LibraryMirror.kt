@@ -931,12 +931,17 @@ class LibraryMirror(
             // Progress made in incognito stays on the device.
             val shareable = row.progress?.takeIf { !isIncognitoProgress(row.localId) }
             val gap = shareable?.takeIf { it > 0 && fraction == null && PROGRESS !in fields }
-            val progress = shareable?.takeIf { it != normalizedFraction && (PROGRESS in fields || (settled && gap != null)) }
+            // A chapter that came to this address may have a place here, and another device one there: the
+            // further one counts for both.
+            val further = NEW in fields && shareable != null && normalizedFraction != null && shareable > normalizedFraction
+            val progress = shareable
+                ?.takeIf { it != normalizedFraction && (PROGRESS in fields || (settled && gap != null) || further) }
                 ?.let { ChapterProgress(it) }
             // Adopt stored progress for newly fetched or entering chapters that have no local progress yet.
             val enteringChapter = NEW in fields || fields.isEmpty()
             val wantsAdopt = normalizedFraction?.takeIf {
-                enteringChapter && PROGRESS !in fields && (row.progress == null || row.progress == 0.0) &&
+                enteringChapter && PROGRESS !in fields &&
+                    (row.progress == null || row.progress == 0.0 || (NEW in fields && it > row.progress)) &&
                     it != row.progress && !(isIncognito() && isIncognitoProgress(row.localId))
             }
             val adoptedProgress = wantsAdopt?.takeUnless { deferIfChapterActive(row.localId, false) }

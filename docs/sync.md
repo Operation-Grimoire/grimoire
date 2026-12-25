@@ -703,7 +703,8 @@ names the chapter and not a paragraph anchor inside it.
   of the move names the old address. With it the resume follows, sent again under the new id
   with its own time, so that a chapter opened since on another device still wins, and so
   does a chapter that was opened just before it moved. If sync already has the new id
-  as read, from a device that moved first, the chapter is read here too.
+  as read, from a device that moved first, the chapter is read here too, and of two
+  different places in it the further one counts for both.
 - The first `install` after an update from a version without these notes the chapters
   read by then, and the novels with a history, once.
 - **Filling a gap waits for a full pull.** A label for a chapter sync holds without one,
