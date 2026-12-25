@@ -237,4 +237,29 @@ class OnboardingSignInTest {
             ),
         )
     }
+
+    @Test
+    fun unsentChangesMapToWaitingLineWithOptionalNextTime() {
+        val scheduled = onboardingSignInState(
+            AccountSyncState(
+                AccountState.SignedIn(account),
+                SyncStatus.Synced(SyncReport(unsent = true), at = 5L, next = 20L),
+            ),
+            NetworkState.USABLE,
+            offlineAttempted = false,
+        ) as OnboardingSignInState.SignedIn
+        assertEquals(SyncLine.Waiting(20L), scheduled.syncLine)
+        assertEquals(SignedInStatusKind.WAITING, signedInPresentation(scheduled).kind)
+
+        val unscheduled = onboardingSignInState(
+            AccountSyncState(
+                AccountState.SignedIn(account),
+                SyncStatus.Synced(SyncReport(unsent = true), at = 5L, next = null),
+            ),
+            NetworkState.USABLE,
+            offlineAttempted = false,
+        ) as OnboardingSignInState.SignedIn
+        assertEquals(SyncLine.Waiting(null), unscheduled.syncLine)
+        assertEquals(SignedInStatusKind.WAITING, signedInPresentation(unscheduled).kind)
+    }
 }
