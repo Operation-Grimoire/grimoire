@@ -152,11 +152,11 @@ class LibraryMirror(
             listOf(MIRRORED_RESUMES),
         ) { it }.isNotEmpty()
         sql.execute(MIRRORED_RESUMES_TABLE)
-        // Migrate pre-fix Case 1 adopted-resume markers (historyRowId IS NULL with no appliedLastReadAt)
-        // to ADOPTED_HISTORY_ROW_ID so missing-extension rows (historyRowId IS NULL, appliedLastReadAt != NULL)
-        // are never misclassified as adopted overrides.
+        // Rows with neither a history row nor an appliedLastReadAt were left behind by older
+        // versions (such as 5b5e2e6d) after a missing-extension novel was later opened locally.
+        // Delete them rather than treating them as adopted overrides.
         sql.execute(
-            "UPDATE $MIRRORED_RESUMES SET historyRowId = $ADOPTED_HISTORY_ROW_ID " +
+            "DELETE FROM $MIRRORED_RESUMES " +
                 "WHERE historyRowId IS NULL AND appliedLastReadAt IS NULL",
         )
         // While the notes of a large library wait, each place that is saved still looks for its own.

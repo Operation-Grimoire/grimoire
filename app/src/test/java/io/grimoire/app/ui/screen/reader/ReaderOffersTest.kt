@@ -273,6 +273,36 @@ class ReaderOffersTest {
         assertNull(offer(kept = further, finished = true, opened = true, other = ReaderOffer.OtherChapter(7, "Chapter 7"), incognito = true))
     }
 
+    @Test fun finishedElsewhereSignalStillFiresWhenCachedChapterProgressIsStaleAfterUnreadAndScrollUp() {
+        // After in-session mark-unread + scroll up to 20%, _chapters[idx] still carries stale
+        // readProgress = 1f while livePosition is 0.2f. isFinishedElsewhere on the stale row
+        // returns false, whereas hasFinishedElsewhereSignal stays true so finishedIsImmediateNext
+        // resolves the jump target accurately without querying Room on every scroll frame.
+        val staleRow = chapter(1f, read = false)
+        val liveShown = chapter(0.2f, read = false)
+        val keptFinished = KeptPlaceEntity(staleRow.id, null, NOW)
+
+        assertFalse(isFinishedElsewhere(staleRow, keptFinished, finished = false, incognito = false, now = NOW + 1_000L))
+        assertTrue(hasFinishedElsewhereSignal(staleRow, keptFinished, finished = false, incognito = false))
+        assertFalse(hasFinishedElsewhereSignal(staleRow, keptFinished, finished = false, incognito = true))
+        assertFalse(hasFinishedElsewhereSignal(staleRow, keptFinished.copy(fraction = 0.8), finished = false, incognito = false))
+        assertTrue(hasFinishedElsewhereSignal(staleRow, kept = null, finished = true, incognito = false))
+        assertEquals(
+            ReaderOffer.Finished(isImmediateNext = false),
+            readerOffer(
+                chapter = liveShown,
+                kept = keptFinished,
+                finished = false,
+                opened = false,
+                other = null,
+                hasNext = true,
+                incognito = false,
+                now = NOW + 1_000L,
+                finishedIsImmediateNext = false,
+            ),
+        )
+    }
+
     private companion object {
         const val NOW = 1_000_000L
     }

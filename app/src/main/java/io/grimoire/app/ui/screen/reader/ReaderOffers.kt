@@ -168,6 +168,20 @@ private fun standing(chapter: ChapterEntity, kept: KeptPlaceEntity?, finished: B
 internal fun isFinishedElsewhere(chapter: ChapterEntity?, kept: KeptPlaceEntity?, finished: Boolean, incognito: Boolean, now: Long): Boolean =
     chapter != null && !incognito && standing(chapter, kept, finished, now) is PlaceOffer.Finished
 
+/**
+ * Whether [chapter] carries a finished-elsewhere signal regardless of its cached `readProgress`,
+ * so target-label resolution stays accurate after in-session mark-unread + scroll-up without
+ * querying the database on scroll frames.
+ */
+internal fun hasFinishedElsewhereSignal(
+    chapter: ChapterEntity?,
+    kept: KeptPlaceEntity?,
+    finished: Boolean,
+    incognito: Boolean,
+): Boolean =
+    chapter != null && !incognito &&
+        (finished || (kept?.chapterId == chapter.id && kept.fraction == null))
+
 /** The one thing to show for [chapter], as it stands on the page now, or null. */
 internal fun readerOffer(
     chapter: ChapterEntity?,

@@ -268,7 +268,7 @@ class ReaderViewModel @Inject constructor(
         incognitoManager.enabled,
         combine(syncTick, latestNovelHistory, ::Pair),
     ) { chapter, kept, finished, incognito, (tick, history) ->
-        val active = chapter?.takeIf { isFinishedElsewhere(it, kept, finished, incognito, System.currentTimeMillis()) }
+        val active = chapter?.takeIf { hasFinishedElsewhereSignal(it, kept, finished, incognito) }
         if (active == null) null else Triple(active.id, tick, history?.chapterUrl to history?.openedAt)
     }
         .distinctUntilChanged()

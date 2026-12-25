@@ -2586,19 +2586,35 @@ class LibraryMirrorTest {
         d.pull(SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 2_000, 0, "dev_other")))
         assertEquals(0L, d.long("SELECT COUNT(*) FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
 
-        // Recovery on install(): a legacy pre-fix adopted row (historyRowId IS NULL AND appliedLastReadAt IS NULL)
-        // is upgraded to ADOPTED_HISTORY_ROW_ID, while a missing-extension row (appliedLastReadAt IS NOT NULL) stays NULL.
+        // Upgrade from 5b5e2e6d: dead missing-extension rows (historyRowId IS NULL AND appliedLastReadAt IS NULL,
+        // left behind when 5b5e2e6d's resumed() cleared appliedLastReadAt after a local open of Ch 5) are deleted
+        // on install() rather than promoted to ADOPTED_HISTORY_ROW_ID. Active missing-extension rows
+        // (appliedLastReadAt IS NOT NULL) and real adopted rows (ADOPTED_HISTORY_ROW_ID) stay intact.
         val legacyRow = d.save(novel(3))
+        for (c in 1..5) d.save(chapter(legacyRow, c).copy(chapterNumber = c.toFloat()))
+        d.open(legacyRow, "/c/5", T + 10_000)
         d.exec(
             "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
                 "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
-                "VALUES (?, NULL, '/c/11', ?, NULL, NULL, NULL)",
-            legacyRow, T + 1_000,
+                "VALUES (?, NULL, '/c/2', ?, NULL, NULL, NULL)",
+            legacyRow, T + 5_000,
+        )
+        val adoptedRow = d.save(novel(4))
+        d.exec(
+            "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
+                "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                "VALUES (?, ?, '/c/11', ?, NULL, NULL, NULL)",
+            adoptedRow, LibraryMirror.ADOPTED_HISTORY_ROW_ID, T + 6_000,
         )
         d.database.transaction { sql -> d.mirror.install(sql) }
+        assertEquals(0L, d.long("SELECT COUNT(*) FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", legacyRow))
+        // An older remote resume after upgrading cannot hijack the legacy novel into adopted mode.
+        d.pull(SyncRecord.Resume(novelId(3), chapterId(3, 1), null, ++seq, Hlc(T + 2_000, 0, "dev_other")))
+        assertEquals(0L, d.long("SELECT COUNT(*) FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", legacyRow))
+        assertEquals("/c/5", d.string("SELECT c.url FROM history h JOIN chapters c ON c.id = h.chapterId WHERE h.novelId = ? ORDER BY h.lastReadAt DESC LIMIT 1", legacyRow))
         assertEquals(
             LibraryMirror.ADOPTED_HISTORY_ROW_ID,
-            d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", legacyRow),
+            d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", adoptedRow),
         )
         assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", untouchedMissingExt))
     }
