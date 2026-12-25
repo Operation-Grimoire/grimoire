@@ -51,7 +51,7 @@ class ChapterListRefresher @Inject constructor(
         userAsked: Boolean = false,
     ): ChapterRefresh {
         while (true) {
-            // Once written, the illustrations have to follow, also when the page is left.
+            // Once written, the illustrations follow at once, also when the page is left.
             val result = withContext(NonCancellable) { refreshOnce(novelId, sourcePackage, fetched) }
             if (result != ChapterRefresh.Busy || !userAsked) return result
             if (isReadAloud(novelId)) withContext(Dispatchers.Main.immediate) { tts.stop() }
@@ -63,11 +63,12 @@ class ChapterListRefresher @Inject constructor(
     private fun isReadAloud(novelId: Long) = tts.nowPlaying.value?.novelId == novelId
 
     private suspend fun refreshOnce(novelId: Long, sourcePackage: String, fetched: List<Chapter>): ChapterRefresh {
-        var moves = emptyMap<String, String>()
+        var moved = false
         // One transaction from the read to the write: what is read meanwhile is not lost, and two
         // refreshes at the same time do not both add the new chapters.
         val result = database.withTransaction {
             val chapterDao = database.chapterDao()
+            finishMoves(novelId)
             // Metadata only: the downloaded text of a big library does not fit in memory.
             val existing = chapterDao.getChapterMetadataOnce(novelId)
             val plan = planChapterRefresh(novelId, existing, fetched)
@@ -76,9 +77,11 @@ class ChapterListRefresher @Inject constructor(
             log(novelId, outcome, existing.size, fetched.size, plan)
             if (plan.refusal != null) return@withTransaction ChapterRefresh.Refused(plan.refusal)
             if (busy) return@withTransaction ChapterRefresh.Busy
+            val moves = plan.reconcile.moves
+            if (moves.isNotEmpty()) images.noteMoves(novelId, moves)
             val inserted = chapterDao.reconcileChapters(plan.reconcile.deleteIds, plan.reconcile.updates, plan.reconcile.inserts)
-            moves = plan.reconcile.moves
             if (moves.isNotEmpty()) {
+                moved = true
                 database.novelDao().getById(novelId)?.let { novel ->
                     database.readingHistoryDao().moveChapters(novelId, sourcePackage, novel.url, moves)
                 }
@@ -86,8 +89,19 @@ class ChapterListRefresher @Inject constructor(
             }
             ChapterRefresh.Applied(plan.newRows(inserted))
         }
-        if (moves.isNotEmpty()) images.moveChapters(novelId, moves)
+        if (moved) database.withTransaction { finishMoves(novelId) }
         return result
+    }
+
+    /** For the start of the app, which may have been closed right after a refresh was saved. */
+    suspend fun finishInterrupted() {
+        for (novelId in images.novelsWithMoves()) database.withTransaction { finishMoves(novelId) }
+    }
+
+    /** In a transaction, so that it never meets a refresh that is noted but not saved yet. */
+    private suspend fun finishMoves(novelId: Long) {
+        if (novelId !in images.novelsWithMoves()) return
+        images.finishMoves(novelId, database.chapterDao().getChapterMetadataOnce(novelId).mapTo(HashSet()) { it.url })
     }
 
     /** Novel id only: a title can belong to a hidden category. */
