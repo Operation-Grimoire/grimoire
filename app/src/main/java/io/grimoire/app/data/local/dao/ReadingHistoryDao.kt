@@ -40,6 +40,25 @@ interface ReadingHistoryDao {
     """)
     suspend fun rekey(source: String, novel: String, chapter: String, toNovel: String, toChapter: String)
 
+    @Query(HISTORY_ADDRESSES_QUERY)
+    suspend fun chapterAddresses(novelId: Long, source: String, novel: String): List<HistoryAddress>
+
+    @Query(DELETE_OLDER_HISTORY)
+    suspend fun deleteIfOlder(id: Long, than: String)
+
+    @Query(MOVE_HISTORY)
+    suspend fun moveChapter(id: Long, to: String)
+
+    /** Chapters that got another address keep their entries. Of two entries for one chapter, the later stays. */
+    @Transaction
+    suspend fun moveChapters(novelId: Long, source: String, novel: String, moves: Map<String, String>) {
+        for (entry in chapterAddresses(novelId, source, novel)) {
+            val to = moves[entry.chapterUrl] ?: continue
+            deleteIfOlder(entry.id, than = to)
+            moveChapter(entry.id, to)
+        }
+    }
+
     @Query("DELETE FROM reading_history WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
@@ -51,3 +70,6 @@ interface ReadingHistoryDao {
     @Query("DELETE FROM reading_history")
     suspend fun clearAll()
 }
+
+/** Which chapter an entry of History is of. */
+data class HistoryAddress(val id: Long, val chapterUrl: String)

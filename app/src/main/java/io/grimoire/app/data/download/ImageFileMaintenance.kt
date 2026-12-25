@@ -27,6 +27,19 @@ internal fun updateImageFiles(
     }
 }
 
+/**
+ * Gives the images in [from] to [to], which keeps those of its own. What cannot be moved stays where
+ * it is, and the answer is false.
+ */
+internal fun moveImageFiles(from: File, to: File): Boolean {
+    if (!from.exists()) return true
+    if (!to.exists()) return from.renameTo(to)
+    if (!from.isDirectory || !to.isDirectory) return from.deleteRecursively()
+    var moved = true
+    for (file in from.listFiles().orEmpty()) moved = moveImageFiles(file, File(to, file.name)) && moved
+    return moved && from.delete()
+}
+
 /** One instance per store/process; all writers prepare before creating temporary files. */
 internal class ImageFileMaintenance(private val root: File) {
     private var prepared = false

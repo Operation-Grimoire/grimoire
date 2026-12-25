@@ -17,7 +17,7 @@ import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.R
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.local.dao.CategoryDao
-import io.grimoire.app.data.libraryupdate.reconcileFetchedChapters
+import io.grimoire.app.data.libraryupdate.ChapterListRefresher
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.storage.LibraryRepository
@@ -54,6 +54,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     private val novelDao: NovelDao,
     private val libraryRepository: LibraryRepository,
     private val chapterDao: ChapterDao,
+    private val chapterLists: ChapterListRefresher,
     private val browsingHistoryDao: io.grimoire.app.data.local.dao.BrowsingHistoryDao,
     private val categoryDao: CategoryDao,
     private val downloadManager: DownloadManager,
@@ -222,7 +223,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     private suspend fun fetchChapters(src: Source, novel: Novel) {
         runCatching { fetchAllChapters(src, novel) }
             .onSuccess { list ->
-                if (cachedNovelId > 0L) chapterDao.reconcileFetchedChapters(cachedNovelId, list)
+                if (cachedNovelId > 0L) chapterLists.refresh(cachedNovelId, pkg, list)
             }
     }
 
