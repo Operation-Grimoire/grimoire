@@ -11,8 +11,18 @@ import org.junit.Test
 class BackupPreferencePolicyTest {
     @Test fun `credentials never travel including unknown extension settings`() {
         listOf("tts_elevenlabs_api_key", "hidden_pin_hash", "hidden_pin_salt",
-            "hidden_biometric_enabled", "download_problems", "source.uninstalled.extension.password",
+            "hidden_biometric_enabled", "download_problems", "cloud_intro_seen",
+            "source.uninstalled.extension.password",
             "source.unknown.future_setting").forEach { assertFalse(it, shouldExportPreference(it)) }
+    }
+
+    @Test fun `device-only cloud intro mark is not overwritten by backups`() {
+        val restored = mutablePreferencesOf()
+        restoreBackupPreferences(
+            restored,
+            listOf(BackupPreference("cloud_intro_seen", "b", "true")),
+        )
+        assertFalse(restored.contains(androidx.datastore.preferences.core.booleanPreferencesKey("cloud_intro_seen")))
     }
 
     @Test fun `portable preferences remain available`() {

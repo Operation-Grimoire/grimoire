@@ -45,6 +45,13 @@
     <string name="onboarding_restore_title">이미 Grimoire를 쓰고 계신가요?</string>
     <string name="onboarding_restore_subtitle">백업 파일에서 라이브러리, 읽기 진행 상황, 설정을 복원합니다.</string>
     <string name="onboarding_restore_action">백업 복원</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">모든 기기에서 서재, 읽던 위치, 책을 동기화합니다.</string>
+    <string name="onboarding_backup_title">백업 파일</string>
+    <string name="onboarding_cloud_cancelled">로그인이 취소되었습니다.</string>
+    <string name="onboarding_cloud_offline">오프라인 상태입니다. 로그인하려면 인터넷에 연결하세요.</string>
+    <string name="onboarding_cloud_syncing">로그인됨. 서재를 동기화하는 중…</string>
+    <string name="onboarding_cloud_synced">로그인됨. 서재가 동기화되었습니다.</string>
     <string name="onboarding_restoring">백업 복원 중…</string>
     <string name="onboarding_restore_done_title">백업이 복원됨</string>
     <string name="onboarding_enter_library">라이브러리로 이동</string>

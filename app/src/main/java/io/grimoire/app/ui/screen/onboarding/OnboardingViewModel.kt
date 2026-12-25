@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.api.model.lang.Language
+import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.backup.BackupError
 import io.grimoire.app.data.backup.BackupManager
 import io.grimoire.app.data.backup.RestoreResult
@@ -16,6 +17,8 @@ import io.grimoire.app.data.preferences.OnboardingPreferences
 import io.grimoire.ui.theme.ThemeMode
 import io.grimoire.app.data.preferences.UiPreferences
 import io.grimoire.app.data.preferences.stateIn
+import io.grimoire.app.data.sync.NetworkState
+import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.ui.tour.TourController
 import io.grimoire.app.ui.tour.TourId
@@ -55,6 +58,8 @@ class OnboardingViewModel @Inject constructor(
     private val backupManager: BackupManager,
     private val extensionManager: ExtensionManager,
     private val tourController: TourController,
+    private val accountSync: AccountSync,
+    private val syncNetwork: SyncNetwork,
 ) : ViewModel() {
 
     /**
@@ -100,6 +105,15 @@ class OnboardingViewModel @Inject constructor(
 
     private val _restoreState = MutableStateFlow<OnboardingRestoreState>(OnboardingRestoreState.Idle)
     val restoreState: StateFlow<OnboardingRestoreState> = _restoreState.asStateFlow()
+
+    private val offlineSignInAttempted = MutableStateFlow(false)
+
+    internal val signInState: StateFlow<OnboardingSignInState> = combine(
+        accountSync.state,
+        syncNetwork.state,
+        offlineSignInAttempted,
+        ::onboardingSignInState,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, OnboardingSignInState.Loading)
 
     init {
         viewModelScope.launch {
@@ -167,11 +181,54 @@ class OnboardingViewModel @Inject constructor(
         _restoreState.value = OnboardingRestoreState.Idle
     }
 
+    fun signIn() {
+        if (syncNetwork.state.value == NetworkState.OFFLINE) {
+            offlineSignInAttempted.value = true
+            return
+        }
+        offlineSignInAttempted.value = false
+        accountSync.signInAsync()
+    }
+
+    fun dismissSignInFailure() {
+        offlineSignInAttempted.value = false
+        accountSync.dismissProblem()
+    }
+
+    fun retryRestoreSession() {
+        offlineSignInAttempted.value = false
+        accountSync.retryRestore()
+    }
+
+    fun forgetSavedSignIn() {
+        offlineSignInAttempted.value = false
+        accountSync.signOutAsync()
+    }
+
+    fun takeLibrary(subject: String) {
+        accountSync.takeLibrary(subject)
+    }
+
+    fun syncNow() {
+        accountSync.syncNow()
+    }
+
+    fun signOut() {
+        offlineSignInAttempted.value = false
+        accountSync.signOutAsync()
+    }
+
+    /** Showing the sign-in offer during setup counts as this device's one-time cloud offer. */
+    fun markCloudIntroSeen() = viewModelScope.launch {
+        onboardingPreferences.cloudIntroSeen.set(true)
+    }
+
     fun enterAfterRestore() = viewModelScope.launch {
         if (_restoreState.value is OnboardingRestoreState.Restoring) return@launch
         extensionManager.reapplyAllPreferences()
         tourController.markCompleted(TourId.Welcome)
         holdForRestore.value = false
+        onboardingPreferences.cloudIntroSeen.set(true)
         onboardingPreferences.done.set(true)
     }
 
@@ -191,6 +248,7 @@ class OnboardingViewModel @Inject constructor(
         }
         onBeforeEnter()
         holdForRestore.value = false
+        onboardingPreferences.cloudIntroSeen.set(true)
         onboardingPreferences.done.set(true)
     }
 }

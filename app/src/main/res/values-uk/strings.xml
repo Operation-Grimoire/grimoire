@@ -45,6 +45,13 @@
     <string name="onboarding_restore_title">Вже користуєтесь Grimoire?</string>
     <string name="onboarding_restore_subtitle">Відновіть бібліотеку, прогрес читання та налаштування з резервної копії.</string>
     <string name="onboarding_restore_action">Відновити копію</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">Синхронізуйте бібліотеку, місце читання та книги між пристроями.</string>
+    <string name="onboarding_backup_title">Файл резервної копії</string>
+    <string name="onboarding_cloud_cancelled">Вхід скасовано.</string>
+    <string name="onboarding_cloud_offline">Ви офлайн. Підключіться до інтернету, щоб увійти.</string>
+    <string name="onboarding_cloud_syncing">Вхід виконано. Ваша бібліотека синхронізується…</string>
+    <string name="onboarding_cloud_synced">Вхід виконано. Вашу бібліотеку синхронізовано.</string>
     <string name="onboarding_restoring">Відновлення резервної копії…</string>
     <string name="onboarding_restore_done_title">Копію відновлено</string>
     <string name="onboarding_enter_library">До бібліотеки</string>

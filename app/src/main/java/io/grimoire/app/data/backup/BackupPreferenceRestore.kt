@@ -1,6 +1,7 @@
 package io.grimoire.app.data.backup
 
 import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY_PREFIX
+import io.grimoire.app.data.preferences.CLOUD_INTRO_SEEN_KEY
 import io.grimoire.app.data.preferences.READING_HISTORY_CLEARED_AT_KEY
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -13,9 +14,10 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 
 internal fun restoreBackupPreferences(prefs: MutablePreferences, preferences: List<BackupPreference>) {
     for (p in preferences) {
-        if (p.key.startsWith(AUTOMATIC_BACKUP_REGISTRY_PREFIX) ||
-            p.key.startsWith(SOURCE_ID_MIGRATION_KEY_PREFIX) ||
-            p.key == READING_HISTORY_CLEARED_AT_KEY) continue
+        if (p.key == CLOUD_INTRO_SEEN_KEY ||
+            p.key == READING_HISTORY_CLEARED_AT_KEY ||
+            p.key.startsWith(AUTOMATIC_BACKUP_REGISTRY_PREFIX) ||
+            p.key.startsWith(SOURCE_ID_MIGRATION_KEY_PREFIX)) continue
         if (p.key.startsWith("source.") && p.type != "s" && p.type != "b") continue
         val expected = expectedBackupPreferenceType(p.key) ?: prefs.asMap().entries
             .firstOrNull { it.key.name == p.key }?.value?.let(::storedPreferenceType)

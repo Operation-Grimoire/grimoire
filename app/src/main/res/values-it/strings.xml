@@ -43,6 +43,13 @@
     <string name="onboarding_restore_title">Usi già Grimoire?</string>
     <string name="onboarding_restore_subtitle">Ripristina la libreria, i progressi di lettura e le impostazioni da un backup.</string>
     <string name="onboarding_restore_action">Ripristina backup</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">Sincronizza libreria, punto di lettura e libri su tutti i dispositivi.</string>
+    <string name="onboarding_backup_title">File di backup</string>
+    <string name="onboarding_cloud_cancelled">Accesso annullato.</string>
+    <string name="onboarding_cloud_offline">Sei offline. Connettiti a Internet per accedere.</string>
+    <string name="onboarding_cloud_syncing">Accesso effettuato. La tua libreria si sta sincronizzando…</string>
+    <string name="onboarding_cloud_synced">Accesso effettuato. La tua libreria è sincronizzata.</string>
     <string name="onboarding_restoring">Ripristino del backup…</string>
     <string name="onboarding_restore_done_title">Backup ripristinato</string>
     <string name="onboarding_enter_library">Vai alla Libreria</string>

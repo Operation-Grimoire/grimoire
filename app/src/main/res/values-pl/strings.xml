@@ -45,6 +45,13 @@
     <string name="onboarding_restore_title">Używasz już Grimoire?</string>
     <string name="onboarding_restore_subtitle">Przywróć swoją bibliotekę, postęp czytania i ustawienia z kopii zapasowej.</string>
     <string name="onboarding_restore_action">Przywróć kopię</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">Synchronizuj bibliotekę, miejsce czytania i książki między urządzeniami.</string>
+    <string name="onboarding_backup_title">Plik kopii zapasowej</string>
+    <string name="onboarding_cloud_cancelled">Logowanie zostało anulowane.</string>
+    <string name="onboarding_cloud_offline">Jesteś offline. Połącz się z internetem, aby się zalogować.</string>
+    <string name="onboarding_cloud_syncing">Zalogowano. Twoja biblioteka jest synchronizowana…</string>
+    <string name="onboarding_cloud_synced">Zalogowano. Twoja biblioteka jest zsynchronizowana.</string>
     <string name="onboarding_restoring">Przywracanie kopii zapasowej…</string>
     <string name="onboarding_restore_done_title">Przywrócono kopię</string>
     <string name="onboarding_enter_library">Przejdź do biblioteki</string>
