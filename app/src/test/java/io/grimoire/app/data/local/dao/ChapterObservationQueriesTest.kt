@@ -5,9 +5,14 @@ import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.counts
 import io.grimoire.app.data.local.entity.effectiveTotal
 import io.grimoire.app.data.local.entity.readPercent
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.LibraryDatabase
+import io.grimoire.app.data.sync.LibraryInstall
+import io.grimoire.app.data.sync.StandInRemote
 import io.grimoire.ui.library.unreadCount
 import java.sql.DriverManager
+import java.util.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -109,12 +114,37 @@ class ChapterObservationQueriesTest {
 
     @Test fun readTimesLeaveOutHiddenNovelsAndWhatWasReadInIncognito() {
         library { sql, query ->
-            sql("INSERT INTO chapters VALUES (1,'/a',500),(1,'/incognito',600),(1,'/old',10),(1,'/unread',NULL),(2,'/b',700),(3,'/c',800)")
+            sql("INSERT INTO chapters VALUES (1,1,'/a',500),(2,1,'/incognito',600),(3,1,'/old',10),(4,1,'/unread',NULL),(5,2,'/b',700),(6,3,'/c',800)")
+            sql("INSERT INTO reading_state_receipts VALUES (1),(2),(3),(5),(6)")
             sql("INSERT INTO reading_history VALUES (1,'/n1','/a',1),(1,'/n1','/old',1),(1,'/n1','/unread',1),(2,'/n2','/b',1),(NULL,'/n3','/c',1)")
             val read = { hidden: Int -> query(CHAPTER_READ_TIMES_QUERY.replace(":since", "100").replace(":excludeHidden", "$hidden")) }
             assertEquals(listOf(500L, 700L, 800L), read(0).sortedBy { it })
             assertEquals(listOf(700L, 800L), read(1).sortedBy { it })
         }
+    }
+
+    /**
+     * Sync brings that a chapter is read and when, but only the last opened chapter of a novel into
+     * History. A chapter finished on this device has a receipt, one finished on another has none.
+     */
+    @Test fun readTimesCountWhatWasFinishedOnAnotherDevice() {
+        val app = LibraryInstall(StandInRemote(), Random(1), Random(2))
+        val novel = app.save(NovelEntity(sourceId = 7, url = "/n1", title = "Novel", favorite = true))
+        fun read(url: String, at: Long, here: Boolean = false) {
+            val id = app.save(ChapterEntity(novelId = novel, url = url, name = "Chapter", read = true, firstReadAt = at))
+            if (here) app.exec("INSERT INTO reading_state_receipts VALUES (?, ?, '')", id, url)
+        }
+        // Read on the computer; the last one is in History here.
+        read("/1", 501)
+        read("/2", 502)
+        read("/3", 503)
+        app.open(novel, "/3", 503)
+        // Finished here in Incognito, or marked as read here without being opened.
+        read("/4", 600, here = true)
+        // Marked as read on the computer, all at once.
+        for (chapter in 5..8) read("/$chapter", 700)
+        val query = CHAPTER_READ_TIMES_QUERY.replace(":since", "100").replace(":excludeHidden", "1")
+        assertEquals(listOf(501L, 502L, 503L), app.database.sql.query(query, emptyList()) { it.long(0)!! }.sorted())
     }
 
     @Test fun theLastOpenedTimeNeverComesFromAHiddenNovel() {
@@ -213,7 +243,8 @@ class ChapterObservationQueriesTest {
     private fun library(test: (sql: (String) -> Unit, query: (String) -> List<Long?>) -> Unit) {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { statement ->
-                statement.execute("CREATE TABLE chapters (novelId INTEGER, url TEXT, firstReadAt INTEGER)")
+                statement.execute("CREATE TABLE chapters (id INTEGER, novelId INTEGER, url TEXT, firstReadAt INTEGER)")
+                statement.execute("CREATE TABLE reading_state_receipts (chapterId INTEGER)")
                 statement.execute("CREATE TABLE novels (id INTEGER, url TEXT, categoryId INTEGER)")
                 statement.execute("CREATE TABLE categories (id INTEGER, isHidden INTEGER)")
                 statement.execute("CREATE TABLE reading_history (novelId INTEGER, novelUrl TEXT, chapterUrl TEXT, openedAt INTEGER)")
