@@ -67,6 +67,7 @@ import io.grimoire.app.domain.migration.NovelMigrator
 import io.grimoire.app.domain.novelupdates.NovelUpdatesInfoRepository
 import io.grimoire.app.extension.ExtensionInstallCoordinator
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.extension.serving
 import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
@@ -140,7 +141,14 @@ class NovelDetailViewModel @Inject constructor(
     val includeLockedInTotals: StateFlow<Boolean> =
         libraryPreferences.includeLockedInTotals.stateIn(viewModelScope)
 
-    val pkg: String = checkNotNull(savedStateHandle["pkg"])
+    private val navPkg: String = checkNotNull(savedStateHandle["pkg"])
+
+    /**
+     * Package of the novel's source, handed to every page opened from here. Blank only while the
+     * source is missing: installing it from this page gives the reader a source too.
+     */
+    val pkg: String get() = loaded?.info?.packageName ?: navPkg
+
     /**
      * The novel's stored key (`novels.url`). Not necessarily [novel]`.url`: that is
      * whatever the source's getNovelDetails returned, which may be canonicalised.
@@ -155,30 +163,28 @@ class NovelDetailViewModel @Inject constructor(
     val isMigrationTarget: Boolean get() = migrateFromId > 0L
 
     /** A locally-imported book: fully stored in the DB, no backing extension. */
-    val isLocal: Boolean = pkg == LOCAL_PKG
+    val isLocal: Boolean = navPkg == LOCAL_PKG
 
     /**
      * Source id passed by the caller as a fallback identity — used when the novel's
-     * extension is uninstalled so its [pkg] is empty/unresolvable. 0 = not supplied.
+     * extension is uninstalled so its [navPkg] is empty/unresolvable. 0 = not supplied.
      */
     private val navSourceId: Long = savedStateHandle.get<Long>("sourceId") ?: 0L
 
     /**
      * Canonical id this novel is keyed by — [LOCAL_SOURCE_ID] for a local book, the
      * caller-supplied [navSourceId] when present (uninstalled source), otherwise
-     * derived from [pkg].
+     * derived from [navPkg].
      */
     private val canonicalSourceId: Long
         get() = when {
             isLocal -> LOCAL_SOURCE_ID
             navSourceId > 0L -> navSourceId
-            else -> sourceIdFor(pkg)
+            else -> sourceIdFor(navPkg)
         }
 
     private val loaded
-        get() = extensionManager.extensions.value.firstOrNull {
-            it.info.packageName == pkg || (navSourceId > 0L && it.id == navSourceId)
-        }
+        get() = extensionManager.extensions.value.serving(navPkg, navSourceId)
     private val source get() = loaded?.source
 
     val sourceName: String get() = loaded?.info?.label ?: ""
@@ -508,8 +514,13 @@ class NovelDetailViewModel @Inject constructor(
         // If the user installs the missing extension inline, clear the missing state and reload.
         viewModelScope.launch {
             extensionManager.extensions.collect {
-                if (_sourceMissing.value && source != null) {
-                    _sourceMissing.value = false
+                if (source == null || !(_sourceMissing.value || _novelErrorNeedsSource.value)) return@collect
+                _sourceMissing.value = false
+                _novelErrorNeedsSource.value = false
+                _novelError.value = null
+                _chaptersError.value = null
+                loadJob?.cancel()
+                loadJob = launch {
                     loadNovel(forceRefresh = false)
                     refreshLoginState()
                 }
@@ -829,6 +840,19 @@ class NovelDetailViewModel @Inject constructor(
     fun retryAfterCloudflare() {
         if (!_cloudflareBlocked.value) return
         if (_novelError.value != null) retryNovel() else retryChapters()
+    }
+
+    /** Shows the stored [row]. What a source delivers replaces its details while the page is open. */
+    private fun show(row: NovelEntity, details: Boolean) {
+        if (details) _novel.value = row.toNovel()
+        _overrides.value = row.toOverrides()
+        _isFavorite.value = row.favorite
+        _notifyOnNewChapters.value = row.notifyOnNewChapters
+        _notifyOnNewLockedChapters.value = row.notifyOnNewLockedChapters
+        _autoDownloadNewChapters.value = row.autoDownloadNewChapters
+        _userRating.value = row.userRating
+        _chapterSort.value = ChapterSort.entries.getOrElse(row.chapterSortOrder) { ChapterSort.NUMBER_ASC }
+        _categoryId.value = row.categoryId
     }
 
     private suspend fun loadNovel(forceRefresh: Boolean) {

@@ -4,6 +4,7 @@ import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PackageNameForTest {
@@ -23,5 +24,15 @@ class PackageNameForTest {
 
     @Test fun `imported books use the local package`() {
         assertEquals(LOCAL_PKG, emptyList<LoadedExtension>().packageNameFor(LOCAL_SOURCE_ID))
+    }
+
+    /** The library opens the page of a novel without its source with no package at all. */
+    @Test fun `a page opened without its source finds it once it is installed`() {
+        val id = sourceIdFor("test.installed")
+        assertNull(emptyList<LoadedExtension>().serving("", id))
+        assertEquals("test.installed", installed.serving("", id)?.info?.packageName)
+        assertEquals("test.installed", installed.serving("test.installed", 0L)?.info?.packageName)
+        assertNull(installed.serving("test.uninstalled", sourceIdFor("test.uninstalled")))
+        assertNull(installed.serving(LOCAL_PKG, LOCAL_SOURCE_ID))
     }
 }

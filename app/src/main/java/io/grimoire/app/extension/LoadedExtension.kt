@@ -61,3 +61,10 @@ data class LoadedExtension(
 internal fun List<LoadedExtension>.packageNameFor(sourceId: Long): String =
     if (sourceId == LOCAL_SOURCE_ID) LOCAL_PKG
     else firstOrNull { it.id == sourceId }?.info?.packageName.orEmpty()
+
+/**
+ * The extension behind a novel's page. The page may have been opened without a package, while the
+ * extension was missing or not found yet; then the novel's [sourceId] tells which one it is.
+ */
+internal fun List<LoadedExtension>.serving(packageName: String, sourceId: Long): LoadedExtension? =
+    firstOrNull { it.info.packageName == packageName } ?: firstOrNull { sourceId > 0L && it.id == sourceId }
