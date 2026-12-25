@@ -1,0 +1,17 @@
+{
+  "android": [
+    {
+      "category": "feature",
+      "text": "Offer optional Grimoire Cloud sign-in next to Restore backup on the first setup step"
+    },
+    {
+      "category": "feature",
+      "text": "Show current Book Locker storage usage on Account & sync when signed in"
+    },
+    {
+      "category": "feature",
+      "text": "Introduce Grimoire Cloud once on a quiet app start for signed-out devices"
+    }
+  ],
+  "desktop": []
+}
