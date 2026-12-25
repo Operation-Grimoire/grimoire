@@ -19,9 +19,10 @@ open class SyncEngineOrderTest {
 
     private inner class Device(
         val name: String = "dev",
+        /** What the device had when the app was closed, to start it again. */
+        val store: TestSyncStore = newStore(),
         remote: (TestSyncStore) -> SyncRemote = { service.remote },
     ) {
-        val store = newStore()
         var ahead = 0L
         val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote(store), { now + ahead }, Random(++seed))
         suspend fun sync() = engine.sync()
@@ -340,6 +341,68 @@ open class SyncEngineOrderTest {
         assertEquals(lost, service.pushes.first())
         assertTrue(a.store.outbox.isEmpty())
         assertEquals(0.8, a.progress())
+        assertEquals(service.live(), a.store.records)
+    }
+
+    /** The app was closed meanwhile, so nothing remembers that the service had little room. */
+    @Test fun aPlaceSentBeforeOlderEditsIsRepeatedFirstAfterARestart() = runBlocking {
+        val a = Device()
+        a.sync()
+        repeat(45) { a.engine.queue(read(100 + it)) }
+        a.reads(0.6)
+        service.allowance = 1
+        a.syncFails()
+        now += 1_000; a.reads(0.7)
+        service.allowance = 1
+        service.loseNextPushAnswer = true
+        service.pushes.clear()
+        a.syncFails()
+        val lost = service.pushes.single()
+
+        val again = Device(store = a.store)
+        // The network goes once more, in the middle: there is still one push without an answer, and no pull.
+        service.pushes.clear()
+        service.calls.clear()
+        service.failPush = 1
+        again.syncFails()
+        assertEquals(listOf(lost.token), again.store.outbox.values.mapNotNull { it.batch }.distinct())
+        assertEquals(listOf("push"), kinds())
+
+        service.failPush = null
+        service.allowance = null
+        service.pushes.clear()
+        again.sync()
+        assertEquals(lost, service.pushes.first())
+        assertTrue(again.store.outbox.isEmpty())
+        assertEquals(service.live(), again.store.records)
+    }
+
+    /** An edit older than what the service has is answered with that, and the pull of everything has not come to it yet. */
+    @Test fun anAnswerDuringAPullOfEverythingStays() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val gone = SyncEdit.PutCategory("cat_gone", name = "Gone")
+        b.engine.queue(gone); b.sync(); a.sync()
+        b.engine.queue(SyncEdit.DeleteCategory(gone.categoryId)); b.sync()
+        repeat(5) { b.engine.queue(read(100 + it)) }
+        b.sync()
+        now += 60_000; b.reads(0.8); b.sync()
+
+        service.prune()
+        service.pageSize = 2
+        service.failPull = service.pulls + 3
+        a.syncFails()
+        assertTrue("In the middle of it", checkNotNull(a.store.transaction { state() }).fullResync)
+        assertNull(a.progress())
+        a.ahead = -30_000
+        a.engine.queue(place(1, 0.3))
+        service.failPull = service.pulls + 1
+        a.syncFails()
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(0.8, a.progress())
+
+        service.failPull = null
+        a.sync()
         assertEquals(service.live(), a.store.records)
     }
 

@@ -213,7 +213,7 @@ class SyncMirrorTest {
         assertTrue("reset" !in mirror.calls)
     }
 
-    /** The row showed the device's own edit while that waited: now it has to show what the pull brought. */
+    /** The row showed the device's own edit while that waited: now it has to show what the pull brought, and nothing before it. */
     @Test fun anOldAnswerShowsTheNewerRecordAgain() = runBlocking {
         val shown = ArrayList<String>()
         mirror.onStored = { _, sync, record -> if (sync.queuedFor(record.ref, 0).isEmpty()) shown += (record as SyncRecord.Category).name }
@@ -230,7 +230,7 @@ class SyncMirrorTest {
         assertEquals(emptyList<String>(), shown)
         server.capped = false
         engine.sync()
-        assertEquals("Theirs", shown.last())
+        assertEquals(listOf("Theirs"), shown)
     }
 
     private companion object {

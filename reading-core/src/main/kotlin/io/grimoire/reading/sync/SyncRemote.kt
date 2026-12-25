@@ -94,7 +94,11 @@ class SyncRemoteException(
      * and the service, which says nothing of an earlier try.
      */
     val throttled: Boolean = false,
-) : Exception(message ?: failure.name, cause)
+) : Exception(message ?: failure.name, cause) {
+    /** What [SyncEngine.sync] had done all the same, when it fails with an answer to a push: the pull has run then. */
+    var report: SyncReport? = null
+        internal set
+}
 
 /**
  * The sync service as the engine uses it. An implementation maps these calls to the

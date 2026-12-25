@@ -133,7 +133,7 @@ class SyncEngine(
      * When the failure is a push the service could not read
      * ([RemoteFailure.INVALID]) or turned away at a rate limit
      * ([SyncRemoteException.throttled], which no other failure of this call has), the pull
-     * has run and its cursor is stored.
+     * has run and its cursor is stored. What it brought is in [SyncRemoteException.report].
      */
     suspend fun sync(): SyncReport = running.withLock {
         val deviceId = store.transaction { open() }.deviceId
@@ -155,7 +155,7 @@ class SyncEngine(
             report = pull(deviceId, report)
             // The service could not read what was sent, or takes nothing more today. That is
             // an answer, so the pull above was safe to run; the sync still fails.
-            refused?.let { throw it }
+            refused?.let { throw it.also { failure -> failure.report = report } }
             // An edit or a lock set meanwhile goes in the next round. A lock already sent
             // waits for the next sync: the service answered it with nothing.
             if (store.transaction { sendable(1).isEmpty() && pendingHiddenLock()?.takeIf { it.rejection == null && it.batch == null } == null }) break
@@ -491,9 +491,10 @@ class SyncEngine(
         // A store may keep its queue back, whatever else it shows of it.
         if (head.isEmpty()) return emptyList()
         // Not always the first of the queue: a place may have gone before older edits. Those
-        // follow it while there is little room.
+        // follow it while there is little room. Nobody remembers after a restart that there was, so
+        // a push that waits with a place in it is always repeated before anything else is sent.
         val waiting = unanswered().let { all -> all.filter { it.batch == all.first().batch } }
-        if (waiting.isNotEmpty() && (room < MAX_BATCH || head.first().batch != null)) return waiting
+        if (waiting.isNotEmpty() && (room < MAX_BATCH || head.first().batch != null || waiting.any { it.edit.placeOf() != null })) return waiting
         val order = if (room < MAX_BATCH && skip.isEmpty()) (newestPlaces(limit) + head).distinctBy { it.position } else head
         val token = SyncIds.random(random)
         val members = HashSet<String>()
@@ -520,17 +521,20 @@ class SyncEngine(
         val places = ArrayDeque<QueuedEdit>()
         scan { entry ->
             if (entry.rejection != null) return@scan
-            val novelId = when (val edit = entry.edit) {
-                is SyncEdit.PutNovel -> null.also { unsent += edit.novelId }
-                is SyncEdit.PutResume -> edit.novelId
-                is SyncEdit.PutChapterState -> edit.novelId.takeIf { edit.progress != null }
-                else -> null
-            }
+            (entry.edit as? SyncEdit.PutNovel)?.let { unsent += it.novelId }
+            val novelId = entry.edit.placeOf()
             if (novelId == null || novelId in unsent) return@scan
             places.addFirst(entry)
             if (places.size > limit) places.removeLast()
         }
         return places
+    }
+
+    /** The novel an edit gives a reading place or a resume, or null for any other edit. */
+    private fun SyncEdit.placeOf(): String? = when (this) {
+        is SyncEdit.PutResume -> novelId
+        is SyncEdit.PutChapterState -> novelId.takeIf { progress != null }
+        else -> null
     }
 
     private class Settled(
@@ -609,16 +613,19 @@ class SyncEngine(
     /**
      * Stores the [answer] to an edit. The service answers a repeated push as it did the first
      * time, and a pull may have gone past that by then. What the pull brought is newer, and no
-     * later pull brings it again, so it is put back over the answer: the record it stored, or
-     * that there is none any more. A mirror hears of both, in the order they were made.
+     * later pull brings it again, so it stays: the record it stored, or that there is none any
+     * more. A mirror hears of what stays, now that the edit no longer waits.
+     *
+     * In the middle of a pull of everything, a record that has not come yet may only be further on.
+     * So the answer is stored as one from before that pull: whatever still exists comes with it, and
+     * what does not is removed at its end.
      */
     private suspend fun SyncTransaction.keepAnswer(answer: SyncRecord, current: SyncState) {
         val held = stored(answer.ref)
-        keep(answer, current.generation)
-        when {
-            held != null -> if (held.record.seq > answer.seq) put(held.record, held.generation)
-            answer.seq <= (cursorSeq(current.cursor) ?: return) -> remove(answer.ref)
-        }
+        if (held != null && held.record.seq > answer.seq) return put(held.record, held.generation)
+        keep(answer, if (current.fullResync) held?.generation ?: (current.generation - 1) else current.generation)
+        if (held != null || current.fullResync) return
+        if (answer.seq <= (cursorSeq(current.cursor) ?: return)) remove(answer.ref)
     }
 
     private suspend fun SyncTransaction.keep(record: SyncRecord, generation: Long) {
