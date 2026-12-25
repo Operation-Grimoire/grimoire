@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">ออกโดยไม่บันทึก</string>
     <string name="reader_offer_chapter">ตอนล่าสุดที่คุณอ่านในอุปกรณ์อื่น: “%1$s”</string>
     <string name="reader_offer_finished">คุณอ่านตอนนี้จบแล้วในอุปกรณ์อื่น</string>
-    <string name="reader_offer_further">คุณอ่านไปไกลกว่านี้ในอุปกรณ์อื่น (%1$d%%)</string>
+    <string name="reader_offer_further">คุณอ่านตอนนี้ไปไกลกว่านี้ (%1$d%%)</string>
     <string name="reader_offer_go_there">ไปที่ตำแหน่งนั้น</string>
     <string name="reader_offer_opened">เปิดที่ตำแหน่งที่คุณอ่านค้างไว้ในอุปกรณ์อื่น</string>
     <string name="reader_orientation_auto">อัตโนมัติ</string>

@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">هل تريد تسجيل الخروج؟</string>
     <string name="account_sign_out_confirm_body">تبقى مكتبتك على هذا الجهاز. تتوقف المزامنة ما دمت خارج الحساب. قد تفقد بعض التغييرات التي لم تتم مزامنتها.</string>
     <string name="account_what_syncs">ما الذي تتم مزامنته</string>
-    <string name="account_what_syncs_local">يبقى سجل القراءة والإضافات وإعدادات التطبيق على هذا الجهاز.</string>
+    <string name="account_what_syncs_local">يظهر الفصل الأخير الذي فتحته في كل رواية مع وقته على أجهزتك الأخرى أيضًا. أما بقية سجل القراءة والإضافات وإعدادات التطبيق فتبقى على هذا الجهاز.</string>
     <string name="account_what_syncs_books">كتب EPUB وTXT المستوردة</string>
     <string name="account_what_syncs_pin">رمز PIN للفئات المخفية</string>
     <string name="account_what_syncs_reading">الفصول المقروءة وموضع القراءة</string>

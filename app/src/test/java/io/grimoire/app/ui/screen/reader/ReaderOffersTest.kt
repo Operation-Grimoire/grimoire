@@ -207,6 +207,9 @@ class ReaderOffersTest {
     @Test fun aFurtherPlaceIsOfferedUntilTheReaderReachesIt() {
         assertEquals(ReaderOffer.Further(0.8), offer(kept = further))
         assertEquals(80, ReaderOffer.Further(0.8).percent)
+        // Offer percentage uses shownPercent rounding (round down, never 100% below 1.0).
+        assertEquals(45, ReaderOffer.Further(0.456).percent)
+        assertEquals(99, ReaderOffer.Further(0.996).percent)
         assertEquals("After a small step", ReaderOffer.Further(0.8), offer(chapter(0.6f), further))
         assertNull(offer(chapter(0.76f), further))
         assertNull(offer(chapter(0.95f), further))

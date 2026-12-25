@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Oturum kapatılsın mı?</string>
     <string name="account_sign_out_confirm_body">Kitaplığın bu cihazda kalır. Oturum kapalıyken eşitleme duraklatılır. Henüz eşitlenmemiş bazı değişiklikler kaybolabilir.</string>
     <string name="account_what_syncs">Neler eşitlenir</string>
-    <string name="account_what_syncs_local">Okuma geçmişi, uzantılar ve uygulama ayarları bu cihazda kalır.</string>
+    <string name="account_what_syncs_local">Her romanda en son açtığınız bölüm ve zamanı diğer cihazlarınızda da görünür. Okuma geçmişinin geri kalanı, uzantılar ve uygulama ayarları bu cihazda kalır.</string>
     <string name="account_what_syncs_books">İçe aktarılan EPUB ve TXT kitaplar</string>
     <string name="account_what_syncs_pin">Gizli kategorilerin PIN’i</string>
     <string name="account_what_syncs_reading">Okunan bölümler ve okuma konumu</string>

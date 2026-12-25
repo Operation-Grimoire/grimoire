@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">ออกจากระบบหรือไม่</string>
     <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ การเปลี่ยนแปลงบางอย่างที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
     <string name="account_what_syncs">สิ่งที่ซิงค์</string>
-    <string name="account_what_syncs_local">ประวัติการอ่าน ส่วนขยาย และการตั้งค่าแอปจะอยู่ในอุปกรณ์นี้เท่านั้น</string>
+    <string name="account_what_syncs_local">ตอนล่าสุดที่คุณเปิดในแต่ละเรื่องพร้อมเวลาจะแสดงบนอุปกรณ์อื่นของคุณด้วย ประวัติการอ่านส่วนที่เหลือ ส่วนขยาย และการตั้งค่าแอปจะอยู่ในอุปกรณ์นี้เท่านั้น</string>
     <string name="account_what_syncs_books">หนังสือ EPUB และ TXT ที่นำเข้า</string>
     <string name="account_what_syncs_pin">PIN ของหมวดหมู่ที่ซ่อน</string>
     <string name="account_what_syncs_reading">บทที่อ่านแล้วและตำแหน่งที่อ่าน</string>

@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">सहेजे बिना बाहर निकलें</string>
     <string name="reader_offer_chapter">दूसरे डिवाइस पर आपने पिछली बार “%1$s” पढ़ा</string>
     <string name="reader_offer_finished">आपने यह अध्याय दूसरे डिवाइस पर पूरा कर लिया</string>
-    <string name="reader_offer_further">आप दूसरे डिवाइस पर आगे तक पढ़ चुके थे (%1$d%%)</string>
+    <string name="reader_offer_further">आप इस अध्याय में आगे तक पढ़ चुके थे (%1$d%%)</string>
     <string name="reader_offer_go_there">वहाँ जाएँ</string>
     <string name="reader_offer_opened">दूसरे डिवाइस पर जहाँ आप थे, वहीं खोला गया</string>
     <string name="reader_orientation_auto">ऑटो</string>

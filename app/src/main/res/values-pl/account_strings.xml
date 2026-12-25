@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Wylogować się?</string>
     <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
     <string name="account_what_syncs">Co jest synchronizowane</string>
-    <string name="account_what_syncs_local">Historia czytania, rozszerzenia i ustawienia aplikacji zostają na tym urządzeniu.</string>
+    <string name="account_what_syncs_local">Ostatnio otwarty rozdział w każdej powieści wraz z jego godziną pojawia się też na innych urządzeniach. Reszta historii czytania, rozszerzenia i ustawienia aplikacji zostają na tym urządzeniu.</string>
     <string name="account_what_syncs_books">Zaimportowane książki EPUB i TXT</string>
     <string name="account_what_syncs_pin">PIN ukrytych kategorii</string>
     <string name="account_what_syncs_reading">Przeczytane rozdziały i miejsce czytania</string>

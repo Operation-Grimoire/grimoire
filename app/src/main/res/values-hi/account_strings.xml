@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">साइन आउट करें?</string>
     <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। साइन आउट रहने पर सिंक रुक जाता है। जो बदलाव सिंक नहीं हुए हैं उनमें से कुछ खो सकते हैं।</string>
     <string name="account_what_syncs">क्या सिंक होता है</string>
-    <string name="account_what_syncs_local">पढ़ने का इतिहास, एक्सटेंशन और ऐप सेटिंग इसी डिवाइस पर रहती हैं।</string>
+    <string name="account_what_syncs_local">हर उपन्यास में आपने जो आखिरी अध्याय खोला था, वह उसके समय के साथ आपके अन्य डिवाइस पर भी दिखता है। बाकी पढ़ने का इतिहास, एक्सटेंशन और ऐप सेटिंग इसी डिवाइस पर रहती हैं।</string>
     <string name="account_what_syncs_books">आयात की गई EPUB और TXT किताबें</string>
     <string name="account_what_syncs_pin">छिपी श्रेणियों का PIN</string>
     <string name="account_what_syncs_reading">पढ़े गए अध्याय और पढ़ने की जगह</string>

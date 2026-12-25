@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Вийти?</string>
     <string name="account_sign_out_confirm_body">Бібліотека залишиться на цьому пристрої. Поки ви не ввійдете знову, синхронізацію призупинено. Частину несинхронізованих змін може бути втрачено.</string>
     <string name="account_what_syncs">Що синхронізується</string>
-    <string name="account_what_syncs_local">Історія читання, розширення й налаштування застосунку залишаються на цьому пристрої.</string>
+    <string name="account_what_syncs_local">Останній відкритий розділ кожної новели та час його відкриття також показуються на інших ваших пристроях. Решта історії читання, розширення й налаштування застосунку залишаються на цьому пристрої.</string>
     <string name="account_what_syncs_books">Імпортовані книжки EPUB і TXT</string>
     <string name="account_what_syncs_pin">PIN-код прихованих категорій</string>
     <string name="account_what_syncs_reading">Прочитані розділи й місце читання</string>

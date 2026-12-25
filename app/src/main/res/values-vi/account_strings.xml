@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Đăng xuất?</string>
     <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_what_syncs">Nội dung được đồng bộ</string>
-    <string name="account_what_syncs_local">Lịch sử đọc, tiện ích và cài đặt ứng dụng chỉ lưu trên thiết bị này.</string>
+    <string name="account_what_syncs_local">Chương bạn mở gần nhất trong mỗi truyện cùng thời gian mở cũng hiển thị trên các thiết bị khác. Phần lịch sử đọc còn lại, tiện ích và cài đặt ứng dụng chỉ lưu trên thiết bị này.</string>
     <string name="account_what_syncs_books">Sách EPUB và TXT đã nhập</string>
     <string name="account_what_syncs_pin">Mã PIN của danh mục ẩn</string>
     <string name="account_what_syncs_reading">Chương đã đọc và vị trí đọc</string>

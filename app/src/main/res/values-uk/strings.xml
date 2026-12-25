@@ -119,10 +119,10 @@
     <string name="library_remove_here">Книга зникне з вашої бібліотеки.</string>
     <string name="library_remove_keeps_file">Її файл залишиться в Book Locker.</string>
     <plurals name="library_remove_novels_title">
-        <item quantity="one">Вилучити %1$d роман з бібліотеки?</item>
-        <item quantity="few">Вилучити %1$d романи з бібліотеки?</item>
-        <item quantity="many">Вилучити %1$d романів з бібліотеки?</item>
-        <item quantity="other">Вилучити %1$d роману з бібліотеки?</item>
+        <item quantity="one">Вилучити %1$d новелу з бібліотеки?</item>
+        <item quantity="few">Вилучити %1$d новели з бібліотеки?</item>
+        <item quantity="many">Вилучити %1$d новел з бібліотеки?</item>
+        <item quantity="other">Вилучити %1$d новели з бібліотеки?</item>
     </plurals>
     <string name="library_remove_imported">Імпортовані книги: %1$d.</string>
     <string name="library_remove_novels_everywhere">Вони зникнуть з бібліотеки на всіх ваших пристроях.</string>
@@ -130,10 +130,10 @@
     <string name="library_remove_keeps_files">Файли в Book Locker залишаться там.</string>
     <string name="library_removed">Вилучено з бібліотеки</string>
     <plurals name="library_removed_novels">
-        <item quantity="one">Вилучено %1$d роман</item>
-        <item quantity="few">Вилучено %1$d романи</item>
-        <item quantity="many">Вилучено %1$d романів</item>
-        <item quantity="other">Вилучено %1$d роману</item>
+        <item quantity="one">Вилучено %1$d новелу</item>
+        <item quantity="few">Вилучено %1$d новели</item>
+        <item quantity="many">Вилучено %1$d новел</item>
+        <item quantity="other">Вилучено %1$d новели</item>
     </plurals>
 
     <!-- Library selection and category picker -->

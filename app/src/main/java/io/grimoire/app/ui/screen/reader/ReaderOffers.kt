@@ -5,11 +5,11 @@ import io.grimoire.app.data.local.entity.KeptPlaceEntity
 import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
 import io.grimoire.reading.place.effectivePlace
+import io.grimoire.reading.place.shownPercent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToInt
 
 /** What the reader is told of the account's other devices, one thing at a time. The page never moves by itself. */
 internal sealed interface ReaderOffer {
@@ -17,7 +17,7 @@ internal sealed interface ReaderOffer {
     data object Opened : ReaderOffer
 
     data class Further(val fraction: Double) : ReaderOffer {
-        val percent: Int get() = (fraction * 100).roundToInt()
+        val percent: Int get() = shownPercent(fraction)
     }
 
     /** The open chapter was finished on another device. */

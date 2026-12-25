@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">Leave without saving</string>
     <string name="reader_offer_chapter">You last read “%1$s” on another device</string>
     <string name="reader_offer_finished">You finished this chapter on another device</string>
-    <string name="reader_offer_further">You were further on another device (%1$d%%)</string>
+    <string name="reader_offer_further">You were further in this chapter (%1$d%%)</string>
     <string name="reader_offer_go_there">Go there</string>
     <string name="reader_offer_opened">Opened at your place from another device</string>
     <string name="reader_orientation_auto">Auto</string>

@@ -2,7 +2,7 @@
   "android": [
     {
       "category": "fix",
-      "text": "\"What syncs\" says that reading history stays on this device."
+      "text": "\"What syncs\" explains that the last opened chapter of each novel syncs with its time to other devices, while the rest of your reading history stays on this device."
     }
   ],
   "desktop": []
