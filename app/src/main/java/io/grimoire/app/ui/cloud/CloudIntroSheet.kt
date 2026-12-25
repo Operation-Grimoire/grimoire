@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,8 +72,12 @@ internal fun CloudIntroSheetContent(
     modifier: Modifier = Modifier,
 ) {
     val config = LocalConfiguration.current
-    val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE && config.screenWidthDp >= 560
-    val isCompactHeight = config.screenHeightDp < 640
+    val density = LocalDensity.current
+    val containerSize = LocalWindowInfo.current.containerSize
+    val widthDp = with(density) { containerSize.width.toDp() }
+    val heightDp = with(density) { containerSize.height.toDp() }
+    val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE && widthDp >= 560.dp
+    val isCompactHeight = heightDp < 640.dp
     val findLaterPath = stringResource(
         R.string.cloud_intro_find_later,
         stringResource(R.string.more_title),
