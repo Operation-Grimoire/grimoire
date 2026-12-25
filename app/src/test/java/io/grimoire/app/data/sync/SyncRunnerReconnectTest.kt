@@ -579,6 +579,39 @@ class SyncRunnerReconnectTest {
         }
     }
 
+    @Test fun sendWaitingRespectsServerRetryAfterOn429WithoutThrottledMark() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+
+        // Gateway/pull/push 429 with retryAfterSeconds and throttled = false sets heldUntil without Session.full.
+        install.exec("UPDATE novels SET userRating = 8")
+        remote.pushRefusals += SyncRemoteException(
+            RemoteFailure.UNAVAILABLE,
+            "gateway 429",
+            retryAfterSeconds = 120,
+            throttled = false,
+        )
+        runner.syncNow()
+        runCurrent()
+        val failed = runner.status.value as SyncStatus.Failed
+        assertEquals(RemoteFailure.UNAVAILABLE, failed.failure)
+        remote.calls.clear()
+
+        // Automatic background retry (SendOnLeaveWorker -> sendWaiting) must NOT break the server's Retry-After.
+        advanceTimeBy(30_000L)
+        assertEquals(SyncRunner.Sending.LATER, runner.sendWaiting())
+        runCurrent()
+        assertEquals(emptyList<String>(), remote.calls)
+        assertEquals(1L, count("sync_outbox WHERE rejection IS NULL"))
+
+        // Once the named 120 s wait expires, sendWaiting sends the waiting edit cleanly.
+        advanceTimeBy(90_001L)
+        assertEquals(SyncRunner.Sending.DONE, runner.sendWaiting())
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(0L, count("sync_outbox WHERE rejection IS NULL"))
+    }
+
     private companion object {
         const val INTERVAL = 15 * 60_000L
     }

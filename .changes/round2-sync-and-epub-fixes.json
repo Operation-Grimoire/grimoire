@@ -19,6 +19,10 @@
     {
       "category": "fix",
       "text": "Include the installed source name when syncing novels so other devices can identify missing extensions"
+    },
+    {
+      "category": "fix",
+      "text": "Clear chapters read on other devices from the weekly chart when clearing reading history, and avoid double-counting chapters or counting Incognito reads after migrating a novel"
     }
   ],
   "desktop": []

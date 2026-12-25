@@ -1746,8 +1746,8 @@ class LibraryMirror(
 
         /**
          * Each trigger appends a note and does nothing else, but for progress: the reader
-         * saves it at every stop, so its note takes the place of the one before. The last two
-         * append none: they forget what a chapter's new place or read state answers, whoever writes it. A trigger fires on a
+         * saves it at every stop, so its note takes the place of the one before. The last one
+         * appends none: it forgets what a chapter's new place or read state answers, whoever writes it. A trigger fires on a
          * statement that names its column even when the value stays, so each one
          * checks that something changed.
          */
