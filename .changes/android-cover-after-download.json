@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "The cover appears on the novel page as soon as a book is downloaded."
+    }
+  ],
+  "desktop": []
+}

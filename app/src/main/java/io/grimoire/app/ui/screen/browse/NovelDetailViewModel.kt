@@ -509,7 +509,8 @@ class NovelDetailViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observe(id) else flowOf(null) }
-                .collect { row -> if (row != null) _isFavorite.value = row.favorite }
+                // A book's download brings its cover and description while the page is open.
+                .collect { row -> if (row != null) show(row, details = isLocal || isEpubSource) }
         }
         // If the user installs the missing extension inline, clear the missing state and reload.
         viewModelScope.launch {
@@ -611,15 +612,7 @@ class NovelDetailViewModel @Inject constructor(
         _sourceMissing.value = true
         cachedNovelId = existing.id
         _liveNovelId.value = existing.id
-        _novel.value = existing.toNovel()
-        _overrides.value = existing.toOverrides()
-        _isFavorite.value = existing.favorite
-        _notifyOnNewChapters.value = existing.notifyOnNewChapters
-        _notifyOnNewLockedChapters.value = existing.notifyOnNewLockedChapters
-        _autoDownloadNewChapters.value = existing.autoDownloadNewChapters
-        _userRating.value = existing.userRating
-        _chapterSort.value = ChapterSort.entries.getOrElse(existing.chapterSortOrder) { ChapterSort.NUMBER_ASC }
-        _categoryId.value = existing.categoryId
+        show(existing, details = true)
         _isLoadingNovel.value = false
         _isLoadingChapters.value = false
     }
@@ -637,15 +630,7 @@ class NovelDetailViewModel @Inject constructor(
         }
         cachedNovelId = existing.id
         _liveNovelId.value = existing.id
-        _novel.value = existing.toNovel()
-        _overrides.value = existing.toOverrides()
-        _isFavorite.value = existing.favorite
-        _notifyOnNewChapters.value = existing.notifyOnNewChapters
-        _notifyOnNewLockedChapters.value = existing.notifyOnNewLockedChapters
-        _autoDownloadNewChapters.value = existing.autoDownloadNewChapters
-        _userRating.value = existing.userRating
-        _chapterSort.value = ChapterSort.entries.getOrElse(existing.chapterSortOrder) { ChapterSort.NUMBER_ASC }
-        _categoryId.value = existing.categoryId
+        show(existing, details = true)
         _isLoadingNovel.value = false
         _isLoadingChapters.value = false
     }
@@ -875,15 +860,7 @@ class NovelDetailViewModel @Inject constructor(
                     }
                     cachedNovelId = existing.id
                     _liveNovelId.value = existing.id
-                    _novel.value = existing.toNovel()
-                    _overrides.value = existing.toOverrides()
-                    _isFavorite.value = existing.favorite
-                    _notifyOnNewChapters.value = existing.notifyOnNewChapters
-                    _notifyOnNewLockedChapters.value = existing.notifyOnNewLockedChapters
-                    _autoDownloadNewChapters.value = existing.autoDownloadNewChapters
-                    _userRating.value = existing.userRating
-                    _chapterSort.value = ChapterSort.entries.getOrElse(existing.chapterSortOrder) { ChapterSort.NUMBER_ASC }
-                    _categoryId.value = existing.categoryId
+                    show(existing, details = true)
                     _isLoadingNovel.value = false
                     loadChaptersFromDb(existing.id, src, existing.toNovel())
                     return
@@ -924,7 +901,6 @@ class NovelDetailViewModel @Inject constructor(
             val existing = novelDao.getBySourceUrl(canonicalSourceId, novelUrl)
             // Carry the user's overrides across the refresh so the source can never
             // clobber a custom cover or edited metadata field.
-            _overrides.value = existing?.toOverrides() ?: NovelOverrides()
             val upsertId = novelDao.upsert(novel.toEntity(
                 sourceId = canonicalSourceId,
                 existingId = existing?.id ?: 0L,
@@ -948,16 +924,10 @@ class NovelDetailViewModel @Inject constructor(
             ))
             cachedNovelId = existing?.id ?: upsertId
             _liveNovelId.value = cachedNovelId
-            _isFavorite.value = existing?.favorite ?: false
             if (existing?.favorite != true) {
                 recordBrowseHistory(cachedNovelId, novel.url, novel.title, novel.thumbnailUrl)
             }
-            _notifyOnNewChapters.value = existing?.notifyOnNewChapters ?: false
-            _notifyOnNewLockedChapters.value = existing?.notifyOnNewLockedChapters ?: false
-            _autoDownloadNewChapters.value = existing?.autoDownloadNewChapters ?: false
-            _userRating.value = existing?.userRating
-            _chapterSort.value = ChapterSort.entries.getOrElse(existing?.chapterSortOrder ?: 0) { ChapterSort.NUMBER_ASC }
-            _categoryId.value = existing?.categoryId
+            novelDao.getById(cachedNovelId)?.let { show(it, details = false) }
         }.onFailure { e ->
             if (e is CancellationException) throw e
             if (e is CloudflareException) _cloudflareBlocked.value = true
