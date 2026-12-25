@@ -18,7 +18,7 @@ private const val MIN_SLOT_TO_FONT_RATIO = 6.0f
  * Measurement of one action label at a candidate scale inside its slot width.
  *
  * [breaksInsideWord] is true when two-line layout wraps mid-word (not at whitespace,
- * a hyphen/dash, or a spaceless script boundary such as CJK or Thai).
+ * a hyphen/dash, a non-numeric slash, or a spaceless script boundary such as CJK or Thai).
  */
 data class NovelActionLabelMeasurement(
     val minIntrinsicWidthPx: Float,
@@ -80,13 +80,13 @@ fun novelActionSlotTextWidthPx(
 /**
  * Plans the column count, single shared label scale, and per-label single-line ellipsis
  * fallback for [NovelActionRow]:
- * 1. Prefer the largest scale where every label fits in two lines without overflowing or
- *    breaking inside a word.
+ * 1. Evaluates scales lazily from largest to smallest and returns immediately on the first
+ *    scale where every label fits in two lines without overflowing or breaking inside a word.
  * 2. If a multi-word label still exceeds two lines (for example a very long custom category
- *    name with several words), keep the largest scale where no word breaks mid-word so it
+ *    name with several words), keeps the largest scale where no word breaks mid-word so it
  *    wraps at spaces and ellipsizes on line two without shrinking the row unnecessarily.
- * 3. If a single word still exceeds the slot at the smallest allowed scale, use that scale
- *    uniformly across the row and force single-line ellipsis on labels that would otherwise
+ * 3. If a single word still exceeds the slot at the smallest allowed scale, uses that scale
+ *    uniformly across the row and forces single-line ellipsis on labels that would otherwise
  *    break inside a word.
  */
 fun planNovelActionRow(
@@ -122,55 +122,54 @@ fun planNovelActionRow(
         )
     }
 
-    val measurementsByScale = scales.map { scale ->
-        scale to labels.map { label -> measure(label, scale, slotTextWidth) }
-    }
+    var firstCleanWordFitScale: Float? = null
+    var lastScale = scales.first()
+    var lastMeasures: List<NovelActionLabelMeasurement> = emptyList()
 
-    val cleanFullFit = measurementsByScale.firstOrNull { (_, measures) ->
-        measures.all { m ->
-            !m.breaksInsideWord &&
-                !m.hasVisualOverflow &&
-                ceil(m.minIntrinsicWidthPx).toInt() <= slotTextWidth
-        }
-    }
-    if (cleanFullFit != null) {
-        return NovelActionRowPlan(
-            columns = columns,
-            scale = cleanFullFit.first,
-            singleLineLabels = List(labels.size) { false },
-        )
-    }
-
-    val cleanWordFit = measurementsByScale.firstOrNull { (_, measures) ->
-        measures.all { m ->
+    for (scale in scales) {
+        val measures = labels.map { label -> measure(label, scale, slotTextWidth) }
+        val allWordClean = measures.all { m ->
             !m.breaksInsideWord && ceil(m.minIntrinsicWidthPx).toInt() <= slotTextWidth
         }
+        if (allWordClean && measures.none { it.hasVisualOverflow }) {
+            return NovelActionRowPlan(
+                columns = columns,
+                scale = scale,
+                singleLineLabels = List(labels.size) { false },
+            )
+        }
+        if (allWordClean && firstCleanWordFitScale == null) {
+            firstCleanWordFitScale = scale
+        }
+        lastScale = scale
+        lastMeasures = measures
     }
-    if (cleanWordFit != null) {
+
+    if (firstCleanWordFitScale != null) {
         return NovelActionRowPlan(
             columns = columns,
-            scale = cleanWordFit.first,
+            scale = firstCleanWordFitScale,
             singleLineLabels = List(labels.size) { false },
         )
     }
 
-    val (fallbackScale, fallbackMeasures) = measurementsByScale.last()
     val singleLineLabels = labels.indices.map { index ->
-        val m = fallbackMeasures[index]
+        val m = lastMeasures[index]
         m.breaksInsideWord ||
             (ceil(m.minIntrinsicWidthPx).toInt() > slotTextWidth && !hasWordBreakOpportunity(labels[index]))
     }
     return NovelActionRowPlan(
         columns = columns,
-        scale = fallbackScale,
+        scale = lastScale,
         singleLineLabels = singleLineLabels,
     )
 }
 
 /**
  * Returns true if breaking [text] at [lineEnd] splits a word in two.
- * Whitespace, hyphens/dashes, and scripts written without inter-word spaces (CJK, Thai,
- * Lao, Khmer, Myanmar) are valid break boundaries.
+ * Whitespace, hyphens/dashes, non-numeric slashes (e.g. `Action/Adventure`, but not `10/10`),
+ * and scripts written without inter-word spaces (CJK, Thai, Lao, Khmer, Myanmar) are valid
+ * break boundaries.
  */
 fun isMidWordBreak(text: String, lineEnd: Int): Boolean {
     if (lineEnd <= 0 || lineEnd >= text.length) return false
@@ -178,19 +177,29 @@ fun isMidWordBreak(text: String, lineEnd: Int): Boolean {
     val after = text[lineEnd]
     if (before.isWhitespace() || after.isWhitespace()) return false
     if (before == '-' || before == '\u2010' || before == '\u2013' || before == '\u2014') return false
+    if (before == '/' && !after.isDigit()) return false
     if (isSpacelessScript(before) || isSpacelessScript(after)) return false
     return true
 }
 
-private fun hasWordBreakOpportunity(text: String): Boolean =
-    text.any {
-        it.isWhitespace() ||
-            it == '-' ||
-            it == '\u2010' ||
-            it == '\u2013' ||
-            it == '\u2014' ||
-            isSpacelessScript(it)
+private fun hasWordBreakOpportunity(text: String): Boolean {
+    for (i in text.indices) {
+        val ch = text[i]
+        if (ch.isWhitespace() ||
+            ch == '-' ||
+            ch == '\u2010' ||
+            ch == '\u2013' ||
+            ch == '\u2014' ||
+            isSpacelessScript(ch)
+        ) {
+            return true
+        }
+        if (ch == '/' && i + 1 < text.length && !text[i + 1].isDigit()) {
+            return true
+        }
     }
+    return false
+}
 
 private fun isSpacelessScript(ch: Char): Boolean {
     val code = ch.code

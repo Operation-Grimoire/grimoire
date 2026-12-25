@@ -306,14 +306,61 @@ class NovelActionRowLayoutTest {
     }
 
     @Test
-    fun `isMidWordBreak distinguishes word splits from spaces hyphens and spaceless scripts`() {
+    fun `isMidWordBreak distinguishes word splits from spaces hyphens slashes and spaceless scripts`() {
         assertTrue(isMidWordBreak("Uncategorized", 12))
         assertFalse(isMidWordBreak("In library", 2))
         assertFalse(isMidWordBreak("Sci-Fi", 4))
+        assertFalse(isMidWordBreak("Action/Adventure", 7))
+        assertTrue(isMidWordBreak("Rated 10/10", 9))
         assertFalse(isMidWordBreak("ライブラリに追加済み", 6))
         assertFalse(isMidWordBreak("ไม่มีหมวดหมู่", 5))
         assertTrue(isMidWordBreak("بدونفئة", 4))
         assertFalse(isMidWordBreak("بدون فئة", 4))
+    }
+
+    @Test
+    fun `slash-separated category wraps cleanly after slash without shrinking row`() {
+        val labels = listOf("Action/Adventure", "In library", "Website", "Rate")
+        val plan = planNovelActionRow(
+            labels = labels,
+            availableWidthPx = 344,
+            gapPx = 4,
+            buttonHorizontalPaddingPx = 2,
+            baseFontSizePx = 12f,
+        ) { label, scale, maxWidth ->
+            // Simulate Android StaticLayout breaking cleanly after '/' into "Action/" + "Adventure".
+            if (label == "Action/Adventure") {
+                val maxTokenWidth = maxOf("Action/".length, "Adventure".length) * 6.8f * scale
+                NovelActionLabelMeasurement(
+                    minIntrinsicWidthPx = maxTokenWidth,
+                    hasVisualOverflow = false,
+                    breaksInsideWord = isMidWordBreak(label, 7),
+                )
+            } else {
+                simulateMeasure(label, scale, maxWidth)
+            }
+        }
+        assertEquals(4, plan.columns)
+        assertEquals(1.0f, plan.scale, 0.0001f)
+        assertEquals(listOf(false, false, false, false), plan.singleLineLabels)
+    }
+
+    @Test
+    fun `planNovelActionRow stops measuring once full scale fits cleanly`() {
+        val labels = listOf("Uncategorized", "In library", "Website", "Rate")
+        var measureCalls = 0
+        val plan = planNovelActionRow(
+            labels = labels,
+            availableWidthPx = 395,
+            gapPx = 4,
+            buttonHorizontalPaddingPx = 2,
+            baseFontSizePx = 12f,
+        ) { label, scale, maxWidth ->
+            measureCalls++
+            simulateMeasure(label, scale, maxWidth)
+        }
+        assertEquals(1.0f, plan.scale, 0.0001f)
+        assertEquals("Should only measure once per label at 1.0f when it already fits", labels.size, measureCalls)
     }
 
     @Test
