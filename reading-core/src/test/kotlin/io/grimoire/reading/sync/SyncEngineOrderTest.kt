@@ -377,6 +377,77 @@ open class SyncEngineOrderTest {
         assertEquals(service.live(), again.store.records)
     }
 
+    /**
+     * An edit went alone, to find the one the service cannot read, and its answer was lost. The edit
+     * before it goes first then, so that there is something to compare it with, and a pull may come between.
+     */
+    @Test fun aPullThatPassesAPushOfASearchLosesNothing() = runBlocking {
+        val a = Device()
+        val b = Device()
+        a.sync(); b.sync()
+        val bad = read(100)
+        listOf(bad, read(101), read(102)).forEach { a.engine.queue(it) }
+        service.unreadable = { it == bad }
+        service.pushes.clear()
+        // All three, then the first alone, then the second.
+        service.beforePush = { if (service.pushes.size == 2) service.loseNextPushAnswer = true }
+        a.syncFails()
+        service.beforePush = null
+        val lost = service.pushes.last()
+        assertEquals(listOf(read(101)), lost.edits.map { it.edit })
+
+        // Another device changes the same chapter. The first edit finds no room, and the pull runs.
+        now += 1_000
+        b.sync(); b.engine.queue(read(101, read = false)); b.sync()
+        service.capped = true
+        a.syncFails()
+        fun Device.isRead(chapter: Int) = (store.records[ref(chapter)] as SyncRecord.ChapterState?)?.read
+        assertEquals(false, a.isRead(101))
+        assertEquals(listOf(lost.token), a.store.outbox.values.mapNotNull { it.batch }.distinct())
+
+        // Two pushes wait for their answers now.
+        service.capped = false
+        service.failPush = service.pushes.size + 1
+        a.syncFails()
+        assertEquals(2, a.store.outbox.values.mapNotNull { it.batch }.distinct().size)
+        service.failPush = null
+        a.sync()
+        assertEquals("The older answer does not win", false, a.isRead(101))
+        assertEquals(service.live(), a.store.records)
+        assertEquals(listOf(bad to Rejection.INVALID), a.store.outbox.values.map { it.edit to it.rejection })
+    }
+
+    /** The first answer to a push says what was so then. What is deleted since, a pull of everything does not name. */
+    @Test fun anAnswerDuringAPullOfEverythingDoesNotBringBackWhatIsGone() = runBlocking {
+        val a = Device()
+        val b = Device()
+        a.sync()
+        repeat(5) { b.engine.queue(read(100 + it)) }
+        b.sync()
+        val gone = SyncEdit.PutCategory("cat_gone", name = "Gone")
+        a.engine.queue(gone)
+        service.loseNextPushAnswer = true
+        a.syncFails()
+        b.sync()
+        b.engine.queue(SyncEdit.DeleteCategory(gone.categoryId)); b.sync()
+        service.prune()
+        service.pageSize = 2
+
+        // The lock goes before every edit. There is no room for it, so the pull of everything
+        // begins with the push still waiting, and stops before it is where the category was.
+        a.store.transaction { queueHiddenLock(HiddenLock.DISABLED, SyncClock.wallOnly { now }) }
+        service.capped = true
+        service.failPull = service.pulls + 3
+        a.syncFails()
+        assertTrue("In the middle of it", checkNotNull(a.store.transaction { state() }).fullResync)
+        assertEquals(1, a.store.outbox.values.count { it.batch != null })
+        service.capped = false
+        service.failPull = null
+        a.sync()
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(service.live(), a.store.records)
+    }
+
     /** An edit older than what the service has is answered with that, and the pull of everything has not come to it yet. */
     @Test fun anAnswerDuringAPullOfEverythingStays() = runBlocking {
         val a = Device()

@@ -493,6 +493,8 @@ class SyncEngine(
         // Not always the first of the queue: a place may have gone before older edits. Those
         // follow it while there is little room. Nobody remembers after a restart that there was, so
         // a push that waits with a place in it is always repeated before anything else is sent.
+        // One without a place may wait while the edits before it go: when those are refused, its answer
+        // shows that the service can read. A pull may pass it meanwhile, see [keepAnswer].
         val waiting = unanswered().let { all -> all.filter { it.batch == all.first().batch } }
         if (waiting.isNotEmpty() && (room < MAX_BATCH || head.first().batch != null || waiting.any { it.edit.placeOf() != null })) return waiting
         val order = if (room < MAX_BATCH && skip.isEmpty()) (newestPlaces(limit) + head).distinctBy { it.position } else head

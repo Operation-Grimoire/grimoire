@@ -65,11 +65,12 @@ flowchart LR
   others, except one whose novel has an earlier edit in the queue. When the single edit has
   to wait as long as the full push, the limit is one of pushes and the size stays. Only a
   push that was answered is made smaller: an unanswered one goes again whole, wherever its
-  edits are in the queue (`SyncTransaction.unanswered`). It goes before anything else, also after a
-  restart, so there is never a second one.
+  edits are in the queue (`SyncTransaction.unanswered`). One that holds a place goes before
+  anything else also after a restart, when nobody remembers that there was little room.
 - **No pull runs while a push is unanswered,** so a repeated answer is never older
-  than the service state the device has stored. The one exception is a sync in which only the
-  hidden-categories lock was turned away at a rate limit: its pull may pass a push that waits.
+  than the service state the device has stored. There are two exceptions: a sync in which the
+  hidden-categories lock was turned away at a rate limit, and one in which that happened to an edit
+  queued before the push that waits, after a search was cut off.
   So an answer never replaces a newer record, and one that comes in the middle of a pull of all
   records is stored as from before that pull (`keepAnswer`). `sync` settles that push first, and
   `fetch`, which only pulls, does nothing and answers null. A push the service turned

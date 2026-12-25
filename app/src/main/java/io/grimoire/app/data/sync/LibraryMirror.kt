@@ -995,7 +995,7 @@ class LibraryMirror(
                 val again = said.read == null && READ in fields && askedAt(row) != null
                 queue(if (again) said.copy(read = ReadIntent(shownRead, ReadCause.EXPLICIT)) else said, at)
                 // The edit carries the time of the request to the service, where an older mark loses against it.
-                if (asked) forgetAsked(row.localId)
+                if (asked && (said.read != null || again)) forgetAsked(row.localId)
             }
             if (NEW in fields) reconcileStoredResume(novelId, id, row)
         }
