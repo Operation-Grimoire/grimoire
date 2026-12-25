@@ -78,4 +78,6 @@
     <string name="cloud_intro_benefit_locker">Simpan buku EPUB dan TXT impor di Book Locker</string>
     <string name="cloud_intro_not_now">Nanti saja</string>
     <string name="cloud_intro_find_later">Temukan kapan saja di %1$s › %2$s › %3$s</string>
+    <string name="cloud_intro_ghost_title">Lanjutkan dari tempat terakhir Anda</string>
+    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud menjaga bacaan Anda tetap sinkron di semua perangkat.</string>
 </resources>

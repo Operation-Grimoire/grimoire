@@ -78,4 +78,6 @@
     <string name="cloud_intro_benefit_locker">將匯入的 EPUB 與 TXT 書籍存放在 Book Locker 中</string>
     <string name="cloud_intro_not_now">暫不</string>
     <string name="cloud_intro_find_later">隨時可在「%1$s › %2$s › %3$s」中找到</string>
+    <string name="cloud_intro_ghost_title">從上次讀到的地方繼續</string>
+    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud 讓你的閱讀進度在所有裝置上保持同步。</string>
 </resources>

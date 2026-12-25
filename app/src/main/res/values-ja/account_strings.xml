@@ -78,4 +78,6 @@
     <string name="cloud_intro_benefit_locker">インポートした EPUB・TXT 書籍を Book Locker に保存</string>
     <string name="cloud_intro_not_now">今はしない</string>
     <string name="cloud_intro_find_later">いつでも「%1$s › %2$s › %3$s」から開けます</string>
+    <string name="cloud_intro_ghost_title">前回の続きからすぐ読める</string>
+    <string name="cloud_intro_ghost_subtitle">Grimoire Cloudは、すべての端末で読書状況を同期します。</string>
 </resources>

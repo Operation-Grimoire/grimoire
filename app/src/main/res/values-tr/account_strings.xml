@@ -78,4 +78,6 @@
     <string name="cloud_intro_benefit_locker">İçe aktarılan EPUB ve TXT kitaplarını Book Locker’da sakla</string>
     <string name="cloud_intro_not_now">Şimdi değil</string>
     <string name="cloud_intro_find_later">İstediğin zaman %1$s › %2$s › %3$s bölümünde bulabilirsin</string>
+    <string name="cloud_intro_ghost_title">Kaldığın yerden devam et</string>
+    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud okumanı tüm cihazlarında eşitler.</string>
 </resources>

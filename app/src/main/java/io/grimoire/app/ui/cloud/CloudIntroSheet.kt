@@ -40,8 +40,18 @@ import io.grimoire.ui.icon.CloudUpload
 import io.grimoire.ui.icon.LocalLibrary
 import io.grimoire.ui.icon.MenuBook
 
+internal enum class CloudIntroVariant {
+    /** Original continuity-arc sheet ("Grimoire Cloud"). */
+    Classic,
+    /** Benefit-first title ("Pick up where you left off") with the Grimoire ghost illustration. */
+    Ghost,
+}
+
+/** Selected variant while the owner compares both options; keep only the chosen one at the end. */
+internal val ActiveCloudIntroVariant: CloudIntroVariant = CloudIntroVariant.Ghost
+
 /**
- * One-time Grimoire Cloud introduction bottom sheet (Option B: Reading Continuity Stage).
+ * One-time Grimoire Cloud introduction bottom sheet.
  * Swiping down or pressing Back dismisses as "Not now". Adapts cleanly to portrait,
  * landscape, small phones, 200% font scale, and RTL locales.
  */
@@ -51,6 +61,7 @@ internal fun CloudIntroBottomSheet(
     onSignIn: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    variant: CloudIntroVariant = ActiveCloudIntroVariant,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -61,6 +72,7 @@ internal fun CloudIntroBottomSheet(
         CloudIntroSheetContent(
             onSignIn = onSignIn,
             onDismiss = onDismiss,
+            variant = variant,
         )
     }
 }
@@ -70,6 +82,7 @@ internal fun CloudIntroSheetContent(
     onSignIn: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    variant: CloudIntroVariant = ActiveCloudIntroVariant,
 ) {
     val config = LocalConfiguration.current
     val density = LocalDensity.current
@@ -78,6 +91,14 @@ internal fun CloudIntroSheetContent(
     val heightDp = with(density) { containerSize.height.toDp() }
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE && widthDp >= 560.dp
     val isCompactHeight = heightDp < 640.dp
+    val titleRes = when (variant) {
+        CloudIntroVariant.Classic -> R.string.onboarding_cloud_title
+        CloudIntroVariant.Ghost -> R.string.cloud_intro_ghost_title
+    }
+    val subtitleRes = when (variant) {
+        CloudIntroVariant.Classic -> R.string.cloud_intro_subtitle
+        CloudIntroVariant.Ghost -> R.string.cloud_intro_ghost_subtitle
+    }
     val findLaterPath = stringResource(
         R.string.cloud_intro_find_later,
         stringResource(R.string.more_title),
@@ -99,9 +120,12 @@ internal fun CloudIntroSheetContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(0.95f),
             ) {
-                CloudIntroIllustration(height = 128.dp)
+                when (variant) {
+                    CloudIntroVariant.Classic -> CloudIntroIllustration(height = 128.dp)
+                    CloudIntroVariant.Ghost -> CloudIntroGhostIllustration(height = 132.dp)
+                }
                 Text(
-                    text = stringResource(R.string.onboarding_cloud_title),
+                    text = stringResource(titleRes),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -145,16 +169,19 @@ internal fun CloudIntroSheetContent(
                 .navigationBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
         ) {
-            CloudIntroIllustration(height = if (isCompactHeight) 118.dp else 148.dp)
+            when (variant) {
+                CloudIntroVariant.Classic -> CloudIntroIllustration(height = if (isCompactHeight) 118.dp else 148.dp)
+                CloudIntroVariant.Ghost -> CloudIntroGhostIllustration(height = if (isCompactHeight) 124.dp else 156.dp)
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = stringResource(R.string.onboarding_cloud_title),
+                    text = stringResource(titleRes),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = stringResource(R.string.cloud_intro_subtitle),
+                    text = stringResource(subtitleRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

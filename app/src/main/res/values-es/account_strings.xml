@@ -78,4 +78,6 @@
     <string name="cloud_intro_benefit_locker">Guarda tus libros EPUB y TXT importados en Book Locker</string>
     <string name="cloud_intro_not_now">Ahora no</string>
     <string name="cloud_intro_find_later">Encuéntralo siempre en %1$s › %2$s › %3$s</string>
+    <string name="cloud_intro_ghost_title">Sigue justo donde lo dejaste</string>
+    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud mantiene tu lectura sincronizada en todos tus dispositivos.</string>
 </resources>

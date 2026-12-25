@@ -78,4 +78,6 @@
     <string name="cloud_intro_benefit_locker">आयात की गई EPUB और TXT किताबें Book Locker में रखें</string>
     <string name="cloud_intro_not_now">अभी नहीं</string>
     <string name="cloud_intro_find_later">इसे कभी भी %1$s › %2$s › %3$s में पाएँ</string>
+    <string name="cloud_intro_ghost_title">जहाँ छोड़ा था, वहीं से आगे पढ़ें</string>
+    <string name="cloud_intro_ghost_subtitle">Grimoire Cloud आपके सभी डिवाइस पर आपकी पढ़ाई को सिंक रखता है।</string>
 </resources>
