@@ -157,6 +157,8 @@ arithmetic for every app; an app only finds its top line and scrolls to it.
   that was there, at most a line earlier.
 - **Opening writes nothing**, and neither does another font size, a turned screen, or a
   bar that comes and goes. Only a move of the reader or read-aloud does.
+- **Going to an offered place** stores that place, also when the page ends before it is at
+  the top. The end that shows then was not read.
 - **Only the number travels**, never a paragraph's: two apps may split a chapter
   differently.
 

@@ -306,17 +306,22 @@ fun ReaderScreen(
     val configuration = LocalConfiguration.current
     val layoutKey = listOf(fontSize, lineHeightTimes10, readerFont, textLayout, paragraphSpacing, configuration.screenWidthDp, LocalDensity.current)
     val laidOut = remember(projection) { arrayOf<Any?>(null) }
-    LaunchedEffect(listState, currentChapter?.id, pagesChapterId, restoredScrollContent, projection, layoutKey) {
+    val jump by viewModel.jump.collectAsStateWithLifecycle()
+    val jumped = remember(projection) { booleanArrayOf(false) }
+    LaunchedEffect(listState, currentChapter?.id, pagesChapterId, restoredScrollContent, projection, layoutKey, jump) {
         val chapterId = currentChapter?.id ?: return@LaunchedEffect
         val observedProjection = projection ?: return@LaunchedEffect
         val content = readerContent ?: return@LaunchedEffect
-        if (page == null || pagesChapterId != chapterId || restoredScrollContent !== readerContent) return@LaunchedEffect
+        if (page == null || jump != null || pagesChapterId != chapterId || restoredScrollContent !== readerContent) return@LaunchedEffect
         if (laidOut[0] != null && laidOut[0] != layoutKey) {
             withFrameNanos { }
             page.open(content.target())
         }
         laidOut[0] = layoutKey
         // Opening a page and laying it out anew is no move of the reader, so neither changes their place.
+        // After a jump the page can also move by itself, when it gets back the room of the offer.
+        if (jumped[0]) snapshotFlow { listState.isScrollInProgress }.first { it }
+        jumped[0] = false
         val start = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.first { it != start }
         snapshotFlow {
@@ -365,15 +370,19 @@ fun ReaderScreen(
         )
     }
 
-    // The reader took an offer: the page goes there as if they had scrolled.
-    val jump by viewModel.jump.collectAsStateWithLifecycle()
+    // The reader took an offer. They are at that place then, also when the page ends before it is at the
+    // top: the end of the chapter that shows then was not read.
     LaunchedEffect(jump, restoredScrollContent, projection) {
-        val target = jump ?: return@LaunchedEffect
-        if (projection == null || page == null || restoredScrollContent !== readerContent) return@LaunchedEffect
+        val (target, place) = jump ?: return@LaunchedEffect
+        val content = readerContent ?: return@LaunchedEffect
+        if (projection == null || page == null || restoredScrollContent !== content) return@LaunchedEffect
         positionInput.resetVisualInput()
         viewModel.userPosition(projection)
         try {
             page.open(target)
+            jumped[0] = true
+            content.shown = target
+            pagesChapterId?.let { viewModel.updateProgress(it, place.toFloat(), target.index, 0, projection) }
         } finally {
             viewModel.jumped()
         }

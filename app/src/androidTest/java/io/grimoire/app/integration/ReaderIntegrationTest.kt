@@ -342,6 +342,33 @@ class ReaderIntegrationTest {
         assertEquals(1f, second().readProgress, 0f)
     }
 
+    @Test fun goingToAFurtherPlaceNearTheEndIsNotReadingToTheEnd() = journey("further-place") {
+        val offered = 0.97
+        openFirst()
+        io {
+            db.openHelper.writableDatabase.execSQL(
+                "INSERT INTO kept_places (chapterId, fraction, keptAt) VALUES (1, $offered, ${System.currentTimeMillis()})",
+            )
+            db.invalidationTracker.refreshVersionsAsync()
+        }
+        waitText(context.getString(R.string.reader_offer_further, 97))
+        snapshot("further-place-offered")
+        compose.onNodeWithText(context.getString(R.string.reader_offer_go_there)).performClick()
+        // The end of the text shows now, below the place.
+        waitText(context.getString(R.string.reader_next_chapter))
+        compose.waitUntil(10_000) { first().readProgress > 0f }
+        Thread.sleep(1_000)
+        compose.waitForIdle()
+        assertEquals(offered.toFloat(), first().readProgress, 0.0001f)
+        assertFalse(first().read)
+
+        // A move of the reader counts again.
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Integration paragraph", substring = true)))
+            .performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.85f, durationMillis = 600) }
+        compose.waitUntil(10_000) { first().readProgress < offered }
+        back()
+    }
+
     @Test fun restoredEndDoesNotMarkReadUntilExplicitNextNavigation() = journey("completion") {
         io {
             val saved = RoomSavedChapterDao(db)

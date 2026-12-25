@@ -33,6 +33,7 @@ TESTS = (
     "historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem",
     "onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels",
     "aChapterOnOneScreenIsReadOnceItWasShownAndLeft",
+    "goingToAFurtherPlaceNearTheEndIsNotReadingToTheEnd",
 )
 PACKAGE = "io.grimoire.app"
 # Sync's tables and store on the device's SQLite, through Room: an upgrade and the two directions.

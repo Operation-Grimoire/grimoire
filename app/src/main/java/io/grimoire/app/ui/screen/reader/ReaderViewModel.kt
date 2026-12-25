@@ -185,9 +185,9 @@ class ReaderViewModel @Inject constructor(
     /** The open chapter opened at a place from another device, and the reader has not moved since. */
     private val openedElsewhere = MutableStateFlow(false)
     private val otherChapter = MutableStateFlow<ReaderOffer.OtherChapter?>(null)
-    private val _jump = MutableStateFlow<PageTarget?>(null)
+    private val _jump = MutableStateFlow<ReaderJump?>(null)
     /** Where the reader asked the page to go. */
-    internal val jump: StateFlow<PageTarget?> = _jump.asStateFlow()
+    internal val jump: StateFlow<ReaderJump?> = _jump.asStateFlow()
     private val progressWriter: ReaderProgressWriter = ReaderProgressWriter(persistenceScope, onFailure = ::positionSaveFailed) { position ->
         checkpoints.flush()
         val checkpoint = position.checkpoint
@@ -449,7 +449,7 @@ class ReaderViewModel @Inject constructor(
         when (val offer = offer.value) {
             is ReaderOffer.Further -> {
                 val content = _content.value ?: return
-                _jump.value = ReaderPage.opening(content.projection, own = null, offer.fraction)
+                _jump.value = ReaderPage.opening(content.projection, own = null, offer.fraction)?.let { ReaderJump(it, offer.fraction) }
                 forgetOffer()
             }
             ReaderOffer.Finished -> {

@@ -38,6 +38,9 @@ internal data class PagePosition(val top: TopOfPage, val place: Double, val inde
 /** Where to open: at [offset] pixels in the item, or at the line or share of the image in [top]. */
 internal data class PageTarget(val index: Int, val offset: Int = 0, val top: TopOfPage? = null)
 
+/** The reader chose to go to [place], which is at [target]. */
+internal data class ReaderJump(val target: PageTarget, val place: Double)
+
 /**
  * The page of the reader and the rule for reading places (docs/sync.md): what is at its top edge, and
  * what to scroll there. [lines] of a paragraph are known once it was on the screen.
