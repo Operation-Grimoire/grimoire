@@ -259,7 +259,7 @@
     <string name="tts_error_source_unavailable">ソースを利用できません。オフラインで聴くには章をダウンロードしてください</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">履歴の記録を一時停止します</string>
+    <string name="more_incognito_summary">履歴の記録と読書の同期を一時停止します</string>
     <plurals name="more_updates_new"><item quantity="other">新着%1$d件</item></plurals>
     <string name="more_history_today">今日読みました</string>
     <string name="more_history_yesterday">昨日読みました</string>

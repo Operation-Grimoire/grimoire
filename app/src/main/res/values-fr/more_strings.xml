@@ -263,7 +263,7 @@
     <string name="tts_error_source_unavailable">Source indisponible. Téléchargez le chapitre pour l’écouter hors ligne</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Met votre historique en pause</string>
+    <string name="more_incognito_summary">Met en pause votre historique et la synchronisation de la lecture</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d nouveau</item><item quantity="many">%1$d nouveaux</item><item quantity="other">%1$d nouveaux</item></plurals>
     <string name="more_history_today">Lu aujourd’hui</string>
     <string name="more_history_yesterday">Lu hier</string>

@@ -259,7 +259,7 @@
     <string name="tts_error_source_unavailable">Nguồn không khả dụng. Hãy tải chương xuống để nghe ngoại tuyến</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Tạm dừng lịch sử của bạn</string>
+    <string name="more_incognito_summary">Tạm dừng lịch sử và đồng bộ việc đọc</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d mới</item></plurals>
     <string name="more_history_today">Đã đọc hôm nay</string>
     <string name="more_history_yesterday">Đã đọc hôm qua</string>

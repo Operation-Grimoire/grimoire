@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Sign out?</string>
     <string name="account_sign_out_confirm_body">Your library stays on this device. Sync stops and some unsynced changes may be lost.</string>
     <string name="account_what_syncs">What syncs</string>
-    <string name="account_what_syncs_local">Extensions and app settings stay on this device.</string>
+    <string name="account_what_syncs_local">Your reading history, extensions and app settings stay on this device.</string>
     <string name="account_what_syncs_books">Imported EPUB and TXT books</string>
     <string name="account_what_syncs_pin">Hidden-categories PIN</string>
     <string name="account_what_syncs_reading">Read chapters and reading position</string>

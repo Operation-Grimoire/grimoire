@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Выйти из аккаунта?</string>
     <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. После выхода синхронизация приостанавливается до следующего входа. Часть несинхронизированных изменений может быть потеряна.</string>
     <string name="account_what_syncs">Что синхронизируется</string>
-    <string name="account_what_syncs_local">Расширения и настройки приложения остаются на этом устройстве.</string>
+    <string name="account_what_syncs_local">История чтения, расширения и настройки приложения остаются на этом устройстве.</string>
     <string name="account_what_syncs_books">Импортированные книги EPUB и TXT</string>
     <string name="account_what_syncs_pin">PIN-код скрытых категорий</string>
     <string name="account_what_syncs_reading">Прочитанные главы и место чтения</string>

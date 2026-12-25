@@ -315,7 +315,7 @@
     <string name="tts_error_source_unavailable">Źródło niedostępne. Pobierz rozdział, aby słuchać offline</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Wstrzymuje historię</string>
+    <string name="more_incognito_summary">Wstrzymuje historię i synchronizację czytania</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d nowy</item><item quantity="few">%1$d nowe</item><item quantity="many">%1$d nowych</item><item quantity="other">%1$d nowego</item></plurals>
     <string name="more_history_today">Czytano dziś</string>
     <string name="more_history_yesterday">Czytano wczoraj</string>

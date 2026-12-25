@@ -259,7 +259,7 @@
     <string name="tts_error_source_unavailable">無法使用來源。請下載章節以離線收聽</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">暫停記錄歷史</string>
+    <string name="more_incognito_summary">暫停記錄歷史和同步閱讀進度</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d 個新章節</item></plurals>
     <string name="more_history_today">今天讀過</string>
     <string name="more_history_yesterday">昨天讀過</string>

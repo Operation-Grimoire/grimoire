@@ -315,7 +315,7 @@
     <string name="tts_error_source_unavailable">Джерело недоступне. Завантажте розділ, щоб слухати офлайн</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Призупиняє історію</string>
+    <string name="more_incognito_summary">Призупиняє історію й синхронізацію читання</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d новий</item><item quantity="few">%1$d нові</item><item quantity="many">%1$d нових</item><item quantity="other">%1$d нового</item></plurals>
     <string name="more_history_today">Читали сьогодні</string>
     <string name="more_history_yesterday">Читали вчора</string>
