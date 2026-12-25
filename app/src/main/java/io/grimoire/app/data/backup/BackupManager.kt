@@ -26,6 +26,7 @@ import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.NuBookmarkEntity
 import io.grimoire.app.data.local.entity.RepoEntity
+import io.grimoire.app.data.sync.SyncIncognito
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -261,6 +262,7 @@ class BackupManager @Inject constructor(
         out.writeUtf8(",\"preferences\":")
         json.encodeToStream(ListSerializer(BackupPreference.serializer()), preferences, out)
         out.writeUtf8(",\"novels\":[")
+        val private = SyncIncognito.kept(database.openHelper.readableDatabase)
         var first = true
         for (n in novels) {
             if (!first) out.writeUtf8(",")
@@ -310,6 +312,8 @@ class BackupManager @Inject constructor(
                         locked = c.locked,
                         firstReadAt = c.firstReadAt,
                         wordCount = c.wordCount,
+                        privateMark = private.marks[c.id] ?: 0,
+                        privatePlace = c.id in private.places,
                     )
                 },
             )
@@ -433,12 +437,22 @@ class BackupManager @Inject constructor(
             if (novel.chapters.isNotEmpty()) {
                 val existingChapters = chapterDao.getChaptersOnce(effectiveId).associateBy { it.url }
                 val merged = novel.chapters.map { c ->
-                    mergeBackupChapter(c, existingChapters[c.url], effectiveId)
+                    val here = existingChapters[c.url]
+                    mergeBackupChapter(c.withoutPrivate(isHere = here != null), here, effectiveId)
                 }
                 chapterDao.restoreChapters(merged)
+                restorePrivate(novel.chapters, existingChapters.keys, effectiveId)
             }
         }
         return RestoreResult.Success(novelCount, chapterCount)
+    }
+
+    /** What was read in Incognito comes back as that: written with Incognito on, sync leaves it alone. */
+    private suspend fun restorePrivate(chapters: List<BackupChapter>, here: Set<String>, novelId: Long) {
+        val private = chapters.filter { it.isPrivate }.ifEmpty { return }
+        val rows = chapterDao.getChaptersOnce(novelId).associateBy { it.url }
+        val restored = private.mapNotNull { c -> rows[c.url]?.let { row -> mergePrivate(c, row, isNew = c.url !in here).takeIf { it != row } } }
+        if (restored.isNotEmpty()) SyncIncognito.privately(database.openHelper.writableDatabase) { chapterDao.upsertAll(restored) }
     }
 
     private fun OutputStream.writeUtf8(s: String) = write(s.toByteArray(Charsets.UTF_8))

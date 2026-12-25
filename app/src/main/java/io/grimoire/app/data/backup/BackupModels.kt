@@ -108,4 +108,11 @@ data class BackupChapter(
     val locked: Boolean? = null,
     val firstReadAt: Long? = null,
     val wordCount: Int = 0,
+    /**
+     * [read] was set in Incognito, which stays on the device: `onlyHere` of `read_requests`, so with 2
+     * [firstReadAt] is from there too. A version before this one ignores it, and [privatePlace].
+     */
+    val privateMark: Int = 0,
+    /** [readProgress] is from Incognito. */
+    val privatePlace: Boolean = false,
 )

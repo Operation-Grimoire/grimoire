@@ -5,10 +5,13 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.api.model.novel.*
 import io.grimoire.app.data.local.entity.*
+import io.grimoire.app.data.sync.IncognitoWritesFactory
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.app.data.sync.SyncIncognito
@@ -55,8 +58,8 @@ class ReadingStateTest {
     private val document = CanonicalDocument.fromPages(key, pages)
     private val legacy = StoredChapterContent("Original\u001c<b>Original</b>", 1)
     @After fun cleanup() { opened?.close(); context.deleteDatabase(name) }
-    private fun open(migration: Migration = MIGRATION_35_36) {
-        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42).addCallback(DOWNLOAD_SCHEMA_CALLBACK).addCallback(SYNC_SCHEMA_CALLBACK).build()
+    private fun open(migration: Migration = MIGRATION_35_36, factory: SupportSQLiteOpenHelper.Factory? = null) {
+        opened = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42).addCallback(DOWNLOAD_SCHEMA_CALLBACK).addCallback(SYNC_SCHEMA_CALLBACK).openHelperFactory(factory).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingStateDao(db, saved)
     }
     private suspend fun seed() {
@@ -824,5 +827,35 @@ class ReadingStateTest {
         assertEquals(oldDefinitions, after); assertEquals(oldRows, snapshot { db.openHelper.readableDatabase.query(it) }); prepare()
         assertEquals(oldRows, snapshot { db.openHelper.readableDatabase.query(it) })
         assertEquals(metadata.copy(read = true, firstReadAt = 789), db.chapterDao().getByUrl(1, key.url))
+    }
+
+    /** Nothing tells the database but the write itself: not when the switch moves, and not after a start. */
+    @Test fun incognitoHoldsFromTheNextWriteOnAndEndsWithTheProcess() = runBlocking {
+        var incognito = false
+        fun process() = open(factory = IncognitoWritesFactory(FrameworkSQLiteOpenHelperFactory()) { incognito })
+        suspend fun private() = RoomSyncDatabase(db).transaction { sql ->
+            sql.query("SELECT chapterId FROM read_requests WHERE onlyHere > 0 ORDER BY 1") { it.long(0) }
+        }
+        process()
+        db.novelDao().upsert(NovelEntity(id = 1, sourceId = 17, url = key.novel.url, title = "Book", favorite = true))
+        db.chapterDao().insertAll((1L..5L).map { metadata.copy(id = it, url = "/chapter/$it", readProgress = 0f) })
+        db.chapterDao().setRead(1, true)
+        assertEquals(emptyList<Long>(), private())
+        incognito = true
+        db.chapterDao().setRead(2, true)
+        db.withTransaction { db.chapterDao().setRead(3, true) }
+        assertEquals(listOf(2L, 3L), private())
+
+        // The app is closed by the system. The row stays on the disk, and the next start is not in Incognito.
+        db.close()
+        incognito = false
+        process()
+        db.chapterDao().setRead(4, true)
+        assertEquals(listOf(2L, 3L), private())
+        incognito = true
+        db.chapterDao().setReadAnchor(5, 0.5f, 1, 0)
+        incognito = false
+        db.chapterDao().setReadAnchor(4, 0.5f, 1, 0)
+        assertEquals(listOf(5L), RoomSyncDatabase(db).transaction { sql -> sql.query("SELECT chapterId FROM ${LibraryMirror.INCOGNITO_PROGRESS}") { it.long(0) } })
     }
 }

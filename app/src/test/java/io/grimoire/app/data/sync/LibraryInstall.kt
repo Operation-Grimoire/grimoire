@@ -28,8 +28,10 @@ internal open class LibraryInstall(
     deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
     fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
     isChapterOpen: (Long) -> Boolean = { false },
+    /** The app's version of the database it starts with. */
+    version: Int? = null,
 ) {
-    val database = LibraryDatabase().also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
+    val database = LibraryDatabase(version).also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
     val mirror = LibraryMirror(
         random = mirrorRandom,
         sourcePackageFor = sourcePackageFor,
