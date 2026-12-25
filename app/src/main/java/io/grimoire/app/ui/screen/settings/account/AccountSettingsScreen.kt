@@ -309,7 +309,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
             )
     }
     val detail = when {
-        line is SyncLine.Waiting -> stringResource(R.string.sync_status_waiting_body, time(line.next))
+        line is SyncLine.Waiting -> line.next?.let { stringResource(R.string.sync_status_waiting_body, time(it)) }
         line !is SyncLine.Quota -> null
         line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
         line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)

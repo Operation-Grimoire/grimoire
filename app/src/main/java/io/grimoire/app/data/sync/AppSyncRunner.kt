@@ -34,6 +34,7 @@ fun appSyncRunner(
     onDeferredReconcileFailure: (Exception) -> Unit = { Log.w("GrimoireSync", "Failed to reconcile deferred chapter progress", it) },
     network: SyncNetwork = SyncNetwork.AlwaysUsable,
     onOfflineWait: () -> Unit = {},
+    awaitSourceNames: suspend () -> Unit = {},
 ): SyncRunner {
     val transport = OkHttpSyncTransport(client)
     return SyncRunner(
@@ -61,6 +62,7 @@ fun appSyncRunner(
         onDeferredReconcileFailure = onDeferredReconcileFailure,
         network = network,
         onOfflineWait = onOfflineWait,
+        awaitSourceNames = awaitSourceNames,
     )
 }
 

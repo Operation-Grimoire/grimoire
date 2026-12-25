@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.util.Optional
 import javax.inject.Provider
@@ -134,6 +135,7 @@ object AccountModule {
         deferredReleases = activeReader.releasedDeferred,
         network = network,
         onOfflineWait = { SendOnLeaveWorker.enqueueIfNeeded(context) },
+        awaitSourceNames = { withTimeoutOrNull(1_500L) { extensionManager.awaitReady() } },
     )
 
     /** Imported books' files in the Book Locker, moved by the [SyncRunner] after each sync. */

@@ -14,6 +14,7 @@ import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -476,34 +478,28 @@ class SyncRunnerReconnectTest {
         val network = FakeNetwork(NetworkState.USABLE)
         val runner = synced(network)
 
-        // Go offline and make an edit; watch() finishes its settle delay while offline.
-        network.set(NetworkState.OFFLINE)
-        runCurrent()
-        install.exec("UPDATE novels SET userRating = 4")
-        changes.emit(Unit)
-        advanceTimeBy(SyncRunner.SETTLE + 5_000L)
-        assertEquals(emptyList<String>(), remote.calls)
-
         // Collect EVERY intermediate emission of runner.status.
         val statuses = mutableListOf<SyncStatus>()
         val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             runner.status.collect { statuses += it }
         }
+        statuses.clear()
 
-        // Simulate a fetch (nudge) running FIRST while online before any push, with the offline edit settled.
-        // Network returns via a quick settle, and we verify that even when fetch runs first online,
-        // SyncStatus.Synced with unsent=true is never emitted and the edit is pushed automatically.
-        network.set(NetworkState.USABLE)
-        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
+        // Edit waits in sync_changes (e.g. made during a brief drop before reconnect watch fired)
+        // and the first call back online is a chapter-open fetch (runner.latest()), NOT a push.
+        install.exec("UPDATE novels SET userRating = 4")
+        assertTrue(runner.latest())
+        runCurrent()
         collector.cancel()
 
+        assertEquals("Fetch ran first before any push: ${remote.calls}", "pull", remote.calls.firstOrNull())
+        assertTrue("Offline rating drained by fetch() was pushed automatically: ${remote.calls}", remote.calls.contains("push 1"))
         assertTrue(
             "Never emitted Synced while edits were still unsent: $statuses",
             statuses.none { it is SyncStatus.Synced && it.report.unsent },
         )
         assertTrue("Final status is Synced after pushing", runner.status.value is SyncStatus.Synced)
         assertFalse((runner.status.value as SyncStatus.Synced).report.unsent)
-        assertTrue("Offline rating was pushed without tapping Sync now", remote.calls.any { it.startsWith("push") })
         assertEquals(0L, count("sync_outbox WHERE rejection IS NULL"))
     }
 
@@ -677,6 +673,90 @@ class SyncRunnerReconnectTest {
             novelRow,
         )
         assertNull(runner.resumeTargetFor(17L, "/n/1"))
+    }
+
+    @Test fun switchingBetweenTwoUsableNetworksWithinSpacingRetriesWhenSpacingEnds() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+
+        // Fail 4 times in a row -> backoff grows to 30s, 60s, 120s, 240s (4 minutes).
+        repeat(4) {
+            remote.pushRefusals += SyncRemoteException(RemoteFailure.UNAVAILABLE, "broken wifi")
+            install.exec("UPDATE novels SET userRating = ${it + 1}")
+            runner.syncNow()
+            runCurrent()
+        }
+        val failed = runner.status.value as SyncStatus.Failed
+        val fullWait = failed.next!! - testScheduler.currentTime
+        assertTrue("Expected multi-minute backoff, got $fullWait ms", fullWait >= 120_000L)
+        remote.calls.clear()
+
+        // 5 seconds after the failure (inside the 30 s SPACING window), switch to working mobile data.
+        advanceTimeBy(5_000L)
+        network.switchNetwork(NetworkState.USABLE)
+
+        // Must NOT burst during the remaining 25 s of SPACING (2 s settle + 23 s spacing left).
+        advanceTimeBy(24_999L)
+        assertEquals("No burst before 30 s spacing finishes", emptyList<String>(), remote.calls)
+
+        // Right when the 30 s spacing ends, sync retries and succeeds instead of sleeping the 4-minute backoff.
+        advanceTimeBy(1L)
+        runCurrent()
+        assertTrue("Expected Synced at 30 s spacing end, got ${runner.status.value}", runner.status.value is SyncStatus.Synced)
+        assertTrue(remote.calls.any { it.startsWith("push") })
+        assertEquals(0L, count("sync_outbox WHERE rejection IS NULL"))
+    }
+
+    @Test fun coldStartAwaitsExtensionScanWithTimeoutWithoutHoldingUpSync() = runTest {
+        // Fast scan: awaitSourceNames finishes in 100 ms, so the very first cold-start sync sends sourceName.
+        var scannedName: String? = null
+        install.save(NovelEntity(sourceId = 17, url = "/n/fast", title = "Fast Novel", favorite = true))
+        val fastRunner = SyncRunner(
+            database = install.database,
+            scope = backgroundScope,
+            device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            remoteFor = { remote },
+            changes = changes,
+            clock = SyncClock.wallOnly { testScheduler.currentTime },
+            random = Random(1),
+            sourceNameFor = { if (it == 17L) scannedName else null },
+            network = FakeNetwork(NetworkState.USABLE),
+            awaitSourceNames = {
+                withTimeoutOrNull(1_500L) {
+                    delay(100L)
+                    scannedName = "Royal Road"
+                }
+            },
+        )
+        fastRunner.start(connection)
+        advanceTimeBy(200L)
+        runCurrent()
+        assertTrue(fastRunner.status.value is SyncStatus.Synced)
+        assertEquals("Royal Road", install.text("SELECT sourceName FROM sync_novels WHERE url = '/n/fast'"))
+        fastRunner.stop()
+
+        // Slow scan (> 1.5 s timeout): sync proceeds after 1.5 s instead of hanging on extension scan.
+        val slowInstall = LibraryInstall(StandInRemote(), Random(3), Random(4))
+        slowInstall.save(NovelEntity(sourceId = 17, url = "/n/slow", title = "Slow Novel", favorite = true))
+        val slowRunner = SyncRunner(
+            database = slowInstall.database,
+            scope = backgroundScope,
+            device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            remoteFor = { StandInRemote() },
+            changes = MutableSharedFlow(extraBufferCapacity = 4),
+            clock = SyncClock.wallOnly { testScheduler.currentTime },
+            random = Random(3),
+            sourceNameFor = { null },
+            network = FakeNetwork(NetworkState.USABLE),
+            awaitSourceNames = {
+                withTimeoutOrNull(1_500L) { delay(30_000L) }
+            },
+        )
+        slowRunner.start(connection)
+        advanceTimeBy(1_600L)
+        runCurrent()
+        assertTrue("Sync must not hang on a slow extension scan", slowRunner.status.value is SyncStatus.Synced)
+        slowRunner.stop()
     }
 
     private companion object {

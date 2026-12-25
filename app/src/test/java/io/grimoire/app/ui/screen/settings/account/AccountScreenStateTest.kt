@@ -46,6 +46,11 @@ class AccountScreenStateTest {
         assertEquals(SyncLine.Waiting(60), waiting)
         assertFalse(waiting.isProblem)
         assertFalse(waiting.showManageAccount)
+        // Unsent edits after a sync/fetch must not show "Syncing..." (spinner/disabled Sync now) or "Last synced".
+        val unsent = syncLineOf(SyncStatus.Synced(SyncReport(unsent = true), at = 5, next = 10))
+        assertEquals(SyncLine.Waiting(10), unsent)
+        assertFalse(unsent == SyncLine.Syncing)
+        assertFalse(unsent.isProblem)
     }
 
     @Test fun anOutageIsARetryNotAProblem() {

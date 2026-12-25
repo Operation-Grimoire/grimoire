@@ -200,6 +200,8 @@ class SyncRunner(
     private val network: SyncNetwork = SyncNetwork.AlwaysUsable,
     /** Called when sync waits for a network, so the system can wake a killed process on reconnect. */
     private val onOfflineWait: () -> Unit = {},
+    /** Waits briefly (with a time limit) for initial source names before the first sync collects edits. */
+    private val awaitSourceNames: suspend () -> Unit = {},
     /** How long a returned network must stay up before triggering a reconnect sync. */
     private val reconnectSettleMillis: Long = RECONNECT_SETTLE,
     /** How long an unvalidated network is given to validate before trying once. */
@@ -354,11 +356,7 @@ class SyncRunner(
                 if (asked.get()) return
                 if (allowOfflineBreak && isOffline()) return
                 if (untilReturn != null && returned.getAndSet(false) && left(untilReturn, ended) == 0L) return
-                if (allowReconnect && workerWake.get()) return
-                if (allowReconnect && reconnected.get()) {
-                    if (left(SPACING, lastOnlineFailure) == 0L) return
-                    reconnected.set(false)
-                }
+                if (allowReconnect && (workerWake.get() || reconnected.get())) return
             }
         }
 
@@ -892,6 +890,7 @@ class SyncRunner(
         var held = 0L
         var heldFailure: SyncStatus.Failed? = null
         var lastBackoffFailure: SyncStatus.Failed? = null
+        var awaitedSources = false
         while (true) {
             val needsSettle = !isOffline() && session.needsReconnectSync &&
                 session.settledGeneration != network.snapshot.value.generation &&
@@ -945,8 +944,18 @@ class SyncRunner(
             val returned = session.returned.getAndSet(false)
             val reconnected = session.reconnected.getAndSet(false)
             val workerWake = session.workerWake.getAndSet(false)
+            if (reconnected && backingOff && held == 0L && !asked && !workerWake) {
+                val gap = session.left(SPACING, session.lastOnlineFailure)
+                if (gap > 0L) {
+                    // A make-before-break network switch within SPACING of a failure shortens
+                    // the backoff to the remaining SPACING window instead of sleeping minutes.
+                    wait = gap
+                    lastBackoffFailure?.let { _status.value = it.copy(next = clock.wallMillis() + gap) }
+                    continue
+                }
+            }
             val sends = session.sends.getAndSet(false) || !woken || reconnected || workerWake
-            if ((reconnected || workerWake) && backingOff && held == 0L) {
+            if ((reconnected || workerWake || session.needsReconnectSync) && backingOff && held == 0L) {
                 if (workerWake || session.left(SPACING, session.lastOnlineFailure) == 0L) {
                     failures = 0
                     backingOff = false
@@ -969,6 +978,10 @@ class SyncRunner(
             }
             var sent = !fetches
             val outcome = try {
+                if (!awaitedSources) {
+                    awaitedSources = true
+                    awaitSourceNames()
+                }
                 val report = try {
                     (if (fetches) session.fetch() else null) ?: run { sent = true; session.sync() }
                 } catch (limit: SyncRemoteException) {
