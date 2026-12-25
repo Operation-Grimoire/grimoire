@@ -39,7 +39,6 @@ import io.grimoire.reading.storage.ReadingStateRejection
 import io.grimoire.reading.storage.ReadingStateSession
 import io.grimoire.reading.state.*
 import io.grimoire.reading.anchor.ReadingProjection
-import io.grimoire.reading.place.TextPlaces
 import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
@@ -88,6 +87,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -857,7 +858,9 @@ class ReaderViewModel @Inject constructor(
         persistenceScope.launch { flushCompletions() }
     }
 
-    private suspend fun flushCompletions() {
+    private val completionFlushMutex = Mutex()
+
+    private suspend fun flushCompletions(): Unit = completionFlushMutex.withLock {
         var notice: CompletionSaveNotice? = null
         var unsaved = false
         for (attempt in completionCommands.flush()) {
@@ -888,16 +891,16 @@ class ReaderViewModel @Inject constructor(
                         notice = CompletionSaveNotice.CHANGED
                     if (completionCommands.isLatest(attempt.accepted)) outcome.save.current?.let { current ->
                         val isRead = current.status == ReadStatus.READ
+                        val isNext = attempt.accepted.input is ReadingCompletionInput.Next
                         val live = livePosition.value
                         var promote: ReaderPosition? = null
                         _chapters.update { list -> list.map { ch ->
                             if (completionKey(ch) == current.key) {
                                 val liveForThis = live?.takeIf { it.chapterId == ch.id }
                                 val currentFraction = liveForThis?.fraction ?: ch.readProgress
-                                val atEnd = isRead && (attempt.accepted.input is ReadingCompletionInput.Next ||
-                                    currentFraction.toDouble() >= TextPlaces.UNFINISHED_END)
+                                val atEnd = shouldPromoteCompletedEnd(currentFraction, isRead, isNext)
                                 val nextProgress = if (atEnd) 1f else ch.readProgress
-                                if (atEnd && attempt.accepted.input !is ReadingCompletionInput.Next && currentFraction < 1f) {
+                                if (atEnd && !isNext && currentFraction < 1f) {
                                     promote = ReaderPosition(
                                         ch.id, 1f,
                                         liveForThis?.anchorIndex ?: ch.readAnchorItemIndex,

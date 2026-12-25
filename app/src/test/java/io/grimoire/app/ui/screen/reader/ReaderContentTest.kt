@@ -208,5 +208,12 @@ class ReaderContentTest {
         val unfinishedByTts = unread.at(SpokenPlace(chapterId = 7, fraction = TextPlaces.UNFINISHED_END.toFloat(), finished = false))
         assertFalse(unfinishedByTts.read)
         assertEquals(99, readerChapterPercent(unfinishedByTts, live = null))
+
+        // Float-rounded UNFINISHED_END (0.9999f) promotes to 1.0f once the chapter is marked read.
+        val storedFloat = storedPlace(read = false, place = 1.0).toFloat()
+        assertTrue(shouldPromoteCompletedEnd(storedFloat, isRead = true, isNext = false))
+        assertFalse(shouldPromoteCompletedEnd(storedFloat, isRead = false, isNext = false))
+        assertFalse(shouldPromoteCompletedEnd(0.95f, isRead = true, isNext = false))
+        assertTrue(shouldPromoteCompletedEnd(0.4f, isRead = true, isNext = true))
     }
 }
