@@ -2611,7 +2611,7 @@ class LibraryMirrorTest {
         // An older remote resume after upgrading cannot hijack the legacy novel into adopted mode.
         d.pull(SyncRecord.Resume(novelId(3), chapterId(3, 1), null, ++seq, Hlc(T + 2_000, 0, "dev_other")))
         assertEquals(0L, d.long("SELECT COUNT(*) FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", legacyRow))
-        assertEquals("/c/5", d.string("SELECT c.url FROM history h JOIN chapters c ON c.id = h.chapterId WHERE h.novelId = ? ORDER BY h.lastReadAt DESC LIMIT 1", legacyRow))
+        assertEquals("/c/5", d.text("SELECT c.url FROM history h JOIN chapters c ON c.id = h.chapterId WHERE h.novelId = ? ORDER BY h.lastReadAt DESC LIMIT 1", legacyRow))
         assertEquals(
             LibraryMirror.ADOPTED_HISTORY_ROW_ID,
             d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", adoptedRow),
