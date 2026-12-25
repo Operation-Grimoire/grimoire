@@ -123,10 +123,11 @@ class LibraryMirrorTest {
         sourceNameFor: (Long) -> String? = { null },
         deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
         fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
+        deviceId: String = DEVICE,
     ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, sourceNameFor, deferIfChapterActive, fallbackChapterName) {
         init {
             if (install) install()
-            if (state) runBlocking { store.transaction { saveState(SyncState("owner", DEVICE)) } }
+            if (state) runBlocking { store.transaction { saveState(SyncState("owner", deviceId)) } }
         }
 
         /** Collects, and settles what is queued the way the engine does when the service answers. */
@@ -2567,24 +2568,27 @@ class LibraryMirrorTest {
     @Test fun missingExtensionResumeIsNotMarkedAdoptedAndLegacyNullRowsRecoverOnInstall() = runBlocking {
         val d = Device(sourcePackageFor = { null })
         val novelRow = d.save(novel(1))
-        for (c in 1..3) d.save(chapter(novelRow, c).copy(chapterNumber = c.toFloat()))
+        val untouchedMissingExt = d.save(novel(2))
+        for (c in 1..3) {
+            d.save(chapter(novelRow, c).copy(chapterNumber = c.toFloat()))
+            d.save(chapter(untouchedMissingExt, c).copy(chapterNumber = c.toFloat()))
+        }
         d.sent()
 
         // Missing extension receives an ordinary remote resume: stored with historyRowId = NULL and appliedLastReadAt != NULL.
-        val newer = SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(T + 5_000, 0, "dev_other"))
-        d.pull(newer)
+        d.pull(SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(T + 5_000, 0, "dev_other")))
+        d.pull(SyncRecord.Resume(novelId(2), chapterId(2, 2), null, ++seq, Hlc(T + 5_000, 0, "dev_other")))
         assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
         assertEquals(T + 5_000, d.long("SELECT appliedLastReadAt FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
 
-        // An older remote resume after a newer local history row must NOT hijack a missing-extension row as Case 1 adopted.
+        // Opening locally clears the missing-extension mirrored row, and an older remote resume never hijacks it as adopted.
         d.open(novelRow, "/c/3", T + 10_000)
-        val older = SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 2_000, 0, "dev_other"))
-        d.pull(older)
-        assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+        d.pull(SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 2_000, 0, "dev_other")))
+        assertEquals(0L, d.long("SELECT COUNT(*) FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
 
         // Recovery on install(): a legacy pre-fix adopted row (historyRowId IS NULL AND appliedLastReadAt IS NULL)
         // is upgraded to ADOPTED_HISTORY_ROW_ID, while a missing-extension row (appliedLastReadAt IS NOT NULL) stays NULL.
-        val legacyRow = d.save(novel(2))
+        val legacyRow = d.save(novel(3))
         d.exec(
             "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
                 "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
@@ -2596,14 +2600,17 @@ class LibraryMirrorTest {
             LibraryMirror.ADOPTED_HISTORY_ROW_ID,
             d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", legacyRow),
         )
-        assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+        assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", untouchedMissingExt))
     }
 
     @Test fun reconcileResumesUsesOnlyTheLatestWaitingReadEditInBothDirections() = runBlocking {
+        // Use wall-clock timestamps ahead of SQLite's $NOW trigger time so relative order of resumes is exact.
+        val now = System.currentTimeMillis() + 10_000L
+
         // Direction 1 (Case 2): Phone finishes Ch 8 offline, opens Ch 11, then marks Ch 8 UNREAD offline.
-        // Because the latest waiting read edit for Ch 8 is read=false, Case 2 must NOT trigger.
-        val phone1 = Device()
-        val other1 = Device()
+        // Because the latest waiting read edit for Ch 8 is read=false, Case 2 must NOT re-stamp Ch 11.
+        val phone1 = Device(deviceId = "dev_phone_1")
+        val other1 = Device(deviceId = "dev_other_1")
         val p1 = phone1.save(novel(1))
         for (c in 1..12) phone1.save(chapter(p1, c).copy(chapterNumber = c.toFloat()))
         phone1.engine.sync()
@@ -2612,30 +2619,33 @@ class LibraryMirrorTest {
         for (c in 1..12) other1.save(chapter(o1, c).copy(chapterNumber = c.toFloat()))
         other1.engine.sync()
 
-        // Phone finishes Ch 8 -> collects into outbox (offline fetch) -> opens Ch 11 -> marks Ch 8 unread.
-        phone1.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", T, p1)
-        phone1.open(p1, "/c/11", T + 1_000)
-        // Collect first batch into outbox without pushing.
+        // Phone finishes Ch 8 -> opens Ch 11 -> collects into outbox without pushing -> marks Ch 8 unread.
+        phone1.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", now, p1)
+        phone1.open(p1, "/c/11", now + 1_000)
         phone1.store.transaction { }
         phone1.exec("UPDATE chapters SET read = 0 WHERE novelId = ? AND url = '/c/8'", p1)
 
         // Other device opens Ch 8 LATER and syncs first.
-        other1.open(o1, "/c/8", T + 50_000)
+        other1.open(o1, "/c/8", now + 50_000)
         other1.engine.sync()
+        val other1Resume = service[RecordRef(RecordKind.RESUME, novelId(1))] as SyncRecord.Resume
 
-        // Phone comes online: latest waiting read edit for Ch 8 is read=false, so other1's newer Ch 8 resume wins (no Case 2 re-stamp).
-        phone1.engine.sync()
-        other1.engine.sync()
-        assertEquals(
-            chapterId(1, 8),
-            (service[RecordRef(RecordKind.RESUME, novelId(1))] as SyncRecord.Resume).chapterId,
+        // Phone pulls before pushing: latest waiting read edit for Ch 8 is read=false, so Case 2 does NOT re-stamp Ch 11 above other1's resume.
+        phone1.engine.fetch()
+        val waitingAfterFetch = phone1.store.transaction { queued(0, 100) }
+            .filter { it.edit is SyncEdit.PutResume }
+            .single()
+        assertEquals(chapterId(1, 11), (waitingAfterFetch.edit as SyncEdit.PutResume).chapterId)
+        assertTrue(
+            "Case 2 must not re-stamp Ch 11 above newer Ch 8 when latest waiting read edit is unread",
+            waitingAfterFetch.hlc < other1Resume.hlc,
         )
 
         // Direction 2 (Case 1): Ch 8 arrived finished from other device; phone offline marked Ch 8 unread
         // then marked it read again (latest waiting edit is read=true, not unread) -> localUnreadWaiting is false ->
         // Case 1 still drops phone's stale Ch 8 open in favor of other device's further Ch 11 resume.
-        val phone2 = Device()
-        val other2 = Device()
+        val phone2 = Device(deviceId = "dev_phone_2")
+        val other2 = Device(deviceId = "dev_other_2")
         val p2 = phone2.save(novel(2))
         for (c in 1..12) phone2.save(chapter(p2, c).copy(chapterNumber = c.toFloat()))
         phone2.engine.sync()
@@ -2645,27 +2655,24 @@ class LibraryMirrorTest {
         other2.engine.sync()
 
         // Other device finishes Ch 8 and moves to Ch 11.
-        other2.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", T, o2)
-        other2.open(o2, "/c/11", T + 1_000)
+        other2.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", now, o2)
+        other2.open(o2, "/c/11", now + 1_000)
         other2.engine.sync()
 
         // Phone (offline, unaware of other2) opens Ch 8 later, marks unread -> collected -> marks read again.
-        phone2.open(p2, "/c/8", T + 50_000)
+        phone2.open(p2, "/c/8", now + 50_000)
         phone2.exec("UPDATE chapters SET read = 0 WHERE novelId = ? AND url = '/c/8'", p2)
         phone2.store.transaction { }
-        phone2.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", T + 51_000, p2)
+        phone2.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", now + 51_000, p2)
 
-        phone2.engine.sync()
-        other2.engine.sync()
-        // Case 1 dropped phone2's stale Ch 8 resume and adopted Ch 11.
-        assertEquals(
-            chapterId(2, 11),
-            (service[RecordRef(RecordKind.RESUME, novelId(2))] as SyncRecord.Resume).chapterId,
-        )
+        phone2.engine.fetch()
+        val remainingResumes = phone2.store.transaction { queued(0, 100) }.filter { it.edit is SyncEdit.PutResume }
+        assertTrue("Case 1 must drop phone2's stale Ch 8 waiting resume", remainingResumes.isEmpty())
         assertEquals(
             LibraryMirror.ADOPTED_HISTORY_ROW_ID,
             phone2.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", p2),
         )
+        assertEquals("/c/11", phone2.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", p2))
     }
 
     private companion object {

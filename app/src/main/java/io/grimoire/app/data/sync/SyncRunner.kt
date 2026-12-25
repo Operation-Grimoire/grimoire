@@ -890,6 +890,7 @@ class SyncRunner(
         var held = 0L
         var heldFailure: SyncStatus.Failed? = null
         var lastBackoffFailure: SyncStatus.Failed? = null
+        var pendingReconnectReset = false
         var awaitedSources = false
         while (true) {
             val needsSettle = !isOffline() && session.needsReconnectSync &&
@@ -950,12 +951,15 @@ class SyncRunner(
                     // A make-before-break network switch within SPACING of a failure shortens
                     // the backoff to the remaining SPACING window instead of sleeping minutes.
                     wait = gap
+                    pendingReconnectReset = true
                     lastBackoffFailure?.let { _status.value = it.copy(next = clock.wallMillis() + gap) }
                     continue
                 }
             }
-            val sends = session.sends.getAndSet(false) || !woken || reconnected || workerWake
-            if ((reconnected || workerWake || session.needsReconnectSync) && backingOff && held == 0L) {
+            val resetAfterSpacing = pendingReconnectReset && session.left(SPACING, session.lastOnlineFailure) == 0L
+            pendingReconnectReset = false
+            val sends = session.sends.getAndSet(false) || !woken || reconnected || workerWake || resetAfterSpacing
+            if ((reconnected || workerWake || resetAfterSpacing) && backingOff && held == 0L) {
                 if (workerWake || session.left(SPACING, session.lastOnlineFailure) == 0L) {
                     failures = 0
                     backingOff = false

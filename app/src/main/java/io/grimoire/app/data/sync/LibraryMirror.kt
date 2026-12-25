@@ -1099,7 +1099,7 @@ class LibraryMirror(
             if (url != null && hasMirroredResumesTable()) {
                 val prior = readMirroredResume(localId)
                 if (prior != null) {
-                    if (prior.chapterUrl == url || prior.historyRowId == ADOPTED_HISTORY_ROW_ID) {
+                    if (prior.chapterUrl == url || prior.historyRowId == null || prior.historyRowId == ADOPTED_HISTORY_ROW_ID) {
                         sql.execute("DELETE FROM $MIRRORED_RESUMES WHERE novelId = ?", listOf(localId))
                     } else {
                         sql.execute(

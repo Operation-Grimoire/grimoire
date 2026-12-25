@@ -8,6 +8,7 @@ import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRemoteException
@@ -624,8 +625,8 @@ class SyncRunnerReconnectTest {
         val novelId = SyncIds.novelId(17L, "/n/1")
         // Missing-extension novel: remote resume stored with historyRowId = NULL, appliedLastReadAt != NULL.
         install.exec(
-            "INSERT OR REPLACE INTO sync_resumes (novelId, chapterId, seq, hlc) VALUES (?, ?, 1, ?)",
-            novelId, SyncIds.chapterId(novelId, "/c/5"), Hlc(1_000L, 0, "dev_other").toString(),
+            "INSERT OR REPLACE INTO sync_resumes (id, chapterId, seq, hlc, generation) VALUES (?, ?, 1, ?, 0)",
+            novelId, SyncIds.chapterId(novelId, "/c/5"), "1000:0:dev_other",
         )
         install.exec(
             "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
@@ -732,7 +733,11 @@ class SyncRunnerReconnectTest {
         advanceTimeBy(200L)
         runCurrent()
         assertTrue(fastRunner.status.value is SyncStatus.Synced)
-        assertEquals("Royal Road", install.text("SELECT sourceName FROM sync_novels WHERE url = '/n/fast'"))
+        val sentSnapshot = remote.sent.map { it.edit }
+            .filterIsInstance<SyncEdit.PutNovel>()
+            .single { it.novelUrl == "/n/fast" }
+            .snapshot
+        assertEquals("Royal Road", sentSnapshot?.sourceName)
         fastRunner.stop()
 
         // Slow scan (> 1.5 s timeout): sync proceeds after 1.5 s instead of hanging on extension scan.

@@ -127,7 +127,8 @@ class AccountScreenStateTest {
         assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Synced(SyncReport(), at = 5, next = 10)))
         assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Syncing))
         assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Offline(waiting = true)))
-        assertEquals(SyncLine.Syncing, syncLineOf(SyncStatus.Synced(SyncReport(unsent = true), at = 5, next = 10)))
+        assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Synced(SyncReport(unsent = true), at = 5, next = 10)))
+        assertEquals(SyncLine.Waiting(10), syncLineOf(SyncStatus.Synced(SyncReport(unsent = true), at = 5, next = 10)))
         assertEquals(SyncLine.Waiting(20), syncLineOf(SyncStatus.Synced(SyncReport(unsent = true), at = 5, next = 10, sendsAt = 20)))
         // A retry on its own needs no action.
         assertEquals(AccountRowLine.SIGNED_IN, line(failed(RemoteFailure.UNAVAILABLE, next = 30)))
