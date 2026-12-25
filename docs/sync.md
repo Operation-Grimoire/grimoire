@@ -209,7 +209,7 @@ and send nothing.
 | Someone goes back to re-read | The lower place wins everywhere. That device offers nothing. Another one offers at most once, and not at all when the same device had set both places. |
 | The chapter is finished on another device | It is read here too, and a kept place in it is forgotten. If it is open here and unfinished, "Next chapter" is offered once. It never jumps to its end. |
 | The app closes, or is offline, before an answer | This device's place is sent as always. The offer comes back when the chapter is next opened, for 30 days. |
-| Marked unread | Only the mark changes. A stored place of 1 (finished) counts as 0 (`effectivePlace`) for opening, Continue, read-aloud and shown percentages; any place below 1 stays. Local saved anchors do not bring the end back, and no stale "finished" or 100% further place is offered. |
+| Marked unread | Only the mark changes. A stored place of 1 (finished) counts as 0 (`effectivePlace`) for opening, Continue, read-aloud and shown percentages; any place below 1 stays. While a chapter is still unread, reaching the end stores `TextPlaces.UNFINISHED_END` (`0.9999`, via `storedPlace`) until the read mark lands so stopping at the bottom without marking read never resets to 0 on pause or reopen. Local saved anchors do not bring the end back, and no stale "finished" or 100% further place is offered. |
 | Incognito | Nothing is sent, moves the page, is kept or is offered. |
 
 An offer goes away when the reader answers it, reads up to its place or to the end, or

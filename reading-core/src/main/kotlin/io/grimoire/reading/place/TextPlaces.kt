@@ -84,6 +84,14 @@ class TextPlaces(private val blocks: List<AnchorBlock>) {
         /** What an image counts, whatever its size on a screen: about half a phone screen of text. */
         const val IMAGE = 500
 
+        /**
+         * Stored just below 1 when the end of the text is on screen while the chapter is still
+         * unread (for example under an "at the very end" setting before the end-of-chapter footer
+         * enters view), so reopening stays at the last paragraph and exact 1.0 with read=false
+         * unambiguously means a finished chapter that was marked unread.
+         */
+        const val UNFINISHED_END = 0.9999
+
         private fun size(block: AnchorBlock): Int = when (block) {
             is AnchorBlock.Text -> lettersBefore(block.text, block.text.length)
             is AnchorBlock.Image -> IMAGE
@@ -119,6 +127,14 @@ fun offsetOfLetter(text: CharSequence, letter: Int): Int {
  */
 fun effectivePlace(read: Boolean, place: Double): Double =
     if (!read && place.isFinite() && place >= 1.0) 0.0 else place
+
+/**
+ * The reading place to store while scrolling or finishing: exact `1.0` is reserved for a chapter
+ * that is read, so an unread chapter stopped at the bottom stores [TextPlaces.UNFINISHED_END]
+ * (`0.9999`) until it is marked read and is never mistaken for a finished chapter marked unread.
+ */
+fun storedPlace(read: Boolean, place: Double): Double =
+    if (!read && place.isFinite() && place >= 1.0) TextPlaces.UNFINISHED_END else place
 
 /** [place] in whole percent. 100 is a finished chapter and nothing less. */
 fun shownPercent(place: Double): Int = when {

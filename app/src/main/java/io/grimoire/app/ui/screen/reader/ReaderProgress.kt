@@ -36,7 +36,7 @@ internal fun ChapterEntity.withReaderPosition(position: ReaderPosition?): Chapte
 
 /** As read-aloud saves it: the page has no position of its own then. */
 internal fun ChapterEntity.at(place: SpokenPlace): ChapterEntity =
-    copy(readProgress = place.fraction, readAnchorItemIndex = 0, readAnchorItemOffset = 0)
+    copy(read = read || place.finished, readProgress = place.fraction, readAnchorItemIndex = 0, readAnchorItemOffset = 0)
 
 /**
  * Chapter percentage for the reader top bar: active scrolling shows the live position directly

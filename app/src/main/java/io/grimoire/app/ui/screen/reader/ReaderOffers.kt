@@ -102,7 +102,13 @@ internal class ContinuedOpening(private val incognito: () -> Boolean, private va
 }
 
 /** Where a chapter opens: the row as it is read, and what there is to say about it. */
-internal class ReaderOpening(val chapter: ChapterEntity, val moved: Boolean = false, val finished: Boolean = false)
+internal class ReaderOpening(
+    val chapter: ChapterEntity,
+    val moved: Boolean = false,
+    val finished: Boolean = false,
+    /** True when the chapter was locally unread-finished and must ignore stale local checkpoints/anchors. */
+    val resetToStart: Boolean = false,
+)
 
 /**
  * The chapter was as [before] when the reader opened it, and is as [after] once other devices
@@ -119,11 +125,12 @@ internal fun readerOpening(before: ChapterEntity, after: ChapterEntity, asked: B
             readAnchorItemIndex = if (resetToStart) 0 else before.readAnchorItemIndex,
             readAnchorItemOffset = if (resetToStart) 0 else before.readAnchorItemOffset,
         )
-        return ReaderOpening(here, finished = true)
+        return ReaderOpening(here, finished = true, resetToStart = resetToStart)
     }
     val afterPlace = effectivePlace(after.read, after.readProgress.toDouble())
     val place = PlaceRule.opensAt(beforePlace, afterPlace, hasMoved = false, finishedMeanwhile = false)
-    return ReaderOpening(after, moved = asked && place != null)
+    val resetToStart = !after.read && after.readProgress >= 1f
+    return ReaderOpening(after, moved = asked && place != null, resetToStart = resetToStart)
 }
 
 private fun standing(chapter: ChapterEntity, kept: KeptPlaceEntity?, finished: Boolean, now: Long): PlaceOffer? {

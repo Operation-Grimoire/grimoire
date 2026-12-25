@@ -1,8 +1,23 @@
 package io.grimoire.app.ui.screen.reader
 
+import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.KeptPlaceEntity
+import io.grimoire.reading.ChapterKey
+import io.grimoire.reading.ChapterOrigin
+import io.grimoire.reading.LoadedChapter
+import io.grimoire.reading.NovelKey
+import io.grimoire.reading.anchor.CanonicalDocument
+import io.grimoire.reading.anchor.LegacyReaderViewport
+import io.grimoire.reading.anchor.ReaderCheckpoints
+import io.grimoire.reading.anchor.ReadingAnchor
 import io.grimoire.reading.place.PlaceRule
+import io.grimoire.reading.storage.ChapterStorageObservation
+import io.grimoire.reading.storage.CheckpointCommand
+import io.grimoire.reading.storage.CheckpointCommit
+import io.grimoire.reading.storage.ReadingCheckpointDao
+import io.grimoire.reading.storage.ReadingSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -59,6 +74,35 @@ class ReaderOffersTest {
         assertEquals(ReaderOffer.Finished, offer(unreadFinished.chapter, finished = true))
         // Marked unread locally, fetch brings nothing new: does not falsely report moved.
         assertFalse(readerOpening(chapter(1f, read = false), chapter(1f, read = false), asked = true).moved)
+    }
+
+    @Test fun anUnreadFinishedChapterThatFinishesElsewhereStillOpensAtStartWithSavedCheckpoint() = runBlocking {
+        val key = ChapterKey(NovelKey(1, "/n"), "/c/1")
+        val pages = (0..10).map { NovelPage(it, PageContent.Text("Paragraph $it with enough text to matter.")) }
+        val loaded = androidReaderContent(1, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
+        val endAnchor = loaded.projection.capture(10)!!
+        val dao = object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
+                ReadingSession("s1", observation, document, endAnchor)
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit =
+                CheckpointCommit.Committed(command.anchor, command.sequence, false)
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = endAnchor
+        }
+        val checkpoints = ReaderCheckpoints(dao)
+
+        // Device A had marked Chapter 1 unread (read=false, readProgress=1f, legacy anchor + checkpoint at end),
+        // and Device B finished it (read=true, readProgress=1f) while opening.
+        val opening = readerOpening(chapter(1f, read = false, anchor = 10), chapter(1f, read = true, anchor = 10), asked = true)
+        assertTrue(opening.finished)
+        assertTrue(opening.resetToStart)
+        val fresh = opening.chapter
+        val legacy = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
+            !opening.resetToStart && (fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0)
+        }
+        val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacy, fresh.readProgress, fresh.read, resetToStart = opening.resetToStart)
+        assertEquals(PageTarget(0), prepared.opening)
+        assertNull(prepared.notice())
+        assertEquals(ReaderOffer.Finished, offer(fresh, finished = true))
     }
 
     @Test fun readerChapterPercentCountsUnreadFinishedAsZeroButNeverJumpsWhileFinishingLive() {

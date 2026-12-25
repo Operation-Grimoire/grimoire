@@ -20,6 +20,7 @@ import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.preferences.TtsPreferences
 import io.grimoire.app.util.ContentLanguages
+import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.state.ReadingStateFacade
 import io.grimoire.reading.storage.ReadingStateDao
 import kotlinx.coroutines.CancellationException
@@ -380,6 +381,7 @@ class TtsPlaybackManager @Inject constructor(
 
     private suspend fun endOfChapter(completed: TtsUtteranceCallbacks.Finished) {
         completionWriter.complete(completed, utteranceIndex, utterances.size)?.join()
+        persistProgress(atChapterEnd = true)
         val advance = autoAdvance()
         currentCoroutineContext().ensureActive()
         if (_state.value != TtsPlaybackState.PLAYING) return
@@ -416,12 +418,13 @@ class TtsPlaybackManager @Inject constructor(
     private fun advanceCompletedUtterance() {
         val completed = callbacks.finished ?: return
         playbackTask.launch {
-            persistProgress()
+            val isLast = utteranceIndex >= utterances.lastIndex
+            if (!isLast) persistProgress()
             currentCoroutineContext().ensureActive()
             if (_state.value != TtsPlaybackState.PLAYING || completed !== callbacks.finished ||
                 completed.id != uid(utteranceIndex)
             ) return@launch
-            if (utteranceIndex >= utterances.lastIndex) {
+            if (isLast) {
                 endOfChapter(completed)
             } else {
                 utteranceIndex++
@@ -430,12 +433,18 @@ class TtsPlaybackManager @Inject constructor(
         }
     }
 
-    private suspend fun persistProgress() {
+    private suspend fun persistProgress(atChapterEnd: Boolean = false) {
         val chapter = chapters.getOrNull(chapterIndex) ?: return
         val place = places?.takeIf { utterances.isNotEmpty() }?.after(utteranceIndex) ?: return
         try {
-            chapterDao.setReadProgress(chapter.id, place.toFloat())
-            _savedPlaces.tryEmit(SpokenPlace(chapter.id, place.toFloat()))
+            val markedRead = if (atChapterEnd) {
+                chapterDao.getByUrl(chapter.novelId, chapter.url)?.read == true
+            } else {
+                chapter.read
+            }
+            val saved = storedPlace(markedRead, place).toFloat()
+            chapterDao.setReadProgress(chapter.id, saved)
+            _savedPlaces.tryEmit(SpokenPlace(chapter.id, saved, finished = atChapterEnd && markedRead))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

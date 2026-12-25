@@ -124,4 +124,16 @@ class TextPlacesTest {
         assertEquals(45, shownPercent(read = false, place = 0.45))
         assertEquals(100, shownPercent(read = true, place = 1.0))
     }
+
+    @Test fun storedPlaceReservesExactOneForReadChaptersSoUnfinishedEndStaysAtTheLastParagraph() {
+        assertEquals(TextPlaces.UNFINISHED_END, storedPlace(read = false, place = 1.0), 0.0)
+        assertEquals(TextPlaces.UNFINISHED_END, storedPlace(read = false, place = 1.5), 0.0)
+        assertEquals(0.45, storedPlace(read = false, place = 0.45), 0.0)
+        assertEquals(1.0, storedPlace(read = true, place = 1.0), 0.0)
+        // Stored as Float and reopened: still below 1, shows 99%, and opens at the last paragraph, not 0.
+        val storedFloat = storedPlace(read = false, place = 1.0).toFloat().toDouble()
+        assertEquals(storedFloat, effectivePlace(read = false, place = storedFloat), 0.0)
+        assertEquals(99, shownPercent(read = false, place = storedFloat))
+        assertEquals(TopOfPage.Text(4, 99), a.topFor(storedFloat))
+    }
 }

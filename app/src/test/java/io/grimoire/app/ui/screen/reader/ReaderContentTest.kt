@@ -2,9 +2,12 @@ package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.api.model.novel.*
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.tts.SpokenPlace
 import io.grimoire.reading.*
 import io.grimoire.reading.anchor.*
+import io.grimoire.reading.place.TextPlaces
 import io.grimoire.reading.place.TopOfPage
+import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.storage.ChapterStorageObservation
 import io.grimoire.reading.storage.ChapterContentPresence
 import io.grimoire.reading.storage.CheckpointCommand
@@ -184,5 +187,26 @@ class ReaderContentTest {
         // Read chapter at 1.0 still opens at the end.
         val readEnd = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 1f, read = true)
         assertEquals(PageTarget(4), readEnd.opening)
+        // Unread chapter stopped at the bottom before automatic mark-as-read (stored as UNFINISHED_END)
+        // reopens at the last paragraph, NOT at 0, and stays at 99% after pause (live = null).
+        val unfinishedEnd = storedPlace(read = false, place = 1.0).toFloat()
+        assertEquals(TextPlaces.UNFINISHED_END.toFloat(), unfinishedEnd)
+        val stoppedAtBottom = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = unfinishedEnd, read = false)
+        assertEquals(PageTarget(4, top = TopOfPage.Text(5, 3)), stoppedAtBottom.opening)
+        val stoppedChapter = ChapterEntity(id = 7, novelId = 5, url = key.url, name = "Chapter", read = false, readProgress = unfinishedEnd)
+        assertEquals(99, readerChapterPercent(stoppedChapter, live = null))
+    }
+
+    @Test fun readAloudCompletionKeepsChapterAtOneHundredPercentAfterLiveClears() {
+        val unread = ChapterEntity(id = 7, novelId = 5, url = key.url, name = "Chapter", read = false, readProgress = 0.9f)
+        val finishedByTts = unread.at(SpokenPlace(chapterId = 7, fraction = 1f, finished = true))
+        assertTrue(finishedByTts.read)
+        assertEquals(1f, finishedByTts.readProgress)
+        assertEquals(100, readerChapterPercent(finishedByTts, live = null))
+
+        // If TTS ended without marking read (e.g. incognito or failed completion), storedPlace keeps 99% instead of dropping to 0%.
+        val unfinishedByTts = unread.at(SpokenPlace(chapterId = 7, fraction = TextPlaces.UNFINISHED_END.toFloat(), finished = false))
+        assertFalse(unfinishedByTts.read)
+        assertEquals(99, readerChapterPercent(unfinishedByTts, live = null))
     }
 }

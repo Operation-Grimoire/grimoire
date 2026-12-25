@@ -57,9 +57,9 @@ internal suspend fun prepareReaderCheckpoint(
     legacy: LegacyReaderViewport?,
     readProgress: Float = 0f,
     read: Boolean = true,
+    resetToStart: Boolean = !read && readProgress.toDouble().let { it.isFinite() && it >= 1.0 },
 ): ReaderContent {
     val place = effectivePlace(read, readProgress.toDouble())
-    val resetToStart = !read && place == 0.0 && readProgress.toDouble().let { it.isFinite() && it >= 1.0 }
     val load = checkpoints.open(content.projection, content.storageObservation, if (resetToStart) null else legacy)
     if (resetToStart) {
         return content.prepared(load, PageTarget(0), suppressRestoreNotice = true)

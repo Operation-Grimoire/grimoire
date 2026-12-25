@@ -39,6 +39,8 @@ import io.grimoire.reading.storage.ReadingStateRejection
 import io.grimoire.reading.storage.ReadingStateSession
 import io.grimoire.reading.state.*
 import io.grimoire.reading.anchor.ReadingProjection
+import io.grimoire.reading.place.TextPlaces
+import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.ChapterLoader
@@ -594,11 +596,11 @@ class ReaderViewModel @Inject constructor(
                 withTimeoutOrNull(APPLIED_MILLIS) { syncRunner.applied() }
                 val opening = readerOpening(before, chapterDao.getByUrl(chapter.novelId, chapter.url) ?: before, asked = asked?.job != null)
                 val fresh = opening.chapter
-                val resetToStart = !fresh.read && fresh.readProgress >= 1f
+                val resetToStart = opening.resetToStart
                 val legacyViewport = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
                     !resetToStart && (fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0)
                 }
-                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress, fresh.read)
+                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress, fresh.read, resetToStart = resetToStart)
                 // Some extensions return normally even after cancellation.
                 currentCoroutineContext().ensureActive()
                 if (_chapters.value.getOrNull(_currentIndex.value)?.id != chapter.id) return@launch
@@ -676,8 +678,9 @@ class ReaderViewModel @Inject constructor(
         if (leaving) return
         val checkpoint = _content.value?.checkpoint
         if (checkpoint != null && !checkpoints.canRecordPosition(checkpoint)) return
+        val savedFraction = storedPlace(chapter.read, fraction.toDouble()).toFloat()
         val position = captureReaderPosition(chapter.id, _content.value, projection,
-            chapterId, fraction, anchorIndex, anchorOffset) ?: return
+            chapterId, savedFraction, anchorIndex, anchorOffset) ?: return
         if (checkpoint != null) {
             checkpoints.capture(checkpoint, anchorIndex)
             // The reader has moved on by hand, so the place that was lost no longer matters.
@@ -884,11 +887,33 @@ class ReaderViewModel @Inject constructor(
                     if (notice == null && rejection != null && rejection != ReadingStateRejection.NO_CHANGE && !expiredVisual)
                         notice = CompletionSaveNotice.CHANGED
                     if (completionCommands.isLatest(attempt.accepted)) outcome.save.current?.let { current ->
-                        _chapters.update { list -> list.map {
-                            if (completionKey(it) == current.key) it.copy(read = current.status == ReadStatus.READ, firstReadAt = current.firstReadAt,
-                                readProgress = if (attempt.accepted.input is ReadingCompletionInput.Next && current.status == ReadStatus.READ) 1f else it.readProgress)
-                            else it
+                        val isRead = current.status == ReadStatus.READ
+                        val live = livePosition.value
+                        var promote: ReaderPosition? = null
+                        _chapters.update { list -> list.map { ch ->
+                            if (completionKey(ch) == current.key) {
+                                val liveForThis = live?.takeIf { it.chapterId == ch.id }
+                                val currentFraction = liveForThis?.fraction ?: ch.readProgress
+                                val atEnd = isRead && (attempt.accepted.input is ReadingCompletionInput.Next ||
+                                    currentFraction.toDouble() >= TextPlaces.UNFINISHED_END)
+                                val nextProgress = if (atEnd) 1f else ch.readProgress
+                                if (atEnd && attempt.accepted.input !is ReadingCompletionInput.Next && currentFraction < 1f) {
+                                    promote = ReaderPosition(
+                                        ch.id, 1f,
+                                        liveForThis?.anchorIndex ?: ch.readAnchorItemIndex,
+                                        liveForThis?.anchorOffset ?: ch.readAnchorItemOffset,
+                                        liveForThis?.contentAnchor,
+                                        liveForThis?.checkpoint ?: _content.value?.takeIf { it.chapterId == ch.id }?.checkpoint,
+                                    )
+                                }
+                                ch.copy(read = isRead, firstReadAt = current.firstReadAt, readProgress = nextProgress)
+                            } else ch
                         } }
+                        promote?.let { end ->
+                            if (livePosition.value?.chapterId == end.chapterId) livePosition.value = end
+                            progressWriter.submit(end)
+                            if (leaving) progressWriter.flush()?.join()
+                        }
                     }
                 }
             }
