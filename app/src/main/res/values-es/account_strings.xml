@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">No se pudo activar la sincronización. Toca Sincronizar ahora para reintentarlo.</string>
     <string name="sync_status_off">La sincronización está desactivada</string>
     <string name="sync_status_syncing">Sincronizando…</string>
+    <string name="sync_status_offline">Sin conexión. Se sincronizará cuando vuelva la conexión.</string>
     <string name="sync_status_rejected">Cambios que no se pudieron sincronizar: %1$d</string>
     <string name="sync_status_synced">Última sincronización: %1$s</string>
     <string name="sync_status_retrying">No se pudo sincronizar ahora. Próximo intento: %1$s</string>

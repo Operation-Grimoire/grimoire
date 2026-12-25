@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">تعذّر تشغيل المزامنة. انقر على زامن الآن للمحاولة مرة أخرى.</string>
     <string name="sync_status_off">المزامنة متوقفة</string>
     <string name="sync_status_syncing">جارٍ المزامنة…</string>
+    <string name="sync_status_offline">غير متصل بالإنترنت. ستتم المزامنة عند عودة الاتصال.</string>
     <string name="sync_status_rejected">تغييرات تعذّرت مزامنتها: %1$d</string>
     <string name="sync_status_synced">آخر مزامنة: %1$s</string>
     <string name="sync_status_retrying">تعذّرت المزامنة الآن. المحاولة التالية: %1$s</string>

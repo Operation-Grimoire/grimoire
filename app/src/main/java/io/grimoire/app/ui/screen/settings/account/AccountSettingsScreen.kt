@@ -293,6 +293,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
     val (icon, text) = when (line) {
         SyncLine.Off -> AppIcons.PauseCircle to stringResource(R.string.sync_status_off)
         SyncLine.Syncing -> AppIcons.Sync to stringResource(R.string.sync_status_syncing)
+        SyncLine.Offline -> AppIcons.Schedule to stringResource(R.string.sync_status_offline)
         is SyncLine.Rejected -> AppIcons.WarningAmber to stringResource(R.string.sync_status_rejected, line.count)
         is SyncLine.Synced -> AppIcons.CheckCircle to stringResource(R.string.sync_status_synced, time(line.at))
         is SyncLine.Waiting -> AppIcons.Schedule to stringResource(R.string.sync_status_waiting)

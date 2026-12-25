@@ -27,7 +27,24 @@ data class SyncReport(
      * rest of the edit sent as it was: the novel syncs without its file.
      */
     val fileRefusals: List<BookFileRefusal> = emptyList(),
-)
+
+    /**
+     * Sendable edits or a pending hidden-categories lock still wait in the outbox after this
+     * call (for example after [SyncEngine.fetch], which only pulls, or when a sync hit its
+     * round limit). Callers must not treat the device as fully synced while this is true.
+     */
+    val unsent: Boolean = false,
+) {
+    /** Binary-compatibility constructor for reading-core 0.7.0 callers. */
+    constructor(
+        pushed: Int,
+        pulled: Int,
+        rejected: Int,
+        fullResync: Boolean,
+        hiddenLock: HiddenLockRecord?,
+        fileRefusals: List<BookFileRefusal>,
+    ) : this(pushed, pulled, rejected, fullResync, hiddenLock, fileRefusals, unsent = false)
+}
 
 /** The sync state on this device belongs to another account. */
 class SyncAccountException(message: String) : IllegalStateException(message)
@@ -155,12 +172,13 @@ class SyncEngine(
             report = pull(deviceId, report)
             // The service could not read what was sent, or takes nothing more today. That is
             // an answer, so the pull above was safe to run; the sync still fails.
-            refused?.let { throw it.also { failure -> failure.report = report } }
+            refused?.let { throw it.also { failure -> failure.report = report.copy(unsent = hasUnsent()) } }
             // An edit or a lock set meanwhile goes in the next round. A lock already sent
             // waits for the next sync: the service answered it with nothing.
             if (store.transaction { sendable(1).isEmpty() && pendingHiddenLock()?.takeIf { it.rejection == null && it.batch == null } == null }) break
         }
-        report
+        val unsent = hasUnsent()
+        if (unsent) report.copy(unsent = true) else report
     }
 
     /**
@@ -168,11 +186,24 @@ class SyncEngine(
      * show something, or whose edits the service takes no more of today. It fails as
      * [sync] does. Null, with nothing asked, while a push is unanswered: only a [sync] can
      * settle that.
+     *
+     * [SyncReport.unsent] is true when sendable edits or a pending lock remain in the outbox
+     * (including changes collected into the outbox by this transaction's mirror hook).
      */
     suspend fun fetch(): SyncReport? = running.withLock {
         val deviceId = store.transaction { open() }.deviceId
         val lockWaits = store.transaction { pendingHiddenLock()?.takeIf { it.rejection == null }?.batch != null }
-        if (lockWaits || waiting().unanswered.isNotEmpty()) null else pull(deviceId, SyncReport())
+        if (lockWaits || waiting().unanswered.isNotEmpty()) return@withLock null
+        val pulled = pull(deviceId, SyncReport())
+        val unsent = hasUnsent()
+        if (unsent) pulled.copy(unsent = true) else pulled
+    }
+
+    /** True when sendable edits or a pending hidden-categories lock wait in the outbox to be sent. */
+    suspend fun hasPending(): Boolean = running.withLock { hasUnsent() }
+
+    private suspend fun hasUnsent(): Boolean = store.transaction {
+        sendable(1).isNotEmpty() || pendingHiddenLock()?.takeIf { it.rejection == null } != null
     }
 
     /**

@@ -31,6 +31,8 @@ fun appSyncRunner(
     isChapterOpen: (Long) -> Boolean = { false },
     deferredReleases: Flow<DeferredChapterRelease> = emptyFlow(),
     onDeferredReconcileFailure: (Exception) -> Unit = { Log.w("GrimoireSync", "Failed to reconcile deferred chapter progress", it) },
+    network: SyncNetwork = SyncNetwork.AlwaysUsable,
+    onOfflineWait: () -> Unit = {},
 ): SyncRunner {
     val transport = OkHttpSyncTransport(client)
     return SyncRunner(
@@ -55,6 +57,8 @@ fun appSyncRunner(
             }
         },
         onDeferredReconcileFailure = onDeferredReconcileFailure,
+        network = network,
+        onOfflineWait = onOfflineWait,
     )
 }
 

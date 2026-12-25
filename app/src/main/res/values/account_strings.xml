@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Sync could not be turned on. Tap Sync now to try again.</string>
     <string name="sync_status_off">Sync is off</string>
     <string name="sync_status_syncing">Syncing…</string>
+    <string name="sync_status_offline">Offline. Syncs when you\'re back online.</string>
     <string name="sync_status_rejected">Changes that could not sync: %1$d</string>
     <string name="sync_status_synced">Last synced: %1$s</string>
     <string name="sync_status_retrying">Couldn\'t sync just now. Next try: %1$s</string>

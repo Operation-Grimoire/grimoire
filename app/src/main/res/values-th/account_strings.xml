@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">ไม่สามารถเปิดการซิงค์ได้ แตะซิงค์ตอนนี้เพื่อลองอีกครั้ง</string>
     <string name="sync_status_off">การซิงค์ปิดอยู่</string>
     <string name="sync_status_syncing">กำลังซิงค์…</string>
+    <string name="sync_status_offline">ออฟไลน์ จะซิงค์เมื่อกลับมาเชื่อมต่ออีกครั้ง</string>
     <string name="sync_status_rejected">การเปลี่ยนแปลงที่ซิงค์ไม่ได้: %1$d</string>
     <string name="sync_status_synced">ซิงค์ล่าสุด: %1$s</string>
     <string name="sync_status_retrying">ยังซิงค์ไม่ได้ในขณะนี้ ลองครั้งถัดไป: %1$s</string>

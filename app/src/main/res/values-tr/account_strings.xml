@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Eşitleme açılamadı. Tekrar denemek için Şimdi eşitle\'ye dokun.</string>
     <string name="sync_status_off">Eşitleme kapalı</string>
     <string name="sync_status_syncing">Eşitleniyor…</string>
+    <string name="sync_status_offline">Çevrimdışı. Bağlantı geri geldiğinde eşitlenir.</string>
     <string name="sync_status_rejected">Eşitlenemeyen değişiklikler: %1$d</string>
     <string name="sync_status_synced">Son eşitleme: %1$s</string>
     <string name="sync_status_retrying">Şu anda eşitlenemedi. Sonraki deneme: %1$s</string>

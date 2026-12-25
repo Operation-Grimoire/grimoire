@@ -36,6 +36,9 @@ class AccountScreenStateTest {
     @Test fun theRunnersStatusReadsAsALine() {
         assertEquals(SyncLine.Off, syncLineOf(SyncStatus.Off))
         assertEquals(SyncLine.Syncing, syncLineOf(SyncStatus.Syncing))
+        assertEquals(SyncLine.Offline, syncLineOf(SyncStatus.Offline(waiting = true)))
+        assertFalse(SyncLine.Offline.isProblem)
+        assertFalse(SyncLine.Offline.showManageAccount)
         assertEquals(SyncLine.Rejected(2), syncLineOf(SyncStatus.Synced(SyncReport(rejected = 2), at = 5, next = 10)))
         assertEquals(SyncLine.Synced(5), syncLineOf(SyncStatus.Synced(SyncReport(), at = 5, next = 10)))
         // At the daily limit "Last synced" alone would hide that changes still wait.
@@ -118,6 +121,7 @@ class AccountScreenStateTest {
         fun line(status: SyncStatus) = accountRowLine(AccountSyncState(signedIn, status))
         assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Synced(SyncReport(), at = 5, next = 10)))
         assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Syncing))
+        assertEquals(AccountRowLine.SIGNED_IN, line(SyncStatus.Offline(waiting = true)))
         // A retry on its own needs no action.
         assertEquals(AccountRowLine.SIGNED_IN, line(failed(RemoteFailure.UNAVAILABLE, next = 30)))
         assertEquals(AccountRowLine.SIGNED_IN, line(failed(RemoteFailure.ACCOUNT_NOT_PROVISIONED)))

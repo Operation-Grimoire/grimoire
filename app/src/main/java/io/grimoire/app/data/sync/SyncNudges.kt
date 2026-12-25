@@ -52,6 +52,11 @@ class SyncNudges(
     fun start() {
         if (job != null) return
         job = scope.launch {
+            launch {
+                runner.reconnected.collect {
+                    if (foreground.value) client?.second?.networkReturned()
+                }
+            }
             combine(foreground, runner.live) { shown, live -> live?.takeIf { shown && it.session.wsUrl != null } }
                 .distinctUntilChanged()
                 .collectLatest { live ->

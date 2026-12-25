@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">同期を有効にできませんでした。「今すぐ同期」をタップして再試行してください。</string>
     <string name="sync_status_off">同期はオフです</string>
     <string name="sync_status_syncing">同期中…</string>
+    <string name="sync_status_offline">オフラインです。接続が戻ると同期します。</string>
     <string name="sync_status_rejected">同期できなかった変更: %1$d</string>
     <string name="sync_status_synced">最終同期: %1$s</string>
     <string name="sync_status_retrying">今は同期できませんでした。次回の再試行: %1$s</string>

@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Nie udało się włączyć synchronizacji. Stuknij Synchronizuj teraz, aby spróbować ponownie.</string>
     <string name="sync_status_off">Synchronizacja jest wyłączona</string>
     <string name="sync_status_syncing">Synchronizowanie…</string>
+    <string name="sync_status_offline">Offline. Synchronizacja ruszy po powrocie połączenia.</string>
     <string name="sync_status_rejected">Niezsynchronizowane zmiany: %1$d</string>
     <string name="sync_status_synced">Ostatnia synchronizacja: %1$s</string>
     <string name="sync_status_retrying">Nie udało się teraz zsynchronizować. Następna próba: %1$s</string>

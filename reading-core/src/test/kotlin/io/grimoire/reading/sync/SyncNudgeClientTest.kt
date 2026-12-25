@@ -385,4 +385,31 @@ class SyncNudgeClientTest {
         advanceTimeBy(timing.fetch * 3)
         assertEquals("At the first failure, then each minute", 1 + 3, fetches)
     }
+
+    @Test fun networkReturnedResetsOfflineBackoffWithoutBypassingRefusal() = runTest {
+        connectFailure = IOException("offline")
+        val client = client()
+        started(client)
+        // Grow offline backoff across several failures.
+        advanceTimeBy(timing.backoffMax * 2)
+        val triesBefore = tickets.size
+
+        // Network returns: connects immediately without waiting out the 5-minute backoff.
+        connectFailure = null
+        client.networkReturned()
+        runCurrent()
+        assertEquals(triesBefore + 1, tickets.size)
+        assertEquals(1, sockets.size)
+
+        // Now suppose the service refuses the socket (429): networkReturned must NOT cut the refusal wait short.
+        connectFailure = NudgeRefusedException()
+        sockets.last().close()
+        runCurrent()
+        advanceTimeBy(timing.backoffBase + 1)
+        val refusedTries = tickets.size
+        connectFailure = null
+        client.networkReturned()
+        runCurrent()
+        assertEquals("429 refusal wait is still respected", refusedTries, tickets.size)
+    }
 }

@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Die Synchronisierung konnte nicht eingeschaltet werden. Tippe auf „Jetzt synchronisieren“, um es erneut zu versuchen.</string>
     <string name="sync_status_off">Synchronisierung ist aus</string>
     <string name="sync_status_syncing">Wird synchronisiert…</string>
+    <string name="sync_status_offline">Offline. Wird synchronisiert, sobald wieder eine Verbindung besteht.</string>
     <string name="sync_status_rejected">Nicht synchronisierte Änderungen: %1$d</string>
     <string name="sync_status_synced">Zuletzt synchronisiert: %1$s</string>
     <string name="sync_status_retrying">Synchronisierung gerade nicht möglich. Nächster Versuch: %1$s</string>

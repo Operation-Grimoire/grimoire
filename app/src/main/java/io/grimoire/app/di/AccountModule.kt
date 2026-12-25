@@ -30,6 +30,7 @@ import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.tts.TtsPlaybackManager
 import io.grimoire.app.data.tts.TtsPlaybackState
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.data.sync.AndroidSyncNetwork
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.OkHttpBookFileTransport
 import io.grimoire.app.data.sync.OkHttpNudgeConnector
@@ -37,6 +38,7 @@ import io.grimoire.app.data.sync.OkHttpSyncTransport
 import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.app.data.sync.SendOnLeave
 import io.grimoire.app.data.sync.SendOnLeaveWorker
+import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.data.sync.SyncNudges
 import io.grimoire.app.data.sync.SyncIncognito
 import io.grimoire.app.data.sync.SyncOnForeground
@@ -100,6 +102,10 @@ object AccountModule {
 
     @Provides
     @Singleton
+    fun provideSyncNetwork(@ApplicationContext context: Context): SyncNetwork = AndroidSyncNetwork(context)
+
+    @Provides
+    @Singleton
     fun provideSyncRunner(
         @ApplicationContext context: Context,
         database: AppDatabase,
@@ -108,6 +114,7 @@ object AccountModule {
         books: BookLockerSync,
         extensionManager: ExtensionManager,
         activeReader: ActiveReaderTracker,
+        network: SyncNetwork,
     ): SyncRunner = appSyncRunner(
         context = context,
         database = database,
@@ -121,6 +128,8 @@ object AccountModule {
         deferIfChapterActive = activeReader::deferIfActive,
         isChapterOpen = activeReader::isActive,
         deferredReleases = activeReader.releasedDeferred,
+        network = network,
+        onOfflineWait = { SendOnLeaveWorker.enqueueIfNeeded(context) },
     )
 
     /** Imported books' files in the Book Locker, moved by the [SyncRunner] after each sync. */

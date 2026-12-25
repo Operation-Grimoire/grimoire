@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">无法开启同步。点按“立即同步”重试。</string>
     <string name="sync_status_off">同步已关闭</string>
     <string name="sync_status_syncing">正在同步…</string>
+    <string name="sync_status_offline">当前离线。恢复网络连接后将自动同步。</string>
     <string name="sync_status_rejected">未能同步的更改：%1$d</string>
     <string name="sync_status_synced">上次同步：%1$s</string>
     <string name="sync_status_retrying">暂时无法同步。下次尝试：%1$s</string>

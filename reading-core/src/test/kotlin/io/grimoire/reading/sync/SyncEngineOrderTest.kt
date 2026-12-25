@@ -2,6 +2,7 @@ package io.grimoire.reading.sync
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -210,11 +211,14 @@ open class SyncEngineOrderTest {
         a.reads(0.8); a.sync()
         b.engine.queue(read(7))
         service.calls.clear()
-        assertEquals(SyncReport(pulled = 1), b.engine.fetch())
+        assertEquals(SyncReport(pulled = 1, unsent = true), b.engine.fetch())
+        assertTrue(b.engine.hasPending())
         assertEquals(listOf("pull"), kinds())
         assertEquals(0.8, b.progress())
         assertEquals(1, b.store.outbox.size)
-        b.sync()
+        val pushed = b.sync()
+        assertFalse(pushed.unsent)
+        assertFalse(b.engine.hasPending())
         assertTrue(b.store.outbox.isEmpty())
     }
 
@@ -261,7 +265,8 @@ open class SyncEngineOrderTest {
         service.capped = false
         a.reads(0.9); a.sync()
         service.capped = true
-        assertEquals(SyncReport(pulled = 1), b.engine.fetch())
+        assertEquals(SyncReport(pulled = 1, unsent = true), b.engine.fetch())
+        assertTrue(b.engine.hasPending())
         assertEquals(0.9, b.progress())
 
         service.capped = false
@@ -702,6 +707,31 @@ open class SyncEngineOrderTest {
                 assertEquals("Run $run", service.live(), device.store.records)
             }
         }
+    }
+
+    @Test fun fetchReportsUnsentEditsWithoutDroppingThem() = runBlocking {
+        val a = Device()
+        val b = Device()
+        a.sync(); b.sync()
+        // No pending edits: fetch reports unsent = false.
+        assertEquals(SyncReport(pulled = 0, unsent = false), b.engine.fetch())
+        assertFalse(b.engine.hasPending())
+
+        // Offline local edit plus a remote change: fetch pulls and flags unsent = true.
+        a.reads(0.8); a.sync()
+        now += 1_000
+        b.reads(0.3)
+        val fetched = b.engine.fetch()!!
+        assertEquals(1, fetched.pulled)
+        assertTrue(fetched.unsent)
+        assertTrue(b.engine.hasPending())
+
+        // Subsequent sync sends the pending edit and clears unsent.
+        val synced = b.sync()
+        assertEquals(1, synced.pushed)
+        assertFalse(synced.unsent)
+        assertFalse(b.engine.hasPending())
+        assertEquals(0.3, b.progress())
     }
 
     private companion object {

@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">सिंक चालू नहीं हो सका। फिर से कोशिश करने के लिए अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_off">सिंक बंद है</string>
     <string name="sync_status_syncing">सिंक हो रहा है…</string>
+    <string name="sync_status_offline">ऑफ़लाइन हैं। कनेक्शन लौटते ही सिंक हो जाएगा।</string>
     <string name="sync_status_rejected">सिंक न हो सके बदलाव: %1$d</string>
     <string name="sync_status_synced">पिछला सिंक: %1$s</string>
     <string name="sync_status_retrying">अभी सिंक नहीं हो सका। अगली कोशिश: %1$s</string>

@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Не удалось включить синхронизацию. Нажмите «Синхронизировать», чтобы повторить.</string>
     <string name="sync_status_off">Синхронизация выключена</string>
     <string name="sync_status_syncing">Синхронизация…</string>
+    <string name="sync_status_offline">Нет подключения. Синхронизация запустится, когда связь вернётся.</string>
     <string name="sync_status_rejected">Не синхронизировано изменений: %1$d</string>
     <string name="sync_status_synced">Последняя синхронизация: %1$s</string>
     <string name="sync_status_retrying">Сейчас синхронизировать не удалось. Следующая попытка: %1$s</string>

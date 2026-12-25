@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">동기화를 켤 수 없습니다. 다시 시도하려면 지금 동기화를 누르세요.</string>
     <string name="sync_status_off">동기화가 꺼져 있습니다</string>
     <string name="sync_status_syncing">동기화 중…</string>
+    <string name="sync_status_offline">오프라인 상태입니다. 연결이 복구되면 동기화됩니다.</string>
     <string name="sync_status_rejected">동기화하지 못한 변경사항: %1$d</string>
     <string name="sync_status_synced">마지막 동기화: %1$s</string>
     <string name="sync_status_retrying">지금은 동기화하지 못했습니다. 다음 시도: %1$s</string>

@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Sinkronisasi tidak dapat diaktifkan. Ketuk Sinkronkan sekarang untuk mencoba lagi.</string>
     <string name="sync_status_off">Sinkronisasi nonaktif</string>
     <string name="sync_status_syncing">Menyinkronkan…</string>
+    <string name="sync_status_offline">Offline. Akan disinkronkan saat koneksi kembali.</string>
     <string name="sync_status_rejected">Perubahan yang gagal disinkronkan: %1$d</string>
     <string name="sync_status_synced">Terakhir disinkronkan: %1$s</string>
     <string name="sync_status_retrying">Belum dapat menyinkronkan. Percobaan berikutnya: %1$s</string>

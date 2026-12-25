@@ -105,6 +105,12 @@ class SyncNudgeClient(
 ) {
     @Volatile private var held = false
 
+    /** True while waiting out a server-imposed socket refusal (HTTP 429). */
+    @Volatile private var waitingRefused = false
+
+    /** Reset reconnect backoff on the next wake after a network return. */
+    @Volatile private var resetBackoff = false
+
     /** Refusals in a row. They outlive a [run], so an app that comes and goes waits longer each time it stays. */
     private var refusals = 0
 
@@ -122,6 +128,17 @@ class SyncNudgeClient(
      */
     fun retry() {
         if (!held) again.trySend(Unit)
+    }
+
+    /**
+     * A usable network returned: while no socket is open and the client is not waiting out a
+     * server socket-limit refusal (HTTP 429), resets normal reconnect backoff and tries at once.
+     */
+    fun networkReturned() {
+        if (!held && !waitingRefused) {
+            resetBackoff = true
+            again.trySend(Unit)
+        }
     }
 
     /** Holds the socket until cancelled. Returns the refusal that ended it. */
@@ -165,7 +182,19 @@ class SyncNudgeClient(
                     fetch?.invoke()
                 }
                 val wait = if (refused) jittered(timing.refusedBase, timing.refusedMax, refusals++) else backoff(attempt++)
-                if (withTimeoutOrNull(wait) { again.receive() } != null) behind = true
+                waitingRefused = refused
+                val woken = try {
+                    withTimeoutOrNull(wait) { again.receive() } != null
+                } finally {
+                    waitingRefused = false
+                }
+                if (woken) {
+                    behind = true
+                    if (resetBackoff) {
+                        resetBackoff = false
+                        attempt = 0
+                    }
+                }
             }
             @Suppress("UNREACHABLE_CODE")
             error("unreachable")
