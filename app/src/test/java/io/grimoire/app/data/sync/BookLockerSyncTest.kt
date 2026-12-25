@@ -31,6 +31,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
@@ -576,9 +577,60 @@ class BookLockerSyncTest {
         assertEquals(AccountBookLocker("owner", enabled = false, usage = null), sync.accountStorage.value)
     }
 
+    @Test fun signOutDuringInFlightRefreshDoesNotResurrectStaleStorageOrLeakAcrossAccounts() = runBlocking {
+        row(); keep(); record()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<BookLockerStatus>()
+        locker.onStatus = {
+            started.complete(Unit)
+            release.await()
+        }
+
+        val refreshJob = async { sync.refreshStatus() }
+        started.await()
+        // Account A signs out while GET /v1/account is in flight.
+        session = null
+        sync.reset()
+        release.complete(BookLockerStatus(enabled = true, bookBytes = 420_000L, bookStorageLimitBytes = 500_000_000L))
+        assertFalse(refreshJob.await())
+
+        // Stale Account A response must not resurrect accountStorage or leak into Account B's BookFileView.
+        assertNull(sync.accountStorage.value)
+        session = SyncSession("account-b", "https://sync.test") { "token-b" }
+        val viewForB = view()
+        assertNull(viewForB.lockerEnabled)
+        assertNull(viewForB.storageUsage)
+    }
+
+    @Test fun signOutDuringInFlightStorageExceededUploadDoesNotWriteStaleUsage() = runBlocking {
+        row(); keep(); record()
+        locker.status = BookLockerStatus(enabled = true, bookBytes = 0L, bookStorageLimitBytes = 500_000_000L)
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        locker.onUpload = {
+            started.complete(Unit)
+            release.await()
+            throw BookStorageExceededException(499_000_000L, 500_000_000L, "Full")
+        }
+
+        val uploadJob = async { sync.upload(session!!) {} }
+        started.await()
+        // User signs out while upload is in flight.
+        session = null
+        sync.reset()
+        release.complete(Unit)
+        uploadJob.await()
+
+        assertNull(sync.accountStorage.value)
+        session = SyncSession("account-b", "https://sync.test") { "token-b" }
+        assertNull(view().storageUsage)
+    }
+
     private inner class Locker : BookLockerRemote {
         var status = BookLockerStatus(true, 0, 1_000_000)
         var statusFailure: Exception? = null
+        var onStatus: (suspend () -> BookLockerStatus)? = null
+        var onUpload: (suspend () -> Unit)? = null
         var uploadFailure: Exception? = null
         var downloadFailure: Exception? = null
         var deleteFailure: Exception? = null
@@ -594,6 +646,7 @@ class BookLockerSyncTest {
 
         override suspend fun status(): BookLockerStatus {
             calls += "status"
+            onStatus?.let { return it() }
             statusFailure?.let { throw it }
             return status
         }
@@ -602,6 +655,7 @@ class BookLockerSyncTest {
 
         override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean {
             calls += "upload ${file.sha256}"
+            onUpload?.invoke()
             uploadFailure?.let { throw it }
             failFor[file.sha256]?.let { throw it }
             if (file.sha256 in held) return false

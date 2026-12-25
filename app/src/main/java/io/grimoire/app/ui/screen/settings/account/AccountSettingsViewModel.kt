@@ -9,9 +9,14 @@ import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.sync.AccountBookLocker
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.BookLockerUsage
+import io.grimoire.app.data.sync.NetworkState
+import io.grimoire.app.data.sync.SyncNetwork
+import io.grimoire.app.data.sync.SyncStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -65,6 +70,7 @@ internal fun bookLockerStorageLine(
 class AccountSettingsViewModel @Inject constructor(
     private val sync: AccountSync,
     private val bookLocker: BookLockerSync,
+    private val syncNetwork: SyncNetwork,
 ) : ViewModel() {
     val state: StateFlow<AccountSyncState> = sync.state
 
@@ -74,6 +80,35 @@ class AccountSettingsViewModel @Inject constructor(
         ::bookLockerStorageLine,
     ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private var refreshedSubject: String? = null
+
+    init {
+        // Refresh Book Locker storage once when the account page opens online, and again if
+        // the device reconnects while staying on this page — without re-fetching on rotation.
+        viewModelScope.launch {
+            combine(
+                sync.state
+                    .map { (it.account as? AccountState.SignedIn)?.account?.subject to (it.sync != SyncStatus.Off) }
+                    .distinctUntilChanged(),
+                syncNetwork.snapshot
+                    .map { it.state == NetworkState.USABLE }
+                    .distinctUntilChanged(),
+            ) { (subject, connected), online ->
+                Triple(subject, connected, online)
+            }.collect { (subject, connected, online) ->
+                if (subject == null) {
+                    refreshedSubject = null
+                    return@collect
+                }
+                if (connected && online && refreshedSubject != subject) {
+                    if (bookLocker.refreshStatus()) {
+                        refreshedSubject = subject
+                    }
+                }
+            }
+        }
+    }
+
     fun signIn() {
         sync.signInAsync()
     }
@@ -82,10 +117,20 @@ class AccountSettingsViewModel @Inject constructor(
         sync.signOutAsync()
     }
 
-    fun syncNow() = sync.syncNow()
+    fun syncNow() {
+        sync.syncNow()
+        if (syncNetwork.current == NetworkState.USABLE && bookLockerUsage.value == null) {
+            refreshBookLocker()
+        }
+    }
 
     fun refreshBookLocker() {
-        viewModelScope.launch { bookLocker.refreshStatus() }
+        viewModelScope.launch {
+            val subject = (sync.state.value.account as? AccountState.SignedIn)?.account?.subject
+            if (bookLocker.refreshStatus() && subject != null) {
+                refreshedSubject = subject
+            }
+        }
     }
 
     fun retryRestore() = sync.retryRestore()

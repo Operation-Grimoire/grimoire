@@ -27,7 +27,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +48,6 @@ import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.sync.BookLockerUsage
-import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
 import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.app.ui.settings.SettingEntry
@@ -82,14 +80,6 @@ fun AccountSettingsScreen(
     val state by viewModel.state.collectAsState()
     val bookLockerUsage by viewModel.bookLockerUsage.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
-
-    val signedInSubject = (state.account as? AccountState.SignedIn)?.account?.subject
-    val syncConnected = state.sync != SyncStatus.Off
-    LaunchedEffect(signedInSubject, syncConnected) {
-        if (signedInSubject != null && syncConnected) {
-            viewModel.refreshBookLocker()
-        }
-    }
 
     AccountSettingsContent(
         state = state,
