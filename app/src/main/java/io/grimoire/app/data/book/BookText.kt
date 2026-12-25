@@ -29,9 +29,9 @@ internal fun BookChapter.novelPages(): List<NovelPage> = pages.mapIndexed { inde
     )
 }
 
-/** The illustrations of a chapter, by the page that shows them. */
-internal fun BookChapter.illustrations(): List<Pair<Int, ByteArray>> =
-    pages.mapIndexedNotNull { index, page -> (page as? BookPage.Image)?.let { index to it.bytes } }
+/** The illustrations of a chapter, by the page that shows them. Each is read when it is asked for. */
+internal fun BookChapter.illustrations(): List<Pair<Int, () -> ByteArray>> =
+    pages.mapIndexedNotNull { index, page -> (page as? BookPage.Image)?.let { index to { it.bytes } } }
 
 /** Whether [stored] is what an earlier version stored of this document. */
 internal fun EarlierText.made(stored: List<NovelPage>): Boolean = stored.size == pages.size && stored.zip(pages).all { (page, text) ->
@@ -121,20 +121,22 @@ internal fun keyedChanges(novelUrl: String, rows: List<ChapterEntity>, parsed: P
  *
  * A row gets another text only when it is the same chapter: [stored] is what an earlier version made
  * of the document, or the only chapter with that title. Chapters are added only when all others are the same.
+ *
+ * [stored] is asked for one row at a time, so that the old text is never in memory as a whole.
  */
-internal fun sourceChanges(novelUrl: String, rows: List<ChapterEntity>, parsed: ParsedBook, stored: Map<Long, List<NovelPage>>): List<ChapterChange> {
+internal suspend fun sourceChanges(novelUrl: String, rows: List<ChapterEntity>, parsed: ParsedBook, stored: suspend (Long) -> List<NovelPage>?): List<ChapterChange> {
     val byUrl = rows.associateBy { it.url }
     val order = parsed.readingOrder()
     fun titles(entry: ListedChapter) = setOfNotNull(entry.title, entry.chapter?.let { parsed.chapters[it].title })
     val changes = ArrayList<ChapterChange>()
     val urls = order.indices.map { "$novelUrl/$it" }.toSet()
-    var allSame = rows.all { it.url in urls || it.id !in stored }
+    var allSame = rows.all { it.url in urls || stored(it.id) == null }
     order.forEachIndexed { index, entry ->
         val url = "$novelUrl/$index"
         val row = byUrl[url]
         // A document that shows nothing any more was a chapter, and its number is taken.
         val chapter = entry.chapter?.let(parsed.chapters::get) ?: BookChapter(entry.title, listOf(BookPage.Text(entry.title)))
-        val text = row?.let { stored[it.id] }
+        val text = row?.let { stored(it.id) }
         val same = text == null || text == chapter.novelPages() || chapter.earlier?.made(text) == true ||
             rows.count { it.name == row.name } == 1 && order.filter { row.name in titles(it) } == listOf(entry)
         if (!same) allSame = false

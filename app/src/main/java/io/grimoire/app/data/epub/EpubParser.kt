@@ -5,6 +5,7 @@ import io.grimoire.app.data.book.BookCover
 import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.BookPage
 import io.grimoire.app.data.book.BookParser
+import io.grimoire.app.data.book.BookSource
 import io.grimoire.app.data.book.ListedChapter
 import io.grimoire.app.data.book.ParsedBook
 import io.grimoire.app.data.book.UnreadableBookException
@@ -29,7 +30,11 @@ import java.util.zip.ZipFile
  */
 object EpubParser : BookParser {
 
-    override fun parse(file: File, originalName: String?): ParsedBook = ZipFile(file).use { zip ->
+    override fun parse(file: File, originalName: String?): ParsedBook = parse(file, originalName, EpubLimits())
+
+    internal fun parse(file: File, originalName: String?, limits: EpubLimits): ParsedBook = ZipFile(file).use { archive ->
+        val zip = EpubZip(archive, limits)
+        val source = BookSource(file)
         val containerXml = zip.readText("META-INF/container.xml")
             ?: invalid("no META-INF/container.xml")
         val rootfile = Jsoup.parse(containerXml, "", Parser.xmlParser())
@@ -90,7 +95,7 @@ object EpubParser : BookParser {
         val navItem = manifest.values.firstOrNull { "nav" in it.properties.split(WHITESPACE) }
         navItem?.let { nav ->
             val tocPath = canonicalHref(rootfile, nav.href)?.substringBefore('#') ?: return@let
-            val navs = zip.readText(resolvePath(opfDir, nav.href))?.let { Jsoup.parse(it) }?.select("nav") ?: return@let
+            val navs = zip.readText(zip.path(opfDir, nav.href))?.let { Jsoup.parse(it) }?.select("nav") ?: return@let
             // The table of contents and not the landmarks or the page list, when the document marks it.
             val marked = navs.firstOrNull { "toc" in it.attr("epub:type").split(WHITESPACE) }
             (marked?.let { listOf(it) } ?: navs).forEach { el -> el.select("a[href]").forEach { tocTarget(tocPath, it.attr("href")) } }
@@ -102,13 +107,13 @@ object EpubParser : BookParser {
         val earlierTitles = HashMap<String, String>()
         // EPUB3 nav document.
         navItem?.let { nav ->
-            val navPath = resolvePath(opfDir, nav.href)
+            val navPath = zip.path(opfDir, nav.href)
             zip.readText(navPath)?.let { html ->
                 val navDir = navPath.substringBeforeLast('/', "")
                 val navs = Jsoup.parse(html).select("nav")
                 val marked = navs.firstOrNull { "toc" in it.attr("epub:type").split(WHITESPACE) }
                 fun titles(from: List<Element>, into: MutableMap<String, String>, own: String) = from.flatMap { it.select("a[href]") }.forEach { a ->
-                    val href = resolvePath(navDir, a.attr("href")).ifEmpty { own }
+                    val href = zip.path(navDir, a.attr("href")).ifEmpty { own }
                     val t = a.text().trim()
                     if (href.isNotEmpty() && t.isNotEmpty()) into.putIfAbsent(href, t)
                 }
@@ -124,13 +129,13 @@ object EpubParser : BookParser {
             val ncxItem = ncxId?.let { manifest[it] }
                 ?: manifest.values.firstOrNull { it.mediaType == "application/x-dtbncx+xml" }
             ncxItem?.let {
-                val ncxPath = resolvePath(opfDir, it.href)
+                val ncxPath = zip.path(opfDir, it.href)
                 zip.readText(ncxPath)?.let { xml ->
                     val ncxDir = ncxPath.substringBeforeLast('/', "")
                     val tocPath = canonicalHref(rootfile, it.href)?.substringBefore('#')
                     Jsoup.parse(xml, "", Parser.xmlParser()).select("navPoint").forEach { np ->
                         val src = np.selectFirst("content")?.attr("src").orEmpty()
-                        val href = resolvePath(ncxDir, src).substringBefore('#')
+                        val href = zip.path(ncxDir, src).substringBefore('#')
                         val t = np.selectFirst("navLabel > text")?.text()?.trim().orEmpty()
                         if (!placed && href.isNotEmpty() && t.isNotEmpty()) tocTitles.putIfAbsent(href, t)
                         if (!titledEarlier && href.isNotEmpty() && t.isNotEmpty()) earlierTitles.putIfAbsent(href, t)
@@ -144,25 +149,26 @@ object EpubParser : BookParser {
         val listed = ArrayList<ListedChapter>()
         spineRefs.forEachIndexed { index, idref ->
             val item = manifest[idref] ?: return@forEachIndexed
-            val path = resolvePath(opfDir, item.href)
+            val path = zip.path(opfDir, item.href)
             val document = zip.readBytes(path)?.let(::EpubDocument) ?: return@forEachIndexed
             val spineDir = path.substringBeforeLast('/', "")
-            // An illustration's file is resolved against the spine document's directory and read from
-            // the EPUB's own ZIP, so it is stored in the chapter at its place in the text.
-            val images = IdentityHashMap<Element, ByteArray>()
-            fun image(element: Element): ByteArray? =
-                images[element] ?: EpubDocument.imageAddress(element)?.let { zip.readBytes(resolvePath(spineDir, it)) }?.also { images[element] = it }
+            // An illustration's file is resolved against the spine document's directory. It is read from
+            // the EPUB's own ZIP when the chapter that shows it is stored.
+            val images = IdentityHashMap<Element, String>()
+            fun image(element: Element): String? =
+                images[element] ?: EpubDocument.imageAddress(element)?.let { zip.image(zip.path(spineDir, it)) }?.also { images[element] = it }
             val name = document.chapterTitle(tocTitles[path], index + 1)
             val earlierName = earlierTitles[path] ?: document.documentTitle ?: "Chapter ${index + 1}"
             val text = document.text(name, isContents = item === navItem) { image(it) != null }
-            val earlier = earlierText(earlierName, document.body, { image(it) != null }) { text?.startOf(it) }
+            val known = text?.blocks.orEmpty().mapNotNull { (it as? EpubBlock.Text)?.text }.associateWith { it }
+            val earlier = earlierText(earlierName, document.body, known, { image(it) != null }) { text?.startOf(it) }
             if (earlier != null) listed += ListedChapter(earlier.title, chapters.size.takeIf { text != null }, earlier.words)
             // Earlier versions made a chapter of some documents that show nothing.
             if (text == null) return@forEachIndexed
             val pages = text.blocks.map { block ->
                 when (block) {
                     is EpubBlock.Text -> BookPage.Text(block.text)
-                    is EpubBlock.Image -> BookPage.Image(image(block.element)!!)
+                    is EpubBlock.Image -> image(block.element)!!.let { entry -> BookPage.Image { EpubZip.image(source.file, entry, limits) } }
                     EpubBlock.Separator -> BookPage.Separator
                 }
             }
@@ -181,9 +187,7 @@ object EpubParser : BookParser {
                 it.key.contains("cover", ignoreCase = true) && it.value.mediaType.startsWith("image/")
             }?.value?.href
         val cover = coverHref?.let { href ->
-            zip.readBytes(resolvePath(opfDir, href))?.let { bytes ->
-                BookCover(bytes, href.substringAfterLast('.', "jpg").lowercase())
-            }
+            zip.image(zip.path(opfDir, href))?.let { BookCover(zip.readImage(it), imageExtension(href)) }
         }
 
         ParsedBook(
@@ -195,6 +199,7 @@ object EpubParser : BookParser {
             cover = cover,
             chapters = chapters,
             listed = listed.takeIf { it.map(ListedChapter::chapter) != chapters.indices.toList() },
+            source = source,
         )
     }
 
@@ -211,13 +216,10 @@ object EpubParser : BookParser {
     private val ABSOLUTE = Regex("^([A-Za-z][A-Za-z0-9+.-]*:|//)")
     private val WHITESPACE = Regex("\\s+")
 
-    private fun ZipFile.entryIgnoreCase(name: String) =
-        getEntry(name) ?: entries().toList().firstOrNull { it.name.equals(name, ignoreCase = true) }
-
-    private fun ZipFile.readBytes(name: String): ByteArray? =
-        entryIgnoreCase(name)?.let { getInputStream(it).use { s -> s.readBytes() } }
-
-    private fun ZipFile.readText(name: String): String? = readBytes(name)?.toString(Charsets.UTF_8)?.removePrefix("\uFEFF")
+    /** The name of a file made for the image at [href] ends with this: an address can hold anything after its last dot. */
+    internal fun imageExtension(href: String): String =
+        href.substringBefore('#').substringBefore('?').substringAfterLast('/').substringAfterLast('\\')
+            .substringAfterLast('.', "").lowercase().takeIf { it.length in 1..5 && it.all { c -> c in 'a'..'z' || c in '0'..'9' } } ?: "jpg"
 
     private fun org.jsoup.nodes.Document.firstText(vararg tags: String): String? {
         for (t in tags) {
@@ -245,7 +247,7 @@ object EpubParser : BookParser {
      * Unlike [java.net.URLDecoder], `+` is left intact (it is literal in a
      * URI path segment, not a space).
      */
-    private fun percentDecode(s: String): String {
+    internal fun percentDecode(s: String): String {
         if ('%' !in s) return s
         val out = ByteArrayOutputStream(s.length)
         var i = 0
@@ -262,21 +264,5 @@ object EpubParser : BookParser {
             }
         }
         return out.toString(Charsets.UTF_8.name())
-    }
-
-    /** Resolve [href] (which may contain ../ segments) against [baseDir] into a normalized zip path. */
-    private fun resolvePath(baseDir: String, href: String): String {
-        val raw = percentDecode(href.substringBefore('#').substringBefore('?').trim())
-        if (raw.isEmpty()) return raw
-        val combined = if (baseDir.isEmpty()) raw else "$baseDir/$raw"
-        val stack = ArrayDeque<String>()
-        for (part in combined.split('/')) {
-            when (part) {
-                "", "." -> {}
-                ".." -> if (stack.isNotEmpty()) stack.removeLast()
-                else -> stack.addLast(part)
-            }
-        }
-        return stack.joinToString("/")
     }
 }

@@ -1,8 +1,12 @@
 package io.grimoire.app.data.epub
 
+import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.BookPage
+import io.grimoire.app.data.book.UnreadableBookException
 import io.grimoire.app.data.book.withEachPlaceOnce
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -41,6 +45,69 @@ class EpubParserTest {
 
     private fun container(opf: String) = "META-INF/container.xml" to "<container><rootfiles><rootfile full-path=\"$opf\"/></rootfiles></container>"
     private fun page(text: String) = "<html><head><title>$text</title></head><body><p>$text</p></body></html>"
+
+    private fun book(vararg entries: Pair<String, String>, spine: String = "a", manifest: String = "") = arrayOf(
+        container("OEBPS/content.opf"),
+        "OEBPS/content.opf" to """<package><metadata/><manifest><item id="a" href="a.xhtml"/>$manifest</manifest>
+            <spine>${spine.split(' ').joinToString("") { "<itemref idref=\"$it\"/>" }}</spine></package>""",
+        *entries,
+    )
+
+    private fun parse(limits: EpubLimits, vararg entries: Pair<String, String>) = temporary.newFile().let { file ->
+        ZipOutputStream(file.outputStream()).use { zip -> entries.forEach { (path, text) -> zip.entry(path) { text } } }
+        EpubParser.parse(file, null, limits)
+    }
+
+    @Test fun `a file that unpacks to more than a book holds is refused`() {
+        val long = "<html><body><p>${"a".repeat(5_000)}</p></body></html>"
+        val short = page("Text")
+        assertEquals(1, parse(EpubLimits(document = 10_000), *book("OEBPS/a.xhtml" to long)).chapters.size)
+        for ((limits, entries) in listOf(
+            EpubLimits(document = 4_000) to book("OEBPS/a.xhtml" to long),
+            // One entry, listed again and again.
+            EpubLimits(book = 20_000) to book("OEBPS/a.xhtml" to long, spine = "a a a a a"),
+            EpubLimits(book = 20_000) to book(
+                "OEBPS/a.xhtml" to "<html><body><p>Text</p>${"<img src='p.png'/>".repeat(5)}</body></html>", "OEBPS/p.png" to "x".repeat(5_000),
+            ),
+        )) {
+            val refused = assertThrows(UnreadableBookException::class.java) { parse(limits, *entries) }
+            assertEquals(BookImportFailure.ADD_FAILED, refused.failure)
+        }
+        // Of an image that is too large only the image is missing.
+        val pages = parse(EpubLimits(image = 100), *book("OEBPS/a.xhtml" to "<html><body><p>Text</p><img src='p.png'/></body></html>", "OEBPS/p.png" to "x".repeat(101)))
+            .chapters.single().pages
+        assertEquals(listOf(BookPage.Text("Text")), pages)
+        assertEquals(1, parse(EpubLimits(), *book("OEBPS/a.xhtml" to short)).chapters.size)
+    }
+
+    @Test fun `an illustration is read from where the file is when it is stored`() {
+        val file = temporary.newFile()
+        ZipOutputStream(file.outputStream()).use { zip ->
+            book("OEBPS/a.xhtml" to "<html><body><p>Text</p><img src='p.png'/></body></html>", "OEBPS/p.png" to "picture").forEach { (path, text) -> zip.entry(path) { text } }
+        }
+        val parsed = EpubParser.parse(file, null)
+        val kept = File(temporary.root, "kept.epub")
+        assertTrue(file.renameTo(kept))
+        parsed.source!!.file = kept
+        assertEquals("picture", (parsed.chapters.single().pages.last() as BookPage.Image).bytes.decodeToString())
+    }
+
+    @Test fun `addresses from the root and with backslashes name the same files`() {
+        val parsed = parse(*book(
+            "OEBPS/a.xhtml" to "<html><body><img src='\\img\\p.png'/><img src='/pictures/q.png'/><p>One</p></body></html>",
+            "OEBPS/Text/b.xhtml" to page("Two"), "OEBPS/Text/c.xhtml" to page("Three"),
+            // From the root as it says, and in the package's directory as some books mean it.
+            "img/p.png" to "root", "OEBPS/pictures/q.png" to "here",
+            spine = "a b c", manifest = "<item id='b' href='/OEBPS/Text/b.xhtml'/><item id='c' href='Text\\c.xhtml'/>",
+        ))
+        assertEquals(listOf("One", "Two", "Three"), parsed.chapters.map { chapter -> chapter.pages.filterIsInstance<BookPage.Text>().single().text })
+        assertEquals(listOf("root", "here"), parsed.chapters.first().pages.filterIsInstance<BookPage.Image>().map { it.bytes.decodeToString() })
+    }
+
+    @Test fun `a cover is stored under a plain extension`() {
+        val names = listOf("cover.JPG", "cover.png?v=1", "OEBPS.1/cover", "cover", "a.b/c.webp#x", "cover.a/b", "dir\\cover.gif", "cover.")
+        assertEquals(listOf("jpg", "png", "jpg", "jpg", "webp", "jpg", "gif", "jpg"), names.map(EpubParser::imageExtension))
+    }
 
     @Test fun `a chapter is placed by the first contents entry that opens its document`() {
         val parsed = parse(

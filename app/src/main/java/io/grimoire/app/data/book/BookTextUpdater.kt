@@ -27,7 +27,8 @@ import javax.inject.Singleton
  * devices.
  *
  * All of a book changes in one transaction, or nothing does: when its file cannot be read, the text
- * that was there stays, and the next start tries again.
+ * that was there stays. A book is tried [ATTEMPTS] times, also when the app was closed in the middle of
+ * it, and is left as it is after that: it still opens, and a start must not end the same way each time.
  */
 @Singleton
 class BookTextUpdater @Inject constructor(
@@ -49,10 +50,14 @@ class BookTextUpdater @Inject constructor(
             running.withLock {
                 val original = files.original(novelUrl) ?: return@withLock
                 if (novelUrl in failed || files.hasCurrentText(novelUrl)) return@withLock
+                val attempts = files.textAttempts(novelUrl)
+                if (attempts >= ATTEMPTS) return@withLock
                 try {
+                    files.markTextAttempts(novelUrl, attempts + 1)
                     replace(novelUrl, EpubParser.parse(original, null).withEachPlaceOnce())
                     files.markCurrentText(novelUrl)
                 } catch (cancelled: CancellationException) {
+                    runCatching { files.markTextAttempts(novelUrl, attempts) }
                     throw cancelled
                 } catch (failure: Throwable) {
                     Log.w(TAG, "The text of a book was not brought up to date", failure)
@@ -86,6 +91,7 @@ class BookTextUpdater @Inject constructor(
 
     private companion object {
         const val TAG = "BookTextUpdater"
+        const val ATTEMPTS = 3
     }
 }
 

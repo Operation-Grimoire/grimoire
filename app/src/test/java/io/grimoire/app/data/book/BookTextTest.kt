@@ -93,11 +93,11 @@ class BookTextTest {
         val held = rows.associate { it.id to before[(it.id - 1).toInt()] }
 
         fun changed(rows: List<ChapterEntity>, held: Map<Long, List<NovelPage>>) =
-            sourceChanges("book", rows, parsed, held).map { Triple(it.url, it.row?.id, it.chapter.title) }
+            runBlocking { sourceChanges("book", rows, parsed) { held[it] } }.map { Triple(it.url, it.row?.id, it.chapter.title) }
         // The picture page, which would push "Two" to another number, stays out.
         assertEquals(listOf(Triple("book/0", 1L, "Part One"), Triple("book/1", 2L, "The Letter"), Triple("book/3", 4L, "Two")), changed(rows, held))
         // Once more, with the new titles and texts, the same.
-        val now = sourceChanges("book", rows, parsed, held)
+        val now = runBlocking { sourceChanges("book", rows, parsed) { held[it] } }
         val after = rows.map { row -> now.firstOrNull { it.row?.id == row.id }?.let { row.copy(name = it.chapter.title) } ?: row }
         assertEquals(changed(rows, held), changed(after, held + now.associate { it.row!!.id to it.chapter.novelPages() }))
         // Another edition: what is another chapter now is left alone, and nothing is added.

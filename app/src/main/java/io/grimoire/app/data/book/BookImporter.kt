@@ -145,6 +145,7 @@ class BookImporter @Inject constructor(
             importing(BookImportFailure.ADD_FAILED) {
                 // The file comes first: a book in the library with this key has its original.
                 val new = staged.file?.let(files::keep) ?: false
+                files.original(staged.url)?.let { staged.parsed.source?.file = it }
                 try {
                     persist(
                         parsed = staged.parsed,
@@ -300,9 +301,7 @@ class BookImporter @Inject constructor(
             val novel = novelDao.getBySourceUrl(sourceId, url) ?: error("Imported novel row not found after upsert")
             val rows = chapterDao.getChaptersOnce(novel.id)
             val changes = when {
-                keyed == null -> sourceChanges(url, rows, parsed, rows.mapNotNull { row ->
-                    chapterDao.getContent(row.id)?.let { row.id to decodeChapterContent(it) }
-                }.toMap())
+                keyed == null -> sourceChanges(url, rows, parsed) { id -> chapterDao.getContent(id)?.let(::decodeChapterContent) }
                 existing != null && existing.url != url -> {
                     // It was compared chapter by chapter already. Its rows take the addresses the file gives them.
                     val before = previousRows(rows, parsed)

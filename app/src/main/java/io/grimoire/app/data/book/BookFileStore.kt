@@ -82,8 +82,16 @@ class BookFileStore internal constructor(private val root: File) {
     internal fun hasCurrentText(novelUrl: String): Boolean =
         runCatching { textMark(novelUrl)?.readText() }.getOrNull() == TEXT_RULE
 
-    internal fun markCurrentText(novelUrl: String) {
-        textMark(novelUrl)?.apply { parentFile?.mkdirs() }?.writeText(TEXT_RULE)
+    internal fun markCurrentText(novelUrl: String) = mark(novelUrl, TEXT_RULE)
+
+    /** How often the text of the book was started on and not finished, by the present rule. */
+    internal fun textAttempts(novelUrl: String): Int =
+        runCatching { textMark(novelUrl)?.readText() }.getOrNull()?.takeIf { it.startsWith(ATTEMPT) }?.removePrefix(ATTEMPT)?.toIntOrNull() ?: 0
+
+    internal fun markTextAttempts(novelUrl: String, count: Int) = mark(novelUrl, "$ATTEMPT$count")
+
+    private fun mark(novelUrl: String, text: String) {
+        textMark(novelUrl)?.apply { parentFile?.mkdirs() }?.writeText(text)
     }
 
     private fun textMark(novelUrl: String): File? = LocalBooks.parse(novelUrl)?.let { File(File(root, "text"), it.sha256) }
@@ -100,5 +108,6 @@ class BookFileStore internal constructor(private val root: File) {
     private companion object {
         /** The number of the rule in docs/epub-text.md. With another one, every kept EPUB is read again. */
         const val TEXT_RULE = "1"
+        private const val ATTEMPT = "$TEXT_RULE, attempt "
     }
 }

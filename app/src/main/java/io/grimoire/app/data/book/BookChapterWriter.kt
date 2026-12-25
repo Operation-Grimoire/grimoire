@@ -46,7 +46,10 @@ class BookChapterWriter @Inject constructor(private val database: AppDatabase, p
         }
         val now = change.chapter.novelPages()
         val stored = chapters.getContent(row.id)?.let(::decodeChapterContent)
-        if (stored == now && row.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS) return null
+        if (stored == now && row.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS) {
+            // The app may have been closed after this text was stored and before [clean].
+            return Replaced(novel.id, change.url, database.chapterDownloadStateDao().find(row.id)?.cacheRevision)
+        }
         if (stored != null) {
             val moved = MovedText(stored, now, change.chapter.earlier)
             val place = moved.row(ReaderRow(row.readAnchorItemIndex, row.readAnchorItemOffset))

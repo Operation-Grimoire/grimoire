@@ -3,11 +3,15 @@ package io.grimoire.app.data.book
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.reading.chapterWordCount
+import java.io.File
 
 /** One page within an imported chapter: a paragraph, an embedded illustration or a break between scenes. */
 sealed interface BookPage {
     data class Text(val text: String) : BookPage
-    data class Image(val bytes: ByteArray) : BookPage
+    /** Read from the book's file only when it is stored: all illustrations of a book may not fit in memory. */
+    class Image(private val read: () -> ByteArray) : BookPage {
+        val bytes: ByteArray get() = read()
+    }
     data object Separator : BookPage
 }
 
@@ -28,6 +32,9 @@ class EarlierText(val title: String, val pages: List<String?>, val places: List<
     val words: Int get() = chapterWordCount(pages.mapIndexed { index, text -> NovelPage(index, PageContent.Text(text.orEmpty())) })
 }
 
+/** The [file] a book is read from. It may be moved between parsing and storing. */
+class BookSource(@Volatile var file: File)
+
 /** Cover image bytes plus the file extension to store it under. */
 data class BookCover(val bytes: ByteArray, val extension: String)
 
@@ -46,6 +53,8 @@ data class ParsedBook(
      * is [chapters].
      */
     val listed: List<ListedChapter>? = null,
+    /** Where the illustrations still are. Null for a book without any. */
+    val source: BookSource? = null,
 )
 
 /** [chapter] is its place in [ParsedBook.chapters], or null for one that is no chapter now. [words] is null when they are those of the chapter. */

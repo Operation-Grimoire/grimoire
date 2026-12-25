@@ -8,6 +8,7 @@ import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
 import io.grimoire.app.data.local.entity.BrowsingHistoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -35,7 +36,7 @@ import java.util.zip.ZipOutputStream
 class BookImporterTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val root = File(context.cacheDir, "book-importer-test-${UUID.randomUUID()}").apply { mkdirs() }
-    private val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+    private val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
     private val files = BookFileStore(File(root, "books"))
     private val images = ChapterImageStore(context)
     private val importer = BookImporter(context, database, images, files)
@@ -219,7 +220,7 @@ class BookImporterTest {
 
     @Test fun illustrationsAndCoverFollowTheBook() = runBlocking {
         val before = old()
-        images.saveLocalImages(before.id, "${before.url}/0", listOf(1 to PNG))
+        images.saveLocalImages(before.id, "${before.url}/0", listOf(1 to { PNG }))
         val file = epub(illustrated = true)
         val keyed = import(file)
         try {
@@ -356,6 +357,13 @@ class BookImporterTest {
             val revision = database.chapterDownloadStateDao().find(after[0].id)?.cacheRevision
             assertArrayEquals(PNG, images.localImageFile(novel.id, after[0].url, 3, revision)!!.readBytes())
             assertTrue(files.hasCurrentText(novel.url))
+
+            // The app was closed after the text was stored and before the old illustrations were removed.
+            images.saveLocalImages(novel.id, after[0].url, listOf(3 to { PNG }), "earlier")
+            File(root, "books/text").deleteRecursively()
+            updater().bringAllUpToDate()
+            assertEquals(null, images.localImageFile(novel.id, after[0].url, 3, "earlier"))
+            assertArrayEquals(PNG, images.localImageFile(novel.id, after[0].url, 3, revision)!!.readBytes())
         } finally {
             images.deleteNovel(novel.id)
             novel.thumbnailUrl?.let { File(Uri.parse(it).path!!).delete() }
@@ -382,6 +390,24 @@ class BookImporterTest {
         sql.execSQL("DROP TRIGGER fault")
         updater().bringUpToDate(novel.url)
         assertEquals(listOf<String?>("Some words here."), textOf(database.chapterDao().getChaptersOnce(novel.id).first()))
+    }
+
+    @Test fun aBookThatFailsAtEveryStartIsLeftAsItIs() = runBlocking {
+        val file = epub()
+        val novel = import(file)
+        asStoredBefore(novel, "Some words.")
+        val original = files.original(novel.url)!!
+        val bytes = original.readBytes()
+        original.writeText("not a zip")
+        repeat(3) { updater().bringAllUpToDate() }
+        // Nothing is wrong with it any more, but no start tries again.
+        original.writeBytes(bytes)
+        updater().bringAllUpToDate()
+        assertEquals(listOf<String?>("Some words."), textOf(database.chapterDao().getChaptersOnce(novel.id).first()))
+        // Importing the file again does it.
+        import(file)
+        assertEquals(listOf<String?>("Some words here."), textOf(database.chapterDao().getChaptersOnce(novel.id).first()))
+        assertTrue(files.hasCurrentText(novel.url))
     }
 
     private companion object {

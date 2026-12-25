@@ -71,7 +71,7 @@ class ChapterImageStore @Inject constructor(
     suspend fun saveLocalImages(
         novelId: Long,
         chapterUrl: String,
-        images: List<Pair<Int, ByteArray>>,
+        images: List<Pair<Int, () -> ByteArray>>,
         revision: String? = null,
     ) {
         if (images.isEmpty()) return
@@ -79,7 +79,7 @@ class ChapterImageStore @Inject constructor(
         withContext(Dispatchers.IO) {
             maintenance.prepare()
             updateImageFiles(chapterDir(novelId, chapterUrl, revision), indexed.keys) { index, destination ->
-                val bytes = indexed.getValue(index)
+                val bytes = indexed.getValue(index)()
                 writeImageAtomically(destination, bytes.size.toLong()) { it.write(bytes) }
             }
         }

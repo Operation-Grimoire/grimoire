@@ -7,8 +7,15 @@ import org.jsoup.nodes.Element
  * What versions up to 1.0.6 made of a document: the text of these elements only, and that of one inside
  * another again. Books in the library were stored this way, and a saved place is a number of one of these
  * pages. [place] gives the page an element's content begins at now, or null when it is left out.
+ * What is in [known] too is not kept in memory a second time.
  */
-internal fun earlierText(title: String, body: Element, hasImage: (Element) -> Boolean, place: (Element) -> Int?): EarlierText? {
+internal fun earlierText(
+    title: String,
+    body: Element,
+    known: Map<String, String> = emptyMap(),
+    hasImage: (Element) -> Boolean,
+    place: (Element) -> Int?,
+): EarlierText? {
     val pages = ArrayList<Pair<Element?, String?>>()
     // Of these it read nothing; the rest that is hidden it showed.
     val copy = body.clone().also { it.select("script, style").remove() }
@@ -20,7 +27,7 @@ internal fun earlierText(title: String, body: Element, hasImage: (Element) -> Bo
             "image" -> listOf("xlink:href", "href")
             else -> null
         }
-        if (address == null) read.text().trim().takeIf { it.isNotEmpty() }?.let { pages += element to it }
+        if (address == null) read.text().trim().takeIf { it.isNotEmpty() }?.let { pages += element to (known[it] ?: it) }
         else if (address.any(element::hasAttr) && hasImage(element)) pages += element to null
     }
     if (pages.none { it.second != null }) {
