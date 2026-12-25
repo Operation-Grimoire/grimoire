@@ -39,10 +39,10 @@ class LibrarySyncServiceTest {
     }
 
     /** An install signed in to the one account the service has. */
-    private fun install(): LibraryInstall {
+    private fun install(sourceNameFor: (Long) -> String? = { null }): LibraryInstall {
         val running = checkNotNull(service)
         val remote = HttpSyncRemote(running.endpoint, { running.token }, OkHttpSyncTransport(client))
-        return LibraryInstall(remote, Random(++seed), Random(++seed))
+        return LibraryInstall(remote, Random(++seed), Random(++seed), sourceNameFor = sourceNameFor)
     }
 
     private fun novel(n: Int, favorite: Boolean = true) = NovelEntity(
@@ -129,6 +129,47 @@ class LibrarySyncServiceTest {
             assertEquals(SyncReport(), install.synced())
             install.assertQuiet()
         }
+    }
+
+    @Test fun sourceNameSyncsThroughServiceWithoutOverwriteOrPingPong() {
+        val phone = install(sourceNameFor = { if (it == SOURCE) "Royal Road" else null })
+        val other = install(sourceNameFor = { null })
+        val renamed = install(sourceNameFor = { if (it == SOURCE) "RoyalRoad" else null })
+        phone.install()
+        other.install()
+        renamed.install()
+
+        // Added on phone with source installed -> other device receives sourceName.
+        phone.save(novel(1))
+        phone.synced()
+        other.synced()
+        assertEquals("Royal Road", other.text("SELECT sourceName FROM sync_novels WHERE url = '/n/1'"))
+
+        // Other device (without source installed) removes and re-adds -> sourceName preserved.
+        other.exec("UPDATE novels SET favorite = 0 WHERE url = '/n/1'")
+        other.synced()
+        other.exec("UPDATE novels SET favorite = 1 WHERE url = '/n/1'")
+        other.synced()
+        phone.synced()
+        assertEquals("Royal Road", phone.text("SELECT sourceName FROM sync_novels WHERE url = '/n/1'"))
+
+        // Novel synced without sourceName before -> filled on next edit by a device with the source installed.
+        other.save(novel(2))
+        other.synced()
+        phone.synced()
+        assertEquals(null, phone.text("SELECT sourceName FROM sync_novels WHERE url = '/n/2'"))
+        // Untouched novel is not re-uploaded just for the name.
+        assertEquals(SyncReport(), phone.synced())
+        phone.exec("UPDATE novels SET userRating = 7 WHERE url = '/n/2'")
+        phone.synced()
+        other.synced()
+        assertEquals("Royal Road", other.text("SELECT sourceName FROM sync_novels WHERE url = '/n/2'"))
+
+        // Device with another label for the same source does not ping-pong.
+        renamed.synced()
+        assertEquals("Royal Road", renamed.text("SELECT sourceName FROM sync_novels WHERE url = '/n/1'"))
+        assertEquals(SyncReport(), renamed.synced())
+        assertEquals(SyncReport(), phone.synced())
     }
 
     private companion object {

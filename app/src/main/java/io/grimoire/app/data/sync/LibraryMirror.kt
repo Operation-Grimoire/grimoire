@@ -98,6 +98,8 @@ class LibraryMirror(
     private val clock: SyncClock = SyncClock.SYSTEM,
     /** Package name for a synced novel's source id, used when applying synced resumes to reading history. */
     private val sourcePackageFor: (Long) -> String? = ::defaultSourcePackageFor,
+    /** Human-readable name of an installed source, sent in a novel's snapshot so other devices can name a missing extension. */
+    private val sourceNameFor: (Long) -> String? = { null },
     /**
      * Atomically checks whether a chapter row is currently open in the active reader and, if so,
      * defers remote progress reconciliation (`reset = true` when a tombstone removed the record).
@@ -462,7 +464,8 @@ class LibraryMirror(
         var category = record?.categoryId
         var rating = record?.rating
         var overrides = record?.overrides ?: NovelOverrides()
-        val sourceName = record?.snapshot?.sourceName
+        var snapshot = record?.snapshot
+        val sourceName get() = snapshot?.sourceName?.takeIf { it.isNotBlank() }
 
         /** The fields a queued edit sets. */
         val waiting = HashSet<String>()
@@ -615,6 +618,7 @@ class LibraryMirror(
             for (edit in waiting) {
                 if (edit !is SyncEdit.PutNovel) continue
                 edit.membership?.let { known.inLibrary = it.inLibrary; known.waiting += MEMBERSHIP }
+                edit.snapshot?.let { known.snapshot = it }
                 edit.category?.let { known.category = (it as? Choice.Set)?.value; known.waiting += IN_CATEGORY }
                 edit.rating?.let { known.rating = (it as? Choice.Set)?.value; known.waiting += RATING }
                 edit.overrides?.let { known.overrides = it; known.waiting += OVERRIDES }
@@ -754,6 +758,10 @@ class LibraryMirror(
             return if (abs(off) > Hlc.MAX_AHEAD_MILLIS) shown + off else shown
         }
 
+        private fun installedSourceName(sourceId: Long): String? =
+            if (sourceId == LOCAL_SOURCE_ID) null
+            else SyncLimits.text(sourceNameFor(sourceId)?.trim())?.trimEnd()?.takeIf { it.isNotEmpty() }
+
         /** Returns the novel when it came into sync, so that its chapters are weighed too. */
         private suspend fun novelChanged(localId: Long, fields: Set<String>, at: Long): Entered? {
             // A row that is gone has said so in a note of its own.
@@ -774,11 +782,12 @@ class LibraryMirror(
             // The user set it here: it changed, or the novel comes in with a value of its own.
             fun mine(field: String, unset: Boolean) = field in asked || (entering && !unset)
             var edit = nothing
+            val installedSource = installedSourceName(row.sourceId)
             // In the library here and not on the service: said with whatever else there is to say.
             if (!known.inLibrary) {
                 edit = edit.copy(
                     membership = Membership(true, known.revision),
-                    snapshot = NovelSnapshot(row.title, row.author, row.sentCover, known.sourceName),
+                    snapshot = NovelSnapshot(row.title, row.author, row.sentCover, installedSource ?: known.sourceName),
                 )
             }
             val category = categoryRowOf(known.category)
@@ -806,7 +815,21 @@ class LibraryMirror(
                     )
                 }
             }
-            if (edit != nothing) queue(edit, at)
+            if (edit != nothing) {
+                // Fill in a missing source name when another edit is already going out, without
+                // re-uploading untouched novels or overwriting a name sync already knows.
+                if (edit.snapshot == null && known.sourceName == null && installedSource != null) {
+                    edit = edit.copy(
+                        snapshot = NovelSnapshot(
+                            title = row.title,
+                            author = row.author ?: known.snapshot?.author,
+                            coverUrl = row.sentCover ?: known.snapshot?.coverUrl,
+                            sourceName = installedSource,
+                        ),
+                    )
+                }
+                queue(edit, at)
+            }
             if (!entering) return null
             if (settled()) {
                 resume(id, localId, null, at)

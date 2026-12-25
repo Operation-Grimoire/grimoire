@@ -125,6 +125,10 @@ object AccountModule {
             if (sourceId == LOCAL_SOURCE_ID) LOCAL_PKG
             else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
         },
+        sourceNameFor = { sourceId ->
+            if (sourceId == LOCAL_SOURCE_ID) null
+            else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.label
+        },
         deferIfChapterActive = activeReader::deferIfActive,
         isChapterOpen = activeReader::isActive,
         deferredReleases = activeReader.releasedDeferred,

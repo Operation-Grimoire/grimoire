@@ -181,6 +181,8 @@ class SyncRunner(
     private val books: SyncedBookFiles? = null,
     /** Package name for a synced novel's source id, used when applying synced resumes to reading history. */
     private val sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
+    /** Human-readable name of an installed source, sent in a novel's snapshot when known. */
+    private val sourceNameFor: (Long) -> String? = { null },
     /**
      * Atomically checks whether a chapter row is currently open in the active reader and, if so,
      * defers remote progress reconciliation (`reset = true` when a tombstone removed the record).
@@ -502,6 +504,7 @@ class SyncRunner(
             random = random,
             clock = clock,
             sourcePackageFor = sourcePackageFor,
+            sourceNameFor = sourceNameFor,
             deferIfChapterActive = deferIfChapterActive,
             isChapterOpen = isChapterOpen,
             fallbackChapterName = fallbackChapterName,

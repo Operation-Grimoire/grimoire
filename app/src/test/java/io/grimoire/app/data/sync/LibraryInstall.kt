@@ -25,6 +25,7 @@ internal open class LibraryInstall(
     mirrorRandom: Random,
     engineRandom: Random,
     sourcePackageFor: (Long) -> String? = { if (it == LOCAL_SOURCE_ID) LOCAL_PKG else "source" },
+    sourceNameFor: (Long) -> String? = { null },
     deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
     fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
     isChapterOpen: (Long) -> Boolean = { false },
@@ -35,6 +36,7 @@ internal open class LibraryInstall(
     val mirror = LibraryMirror(
         random = mirrorRandom,
         sourcePackageFor = sourcePackageFor,
+        sourceNameFor = sourceNameFor,
         deferIfChapterActive = deferIfChapterActive,
         isChapterOpen = isChapterOpen,
         fallbackChapterName = fallbackChapterName,

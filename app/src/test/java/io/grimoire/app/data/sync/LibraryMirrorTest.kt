@@ -120,9 +120,10 @@ class LibraryMirrorTest {
         install: Boolean = true,
         state: Boolean = true,
         sourcePackageFor: (Long) -> String? = { if (it == LOCAL_SOURCE_ID) "local" else "source" },
+        sourceNameFor: (Long) -> String? = { null },
         deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
         fallbackChapterName: (Double?) -> String = LibraryMirror::defaultFallbackChapterName,
-    ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, deferIfChapterActive, fallbackChapterName) {
+    ) : LibraryInstall(remote, Random(++seed), Random(++seed), sourcePackageFor, sourceNameFor, deferIfChapterActive, fallbackChapterName) {
         init {
             if (install) install()
             if (state) runBlocking { store.transaction { saveState(SyncState("owner", DEVICE)) } }
@@ -2494,6 +2495,73 @@ class LibraryMirrorTest {
             device.assertQuiet()
         }
         assertEquals(3, a.database.rows("novels").size)
+    }
+
+    @Test fun installedSourceNameIsSentOnAddAndNeverReplacedWithEmpty() = runBlocking {
+        var sourceLabel: String? = "Royal Road"
+        val phone = Device(sourceNameFor = { if (it == SOURCE) sourceLabel else null })
+        val other = Device(sourceNameFor = { null })
+
+        // Added on this phone with the source installed: snapshot carries its name.
+        val row = phone.save(novel(1))
+        val bookUrl = "epub:sha256:" + "a".repeat(64)
+        phone.save(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = bookUrl, title = "Local Book", favorite = true))
+        val sent = phone.sent()
+        assertEquals(
+            NovelSnapshot("Novel 1", "Author 1", "https://covers.test/1", "Royal Road"),
+            sent.filterIsInstance<SyncEdit.PutNovel>().single { it.novelUrl == "/n/1" }.snapshot,
+        )
+        assertNull(sent.filterIsInstance<SyncEdit.PutNovel>().single { it.novelUrl == bookUrl }.snapshot?.sourceName)
+
+        // The other device (without the source installed) pulls the name and keeps it across remove + re-add.
+        other.engine.sync()
+        assertEquals("Royal Road", other.text("SELECT sourceName FROM sync_novels WHERE id = ?", novelId(1)))
+        other.exec("UPDATE novels SET favorite = 0 WHERE url = '/n/1'")
+        other.engine.sync()
+        other.exec("UPDATE novels SET favorite = 1 WHERE url = '/n/1'")
+        other.engine.sync()
+        assertEquals("Royal Road", (service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
+
+        // Blank or missing source name on this phone never replaces a known name either.
+        sourceLabel = "   "
+        phone.engine.sync()
+        phone.exec("UPDATE novels SET favorite = 0 WHERE id = ?", row)
+        phone.engine.sync()
+        phone.exec("UPDATE novels SET favorite = 1 WHERE id = ?", row)
+        phone.engine.sync()
+        assertEquals("Royal Road", (service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
+    }
+
+    @Test fun differentSourceNamesDoNotPingPongAndExistingLibraryDoesNotReupload() = runBlocking {
+        // Device A had synced a novel without a source name (older version).
+        val legacy = Device(sourceNameFor = { null })
+        legacy.save(novel(1))
+        legacy.engine.sync()
+        assertNull((service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
+
+        // Device B pulls it while having the source installed: no re-upload just for the name.
+        val b = Device(sourceNameFor = { if (it == SOURCE) "Royal Road" else null })
+        assertEquals(SyncReport(pulled = 1, fullResync = true), b.engine.sync())
+        assertEquals(SyncReport(), b.engine.sync())
+        b.assertQuiet()
+        assertNull((service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
+
+        // When B edits the novel (e.g. rates it), the missing sourceName piggybacks onto that edit.
+        b.exec("UPDATE novels SET userRating = 8 WHERE url = '/n/1'")
+        assertEquals(SyncReport(pushed = 1, pulled = 1), b.engine.sync())
+        assertEquals("Royal Road", (service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
+
+        // Device C has a different label for the same source: pulling or editing never ping-pongs the name.
+        val c = Device(sourceNameFor = { if (it == SOURCE) "RoyalRoad" else null })
+        assertEquals(SyncReport(pulled = 1, fullResync = true), c.engine.sync())
+        assertEquals(SyncReport(), c.engine.sync())
+        c.assertQuiet()
+        c.exec("UPDATE novels SET userRating = 9 WHERE url = '/n/1'")
+        assertEquals(SyncReport(pushed = 1, pulled = 1), c.engine.sync())
+        assertEquals("Royal Road", (service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
+        assertEquals(SyncReport(pulled = 1), b.engine.sync())
+        assertEquals(SyncReport(), b.engine.sync())
+        assertEquals(SyncReport(), c.engine.sync())
     }
 
     private companion object {
