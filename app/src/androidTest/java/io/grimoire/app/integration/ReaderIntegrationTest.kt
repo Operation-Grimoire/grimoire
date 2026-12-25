@@ -912,6 +912,17 @@ class ReaderIntegrationTest {
         compose.onNodeWithText(secondName).performClick()
         // A book of this device needs no connection, so the reader does not blame a missing one.
         waitText(context.getString(R.string.error_source_not_available))
+        // A chapter that fails to load must not enter reading history or become the Continue place.
+        io { history.delete(listOf(-1L))!!.await().getOrThrow() }
+        assertTrue(io { history.entries(excludeHidden = false).first().isEmpty() })
+        // Once content is available and the reader taps Try again, showing it records history.
+        io {
+            db.chapterDao().upsertContent(
+                ChapterContentEntity(2, encodeChapterContent(listOf(NovelPage(0, PageContent.Text("Second chapter saved offline."))))),
+            )
+        }
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+        waitText("Second chapter saved offline.")
         val accepted = io {
             history.delete(listOf(-1L))!!.await().getOrThrow()
             history.entries(excludeHidden = false).first().single()
