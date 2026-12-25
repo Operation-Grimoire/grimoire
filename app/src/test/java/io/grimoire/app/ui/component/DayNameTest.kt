@@ -1,8 +1,10 @@
 package io.grimoire.app.ui.component
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.util.Locale
 
 class DayNameTest {
     private val today = LocalDate.of(2026, 12, 24)
@@ -35,5 +37,26 @@ class DayNameTest {
     @Test
     fun `a day to come, from a clock that was changed, is a date`() {
         assertEquals(DayName.DATE, ago(-1))
+    }
+
+    @Test
+    fun `weekdays format as localized names in every supported language`() {
+        val locales = listOf(
+            "en", "in", "de", "es", "fr", "it", "pl", "pt-BR", "vi", "tr",
+            "ru", "uk", "ar", "hi", "th", "ja", "ko", "zh", "zh-TW",
+        )
+        val monday = LocalDate.of(2026, 12, 21)
+        for (tag in locales) {
+            val locale = Locale.forLanguageTag(tag)
+            for (offset in 0L..6L) {
+                val label = formatWeekday(monday.plusDays(offset), locale)
+                assertTrue("Expected letters for $tag +$offset, got '$label'", label.any(Char::isLetter))
+                assertTrue("Expected no digits for $tag +$offset, got '$label'", label.none(Char::isDigit))
+            }
+        }
+        assertEquals("Monday", formatWeekday(monday, Locale.ENGLISH))
+        assertEquals("Lunes", formatWeekday(monday, Locale.forLanguageTag("es")))
+        assertEquals("Montag", formatWeekday(monday, Locale.GERMAN))
+        assertEquals("Понедельник", formatWeekday(monday, Locale.forLanguageTag("ru")))
     }
 }

@@ -268,7 +268,11 @@ class DownloadManager @Inject constructor(
                                     if (downloads.fail(attempt, DownloadFailure.CONNECTIVITY)) networkInterrupted.set(true)
                                     return@onFailure
                                 }
-                                if (downloads.fail(attempt, DownloadFailure.ERROR)) problems.record(chapter.id, it)
+                                if (downloads.fail(attempt, DownloadFailure.ERROR)) {
+                                    // Best-effort diagnostic note: a DataStore I/O error (e.g. disk full) must not abort the queue.
+                                    runCatching { problems.record(chapter.id, it) }
+                                        .onFailure { err -> if (err is CancellationException) throw err }
+                                }
                             }
                         }
                     }

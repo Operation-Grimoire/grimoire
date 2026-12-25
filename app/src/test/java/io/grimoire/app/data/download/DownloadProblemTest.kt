@@ -22,6 +22,16 @@ class DownloadProblemTest {
     }
 
     @Test
+    fun `stored reasons are bounded to the newest entries`() {
+        val many = (1L..250L).associateWith { DownloadProblem.BLOCKED }
+        val kept = decodeDownloadProblems(encodeDownloadProblems(many))
+        assertEquals(MAX_DOWNLOAD_PROBLEMS, kept.size)
+        assertEquals(null, kept[1L])
+        assertEquals(DownloadProblem.BLOCKED, kept[51L])
+        assertEquals(DownloadProblem.BLOCKED, kept[250L])
+    }
+
+    @Test
     fun `a run goes on while its novel has chapters waiting`() {
         val runs = DownloadRuns()
         runs.start(1, 10)

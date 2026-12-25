@@ -27,9 +27,17 @@ internal fun downloadProblemFor(error: Throwable): DownloadProblem = when {
     }
 }
 
-/** "12:BLOCKED,15:UNREADABLE" */
-internal fun encodeDownloadProblems(problems: Map<Long, DownloadProblem>): String =
-    problems.entries.joinToString(",") { (chapter, problem) -> "$chapter:${problem.name}" }
+internal const val MAX_DOWNLOAD_PROBLEMS = 200
+
+/** "12:BLOCKED,15:UNREADABLE", keeping at most the newest [MAX_DOWNLOAD_PROBLEMS] entries. */
+internal fun encodeDownloadProblems(problems: Map<Long, DownloadProblem>): String {
+    val kept = if (problems.size > MAX_DOWNLOAD_PROBLEMS) {
+        problems.entries.toList().takeLast(MAX_DOWNLOAD_PROBLEMS)
+    } else {
+        problems.entries
+    }
+    return kept.joinToString(",") { (chapter, problem) -> "$chapter:${problem.name}" }
+}
 
 internal fun decodeDownloadProblems(stored: String): Map<Long, DownloadProblem> = buildMap {
     for (entry in stored.split(',')) {
@@ -56,6 +64,6 @@ class DownloadProblems @Inject constructor(
     suspend fun record(chapterId: Long, error: Throwable) = writes.withLock {
         val failed = chapterDao.getFailedDownloadIds().toSet()
         val known = preferences.problems.changes().first().filterKeys { it in failed }
-        preferences.problems.set(known + (chapterId to downloadProblemFor(error)))
+        preferences.problems.set((known - chapterId) + (chapterId to downloadProblemFor(error)))
     }
 }

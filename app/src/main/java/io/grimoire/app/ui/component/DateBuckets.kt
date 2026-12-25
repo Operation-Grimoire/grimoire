@@ -49,13 +49,22 @@ internal fun dayLabel(day: LocalDate, today: LocalDate): String {
     return when (dayName(day, today)) {
         DayName.TODAY -> stringResource(R.string.common_today)
         DayName.YESTERDAY -> stringResource(R.string.common_yesterday)
-        DayName.WEEKDAY -> remember(day, locale) { formatDay(day, "cccc", locale) }
+        DayName.WEEKDAY -> remember(day, locale) { formatWeekday(day, locale) }
         DayName.DATE -> remember(day, locale) { formatDay(day, "MMMd", locale) }
         DayName.DATE_WITH_YEAR -> remember(day, locale) { formatDay(day, "yMMMd", locale) }
     }
 }
 
-/** Some languages write a weekday small, but this one begins a heading. */
+/**
+ * Uses `EEEE` directly (not standalone `cccc`) so Android 8 (API 26) `java.time` never falls back
+ * to a numeric day-of-week. Some languages write a weekday small, so it starts with a capital.
+ */
+internal fun formatWeekday(day: LocalDate, locale: Locale): String =
+    DateTimeFormatter.ofPattern("EEEE", locale)
+        .format(day)
+        .replaceFirstChar { it.titlecase(locale) }
+
+/** Some languages write a month small, but this one begins a heading. */
 private fun formatDay(day: LocalDate, skeleton: String, locale: Locale): String =
     DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale)
         .format(day)
