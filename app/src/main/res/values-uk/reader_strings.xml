@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">Вийти без збереження</string>
     <string name="reader_offer_chapter">Останнє, що ви читали на іншому пристрої: «%1$s»</string>
     <string name="reader_offer_finished">Ви дочитали цей розділ на іншому пристрої</string>
-    <string name="reader_offer_further">Ви дочитали цей розділ далі (%1$d%%)</string>
+    <string name="reader_offer_further">Ви просунулися далі в цьому розділі (%1$d%%)</string>
     <string name="reader_offer_go_there">Перейти туди</string>
     <string name="reader_offer_opened">Відкрито на місці з іншого пристрою</string>
     <string name="reader_orientation_auto">Авто</string>

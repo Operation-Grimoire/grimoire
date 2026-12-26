@@ -4,13 +4,20 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.resolveResume
 import io.grimoire.app.data.reading.selectContinueChapter
+import io.grimoire.reading.sync.Choice
+import io.grimoire.reading.sync.EditResult
 import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.RecordRef
 import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncSession
 import kotlinx.coroutines.CompletableDeferred
@@ -665,15 +672,229 @@ class SyncRunnerReconnectTest {
         )
         assertEquals("/c/12", selectContinueChapter(chapters, resolvedAfterSignOut)?.url)
 
-        // Pre-fix install recovery: even if a stale sync_mirrored_resumes row was left over from signing out
-        // on an earlier build (with sync_state empty), resumeTargetFor returns null so Continue is never frozen.
+        // Pre-fix install recovery: even if a stale adopted sync_mirrored_resumes row was left over from
+        // signing out on an earlier build (with sync_state empty), resumeTargetFor returns null so Continue
+        // is never frozen. Using ADOPTED_HISTORY_ROW_ID makes this assertion depend on the sync_state guard.
         install.exec(
             "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
                 "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
-                "VALUES (?, NULL, '/c/11', 2000, NULL, NULL, NULL)",
-            novelRow,
+                "VALUES (?, ?, '/c/11', 2000, NULL, NULL, NULL)",
+            novelRow, LibraryMirror.ADOPTED_HISTORY_ROW_ID,
         )
         assertNull(runner.resumeTargetFor(17L, "/n/1"))
+    }
+
+    @Test fun adoptedFinishWithoutRemoteResumeAdvancesPastChapterInsteadOfRevertingToOwnOlderResume() = runTest {
+        suspend fun runScenario(
+            chapter2AlreadyRead: Boolean,
+            otherDeviceSyncedChapter2: Boolean,
+            remoteAlsoOpenedChapter7: Boolean = false,
+        ): String? {
+            val service = LinkedHashMap<RecordRef, SyncRecord>()
+            var seq = 0L
+            val sharedRemote = object : SyncRemote {
+                override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+
+                override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+                    val results = edits.map { stamped ->
+                        val edit = stamped.edit
+                        val hlc = stamped.hlc
+                        val record: SyncRecord = when (edit) {
+                            is SyncEdit.PutNovel -> {
+                                val old = service[edit.target] as? SyncRecord.Novel
+                                    ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = hlc)
+                                val moved = edit.membership != null && edit.membership!!.inLibrary != old.inLibrary
+                                old.copy(
+                                    inLibrary = edit.membership?.inLibrary ?: old.inLibrary,
+                                    membershipRevision = old.membershipRevision + if (moved) 1 else 0,
+                                    snapshot = edit.snapshot ?: old.snapshot,
+                                    overrides = edit.overrides ?: old.overrides,
+                                    categoryId = edit.category?.let { (it as? Choice.Set)?.value } ?: old.categoryId.takeIf { edit.category == null },
+                                    rating = edit.rating?.let { (it as? Choice.Set)?.value } ?: old.rating.takeIf { edit.rating == null },
+                                    seq = ++seq,
+                                    hlc = hlc,
+                                )
+                            }
+                            is SyncEdit.PutChapterState -> {
+                                val old = service[edit.target] as? SyncRecord.ChapterState
+                                val hasLabel = edit.chapterTitle != null || edit.chapterNumber != null
+                                SyncRecord.ChapterState(
+                                    edit.chapterId,
+                                    edit.novelId,
+                                    edit.chapterUrl,
+                                    edit.read?.read ?: old?.read ?: false,
+                                    listOfNotNull(old?.firstReadAt, edit.firstReadAt).minOrNull(),
+                                    edit.progress ?: old?.progress,
+                                    ++seq,
+                                    hlc,
+                                    if (hasLabel) edit.chapterTitle else old?.chapterTitle,
+                                    if (hasLabel) edit.chapterNumber else old?.chapterNumber,
+                                )
+                            }
+                            is SyncEdit.PutResume -> SyncRecord.Resume(
+                                edit.novelId, edit.chapterId, edit.anchor, ++seq, hlc,
+                                edit.chapterTitle, edit.chapterNumber,
+                            )
+                            else -> error("Unexpected edit $edit")
+                        }
+                        service[record.ref] = record
+                        EditResult.Accepted(EditResult.Outcome.APPLIED, record)
+                    }
+                    return PushResponse(results, testScheduler.currentTime)
+                }
+
+                override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+                    val after = cursor?.toLong() ?: 0L
+                    val pulled = service.values.filter { it.seq > after }.sortedBy { it.seq }
+                    val nextCursor = (pulled.lastOrNull()?.seq ?: after).toString()
+                    return PullResponse(pulled, nextCursor, upToDate = true, serverTime = testScheduler.currentTime)
+                }
+            }
+
+            val installA = LibraryInstall(sharedRemote, Random(11), Random(12))
+            val installB = LibraryInstall(sharedRemote, Random(21), Random(22))
+            val netA = FakeNetwork(NetworkState.USABLE)
+            val netB = FakeNetwork(NetworkState.USABLE)
+            val changesA = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+            val runnerA = SyncRunner(
+                database = installA.database,
+                scope = backgroundScope,
+                device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+                remoteFor = { sharedRemote },
+                changes = changesA,
+                clock = SyncClock.wallOnly { testScheduler.currentTime },
+                random = Random(11),
+                network = netA,
+            )
+            val runnerB = SyncRunner(
+                database = installB.database,
+                scope = backgroundScope,
+                device = SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+                remoteFor = { sharedRemote },
+                changes = MutableSharedFlow(extraBufferCapacity = 16),
+                clock = SyncClock.wallOnly { testScheduler.currentTime },
+                random = Random(21),
+                network = netB,
+            )
+
+            try {
+                // Both devices start with the same novel and 7 chapters.
+                val novelA = installA.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel 1", favorite = true))
+                val novelB = installB.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel 1", favorite = true))
+                for (c in 1..7) {
+                    val ch = ChapterEntity(
+                        novelId = novelA,
+                        url = "/c/$c",
+                        name = "Chapter $c",
+                        chapterNumber = c.toFloat(),
+                        read = c == 2 && chapter2AlreadyRead,
+                        readProgress = if (c == 2 && chapter2AlreadyRead) 1f else 0f,
+                        firstReadAt = if (c == 2 && chapter2AlreadyRead) 1_000L else null,
+                    )
+                    installA.save(ch)
+                    installB.save(ch.copy(novelId = novelB))
+                }
+                runnerA.start(connection)
+                runnerB.start(connection)
+                advanceTimeBy(1_000L)
+                runCurrent()
+
+                // One device syncs chapter 2 as the latest resume, and both devices are in sync.
+                advanceTimeBy(1_000L)
+                if (otherDeviceSyncedChapter2) {
+                    installB.open(novelB, "/c/2", testScheduler.currentTime)
+                    runnerB.syncNow()
+                    runCurrent()
+                    runnerA.syncNow()
+                    runCurrent()
+                } else {
+                    installA.open(novelA, "/c/2", testScheduler.currentTime)
+                    runnerA.syncNow()
+                    runCurrent()
+                    runnerB.syncNow()
+                    runCurrent()
+                }
+
+                // Device A goes offline (advance past SPACING so reconnect syncs immediately).
+                netA.set(NetworkState.OFFLINE)
+                runCurrent()
+                advanceTimeBy(35_000L)
+
+                // Device B marks chapter 5 read from the chapter list (without sending a resume, unless requested).
+                advanceTimeBy(5_000L)
+                val bReadAt = testScheduler.currentTime
+                installB.exec(
+                    "UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/5'",
+                    bReadAt, novelB,
+                )
+                if (remoteAlsoOpenedChapter7) {
+                    advanceTimeBy(1_000L)
+                    installB.open(novelB, "/c/7", testScheduler.currentTime)
+                }
+                runnerB.syncNow()
+                runCurrent()
+
+                // Device A, still offline, opens chapter 5.
+                advanceTimeBy(5_000L)
+                val aOpenedAt = testScheduler.currentTime
+                installA.open(novelA, "/c/5", aOpenedAt)
+                changesA.tryEmit(Unit)
+                runCurrent()
+
+                // Device A reconnects and syncs.
+                netA.set(NetworkState.USABLE)
+                advanceTimeBy(3_000L)
+                runCurrent()
+                assertTrue("Expected A synced, got ${runnerA.status.value}", runnerA.status.value is SyncStatus.Synced)
+
+                val target = runnerA.resumeTargetFor(17L, "/n/1")
+                val chaptersA = installA.database.sql.query(
+                    "SELECT id, novelId, url, name, chapterNumber, read, readProgress, firstReadAt FROM chapters WHERE novelId = ? ORDER BY chapterNumber ASC",
+                    listOf(novelA),
+                ) { row ->
+                    ChapterEntity(
+                        id = row.long(0)!!,
+                        novelId = row.long(1)!!,
+                        url = row.text(2)!!,
+                        name = row.text(3)!!,
+                        chapterNumber = row.double(4)!!.toFloat(),
+                        read = row.long(5)!! != 0L,
+                        readProgress = row.double(6)!!.toFloat(),
+                        firstReadAt = row.long(7),
+                    )
+                }
+                val latestHistory = installA.database.sql.query(
+                    "SELECT chapterUrl, openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1",
+                    listOf(novelA),
+                ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
+                val resolved = resolveResume(
+                    sourceId = 17L,
+                    novelUrl = "/n/1",
+                    chapters = chaptersA,
+                    latestHistoryChapterUrl = latestHistory?.first,
+                    latestHistoryOpenedAt = latestHistory?.second,
+                    syncedResume = target?.resume,
+                    preferSyncedResume = target?.preferOverHistory == true,
+                )
+                return selectContinueChapter(chaptersA, resolved)?.url
+            } finally {
+                runnerA.stop()
+                runnerB.stop()
+            }
+        }
+
+        // Exact Argus scenario: A synced ch 2 (unread), goes offline; B marks ch 5 read from list; A opens ch 5 offline, reconnects.
+        assertEquals("/c/6", runScenario(chapter2AlreadyRead = false, otherDeviceSyncedChapter2 = false))
+
+        // Same scenario with ch 2 already read (ch 3 unread): must lead to ch 6, not ch 3.
+        assertEquals("/c/6", runScenario(chapter2AlreadyRead = true, otherDeviceSyncedChapter2 = false))
+
+        // Devices the other way round (B synced ch 2; A goes offline, B marks ch 5 read from list, A opens ch 5 offline, reconnects).
+        assertEquals("/c/6", runScenario(chapter2AlreadyRead = false, otherDeviceSyncedChapter2 = true))
+        assertEquals("/c/6", runScenario(chapter2AlreadyRead = true, otherDeviceSyncedChapter2 = true))
+
+        // When B really moved further on and sent a remote resume (ch 7), the adopted remote resume still wins.
+        assertEquals("/c/7", runScenario(chapter2AlreadyRead = false, otherDeviceSyncedChapter2 = false, remoteAlsoOpenedChapter7 = true))
     }
 
     @Test fun switchingBetweenTwoUsableNetworksWithinSpacingRetriesWhenSpacingEnds() = runTest {

@@ -799,7 +799,8 @@ class SyncRunner(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sync_state', 'sync_resumes', 'sync_outbox', 'sync_changes', '${LibraryMirror.MIRRORED_RESUMES}')",
             ) { it.text(0)!! }.toSet()
             if ("sync_state" !in tables || "sync_resumes" !in tables) return@transaction null
-            if (sql.query("SELECT 1 FROM sync_state LIMIT 1") { it }.isEmpty()) return@transaction null
+            val here = sql.query("SELECT deviceId FROM sync_state LIMIT 1") { it.text(0) }.firstOrNull()
+                ?: return@transaction null
             if ("sync_outbox" in tables && sql.query(
                     "SELECT 1 FROM sync_outbox WHERE kind = ? AND record = ? AND rejection IS NULL LIMIT 1",
                     listOf(RecordKind.RESUME.name, novelId),
@@ -825,17 +826,27 @@ class SyncRunner(
                 ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
             } else null
             val stored = SyncRecords(sql).resume(novelId)
+            val adoptedChapterId = adopted?.first?.let(SyncLimits::url)?.let { SyncIds.chapterId(novelId, it) }
             when {
-                stored != null -> SyncedResume(stored, preferOverHistory = adopted != null)
-                adopted != null && SyncLimits.url(adopted.first) != null -> SyncedResume(
+                // Only prefer a stored resume over newer local history when it is the remote
+                // resume from another device that ResumeRule actually adopted.
+                stored != null && adopted != null &&
+                    stored.hlc.deviceId != here && stored.chapterId == adoptedChapterId ->
+                    SyncedResume(stored, preferOverHistory = true)
+                // An adopted marker that does not match a remote stored resume (for example, when
+                // another device only marked a chapter read without sending a resume while this
+                // device still holds its own older resume) must resolve to the adopted chapter
+                // itself so Continue advances past it instead of falling back to the older resume.
+                adopted != null && adoptedChapterId != null -> SyncedResume(
                     SyncRecord.Resume(
                         novelId = novelId,
-                        chapterId = SyncIds.chapterId(novelId, adopted.first),
+                        chapterId = adoptedChapterId,
                         seq = 0L,
                         hlc = io.grimoire.reading.sync.Hlc(adopted.second, 0, ""),
                     ),
                     preferOverHistory = true,
                 )
+                stored != null -> SyncedResume(stored, preferOverHistory = false)
                 else -> null
             }
         }

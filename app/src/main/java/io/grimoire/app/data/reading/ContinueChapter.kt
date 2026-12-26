@@ -21,7 +21,10 @@ internal data class ResolvedResume(
  * Resolves the resume target for a novel from the latest local reading-history entry and the
  * latest synced [SyncRecord.Resume], preferring whichever is newer (breaking ties in favor of
  * the synced resume). When [hasPendingLocalResume] is true, a local resume edit is still queued
- * and takes precedence over [syncedResume] just as the mirror guards local history.
+ * and takes precedence over [syncedResume] just as the mirror guards local history. When
+ * [preferSyncedResume] is true (and [hasPendingLocalResume] is false), [syncedResume] wins even
+ * if the local history entry is newer — used when [io.grimoire.reading.place.ResumeRule] adopted
+ * a remote resume or suppressed a chapter finished elsewhere.
  */
 internal fun resolveResume(
     sourceId: Long,

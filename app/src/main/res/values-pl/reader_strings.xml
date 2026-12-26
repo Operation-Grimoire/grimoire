@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">Wyjdź bez zapisywania</string>
     <string name="reader_offer_chapter">Ostatnio czytane na innym urządzeniu: „%1$s”</string>
     <string name="reader_offer_finished">Ten rozdział ukończono na innym urządzeniu</string>
-    <string name="reader_offer_further">W tym rozdziale przeczytano dalej (%1$d%%)</string>
+    <string name="reader_offer_further">W tym rozdziale dotarto dalej (%1$d%%)</string>
     <string name="reader_offer_go_there">Przejdź tam</string>
     <string name="reader_offer_opened">Otwarto w miejscu z innego urządzenia</string>
     <string name="reader_orientation_auto">Auto</string>

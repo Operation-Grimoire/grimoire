@@ -223,7 +223,8 @@ internal fun signedInPresentation(state: OnboardingSignInState.SignedIn): Signed
         )
     }
     val kind = when (line) {
-        SyncLine.Syncing, SyncLine.Off -> SignedInStatusKind.SYNCING
+        SyncLine.Syncing -> SignedInStatusKind.SYNCING
+        SyncLine.Off -> SignedInStatusKind.OFF
         is SyncLine.Synced -> SignedInStatusKind.SYNCED
         SyncLine.Offline, is SyncLine.Waiting, is SyncLine.Retrying, SyncLine.NotProvisioned ->
             SignedInStatusKind.WAITING
@@ -231,7 +232,7 @@ internal fun signedInPresentation(state: OnboardingSignInState.SignedIn): Signed
         SyncLine.AccountUnavailable, SyncLine.NotAccepted, is SyncLine.Failed -> SignedInStatusKind.ERROR
     }
     val showManage = line.showManageAccount || line == SyncLine.AccountUnavailable
-    val showRetry = line is SyncLine.Failed || line == SyncLine.NotProvisioned ||
+    val showRetry = line == SyncLine.Off || line is SyncLine.Failed || line == SyncLine.NotProvisioned ||
         line == SyncLine.NotAccepted || line is SyncLine.Quota
     val showSignOut = line == SyncLine.Deleting || line == SyncLine.AccountUnavailable ||
         line == SyncLine.NotAccepted

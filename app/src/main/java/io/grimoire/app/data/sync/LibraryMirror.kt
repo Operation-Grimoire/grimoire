@@ -1555,7 +1555,9 @@ class LibraryMirror(
             // Never let an older remote resume regress a newer local read, unless a remote resume was
             // explicitly adopted over local history (Case 1 of ResumeRule), in which case follow newer remote resumes without touching history.
             if (latest != null && latest.second > resumeAt) {
-                if (priorMirror != null && priorMirror.historyRowId == ADOPTED_HISTORY_ROW_ID) {
+                if (priorMirror != null && priorMirror.historyRowId == ADOPTED_HISTORY_ROW_ID &&
+                    record.hlc.deviceId != sync.state()?.deviceId && resumeAt >= priorMirror.openedAt
+                ) {
                     adoptResumeOverLocalHistory(novelRow, chapter.url, resumeAt)
                 }
                 return

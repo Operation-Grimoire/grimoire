@@ -210,6 +210,35 @@ class OnboardingSignInTest {
         assertEquals(SignedInStatusKind.OFF, signOutPending.kind)
         assertEquals(null, signOutPending.problemMessageRes)
         assertTrue(signOutPending.showSignOut)
+        assertEquals(false, signOutPending.showRetry)
+
+        // SYNC_NOT_STARTED shows error + Sync now + Dismiss; after Dismiss clears the problem while sync stays Off,
+        // the card shows OFF (never "syncing") and keeps Sync now enabled so the user can start sync.
+        val syncNotStarted = signedInPresentation(
+            OnboardingSignInState.SignedIn(
+                account = account,
+                syncLine = SyncLine.Off,
+                syncProblem = AccountProblem.SYNC_NOT_STARTED,
+                signOutPending = false,
+            ),
+        )
+        assertEquals(SignedInStatusKind.ERROR, syncNotStarted.kind)
+        assertEquals(R.string.account_problem_sync_not_started, syncNotStarted.problemMessageRes)
+        assertTrue(syncNotStarted.showRetry)
+        assertTrue(syncNotStarted.showDismissProblem)
+
+        val offAfterDismiss = signedInPresentation(
+            OnboardingSignInState.SignedIn(
+                account = account,
+                syncLine = SyncLine.Off,
+                syncProblem = null,
+                signOutPending = false,
+            ),
+        )
+        assertEquals(SignedInStatusKind.OFF, offAfterDismiss.kind)
+        assertEquals(null, offAfterDismiss.problemMessageRes)
+        assertTrue(offAfterDismiss.showRetry)
+        assertTrue(offAfterDismiss.retryEnabled)
     }
 
     @Test
