@@ -45,6 +45,13 @@
     <string name="onboarding_restore_title">Уже пользовались Grimoire?</string>
     <string name="onboarding_restore_subtitle">Восстановите библиотеку, прогресс чтения и настройки из резервной копии.</string>
     <string name="onboarding_restore_action">Восстановить копию</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">Синхронизируйте библиотеку, место чтения и книги на всех устройствах.</string>
+    <string name="onboarding_backup_title">Файл резервной копии</string>
+    <string name="onboarding_cloud_cancelled">Вход отменён.</string>
+    <string name="onboarding_cloud_offline">Нет подключения. Подключитесь к интернету, чтобы войти.</string>
+    <string name="onboarding_cloud_syncing">Вход выполнен. Библиотека синхронизируется…</string>
+    <string name="onboarding_cloud_synced">Вход выполнен. Библиотека синхронизирована.</string>
     <string name="onboarding_restoring">Восстановление копии…</string>
     <string name="onboarding_restore_done_title">Копия восстановлена</string>
     <string name="onboarding_enter_library">В библиотеку</string>
@@ -119,10 +126,10 @@
     <string name="library_remove_here">Книга исчезнет из вашей библиотеки.</string>
     <string name="library_remove_keeps_file">Её файл останется в Book Locker.</string>
     <plurals name="library_remove_novels_title">
-        <item quantity="one">Удалить %1$d роман из библиотеки?</item>
-        <item quantity="few">Удалить %1$d романа из библиотеки?</item>
-        <item quantity="many">Удалить %1$d романов из библиотеки?</item>
-        <item quantity="other">Удалить %1$d романа из библиотеки?</item>
+        <item quantity="one">Удалить %1$d новеллу из библиотеки?</item>
+        <item quantity="few">Удалить %1$d новеллы из библиотеки?</item>
+        <item quantity="many">Удалить %1$d новелл из библиотеки?</item>
+        <item quantity="other">Удалить %1$d новеллы из библиотеки?</item>
     </plurals>
     <string name="library_remove_imported">Импортированные книги: %1$d.</string>
     <string name="library_remove_novels_everywhere">Они исчезнут из библиотеки на всех ваших устройствах.</string>
@@ -130,10 +137,10 @@
     <string name="library_remove_keeps_files">Файлы в Book Locker останутся там.</string>
     <string name="library_removed">Удалено из библиотеки</string>
     <plurals name="library_removed_novels">
-        <item quantity="one">Удалён %1$d роман</item>
-        <item quantity="few">Удалено %1$d романа</item>
-        <item quantity="many">Удалено %1$d романов</item>
-        <item quantity="other">Удалено %1$d романа</item>
+        <item quantity="one">Удалена %1$d новелла</item>
+        <item quantity="few">Удалено %1$d новеллы</item>
+        <item quantity="many">Удалено %1$d новелл</item>
+        <item quantity="other">Удалено %1$d новеллы</item>
     </plurals>
 
     <!-- Library selection and category picker -->

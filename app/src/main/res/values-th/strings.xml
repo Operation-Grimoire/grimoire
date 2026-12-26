@@ -44,6 +44,13 @@
     <string name="onboarding_restore_title">เคยใช้งาน Grimoire อยู่แล้วหรือไม่?</string>
     <string name="onboarding_restore_subtitle">กู้คืนคลังหนังสือ ความคืบหน้าในการอ่าน และการตั้งค่าจากไฟล์สำรอง</string>
     <string name="onboarding_restore_action">กู้คืนข้อมูลสำรอง</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">ซิงค์คลังหนังสือ ตำแหน่งที่อ่าน และหนังสือของคุณข้ามอุปกรณ์</string>
+    <string name="onboarding_backup_title">ไฟล์สำรองข้อมูล</string>
+    <string name="onboarding_cloud_cancelled">ยกเลิกการลงชื่อเข้าใช้แล้ว</string>
+    <string name="onboarding_cloud_offline">คุณออฟไลน์อยู่ เชื่อมต่ออินเทอร์เน็ตเพื่อลงชื่อเข้าใช้</string>
+    <string name="onboarding_cloud_syncing">ลงชื่อเข้าใช้แล้ว กำลังซิงค์คลังหนังสือของคุณ…</string>
+    <string name="onboarding_cloud_synced">ลงชื่อเข้าใช้แล้ว ซิงค์คลังหนังสือเรียบร้อยแล้ว</string>
     <string name="onboarding_restoring">กำลังกู้คืนข้อมูลสำรอง…</string>
     <string name="onboarding_restore_done_title">กู้คืนข้อมูลสำรองแล้ว</string>
     <string name="onboarding_enter_library">เข้าสู่คลังหนังสือ</string>

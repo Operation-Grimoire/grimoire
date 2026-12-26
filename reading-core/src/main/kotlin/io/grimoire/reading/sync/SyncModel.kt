@@ -202,6 +202,11 @@ sealed interface SyncEdit {
         val anchor: String? = null,
         val chapterTitle: String? = null,
         val chapterNumber: Double? = null,
+        /**
+         * Local-only outbox flag (never sent over the wire): true when this device already knew
+         * [chapterId] was read when the user opened it (a genuine reread).
+         */
+        val knownRead: Boolean = false,
     ) : SyncEdit {
         override val target get() = RecordRef(RecordKind.RESUME, novelId)
     }

@@ -13,6 +13,8 @@ import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.data.reading.CompletionSaveNotice
 import io.grimoire.app.data.reading.QuietRetry
+import io.grimoire.app.data.reading.resolveResume
+import io.grimoire.app.data.reading.selectChapterAfterFinishedElsewhere
 import io.grimoire.app.util.imageUrl
 import io.grimoire.app.util.text
 import io.grimoire.app.data.download.ChapterImageStore
@@ -21,6 +23,7 @@ import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.local.dao.ReadingPlaceDao
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.api.model.lang.Language
@@ -39,6 +42,7 @@ import io.grimoire.reading.storage.ReadingStateRejection
 import io.grimoire.reading.storage.ReadingStateSession
 import io.grimoire.reading.state.*
 import io.grimoire.reading.anchor.ReadingProjection
+import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.ChapterLoader
@@ -80,12 +84,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -110,6 +118,7 @@ class ReaderViewModel @Inject constructor(
     completionFacade: ReadingStateFacade,
     readingStateDao: ReadingStateDao,
     private val novelDao: NovelDao,
+    private val readingHistoryDao: ReadingHistoryDao,
     private val openedHistory: AndroidOpenedHistory,
     private val activeReaderTracker: ActiveReaderTracker,
     private val incognitoManager: io.grimoire.app.data.preferences.IncognitoManager,
@@ -210,6 +219,15 @@ class ReaderViewModel @Inject constructor(
         chapters.getOrNull(idx)?.withReaderPosition(position)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    /**
+     * Chapter percentage shown in the reader top bar. Uses the live viewport position while the
+     * reader is scrolling (so reaching the end shows 100% before the async read mark lands), and
+     * applies the shared unread-finished rule otherwise.
+     */
+    val chapterPercent: StateFlow<Int> = combine(_chapters, _currentIndex, livePosition) { chapters, idx, position ->
+        readerChapterPercent(chapters.getOrNull(idx), position)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     val hasPrev: StateFlow<Boolean> = combine(_chapters, _currentIndex) { _, idx ->
         idx > 0
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -227,14 +245,52 @@ class ReaderViewModel @Inject constructor(
     private val keptPlace = currentChapter.map { it?.id }.distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(null) else readingPlaceDao.offer(id) }
 
+    private val shownChapter = combine(currentChapter, _content) { chapter, content ->
+        chapter?.takeIf { it.id == content?.chapterId }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val latestNovelHistory = currentChapter
+        .map { it?.novelId }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else readingHistoryDao.latestForNovel(id) }
+
+    private val syncTick = syncRunner.synced.scan(0L) { count, _ -> count + 1L }
+
+    // Recompute only when the open chapter, finished-elsewhere status, sync state, or novel history changes
+    // — never on scroll frames (livePosition updates).
+    private val finishedIsImmediateNext: StateFlow<Boolean> = combine(
+        combine(_chapters, _currentIndex, _content) { chapters, idx, content ->
+            chapters.getOrNull(idx)?.takeIf { it.id == content?.chapterId }
+        },
+        keptPlace,
+        finishedElsewhere,
+        incognitoManager.enabled,
+        combine(syncTick, latestNovelHistory, ::Pair),
+    ) { chapter, kept, finished, incognito, (tick, history) ->
+        val active = chapter?.takeIf { hasFinishedElsewhereSignal(it, kept, finished, incognito) }
+        if (active == null) null else Triple(active.id, tick, history?.chapterUrl to history?.openedAt)
+    }
+        .distinctUntilChanged()
+        .map { trigger ->
+            val chapterId = trigger?.first ?: return@map true
+            val chapter = _chapters.value.firstOrNull { it.id == chapterId } ?: return@map true
+            val (freshChapters, target) = resolveFinishedElsewhereTarget(chapter) ?: return@map true
+            val currentIdx = freshChapters.indexOfFirst { it.id == chapter.id }
+            currentIdx >= 0 && target == currentIdx + 1
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     /** What there is to say of the account's other devices. */
     internal val offer: StateFlow<ReaderOffer?> = combine(
         // Only of a chapter whose page shows.
-        combine(currentChapter, _content) { chapter, content -> chapter?.takeIf { it.id == content?.chapterId } },
-        keptPlace, hasNext, incognitoManager.enabled,
+        shownChapter,
+        keptPlace,
+        combine(hasNext, finishedIsImmediateNext, ::Pair),
+        incognitoManager.enabled,
         combine(finishedElsewhere, openedElsewhere, otherChapter, ::Triple),
-    ) { chapter, kept, next, incognito, (finished, opened, other) ->
-        readerOffer(chapter, kept, finished, opened, other, next, incognito, System.currentTimeMillis())
+    ) { chapter, kept, (next, immediateNext), incognito, (finished, opened, other) ->
+        readerOffer(chapter, kept, finished, opened, other, next, incognito, System.currentTimeMillis(), immediateNext)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // Per-novel text alignment + the novel's language (for AUTO direction).
@@ -360,14 +416,13 @@ class ReaderViewModel @Inject constructor(
                 savedStateHandle[CONTINUED] = false
                 recordOpening(private) { requestedChapter.await() }
             }
-        } else recordOpening { requestedChapter.await() }
+        }
         viewModelScope.launch {
             val chapter = requestedChapter.await() ?: run {
                 _error.value = ReaderLoadError.CHAPTER_MISSING
                 _isLoading.value = false
                 return@launch
             }
-            novelDao.updateLastReadAt(chapter.novelId, System.currentTimeMillis())
             novelDao.getById(chapter.novelId)?.let { novel ->
                 completionNovelKey = NovelKey(novel.sourceId, novel.url)
                 novelIdForAlign = novel.id
@@ -462,6 +517,26 @@ class ReaderViewModel @Inject constructor(
     private suspend fun openedLast(): SyncRecord.Resume? =
         completionNovelKey?.let { syncRunner.openedElsewhere(it.sourceId, it.url) }
 
+    private suspend fun resolveFinishedElsewhereTarget(chapter: ChapterEntity): Pair<List<ChapterEntity>, Int>? {
+        val freshChapters = chapterDao.getChapterMetadataOnce(chapter.novelId)
+        val key = completionNovelKey ?: novelDao.getById(chapter.novelId)?.let { NovelKey(it.sourceId, it.url) }
+        val synced = key?.let { syncRunner.resumeTargetFor(it.sourceId, it.url) }
+        val history = readingHistoryDao.latestForNovel(chapter.novelId).first()
+        val resume = key?.let {
+            resolveResume(
+                sourceId = it.sourceId,
+                novelUrl = it.url,
+                chapters = freshChapters,
+                latestHistoryChapterUrl = history?.chapterUrl,
+                latestHistoryOpenedAt = history?.openedAt,
+                syncedResume = synced?.resume,
+                preferSyncedResume = synced?.preferOverHistory == true,
+            )
+        }
+        val target = selectChapterAfterFinishedElsewhere(freshChapters, chapter.id, resume) ?: return null
+        return freshChapters to target
+    }
+
     /** Goes where the offer says. An ordinary move: it is saved and sent as one. */
     internal fun acceptOffer() {
         if (leaving) return
@@ -471,15 +546,30 @@ class ReaderViewModel @Inject constructor(
                 _jump.value = ReaderPage.opening(content.projection, own = null, offer.fraction)?.let { ReaderJump(it, offer.fraction) }
                 forgetOffer()
             }
-            ReaderOffer.Finished -> {
+            is ReaderOffer.Finished -> {
+                val current = _chapters.value.getOrNull(_currentIndex.value) ?: return
                 forgetOffer()
-                navigateNext()
+                viewModelScope.launch {
+                    if (leaving) return@launch
+                    val (freshChapters, targetIndex) = resolveFinishedElsewhereTarget(current) ?: return@launch
+                    if (leaving || _chapters.value.getOrNull(_currentIndex.value)?.id != current.id) return@launch
+                    val targetChapter = freshChapters.getOrNull(targetIndex) ?: return@launch
+                    savedStateHandle[CONTINUED] = false
+                    continued?.leftForOther()
+                    continued = null
+                    flushProgress()
+                    _chapters.value = freshChapters
+                    _currentIndex.value = targetIndex
+                    onChapterChanged(targetChapter.url)
+                    loadPages()
+                }
             }
             is ReaderOffer.OtherChapter -> {
                 val index = _chapters.value.indexOfFirst { it.id == offer.chapterId }
                 if (index < 0) return dismissOffer()
                 savedStateHandle[CONTINUED] = false
                 continued?.leftForOther()
+                continued = null
                 leaveShownWhole()
                 flushProgress()
                 _currentIndex.value = index
@@ -509,12 +599,24 @@ class ReaderViewModel @Inject constructor(
         persistenceScope.launch { readingPlaceDao.forget(id) }
     }
 
-    /** Records a chapter switch for history and process-death restore. */
+    /** Updates process-death restore state and retires any initial Continue gate on chapter switch. */
     private fun onChapterChanged(url: String) {
         savedStateHandle["chapterUrl"] = url
-        val chapter = _chapters.value.firstOrNull { it.url == url } ?: return
-        continued?.chosen()
-        recordOpening { chapter }
+        val active = continued ?: return
+        savedStateHandle[CONTINUED] = false
+        if (_content.value?.hasShownContent == true) active.chosen() else active.leftForOther()
+        continued = null
+    }
+
+    /** Records reading history and last-read time once the chapter's text or image is shown. */
+    private fun onChapterShown(shown: ChapterEntity, preloaded: Boolean) {
+        val active = continued
+        if (active != null && shown.url == initialChapterUrl) {
+            active.shown()
+        } else if (!preloaded) {
+            recordOpening { shown }
+        }
+        viewModelScope.launch { novelDao.updateLastReadAt(shown.novelId, System.currentTimeMillis()) }
     }
 
     /**
@@ -585,20 +687,23 @@ class ReaderViewModel @Inject constructor(
                 withTimeoutOrNull(APPLIED_MILLIS) { syncRunner.applied() }
                 val opening = readerOpening(before, chapterDao.getByUrl(chapter.novelId, chapter.url) ?: before, asked = asked?.job != null)
                 val fresh = opening.chapter
+                val resetToStart = opening.resetToStart
                 val legacyViewport = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
-                    fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0
+                    !resetToStart && (fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0)
                 }
-                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress)
+                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress, fresh.read, resetToStart = resetToStart)
                 // Some extensions return normally even after cancellation.
                 currentCoroutineContext().ensureActive()
                 if (_chapters.value.getOrNull(_currentIndex.value)?.id != chapter.id) return@launch
-                if (fresh != chapter && livePosition.value?.chapterId != chapter.id) {
-                    _chapters.update { list -> list.map { if (it.id == fresh.id) fresh else it } }
+                val shown = if (resetToStart) fresh.copy(readProgress = 0f, readAnchorItemIndex = 0, readAnchorItemOffset = 0) else fresh
+                if (shown != chapter && livePosition.value?.chapterId != chapter.id) {
+                    _chapters.update { list -> list.map { if (it.id == shown.id) shown else it } }
                 }
                 openedElsewhere.value = opening.moved
                 finishedElsewhere.value = opening.finished
                 _content.value = prepared
                 _positionMessage.value = prepared.notice()
+                if (prepared.hasShownContent) onChapterShown(shown, preloaded = preloaded != null)
                 persistenceScope.launch { synchronizeVisualWriter() }
                 recordWordCount(fresh, loaded.pages)
             } catch (cancelled: CancellationException) {
@@ -665,8 +770,9 @@ class ReaderViewModel @Inject constructor(
         if (leaving) return
         val checkpoint = _content.value?.checkpoint
         if (checkpoint != null && !checkpoints.canRecordPosition(checkpoint)) return
+        val savedFraction = storedPlace(chapter.read, fraction.toDouble()).toFloat()
         val position = captureReaderPosition(chapter.id, _content.value, projection,
-            chapterId, fraction, anchorIndex, anchorOffset) ?: return
+            chapterId, savedFraction, anchorIndex, anchorOffset) ?: return
         if (checkpoint != null) {
             checkpoints.capture(checkpoint, anchorIndex)
             // The reader has moved on by hand, so the place that was lost no longer matters.
@@ -843,7 +949,9 @@ class ReaderViewModel @Inject constructor(
         persistenceScope.launch { flushCompletions() }
     }
 
-    private suspend fun flushCompletions() {
+    private val completionFlushMutex = Mutex()
+
+    private suspend fun flushCompletions(): Unit = completionFlushMutex.withLock {
         var notice: CompletionSaveNotice? = null
         var unsaved = false
         for (attempt in completionCommands.flush()) {
@@ -873,11 +981,33 @@ class ReaderViewModel @Inject constructor(
                     if (notice == null && rejection != null && rejection != ReadingStateRejection.NO_CHANGE && !expiredVisual)
                         notice = CompletionSaveNotice.CHANGED
                     if (completionCommands.isLatest(attempt.accepted)) outcome.save.current?.let { current ->
-                        _chapters.update { list -> list.map {
-                            if (completionKey(it) == current.key) it.copy(read = current.status == ReadStatus.READ, firstReadAt = current.firstReadAt,
-                                readProgress = if (attempt.accepted.input is ReadingCompletionInput.Next && current.status == ReadStatus.READ) 1f else it.readProgress)
-                            else it
+                        val isRead = current.status == ReadStatus.READ
+                        val isNext = attempt.accepted.input is ReadingCompletionInput.Next
+                        val live = livePosition.value
+                        var promote: ReaderPosition? = null
+                        _chapters.update { list -> list.map { ch ->
+                            if (completionKey(ch) == current.key) {
+                                val liveForThis = live?.takeIf { it.chapterId == ch.id }
+                                val currentFraction = liveForThis?.fraction ?: ch.readProgress
+                                val atEnd = shouldPromoteCompletedEnd(currentFraction, isRead, isNext)
+                                val nextProgress = if (atEnd) 1f else ch.readProgress
+                                if (atEnd && !isNext && currentFraction < 1f) {
+                                    promote = ReaderPosition(
+                                        ch.id, 1f,
+                                        liveForThis?.anchorIndex ?: ch.readAnchorItemIndex,
+                                        liveForThis?.anchorOffset ?: ch.readAnchorItemOffset,
+                                        liveForThis?.contentAnchor,
+                                        liveForThis?.checkpoint ?: _content.value?.takeIf { it.chapterId == ch.id }?.checkpoint,
+                                    )
+                                }
+                                ch.copy(read = isRead, firstReadAt = current.firstReadAt, readProgress = nextProgress)
+                            } else ch
                         } }
+                        promote?.let { end ->
+                            if (livePosition.value?.chapterId == end.chapterId) livePosition.value = end
+                            progressWriter.submit(end)
+                            if (leaving) progressWriter.flush()?.join()
+                        }
                     }
                 }
             }

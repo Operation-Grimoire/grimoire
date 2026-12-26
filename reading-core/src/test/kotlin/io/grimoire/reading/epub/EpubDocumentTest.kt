@@ -117,6 +117,209 @@ class EpubDocumentTest {
         assertEquals(listOf("a"), shown("<h2>A name</h2><p>a</p>", title = document("<h2>A name</h2>").chapterTitle(null, 1)))
     }
 
+    @Test fun `a mid-file contents entry combines with the previous contents chapter name`() {
+        val midDoc = document("<p>Continuing the story.</p><h2 id='pg-footer-heading'>THE FULL PROJECT GUTENBERG LICENSE</h2><p>Terms.</p>")
+        assertEquals(19, midDoc.lettersBefore("pg-footer-heading"))
+        assertEquals(19, midDoc.lettersBefore("#pg-footer-heading"))
+        assertEquals(0, midDoc.lettersBefore(null))
+        assertEquals(0, midDoc.lettersBefore("missing-id"))
+        // With an earlier chapter named by the contents, combine with middle dot.
+        assertEquals(
+            "The Yellow Wallpaper · THE FULL PROJECT GUTENBERG LICENSE",
+            midDoc.chapterTitle("THE FULL PROJECT GUTENBERG LICENSE", "pg-footer-heading", "The Yellow Wallpaper", 3),
+        )
+        // Without a previous contents chapter (e.g. first entry after a Gutenberg preamble), keep plain label.
+        assertEquals(
+            "The Yellow Wallpaper",
+            midDoc.chapterTitle("The Yellow Wallpaper", "pg-footer-heading", null, 2),
+        )
+        // Entry at start (no fragment, missing id, or only hidden/nav/image before it) keeps plain label.
+        assertEquals("License", midDoc.chapterTitle("License", null, "The Yellow Wallpaper", 3))
+        assertEquals("License", midDoc.chapterTitle("License", "missing", "The Yellow Wallpaper", 3))
+        val hiddenBefore = document("<p hidden=''>Hidden</p><nav><a>Nav</a></nav><img src='a.png'/><h2 id='start'>License</h2><p>Text</p>")
+        assertEquals(0, hiddenBefore.lettersBefore("start"))
+        assertEquals("License", hiddenBefore.chapterTitle("License", "start", "The Yellow Wallpaper", 3))
+        // Heading fallback skips mid-file headings when a previous contents chapter name is available.
+        assertEquals("Head", midDoc.chapterTitle(null, null, "The Yellow Wallpaper", 3))
+        assertEquals(
+            "Chapter 3",
+            EpubDocument("<p>Story tail.</p><h2>THE FULL PROJECT GUTENBERG LICENSE</h2>".toByteArray())
+                .chapterTitle(null, null, "The Yellow Wallpaper", 3),
+        )
+        // Heading at start is still used when a previous contents name is available.
+        assertEquals("License", hiddenBefore.chapterTitle(null, null, "The Yellow Wallpaper", 3))
+        // Without a previous contents name, heading fallback stays as before.
+        assertEquals("THE FULL PROJECT GUTENBERG LICENSE", midDoc.chapterTitle(null, null, null, 3))
+        // Letters of the chapter are unchanged by the combined title.
+        assertEquals(
+            midDoc.shown("THE FULL PROJECT GUTENBERG LICENSE"),
+            midDoc.shown("The Yellow Wallpaper · THE FULL PROJECT GUTENBERG LICENSE"),
+        )
+    }
+
+    @Test fun `pg-boilerplate and section wrappers define where an entry part begins`() {
+        // Licence-only file wrapped in pg-boilerplate (like The Yellow Wallpaper's last file):
+        // preamble inside pg-boilerplate belongs to the licence, so lettersBefore is 0.
+        val licenceOnly = document(
+            "<div/><div class='pg-boilerplate pgheader footer' id='pg-footer'>" +
+                "<div>*** END OF THE PROJECT GUTENBERG EBOOK ***</div>" +
+                "<div>Updated editions will replace the previous one.</div>" +
+                "<h2 id='pg-footer-heading'>THE FULL PROJECT GUTENBERG™ LICENSE</h2>" +
+                "<p>Terms.</p></div>",
+        )
+        assertEquals(0, licenceOnly.lettersBefore("pg-footer-heading"))
+        assertEquals(
+            "THE FULL PROJECT GUTENBERG™ LICENSE",
+            licenceOnly.chapterTitle("THE FULL PROJECT GUTENBERG™ LICENSE", "pg-footer-heading", "The Yellow Wallpaper", 3),
+        )
+        // Heading fallback also accepts the licence heading when its pg-boilerplate wrapper starts at 0.
+        assertEquals(
+            "THE FULL PROJECT GUTENBERG™ LICENSE",
+            licenceOnly.chapterTitle(null, null, "The Yellow Wallpaper", 3),
+        )
+
+        // Story + pg-boilerplate in the same file (like A Modest Proposal's last file):
+        // only the story text before pg-boilerplate counts, not the licence preamble inside it.
+        val storyAndLicence = document(
+            "<p>Essay text.</p>" +
+                "<div class='pg-boilerplate pgheader footer' id='pg-footer'>" +
+                "<div>*** END ***</div>" +
+                "<h2 id='pg-footer-heading'>THE FULL PROJECT GUTENBERG™ LICENSE</h2>" +
+                "<p>Terms.</p></div>",
+        )
+        assertEquals(10, storyAndLicence.lettersBefore("pg-footer-heading"))
+        assertEquals(
+            "A Modest Proposal · THE FULL PROJECT GUTENBERG™ LICENSE",
+            storyAndLicence.chapterTitle("THE FULL PROJECT GUTENBERG™ LICENSE", "pg-footer-heading", "A Modest Proposal", 3),
+        )
+        assertEquals("Head", storyAndLicence.chapterTitle(null, null, "A Modest Proposal", 3))
+
+        // A <section> holding the entire body's text does NOT hide story text before a mid-file entry.
+        val wholeBodySection = document(
+            "<section id='whole'><p>Story before.</p><h2 id='mid'>Appendix</h2><p>Notes.</p></section>",
+        )
+        assertEquals(12, wholeBodySection.lettersBefore("mid"))
+        assertEquals(
+            "Chapter 1 · Appendix",
+            wholeBodySection.chapterTitle("Appendix", "mid", "Chapter 1", 2),
+        )
+
+        // When an outer <section> holds all text of body, the next inner <section> is used instead.
+        val nestedSection = document(
+            "<section id='whole'><p>Story before.</p>" +
+                "<section id='part2'><p>Part preamble.</p><h2 id='mid'>Appendix</h2><p>Notes.</p></section>" +
+                "</section>",
+        )
+        assertEquals(12, nestedSection.lettersBefore("mid"))
+        assertEquals(
+            "Chapter 1 · Appendix",
+            nestedSection.chapterTitle("Appendix", "mid", "Chapter 1", 2),
+        )
+
+        // A <section> that does NOT hold the whole body's text starts the entry's part at that <section>.
+        val twoSections = document(
+            "<section id='first'><p>Epigraph.</p><h2 id='ch1'>Part One</h2><p>Body.</p></section>" +
+                "<section id='second'><p>Part Two.</p></section>",
+        )
+        assertEquals(0, twoSections.lettersBefore("ch1"))
+        assertEquals("Part One", twoSections.chapterTitle("Part One", "ch1", "Prologue", 2))
+
+        // Without a TOC entry, a heading after story paragraphs inside a <section> must NOT name the file.
+        val midSectionHeading = document(
+            "<section><p>Continuing the story...</p><p>More story...</p><h2>Subheading halfway down</h2></section>" +
+                "<section><p>Next part</p></section>",
+        )
+        assertEquals("Head", midSectionHeading.chapterTitle(null, null, "Chapter 1", 2))
+        // A heading right at the start of the first <section> (no preceding story text) still names the file.
+        val startSectionHeading = document(
+            "<section><h2>Part Two</h2><p>Story body.</p></section>" +
+                "<section><p>More.</p></section>",
+        )
+        assertEquals("Part Two", startSectionHeading.chapterTitle(null, null, "Part One", 2))
+    }
+
+    @Test fun `lettersBefore stops at a skipped nav or hidden ancestor without counting text after it`() {
+        val inNav = document("<nav><a id='toc-entry'>Contents</a></nav><p>Visible body after nav.</p>")
+        assertEquals(0, inNav.lettersBefore("toc-entry"))
+        assertEquals("Contents", inNav.chapterTitle("Contents", "toc-entry", "Cover", 2))
+
+        val inHidden = document("<p>Before</p><div hidden=''><span id='hid'>Secret</span></div><p>After visible text.</p>")
+        assertEquals(6, inHidden.lettersBefore("hid"))
+
+        val hiddenAtStart = document("<div style='display:none'><h2 id='hid2'>Hidden</h2></div><p>After visible text.</p>")
+        assertEquals(0, hiddenAtStart.lettersBefore("hid2"))
+        assertEquals("Intro", hiddenAtStart.chapterTitle("Intro", "hid2", "Cover", 2))
+    }
+
+    @Test fun `firstHeading with previousTitle runs in linear time on files with thousands of headings`() {
+        val manyHeadings = buildString {
+            append("<p>Opening paragraph.</p>")
+            repeat(2000) { i -> append("<h2>Heading $i</h2><p>Body $i.</p>") }
+        }
+        val doc = document(manyHeadings)
+        val started = System.nanoTime()
+        assertEquals("Head", doc.chapterTitle(null, null, "Previous", 2))
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("Expected linear scan (<2000 ms), took ${elapsedMs}ms", elapsedMs < 2_000)
+
+        // Same when wrapped in a whole-body <section>.
+        val wrapped = document("<section>$manyHeadings</section>")
+        val startedWrapped = System.nanoTime()
+        assertEquals("Head", wrapped.chapterTitle(null, null, "Previous", 2))
+        val elapsedWrappedMs = (System.nanoTime() - startedWrapped) / 1_000_000
+        assertTrue("Expected linear scan on whole-body section (<2000 ms), took ${elapsedWrappedMs}ms", elapsedWrappedMs < 2_000)
+    }
+
+    @Test fun `continuationTitle picks the last entry with non-heading text in a single walk`() {
+        // Two real chapters in one file -> carries forward the second.
+        val twoChapters = document(
+            "<h1 id='ch1'>Chapter 1</h1><p>First story.</p><h1 id='ch2'>Chapter 2</h1><p>Second story.</p>",
+        )
+        assertEquals(
+            "Chapter 2",
+            twoChapters.continuationTitle(listOf("Chapter 1" to "ch1", "Chapter 2" to "ch2")),
+        )
+
+        // Title-page file with headings only after each entry (like A Modest Proposal) -> falls back to first entry.
+        val titlePage = document(
+            "<div class='pg-boilerplate'><p>Preamble.</p></div>" +
+                "<h1 id='p0'>A Modest Proposal</h1>" +
+                "<h3 id='p1'>For preventing the children...</h3>" +
+                "<h2>by Dr. Jonathan Swift</h2>" +
+                "<h3 id='p2'>1729</h3>",
+        )
+        assertEquals(
+            "A Modest Proposal",
+            titlePage.continuationTitle(
+                listOf("A Modest Proposal" to "p0", "For preventing the children..." to "p1", "1729" to "p2"),
+            ),
+        )
+
+        // Trailing heading-only entry after a real chapter does not replace the real chapter.
+        val trailingHeading = document(
+            "<h1 id='ch1'>Chapter 1</h1><p>Real text.</p><h2 id='end'>End of Part I</h2>",
+        )
+        assertEquals(
+            "Chapter 1",
+            trailingHeading.continuationTitle(listOf("Chapter 1" to "ch1", "End of Part I" to "end")),
+        )
+
+        // Scales linearly with thousands of TOC entries in one file.
+        val entries = ArrayList<Pair<String, String?>>(2000)
+        val body = buildString {
+            repeat(2000) { i ->
+                entries += "Entry $i" to "e$i"
+                append("<h2 id='e$i'>Entry $i</h2>")
+                if (i == 1500) append("<p>Real text only here.</p>")
+            }
+        }
+        val huge = document(body)
+        val started = System.nanoTime()
+        assertEquals("Entry 1500", huge.continuationTitle(entries))
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("Expected single-walk continuationTitle (<2000 ms), took ${elapsedMs}ms", elapsedMs < 2_000)
+    }
+
     @Test fun `a document is read as UTF-8 unless its bytes are not`() {
         fun text(bytes: ByteArray) = EpubDocument(bytes).shown(title)
         val page = "<html><head><meta charset='iso-8859-1'/></head><body><p>Café</p></body></html>"

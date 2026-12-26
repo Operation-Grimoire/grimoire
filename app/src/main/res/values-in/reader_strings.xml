@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">Keluar tanpa menyimpan</string>
     <string name="reader_offer_chapter">Terakhir dibaca di perangkat lain: “%1$s”</string>
     <string name="reader_offer_finished">Anda sudah menyelesaikan bab ini di perangkat lain</string>
-    <string name="reader_offer_further">Anda sudah lebih jauh di perangkat lain (%1$d%%)</string>
+    <string name="reader_offer_further">Anda sudah lebih jauh di bab ini (%1$d%%)</string>
     <string name="reader_offer_go_there">Buka di sana</string>
     <string name="reader_offer_opened">Dibuka di posisi terakhir dari perangkat lain</string>
     <string name="reader_orientation_auto">Otomatis</string>

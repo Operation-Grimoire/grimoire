@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">ログアウトしますか？</string>
     <string name="account_sign_out_confirm_body">ライブラリはこのデバイスに残ります。ログアウト中は同期が停止します。未同期の変更の一部が失われる可能性があります。</string>
     <string name="account_what_syncs">同期される項目</string>
-    <string name="account_what_syncs_local">読書履歴、拡張機能、アプリの設定はこのデバイスにのみ保存されます。</string>
+    <string name="account_what_syncs_local">各作品で最後に開いた章とその時刻は他のデバイスにも表示されます。その他の読書履歴、拡張機能、アプリの設定はこのデバイスにのみ保存されます。</string>
     <string name="account_what_syncs_books">取り込んだ EPUB と TXT の本</string>
     <string name="account_what_syncs_pin">非表示カテゴリの PIN</string>
     <string name="account_what_syncs_reading">既読の章と読書位置</string>
@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">同期を有効にできませんでした。「今すぐ同期」をタップして再試行してください。</string>
     <string name="sync_status_off">同期はオフです</string>
     <string name="sync_status_syncing">同期中…</string>
+    <string name="sync_status_offline">オフラインです。接続が戻ると同期します。</string>
     <string name="sync_status_rejected">同期できなかった変更: %1$d</string>
     <string name="sync_status_synced">最終同期: %1$s</string>
     <string name="sync_status_retrying">今は同期できませんでした。次回の再試行: %1$s</string>
@@ -68,4 +69,14 @@
     <string name="sync_status_device_limit_body">古いデバイスを削除するかアップグレードしてから、もう一度同期してください。</string>
     <string name="sync_status_book_storage_limit">Book Locker の容量がいっぱいです</string>
     <string name="sync_status_book_storage_limit_body">本を減らすかアップグレードしてから、もう一度同期してください。</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %2$s 中 %1$s を使用しています。</string>
+    <string name="cloud_intro_title">前回の続きからすぐ読める</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloudは、すべての端末で読書状況を同期します。</string>
+    <string name="cloud_intro_benefit_place">読書位置と既読チャプターを他の端末へ引き継ぎます</string>
+    <string name="cloud_intro_benefit_library">ライブラリ、カテゴリ、評価を同期します</string>
+    <string name="cloud_intro_benefit_locker">インポートした EPUB・TXT 書籍を Book Locker に保存</string>
+    <string name="cloud_intro_not_now">今はしない</string>
+    <string name="cloud_intro_find_later">いつでも「%1$s › %2$s › %3$s」から開けます</string>
 </resources>

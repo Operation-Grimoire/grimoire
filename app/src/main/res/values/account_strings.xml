@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Sign out?</string>
     <string name="account_sign_out_confirm_body">Your library stays on this device. Sync stops and some unsynced changes may be lost.</string>
     <string name="account_what_syncs">What syncs</string>
-    <string name="account_what_syncs_local">Your reading history, extensions and app settings stay on this device.</string>
+    <string name="account_what_syncs_local">The chapter you last opened in each novel, with its time, also shows on your other devices. The rest of your reading history, extensions and app settings stay on this device.</string>
     <string name="account_what_syncs_books">Imported EPUB and TXT books</string>
     <string name="account_what_syncs_pin">Hidden-categories PIN</string>
     <string name="account_what_syncs_reading">Read chapters and reading position</string>
@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Sync could not be turned on. Tap Sync now to try again.</string>
     <string name="sync_status_off">Sync is off</string>
     <string name="sync_status_syncing">Syncing…</string>
+    <string name="sync_status_offline">Offline. Syncs when you\'re back online.</string>
     <string name="sync_status_rejected">Changes that could not sync: %1$d</string>
     <string name="sync_status_synced">Last synced: %1$s</string>
     <string name="sync_status_retrying">Couldn\'t sync just now. Next try: %1$s</string>
@@ -68,4 +69,14 @@
     <string name="sync_status_device_limit_body">Remove an older device or upgrade, then sync again.</string>
     <string name="sync_status_book_storage_limit">Book Locker storage full</string>
     <string name="sync_status_book_storage_limit_body">Remove some books or upgrade, then sync again.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s of %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %1$s of %2$s used.</string>
+    <string name="cloud_intro_title">Pick up where you left off</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud keeps your reading in sync on all your devices.</string>
+    <string name="cloud_intro_benefit_place">Your reading place and read chapters follow you</string>
+    <string name="cloud_intro_benefit_library">Your library, categories, and ratings stay in sync</string>
+    <string name="cloud_intro_benefit_locker">Keep imported EPUB and TXT books in Book Locker</string>
+    <string name="cloud_intro_not_now">Not now</string>
+    <string name="cloud_intro_find_later">Find this anytime in %1$s › %2$s › %3$s</string>
 </resources>

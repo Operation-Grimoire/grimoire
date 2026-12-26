@@ -45,6 +45,13 @@
     <string name="onboarding_restore_title">هل تستخدم Grimoire بالفعل؟</string>
     <string name="onboarding_restore_subtitle">استعد مكتبتك وتقدم القراءة والإعدادات من نسخة احتياطية.</string>
     <string name="onboarding_restore_action">استعادة نسخة احتياطية</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">زامن مكتبتك وموضع قراءتك وكتبك عبر أجهزتك.</string>
+    <string name="onboarding_backup_title">ملف نسخة احتياطية</string>
+    <string name="onboarding_cloud_cancelled">تم إلغاء تسجيل الدخول.</string>
+    <string name="onboarding_cloud_offline">أنت غير متصل بالإنترنت. اتصل بالإنترنت لتسجيل الدخول.</string>
+    <string name="onboarding_cloud_syncing">تم تسجيل الدخول. جارٍ مزامنة مكتبتك…</string>
+    <string name="onboarding_cloud_synced">تم تسجيل الدخول. تمت مزامنة مكتبتك.</string>
     <string name="onboarding_restoring">جارٍ استعادة النسخة الاحتياطية…</string>
     <string name="onboarding_restore_done_title">تمت استعادة النسخة الاحتياطية</string>
     <string name="onboarding_enter_library">الدخول إلى المكتبة</string>

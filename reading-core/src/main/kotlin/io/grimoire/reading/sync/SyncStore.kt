@@ -165,6 +165,12 @@ interface SyncTransaction {
     suspend fun accountReset() {}
 
     /**
+     * Called inside the final transaction of a pull once all pages are caught up (`upToDate`),
+     * so a mirror can reconcile waiting edits (such as resumes) against the complete pulled state.
+     */
+    suspend fun pulled() {}
+
+    /**
      * The account's hidden-categories lock as the service last returned it, or null. A
      * store that keeps no lock (one written before locks were synced) returns null and
      * ignores the writes below, so the engine never sends a lock from it.

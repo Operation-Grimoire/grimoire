@@ -2,6 +2,8 @@ package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.tts.SpokenPlace
+import io.grimoire.reading.place.TextPlaces
+import io.grimoire.reading.place.shownPercent
 import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.app.data.preferences.resolveMarkAsReadStrategy
 import io.grimoire.reading.anchor.ReadingAnchor
@@ -35,7 +37,25 @@ internal fun ChapterEntity.withReaderPosition(position: ReaderPosition?): Chapte
 
 /** As read-aloud saves it: the page has no position of its own then. */
 internal fun ChapterEntity.at(place: SpokenPlace): ChapterEntity =
-    copy(readProgress = place.fraction, readAnchorItemIndex = 0, readAnchorItemOffset = 0)
+    copy(read = read || place.finished, readProgress = place.fraction, readAnchorItemIndex = 0, readAnchorItemOffset = 0)
+
+/**
+ * Chapter percentage for the reader top bar: active scrolling shows the live position directly
+ * (so finishing right now never drops to 0% before the read mark arrives); otherwise an unread
+ * finished chapter counts as 0%.
+ */
+internal fun readerChapterPercent(chapter: ChapterEntity?, live: ReaderPosition?): Int {
+    if (chapter == null) return 0
+    if (live != null && live.chapterId == chapter.id) return shownPercent(live.fraction.toDouble())
+    return shownPercent(chapter.read, chapter.readProgress.toDouble())
+}
+
+/**
+ * True when a chapter just marked read was at the end (clamped to [TextPlaces.UNFINISHED_END] as a
+ * [Float] while unread, or finished by advancing to the next chapter) and should now record `1f`.
+ */
+internal fun shouldPromoteCompletedEnd(currentFraction: Float, isRead: Boolean, isNext: Boolean): Boolean =
+    isRead && (isNext || currentFraction >= TextPlaces.UNFINISHED_END.toFloat())
 
 internal fun acceptsReaderProgress(currentId: Long?, loadedId: Long?, reportedId: Long): Boolean =
     currentId == reportedId && loadedId == reportedId

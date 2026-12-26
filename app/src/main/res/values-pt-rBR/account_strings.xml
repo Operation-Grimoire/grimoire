@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Sair?</string>
     <string name="account_sign_out_confirm_body">Sua biblioteca continua neste dispositivo. A sincronização fica pausada enquanto você estiver desconectado. Algumas alterações não sincronizadas podem ser perdidas.</string>
     <string name="account_what_syncs">O que é sincronizado</string>
-    <string name="account_what_syncs_local">Histórico de leitura, extensões e configurações do app ficam neste dispositivo.</string>
+    <string name="account_what_syncs_local">O último capítulo que você abriu em cada novel, com o horário, também aparece nos seus outros dispositivos. O restante do histórico de leitura, as extensões e as configurações do app ficam neste dispositivo.</string>
     <string name="account_what_syncs_books">Livros EPUB e TXT importados</string>
     <string name="account_what_syncs_pin">PIN das categorias ocultas</string>
     <string name="account_what_syncs_reading">Capítulos lidos e posição de leitura</string>
@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Não foi possível ativar a sincronização. Toque em Sincronizar agora para tentar novamente.</string>
     <string name="sync_status_off">A sincronização está desativada</string>
     <string name="sync_status_syncing">Sincronizando…</string>
+    <string name="sync_status_offline">Offline. A sincronização será feita quando a conexão voltar.</string>
     <string name="sync_status_rejected">Alterações não sincronizadas: %1$d</string>
     <string name="sync_status_synced">Última sincronização: %1$s</string>
     <string name="sync_status_retrying">Não foi possível sincronizar agora. Próxima tentativa: %1$s</string>
@@ -68,4 +69,14 @@
     <string name="sync_status_device_limit_body">Remova um dispositivo antigo ou faça upgrade e sincronize de novo.</string>
     <string name="sync_status_book_storage_limit">Armazenamento do Book Locker cheio</string>
     <string name="sync_status_book_storage_limit_body">Remova alguns livros ou faça upgrade e sincronize de novo.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s de %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %1$s de %2$s usados.</string>
+    <string name="cloud_intro_title">Continue de onde você parou</string>
+    <string name="cloud_intro_subtitle">O Grimoire Cloud mantém sua leitura sincronizada em todos os seus dispositivos.</string>
+    <string name="cloud_intro_benefit_place">Seu ponto de leitura e capítulos lidos acompanham você</string>
+    <string name="cloud_intro_benefit_library">Sua biblioteca, categorias e avaliações ficam em sincronia</string>
+    <string name="cloud_intro_benefit_locker">Guarde livros EPUB e TXT importados no Book Locker</string>
+    <string name="cloud_intro_not_now">Agora não</string>
+    <string name="cloud_intro_find_later">Encontre quando quiser em %1$s › %2$s › %3$s</string>
 </resources>

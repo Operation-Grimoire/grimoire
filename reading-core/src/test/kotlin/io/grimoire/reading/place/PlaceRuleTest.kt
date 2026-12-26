@@ -172,6 +172,20 @@ class PlaceRuleTest {
 
     @Test fun anUnreadMarkLeavesThePlaceAndNeedsNoOffer() {
         assertNull(arrived(arrival(local = 1.0, known = there(1.0, 5), arriving = there(1.0, 9), readBefore = true, readAfter = false)))
+        // Marking unread from a third device or locally never offers a stale Finished or Further(1.0).
+        assertNull(arrived(arrival(local = 1.0, known = here(1.0, 5), arriving = there(1.0, 9), readBefore = true, readAfter = false), Finished(NOW)))
+        assertNull(arrived(arrival(local = 1.0, known = there(1.0, 5), arriving = here(1.0, 9), readBefore = true, readAfter = false), Finished(NOW)))
+        assertNull(arrived(arrival(local = 1.0, known = there(1.0, 5, "dev_third"), arriving = there(1.0, 9), readBefore = true, readAfter = false)))
+        assertNull(arrived(arrival(local = 1.0, known = here(1.0, 5), arriving = there(0.3, 9), readBefore = true, readAfter = false)))
+        assertNull(arrived(arrival(local = 1.0, known = here(1.0, 5), arriving = there(0.3, 9), readBefore = false, readAfter = false)))
+        assertNull(arrived(arrival(local = 0.4, known = here(0.4, 5), arriving = there(1.0, 9), waits = true, readBefore = false, readAfter = false)))
+        assertNull(arrived(arrival(local = 0.4, known = here(0.4, 5), arriving = there(1.0, 9), open = true, readBefore = false, readAfter = false)))
+        // A legacy kept Further(1.0) is never preserved.
+        assertNull(arrived(arrival(local = 0.4, arriving = null, readBefore = false, readAfter = false), Further(1.0, NOW)))
+        assertNull(PlaceRule.moved(Further(1.0, NOW), 0.4, read = false, now = NOW))
+        // A genuine partial place below 1.0 is still protected when an unread 1.0 arrives from elsewhere.
+        assertEquals(Further(0.6, NOW), arrived(arrival(local = 0.6, known = here(0.6, 5), arriving = there(1.0, 9), readBefore = false, readAfter = false)))
+        assertEquals(Further(0.6, NOW), PlaceRule.moved(Further(0.6, NOW), 1.0, read = false, now = NOW))
     }
 
     // Incognito.

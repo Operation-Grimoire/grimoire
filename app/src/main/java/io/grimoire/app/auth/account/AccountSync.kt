@@ -40,6 +40,8 @@ data class AccountSyncState(
     val restoreFailed: Boolean = false,
     /** A sign-out began and has not finished: sync stays off until it does. */
     val signOutPending: Boolean = false,
+    /** The last browser sign-in was closed by the user before finishing. */
+    val signInCancelled: Boolean = false,
 )
 
 /**
@@ -84,6 +86,7 @@ class AccountSync(
     private val problem = MutableStateFlow<AccountProblem?>(null)
     private val restoreFailed = MutableStateFlow(false)
     private val signOutPending = MutableStateFlow(logoutMarker.exists())
+    private val signInCancelled = MutableStateFlow(false)
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private val started = AtomicBoolean(false)
     private val restoring = AtomicBoolean(false)
@@ -91,13 +94,14 @@ class AccountSync(
     val state: StateFlow<AccountSyncState> = combine(
         identity.state,
         runner.status,
-        combine(libraryChoice, signingIn, ::Pair),
+        combine(libraryChoice, signingIn, signInCancelled, ::Triple),
         combine(problem, restoreFailed, signOutPending, ::Triple),
-    ) { account, sync, (choice, busy), (failure, unread, leaving) ->
+    ) { account, sync, (choice, busy, cancelled), (failure, unread, leaving) ->
         AccountSyncState(
             account, sync, account is AccountState.SignedIn && choice == account.account.subject, busy, failure,
             restoreFailed = unread && account == AccountState.Loading,
             signOutPending = leaving,
+            signInCancelled = cancelled && account !is AccountState.SignedIn,
         )
     }.stateIn(scope, SharingStarted.Eagerly, AccountSyncState())
 
@@ -165,12 +169,19 @@ class AccountSync(
 
     private fun onEvent(event: AccountEvent) {
         when (event) {
-            is AccountEvent.SignedIn -> if (clearLogout()) commands.trySend(Command.Connect(refreshCell = true))
+            is AccountEvent.SignedIn -> {
+                signInCancelled.value = false
+                if (clearLogout()) commands.trySend(Command.Connect(refreshCell = true))
+            }
             is AccountEvent.AccountChanged -> {
+                signInCancelled.value = false
                 commands.trySend(Command.Leave)
                 commands.trySend(Command.Connect(refreshCell = true))
             }
-            is AccountEvent.SignedOut -> commands.trySend(Command.Leave)
+            is AccountEvent.SignedOut -> {
+                signInCancelled.value = false
+                commands.trySend(Command.Leave)
+            }
             is AccountEvent.Expired -> commands.trySend(Command.Stop)
         }
     }
@@ -294,6 +305,7 @@ class AccountSync(
     suspend fun beginSignIn(): String? = runner.ownership.withLock {
         if (!signingIn.compareAndSet(false, true)) return null
         problem.value = null
+        signInCancelled.value = false
         // Supersede a queued replay only after the local session has gone.
         if (logoutMarker.exists() && identity.current() is AccountState.SignedIn) {
             signingIn.value = false
@@ -330,8 +342,12 @@ class AccountSync(
             // Never let a delayed redirect undo an interrupted sign-out.
             if (!logoutMarker.exists()) ended = identity.completeSignIn(result)
         } catch (failure: AccountException) {
-            // Closing the browser is the person's choice, not an error to show.
-            problem.value = failure.problem.takeUnless { it == AccountProblem.CANCELLED }
+            // Closing the browser is the person's choice, not an error to show on the account page.
+            if (failure.problem == AccountProblem.CANCELLED) {
+                signInCancelled.value = true
+            } else {
+                problem.value = failure.problem
+            }
         } finally {
             if (ended) {
                 signInTimeout?.cancel()
@@ -383,6 +399,7 @@ class AccountSync(
     }
 
     fun dismissProblem() {
+        signInCancelled.value = false
         if (problem.value == AccountProblem.SYNC_NOT_STOPPED) return
         problem.value = null
     }

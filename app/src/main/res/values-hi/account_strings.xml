@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">साइन आउट करें?</string>
     <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। साइन आउट रहने पर सिंक रुक जाता है। जो बदलाव सिंक नहीं हुए हैं उनमें से कुछ खो सकते हैं।</string>
     <string name="account_what_syncs">क्या सिंक होता है</string>
-    <string name="account_what_syncs_local">पढ़ने का इतिहास, एक्सटेंशन और ऐप सेटिंग इसी डिवाइस पर रहती हैं।</string>
+    <string name="account_what_syncs_local">हर उपन्यास में आपने जो आखिरी अध्याय खोला था, वह उसके समय के साथ आपके अन्य डिवाइस पर भी दिखता है। बाकी पढ़ने का इतिहास, एक्सटेंशन और ऐप सेटिंग इसी डिवाइस पर रहती हैं।</string>
     <string name="account_what_syncs_books">आयात की गई EPUB और TXT किताबें</string>
     <string name="account_what_syncs_pin">छिपी श्रेणियों का PIN</string>
     <string name="account_what_syncs_reading">पढ़े गए अध्याय और पढ़ने की जगह</string>
@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">सिंक चालू नहीं हो सका। फिर से कोशिश करने के लिए अभी सिंक करें पर टैप करें।</string>
     <string name="sync_status_off">सिंक बंद है</string>
     <string name="sync_status_syncing">सिंक हो रहा है…</string>
+    <string name="sync_status_offline">ऑफ़लाइन हैं। कनेक्शन लौटते ही सिंक हो जाएगा।</string>
     <string name="sync_status_rejected">सिंक न हो सके बदलाव: %1$d</string>
     <string name="sync_status_synced">पिछला सिंक: %1$s</string>
     <string name="sync_status_retrying">अभी सिंक नहीं हो सका। अगली कोशिश: %1$s</string>
@@ -68,4 +69,14 @@
     <string name="sync_status_device_limit_body">कोई पुराना डिवाइस हटाएँ या अपग्रेड करें, फिर दोबारा सिंक करें।</string>
     <string name="sync_status_book_storage_limit">Book Locker स्टोरेज भर गया है</string>
     <string name="sync_status_book_storage_limit_body">कुछ किताबें हटाएँ या अपग्रेड करें, फिर दोबारा सिंक करें।</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%2$s में से %1$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: %2$s में से %1$s उपयोग किया गया।</string>
+    <string name="cloud_intro_title">जहाँ छोड़ा था, वहीं से आगे पढ़ें</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud आपके सभी डिवाइस पर आपकी पढ़ाई को सिंक रखता है।</string>
+    <string name="cloud_intro_benefit_place">आपकी पढ़ने की जगह और पढ़े गए अध्याय आपके साथ चलते हैं</string>
+    <string name="cloud_intro_benefit_library">आपकी लाइब्रेरी, श्रेणियाँ और रेटिंग सिंक रहती हैं</string>
+    <string name="cloud_intro_benefit_locker">आयात की गई EPUB और TXT किताबें Book Locker में रखें</string>
+    <string name="cloud_intro_not_now">अभी नहीं</string>
+    <string name="cloud_intro_find_later">इसे कभी भी %1$s › %2$s › %3$s में पाएँ</string>
 </resources>

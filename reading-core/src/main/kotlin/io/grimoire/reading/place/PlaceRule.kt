@@ -103,16 +103,19 @@ object PlaceRule {
                 else -> held as? PlaceOffer.Finished
             }
         }
-        val before = held as? PlaceOffer.Further
+        val before = (held as? PlaceOffer.Further)?.takeIf { it.fraction < 1.0 }
         val stays = localWaits || open
-        val place = if (stays || arriving == null) local else arriving.fraction
+        val localPlace = local?.let { effectivePlace(read = false, it) }
+        val arrivingPlace = arriving?.fraction?.let { effectivePlace(read = false, it) }
+        val knownPlace = known?.fraction?.let { effectivePlace(read = false, it) }
+        val place = if (stays || arrivingPlace == null) localPlace else arrivingPlace
         val lost = when {
-            arriving == null -> null
-            stays -> arriving.fraction.takeIf {
-                arriving.stamp.deviceId != device && it != known?.fraction && isFurther(it, local)
+            arriving == null || arrivingPlace == null -> null
+            stays -> arrivingPlace.takeIf {
+                arriving.stamp.deviceId != device && it != knownPlace && isFurther(it, localPlace)
             }
-            known != null && known.fraction == local && known.stamp.deviceId == arriving.stamp.deviceId -> null
-            else -> local?.takeIf { isFurther(it, arriving.fraction) }
+            known != null && knownPlace == localPlace && known.stamp.deviceId == arriving.stamp.deviceId -> null
+            else -> localPlace?.takeIf { isFurther(it, arrivingPlace) }
         }
         val furthest = if (lost == null || (before != null && before.fraction >= lost)) before else PlaceOffer.Further(lost, now)
         furthest?.takeIf { isFurther(it.fraction, place) }
@@ -122,10 +125,13 @@ object PlaceRule {
      * What is left of [kept] while the chapter stands at [place] on this device and is marked
      * read here or not ([read]). Reading up to the kept place, or to the end, answers the offer.
      */
-    fun moved(kept: PlaceOffer?, place: Double?, read: Boolean, now: Long): PlaceOffer? = when (kept) {
-        is PlaceOffer.Further -> kept.takeIf { !read && it.isFresh(now) && isFurther(it.fraction, place) }
-        is PlaceOffer.Finished -> kept.takeIf { read && it.isFresh(now) && (place ?: 0.0) < 1.0 }
-        null -> null
+    fun moved(kept: PlaceOffer?, place: Double?, read: Boolean, now: Long): PlaceOffer? {
+        val current = place?.let { effectivePlace(read, it) }
+        return when (kept) {
+            is PlaceOffer.Further -> kept.takeIf { !read && it.fraction < 1.0 && it.isFresh(now) && isFurther(it.fraction, current) }
+            is PlaceOffer.Finished -> kept.takeIf { read && it.isFresh(now) && (current ?: 0.0) < 1.0 }
+            null -> null
+        }
     }
 
     /**

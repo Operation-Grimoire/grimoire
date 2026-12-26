@@ -133,6 +133,212 @@ internal class EpubTextWalk(
     }
 }
 
+/**
+ * Finds the outermost ancestor of [element] strictly below [body] that either has class
+ * `pg-boilerplate` (always counts, even when it holds the whole body) or is a `<section>` that
+ * does not contain all visible text of [body]. Includes [element] itself when [includeSelf] is true.
+ */
+internal fun outermostPartStartAncestor(body: Element, element: Element, includeSelf: Boolean): Element? {
+    if (element === body) return null
+    val start = if (includeSelf) element else element.parent()
+    val ancestors = generateSequence(start) { if (it === body) null else it.parent() }
+        .takeWhile { it !== body }
+        .toList()
+        .asReversed()
+    var bodyLetters: Int? = null
+    for (ancestor in ancestors) {
+        if (ancestor.hasClass("pg-boilerplate")) return ancestor
+        if (ancestor.localName() == "section") {
+            val total = bodyLetters ?: visibleLetters(body, body).also { bodyLetters = it }
+            if (total == 0 || visibleLetters(body, ancestor) < total) return ancestor
+        }
+    }
+    return null
+}
+
+/**
+ * Finds where the part for [target] begins inside [body]: the outermost ancestor of [target]
+ * strictly below [body] that either has class `pg-boilerplate` (always counts, even when it holds
+ * the whole body) or is a `<section>` that does not contain all visible text of [body]; without
+ * such an ancestor, [target] itself.
+ */
+internal fun partStart(body: Element, target: Element): Element =
+    if (target === body) body else outermostPartStartAncestor(body, target, includeSelf = false) ?: target
+
+/**
+ * Returns the first visible [TextNode] in [body] containing at least one non-whitespace character,
+ * skipping `<nav>` and hidden subtrees. Runs in O(N) worst case and stops immediately at the first letter.
+ */
+internal fun firstVisibleTextNode(body: Element): TextNode? {
+    var found: TextNode? = null
+    NodeTraversor.filter(
+        object : NodeFilter {
+            override fun head(node: Node, depth: Int): FilterResult {
+                if (node is TextNode) {
+                    val text = node.wholeText
+                    for (i in text.indices) {
+                        if (!text[i].isWhitespace()) {
+                            found = node
+                            return FilterResult.STOP
+                        }
+                    }
+                    return FilterResult.CONTINUE
+                }
+                if (node is Element && node !== body && (node.localName() == "nav" || node.isHidden())) {
+                    return FilterResult.SKIP_ENTIRELY
+                }
+                return FilterResult.CONTINUE
+            }
+
+            override fun tail(node: Node, depth: Int) = FilterResult.CONTINUE
+        },
+        body,
+    )
+    return found
+}
+
+/**
+ * Counts visible letters (non-whitespace UTF-16 units under Part 1 of docs/epub-text.md)
+ * inside [root] as seen when walking [body].
+ */
+internal fun visibleLetters(body: Element, root: Element): Int {
+    if (root !== body && generateSequence(root) { if (it === body) null else it.parent() }
+            .any { it !== body && (it.localName() == "nav" || it.isHidden()) }
+    ) {
+        return 0
+    }
+    var count = 0
+    NodeTraversor.filter(
+        object : NodeFilter {
+            override fun head(node: Node, depth: Int): FilterResult {
+                if (node is TextNode) {
+                    val text = node.wholeText
+                    for (i in text.indices) if (!text[i].isWhitespace()) count++
+                    return FilterResult.CONTINUE
+                }
+                if (node is Element && node !== body && (node.localName() == "nav" || node.isHidden())) {
+                    return FilterResult.SKIP_ENTIRELY
+                }
+                return FilterResult.CONTINUE
+            }
+
+            override fun tail(node: Node, depth: Int) = FilterResult.CONTINUE
+        },
+        root,
+    )
+    return count
+}
+
+private fun outermostSkippedAncestor(root: Element, target: Element): Element? {
+    var found: Element? = null
+    var current: Element? = target
+    while (current != null && current !== root) {
+        if (current.localName() == "nav" || current.isHidden()) found = current
+        current = current.parent()
+    }
+    return found
+}
+
+/**
+ * Counts visible letters (non-whitespace UTF-16 units under Part 1 of docs/epub-text.md)
+ * appearing in [root] before [target] in document order. Returns 0 when [target] is [root]
+ * or is reached before any visible letter. If [target] sits inside a skipped `<nav>` or hidden
+ * subtree, stops at the outermost skipped ancestor so text after that subtree is not counted.
+ */
+internal fun lettersBeforeElement(root: Element, target: Element): Int {
+    if (root === target) return 0
+    val stopAt = outermostSkippedAncestor(root, target) ?: target
+    var count = 0
+    NodeTraversor.filter(
+        object : NodeFilter {
+            override fun head(node: Node, depth: Int): FilterResult {
+                if (node === stopAt) return FilterResult.STOP
+                if (node is TextNode) {
+                    val text = node.wholeText
+                    for (i in text.indices) if (!text[i].isWhitespace()) count++
+                    return FilterResult.CONTINUE
+                }
+                if (node is Element && node !== root && (node.localName() == "nav" || node.isHidden())) {
+                    return FilterResult.SKIP_ENTIRELY
+                }
+                return FilterResult.CONTINUE
+            }
+
+            override fun tail(node: Node, depth: Int) = FilterResult.CONTINUE
+        },
+        root,
+    )
+    return count
+}
+
+/**
+ * Single-walk O(N + E) selection of the plain contents name carried forward to later files:
+ * the last entry in [entries] that has visible text outside headings (`h1`..`h6`) between it
+ * and the next entry (or the end of [body]). If no entry has any, returns the first entry's label.
+ */
+internal fun continuationTitleWalk(body: Element, entries: List<Pair<String, String?>>): String? {
+    val cleaned = entries.mapNotNull { (label, fragment) ->
+        label.trim().takeIf { it.isNotEmpty() }?.let { it to fragment?.removePrefix("#")?.takeIf(String::isNotEmpty) }
+    }
+    if (cleaned.isEmpty()) return null
+    if (cleaned.size == 1) return cleaned[0].first
+
+    val wantedIds = HashSet<String>(cleaned.size)
+    for ((_, id) in cleaned) if (id != null) wantedIds += id
+
+    val lettersAtId = HashMap<String, Int>(wantedIds.size)
+    var skippedDepth = 0
+    var headingDepth = 0
+    var nonHeadingLetters = 0
+    NodeTraversor.filter(
+        object : NodeFilter {
+            override fun head(node: Node, depth: Int): FilterResult {
+                if (node is TextNode) {
+                    if (skippedDepth == 0 && headingDepth == 0) {
+                        val text = node.wholeText
+                        for (i in text.indices) if (!text[i].isWhitespace()) nonHeadingLetters++
+                    }
+                    return FilterResult.CONTINUE
+                }
+                if (node is Element) {
+                    val id = node.id()
+                    if (id.isNotEmpty() && id in wantedIds) {
+                        lettersAtId.putIfAbsent(id, nonHeadingLetters)
+                    }
+                    val name = node.localName()
+                    if (node !== body && (name == "nav" || node.isHidden())) {
+                        skippedDepth++
+                    } else if (skippedDepth == 0 && name in HEADINGS) {
+                        headingDepth++
+                    }
+                }
+                return FilterResult.CONTINUE
+            }
+
+            override fun tail(node: Node, depth: Int): FilterResult {
+                if (node is Element) {
+                    val name = node.localName()
+                    if (node !== body && (name == "nav" || node.isHidden())) {
+                        skippedDepth--
+                    } else if (skippedDepth == 0 && name in HEADINGS) {
+                        headingDepth--
+                    }
+                }
+                return FilterResult.CONTINUE
+            }
+        },
+        body,
+    )
+
+    val positions = IntArray(cleaned.size) { i -> cleaned[i].second?.let { lettersAtId[it] } ?: 0 }
+    var chosen: String? = null
+    for (i in cleaned.indices) {
+        val nextPos = if (i + 1 < positions.size) positions[i + 1] else nonHeadingLetters
+        if (nextPos > positions[i]) chosen = cleaned[i].first
+    }
+    return chosen ?: cleaned[0].first
+}
+
 private val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 
 private val HIDDEN = setOf(
@@ -149,7 +355,7 @@ internal fun Element.isHidden(): Boolean = localName() in HIDDEN || hasAttr("hid
 }
 
 /** The tag without an XML prefix, in lower case. */
-private fun Element.localName(): String = tagName().substringAfterLast(':').lowercase()
+internal fun Element.localName(): String = tagName().substringAfterLast(':').lowercase()
 
 /** A row of a table is one paragraph unless a cell holds blocks, and a formula or a drawing stands in its line. */
 private fun isBlock(name: String) =

@@ -263,6 +263,7 @@ class ReadingPlacesTest {
 
         // "Continue" on the phone, which knows of chapter 5 only.
         val opening = ContinuedOpening({ false }) { phone.opens(5) }
+        opening.shown()
         phone.fetch()
         opening.looked(offered = true)
         phone.sync()
@@ -577,6 +578,35 @@ class ReadingPlacesTest {
         assertEquals(emptyList<Long>(), phone.readChapters())
         assertPlace(1.0, phone.place())
         assertNull(phone.offer())
+    }
+
+    @Test fun markingUnreadLocallyOrFromAnotherDeviceClearsStaleFinishedAndNeverOffers100Percent() {
+        val phone = Device()
+        val desktop = Device()
+        // Desktop finishes chapter while phone has it open -> phone keeps a Finished offer.
+        phone.open(1)
+        desktop.finish()
+        desktop.sync()
+        phone.sync()
+        assertTrue(phone.offer() is PlaceOffer.Finished)
+
+        // Marking unread on desktop clears the stale Finished offer on phone and never offers Further(1.0).
+        desktop.mark(false, 1..1)
+        desktop.sync()
+        phone.sync()
+        assertEquals(emptyList<Long>(), phone.readChapters())
+        assertNull(phone.offer())
+
+        // Repeat with mark unread on phone itself after finishing again.
+        phone.close(1)
+        desktop.finish()
+        desktop.sync()
+        phone.sync()
+        phone.mark(false, 1..1)
+        phone.sync()
+        desktop.sync()
+        assertNull(phone.offer())
+        assertNull(desktop.offer())
     }
 
     @Test fun nothingReadInIncognitoIsKept() {

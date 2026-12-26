@@ -86,9 +86,18 @@ class HistoryViewModelTest {
         return open
     }
 
+    private var clearedCount = 0
+
     private fun onPage(shown: Boolean = true, test: TestScope.(Page) -> Unit) = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        val page = Page(HistoryViewModel(AndroidOpenedHistory(reading, unused<NovelDao>(), backgroundScope), browsing, auth, UnconfinedTestDispatcher(testScheduler)))
+        val page = Page(
+            HistoryViewModel(
+                AndroidOpenedHistory(reading, unused<NovelDao>(), backgroundScope) { clearedCount++ },
+                browsing,
+                auth,
+                UnconfinedTestDispatcher(testScheduler),
+            ),
+        )
         try {
             if (shown) show(page)
             test(page)
@@ -187,6 +196,7 @@ class HistoryViewModelTest {
             assertEquals(emptyList<String>(), page.reading)
             assertEquals(emptyList<String>(), page.browsing)
             assertEquals(1, db.rows("novels").size)
+            assertEquals(1, clearedCount)
         }
     }
 

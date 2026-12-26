@@ -1,0 +1,45 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Resume syncing within seconds when your connection returns, and show offline status while waiting for the network"
+    },
+    {
+      "category": "fix",
+      "text": "Send pending offline changes even when a fetch runs first after reconnecting"
+    },
+    {
+      "category": "fix",
+      "text": "Open a chapter marked unread from the beginning instead of its end, and clear stale 100% progress and offers"
+    },
+    {
+      "category": "fix",
+      "text": "Include the previous chapter's name when an EPUB table-of-contents entry points into the middle of a file"
+    },
+    {
+      "category": "fix",
+      "text": "Include the installed source name when syncing novels so other devices can identify missing extensions"
+    },
+    {
+      "category": "fix",
+      "text": "Clear chapters read on other devices from the weekly chart when clearing reading history, and avoid double-counting chapters or counting Incognito reads after migrating a novel"
+    },
+    {
+      "category": "fix",
+      "text": "\"What syncs\" explains that the last opened chapter of each novel syncs with its time to other devices, while the rest of your reading history stays on this device"
+    },
+    {
+      "category": "fix",
+      "text": "Keep Continue on the further chapter when two devices read offline in different parts of a novel, while keeping intentional rereads working"
+    },
+    {
+      "category": "fix",
+      "text": "Jump to where your other device is reading (or the next unread chapter) when accepting \"You finished this chapter on another device\""
+    },
+    {
+      "category": "fix",
+      "text": "Record reading history and the Continue chapter only after chapter content is actually shown or read-aloud begins speaking"
+    }
+  ],
+  "desktop": []
+}

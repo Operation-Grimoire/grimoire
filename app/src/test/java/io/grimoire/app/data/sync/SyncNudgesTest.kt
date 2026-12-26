@@ -56,13 +56,14 @@ class SyncNudgesTest {
         override suspend fun idToken(forceRefresh: Boolean) = "token"
     }
 
-    private fun TestScope.setUp(): Pair<SyncRunner, SyncNudges> {
+    private fun TestScope.setUp(network: SyncNetwork = SyncNetwork.AlwaysUsable): Pair<SyncRunner, SyncNudges> {
         val runner = SyncRunner(
             install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
             remoteFor = { remote },
             changes = emptyFlow(),
             clock = SyncClock.wallOnly { testScheduler.currentTime },
             random = Random(3),
+            network = network,
         )
         val nudges = SyncNudges(runner, backgroundScope) { live ->
             SyncNudgeClient(
@@ -296,6 +297,39 @@ class SyncNudgesTest {
         advanceTimeBy(3 * 60_000L + 1)
         assertEquals(pulls + 3, remote.pulls())
         assertEquals(0, sockets.size)
+    }
+
+    @Test fun networkReturnAndSwitchReconnectTheSocketRightAway() = runTest {
+        var gen = 0L
+        val snap = kotlinx.coroutines.flow.MutableStateFlow(NetworkSnapshot(NetworkState.USABLE, gen))
+        val network = object : SyncNetwork { override val snapshot = snap }
+        val (runner, nudges) = setUp(network)
+        nudges.foreground()
+        runner.start(SyncConnection(session(), INTERVAL))
+        runCurrent()
+        assertEquals(1, open().size)
+
+        // Drop offline and fail socket reconnects so SyncNudgeClient enters long backoff.
+        connectFailure = IOException("offline")
+        snap.value = NetworkSnapshot(NetworkState.OFFLINE, gen)
+        open().single().close()
+        runCurrent()
+        advanceTimeBy(timing.backoffMax * 2)
+        assertEquals(0, open().size)
+
+        // Network returns: SyncNudges wakes the client once reconnect settles.
+        connectFailure = null
+        snap.value = NetworkSnapshot(NetworkState.USABLE, ++gen)
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
+        assertEquals(1, open().size)
+        val beforeSwitch = open().single()
+
+        // Make-before-break switch between two USABLE networks renews the open (potentially zombie) socket.
+        snap.value = NetworkSnapshot(NetworkState.USABLE, ++gen)
+        advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1)
+        assertTrue(beforeSwitch.closed)
+        assertEquals(1, open().size)
+        assertTrue(open().single() !== beforeSwitch)
     }
 
     private companion object {

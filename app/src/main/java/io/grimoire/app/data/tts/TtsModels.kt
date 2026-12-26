@@ -24,7 +24,7 @@ data class TtsProgress(
 )
 
 /** Where in the chapter of row [chapterId] read-aloud is, as it has just saved it. */
-data class SpokenPlace(val chapterId: Long, val fraction: Float)
+data class SpokenPlace(val chapterId: Long, val fraction: Float, val finished: Boolean = false)
 
 /** One speakable chunk: a paragraph, or a sentence-bounded slice of a long paragraph. */
 data class Utterance(

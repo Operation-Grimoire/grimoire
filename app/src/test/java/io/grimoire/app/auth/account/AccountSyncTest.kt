@@ -254,7 +254,11 @@ class AccountSyncTest {
         sync.finishSignIn(BrowserResult.Cancelled)
         runCurrent()
         assertNull(sync.state.value.problem)
+        assertTrue(sync.state.value.signInCancelled)
         assertFalse(sync.state.value.signingIn)
+        sync.dismissProblem()
+        runCurrent()
+        assertFalse(sync.state.value.signInCancelled)
 
         sync.beginSignIn()
         sync.finishSignIn(BrowserResult.NoBrowser)

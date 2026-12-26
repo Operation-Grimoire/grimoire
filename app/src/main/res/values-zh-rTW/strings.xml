@@ -45,6 +45,13 @@
     <string name="onboarding_restore_title">已經在使用 Grimoire？</string>
     <string name="onboarding_restore_subtitle">從備份檔案還原你的書櫃、閱讀進度與設定。</string>
     <string name="onboarding_restore_action">還原備份</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">在各裝置間同步你的書櫃、閱讀位置和本地書籍。</string>
+    <string name="onboarding_backup_title">備份檔案</string>
+    <string name="onboarding_cloud_cancelled">已取消登入。</string>
+    <string name="onboarding_cloud_offline">目前處於離線狀態。請連網後再登入。</string>
+    <string name="onboarding_cloud_syncing">已登入。正在同步你的書櫃…</string>
+    <string name="onboarding_cloud_synced">已登入。你的書櫃已同步。</string>
     <string name="onboarding_restoring">正在還原備份…</string>
     <string name="onboarding_restore_done_title">備份已還原</string>
     <string name="onboarding_enter_library">進入書櫃</string>

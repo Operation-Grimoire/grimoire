@@ -1,5 +1,7 @@
 package io.grimoire.reading.place
 
+import io.grimoire.reading.sync.Hlc
+
 /** What decides whether "Continue" goes to a chapter. */
 data class ContinueChapter(
     val read: Boolean,
@@ -51,5 +53,95 @@ object ContinueRule {
             chapter.progress > 0 && chapter.progress < 1
     }
 
+    /**
+     * The place in [chapters] to jump to when the open chapter at [current] was finished on
+     * another device, or null when [current] is the last chapter.
+     *
+     * - The chapter of the newest resume ([resume]), when it is after [current] and neither read
+     *   nor locked.
+     * - Otherwise the next chapter after [current] that is neither read nor locked.
+     * - Otherwise the plain next chapter ([current] + 1), when one exists.
+     */
+    fun afterFinishedElsewhere(
+        chapters: List<ContinueChapter>,
+        current: Int,
+        resume: Int?,
+    ): Int? {
+        if (current !in chapters.indices || current >= chapters.lastIndex) return null
+        val resumed = resume?.takeIf { it > current && it in chapters.indices && chapters[it].isNext() }
+        if (resumed != null) return resumed
+        for (next in current + 1 until chapters.size) if (chapters[next].isNext()) return next
+        return current + 1
+    }
+
     private fun ContinueChapter.isNext() = !read && !locked
+}
+
+/**
+ * How a resume waiting on this device and an arriving remote resume for the same novel are resolved
+ * when two devices read apart without knowledge of each other.
+ */
+enum class ResumeDecision {
+    /** Newest wins as usual. */
+    NEWEST_WINS,
+
+    /** Drop this device's waiting resume and adopt the arriving remote resume (or suppress an unseen finish). */
+    TAKE_ARRIVING,
+
+    /** Keep this device's waiting resume and re-stamp it above the arriving resume, once. */
+    KEEP_WAITING_FRESH,
+}
+
+/**
+ * Inputs to [ResumeRule.resolve]: one resume waiting on this device (not yet accepted by the
+ * service) and the remote resume currently stored for the same novel (or null when none exists).
+ *
+ * [waitingOrder] and [arrivingOrder] are the chapters' 0-based indices in reading order, or null
+ * when chapter order is not known on this device.
+ */
+data class ResumeConflict(
+    val waitingChapterId: String,
+    val waitingStamp: Hlc,
+    val waitingOrder: Int?,
+    /** True when the waiting chapter was already known as read on this device when it was opened. */
+    val waitingKnownRead: Boolean,
+    /** True when the waiting chapter arrived as finished from another device (and was not marked unread here). */
+    val waitingArrivedRead: Boolean,
+
+    val arrivingChapterId: String?,
+    val arrivingStamp: Hlc?,
+    val arrivingOrder: Int?,
+    /** True when the arriving chapter's finish is waiting here to be sent and was not yet read on the service. */
+    val arrivingFinishWaitingHere: Boolean,
+)
+
+/**
+ * Shared conflict rule for resumes made while two devices read apart.
+ *
+ * Newest wins stays the rule (including genuine rereads, where [ResumeConflict.waitingKnownRead] is
+ * true). The exception is when the newer resume points to a chapter the other device had finished
+ * without the opening device knowing, and the older resume is further on in reading order (or points
+ * to the same chapter / no remote resume exists so the unseen finish must not look like a reread).
+ * Only the device whose resume waits decides.
+ */
+object ResumeRule {
+    fun resolve(conflict: ResumeConflict): ResumeDecision = with(conflict) {
+        if (arrivingChapterId == null || arrivingStamp == null) {
+            return if (!waitingKnownRead && waitingArrivedRead) ResumeDecision.TAKE_ARRIVING
+            else ResumeDecision.NEWEST_WINS
+        }
+        val waitingIsNewer = waitingStamp > arrivingStamp
+        if (waitingChapterId == arrivingChapterId) {
+            return if (waitingIsNewer && !waitingKnownRead && waitingArrivedRead) ResumeDecision.TAKE_ARRIVING
+            else ResumeDecision.NEWEST_WINS
+        }
+        if (waitingOrder == null || arrivingOrder == null) return ResumeDecision.NEWEST_WINS
+        return when {
+            waitingIsNewer && arrivingOrder > waitingOrder && !waitingKnownRead && waitingArrivedRead ->
+                ResumeDecision.TAKE_ARRIVING
+            !waitingIsNewer && waitingOrder > arrivingOrder && arrivingFinishWaitingHere ->
+                ResumeDecision.KEEP_WAITING_FRESH
+            else -> ResumeDecision.NEWEST_WINS
+        }
+    }
 }

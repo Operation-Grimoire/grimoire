@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">Đăng xuất?</string>
     <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_what_syncs">Nội dung được đồng bộ</string>
-    <string name="account_what_syncs_local">Lịch sử đọc, tiện ích và cài đặt ứng dụng chỉ lưu trên thiết bị này.</string>
+    <string name="account_what_syncs_local">Chương bạn mở gần nhất trong mỗi truyện cùng thời gian mở cũng hiển thị trên các thiết bị khác. Phần lịch sử đọc còn lại, tiện ích và cài đặt ứng dụng chỉ lưu trên thiết bị này.</string>
     <string name="account_what_syncs_books">Sách EPUB và TXT đã nhập</string>
     <string name="account_what_syncs_pin">Mã PIN của danh mục ẩn</string>
     <string name="account_what_syncs_reading">Chương đã đọc và vị trí đọc</string>
@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">Không thể bật đồng bộ. Nhấn Đồng bộ ngay để thử lại.</string>
     <string name="sync_status_off">Đồng bộ đang tắt</string>
     <string name="sync_status_syncing">Đang đồng bộ…</string>
+    <string name="sync_status_offline">Ngoại tuyến. Sẽ đồng bộ khi có kết nối trở lại.</string>
     <string name="sync_status_rejected">Thay đổi không đồng bộ được: %1$d</string>
     <string name="sync_status_synced">Đồng bộ lần cuối: %1$s</string>
     <string name="sync_status_retrying">Chưa thể đồng bộ lúc này. Lần thử tiếp theo: %1$s</string>
@@ -68,4 +69,14 @@
     <string name="sync_status_device_limit_body">Gỡ một thiết bị cũ hoặc nâng cấp rồi đồng bộ lại.</string>
     <string name="sync_status_book_storage_limit">Dung lượng Book Locker đã đầy</string>
     <string name="sync_status_book_storage_limit_body">Xóa bớt sách hoặc nâng cấp rồi đồng bộ lại.</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: đã dùng %1$s trên %2$s.</string>
+    <string name="cloud_intro_title">Đọc tiếp từ chỗ bạn dừng lại</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud đồng bộ việc đọc trên mọi thiết bị của bạn.</string>
+    <string name="cloud_intro_benefit_place">Vị trí đọc và các chương đã đọc luôn theo bạn</string>
+    <string name="cloud_intro_benefit_library">Thư viện, danh mục và đánh giá luôn đồng bộ</string>
+    <string name="cloud_intro_benefit_locker">Lưu sách EPUB và TXT đã nhập trong Book Locker</string>
+    <string name="cloud_intro_not_now">Để sau</string>
+    <string name="cloud_intro_find_later">Tìm lại bất cứ lúc nào tại %1$s › %2$s › %3$s</string>
 </resources>

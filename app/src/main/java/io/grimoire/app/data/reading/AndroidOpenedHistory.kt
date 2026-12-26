@@ -5,6 +5,7 @@ import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
+import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.reading.storage.OpenedHistoryDao
 import io.grimoire.reading.storage.OpenedHistoryWrites
 import kotlinx.coroutines.CoroutineScope
@@ -19,9 +20,18 @@ class AndroidOpenedHistory internal constructor(
     private val history: ReadingHistoryDao,
     private val novels: NovelDao,
     scope: CoroutineScope,
+    private val onCleared: suspend () -> Unit = {},
 ) {
-    @Inject constructor(history: ReadingHistoryDao, novels: NovelDao) :
-        this(history, novels, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    @Inject constructor(
+        history: ReadingHistoryDao,
+        novels: NovelDao,
+        libraryPreferences: LibraryPreferences,
+    ) : this(
+        history,
+        novels,
+        CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        onCleared = { libraryPreferences.readingHistoryClearedAt.set(System.currentTimeMillis()) },
+    )
 
     private data class Target(val sourcePackage: String, val chapter: ChapterEntity)
 
@@ -45,7 +55,10 @@ class AndroidOpenedHistory internal constructor(
         }
 
         override suspend fun delete(recordIds: List<Long>) = history.deleteSelected(recordIds)
-        override suspend fun clear() = history.clearAll()
+        override suspend fun clear() {
+            history.clearAll()
+            onCleared()
+        }
     }, onFailure = { Log.w("OpenedHistory", "Reading history action failed (${it.javaClass.simpleName})") })
 
     fun entries(excludeHidden: Boolean) = history.getAll(excludeHidden)

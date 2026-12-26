@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">저장하지 않고 나가기</string>
     <string name="reader_offer_chapter">다른 기기에서 마지막으로 읽은 챕터: “%1$s”</string>
     <string name="reader_offer_finished">다른 기기에서 이 챕터를 다 읽었습니다</string>
-    <string name="reader_offer_further">다른 기기에서 더 뒤까지 읽었습니다 (%1$d%%)</string>
+    <string name="reader_offer_further">이 챕터에서 더 뒤까지 읽었습니다 (%1$d%%)</string>
     <string name="reader_offer_go_there">그 위치로 이동</string>
     <string name="reader_offer_opened">다른 기기에서 읽던 위치로 열었습니다</string>
     <string name="reader_orientation_auto">자동</string>

@@ -10,6 +10,9 @@ enum class LibraryDisplayMode { GRID, LIST }
 /** Sentinel [LibraryPreferences.selectedCategoryId] value for the "All" tab, which has no category. */
 const val ALL_TAB_CATEGORY_ID = -1L
 
+/** Device-local timestamp when reading history was last cleared; chapters finished at or before it leave the weekly chart. */
+internal const val READING_HISTORY_CLEARED_AT_KEY = "reading_history_cleared_at"
+
 enum class SortField { TITLE, LAST_UPDATED, UNREAD, TOTAL, LAST_READ, USER_RATING }
 
 enum class SortDirection { ASC, DESC }
@@ -155,6 +158,10 @@ class LibraryPreferences @Inject constructor(store: PreferenceStore) {
     // When the Updates screen was last open. Chapters found after this and still
     // unread are what the dot on the More tab stands for.
     val updatesLastSeenAt = store.getLong("library_updates_last_seen_at", 0L)
+
+    // When reading history was last cleared on this device. Chapters read at or before
+    // this moment no longer count in the weekly chart or "this week" status, wherever read.
+    val readingHistoryClearedAt = store.getLong(READING_HISTORY_CLEARED_AT_KEY, 0L)
 }
 
 /**

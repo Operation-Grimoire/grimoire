@@ -41,7 +41,7 @@ class SettingsListTest {
 
     /** Rows that show or explain something, and what a switch above them reveals. */
     private val notSettings = setOf(
-        "about_version", "account_what_syncs", "hidden_locked", "hidden_setup_benefit", "tts_install_voices",
+        "about_version", "account_what_syncs", "book_locker_title", "hidden_locked", "hidden_setup_benefit", "tts_install_voices",
         "schedule_every", "schedule_time_of_day", "reader_mark_at", "reader_settings_within_last",
     )
 

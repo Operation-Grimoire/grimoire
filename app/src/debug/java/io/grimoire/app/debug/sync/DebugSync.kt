@@ -89,6 +89,7 @@ class DebugSync @Inject constructor(
         internal fun describe(status: SyncStatus): String = when (status) {
             SyncStatus.Off -> "off"
             SyncStatus.Syncing -> "syncing"
+            is SyncStatus.Offline -> if (status.waiting) "offline (changes waiting)" else "offline"
             is SyncStatus.Synced -> "synced at ${status.at}: ${status.report}; next at ${status.next}"
             is SyncStatus.Failed ->
                 "failed at ${status.at} (${status.failure ?: "on the device"}${status.quotaCode?.let { ", $it" } ?: ""}): ${status.message}; " +

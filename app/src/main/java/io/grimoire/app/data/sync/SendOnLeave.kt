@@ -92,6 +92,11 @@ class SendOnLeaveWorker @AssistedInject constructor(
         fun enqueue(context: Context) {
             WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.REPLACE, request())
         }
+
+        /** Ensures a network-constrained sync job is queued when going offline, without churning an existing one. */
+        fun enqueueIfNeeded(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, request())
+        }
     }
 }
 

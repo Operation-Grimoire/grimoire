@@ -231,6 +231,265 @@ class EpubParserTest {
         }
     }
 
+    @Test
+    fun midFileTocEntriesCombineWithPreviousPlainContentsNameWithoutChangingTextOrUrls() {
+        // Mirrors Gutenberg books (cover, preamble+title file with mid-file first entry, story+licence file,
+        // third mid-file entry so names don't grow, and an unlabelled file with a mid-file h2).
+        val epub = temporary.newFile("gutenberg.epub")
+        ZipOutputStream(epub.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>The Yellow Wallpaper</dc:title>
+                  </metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="cover" href="wrap.html" media-type="application/xhtml+xml"/>
+                    <item id="img" href="cover.jpg" media-type="image/jpeg"/>
+                    <item id="p0" href="part0.html" media-type="application/xhtml+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                    <item id="p2" href="part2.html" media-type="application/xhtml+xml"/>
+                    <item id="p3" href="part3.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx">
+                    <itemref idref="cover"/>
+                    <itemref idref="p0"/>
+                    <itemref idref="p1"/>
+                    <itemref idref="p2"/>
+                    <itemref idref="p3"/>
+                  </spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>The Yellow Wallpaper</text></navLabel><content src="part0.html#pgepubid00000"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>THE FULL PROJECT GUTENBERG LICENSE</text></navLabel><content src="part1.html#pg-footer-heading"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>Appendix</text></navLabel><content src="part2.html#app"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/cover.jpg") { "jpg" }
+            zip.entry("OEBPS/wrap.html") {
+                """<html><head><title>Cover</title></head><body><img src="cover.jpg"/></body></html>"""
+            }
+            zip.entry("OEBPS/part0.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><h2>Preamble text before title</h2><h1 id="pgepubid00000">The Yellow Wallpaper</h1><p>Story opening.</p></body></html>"""
+            }
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><p>Ending of the story.</p><div class="pg-boilerplate pgheader footer" id="pg-footer"><div>*** END ***</div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG LICENSE</h2><p>License text.</p></div></body></html>"""
+            }
+            zip.entry("OEBPS/part2.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><p>More license.</p><h2 id="app">Appendix</h2><p>Notes.</p></body></html>"""
+            }
+            zip.entry("OEBPS/part3.html") {
+                """<html><head><title>Afterword Doc</title></head><body><p>Continuation without TOC.</p><h2>Mid-file License</h2></body></html>"""
+            }
+        }
+
+        val book = EpubParser.parse(epub, "The Yellow Wallpaper.epub")
+        assertEquals(
+            listOf(
+                "Cover",
+                "The Yellow Wallpaper",
+                "The Yellow Wallpaper · THE FULL PROJECT GUTENBERG LICENSE",
+                "THE FULL PROJECT GUTENBERG LICENSE · Appendix",
+                "Afterword Doc",
+            ),
+            book.chapters.map { it.title },
+        )
+        // Canonical sync hrefs stay unchanged so reading places and read marks are preserved.
+        assertEquals(
+            listOf(
+                "OEBPS/wrap.html",
+                "OEBPS/part0.html#pgepubid00000",
+                "OEBPS/part1.html#pg-footer-heading",
+                "OEBPS/part2.html#app",
+                "OEBPS/part3.html",
+            ),
+            book.chapters.map { it.href },
+        )
+        // Story text and license text are all preserved intact in part1.
+        assertEquals(
+            listOf("Ending of the story.", "*** END ***", "THE FULL PROJECT GUTENBERG LICENSE", "License text."),
+            book.chapters[2].pages.map { (it as io.grimoire.app.data.book.BookPage.Text).text },
+        )
+    }
+
+    @Test
+    fun pgBoilerplateLicenceOnlyFileKeepsPlainTitleWhileSectionWholeBodyDoesNotHidePrecedingStory() {
+        val epub = temporary.newFile("gutenberg-wrappers.epub")
+        ZipOutputStream(epub.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                    <dc:title>The Yellow Wallpaper</dc:title>
+                  </metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="p0" href="part0.html" media-type="application/xhtml+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                    <item id="p2" href="part2.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx">
+                    <itemref idref="p0"/>
+                    <itemref idref="p1"/>
+                    <itemref idref="p2"/>
+                  </spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>The Yellow Wallpaper</text></navLabel><content src="part0.html#pgepubid00000"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>THE FULL PROJECT GUTENBERG™ LICENSE</text></navLabel><content src="part1.html#pg-footer-heading"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>Afterword</text></navLabel><content src="part2.html#after"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/part0.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><div class="pg-boilerplate">Header</div><h1 id="pgepubid00000">The Yellow Wallpaper</h1><p>Full story.</p></body></html>"""
+            }
+            // Mirrors The Yellow Wallpaper's licence-only last file: pg-boilerplate wraps the whole body.
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>The Yellow Wallpaper</title></head><body><div/><div class="pg-boilerplate pgheader footer" id="pg-footer"><div>*** END OF THE PROJECT GUTENBERG EBOOK ***</div><div>Updated editions will replace the previous one.</div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG™ LICENSE</h2><p>Terms.</p></div></body></html>"""
+            }
+            // A <section> wrapping the entire body must not hide preceding text before a mid-file heading.
+            zip.entry("OEBPS/part2.html") {
+                """<html><head><title>Notes</title></head><body><section><p>Story epilogue.</p><h2 id="after">Afterword</h2><p>Notes.</p></section></body></html>"""
+            }
+        }
+
+        val book = EpubParser.parse(epub, "The Yellow Wallpaper.epub")
+        assertEquals(
+            listOf(
+                "The Yellow Wallpaper",
+                "THE FULL PROJECT GUTENBERG™ LICENSE",
+                "THE FULL PROJECT GUTENBERG™ LICENSE · Afterword",
+            ),
+            book.chapters.map { it.title },
+        )
+    }
+
+    @Test
+    fun multiEntryEarlierFileUsesLastBodyEntryOrFirstEntryWhenHeadingsOnly() {
+        // Case 1: part1.html has two real chapters ("Chapter 1" and "Chapter 2"), and part2.html
+        // continues Chapter 2 before mid-file #ch3 ("Chapter 3") -> "Chapter 2 · Chapter 3".
+        val multiChapter = temporary.newFile("multi-chapter.epub")
+        ZipOutputStream(multiChapter.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Anthology</dc:title></metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                    <item id="p2" href="part2.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx"><itemref idref="p1"/><itemref idref="p2"/></spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>Chapter 1</text></navLabel><content src="part1.html#ch1"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>Chapter 2</text></navLabel><content src="part1.html#ch2"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>Chapter 3</text></navLabel><content src="part2.html#ch3"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>Part 1</title></head><body><h1 id="ch1">Chapter 1</h1><p>First chapter text.</p><h1 id="ch2">Chapter 2</h1><p>Second chapter opening.</p></body></html>"""
+            }
+            zip.entry("OEBPS/part2.html") {
+                """<html><head><title>Part 2</title></head><body><p>End of chapter two.</p><h1 id="ch3">Chapter 3</h1><p>Third chapter text.</p></body></html>"""
+            }
+        }
+        val parsedMulti = EpubParser.parse(multiChapter, "Anthology.epub")
+        assertEquals(listOf("Chapter 1", "Chapter 2 · Chapter 3"), parsedMulti.chapters.map { it.title })
+
+        // Case 2: mirrors A Modest Proposal's title-page file with 3 flat NCX headings and no non-heading
+        // text after any of them -> falls back to the first entry ("A Modest Proposal").
+        val modestProposal = temporary.newFile("modest-proposal.epub")
+        ZipOutputStream(modestProposal.outputStream()).use { zip ->
+            zip.entry("META-INF/container.xml") {
+                """
+                <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/content.opf") {
+                """
+                <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>A Modest Proposal</dc:title></metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="p0" href="part0.html" media-type="application/xhtml+xml"/>
+                    <item id="p1" href="part1.html" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx"><itemref idref="p0"/><itemref idref="p1"/></spine>
+                </package>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/toc.ncx") {
+                """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="n1"><navLabel><text>A Modest Proposal</text></navLabel><content src="part0.html#p0"/></navPoint>
+                    <navPoint id="n2"><navLabel><text>For preventing the children...</text></navLabel><content src="part0.html#p1"/></navPoint>
+                    <navPoint id="n3"><navLabel><text>1729</text></navLabel><content src="part0.html#p2"/></navPoint>
+                    <navPoint id="n4"><navLabel><text>THE FULL PROJECT GUTENBERG™ LICENSE</text></navLabel><content src="part1.html#pg-footer-heading"/></navPoint>
+                  </navMap>
+                </ncx>
+                """.trimIndent()
+            }
+            zip.entry("OEBPS/part0.html") {
+                """<html><head><title>A Modest Proposal</title></head><body><div class="pg-boilerplate"><p>Preamble.</p></div><h1 id="p0">A Modest Proposal</h1><h3 id="p1">For preventing the children...</h3><h2>by Dr. Jonathan Swift</h2><h3 id="p2">1729</h3></body></html>"""
+            }
+            zip.entry("OEBPS/part1.html") {
+                """<html><head><title>A Modest Proposal</title></head><body><p>It is a melancholy object to those who walk through this great town.</p><div class="pg-boilerplate pgheader footer" id="pg-footer"><div>*** END ***</div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG™ LICENSE</h2><p>Terms.</p></div></body></html>"""
+            }
+        }
+        val parsedModest = EpubParser.parse(modestProposal, "A Modest Proposal.epub")
+        assertEquals(
+            listOf("A Modest Proposal", "A Modest Proposal · THE FULL PROJECT GUTENBERG™ LICENSE"),
+            parsedModest.chapters.map { it.title },
+        )
+    }
+
     private fun ZipOutputStream.entry(path: String, content: () -> String) {
         putNextEntry(ZipEntry(path))
         write(content().toByteArray(Charsets.UTF_8))

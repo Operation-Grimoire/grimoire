@@ -105,6 +105,16 @@ class SyncNudgeClient(
 ) {
     @Volatile private var held = false
 
+    /** True while waiting out a server-imposed socket refusal (HTTP 429). */
+    @Volatile private var waitingRefused = false
+
+    /** Reset reconnect backoff on the next wake after a network return. */
+    @Volatile private var resetBackoff = false
+
+    /** Force-renew an open (possibly half-open zombie) socket after a network change. */
+    @Volatile private var renewing = false
+    private val renew = Channel<Unit>(Channel.CONFLATED)
+
     /** Refusals in a row. They outlive a [run], so an app that comes and goes waits longer each time it stays. */
     private var refusals = 0
 
@@ -122,6 +132,22 @@ class SyncNudgeClient(
      */
     fun retry() {
         if (!held) again.trySend(Unit)
+    }
+
+    /**
+     * A usable network returned or the default network switched: resets normal reconnect backoff
+     * and wakes immediately, and renews any currently held socket (which may be half-open after a
+     * mobile/Wi-Fi switch). Respects HTTP 429 socket-limit refusal holds ([waitingRefused]).
+     */
+    fun networkReturned() {
+        if (waitingRefused) return
+        resetBackoff = true
+        if (held) {
+            renewing = true
+            renew.trySend(Unit)
+        } else {
+            again.trySend(Unit)
+        }
     }
 
     /** Holds the socket until cancelled. Returns the refusal that ended it. */
@@ -157,6 +183,11 @@ class SyncNudgeClient(
                 if (socket != null) {
                     val end = hold(socket)
                     behind = true
+                    if (end.renewed) {
+                        attempt = 0
+                        resetBackoff = false
+                        continue
+                    }
                     if (end.stable) attempt = 0
                     // A service that gives each new socket up is not asked without a pause.
                     if (end.givenUp && end.stable) continue
@@ -165,7 +196,24 @@ class SyncNudgeClient(
                     fetch?.invoke()
                 }
                 val wait = if (refused) jittered(timing.refusedBase, timing.refusedMax, refusals++) else backoff(attempt++)
-                if (withTimeoutOrNull(wait) { again.receive() } != null) behind = true
+                if (refused) {
+                    // A network-return signal that arrived while open() was in flight must not bypass a 429 hold.
+                    resetBackoff = false
+                    again.tryReceive()
+                }
+                waitingRefused = refused
+                val woken = try {
+                    withTimeoutOrNull(wait) { again.receive() } != null
+                } finally {
+                    waitingRefused = false
+                }
+                if (woken) {
+                    behind = true
+                    if (resetBackoff) {
+                        resetBackoff = false
+                        attempt = 0
+                    }
+                }
             }
             @Suppress("UNREACHABLE_CODE")
             error("unreachable")
@@ -180,14 +228,17 @@ class SyncNudgeClient(
         return connector.connect(url)
     }
 
-    /** How a socket ended: [stable] when it stayed up long enough, [givenUp] when the service asked for another. */
-    private class End(val stable: Boolean, val givenUp: Boolean)
+    /** How a socket ended: [stable] when it stayed up long enough, [givenUp] when the service asked for another, [renewed] on network switch. */
+    private class End(val stable: Boolean, val givenUp: Boolean, val renewed: Boolean = false)
 
-    /** Reads [socket] until it closes, or the service gives it up. */
+    /** Reads [socket] until it closes, or the service gives it up, or a network change renews it. */
     private suspend fun hold(socket: NudgeSocket): End {
         var stable = false
         var givenUp = false
+        var renewed = false
         refusals = 0
+        renewing = false
+        renew.tryReceive()
         held = true
         try {
             // A nudge sent while there was no socket is lost: pull once now.
@@ -218,19 +269,26 @@ class SyncNudgeClient(
                     }
                     reader.cancel()
                 }
+                val renewer = launch {
+                    renew.receive()
+                    renewed = true
+                    reader.cancel()
+                }
                 val settle = launch {
                     delay(timing.stable)
                     stable = true
                 }
                 reader.join()
                 keepalive.cancel()
+                renewer.cancel()
                 settle.cancel()
             }
         } finally {
             held = false
+            renewing = false
             withContext(NonCancellable) { socket.close() }
         }
-        return End(stable, givenUp)
+        return End(stable, givenUp, renewed)
     }
 
     private fun nudge(seq: Long) {

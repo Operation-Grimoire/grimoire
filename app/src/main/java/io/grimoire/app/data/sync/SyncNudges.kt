@@ -31,7 +31,7 @@ class SyncNudges(
     private val scope: CoroutineScope,
     private val clientFor: (LiveSync) -> SyncNudgeClient,
 ) {
-    private var client: Pair<LiveSync, SyncNudgeClient>? = null
+    @Volatile private var client: Pair<LiveSync, SyncNudgeClient>? = null
     private val foreground = MutableStateFlow(false)
     private var job: Job? = null
 
@@ -52,6 +52,11 @@ class SyncNudges(
     fun start() {
         if (job != null) return
         job = scope.launch {
+            launch {
+                runner.reconnected.collect {
+                    if (foreground.value) client?.second?.networkReturned()
+                }
+            }
             combine(foreground, runner.live) { shown, live -> live?.takeIf { shown && it.session.wsUrl != null } }
                 .distinctUntilChanged()
                 .collectLatest { live ->

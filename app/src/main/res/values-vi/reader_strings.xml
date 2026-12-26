@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">Thoát mà không lưu</string>
     <string name="reader_offer_chapter">Chương bạn đọc gần nhất trên thiết bị khác: “%1$s”</string>
     <string name="reader_offer_finished">Bạn đã đọc xong chương này trên thiết bị khác</string>
-    <string name="reader_offer_further">Bạn đã đọc xa hơn trên thiết bị khác (%1$d%%)</string>
+    <string name="reader_offer_further">Bạn đã đọc xa hơn trong chương này (%1$d%%)</string>
     <string name="reader_offer_go_there">Đến đó</string>
     <string name="reader_offer_opened">Đã mở tại vị trí bạn đọc trên thiết bị khác</string>
     <string name="reader_orientation_auto">Tự động</string>

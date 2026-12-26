@@ -63,6 +63,22 @@ internal fun List<LoadedExtension>.packageNameFor(sourceId: Long): String =
     else firstOrNull { it.id == sourceId }?.info?.packageName.orEmpty()
 
 /**
+ * Plain display name of the loaded source serving [sourceId] for sync, or null when the extension
+ * did not load, is incompatible, is missing, or is the local-books source. Prefers [Source.name]
+ * (plain, unprefixed, not localized by launcher labels), strips launcher prefixes (`": "`) from
+ * [ExtensionInfo.label] as fallback, and never returns a raw package name.
+ */
+internal fun List<LoadedExtension>.syncedSourceNameFor(sourceId: Long): String? {
+    if (sourceId == LOCAL_SOURCE_ID) return null
+    val loaded = firstOrNull { it.id == sourceId } ?: return null
+    if (!loaded.isCompatible || loaded.source == null) return null
+    val candidate = loaded.source.name.trim().ifEmpty {
+        loaded.info.label.substringAfter(": ", loaded.info.label).trim()
+    }
+    return candidate.takeIf { it.isNotEmpty() && it != loaded.info.packageName }
+}
+
+/**
  * The extension behind a novel's page. The page may have been opened without a package, while the
  * extension was missing or not found yet; then the novel's [sourceId] tells which one it is.
  */

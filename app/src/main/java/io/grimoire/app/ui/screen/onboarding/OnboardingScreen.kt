@@ -131,7 +131,7 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun OnboardingTopBar(
+internal fun OnboardingTopBar(
     currentPage: Int,
     pageCount: Int,
     showSkip: Boolean,
@@ -183,7 +183,7 @@ private fun OnboardingTopBar(
 }
 
 @Composable
-private fun OnboardingBottomBar(
+internal fun OnboardingBottomBar(
     canGoBack: Boolean,
     isLastStep: Boolean,
     enabled: Boolean,

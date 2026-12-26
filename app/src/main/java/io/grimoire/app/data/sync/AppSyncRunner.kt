@@ -27,10 +27,14 @@ fun appSyncRunner(
     scope: CoroutineScope,
     books: SyncedBookFiles? = null,
     sourcePackageFor: (Long) -> String? = LibraryMirror::defaultSourcePackageFor,
+    sourceNameFor: (Long) -> String? = { null },
     deferIfChapterActive: (Long, Boolean) -> Boolean = { _, _ -> false },
     isChapterOpen: (Long) -> Boolean = { false },
     deferredReleases: Flow<DeferredChapterRelease> = emptyFlow(),
     onDeferredReconcileFailure: (Exception) -> Unit = { Log.w("GrimoireSync", "Failed to reconcile deferred chapter progress", it) },
+    network: SyncNetwork = SyncNetwork.AlwaysUsable,
+    onOfflineWait: () -> Unit = {},
+    awaitSourceNames: suspend () -> Unit = {},
 ): SyncRunner {
     val transport = OkHttpSyncTransport(client)
     return SyncRunner(
@@ -44,6 +48,7 @@ fun appSyncRunner(
         installation = installationId(context.noBackupFilesDir.resolve("sync-installation")),
         books = books,
         sourcePackageFor = sourcePackageFor,
+        sourceNameFor = sourceNameFor,
         deferIfChapterActive = deferIfChapterActive,
         isChapterOpen = isChapterOpen,
         deferredReleases = deferredReleases,
@@ -55,6 +60,9 @@ fun appSyncRunner(
             }
         },
         onDeferredReconcileFailure = onDeferredReconcileFailure,
+        network = network,
+        onOfflineWait = onOfflineWait,
+        awaitSourceNames = awaitSourceNames,
     )
 }
 

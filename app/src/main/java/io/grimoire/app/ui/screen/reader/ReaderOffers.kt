@@ -4,11 +4,12 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.KeptPlaceEntity
 import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
+import io.grimoire.reading.place.effectivePlace
+import io.grimoire.reading.place.shownPercent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToInt
 
 /** What the reader is told of the account's other devices, one thing at a time. The page never moves by itself. */
 internal sealed interface ReaderOffer {
@@ -16,11 +17,14 @@ internal sealed interface ReaderOffer {
     data object Opened : ReaderOffer
 
     data class Further(val fraction: Double) : ReaderOffer {
-        val percent: Int get() = (fraction * 100).roundToInt()
+        val percent: Int get() = shownPercent(fraction)
     }
 
-    /** The open chapter was finished on another device. */
-    data object Finished : ReaderOffer
+    /**
+     * The open chapter was finished on another device.
+     * [isImmediateNext] is true only when accepting the offer opens the immediately following chapter.
+     */
+    data class Finished(val isImmediateNext: Boolean = true) : ReaderOffer
 
     /** The reader asked to continue, and another device had opened this chapter since. */
     data class OtherChapter(val chapterId: Long, val name: String) : ReaderOffer
@@ -60,13 +64,25 @@ internal class LatestPlace(
 internal class ContinuedOpening(private val incognito: () -> Boolean, private val record: (private: Boolean) -> Unit) {
     private val openedInIncognito = incognito()
 
-    private enum class State { LOOKING, MOVED_WHILE_LOOKING, OFFERED, SETTLED }
+    private enum class State { LOOKING, MOVED_WHILE_LOOKING, OFFERED, SETTLED, LEFT }
 
     private var state = State.LOOKING
+    private var contentShown = false
+    private var pendingRecord = false
+
+    /** Text or an image of the chapter is now shown on screen. */
+    fun shown() {
+        if (contentShown || state == State.LEFT) return
+        contentShown = true
+        if (pendingRecord) {
+            pendingRecord = false
+            record(openedInIncognito || incognito())
+        }
+    }
 
     /** The account answered, or cannot be asked. */
     fun looked(offered: Boolean) {
-        if (state == State.SETTLED) return
+        if (state == State.SETTLED || state == State.LEFT) return
         if (offered) state = State.OFFERED else chosen()
     }
 
@@ -86,22 +102,36 @@ internal class ContinuedOpening(private val incognito: () -> Boolean, private va
 
     /** The reader stays with this chapter, or went on from it. */
     fun chosen() {
-        if (state == State.SETTLED) return
+        if (state == State.SETTLED || state == State.LEFT) return
         state = State.SETTLED
-        record(openedInIncognito || incognito())
+        if (contentShown) {
+            record(openedInIncognito || incognito())
+        } else {
+            pendingRecord = true
+        }
     }
 
-    /** The reader took the other chapter. This one was not read. */
-    fun leftForOther() { state = State.SETTLED }
+    /** The reader took the other chapter, or left before this one loaded. This one was not read. */
+    fun leftForOther() {
+        state = State.LEFT
+        pendingRecord = false
+    }
 
-    /** The reader closed. Without an answer by then, only a chapter that was read in counts. */
+    /** The reader closed. Without an answer by then, only a chapter that was shown and read in counts. */
     fun closed() {
-        if (state == State.MOVED_WHILE_LOOKING) chosen()
+        if (state == State.MOVED_WHILE_LOOKING && contentShown) chosen()
+        pendingRecord = false
     }
 }
 
 /** Where a chapter opens: the row as it is read, and what there is to say about it. */
-internal class ReaderOpening(val chapter: ChapterEntity, val moved: Boolean = false, val finished: Boolean = false)
+internal class ReaderOpening(
+    val chapter: ChapterEntity,
+    val moved: Boolean = false,
+    val finished: Boolean = false,
+    /** True when the chapter was locally unread-finished and must ignore stale local checkpoints/anchors. */
+    val resetToStart: Boolean = false,
+)
 
 /**
  * The chapter was as [before] when the reader opened it, and is as [after] once other devices
@@ -109,17 +139,21 @@ internal class ReaderOpening(val chapter: ChapterEntity, val moved: Boolean = fa
  * its end: it opens where this device was.
  */
 internal fun readerOpening(before: ChapterEntity, after: ChapterEntity, asked: Boolean): ReaderOpening {
+    val beforePlace = effectivePlace(before.read, before.readProgress.toDouble())
     val finished = asked && after.read && !before.read
     if (finished) {
+        val resetToStart = !before.read && before.readProgress >= 1f
         val here = after.copy(
-            readProgress = before.readProgress,
-            readAnchorItemIndex = before.readAnchorItemIndex,
-            readAnchorItemOffset = before.readAnchorItemOffset,
+            readProgress = beforePlace.toFloat(),
+            readAnchorItemIndex = if (resetToStart) 0 else before.readAnchorItemIndex,
+            readAnchorItemOffset = if (resetToStart) 0 else before.readAnchorItemOffset,
         )
-        return ReaderOpening(here, finished = true)
+        return ReaderOpening(here, finished = true, resetToStart = resetToStart)
     }
-    val place = PlaceRule.opensAt(before.readProgress.toDouble(), after.readProgress.toDouble(), hasMoved = false, finishedMeanwhile = false)
-    return ReaderOpening(after, moved = asked && place != null)
+    val afterPlace = effectivePlace(after.read, after.readProgress.toDouble())
+    val place = PlaceRule.opensAt(beforePlace, afterPlace, hasMoved = false, finishedMeanwhile = false)
+    val resetToStart = !after.read && after.readProgress >= 1f
+    return ReaderOpening(after, moved = asked && place != null, resetToStart = resetToStart)
 }
 
 private fun standing(chapter: ChapterEntity, kept: KeptPlaceEntity?, finished: Boolean, now: Long): PlaceOffer? {
@@ -134,6 +168,20 @@ private fun standing(chapter: ChapterEntity, kept: KeptPlaceEntity?, finished: B
 internal fun isFinishedElsewhere(chapter: ChapterEntity?, kept: KeptPlaceEntity?, finished: Boolean, incognito: Boolean, now: Long): Boolean =
     chapter != null && !incognito && standing(chapter, kept, finished, now) is PlaceOffer.Finished
 
+/**
+ * Whether [chapter] carries a finished-elsewhere signal regardless of its cached `readProgress`,
+ * so target-label resolution stays accurate after in-session mark-unread + scroll-up without
+ * querying the database on scroll frames.
+ */
+internal fun hasFinishedElsewhereSignal(
+    chapter: ChapterEntity?,
+    kept: KeptPlaceEntity?,
+    finished: Boolean,
+    incognito: Boolean,
+): Boolean =
+    chapter != null && !incognito &&
+        (finished || (kept?.chapterId == chapter.id && kept.fraction == null))
+
 /** The one thing to show for [chapter], as it stands on the page now, or null. */
 internal fun readerOffer(
     chapter: ChapterEntity?,
@@ -146,11 +194,12 @@ internal fun readerOffer(
     hasNext: Boolean,
     incognito: Boolean,
     now: Long,
+    finishedIsImmediateNext: Boolean = true,
 ): ReaderOffer? {
     if (chapter == null || incognito) return null
     val standing = standing(chapter, kept, finished, now)
     return when {
-        standing is PlaceOffer.Finished && hasNext -> ReaderOffer.Finished
+        standing is PlaceOffer.Finished && hasNext -> ReaderOffer.Finished(finishedIsImmediateNext)
         standing is PlaceOffer.Further -> ReaderOffer.Further(standing.fraction)
         other != null && other.chapterId != chapter.id -> other
         opened -> ReaderOffer.Opened

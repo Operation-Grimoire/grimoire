@@ -1,6 +1,8 @@
 package io.grimoire.reading.place
 
+import io.grimoire.reading.sync.Hlc
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The Continue rule as a table. Every app shows the same chapter for the same row. */
@@ -53,5 +55,140 @@ class ContinueRuleTest {
         check("out of the list", 1, 7, 9_000, read(), unread)
         check("everything is read", 2, 2, 9_000, read(), read(), read())
         check("no chapters", null, null, null)
+    }
+
+    @Test fun resumeRuleResolvesTwoDevicesReadingApartWhileKeepingTrueRereads() {
+        val older = Hlc(100_000, 0, "dev_phone")
+        val newer = Hlc(200_000, 0, "dev_desktop")
+
+        // Case 1: mine (ch 8) is newer, not known read when opened, arrived read from phone, phone is further (ch 11) -> TAKE_ARRIVING.
+        assertEquals(
+            ResumeDecision.TAKE_ARRIVING,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch8", waitingStamp = newer, waitingOrder = 7,
+                    waitingKnownRead = false, waitingArrivedRead = true,
+                    arrivingChapterId = "ch11", arrivingStamp = older, arrivingOrder = 10,
+                    arrivingFinishWaitingHere = false,
+                ),
+            ),
+        )
+
+        // True reread: mine (ch 8) WAS already known read when opened -> NEWEST_WINS.
+        assertEquals(
+            ResumeDecision.NEWEST_WINS,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch8", waitingStamp = newer, waitingOrder = 7,
+                    waitingKnownRead = true, waitingArrivedRead = true,
+                    arrivingChapterId = "ch11", arrivingStamp = older, arrivingOrder = 10,
+                    arrivingFinishWaitingHere = false,
+                ),
+            ),
+        )
+
+        // Case 2: theirs (ch 8) is newer, mine (ch 11) is further, ch 8 finish still waits here -> KEEP_WAITING_FRESH.
+        assertEquals(
+            ResumeDecision.KEEP_WAITING_FRESH,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch11", waitingStamp = older, waitingOrder = 10,
+                    waitingKnownRead = false, waitingArrivedRead = false,
+                    arrivingChapterId = "ch8", arrivingStamp = newer, arrivingOrder = 7,
+                    arrivingFinishWaitingHere = true,
+                ),
+            ),
+        )
+
+        // Case 2 guard: if their chapter's finish is NOT waiting here (they already knew it was read), it's a true reread -> NEWEST_WINS.
+        assertEquals(
+            ResumeDecision.NEWEST_WINS,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch11", waitingStamp = older, waitingOrder = 10,
+                    waitingKnownRead = false, waitingArrivedRead = false,
+                    arrivingChapterId = "ch8", arrivingStamp = newer, arrivingOrder = 7,
+                    arrivingFinishWaitingHere = false,
+                ),
+            ),
+        )
+
+        // Unknown chapter order or older not further on -> NEWEST_WINS.
+        assertEquals(
+            ResumeDecision.NEWEST_WINS,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch8", waitingStamp = newer, waitingOrder = null,
+                    waitingKnownRead = false, waitingArrivedRead = true,
+                    arrivingChapterId = "ch11", arrivingStamp = older, arrivingOrder = 10,
+                    arrivingFinishWaitingHere = false,
+                ),
+            ),
+        )
+        assertEquals(
+            ResumeDecision.NEWEST_WINS,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch11", waitingStamp = newer, waitingOrder = 10,
+                    waitingKnownRead = false, waitingArrivedRead = true,
+                    arrivingChapterId = "ch8", arrivingStamp = older, arrivingOrder = 7,
+                    arrivingFinishWaitingHere = false,
+                ),
+            ),
+        )
+
+        // Same chapter finished elsewhere without opening a further one -> drop newer unseen open so it doesn't look like a reread.
+        assertEquals(
+            ResumeDecision.TAKE_ARRIVING,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch8", waitingStamp = newer, waitingOrder = 7,
+                    waitingKnownRead = false, waitingArrivedRead = true,
+                    arrivingChapterId = "ch8", arrivingStamp = older, arrivingOrder = 7,
+                    arrivingFinishWaitingHere = false,
+                ),
+            ),
+        )
+
+        // Chapter finished elsewhere with no remote resume at all -> drop unseen open.
+        assertEquals(
+            ResumeDecision.TAKE_ARRIVING,
+            ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = "ch8", waitingStamp = newer, waitingOrder = 7,
+                    waitingKnownRead = false, waitingArrivedRead = true,
+                    arrivingChapterId = null, arrivingStamp = null, arrivingOrder = null,
+                    arrivingFinishWaitingHere = false,
+                ),
+            ),
+        )
+    }
+
+    @Test fun afterFinishedElsewhereJumpsToFurtherUnreadResumeThenNextUnreadThenPlainNext() {
+        val chapters = listOf(
+            ContinueChapter(read = true),  // 0 (current)
+            ContinueChapter(read = true),  // 1
+            ContinueChapter(read = true),  // 2
+            ContinueChapter(read = false), // 3 (first unread after 0)
+            ContinueChapter(read = false), // 4 (other device is here)
+            ContinueChapter(read = false, locked = true), // 5
+        )
+        // Newest resume is after current and unread -> jump straight there.
+        assertEquals(4, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 4))
+        // Resume is already read or not after current -> next unread after current.
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 2))
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 0))
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = null))
+        // Resume is locked -> next unread unlocked after current.
+        assertEquals(3, ContinueRule.afterFinishedElsewhere(chapters, current = 0, resume = 5))
+        // Immediate next is unread and resume is null -> immediate next (index 1).
+        val immediateUnread = listOf(ContinueChapter(read = true), ContinueChapter(read = false), ContinueChapter(read = false))
+        assertEquals(1, ContinueRule.afterFinishedElsewhere(immediateUnread, current = 0, resume = null))
+        assertEquals(1, ContinueRule.afterFinishedElsewhere(immediateUnread, current = 0, resume = 1))
+        // All remaining chapters are read -> plain next chapter (current + 1).
+        val allRead = listOf(ContinueChapter(read = true), ContinueChapter(read = true), ContinueChapter(read = true))
+        assertEquals(1, ContinueRule.afterFinishedElsewhere(allRead, current = 0, resume = 2))
+        // Last chapter -> null.
+        assertNull(ContinueRule.afterFinishedElsewhere(allRead, current = 2, resume = null))
     }
 }

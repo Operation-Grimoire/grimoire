@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">要退出登录吗？</string>
     <string name="account_sign_out_confirm_body">你的书库会保留在此设备上。退出登录期间会暂停同步。部分未同步的更改可能会丢失。</string>
     <string name="account_what_syncs">同步哪些内容</string>
-    <string name="account_what_syncs_local">阅读历史、扩展和应用设置仅保留在此设备上。</string>
+    <string name="account_what_syncs_local">每本小说最后打开的章节及其时间也会显示在其他设备上。其余阅读历史、扩展和应用设置仅保留在此设备上。</string>
     <string name="account_what_syncs_books">导入的 EPUB 和 TXT 图书</string>
     <string name="account_what_syncs_pin">隐藏分类的 PIN</string>
     <string name="account_what_syncs_reading">已读章节和阅读位置</string>
@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">无法开启同步。点按“立即同步”重试。</string>
     <string name="sync_status_off">同步已关闭</string>
     <string name="sync_status_syncing">正在同步…</string>
+    <string name="sync_status_offline">当前离线。恢复网络连接后将自动同步。</string>
     <string name="sync_status_rejected">未能同步的更改：%1$d</string>
     <string name="sync_status_synced">上次同步：%1$s</string>
     <string name="sync_status_retrying">暂时无法同步。下次尝试：%1$s</string>
@@ -68,4 +69,14 @@
     <string name="sync_status_device_limit_body">移除旧设备或升级套餐，然后重新同步。</string>
     <string name="sync_status_book_storage_limit">Book Locker 存储空间已满</string>
     <string name="sync_status_book_storage_limit_body">移除部分图书或升级套餐，然后重新同步。</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker：已使用 %1$s，共 %2$s。</string>
+    <string name="cloud_intro_title">从上次读到的地方继续</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud 让你的阅读进度在所有设备上保持同步。</string>
+    <string name="cloud_intro_benefit_place">阅读位置和已读章节随你跨设备同步</string>
+    <string name="cloud_intro_benefit_library">书架、分类与评分保持一致</string>
+    <string name="cloud_intro_benefit_locker">将导入的 EPUB 和 TXT 书籍存放在 Book Locker 中</string>
+    <string name="cloud_intro_not_now">暂不</string>
+    <string name="cloud_intro_find_later">随时可在「%1$s › %2$s › %3$s」中找到</string>
 </resources>

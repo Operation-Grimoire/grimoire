@@ -1,8 +1,23 @@
 package io.grimoire.app.ui.screen.reader
 
+import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.KeptPlaceEntity
+import io.grimoire.reading.ChapterKey
+import io.grimoire.reading.ChapterOrigin
+import io.grimoire.reading.LoadedChapter
+import io.grimoire.reading.NovelKey
+import io.grimoire.reading.anchor.CanonicalDocument
+import io.grimoire.reading.anchor.LegacyReaderViewport
+import io.grimoire.reading.anchor.ReaderCheckpoints
+import io.grimoire.reading.anchor.ReadingAnchor
 import io.grimoire.reading.place.PlaceRule
+import io.grimoire.reading.storage.ChapterStorageObservation
+import io.grimoire.reading.storage.CheckpointCommand
+import io.grimoire.reading.storage.CheckpointCommit
+import io.grimoire.reading.storage.ReadingCheckpointDao
+import io.grimoire.reading.storage.ReadingSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -25,7 +40,8 @@ class ReaderOffersTest {
         hasNext: Boolean = true,
         incognito: Boolean = false,
         now: Long = NOW,
-    ) = readerOffer(chapter, kept, finished, opened, other, hasNext, incognito, now)
+        finishedIsImmediateNext: Boolean = true,
+    ) = readerOffer(chapter, kept, finished, opened, other, hasNext, incognito, now, finishedIsImmediateNext)
 
     private val further = KeptPlaceEntity(1, 0.8, NOW)
 
@@ -48,9 +64,55 @@ class ReaderOffersTest {
         assertTrue(opening.chapter.read)
         assertTrue(opening.finished)
         assertFalse(opening.moved)
-        assertEquals(ReaderOffer.Finished, offer(opening.chapter, finished = true))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(opening.chapter, finished = true))
         // One that was read before opens as always.
         assertFalse(readerOpening(chapter(1f, read = true), chapter(1f, read = true), asked = true).finished)
+        // One marked unread locally (read = false, stored progress = 1f, stale anchor) still opens at 0 and shows the offer.
+        val unreadFinished = readerOpening(chapter(1f, read = false, anchor = 42), chapter(1f, read = true), asked = true)
+        assertEquals(0f, unreadFinished.chapter.readProgress)
+        assertEquals(0, unreadFinished.chapter.readAnchorItemIndex)
+        assertTrue(unreadFinished.finished)
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(unreadFinished.chapter, finished = true))
+        // Marked unread locally, fetch brings nothing new: does not falsely report moved.
+        assertFalse(readerOpening(chapter(1f, read = false), chapter(1f, read = false), asked = true).moved)
+    }
+
+    @Test fun anUnreadFinishedChapterThatFinishesElsewhereStillOpensAtStartWithSavedCheckpoint() = runBlocking {
+        val key = ChapterKey(NovelKey(1, "/n"), "/c/1")
+        val pages = (0..10).map { NovelPage(it, PageContent.Text("Paragraph $it with enough text to matter.")) }
+        val loaded = androidReaderContent(1, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
+        val endAnchor = loaded.projection.capture(10)!!
+        val dao = object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
+                ReadingSession("s1", observation, document, endAnchor)
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit =
+                CheckpointCommit.Committed(command.anchor, command.sequence, false)
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = endAnchor
+        }
+        val checkpoints = ReaderCheckpoints(dao)
+
+        // Device A had marked Chapter 1 unread (read=false, readProgress=1f, legacy anchor + checkpoint at end),
+        // and Device B finished it (read=true, readProgress=1f) while opening.
+        val opening = readerOpening(chapter(1f, read = false, anchor = 10), chapter(1f, read = true, anchor = 10), asked = true)
+        assertTrue(opening.finished)
+        assertTrue(opening.resetToStart)
+        val fresh = opening.chapter
+        val legacy = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
+            !opening.resetToStart && (fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0)
+        }
+        val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacy, fresh.readProgress, fresh.read, resetToStart = opening.resetToStart)
+        assertEquals(PageTarget(0), prepared.opening)
+        assertNull(prepared.notice())
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(fresh, finished = true))
+    }
+
+    @Test fun readerChapterPercentCountsUnreadFinishedAsZeroButNeverJumpsWhileFinishingLive() {
+        val unreadFinished = chapter(1f, read = false)
+        assertEquals(0, readerChapterPercent(unreadFinished, live = null))
+        // Reader just scrolled to the bottom right now, before the async read mark arrives: shows 100%.
+        assertEquals(100, readerChapterPercent(unreadFinished, live = ReaderPosition(1, 1f, 5, 0)))
+        assertEquals(50, readerChapterPercent(chapter(0.5f, read = false), live = null))
+        assertEquals(100, readerChapterPercent(chapter(1f, read = true), live = null))
     }
 
     @Test fun theLastChapterFinishedElsewhereIsReadAlthoughNothingIsOffered() {
@@ -69,6 +131,7 @@ class ReaderOffersTest {
     @Test fun continueRecordsTheChapterOnlyOnceTheAccountWasAsked() {
         var recorded = 0
         val opening = ContinuedOpening({ false }) { recorded++ }
+        opening.shown()
         opening.moved()
         assertEquals("Another device may have opened a newer one", 0, recorded)
         opening.looked(offered = false)
@@ -77,10 +140,38 @@ class ReaderOffersTest {
         assertEquals(1, recorded)
     }
 
+    @Test fun continueNeverRecordsUntilContentIsActuallyShownAndCountsAfterRetry() {
+        // Error, Cloudflare check, empty chapter, or leaving while loading: never recorded.
+        var failedCount = 0
+        val failed = ContinuedOpening({ false }) { failedCount++ }
+        failed.looked(offered = false)
+        assertEquals("Must not record before text or image is shown", 0, failedCount)
+        failed.closed()
+        assertEquals(0, failedCount)
+
+        // Leaving for another chapter before content loads: never recorded even if shown fires late.
+        var leftCount = 0
+        val left = ContinuedOpening({ false }) { leftCount++ }
+        left.looked(offered = false)
+        left.leftForOther()
+        left.shown()
+        assertEquals(0, leftCount)
+
+        // Retry succeeds after "Try again": recorded once content is shown.
+        var retriedCount = 0
+        val retried = ContinuedOpening({ false }) { retriedCount++ }
+        retried.looked(offered = false)
+        assertEquals(0, retriedCount)
+        retried.shown()
+        assertEquals(1, retriedCount)
+        retried.shown()
+        assertEquals(1, retriedCount)
+    }
+
     @Test fun aNewerChapterElsewhereStaysTheLastOneUntilTheReaderStaysWithThisOne() {
         fun recorded(then: ContinuedOpening.() -> Unit): Int {
             var recorded = 0
-            ContinuedOpening({ false }) { recorded++ }.apply { moved(); looked(offered = true); then() }
+            ContinuedOpening({ false }) { recorded++ }.apply { shown(); moved(); looked(offered = true); then() }
             return recorded
         }
         assertEquals("Closed without an answer", 0, recorded { closed() })
@@ -91,17 +182,17 @@ class ReaderOffersTest {
 
     @Test fun aReaderClosedBeforeTheAnswerCountsOnlyWhenTheChapterWasReadIn() {
         var recorded = 0
-        ContinuedOpening({ false }) { recorded++ }.closed()
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); closed() }
         assertEquals(0, recorded)
-        ContinuedOpening({ false }) { recorded++ }.apply { moved(); closed(); looked(offered = false) }
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); moved(); closed(); looked(offered = false) }
         assertEquals(1, recorded)
     }
 
     @Test fun aChapterThatWasReadWholeBeforeTheAnswerCountsAndIsNoAnswerToAnOffer() {
         var recorded = 0
-        ContinuedOpening({ false }) { recorded++ }.apply { readWhole(); closed() }
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); readWhole(); closed() }
         assertEquals(1, recorded)
-        ContinuedOpening({ false }) { recorded++ }.apply { looked(offered = true); readWhole(); closed() }
+        ContinuedOpening({ false }) { recorded++ }.apply { shown(); looked(offered = true); readWhole(); closed() }
         assertEquals("Chapter 10 of the other device stays the last one", 1, recorded)
     }
 
@@ -110,6 +201,7 @@ class ReaderOffersTest {
         for ((before, then) in listOf(false to false, false to true, true to false)) {
             var incognito = before
             val opening = ContinuedOpening({ incognito }) { recorded += it }
+            opening.shown()
             opening.looked(offered = true)
             incognito = then
             opening.moved()
@@ -146,6 +238,9 @@ class ReaderOffersTest {
     @Test fun aFurtherPlaceIsOfferedUntilTheReaderReachesIt() {
         assertEquals(ReaderOffer.Further(0.8), offer(kept = further))
         assertEquals(80, ReaderOffer.Further(0.8).percent)
+        // Offer percentage uses shownPercent rounding (round down, never 100% below 1.0).
+        assertEquals(45, ReaderOffer.Further(0.456).percent)
+        assertEquals(99, ReaderOffer.Further(0.996).percent)
         assertEquals("After a small step", ReaderOffer.Further(0.8), offer(chapter(0.6f), further))
         assertNull(offer(chapter(0.76f), further))
         assertNull(offer(chapter(0.95f), further))
@@ -158,8 +253,9 @@ class ReaderOffersTest {
     @Test fun aChapterFinishedElsewhereOffersTheNextOne() {
         val finished = KeptPlaceEntity(1, null, NOW)
         // The page does not know yet that the chapter is read.
-        assertEquals(ReaderOffer.Finished, offer(kept = finished))
-        assertEquals(ReaderOffer.Finished, offer(chapter(0.6f, read = true), finished))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(kept = finished))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = false), offer(kept = finished, finishedIsImmediateNext = false))
+        assertEquals(ReaderOffer.Finished(isImmediateNext = true), offer(chapter(0.6f, read = true), finished))
         assertNull("Read to the end", offer(chapter(1f, read = true), finished))
         assertNull("There is none", offer(kept = finished, hasNext = false))
     }
@@ -175,6 +271,36 @@ class ReaderOffersTest {
 
     @Test fun incognitoShowsNothing() {
         assertNull(offer(kept = further, finished = true, opened = true, other = ReaderOffer.OtherChapter(7, "Chapter 7"), incognito = true))
+    }
+
+    @Test fun finishedElsewhereSignalStillFiresWhenCachedChapterProgressIsStaleAfterUnreadAndScrollUp() {
+        // After in-session mark-unread + scroll up to 20%, _chapters[idx] still carries stale
+        // readProgress = 1f while livePosition is 0.2f. isFinishedElsewhere on the stale row
+        // returns false, whereas hasFinishedElsewhereSignal stays true so finishedIsImmediateNext
+        // resolves the jump target accurately without querying Room on every scroll frame.
+        val staleRow = chapter(1f, read = false)
+        val liveShown = chapter(0.2f, read = false)
+        val keptFinished = KeptPlaceEntity(staleRow.id, null, NOW)
+
+        assertFalse(isFinishedElsewhere(staleRow, keptFinished, finished = false, incognito = false, now = NOW + 1_000L))
+        assertTrue(hasFinishedElsewhereSignal(staleRow, keptFinished, finished = false, incognito = false))
+        assertFalse(hasFinishedElsewhereSignal(staleRow, keptFinished, finished = false, incognito = true))
+        assertFalse(hasFinishedElsewhereSignal(staleRow, keptFinished.copy(fraction = 0.8), finished = false, incognito = false))
+        assertTrue(hasFinishedElsewhereSignal(staleRow, kept = null, finished = true, incognito = false))
+        assertEquals(
+            ReaderOffer.Finished(isImmediateNext = false),
+            readerOffer(
+                chapter = liveShown,
+                kept = keptFinished,
+                finished = false,
+                opened = false,
+                other = null,
+                hasNext = true,
+                incognito = false,
+                now = NOW + 1_000L,
+                finishedIsImmediateNext = false,
+            ),
+        )
     }
 
     private companion object {

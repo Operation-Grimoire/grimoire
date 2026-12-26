@@ -19,7 +19,7 @@
     <string name="account_sign_out_confirm_title">ออกจากระบบหรือไม่</string>
     <string name="account_sign_out_confirm_body">คลังหนังสือของคุณจะยังอยู่ในอุปกรณ์นี้ การซิงค์จะหยุดชั่วคราวขณะที่ออกจากระบบ การเปลี่ยนแปลงบางอย่างที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
     <string name="account_what_syncs">สิ่งที่ซิงค์</string>
-    <string name="account_what_syncs_local">ประวัติการอ่าน ส่วนขยาย และการตั้งค่าแอปจะอยู่ในอุปกรณ์นี้เท่านั้น</string>
+    <string name="account_what_syncs_local">ตอนล่าสุดที่คุณเปิดในแต่ละเรื่องพร้อมเวลาจะแสดงบนอุปกรณ์อื่นของคุณด้วย ประวัติการอ่านส่วนที่เหลือ ส่วนขยาย และการตั้งค่าแอปจะอยู่ในอุปกรณ์นี้เท่านั้น</string>
     <string name="account_what_syncs_books">หนังสือ EPUB และ TXT ที่นำเข้า</string>
     <string name="account_what_syncs_pin">PIN ของหมวดหมู่ที่ซ่อน</string>
     <string name="account_what_syncs_reading">บทที่อ่านแล้วและตำแหน่งที่อ่าน</string>
@@ -33,6 +33,7 @@
     <string name="account_problem_sync_not_started">ไม่สามารถเปิดการซิงค์ได้ แตะซิงค์ตอนนี้เพื่อลองอีกครั้ง</string>
     <string name="sync_status_off">การซิงค์ปิดอยู่</string>
     <string name="sync_status_syncing">กำลังซิงค์…</string>
+    <string name="sync_status_offline">ออฟไลน์ จะซิงค์เมื่อกลับมาเชื่อมต่ออีกครั้ง</string>
     <string name="sync_status_rejected">การเปลี่ยนแปลงที่ซิงค์ไม่ได้: %1$d</string>
     <string name="sync_status_synced">ซิงค์ล่าสุด: %1$s</string>
     <string name="sync_status_retrying">ยังซิงค์ไม่ได้ในขณะนี้ ลองครั้งถัดไป: %1$s</string>
@@ -68,4 +69,14 @@
     <string name="sync_status_device_limit_body">ลบอุปกรณ์เก่าหรืออัปเกรด แล้วซิงค์อีกครั้ง</string>
     <string name="sync_status_book_storage_limit">พื้นที่จัดเก็บ Book Locker เต็มแล้ว</string>
     <string name="sync_status_book_storage_limit_body">ลบหนังสือบางเล่มหรืออัปเกรด แล้วซิงค์อีกครั้ง</string>
+    <string name="book_locker_title">Book Locker</string>
+    <string name="book_locker_storage_usage">%1$s จาก %2$s</string>
+    <string name="book_locker_storage_a11y">Book Locker: ใช้ไปแล้ว %1$s จาก %2$s</string>
+    <string name="cloud_intro_title">อ่านต่อจากจุดที่ค้างไว้</string>
+    <string name="cloud_intro_subtitle">Grimoire Cloud ซิงค์การอ่านของคุณให้ตรงกันทุกอุปกรณ์</string>
+    <string name="cloud_intro_benefit_place">ตำแหน่งที่อ่านและตอนที่อ่านแล้วจะติดตามคุณไปทุกอุปกรณ์</string>
+    <string name="cloud_intro_benefit_library">คลังหนังสือ หมวดหมู่ และคะแนนจะซิงค์ตรงกันเสมอ</string>
+    <string name="cloud_intro_benefit_locker">เก็บหนังสือ EPUB และ TXT ที่นำเข้าไว้ใน Book Locker</string>
+    <string name="cloud_intro_not_now">ไว้ทีหลัง</string>
+    <string name="cloud_intro_find_later">เปิดได้ตลอดเวลาที่ %1$s › %2$s › %3$s</string>
 </resources>

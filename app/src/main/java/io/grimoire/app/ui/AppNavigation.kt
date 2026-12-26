@@ -1,6 +1,7 @@
 package io.grimoire.app.ui
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -32,7 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +46,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -52,6 +57,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.grimoire.app.data.crash.CrashContext
+import io.grimoire.app.ui.cloud.CloudIntroBottomSheet
+import io.grimoire.app.ui.cloud.CloudIntroViewModel
 import io.grimoire.app.ui.component.IncognitoBanner
 import io.grimoire.app.ui.screen.more.MoreViewModel
 import io.grimoire.app.ui.tour.LocalTourRegistry
@@ -70,6 +77,7 @@ import kotlinx.coroutines.flow.first
 private val EmptyNavTarget: StateFlow<String?> = MutableStateFlow(null)
 private val EmptyBookUri: StateFlow<Uri?> = MutableStateFlow(null)
 private val EmptyAddRepo: StateFlow<PendingAddRepo?> = MutableStateFlow(null)
+private val EmptySignInRedirect: StateFlow<Boolean> = MutableStateFlow(false)
 
 @Composable
 fun AppNavigation(
@@ -80,6 +88,12 @@ fun AppNavigation(
     onBookUriHandled: () -> Unit = {},
     pendingAddRepo: StateFlow<PendingAddRepo?> = EmptyAddRepo,
     onAddRepoHandled: () -> Unit = {},
+    pendingSignInRedirect: StateFlow<Boolean> = EmptySignInRedirect,
+    onSignInRedirectHandled: () -> Unit = {},
+    launchedQuietly: Boolean = false,
+    otherDialogVisible: Boolean = false,
+    updateCheckFinished: Boolean = true,
+    onCloudIntroVisibleChange: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -219,6 +233,31 @@ fun AppNavigation(
         }
     }
 
+    // One-time Grimoire Cloud intro sheet on quiet first normal screen.
+    val cloudIntroVm: CloudIntroViewModel = hiltViewModel()
+    val cloudIntroVisible by cloudIntroVm.visible.collectAsStateWithLifecycle()
+    val addRepoPending by pendingAddRepo.collectAsStateWithLifecycle()
+    val signInRedirectPending by pendingSignInRedirect.collectAsStateWithLifecycle()
+    var libraryOverlayActive by remember { mutableStateOf(false) }
+    val blockedByPending = target != null || bookUri != null || addRepoPending != null ||
+        otherDialogVisible || libraryOverlayActive
+
+    CloudIntroNavigationEffect(
+        cloudIntroVm = cloudIntroVm,
+        currentRoute = currentRoute,
+        launchedQuietly = launchedQuietly,
+        tourRunning = tourState.running,
+        otherDialogVisible = blockedByPending,
+        updateCheckFinished = updateCheckFinished,
+        signInRedirectPending = signInRedirectPending,
+        onSignInRedirectHandled = onSignInRedirectHandled,
+        onCloudIntroVisibleChange = onCloudIntroVisibleChange,
+        onNavigateToAccount = {
+            navController.currentBackStackEntryFlow.first()
+            runCatching { navController.navigate(ROUTE_SETTINGS_ACCOUNT) { launchSingleTop = true } }
+        },
+    )
+
     CompositionLocalProvider(LocalTourRegistry provides tourRegistry) {
         Box(modifier.fillMaxSize()) {
             Scaffold(
@@ -353,6 +392,7 @@ fun AppNavigation(
             libraryDestination(
                 navController = navController,
                 onSelectionActiveChange = { libraryInSelection = it },
+                onOverlayActiveChange = { libraryOverlayActive = it },
                 pendingBookUri = pendingBookUri,
                 onBookUriHandled = onBookUriHandled,
                 scrollToTopSignal = { reselects[TopLevelDestination.Library] ?: 0 },
@@ -388,7 +428,84 @@ fun AppNavigation(
                 onSkip = tourController::skip,
                 onAction = onTourAction,
             )
+
+            if (cloudIntroVisible) {
+                CloudIntroBottomSheet(
+                    onSignIn = cloudIntroVm::signIn,
+                    onDismiss = cloudIntroVm::dismiss,
+                )
+            }
         }
+    }
+}
+
+/**
+ * Bridges navigation/lifecycle state to [CloudIntroViewModel]. Does nothing while
+ * [currentRoute] is null (frame 1 before NavHost sets/restores its graph) so rotation,
+ * theme changes, and process death neither dismiss an open popup nor misroute an orphan
+ * sign-in redirect returning to Account & sync.
+ */
+@Composable
+internal fun CloudIntroNavigationEffect(
+    cloudIntroVm: CloudIntroViewModel,
+    currentRoute: String?,
+    launchedQuietly: Boolean,
+    tourRunning: Boolean,
+    otherDialogVisible: Boolean,
+    updateCheckFinished: Boolean,
+    signInRedirectPending: Boolean,
+    onSignInRedirectHandled: () -> Unit,
+    onCloudIntroVisibleChange: (Boolean) -> Unit,
+    onNavigateToAccount: suspend () -> Unit,
+    settleMillis: Long = CloudIntroViewModel.SETTLE_MS,
+) {
+    val cloudIntroVisible by cloudIntroVm.visible.collectAsStateWithLifecycle()
+    val cloudIntroFeedback by cloudIntroVm.feedbackMessageRes.collectAsStateWithLifecycle()
+    val cloudIntroNavigateToAccount by cloudIntroVm.navigateToAccount.collectAsStateWithLifecycle()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val isFirstScreen = currentRoute == TopLevelDestination.Library.route
+    val toastContext = LocalContext.current
+
+    LaunchedEffect(cloudIntroVisible) {
+        onCloudIntroVisibleChange(cloudIntroVisible)
+    }
+    LaunchedEffect(
+        currentRoute,
+        isFirstScreen,
+        launchedQuietly,
+        tourRunning,
+        otherDialogVisible,
+        isResumed,
+        updateCheckFinished,
+    ) {
+        if (currentRoute == null) return@LaunchedEffect
+        cloudIntroVm.evaluate(
+            isOnFirstScreen = isFirstScreen,
+            launchedQuietly = launchedQuietly,
+            tourRunning = tourRunning,
+            otherDialogVisible = otherDialogVisible,
+            isResumed = isResumed,
+            updateCheckFinished = updateCheckFinished,
+            settleMillis = settleMillis,
+        )
+    }
+    LaunchedEffect(signInRedirectPending, currentRoute) {
+        if (!signInRedirectPending || currentRoute == null) return@LaunchedEffect
+        if (currentRoute != ROUTE_SETTINGS_ACCOUNT) {
+            cloudIntroVm.onOrphanSignInRedirect()
+        }
+        onSignInRedirectHandled()
+    }
+    LaunchedEffect(cloudIntroNavigateToAccount) {
+        if (!cloudIntroNavigateToAccount) return@LaunchedEffect
+        onNavigateToAccount()
+        cloudIntroVm.consumeNavigateToAccount()
+    }
+    LaunchedEffect(cloudIntroFeedback) {
+        val resId = cloudIntroFeedback ?: return@LaunchedEffect
+        Toast.makeText(toastContext, resId, Toast.LENGTH_LONG).show()
+        cloudIntroVm.consumeFeedback()
     }
 }
 

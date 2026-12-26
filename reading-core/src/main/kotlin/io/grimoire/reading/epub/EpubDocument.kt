@@ -20,18 +20,101 @@ class EpubDocument(bytes: ByteArray) {
     val documentTitle: String? get() = document.title().trim().takeIf { it.isNotEmpty() }
 
     /**
+     * How many visible letters (Part 1 of docs/epub-text.md) come before the part of the element
+     * with [fragment] as its `id` in [body]. That part begins at the outermost ancestor of the
+     * element strictly below [body] that has class `pg-boilerplate` (always counts) or is a
+     * `<section>` not containing the whole visible text of [body]; without such an ancestor, at
+     * the element itself. No fragment, or an id not found in [body], means the start (0).
+     */
+    fun lettersBefore(fragment: String?): Int {
+        val id = fragment?.removePrefix("#")?.takeIf { it.isNotEmpty() } ?: return 0
+        val target = body.getAllElements().firstOrNull { it.id() == id } ?: return 0
+        return lettersBeforeElement(body, partStart(body, target))
+    }
+
+    /**
      * The title of the chapter: [label], that of its first entry in the table of contents, else its first
      * heading, else the `<title>`, else its [position] in the reading order, counted from 1.
      */
     fun chapterTitle(label: String?, position: Int): String =
-        label?.trim()?.takeIf { it.isNotEmpty() } ?: firstHeading() ?: documentTitle ?: "Chapter $position"
+        chapterTitle(label = label, fragment = null, previousTitle = null, position = position)
 
-    private fun firstHeading(): String? = body.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
-        if (generateSequence(heading) { if (it === body) null else it.parent() }.any { it !== body && it.isHidden() }) return@firstNotNullOfOrNull null
+    /**
+     * The title of the chapter: [label], that of its first entry in the table of contents (pointing at
+     * [fragment] when given), else its first heading, else the `<title>`, else its [position] in the
+     * reading order, counted from 1.
+     *
+     * When [previousTitle] (the plain table-of-contents name of an earlier chapter in the reading order)
+     * is available:
+     * - if [label] points into the middle of the document (visible letters come before [fragment]),
+     *   the title is `"$previousTitle · $label"` so neither part is hidden;
+     * - without [label], the heading fallback skips headings that have visible letters before them.
+     */
+    fun chapterTitle(
+        label: String?,
+        fragment: String?,
+        previousTitle: String?,
+        position: Int,
+    ): String {
+        val prev = previousTitle?.trim()?.takeIf { it.isNotEmpty() }
+        val trimmed = label?.trim()?.takeIf { it.isNotEmpty() }
+        if (trimmed != null) {
+            return if (prev != null && trimmed != prev && lettersBefore(fragment) > 0) {
+                "$prev · $trimmed"
+            } else {
+                trimmed
+            }
+        }
+        return firstHeading(requireAtStart = prev != null) ?: documentTitle ?: "Chapter $position"
+    }
+
+    /**
+     * Plain table-of-contents name of this document to pass as `previousTitle` to later spine
+     * documents (Part 4 of docs/epub-text.md): the last entry in [entries] (pairs of `(label, fragment)`
+     * in contents order) that has visible text outside headings (`h1`..`h6`) between it and the next
+     * entry (or the end of [body]). When no entry has any, returns the first entry's label; returns
+     * null when [entries] has no non-blank label. Measured in a single O(N + E) walk of [body].
+     */
+    fun continuationTitle(entries: List<Pair<String, String?>>): String? =
+        continuationTitleWalk(body, entries)
+
+    private fun firstHeading(requireAtStart: Boolean = false): String? {
+        if (!requireAtStart) {
+            return body.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
+                if (hasHiddenAncestor(heading)) return@firstNotNullOfOrNull null
+                headingText(heading)
+            }
+        }
+        val firstText = firstVisibleTextNode(body) ?: return null
+        val parent = firstText.parent() as? Element ?: return null
+        val pgWrapper = generateSequence(parent) { if (it === body) null else it.parent() }
+            .takeWhile { it !== body }
+            .lastOrNull { it.hasClass("pg-boilerplate") }
+        if (pgWrapper != null) {
+            return pgWrapper.select("h1, h2, h3").firstNotNullOfOrNull { heading ->
+                if (hasHiddenOrNavAncestor(heading)) return@firstNotNullOfOrNull null
+                headingText(heading)
+            }
+        }
+        val heading = generateSequence(parent) { if (it === body) null else it.parent() }
+            .takeWhile { it !== body }
+            .filter { it.localName() in TITLE_HEADINGS }
+            .lastOrNull()
+            ?: return null
+        return headingText(heading)
+    }
+
+    private fun hasHiddenAncestor(element: Element): Boolean =
+        generateSequence(element) { if (it === body) null else it.parent() }.any { it !== body && it.isHidden() }
+
+    private fun hasHiddenOrNavAncestor(element: Element): Boolean =
+        generateSequence(element) { if (it === body) null else it.parent() }
+            .any { it !== body && (it.localName() == "nav" || it.isHidden()) }
+
+    private fun headingText(heading: Element): String? =
         EpubTextWalk(heading, emptyList()) { false }.blocks.filterIsInstance<EpubBlock.Text>()
             .joinToString(" ") { it.text.replace('\n', ' ') }
             .filterNot { it == SOFT_HYPHEN || it == ZERO_WIDTH_SPACE }.trim().takeIf { it.isNotEmpty() }
-    }
 
     /**
      * The text of the chapter, or null for a document that shows neither text nor an image, which is no
@@ -51,6 +134,7 @@ class EpubDocument(bytes: ByteArray) {
     companion object {
         private const val SOFT_HYPHEN = '\u00AD'
         private const val ZERO_WIDTH_SPACE = '\u200B'
+        private val TITLE_HEADINGS = setOf("h1", "h2", "h3")
         private val WHITE_SPACE = Regex("\\s+")
         private val ELSEWHERE = Regex("^([A-Za-z][A-Za-z0-9+.-]*:|//)")
 

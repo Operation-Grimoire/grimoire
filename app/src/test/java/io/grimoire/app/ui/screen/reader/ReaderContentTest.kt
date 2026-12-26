@@ -2,9 +2,12 @@ package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.api.model.novel.*
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.tts.SpokenPlace
 import io.grimoire.reading.*
 import io.grimoire.reading.anchor.*
+import io.grimoire.reading.place.TextPlaces
 import io.grimoire.reading.place.TopOfPage
+import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.storage.ChapterStorageObservation
 import io.grimoire.reading.storage.ChapterContentPresence
 import io.grimoire.reading.storage.CheckpointCommand
@@ -161,5 +164,68 @@ class ReaderContentTest {
         val empty = prepareReaderCheckpoint(androidReaderContent(7, key, LoadedChapter(emptyList(), ChapterOrigin.SOURCE)), checkpoints, null, 0.6f)
         assertEquals(CheckpointNotice.EMPTY, empty.checkpoint!!.restore.notice)
         assertNull(empty.opening)
+    }
+
+    @Test fun anUnreadFinishedChapterOpensAtStartEvenWithSavedLocalAnchors() = runBlocking {
+        val loaded = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
+        val endAnchor = loaded.projection.capture(4)!!
+        val dao = object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
+                ReadingSession("s1", observation, document, endAnchor)
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit =
+                CheckpointCommit.Committed(command.anchor, command.sequence, false)
+            override suspend fun read(key: ChapterKey): ReadingAnchor? = endAnchor
+        }
+        val checkpoints = ReaderCheckpoints(dao)
+        // Stored progress = 1f, legacy anchor = end, reading_checkpoints = end, but read = false -> must open at Start (0)!
+        val opened = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 1f, read = false)
+        assertEquals(PageTarget(0), opened.opening)
+        assertNull(opened.notice())
+        // Partial progress below 1.0 still restores the saved anchor (index 4).
+        val partial = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 0.5f, read = false)
+        assertEquals(PageTarget(4), partial.opening)
+        // Read chapter at 1.0 still opens at the end.
+        val readEnd = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 1f, read = true)
+        assertEquals(PageTarget(4), readEnd.opening)
+        // Unread chapter stopped at the bottom before automatic mark-as-read (stored as UNFINISHED_END)
+        // reopens at the last paragraph, NOT at 0, and stays at 99% after pause (live = null).
+        val unfinishedEnd = storedPlace(read = false, place = 1.0).toFloat()
+        assertEquals(TextPlaces.UNFINISHED_END.toFloat(), unfinishedEnd)
+        val stoppedAtBottom = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = unfinishedEnd, read = false)
+        assertEquals(PageTarget(4, top = TopOfPage.Text(5, 3)), stoppedAtBottom.opening)
+        val stoppedChapter = ChapterEntity(id = 7, novelId = 5, url = key.url, name = "Chapter", read = false, readProgress = unfinishedEnd)
+        assertEquals(99, readerChapterPercent(stoppedChapter, live = null))
+    }
+
+    @Test fun readAloudCompletionKeepsChapterAtOneHundredPercentAfterLiveClears() {
+        val unread = ChapterEntity(id = 7, novelId = 5, url = key.url, name = "Chapter", read = false, readProgress = 0.9f)
+        val finishedByTts = unread.at(SpokenPlace(chapterId = 7, fraction = 1f, finished = true))
+        assertTrue(finishedByTts.read)
+        assertEquals(1f, finishedByTts.readProgress)
+        assertEquals(100, readerChapterPercent(finishedByTts, live = null))
+
+        // If TTS ended without marking read (e.g. incognito or failed completion), storedPlace keeps 99% instead of dropping to 0%.
+        val unfinishedByTts = unread.at(SpokenPlace(chapterId = 7, fraction = TextPlaces.UNFINISHED_END.toFloat(), finished = false))
+        assertFalse(unfinishedByTts.read)
+        assertEquals(99, readerChapterPercent(unfinishedByTts, live = null))
+
+        // Float-rounded UNFINISHED_END (0.9999f) promotes to 1.0f once the chapter is marked read.
+        val storedFloat = storedPlace(read = false, place = 1.0).toFloat()
+        assertTrue(shouldPromoteCompletedEnd(storedFloat, isRead = true, isNext = false))
+        assertFalse(shouldPromoteCompletedEnd(storedFloat, isRead = false, isNext = false))
+        assertFalse(shouldPromoteCompletedEnd(0.95f, isRead = true, isNext = false))
+        assertTrue(shouldPromoteCompletedEnd(0.4f, isRead = true, isNext = true))
+    }
+
+    @Test fun hasShownContentRequiresAtLeastOneNonBlankTextOrImage() {
+        fun content(vararg content: PageContent) = androidReaderContent(
+            7, key, LoadedChapter(content.mapIndexed { i, c -> NovelPage(i, c) }, ChapterOrigin.SOURCE),
+        )
+        assertFalse(content().hasShownContent)
+        assertFalse(content(PageContent.Text(""), PageContent.Text("   \n\t  ")).hasShownContent)
+        assertFalse(content(PageContent.Separator(), PageContent.Text("   ")).hasShownContent)
+        assertTrue(content(PageContent.Text("Hello")).hasShownContent)
+        assertTrue(content(PageContent.Image("https://example.com/1.png")).hasShownContent)
+        assertTrue(content(PageContent.Separator(), PageContent.Image("https://example.com/1.png")).hasShownContent)
     }
 }

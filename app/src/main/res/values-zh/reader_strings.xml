@@ -18,7 +18,7 @@
     <string name="reader_leave_without_saving">不保存并离开</string>
     <string name="reader_offer_chapter">您在另一台设备上最近阅读：“%1$s”</string>
     <string name="reader_offer_finished">您已在另一台设备上读完本章</string>
-    <string name="reader_offer_further">您在另一台设备上读得更靠后（%1$d%%）</string>
+    <string name="reader_offer_further">您在本章读得更靠后（%1$d%%）</string>
     <string name="reader_offer_go_there">前往该处</string>
     <string name="reader_offer_opened">已在另一台设备的阅读位置打开</string>
     <string name="reader_orientation_auto">自动</string>

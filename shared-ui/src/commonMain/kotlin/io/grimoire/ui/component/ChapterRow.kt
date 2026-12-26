@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.grimoire.reading.place.effectivePlace
+import io.grimoire.reading.place.shownPercent
 import io.grimoire.ui.theme.premiumGold
 import java.text.DateFormat
 import java.util.Date
@@ -55,7 +57,8 @@ fun ChapterRow(
     val dateText = remember(uploadDate) {
         if (uploadDate > 0L) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(uploadDate)) else null
     }
-    val progressText = if (!read && readProgress > 0f) "${(readProgress * 100).toInt()}%" else null
+    val place = effectivePlace(read, readProgress.toDouble())
+    val progressText = if (!read && place > 0.0) "${shownPercent(read, readProgress.toDouble())}%" else null
     val details = listOfNotNull(dateText, progressText)
 
     ListItem(

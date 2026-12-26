@@ -4,6 +4,7 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.reading.place.ContinueChapter
 import io.grimoire.reading.place.ContinueRule
+import io.grimoire.reading.place.effectivePlace
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncLimits
 import io.grimoire.reading.sync.SyncRecord
@@ -20,7 +21,10 @@ internal data class ResolvedResume(
  * Resolves the resume target for a novel from the latest local reading-history entry and the
  * latest synced [SyncRecord.Resume], preferring whichever is newer (breaking ties in favor of
  * the synced resume). When [hasPendingLocalResume] is true, a local resume edit is still queued
- * and takes precedence over [syncedResume] just as the mirror guards local history.
+ * and takes precedence over [syncedResume] just as the mirror guards local history. When
+ * [preferSyncedResume] is true (and [hasPendingLocalResume] is false), [syncedResume] wins even
+ * if the local history entry is newer — used when [io.grimoire.reading.place.ResumeRule] adopted
+ * a remote resume or suppressed a chapter finished elsewhere.
  */
 internal fun resolveResume(
     sourceId: Long,
@@ -30,6 +34,7 @@ internal fun resolveResume(
     latestHistoryOpenedAt: Long?,
     syncedResume: SyncRecord.Resume?,
     hasPendingLocalResume: Boolean = false,
+    preferSyncedResume: Boolean = false,
 ): ResolvedResume? {
     val effectiveSyncedResume = syncedResume.takeUnless { hasPendingLocalResume }
     val syncedChapterUrl = effectiveSyncedResume?.let { resume ->
@@ -43,7 +48,8 @@ internal fun resolveResume(
     val syncedAt = effectiveSyncedResume?.hlc?.wallMillis
     return when {
         syncedChapterUrl != null &&
-            (latestHistoryChapterUrl == null || (syncedAt != null && (latestHistoryOpenedAt == null || syncedAt >= latestHistoryOpenedAt))) ->
+            (preferSyncedResume || latestHistoryChapterUrl == null ||
+                (syncedAt != null && (latestHistoryOpenedAt == null || syncedAt >= latestHistoryOpenedAt))) ->
             ResolvedResume(syncedChapterUrl, syncedAt)
         latestHistoryChapterUrl != null -> ResolvedResume(latestHistoryChapterUrl, latestHistoryOpenedAt)
         syncedChapterUrl != null -> ResolvedResume(syncedChapterUrl, syncedAt)
@@ -61,8 +67,26 @@ internal fun selectContinueChapter(
 ): ChapterEntity? {
     val sorted = chapters.sortedBy { it.chapterNumber }
     val opened = resume?.let { last -> sorted.indexOfFirst { it.url == last.chapterUrl } }
-    val states = sorted.map { ContinueChapter(it.read, it.locked, it.readProgress.toDouble(), it.firstReadAt) }
+    val states = sorted.map { ContinueChapter(it.read, it.locked, effectivePlace(it.read, it.readProgress.toDouble()), it.firstReadAt) }
     return ContinueRule.select(states, opened, resume?.openedAt)?.let(sorted::get)
+}
+
+/**
+ * Picks the 0-based index in [chapters] (already in reading order) to open when the chapter
+ * with [currentChapterId] was finished on another device, using [ContinueRule.afterFinishedElsewhere].
+ */
+internal fun selectChapterAfterFinishedElsewhere(
+    chapters: List<ChapterEntity>,
+    currentChapterId: Long,
+    resume: ResolvedResume?,
+): Int? {
+    val current = chapters.indexOfFirst { it.id == currentChapterId }
+    if (current < 0) return null
+    val resumed = resume?.let { last -> chapters.indexOfFirst { it.url == last.chapterUrl } }?.takeIf { it >= 0 }
+    val states = chapters.map {
+        ContinueChapter(it.read, it.locked, effectivePlace(it.read, it.readProgress.toDouble()), it.firstReadAt)
+    }
+    return ContinueRule.afterFinishedElsewhere(states, current, resumed)
 }
 
 /**
@@ -72,4 +96,4 @@ internal fun selectContinueChapter(
 internal fun shouldShowContinueLabel(
     chapters: List<ChapterEntity>,
     resume: ResolvedResume?,
-): Boolean = resume != null || chapters.any { it.read || it.readProgress > 0f }
+): Boolean = resume != null || chapters.any { it.read || effectivePlace(it.read, it.readProgress.toDouble()) > 0.0 }

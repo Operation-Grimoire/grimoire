@@ -45,6 +45,13 @@
     <string name="onboarding_restore_title">Sudah memakai Grimoire?</string>
     <string name="onboarding_restore_subtitle">Pulihkan pustaka, progres baca, dan setelan Anda dari cadangan.</string>
     <string name="onboarding_restore_action">Pulihkan cadangan</string>
+    <string name="onboarding_cloud_title">Grimoire Cloud</string>
+    <string name="onboarding_cloud_subtitle">Sinkronkan perpustakaan, posisi baca, dan buku Anda di semua perangkat.</string>
+    <string name="onboarding_backup_title">Berkas cadangan</string>
+    <string name="onboarding_cloud_cancelled">Proses masuk dibatalkan.</string>
+    <string name="onboarding_cloud_offline">Anda sedang luring. Hubungkan ke internet untuk masuk.</string>
+    <string name="onboarding_cloud_syncing">Sudah masuk. Perpustakaan Anda sedang disinkronkan…</string>
+    <string name="onboarding_cloud_synced">Sudah masuk. Perpustakaan Anda sudah tersinkron.</string>
     <string name="onboarding_restoring">Memulihkan cadangan…</string>
     <string name="onboarding_restore_done_title">Cadangan dipulihkan</string>
     <string name="onboarding_enter_library">Masuk ke Pustaka</string>

@@ -1,11 +1,25 @@
 package io.grimoire.app.ui.screen.settings.account
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.data.sync.AccountBookLocker
+import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.BookLockerUsage
+import io.grimoire.app.data.sync.NetworkState
+import io.grimoire.app.data.sync.SyncNetwork
+import io.grimoire.app.data.sync.SyncStatus
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** What the account screen offers, for the state it is in. */
@@ -34,12 +48,73 @@ internal fun AccountSyncState.mode(): AccountScreenMode = when (account) {
 }
 
 /**
+ * Book Locker storage usage to show on the account page, or null when hidden (signed out,
+ * another account's cached figure, Book Locker disabled, or unknown while offline).
+ */
+internal fun bookLockerStorageLine(
+    state: AccountSyncState,
+    locker: AccountBookLocker?,
+): BookLockerUsage? {
+    val signedIn = state.account as? AccountState.SignedIn ?: return null
+    val current = locker?.takeIf { it.account == signedIn.account.subject } ?: return null
+    if (!current.enabled) return null
+    val usage = current.usage ?: return null
+    if (usage.usedBytes < 0 || usage.limitBytes <= 0) return null
+    return usage
+}
+
+/**
  * The account screen and the settings row that leads to it. Sign-in and sign-out finish
  * in [AccountSync]'s own scope, so leaving the screen part way cuts neither short.
  */
 @HiltViewModel
-class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync) : ViewModel() {
+class AccountSettingsViewModel @Inject constructor(
+    private val sync: AccountSync,
+    private val bookLocker: BookLockerSync,
+    private val syncNetwork: SyncNetwork,
+) : ViewModel() {
     val state: StateFlow<AccountSyncState> = sync.state
+
+    val bookLockerUsage: StateFlow<BookLockerUsage?> = combine(
+        sync.state,
+        bookLocker.accountStorage,
+        ::bookLockerStorageLine,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private var refreshedSubject: String? = null
+    private var storageWatchJob: Job? = null
+
+    /**
+     * Called when [AccountSettingsScreen] enters composition. Starts watching online/account
+     * state once per ViewModel instance so opening Settings alone fetches nothing, opening
+     * Account & sync fetches once (and again on offline->online reconnect), and rotation does
+     * not re-fetch.
+     */
+    fun onAccountScreenEntered() {
+        if (storageWatchJob != null) return
+        storageWatchJob = viewModelScope.launch {
+            combine(
+                sync.state
+                    .map { (it.account as? AccountState.SignedIn)?.account?.subject to (it.sync != SyncStatus.Off) }
+                    .distinctUntilChanged(),
+                syncNetwork.snapshot
+                    .map { it.state == NetworkState.USABLE }
+                    .distinctUntilChanged(),
+            ) { (subject, connected), online ->
+                Triple(subject, connected, online)
+            }.collect { (subject, connected, online) ->
+                if (subject == null) {
+                    refreshedSubject = null
+                    return@collect
+                }
+                if (connected && online && refreshedSubject != subject) {
+                    if (bookLocker.refreshStatus()) {
+                        refreshedSubject = subject
+                    }
+                }
+            }
+        }
+    }
 
     fun signIn() {
         sync.signInAsync()
@@ -49,7 +124,21 @@ class AccountSettingsViewModel @Inject constructor(private val sync: AccountSync
         sync.signOutAsync()
     }
 
-    fun syncNow() = sync.syncNow()
+    fun syncNow() {
+        sync.syncNow()
+        if (syncNetwork.current == NetworkState.USABLE && bookLockerUsage.value == null) {
+            refreshBookLocker()
+        }
+    }
+
+    fun refreshBookLocker() {
+        viewModelScope.launch {
+            val subject = (sync.state.value.account as? AccountState.SignedIn)?.account?.subject
+            if (bookLocker.refreshStatus() && subject != null) {
+                refreshedSubject = subject
+            }
+        }
+    }
 
     fun retryRestore() = sync.retryRestore()
 
