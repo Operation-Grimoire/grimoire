@@ -28,7 +28,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.request.CachePolicy
 import io.grimoire.app.R
+
+internal val LocalPrivateReading = androidx.compose.runtime.compositionLocalOf { false }
+
+internal fun ImageRequest.Builder.forReading(private: Boolean) = apply {
+    if (private) {
+        diskCachePolicy(CachePolicy.DISABLED)
+        memoryCachePolicy(CachePolicy.DISABLED)
+    }
+}
 
 internal const val IMAGE_FADE_MS = 200
 private const val UNKNOWN_RATIO = 3f / 2f
@@ -37,7 +47,7 @@ private const val UNKNOWN_RATIO = 3f / 2f
 private val ratios = LruCache<String, Float>(500)
 
 /** Loading state of one illustration in the text: its shape, and whether it has to be tried again. */
-internal class InlineImageState(private val model: String) {
+internal class InlineImageState(private val model: String, private val private: Boolean = false) {
     var ratio by mutableFloatStateOf(ratios.get(model) ?: UNKNOWN_RATIO)
         private set
     var failed by mutableStateOf(false)
@@ -57,7 +67,7 @@ internal class InlineImageState(private val model: String) {
         shown = true
         if (width > 0f && height > 0f) {
             ratio = width / height
-            ratios.put(model, ratio)
+            if (!private) ratios.put(model, ratio)
         }
     }
 
@@ -65,7 +75,10 @@ internal class InlineImageState(private val model: String) {
 }
 
 @Composable
-internal fun rememberInlineImageState(model: String) = remember(model) { InlineImageState(model) }
+internal fun rememberInlineImageState(model: String): InlineImageState {
+    val private = LocalPrivateReading.current
+    return remember(model, private) { InlineImageState(model, private) }
+}
 
 /**
  * The room of an illustration, kept from the start so that the text around it stays where it is.
@@ -94,9 +107,11 @@ internal fun InlineImageFrame(state: InlineImageState, modifier: Modifier = Modi
 @Composable
 internal fun InlineImage(model: String, contentDescription: String?, state: InlineImageState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val request = remember(model, state.attempt) {
+    val private = LocalPrivateReading.current
+    val request = remember(model, state.attempt, private) {
         ImageRequest.Builder(context)
             .data(model)
+            .forReading(private)
             .crossfade(IMAGE_FADE_MS)
             // Coil ignores a request equal to the one that failed. The number is no part of its cache key.
             .setParameter("attempt", state.attempt, memoryCacheKey = null)

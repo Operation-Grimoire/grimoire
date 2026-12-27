@@ -7,7 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.auth.account.AccountState
+import io.grimoire.app.ui.screen.extensions.extensionSubject
 import io.grimoire.app.auth.account.AccountSync
+import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.auth.github.GitHubAuthRepository
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.ui.settings.SettingEntry
@@ -36,11 +38,21 @@ internal class SettingsSearchViewModel @Inject constructor(
 
     private val index = MutableStateFlow<List<SearchableSetting>?>(null)
 
-    private val met = combine(accountSync.state, hiddenCategories.hasPin, hiddenCategories.isUnlocked) { sync, hasPin, unlocked ->
+    private val extensionAccount = MutableStateFlow<String?>(null)
+
+    fun setExtensionAccount(subject: String?) {
+        extensionAccount.value = subject
+    }
+
+    private val met = combine(
+        accountSync.state, hiddenCategories.hasPin, hiddenCategories.isUnlocked, extensionAccount,
+    ) { sync, hasPin, unlocked, account ->
+        val signedIn = sync.account as? AccountState.SignedIn
         metNeeds(
             dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
             gitHub = gitHub.isClientConfigured(),
-            signedIn = sync.account is AccountState.SignedIn,
+            signedIn = signedIn != null,
+            extensionSyncAvailable = extensionSearchAvailable(account, sync),
             hasPin = hasPin,
             unlocked = unlocked,
         )
@@ -66,3 +78,6 @@ internal class SettingsSearchViewModel @Inject constructor(
         const val QUERY = "query"
     }
 }
+
+internal fun extensionSearchAvailable(account: String?, sync: AccountSyncState): Boolean =
+    account != null && account == sync.extensionSubject()

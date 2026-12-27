@@ -1,10 +1,7 @@
 package io.grimoire.app.ui.screen.novelupdates
 
 import io.grimoire.ui.icon.*
-import android.content.Intent
 import io.grimoire.ui.component.PlainTooltipIconButton
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.data.novelupdates.NovelUpdatesEndpoints
 import io.grimoire.app.data.novelupdates.NuRelease
@@ -63,7 +59,6 @@ import io.grimoire.app.ui.component.GenreChips
 import io.grimoire.app.ui.component.ListEmptyState
 import io.grimoire.app.ui.component.ZoomableCoverImage
 import io.grimoire.app.extension.InstallState
-import io.grimoire.app.ui.screen.extensions.TofuTrustDialog
 import io.grimoire.app.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,22 +78,6 @@ fun NovelUpdatesSeriesScreen(
     val isBookmarked by viewModel.isBookmarked.collectAsState()
 
     val context = LocalContext.current
-    val pendingSystemInstall by viewModel.pendingSystemInstall.collectAsState()
-    val pendingTofu by viewModel.pendingTofu.collectAsState()
-    val installLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { viewModel.onInstallResult() }
-    LaunchedEffect(pendingSystemInstall) {
-        val file = pendingSystemInstall ?: return@LaunchedEffect
-        if (viewModel.claimPendingSystemInstall(file)) {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            installLauncher.launch(intent)
-        }
-    }
 
     Scaffold(
         modifier = modifier,
@@ -150,13 +129,6 @@ fun NovelUpdatesSeriesScreen(
         }
     }
 
-    pendingTofu?.let { request ->
-        TofuTrustDialog(
-            request = request,
-            onApprove = viewModel::approveTofu,
-            onDecline = viewModel::declineTofu,
-        )
-    }
 }
 
 @Composable

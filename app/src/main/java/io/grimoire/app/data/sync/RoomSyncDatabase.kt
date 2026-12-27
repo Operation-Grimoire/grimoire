@@ -8,6 +8,8 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.SyncSqlRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Sync's view of the app's Room database. A sync transaction is a Room transaction,
@@ -15,6 +17,10 @@ import io.grimoire.reading.sync.SyncSqlRow
  * see the tables it changed.
  */
 class RoomSyncDatabase(private val database: AppDatabase) : SyncSqlDatabase {
+    override suspend fun <T> read(block: (SyncSql) -> T): T = withContext(Dispatchers.IO) {
+        block(SupportSyncSql(database.openHelper.readableDatabase))
+    }
+
     override suspend fun <T> transaction(block: suspend (SyncSql) -> T): T = database.withTransaction {
         // Room keeps the transaction on one thread and one connection; so do these statements.
         block(SupportSyncSql(database.openHelper.writableDatabase))

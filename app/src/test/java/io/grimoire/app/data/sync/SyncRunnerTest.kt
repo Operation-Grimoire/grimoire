@@ -4,6 +4,7 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.reading.sync.ChapterProgress
+import io.grimoire.reading.sync.ExtensionPlatform
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.PullResponse
 import io.grimoire.reading.sync.RemoteFailure
@@ -11,6 +12,7 @@ import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncFeatures
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.SyncRemote
@@ -18,6 +20,7 @@ import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSqlDatabase
+import io.grimoire.reading.sync.queueRepoAdd
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +57,7 @@ class SyncRunnerTest {
         clock: SyncClock = SyncClock.wallOnly { testScheduler.currentTime },
         remoteFor: (SyncSession) -> SyncRemote = { remote },
         books: SyncedBookFiles? = null,
+        extensions: Boolean = false,
     ) = SyncRunner(
         database = database,
         scope = backgroundScope,
@@ -64,6 +68,7 @@ class SyncRunnerTest {
         random = Random(1),
         settleMillis = SETTLE,
         books = books,
+        extensionsEnabled = { extensions },
     )
 
     /** Book Locker files as the runner moves them: [upload] says what each sync does. */
@@ -80,9 +85,9 @@ class SyncRunnerTest {
         val runner = runner(books = books)
         runner.start(connection)
         runCurrent()
-        assertEquals(SyncStatus.Synced(SyncReport(fullResync = true), 0, INTERVAL), runner.status.value)
+        assertEquals(SyncStatus.Synced(SyncReport(fullResync = true, completedPull = true), 0, INTERVAL), runner.status.value)
         assertEquals(listOf("register", "pull"), remote.calls)
-        assertEquals(listOf(SyncReport(fullResync = true)), books.reports)
+        assertEquals(listOf(SyncReport(fullResync = true, completedPull = true)), books.reports)
     }
 
     @Test fun aFileQueuedAfterASyncIsSentInOneMoreAtOnce() = runTest {
@@ -96,7 +101,7 @@ class SyncRunnerTest {
         runCurrent()
         assertEquals(listOf("register", "pull", "push 1", "pull"), remote.calls)
         val synced = runner.status.value as SyncStatus.Synced
-        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), synced.report)
+        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true, completedPull = true), synced.report)
         assertEquals(2, books.reports.size)
     }
 
@@ -138,7 +143,7 @@ class SyncRunnerTest {
         runCurrent()
         assertTrue(triggers() > 0)
         assertEquals(listOf("register", "pull"), remote.calls)
-        assertEquals(SyncStatus.Synced(SyncReport(fullResync = true), 0, INTERVAL), runner.status.value)
+        assertEquals(SyncStatus.Synced(SyncReport(fullResync = true, completedPull = true), 0, INTERVAL), runner.status.value)
         assertEquals(connection, runner.connection)
 
         advanceTimeBy(INTERVAL - 1)
@@ -149,6 +154,40 @@ class SyncRunnerTest {
         assertEquals(3, remote.pulls())
     }
 
+    @Test fun quietFetchWithPausedExtensionPullsOnlyOnceAndStillSendsNewLibraryWork() = runTest {
+        val enabledRemote = object : SyncRemote by remote {
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse =
+                remote.pull(deviceId, cursor, limit).copy(features = SyncFeatures(extensions = true))
+        }
+        val runner = runner(remoteFor = { enabledRemote }, extensions = true)
+        runner.start(connection)
+        runCurrent()
+        install.sync {
+            val current = checkNotNull(state())
+            saveState(current.copy(extensionsAccepted = Hlc(600_000L, 64_512, current.deviceId)))
+            queueRepoAdd("https://repo.example.org/index.json", ExtensionPlatform.ANDROID)
+        }
+        remote.calls.clear()
+        runner.nudge()
+        runCurrent()
+        assertEquals(listOf("pull"), remote.calls)
+        assertTrue((runner.status.value as SyncStatus.Synced).report.unsent)
+        remote.calls.clear()
+        assertTrue(runner.latest())
+        runCurrent()
+        assertEquals(listOf("pull"), remote.calls)
+        assertTrue((runner.status.value as SyncStatus.Synced).report.unsent)
+
+        // A real library change discovered by a quiet fetch must still be sent immediately.
+        remote.calls.clear()
+        addNovel(777)
+        runner.nudge()
+        runCurrent()
+        assertTrue(remote.calls.any { it.startsWith("push ") })
+        assertEquals(1L, count("sync_extension_outbox"))
+        runner.stop()
+    }
+
     @Test fun theFirstStartSendsTheLibrary() = runTest {
         addNovel(1)
         addNovel(2)
@@ -156,7 +195,7 @@ class SyncRunnerTest {
         runner.start(connection)
         runCurrent()
         assertEquals(listOf("register", "push 2", "pull"), remote.calls)
-        assertEquals(SyncReport(pushed = 2, rejected = 2, fullResync = true), (runner.status.value as SyncStatus.Synced).report)
+        assertEquals(SyncReport(pushed = 2, rejected = 2, fullResync = true, completedPull = true), (runner.status.value as SyncStatus.Synced).report)
         runner.syncNow()
         runCurrent()
         val next = runner.status.value as SyncStatus.Synced
@@ -469,6 +508,8 @@ class SyncRunnerTest {
         runCurrent()
         assertEquals(SyncStatus.Failed(RemoteFailure.SIGNED_OUT, "SIGNED_OUT", 0, null), runner.status.value)
 
+        val device = checkNotNull(install.text("SELECT deviceId FROM sync_state"))
+        assertEquals(null, runner.live.value)
         // Neither time nor a change of the library tries again.
         addNovel(1)
         changes.emit(Unit)
@@ -477,7 +518,11 @@ class SyncRunnerTest {
 
         assertTrue(runner.syncNow())
         runCurrent()
-        assertEquals(listOf("register", "pull", "push 1", "pull"), remote.calls)
+        // Reauthentication uses a fresh engine. Its registration must retain this installation's
+        // identity, and the change made while halted must be sent exactly once.
+        assertEquals(listOf("register", "pull", "register", "push 1", "pull"), remote.calls)
+        assertEquals(device, runner.live.value?.deviceId)
+        assertEquals(1, remote.sent.size)
         assertTrue(runner.status.value is SyncStatus.Synced)
         advanceTimeBy(INTERVAL + 1)
         assertEquals(3, remote.pulls())
@@ -692,11 +737,11 @@ class SyncRunnerTest {
         }
         assertEquals(1L, count("novels"))
 
-        // A start after it is a first sync: the library is sent again.
+        // This installation returns to the same account. Look before sending the library again.
         remote.calls.clear()
         runner.start(connection)
         runCurrent()
-        assertEquals(listOf("register", "push 1", "pull"), remote.calls)
+        assertEquals(listOf("register", "pull", "push 1", "pull"), remote.calls)
     }
 
     @Test fun theConnectionKeepsWhoItIsOutOfText() {

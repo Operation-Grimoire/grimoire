@@ -42,22 +42,25 @@ internal class BulkReadingCompletion(
     val notice = _notice.asStateFlow()
 
     fun markNovel(novel: NovelKey, read: Boolean) {
-        accept(Work.PrepareNovel(NovelReadingCompletionIntent(novel, read, intentTime())))
+        accept(Work.PrepareNovel(NovelReadingCompletionIntent(novel, read, intentTime(read))))
     }
 
     fun markNovels(novelIds: Collection<Long>, read: Boolean) {
         if (novelIds.isEmpty()) return
         val selection = ReadingCompletionSelection.Novels(novelIds.distinct())
-        accept(Work.PrepareSelection(SelectedReadingCompletionIntent(selection, read, intentTime())))
+        accept(Work.PrepareSelection(SelectedReadingCompletionIntent(selection, read, intentTime(read))))
     }
 
     fun markChapters(chapterIds: Collection<Long>, read: Boolean, novelId: Long? = null, chunkSize: Int? = null) {
         if (chapterIds.isEmpty()) return
         val selection = ReadingCompletionSelection.Chapters(chapterIds.distinct(), novelId, chunkSize)
-        accept(Work.PrepareSelection(SelectedReadingCompletionIntent(selection, read, intentTime())))
+        accept(Work.PrepareSelection(SelectedReadingCompletionIntent(selection, read, intentTime(read))))
     }
 
-    private fun intentTime(): Long = (System.currentTimeMillis() / 1000) * 1000
+    private fun intentTime(read: Boolean): Long {
+        val now = System.currentTimeMillis()
+        return if (read) (now / 1000) * 1000 else now
+    }
 
     private fun accept(work: Work) {
         if (_notice.value != null || pending != null) return

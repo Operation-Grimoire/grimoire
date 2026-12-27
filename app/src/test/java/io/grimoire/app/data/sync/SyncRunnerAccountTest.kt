@@ -4,6 +4,7 @@ import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.reading.sync.DEFAULT_SEED_CHUNK_SIZE
+import io.grimoire.reading.sync.ExtensionPlatform
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.HttpSyncRemote
@@ -13,7 +14,9 @@ import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncFeatures
 import io.grimoire.reading.sync.SyncHttpResponse
+import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncSession
@@ -21,14 +24,17 @@ import io.grimoire.reading.sync.SyncSessionProvider
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.SyncTransport
+import io.grimoire.reading.sync.queueRepoAdd
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -71,6 +77,52 @@ class SyncRunnerAccountTest {
         assertEquals(0L, count("sync_state"))
     }
 
+    @Test fun sameAccountReturnsWithPullFirstAndRemembersAnOfflineRemoval() = runTest {
+        val id = addNovel(1)
+        val runner = runner()
+        // The stand-in rejects every push. Pull the book to establish its account membership.
+        remote.changes += SyncRecord.Novel(
+            SyncIds.novelId(17L, "/n/1"), 17L, "/n/1", true, 1, seq = 1, hlc = Hlc(1, 0, "dev_other"),
+        )
+        runner.start(connection)
+        runCurrent()
+        assertEquals(1L, count("sync_novels WHERE inLibrary = 1"))
+        install.exec("UPDATE novels SET favorite = 0 WHERE id = ?", id)
+        runner.leave()
+        runner.start(connection)
+        assertEquals(1L, install.long("SELECT pullFirst FROM sync_state"))
+        assertEquals(id, install.long("SELECT novelId FROM sync_removed_novels"))
+        runner.leave()
+        runner.start(other, takeLibrary = true)
+        assertEquals(0L, count("sync_removed_novels"))
+    }
+
+    @Test fun changingOwnerForgetsRemovedBooksAndPendingMarksButKeepsPrivateDates() = runTest {
+        val id = addNovel(1)
+        val chapter = install.save(ChapterEntity(novelId = id, url = "/c/1", name = "C1", chapterNumber = 1f))
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        install.exec("INSERT INTO sync_pending_reconcile VALUES('chp_old', 'nvl_old', '/c/1')")
+        install.exec("INSERT INTO sync_removed_novels VALUES(?, 'nvl_old')", id)
+        install.exec("INSERT INTO sync_removed_places VALUES(?, '/c/1', 0.25)", id)
+        install.exec("INSERT INTO sync_mark_actions(id, novelLocalId, read, at) VALUES(1, ?, 0, 123)", id)
+        install.exec("INSERT INTO sync_mark_action_chapters VALUES(1, ?, 0)", chapter)
+        install.exec("UPDATE chapters SET read = 1, firstReadAt = 1234567 WHERE id = ?", chapter)
+        SyncIncognito.keepMark(install.database.support, chapter, true, LibraryMirror.ONLY_HERE_DATED)
+        runner.leave()
+        runner.assertAsksBeforeTaking(other)
+        for (table in listOf("sync_mark_actions", "sync_mark_action_chapters", "sync_removed_novels", "sync_removed_places", "sync_pending_reconcile")) {
+            assertEquals(table, 0L, count(table))
+        }
+        runner.start(other, takeLibrary = true)
+        runCurrent()
+        assertEquals(1L, count("read_requests WHERE onlyHere = 2"))
+        assertEquals(0L, count("sync_chapter_states WHERE firstReadAt = 1234567"))
+        assertTrue(remote.sent.none { "1234567" in it.toString() })
+        runner.leave()
+    }
+
     @Test fun returningPrunesUnmappedCategoriesThenRemovesUnconfirmedOnes() = runTest {
         val runner = runner()
         runner.start(connection)
@@ -104,10 +156,13 @@ class SyncRunnerAccountTest {
         phone.start(connection)
         runCurrent()
         val device = install.text("SELECT deviceId FROM sync_state")!!
+        val correction = Hlc(1, 64_512, device)
+        install.sync { saveState(state()!!.copy(extensionsAccepted = correction)) }
         phone.leave()
         phone.start(connection)
         runCurrent()
         assertEquals(device, install.text("SELECT deviceId FROM sync_state"))
+        install.sync { assertEquals(correction, state()!!.extensionsAccepted) }
         phone.leave()
 
         // The same database restored from a backup onto another phone.
@@ -117,6 +172,7 @@ class SyncRunnerAccountTest {
         assertTrue(restored.status.value is SyncStatus.Synced)
         val fresh = install.text("SELECT deviceId FROM sync_state")!!
         assertTrue(fresh != device)
+        install.sync { assertNull(state()!!.extensionsAccepted) }
         assertEquals(0L, count("sqlite_master WHERE name = 'saved_sync_state'"))
     }
 
@@ -478,6 +534,184 @@ class SyncRunnerAccountTest {
         val chapters = remote.sent.mapNotNull { (it.edit as? SyncEdit.PutChapterState)?.chapterUrl }
         assertEquals((0 until read).map { "/n/1/c/$it" }.toSet(), chapters.toSet())
         assertEquals(read, chapters.size)
+    }
+
+    @Test fun switchingAccountsWithEmptyLibraryAndOnlyCustomRepoStillAsksBeforeSyncing() = runTest {
+        // Library is completely empty (0 novels, 0 categories, 0 chapters); only a custom repo exists locally.
+        install.exec(
+            "INSERT INTO repos (name, indexUrl, enabled, addedAt) VALUES ('Custom', 'https://extensions.example.org/index.json', 1, 1000)",
+        )
+        assertEquals(0L, count("novels"))
+        assertEquals(0L, count("chapters"))
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        runner.leave()
+
+        remote.calls.clear()
+        val other = SyncConnection(SyncSession("other-account", ENDPOINT) { "token" }, INTERVAL)
+        try {
+            runner.start(other, takeLibrary = false)
+            fail("Expected LibraryOwnerException even when the library is empty")
+        } catch (_: LibraryOwnerException) {
+        }
+        assertEquals("No push or pull may run before the reader answers", emptyList<String>(), remote.calls)
+
+        // Accepting transfers ownership to the new account and starts syncing cleanly.
+        runner.start(other, takeLibrary = true)
+        runCurrent()
+        assertEquals(listOf("register", "pull"), remote.calls)
+    }
+
+    @Test fun signOutClearsSyncReposAndSourcesAndRestoresBaselineOnlyForSameAccount() = runTest {
+        val runner = runner()
+        val stamp = Hlc(1, 0, "dev_other")
+        runner.start(connection)
+        runCurrent()
+        install.sync {
+            put(
+                SyncRecord.Repo(
+                    "rep_bowt24kcltoivpdkqkxubj5ho3",
+                    added = true,
+                    name = "Alice",
+                    android = io.grimoire.reading.sync.AndroidRepoTarget("https://github.com/alice/my-exts/releases/download/latest/index.json"),
+                    seq = 1,
+                    hlc = stamp,
+                ),
+                1,
+            )
+            put(
+                SyncRecord.Source(
+                    "1274264049194160859",
+                    "io.grimoire.extension.en.royalroad",
+                    installed = true,
+                    seq = 2,
+                    hlc = stamp,
+                    repoId = "official",
+                    name = "Royal Road",
+                    lang = "en",
+                ),
+                1,
+            )
+        }
+        assertEquals(1L, count("sync_repos"))
+        assertEquals(1L, count("sync_sources"))
+
+        runner.leave()
+        assertEquals(0L, count("sync_repos"))
+        assertEquals(0L, count("sync_sources"))
+
+        // Returning to same account restores baseline at generation 0 until full pull completes.
+        remote.hold = kotlinx.coroutines.CompletableDeferred()
+        runner.start(connection)
+        runCurrent()
+        assertEquals(1L, count("sync_repos WHERE generation = 0"))
+        assertEquals(1L, count("sync_sources WHERE generation = 0"))
+        remote.hold!!.complete(Unit)
+        remote.hold = null
+        runCurrent()
+        assertEquals(0L, count("sync_repos"))
+        assertEquals(0L, count("sync_sources"))
+
+        // Different account clears any saved baselines completely.
+        install.sync {
+            put(SyncRecord.Repo("rep_bowt24kcltoivpdkqkxubj5ho3", added = false, seq = 3, hlc = stamp), 1)
+        }
+        runner.leave()
+        runner.start(other, takeLibrary = true)
+        runCurrent()
+        assertEquals(0L, count("sync_repos"))
+        assertEquals(0L, count("sync_sources"))
+    }
+
+    @Test fun failedExtensionPushDoesNotDelayALibraryWakeOrPolluteGenericRejections() = runTest {
+        val available = SyncFeatures(extensions = true)
+        val service = object : SyncRemote by remote {
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int) =
+                remote.pull(deviceId, cursor, limit).copy(features = available)
+
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>) =
+                remote.push(deviceId, clientToken, edits).copy(features = available)
+        }
+        val runner = SyncRunner(
+            database = install.database,
+            scope = backgroundScope,
+            device = SyncDevice(SyncDevice.Platform.ANDROID, "0.9.0"),
+            remoteFor = { service },
+            changes = changes,
+            clock = SyncClock.wallOnly { testScheduler.currentTime },
+            extensionsEnabled = { true },
+        )
+        runner.start(connection)
+        runCurrent()
+        install.sync { queueRepoAdd("https://sample.example.org/index.json", ExtensionPlatform.ANDROID) }
+        remote.pushRefusals += SyncRemoteException(RemoteFailure.UNAVAILABLE, retryAfterSeconds = 120)
+        runner.syncNow()
+        runCurrent()
+        val first = runner.status.value as SyncStatus.Synced
+        assertEquals(0, first.rejected)
+        assertEquals(120_000L, first.report.extensionRetryAtMillis)
+        addNovel(1)
+        changes.emit(Unit)
+        advanceTimeBy(30_000L)
+        runCurrent()
+        assertTrue(remote.sent.any { it.edit is SyncEdit.PutNovel })
+        assertEquals(1, remote.sent.count { it.edit is SyncEdit.PutRepo })
+        advanceTimeBy(90_000L)
+        runCurrent()
+        val retried = runner.status.value as SyncStatus.Synced
+        assertEquals(2, remote.sent.count { it.edit is SyncEdit.PutRepo })
+        assertEquals(1, retried.report.extensionRejected)
+        assertEquals(count("sync_outbox WHERE rejection IS NOT NULL").toInt(), retried.rejected)
+    }
+
+    @Test fun blockedOrRefusedExtensionEditsNeverCountAsGenericSyncProblemsOrWaitingWork() = runTest {
+        val network = MutableStateFlow(NetworkSnapshot(NetworkState.USABLE, 1L))
+        val runner = SyncRunner(
+            database = install.database,
+            scope = backgroundScope,
+            device = SyncDevice(SyncDevice.Platform.ANDROID, "0.9.0"),
+            remoteFor = { remote },
+            changes = changes,
+            clock = SyncClock.wallOnly { testScheduler.currentTime },
+            network = object : SyncNetwork { override val snapshot = network },
+            extensionsEnabled = { true },
+        )
+        runner.start(connection)
+        runCurrent()
+        // Advertise extensions feature and queue a custom-repo child install whose parent repo is NOT live,
+        // plus a rejected row in the extension queue.
+        val missingRepoUrl = "https://missing.example.org/index.json"
+        val missingRepoId = (io.grimoire.reading.sync.SyncRepoUrls.classify(missingRepoUrl) as io.grimoire.reading.sync.SyncRepoUrl.Eligible).repoId
+        val pkg = "io.grimoire.extension.en.blocked"
+        val sourceId = checkNotNull(io.grimoire.reading.sync.SyncRepoUrls.sourceIdForPackage(pkg))
+        install.sync {
+            saveState(checkNotNull(state()).copy(features = io.grimoire.reading.sync.SyncFeatures(extensions = true)))
+            val blocked = enqueue(
+                SyncEdit.PutSource(sourceId, pkg, installed = true, repoId = missingRepoId, onlyIfMissing = false),
+                Hlc(10, 0, state()!!.deviceId),
+                null,
+            )
+            val rejectedExt = enqueue(
+                SyncEdit.PutRepo(missingRepoId, added = true, android = io.grimoire.reading.sync.AndroidRepoTarget(missingRepoUrl)),
+                Hlc(11, 0, state()!!.deviceId),
+                null,
+            )
+            replace(rejectedExt.copy(rejection = io.grimoire.reading.sync.Rejection.INVALID))
+            assertNotNull(blocked)
+        }
+
+        // Syncing must report rejected == 0 in generic SyncStatus.Synced (extension refusals never pollute library status).
+        runner.syncNow()
+        runCurrent()
+        val synced = runner.status.value as SyncStatus.Synced
+        assertEquals(0, synced.rejected)
+
+        // Going offline must report waiting == false because the blocked custom-repo child cannot be sent yet.
+        network.value = NetworkSnapshot(NetworkState.OFFLINE, 2L)
+        runCurrent()
+        val offline = runner.status.value as SyncStatus.Offline
+        assertFalse("Blocked custom-repo child install must not count as actionable waiting work", offline.waiting)
     }
 
     private companion object {

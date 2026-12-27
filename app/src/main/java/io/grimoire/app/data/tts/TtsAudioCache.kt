@@ -1,5 +1,6 @@
 package io.grimoire.app.data.tts
 
+import io.grimoire.reading.storage.ReadingPeriod
 import java.io.File
 import java.security.MessageDigest
 
@@ -17,6 +18,10 @@ internal class TtsAudioCache(
         if (!file.isFile) return@runCatching null
         file.readBytes().also { touch(file) }
     }.getOrNull()
+
+    fun store(key: String, bytes: ByteArray, started: ReadingPeriod, current: ReadingPeriod) {
+        if (started.canRecordIn(current)) put(key, bytes)
+    }
 
     @Synchronized
     fun put(key: String, bytes: ByteArray) {
@@ -65,4 +70,14 @@ internal fun ttsAudioCacheKey(config: TtsEngineConfig, voiceId: String, text: St
         digest.update(bytes)
     }
     return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+/** MediaDataSource reads the synthesized utterance directly, including partial reads at EOF. */
+internal fun ByteArray.readAudio(position: Long, target: ByteArray, offset: Int, count: Int): Int {
+    if (count == 0) return 0
+    if (position < 0 || position >= size) return -1
+    val first = position.toInt()
+    val length = minOf(count, size - first)
+    copyInto(target, offset, first, first + length)
+    return length
 }

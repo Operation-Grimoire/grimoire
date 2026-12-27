@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,22 +106,32 @@ internal fun RepoLoadFailedRow(repoNames: List<String>, onRetry: () -> Unit) {
 }
 
 /**
- * One-time TOFU (trust-on-first-use) confirmation dialog shown before the first
- * private install of a package from a custom (non-official) repository.
+ * One decision covers the displayed files and this repository’s future files with the same key.
  */
 @Composable
 internal fun TofuTrustDialog(
     request: TofuConfirmationRequest,
-    onApprove: () -> Unit,
-    onDecline: () -> Unit,
+    onApprove: (TofuConfirmationRequest) -> Unit,
+    onDecline: (TofuConfirmationRequest) -> Unit,
 ) {
-    var showDetails by rememberSaveable { mutableStateOf(false) }
+    var showDetails by rememberSaveable(request.signerFingerprint) { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDecline,
-        title = { Text(stringResource(R.string.extensions_tofu_title)) },
+        onDismissRequest = { onDecline(request) },
+        title = { Text(stringResource(if (request.entries.size == 1) R.string.extensions_tofu_title else R.string.trust_repository)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.extensions_tofu_message, request.entry.name, request.repo.name))
+                val host = request.repo.indexUrl.toHttpUrlOrNull()?.host ?: request.repo.indexUrl
+                Text(request.repo.name, style = MaterialTheme.typography.titleMedium)
+                request.entries.forEach { Text(it.name) }
+                Text(
+                    stringResource(R.string.extension_trust_host, host),
+                    Modifier.padding(top = 8.dp),
+                )
+                Text(
+                    stringResource(R.string.extension_trust_scope),
+                    Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 TextButton(onClick = { showDetails = !showDetails }) {
                     Text(stringResource(R.string.extensions_tofu_details))
                     Icon(
@@ -130,10 +141,9 @@ internal fun TofuTrustDialog(
                 }
                 if (showDetails) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            stringResource(R.string.extensions_tofu_package, request.entry.pkg),
-                            stringResource(R.string.extensions_tofu_fingerprint, request.signerFingerprint),
-                        ).forEach {
+                        val packages = request.entries.map { stringResource(R.string.extensions_tofu_package, it.pkg) }
+                        val fingerprint = stringResource(R.string.extensions_tofu_fingerprint, request.signerFingerprint)
+                        (listOf(request.repo.indexUrl) + packages + fingerprint).forEach {
                             Text(
                                 it,
                                 style = MaterialTheme.typography.bodySmall,
@@ -145,10 +155,10 @@ internal fun TofuTrustDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onApprove) { Text(stringResource(R.string.extensions_tofu_trust_install)) }
+            TextButton(onClick = { onApprove(request) }) { Text(stringResource(R.string.extensions_tofu_trust_install)) }
         },
         dismissButton = {
-            TextButton(onClick = onDecline) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = { onDecline(request) }) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

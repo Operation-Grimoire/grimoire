@@ -25,7 +25,7 @@
     <!-- More -->
     <string name="more_title">और</string>
     <string name="more_incognito">इनकॉग्निटो</string>
-    <string name="incognito_banner">इतिहास रुका है</string>
+    <string name="incognito_banner">आप जो भी पढ़ते हैं, वह न तो सेव होता है, न सिंक।</string>
     <string name="more_updates">अपडेट</string>
     <plurals name="more_updates_summary">
         <item quantity="one">आपकी लाइब्रेरी में %1$d नया अध्याय</item>
@@ -260,7 +260,7 @@
     <string name="tts_error_source_unavailable">स्रोत उपलब्ध नहीं है। ऑफ़लाइन सुनने के लिए अध्याय डाउनलोड करें</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">आपका इतिहास और पढ़ने का सिंक रोकता है</string>
+    <string name="more_incognito_summary">आप जो भी पढ़ते हैं, वह न तो सेव होता है, न सिंक।</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d नया</item><item quantity="other">%1$d नए</item></plurals>
     <string name="more_history_today">आज पढ़ा</string>
     <string name="more_history_yesterday">कल पढ़ा</string>

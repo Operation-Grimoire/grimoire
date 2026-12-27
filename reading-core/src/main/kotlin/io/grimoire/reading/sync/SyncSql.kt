@@ -5,6 +5,9 @@ package io.grimoire.reading.sync
  * its Room database, desktop a JDBC connection.
  */
 interface SyncSqlDatabase {
+    /** One read without a mirror pass. A platform may use a read-only connection for the query. */
+    suspend fun <T> read(block: (SyncSql) -> T): T = transaction { block(it) }
+
     /** Runs [block] in one write transaction. If it throws, nothing it wrote is kept. */
     suspend fun <T> transaction(block: suspend (SyncSql) -> T): T
 }

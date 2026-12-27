@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">导入的 EPUB 和 TXT 图书</string>
     <string name="account_what_syncs_pin">隐藏分类的 PIN</string>
     <string name="account_what_syncs_reading">已读章节和阅读位置</string>
+    <string name="account_what_syncs_private">在无痕模式下，你阅读的内容不会被保存或同步。手动标记为已读或未读的章节仍会同步。</string>
     <string name="account_what_syncs_library">书库、分类和评分</string>
     <string name="account_library_choice_title">此书库曾与另一个账号同步</string>
     <string name="account_library_choice_body">其中的小说、分类和已读章节会添加到此账号。此设备上的评分可能会替换账号中的评分。</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">移除部分图书或升级套餐，然后重新同步。</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_trial">%1$s（试用）</string>
+    <string name="book_locker_manage_files">管理 Book Locker 文件</string>
     <string name="book_locker_storage_a11y">Book Locker：已使用 %1$s，共 %2$s。</string>
     <string name="cloud_intro_title">从上次读到的地方继续</string>
     <string name="cloud_intro_subtitle">Grimoire Cloud 让你的阅读进度在所有设备上保持同步。</string>

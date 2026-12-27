@@ -266,11 +266,18 @@ class SyncRunnerSendingTest {
         install.exec("INSERT INTO read_requests (chapterId, read, at) VALUES (1, 0, 900)")
         val novelId = SyncIds.novelId(17L, "/n/1")
         remote.changes += SyncRecord.ChapterState(SyncIds.chapterId(novelId, "/c/1"), novelId, "/c/1", read = true, seq = 1, hlc = Hlc(500, 0, "dev_desktop"))
-        // Even a fetch alone leads to the one push that says so.
+        // The fetch promotes an older installation's request. It was absent from the
+        // outbox before that fetch, so check for a reset before the one immediate push.
         runner.nudge()
         runCurrent()
-        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
-        assertEquals(false, (remote.sent.last().edit as SyncEdit.PutChapterState).read?.read)
+        assertEquals(listOf("pull", "pull", "push 2", "pull"), remote.calls)
+        // A missing label is a separate edit that must survive a reset even if the read is dropped.
+        val (label, mark) = remote.sent.takeLast(2)
+        val fill = label.edit as SyncEdit.PutChapterState
+        assertEquals("Chapter 1", fill.chapterTitle)
+        assertNull(fill.read)
+        assertEquals(900L, mark.hlc.wallMillis)
+        assertEquals(false, (mark.edit as SyncEdit.PutChapterState).read?.read)
         assertEquals(0L, count("chapters WHERE read = 1"))
     }
 

@@ -1,0 +1,13 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Removing an imported book frees space when its file is safe in your Book Locker. Storage lets you review and clear other removed books."
+    },
+    {
+      "category": "fix",
+      "text": "Hide categories from Manage categories. Account & sync shows trial storage and links to your Book Locker files."
+    }
+  ],
+  "desktop": []
+}

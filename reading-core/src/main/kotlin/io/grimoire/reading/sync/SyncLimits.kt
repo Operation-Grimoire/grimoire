@@ -10,6 +10,12 @@ object SyncLimits {
     /** The longest title, author, category name or source name. */
     const val TEXT = 500
 
+    /** The longest extension repository name. */
+    const val REPO_NAME = 100
+
+    /** The longest BCP-47-like language tag on a synced extension. */
+    const val LANGUAGE_TAG = 16
+
     /** The longest address of a novel, a chapter or a cover. */
     const val URL = 2048
 
@@ -18,6 +24,12 @@ object SyncLimits {
 
     /** [value] as the service takes it: cut to [TEXT], and null when it is empty. */
     fun text(value: String?): String? = value?.takeIf { it.isNotEmpty() }?.short(TEXT)
+
+    /** A repository display name: trimmed, cut to [REPO_NAME] code points, and null when blank. */
+    fun repoName(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }?.short(REPO_NAME)?.trimEnd()?.takeIf { it.isNotEmpty() }
+
+    /** A synced extension language tag (`[a-zA-Z0-9-]{1,16}`), or null when absent/invalid. */
+    fun languageTag(value: String?): String? = value?.trim()?.takeIf { SyncRepoUrls.isValidLanguageTag(it) }
 
     /**
      * [value] when the service takes it as an address, or null. An address that is

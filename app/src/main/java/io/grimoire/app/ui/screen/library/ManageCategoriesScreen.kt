@@ -69,6 +69,7 @@ private const val NEW_CATEGORY_ID = 0L
 @Composable
 fun ManageCategoriesScreen(
     onNavigateBack: () -> Unit,
+    onSetPin: () -> Unit,
     viewModel: ManageCategoriesViewModel = hiltViewModel(),
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
@@ -80,14 +81,26 @@ fun ManageCategoriesScreen(
 
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showUnlock by rememberSaveable { mutableStateOf(false) }
+    var pendingHide by rememberSaveable { mutableStateOf<Long?>(null) }
+    fun hideAfterUnlock() {
+        pendingHide?.let { viewModel.setHidden(it, true) }
+        pendingHide = null
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     BackHandler(enabled = editingId != null) { editingId = null }
 
-    val deletedMessage = deleted?.let { stringResource(R.string.library_category_deleted, it.category.shownName()) }
+    LaunchedEffect(categories, isUnlocked) {
+        val rows = categories ?: return@LaunchedEffect
+        if (!isUnlocked && editingId != NEW_CATEGORY_ID && rows.none { it.id == editingId && !it.isHidden }) {
+            editingId = null
+        }
+    }
+    val visibleNotice = deleted?.takeIf { it.visibleWhen(isUnlocked) }
+    val deletedMessage = visibleNotice?.let { stringResource(R.string.library_category_deleted, it.category.shownName()) }
     val undoLabel = stringResource(R.string.action_undo)
-    LaunchedEffect(deleted) {
-        val notice = deleted ?: return@LaunchedEffect
+    LaunchedEffect(visibleNotice) {
+        val notice = visibleNotice ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
             message = deletedMessage.orEmpty(),
             actionLabel = undoLabel,
@@ -142,11 +155,16 @@ fun ManageCategoriesScreen(
                             Surface(tonalElevation = if (isDragging) 4.dp else 0.dp) {
                                 CategoryRow(
                                     category = category,
-                                    // While categories are hidden, the unlock row below comes first.
-                                    canHide = hasPin && !canUnlockHidden && !category.isDefault,
                                     onToggleHidden = {
-                                        if (isUnlocked) viewModel.setHidden(category, !category.isHidden)
-                                        else showUnlock = true
+                                        when (visibilityAction(category, hasPin, isUnlocked)) {
+                                            VisibilityAction.SET_PIN -> onSetPin()
+                                            VisibilityAction.UNLOCK -> {
+                                                pendingHide = category.id
+                                                showUnlock = true
+                                            }
+                                            VisibilityAction.TOGGLE -> viewModel.setHidden(category.id, !category.isHidden)
+                                            null -> Unit
+                                        }
                                     },
                                     onRename = { editingId = category.id },
                                     onDelete = { viewModel.delete(category) },
@@ -187,17 +205,24 @@ fun ManageCategoriesScreen(
     if (showUnlock) {
         HiddenCategoriesUnlockDialog(
             biometricEnabled = biometricEnabled,
-            onVerifyPin = viewModel::verifyAndUnlock,
-            onUnlockedByBiometric = viewModel::unlockFromBiometric,
-            onDismiss = { showUnlock = false },
+            onVerifyPin = { pin -> viewModel.verifyAndUnlock(pin).also { if (it) hideAfterUnlock() } },
+            onUnlockedByBiometric = {
+                viewModel.unlockFromBiometric()
+                hideAfterUnlock()
+            },
+            onDismiss = {
+                pendingHide = null
+                showUnlock = false
+            },
         )
     }
 }
 
+internal fun CategoryEntity.visibilityIcon() = if (isHidden) AppIcons.VisibilityOff else AppIcons.Visibility
+
 @Composable
 private fun CategoryRow(
     category: CategoryEntity,
-    canHide: Boolean,
     onToggleHidden: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -222,26 +247,31 @@ private fun CategoryRow(
         } else {
             null
         },
-        trailingContent = { CategoryMenu(category, canHide, onToggleHidden, onRename, onDelete) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!category.isDefault) {
+                    val label = stringResource(
+                        if (category.isHidden) R.string.library_unhide_category else R.string.library_hide_category,
+                        category.shownName(),
+                    )
+                    PlainTooltipIconButton(onClick = onToggleHidden, tooltip = label) {
+                        Icon(category.visibilityIcon(), contentDescription = label)
+                    }
+                }
+                CategoryMenu(category, onRename, onDelete)
+            }
+        },
     )
 }
 
 @Composable
 private fun CategoryMenu(
     category: CategoryEntity,
-    canHide: Boolean,
-    onToggleHidden: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
     ActionsMenu(
         MenuAction(stringResource(R.string.library_rename_category), onClick = onRename),
-        if (canHide) {
-            val label = if (category.isHidden) R.string.library_unhide_category else R.string.library_hide_category
-            MenuAction(stringResource(label), onClick = onToggleHidden)
-        } else {
-            null
-        },
         if (category.isDefault) null else MenuAction(stringResource(R.string.library_delete_category), onClick = onDelete),
     )
 }

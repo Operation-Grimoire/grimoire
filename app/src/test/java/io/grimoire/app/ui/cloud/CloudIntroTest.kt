@@ -11,6 +11,8 @@ import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.FakeIdentity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.OnboardingPreferences
+import io.grimoire.app.data.preferences.ExtensionChoices
+import io.grimoire.app.ui.screen.extensions.ExtensionSyncState
 import io.grimoire.app.data.preferences.Preference
 import io.grimoire.app.data.preferences.PreferenceStore
 import io.grimoire.app.data.preferences.TourPreferences
@@ -104,6 +106,78 @@ class CloudIntroTest {
         assertFalse(shouldShowCloudIntro(base.copy(readAloudActive = true)))
         assertFalse(shouldShowCloudIntro(base.copy(isResumed = false)))
         assertFalse(shouldShowCloudIntro(base.copy(updateCheckFinished = false)))
+    }
+
+    @Test
+    fun extensionQuestionRequiresSignedInAndAllQuietStartGates() {
+        val base = eligible().copy(accountState = AccountState.SignedIn(AccountInfo("sub", null, null)))
+        assertTrue(shouldAskExtensionSync(base))
+        assertFalse(shouldAskExtensionSync(base.copy(onboardingDone = false)))
+        assertFalse(shouldAskExtensionSync(base.copy(alreadySeen = true)))
+        assertFalse(shouldAskExtensionSync(base.copy(accountState = AccountState.Loading)))
+        assertFalse(shouldAskExtensionSync(base.copy(accountState = AccountState.Expired)))
+        assertFalse(
+            shouldAskExtensionSync(
+                base.copy(accountState = AccountState.SignedOut),
+            ),
+        )
+        assertFalse(shouldAskExtensionSync(base.copy(restoreFailed = true)))
+        assertFalse(shouldAskExtensionSync(base.copy(networkState = NetworkState.OFFLINE)))
+        assertFalse(shouldAskExtensionSync(base.copy(networkState = NetworkState.UNVALIDATED)))
+        assertFalse(shouldAskExtensionSync(base.copy(isOnFirstScreen = false)))
+        assertFalse(shouldAskExtensionSync(base.copy(launchedQuietly = false)))
+        assertFalse(shouldAskExtensionSync(base.copy(tourRunningOrDue = true)))
+        assertFalse(shouldAskExtensionSync(base.copy(otherDialogVisible = true)))
+        assertFalse(shouldAskExtensionSync(base.copy(readAloudActive = true)))
+        assertFalse(shouldAskExtensionSync(base.copy(isResumed = false)))
+        assertFalse(shouldAskExtensionSync(base.copy(updateCheckFinished = false)))
+    }
+
+    @Test
+    fun existingAccountGetsOneQuestionButAnAbsentOrStaleAdapterCannotAsk() = runTest(mainDispatcher) {
+        val store = InMemoryPreferenceStore()
+        val onboarding = OnboardingPreferences(store).apply { done.set(true); cloudIntroSeen.set(true) }
+        val tours = TourPreferences(store).apply {
+            completedVersion(TourId.Welcome.key).set(tourById(TourId.Welcome).version)
+        }
+        val user = AccountInfo("current", null, null)
+        val sync = makeAccountSync(FakeIdentity(AccountState.SignedIn(user)))
+        sync.start()
+        runCurrent()
+        fun vm() = CloudIntroViewModel(
+            onboarding, tours, sync, MutableNetwork(NetworkState.USABLE), { false }, SavedStateHandle(),
+        )
+        val question = vm()
+        val adapter = ExtensionSyncState(user.subject, ExtensionChoices())
+        fun CloudIntroViewModel.check(state: ExtensionSyncState?) {
+            evaluate(true, true, false, false, settleMillis = 0L, extensionState = state)
+            runCurrent()
+        }
+        val interrupted = vm()
+        interrupted.check(adapter)
+        assertEquals(user.subject, interrupted.questionAccount.value)
+        interrupted.evaluate(true, true, false, true, settleMillis = 0L, extensionState = adapter)
+        assertNull(interrupted.questionAccount.value)
+        interrupted.check(adapter)
+        assertNull(interrupted.questionAccount.value)
+        question.check(null)
+        assertNull(question.questionAccount.value)
+        question.check(adapter.copy(account = "previous"))
+        assertNull(question.questionAccount.value)
+        question.check(adapter)
+        assertEquals(user.subject, question.questionAccount.value)
+        assertFalse(question.visible.value)
+        val answers = mutableListOf<Boolean>()
+        question.answerExtensions({ answers.add(it) }, false)
+        question.answerExtensions({ answers.add(it) }, true)
+        question.check(adapter)
+        assertEquals(listOf(false), answers)
+        assertNull(question.questionAccount.value)
+        val fresh = vm()
+        fresh.check(adapter.copy(choices = ExtensionChoices(answered = true)))
+        assertNull(fresh.questionAccount.value)
+        fresh.check(adapter.copy(choices = ExtensionChoices(enabled = true, answered = true)))
+        assertNull(fresh.questionAccount.value)
     }
 
     @Test
@@ -370,6 +444,11 @@ class CloudIntroTest {
         sync.finishSignIn(BrowserResult.Redirect("grimoire://auth?code=ok"))
         runCurrent()
         assertTrue("Expected libraryChoice in AccountSync", sync.state.value.libraryChoice)
+        val waiting = CloudIntroViewModel(onboardingPrefs, tourPrefs, sync, network, { false }, SavedStateHandle())
+        waiting.evaluate(true, true, false, false, settleMillis = 0L,
+            extensionState = ExtensionSyncState(accountB.subject, ExtensionChoices()))
+        runCurrent()
+        assertNull(waiting.questionAccount.value)
         assertTrue("Expected popup sign-in to navigate to Account & sync for libraryChoice", vm.navigateToAccount.value)
         vm.consumeNavigateToAccount()
         assertFalse(vm.navigateToAccount.value)

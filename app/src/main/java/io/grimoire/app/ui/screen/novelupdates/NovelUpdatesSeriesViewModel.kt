@@ -15,7 +15,6 @@ import io.grimoire.app.domain.novelupdates.NovelUpdatesInfoRepository
 import io.grimoire.app.extension.ExtensionInstallCoordinator
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.InstallState
-import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.ui.screen.browse.loadErrorMessage
@@ -28,7 +27,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
 import javax.inject.Inject
 
 private const val TAG = "NuSeriesViewModel"
@@ -71,10 +69,7 @@ class NovelUpdatesSeriesViewModel @Inject constructor(
     /** Per-package install progress/errors, keyed by package name. */
     val installStates: StateFlow<Map<String, InstallState>> = coordinator.installStates
 
-    /** Head of the coordinator-backed FIFO queue of APKs awaiting the Android installer in SYSTEM mode. */
-    val pendingSystemInstall: StateFlow<File?> = coordinator.pendingSystemInstall
 
-    val pendingTofu: StateFlow<TofuConfirmationRequest?> = coordinator.pendingTofu
 
     init {
         load()
@@ -142,20 +137,6 @@ class NovelUpdatesSeriesViewModel @Inject constructor(
 
     fun install(item: ExtensionItem.Available) {
         coordinator.install(item.remote)
-    }
-
-    fun approveTofu() = coordinator.approveTofu()
-    fun declineTofu() = coordinator.declineTofu()
-
-    fun claimPendingSystemInstall(file: File): Boolean = coordinator.claimPendingSystemInstall(file)
-
-    /**
-     * Called after a system install dialog finishes; refreshes and re-resolves
-     * the links so a freshly-installed source flips from "Install" to "Open".
-     */
-    fun onInstallResult() {
-        coordinator.onSystemInstallResult()
-        (state.value as? NuSeriesState.Loaded)?.let { refreshSourceLinks(it.series) }
     }
 
     fun dismissInstallError(pkg: String) {

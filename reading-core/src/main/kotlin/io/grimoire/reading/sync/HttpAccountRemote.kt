@@ -29,6 +29,22 @@ class HttpAccountRemote private constructor(
         return http.read(http.call("GET", "/v1/devices?$query"), ::readDeviceListPage)
     }
 
+    override suspend fun listExtensions(nextToken: String?): AccountExtensions {
+        val path = if (nextToken == null) "/v1/extensions"
+        else "/v1/extensions?nextToken=${SyncHttpClient.percent(nextToken)}"
+        return http.read(http.call("GET", path), ::readAccountExtensions)
+    }
+
+    /** Requests a page bounded by the total number of repositories and sources combined. */
+    suspend fun listExtensions(nextToken: String? = null, maxResults: Int): AccountExtensions {
+        require(maxResults > 0) { "The page size must be positive" }
+        val query = buildString {
+            append("maxResults=").append(maxResults)
+            if (nextToken != null) append("&nextToken=").append(SyncHttpClient.percent(nextToken))
+        }
+        return http.read(http.call("GET", "/v1/extensions?$query"), ::readAccountExtensions)
+    }
+
     override suspend fun deleteDevice(deviceId: String) {
         http.call("DELETE", "/v1/devices/${SyncHttpClient.percent(deviceId)}")
     }

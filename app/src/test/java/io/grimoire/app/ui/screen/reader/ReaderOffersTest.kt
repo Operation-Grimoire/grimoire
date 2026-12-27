@@ -47,6 +47,26 @@ class ReaderOffersTest {
 
     // Opening
 
+    @Test fun aRereadFinishedElsewhereOpensAtTheTopWithoutAnnouncingAMove() {
+        val opening = readerOpening(chapter(.45f, read = true), chapter(1f, read = true), true)
+        assertTrue(opening.resetToStart)
+        assertFalse(opening.moved)
+    }
+
+    @Test fun reopeningTheEndIgnoresAnchorsButKeepsTheReadMarkAndStoredProgress() {
+        val end = chapter(1f, read = true, anchor = 42)
+        val partial = end.copy(readProgress = 0.43f)
+        for (asked in listOf(false, true)) {
+            val opening = readerOpening(end, end, asked)
+            assertTrue(opening.resetToStart)
+            assertTrue(opening.chapter.read)
+            assertEquals(1f, opening.chapter.readProgress)
+            assertFalse(opening.moved)
+            assertFalse(opening.finished)
+            assertFalse(readerOpening(partial, partial, asked).resetToStart)
+        }
+    }
+
     @Test fun aChapterOpensAtThePlaceThatCameInTime() {
         val opening = readerOpening(chapter(0.38f, anchor = 12), chapter(0.8f), asked = true)
         assertEquals(0.8f, opening.chapter.readProgress)

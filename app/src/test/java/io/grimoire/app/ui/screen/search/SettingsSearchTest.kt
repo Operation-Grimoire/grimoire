@@ -1,6 +1,9 @@
 package io.grimoire.app.ui.screen.search
 
 import io.grimoire.app.R
+import io.grimoire.app.auth.account.AccountInfo
+import io.grimoire.app.auth.account.AccountState
+import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.ui.settings.SettingEntry
 import io.grimoire.app.ui.settings.SettingNeed
 import io.grimoire.app.ui.settings.SettingsPage
@@ -15,6 +18,14 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /** Searches the strings the app ships, so a translation that can't be found shows up here. */
 class SettingsSearchTest {
+    @Test fun extensionSearchRequiresAMatchingSettledAccount() {
+        val current = AccountSyncState(AccountState.SignedIn(AccountInfo("a", null, null)))
+        assertTrue(extensionSearchAvailable("a", current))
+        assertFalse(extensionSearchAvailable("b", current))
+        assertFalse(extensionSearchAvailable("a", current.copy(libraryChoice = true)))
+        assertFalse(extensionSearchAvailable(null, AccountSyncState()))
+    }
+
     private val everything = SettingNeed.entries.toSet()
 
     private fun search(query: String, language: String = "", met: Set<SettingNeed> = everything): List<SettingEntry> =
@@ -147,6 +158,16 @@ class SettingsSearchTest {
         assertEquals(setOf(SettingNeed.HiddenUnlocked), met(unlocked = true))
         // Without a PIN there is nothing to unlock.
         assertEquals(setOf(SettingNeed.NoPin), met(hasPin = false, unlocked = true))
+    }
+
+    @Test fun extensionSwitchRequiresBothASessionAndAnAdapter() {
+        fun canFind(signedIn: Boolean, available: Boolean): Boolean {
+            val needs = metNeeds(false, false, signedIn, false, false, extensionSyncAvailable = available)
+            return SettingEntry.SyncExtensions in search("Repositories and extensions", met = needs)
+        }
+        assertFalse(canFind(false, true))
+        assertFalse(canFind(true, false))
+        assertTrue(canFind(true, true))
     }
 
     @Test fun anEntryIsLeftOutUntilItsNeedHolds() {

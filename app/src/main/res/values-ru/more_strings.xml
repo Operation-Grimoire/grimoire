@@ -25,7 +25,7 @@
     <!-- More -->
     <string name="more_title">Ещё</string>
     <string name="more_incognito">Инкогнито</string>
-    <string name="incognito_banner">История приостановлена</string>
+    <string name="incognito_banner">То, что вы читаете, не сохраняется и не синхронизируется.</string>
     <string name="more_updates">Обновления</string>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d новая глава в вашей библиотеке</item>
@@ -264,7 +264,7 @@
     <string name="tts_error_source_unavailable">Источник недоступен. Скачайте главу, чтобы слушать офлайн</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Приостанавливает историю и синхронизацию чтения</string>
+    <string name="more_incognito_summary">То, что вы читаете, не сохраняется и не синхронизируется.</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d новая</item><item quantity="few">%1$d новые</item><item quantity="many">%1$d новых</item><item quantity="other">%1$d новой</item></plurals>
     <string name="more_history_today">Читали сегодня</string>
     <string name="more_history_yesterday">Читали вчера</string>

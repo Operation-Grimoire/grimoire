@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="other">保存も閲覧もしていないキャッシュ済みの小説 %1$d作品</item></plurals>
     <string name="data_chapter_text">章のテキスト</string>
     <string name="data_chapter_images">章の画像</string>
-    <string name="data_book_files">インポートした EPUB ファイル</string>
+    <string name="data_book_files">インポートした本</string>
+    <string name="data_removed_books">削除した本のファイル</string>
+    <string name="data_delete_removed_title">ライブラリから削除した本のファイルを削除しますか？</string>
+    <string name="data_delete_files">ファイルを削除</string>
+    <string name="data_clear_removed_message">この端末から %1$s を削除しますか？Book Locker にないファイルは再ダウンロードできません。</string>
+    <string name="data_clear_removed_failed">一部のファイルを削除できませんでした。もう一度お試しください。</string>
     <string name="data_cover_cache">表紙のキャッシュ</string>
     <string name="data_database">ライブラリデータ</string>
     <string name="data_installer_files">インストーラファイル</string>

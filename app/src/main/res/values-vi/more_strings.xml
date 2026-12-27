@@ -25,7 +25,7 @@
     <!-- More -->
     <string name="more_title">Thêm</string>
     <string name="more_incognito">Ẩn danh</string>
-    <string name="incognito_banner">Lịch sử đang tạm dừng</string>
+    <string name="incognito_banner">Nội dung bạn đọc không được lưu hay đồng bộ.</string>
     <string name="more_updates">Cập nhật</string>
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d chương mới trong thư viện của bạn</item>
@@ -258,7 +258,7 @@
     <string name="tts_error_source_unavailable">Nguồn không khả dụng. Hãy tải chương xuống để nghe ngoại tuyến</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Tạm dừng lịch sử và đồng bộ việc đọc</string>
+    <string name="more_incognito_summary">Nội dung bạn đọc không được lưu hay đồng bộ.</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d mới</item></plurals>
     <string name="more_history_today">Đã đọc hôm nay</string>
     <string name="more_history_yesterday">Đã đọc hôm qua</string>

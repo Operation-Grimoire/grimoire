@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Repositorys und Erweiterungen</string>
+    <string name="extsync_subtitle">Fragt vor dem Hinzufügen oder Installieren</string>
+    <string name="extsync_detail">Fragt auf jedem Gerät vor dem Hinzufügen oder Installieren</string>
+    <string name="extsync_footer">Das zuletzt geöffnete Kapitel jedes Romans und die Uhrzeit erscheinen auch auf anderen Geräten. Der übrige Verlauf, Erweiterungseinstellungen, Anmeldungen, Cookies, vertrauenswürdige Schlüssel, nicht öffentliche Repository-Adressen und App-Einstellungen bleiben hier.</string>
+    <string name="extsync_ask_title">Repositorys und Erweiterungen synchronisieren?</string>
+    <string name="extsync_ask_sends">Sendet öffentliche Repository-Adressen und die Namen installierter Erweiterungen</string>
+    <string name="extsync_ask_never_auto">Vor dem Hinzufügen, Vertrauen oder Installieren wird auf jedem Gerät gefragt</string>
+    <string name="extsync_address_notice">Die vollständigen Repository-Adressen werden in deinem Konto gespeichert. Lass diese Option ausgeschaltet, wenn eine Adresse geheim ist.</string>
+    <string name="extsync_ask_no">Aus lassen</string>
+    <string name="extsync_ask_yes">Einschalten</string>
+    <string name="extsync_ask_footer">Jederzeit unter Konto und Synchronisierung änderbar</string>
+    <string name="extsync_card_title">Von deinen anderen Geräten</string>
+    <string name="extsync_new">Neues Repository</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">Neues Repository, %1$d Erweiterung</item>
+        <item quantity="other">Neues Repository, %1$d Erweiterungen</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d Erweiterung</item>
+        <item quantity="other">%1$d Erweiterungen</item>
+    </plurals>
+    <string name="extsync_no">Nicht auf diesem Gerät</string>
+    <string name="extsync_other">Auf deinen anderen Geräten installiert</string>
+    <string name="extsync_warning">Nicht von Grimoire betrieben. Nur hinzufügen, wenn du den Betreibern von %1$s vertraust.</string>
+    <string name="extsync_unavailable">Für dieses Smartphone nicht verfügbar</string>
+    <string name="extsync_system">Android fragt für jede Erweiterung einzeln nach.</string>
+    <string name="extsync_add_install">Hinzufügen und %1$d installieren</string>
+    <plurals name="extsync_install">
+        <item quantity="one">%1$d Erweiterung installieren</item>
+        <item quantity="other">%1$d Erweiterungen installieren</item>
+    </plurals>
+    <string name="extsync_limit">Bis zu 50 Repositorys werden synchronisiert. Weitere funktionieren auf diesem Gerät.</string>
+    <string name="extsync_extension_limit">Bis zu 500 Erweiterungen werden synchronisiert. Weitere funktionieren auf diesem Gerät.</string>
+    <string name="extsync_local">Bleibt auf diesem Gerät. Nur öffentliche HTTPS-Adressen werden synchronisiert.</string>
+    <string name="extsync_stays">Bleibt auf diesem Gerät</string>
+    <string name="extsync_review">Prüfen</string>
+    <string name="extsync_bad_address">Dieses Smartphone kann die Repository-Adresse nicht genau so verwenden. Es wurde nichts geändert.</string>
+</resources>

@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">الأخيرة, آخر قراءة</string>
-    <string name="search_words_incognito">خاص, إيقاف السجل</string>
+    <string name="search_words_incognito">خاص، السجلّ، تقدّم القراءة، المزامنة</string>
     <string name="search_words_update_problems">تحذيرات, أخطاء, فشل</string>
     <string name="search_words_parallel_downloads">متزامنة, في وقت واحد, سرعة</string>
     <string name="search_words_update_check">إصدار جديد, ترقية</string>

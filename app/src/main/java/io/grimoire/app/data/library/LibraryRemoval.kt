@@ -36,9 +36,8 @@ data class RemovedNovels(val ids: Set<Long>, val canUndo: Boolean, val at: Long)
  * A novel can be found again at its source, so it goes at once and can be put back. An imported
  * book cannot, so one among them is enough to ask first. The desktop app has the same rule.
  *
- * Leaving the library changes only that. Category, rating, settings, chapters and the original
- * file stay on the device, so putting a novel back restores them, also after a sync has sent the
- * removal: the account then hears that the novel is in the library again.
+ * Leaving the library keeps metadata and reading state. RemovedBookFiles separately checks
+ * whether a local copy can be recovered from the Book Locker before reclaiming any storage.
  */
 @Singleton
 class LibraryRemoval internal constructor(

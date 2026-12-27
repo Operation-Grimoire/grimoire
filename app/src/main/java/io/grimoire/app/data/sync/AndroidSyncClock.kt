@@ -68,6 +68,8 @@ interface AnchorStore {
  * another device's monotonic clock has nothing to do with this one's.
  */
 class PreferencesAnchorStore(private val preferences: SharedPreferences) : AnchorStore {
+    constructor(context: Context) : this(context.getSharedPreferences(FILE, Context.MODE_PRIVATE))
+
     override fun load(): MonotonicAnchor? = preferences.getString(ANCHOR, null)?.let(::decodeAnchor)
 
     override fun save(anchor: MonotonicAnchor?) = preferences.edit {

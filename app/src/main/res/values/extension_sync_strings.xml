@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Repositories and extensions</string>
+    <string name="extsync_subtitle">Asks before adding or installing</string>
+    <string name="extsync_detail">Asks on each device before adding or installing</string>
+    <string name="extsync_footer">The last chapter you opened in each novel and its time also show on your other devices. The rest of your reading history, extension settings, logins, cookies, trusted keys, non-public repository addresses and app settings stay on this device.</string>
+    <string name="extsync_ask_title">Sync repositories and extensions?</string>
+    <string name="extsync_ask_sends">Sends your public repository addresses and installed extension names</string>
+    <string name="extsync_ask_never_auto">Nothing is added, trusted or installed on any device without asking</string>
+    <string name="extsync_address_notice">Full repository addresses are saved to your account. Keep this off if an address is secret.</string>
+    <string name="extsync_ask_no">Keep off</string>
+    <string name="extsync_ask_yes">Turn on</string>
+    <string name="extsync_ask_footer">Change anytime in Account &amp; sync</string>
+    <string name="extsync_card_title">From your other devices</string>
+    <string name="extsync_new">New repository</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">New repository, %1$d extension</item>
+        <item quantity="other">New repository, %1$d extensions</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d extension</item>
+        <item quantity="other">%1$d extensions</item>
+    </plurals>
+    <string name="extsync_no">Not on this device</string>
+    <string name="extsync_other">Installed on your other devices</string>
+    <string name="extsync_warning">Not run by Grimoire. Add it only if you trust the people behind %1$s.</string>
+    <string name="extsync_unavailable">Not available for this phone</string>
+    <string name="extsync_system">Android will ask you to confirm each extension one at a time.</string>
+    <string name="extsync_add_install">Add and install %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="one">Install %1$d extension</item>
+        <item quantity="other">Install %1$d extensions</item>
+    </plurals>
+    <string name="extsync_limit">Up to 50 repositories can sync. Extra ones still work on this device.</string>
+    <string name="extsync_extension_limit">Up to 500 extensions can sync. Extra ones still work on this device.</string>
+    <string name="extsync_local">Stays on this device. Only public HTTPS addresses sync.</string>
+    <string name="extsync_stays">Stays on this device</string>
+    <string name="extsync_review">Review</string>
+    <string name="extsync_bad_address">This phone can’t use this exact repository address. Nothing has changed.</string>
+</resources>

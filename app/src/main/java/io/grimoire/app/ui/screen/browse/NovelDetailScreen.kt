@@ -4,7 +4,6 @@ import io.grimoire.app.ui.component.shownName
 import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.launchPicker
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,12 +52,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.grimoire.app.R
+import io.grimoire.app.ui.screen.extensions.LocalInstallDialogOpen
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -77,7 +76,6 @@ import io.grimoire.app.ui.component.ScrollToTopButton
 import io.grimoire.app.ui.component.rememberDelayedVisibility
 import io.grimoire.app.ui.component.rememberShimmerAlpha
 import io.grimoire.app.ui.component.showScrollToTop
-import io.grimoire.app.ui.screen.extensions.TofuTrustDialog
 import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlock
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.app.ui.tour.tourTarget
@@ -152,27 +150,7 @@ fun NovelDetailScreen(
     val missingSourceName by viewModel.missingSourceName.collectAsState()
     val missingSourceAvailable by viewModel.missingSourceAvailable.collectAsState()
     val missingSourceInstallState by viewModel.missingSourceInstallState.collectAsState()
-    val pendingTofu by viewModel.pendingTofu.collectAsState()
-    val pendingSystemInstall by viewModel.pendingSystemInstall.collectAsState()
     val detailContext = LocalContext.current
-    val missingInstallLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { viewModel.onSystemInstallResult() }
-    LaunchedEffect(pendingSystemInstall) {
-        val file = pendingSystemInstall ?: return@LaunchedEffect
-        if (viewModel.claimPendingSystemInstall(file)) {
-            val uri = FileProvider.getUriForFile(
-                detailContext,
-                "${detailContext.packageName}.provider",
-                file,
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            missingInstallLauncher.launch(intent)
-        }
-    }
     val migrateFromTitle by viewModel.migrateFromTitle.collectAsState()
     val refreshSummary by viewModel.refreshSummary.collectAsState()
 
@@ -355,14 +333,7 @@ fun NovelDetailScreen(
     }
 
     // One dialog at a time: the trust question takes over until it is answered.
-    val trustRequest = pendingTofu
-    if (trustRequest != null) {
-        TofuTrustDialog(
-            request = trustRequest,
-            onApprove = viewModel::approveTofu,
-            onDecline = viewModel::declineTofu,
-        )
-    } else if (showMissingSourceDialog) {
+    if (!LocalInstallDialogOpen.current && showMissingSourceDialog) {
         MissingSourceDialog(
             sourceName = missingSourceName,
             canInstall = missingSourceAvailable != null,

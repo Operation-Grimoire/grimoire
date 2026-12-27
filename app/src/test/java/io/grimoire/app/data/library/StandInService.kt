@@ -68,6 +68,13 @@ internal class StandInService : SyncRemote {
             is SyncEdit.PutResume ->
                 SyncRecord.Resume(edit.novelId, edit.chapterId, edit.anchor, ++seq, hlc, edit.chapterTitle, edit.chapterNumber)
             is SyncEdit.DeleteCategory -> SyncRecord.Deleted(edit.target, ++seq, hlc)
+            is SyncEdit.PutRepo -> SyncRecord.Repo(
+                edit.repoId, edit.added != false, edit.name, edit.android, edit.desktop, ++seq, hlc,
+            )
+            is SyncEdit.PutSource -> SyncRecord.Source(
+                edit.sourceId, edit.packageName, edit.installed, ++seq, hlc, edit.repoId, edit.name, edit.lang,
+            )
+            is SyncEdit.PutChapterMarks -> error("PutChapterMarks is sent as chapterMarks, not a single edit")
         }
         records[record.ref] = record
         return record

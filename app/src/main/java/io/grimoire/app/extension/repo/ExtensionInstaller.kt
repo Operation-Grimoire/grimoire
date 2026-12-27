@@ -6,6 +6,8 @@ import io.grimoire.app.R
 import io.grimoire.app.di.GitHubAuthorized
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -20,7 +22,7 @@ import javax.inject.Singleton
 class HashMismatchException(
     val expected: String,
     val actual: String,
-) : Exception("Downloaded APK hash did not match: expected $expected, got $actual")
+) : Exception("Downloaded APK hash did not match")
 
 class ApkTooLargeException(
     val maxBytes: Long,
@@ -67,9 +69,8 @@ class ExtensionInstaller internal constructor(
         maxBytes: Long = DEFAULT_MAX_APK_BYTES,
         onProgress: (bytesRead: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): Result<DownloadedApk> = withContext(Dispatchers.IO) {
-        runCatching {
+        repositoryRequest(apkUrl) {
             targetFile.parentFile?.mkdirs()
-            val digest = MessageDigest.getInstance("SHA-256")
             val req = Request.Builder()
                 .url(apkUrl)
                 .apply {
@@ -78,76 +79,85 @@ class ExtensionInstaller internal constructor(
                     }
                 }
                 .build()
-            val direct = client.newCall(req).execute()
-            val asset = GitHubReleaseAsset.parse(apkUrl)
-            // Public APKs use direct downloads. Private release URLs can
-            // reject browser-style auth, requiring the existing API path.
-            val download = if ((direct.code == 401 || direct.code == 404) && asset != null) {
-                direct.close()
-                val apiRequest = Request.Builder()
-                    .url(resolveAssetApiUrl(asset))
-                    .header("Accept", "application/octet-stream")
-                    .build()
-                client.newCall(apiRequest).execute()
-            } else {
-                direct
-            }
-            var read = 0L
-            try {
-                download.use { response ->
-                    if (!response.isSuccessful) failResponse(
-                        response,
-                        httpErrorMessage(response.code),
-                    )
-                    val body = response.body!!
-                    val contentLength = body.contentLength()
-                    if (contentLength > maxBytes) {
-                        throw ApkTooLargeException(maxBytes)
-                    }
-                    val total = contentLength.coerceAtLeast(0L)
-                    onProgress(read, total)
-                    targetFile.outputStream().buffered().use { out ->
-                        body.byteStream().use { input ->
-                            val buf = ByteArray(64 * 1024)
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                read += n
-                                if (read > maxBytes) {
-                                    throw ApkTooLargeException(maxBytes)
-                                }
-                                out.write(buf, 0, n)
-                                digest.update(buf, 0, n)
-                                onProgress(read, total)
-                            }
-                        }
-                    }
+            val direct = client.newCall(req)
+            direct.executeCancellable { response ->
+                val asset = GitHubReleaseAsset.parse(apkUrl)
+                if ((response.code == 401 || response.code == 404) && asset != null) {
+                    response.close()
+                    val apiRequest = Request.Builder()
+                        .url(resolveAssetApiUrl(asset))
+                        .header("Accept", "application/octet-stream")
+                        .build()
+                    client.newCall(apiRequest).executeCancellable { copy(it, targetFile, maxBytes, expectedSha256, onProgress) }
+                } else {
+                    copy(response, targetFile, maxBytes, expectedSha256, onProgress)
                 }
-                val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                if (expectedSha256 != null && !actual.equals(expectedSha256.trim(), ignoreCase = true)) {
-                    throw HashMismatchException(expectedSha256, actual)
-                }
-                DownloadedApk(file = targetFile, sha256 = actual, bytes = read)
-            } catch (t: Throwable) {
-                targetFile.delete()
-                throw t
             }
         }
     }
 
+    private suspend fun copy(
+        response: Response,
+        targetFile: File,
+        maxBytes: Long,
+        expectedSha256: String?,
+        onProgress: (Long, Long) -> Unit,
+    ): DownloadedApk {
+        val digest = MessageDigest.getInstance("SHA-256")
+        var read = 0L
+        try {
+            if (!response.isSuccessful) failResponse(
+                response,
+                httpErrorMessage(response.code),
+            )
+            val body = response.body!!
+            val contentLength = body.contentLength()
+            if (contentLength > maxBytes) {
+                throw ApkTooLargeException(maxBytes)
+            }
+            val total = contentLength.coerceAtLeast(0L)
+            onProgress(read, total)
+            targetFile.outputStream().buffered().use { out ->
+                body.byteStream().use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        read += n
+                        if (read > maxBytes) {
+                            throw ApkTooLargeException(maxBytes)
+                        }
+                        out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
+                        onProgress(read, total)
+                    }
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (expectedSha256 != null && !actual.equals(expectedSha256.trim(), ignoreCase = true)) {
+                throw HashMismatchException(expectedSha256, actual)
+            }
+            return DownloadedApk(file = targetFile, sha256 = actual, bytes = read)
+        } catch (t: Throwable) {
+            targetFile.delete()
+            throw t
+        }
+    }
+
     /** Look up the numeric asset id for [asset] and return its API download URL. */
-    private fun resolveAssetApiUrl(asset: GitHubReleaseAsset): String {
+    private suspend fun resolveAssetApiUrl(asset: GitHubReleaseAsset): String {
         val req = Request.Builder()
             .url(asset.releaseByTagUrl())
             .header("Accept", "application/vnd.github+json")
             .build()
-        val body = client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) failResponse(resp, "HTTP ${resp.code} for ${asset.releaseByTagUrl()}")
+        val body = client.newCall(req).executeCancellable { resp ->
+            if (!resp.isSuccessful) failResponse(resp, "HTTP ${resp.code}")
             resp.body!!.string()
         }
         val release = json.decodeFromString<GitHubRelease>(body)
         val match = release.assets.firstOrNull { it.name == asset.name }
-            ?: error("Release ${asset.tag} has no asset named ${asset.name}")
+            ?: error("Missing release asset")
         return asset.assetDownloadUrl(match.id)
     }
 

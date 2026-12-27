@@ -14,10 +14,22 @@ data class Hlc(val wallMillis: Long, val counter: Int, val deviceId: String) : C
 
     /** A stamp of [device] that is newer than this one. */
     fun after(device: String): Hlc =
-        if (counter < MAX_COUNTER) Hlc(wallMillis, counter + 1, device) else Hlc(wallMillis + 1, 0, device)
+        if (counter + 1 < CORRECTION_START) Hlc(wallMillis, counter + 1, device) else Hlc(wallMillis + 1, 0, device)
+
+    internal val isCorrection get() = counter >= CORRECTION_START
 
     companion object {
         const val MAX_COUNTER = 65_535
+
+        // A corrected extension time can precede the latest accepted library stamp. Reserve
+        // the top 1,024 ticks so even a long-since superseded local edit cannot share its HLC.
+        private const val CORRECTION_START = MAX_COUNTER - 1_023
+
+        internal fun corrected(wall: Long, device: String, previous: Hlc?): Hlc {
+            if (previous == null || previous.wallMillis < wall) return Hlc(wall, CORRECTION_START, device)
+            if (previous.counter == MAX_COUNTER) return Hlc(previous.wallMillis + 1, CORRECTION_START, device)
+            return Hlc(previous.wallMillis, maxOf(CORRECTION_START, previous.counter + 1), device)
+        }
 
         /** The service refuses a stamp further ahead of its own time than this. */
         const val MAX_AHEAD_MILLIS = 2 * 60 * 1000L

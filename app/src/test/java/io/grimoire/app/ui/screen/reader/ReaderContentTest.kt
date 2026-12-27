@@ -146,7 +146,7 @@ class ReaderContentTest {
         val fromSync = open(500 / 509f)
         assertNull(fromSync.notice())
         assertEquals(PageTarget(2, top = second), fromSync.opening)
-        assertEquals(PageTarget(5), open(1f).opening)
+        assertEquals(PageTarget(0), open(1f).opening)
         assertNull(open(0f).opening)
 
         // This device's own position is in another paragraph: that one counts, for the chapter's text may have changed.
@@ -166,7 +166,26 @@ class ReaderContentTest {
         assertNull(empty.opening)
     }
 
-    @Test fun anUnreadFinishedChapterOpensAtStartEvenWithSavedLocalAnchors() = runBlocking {
+    @Test fun aPrivatePageCanUseAnExistingAnchorWithoutRegisteringOrWritingAnything() = runBlocking {
+        val key = ChapterKey(NovelKey(17, "/novel"), "/chapter")
+        val observation = ChapterStorageObservation(key, "scope", "generation", ChapterContentPresence.SAVED)
+        val content = androidReaderContent(1, key, LoadedChapter(pages, ChapterOrigin.SAVED, "revision", observation))
+        val checkpoints = ReaderCheckpoints(object : ReadingCheckpointDao {
+            override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? =
+                error("No private checkpoint registration")
+            override suspend fun commit(command: CheckpointCommand): CheckpointCommit = error("No private checkpoint")
+            override suspend fun read(key: ChapterKey) = content.projection.capture(2)
+        })
+        val page = prepareReaderCheckpoint(content, checkpoints, null, readOnly = true)
+        assertEquals(2, page.target().index)
+        val privateLoad = requireNotNull(page.checkpoint)
+        checkpoints.userPosition(privateLoad)
+        assertNull(checkpoints.capture(privateLoad, 3))
+        checkpoints.flush()
+        Unit
+    }
+
+    @Test fun aFinishedChapterOpensAtStartWithEitherReadMarkEvenWithSavedLocalAnchors() = runBlocking {
         val loaded = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SOURCE))
         val endAnchor = loaded.projection.capture(4)!!
         val dao = object : ReadingCheckpointDao {
@@ -184,9 +203,11 @@ class ReaderContentTest {
         // Partial progress below 1.0 still restores the saved anchor (index 4).
         val partial = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 0.5f, read = false)
         assertEquals(PageTarget(4), partial.opening)
-        // Read chapter at 1.0 still opens at the end.
+        val rereading = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 0.5f, read = true)
+        assertEquals(PageTarget(4), rereading.opening)
+        // A reread starts at the title only at the end.
         val readEnd = prepareReaderCheckpoint(loaded, checkpoints, LegacyReaderViewport(4, 17), readProgress = 1f, read = true)
-        assertEquals(PageTarget(4), readEnd.opening)
+        assertEquals(PageTarget(0), readEnd.opening)
         // Unread chapter stopped at the bottom before automatic mark-as-read (stored as UNFINISHED_END)
         // reopens at the last paragraph, NOT at 0, and stays at 99% after pause (live = null).
         val unfinishedEnd = storedPlace(read = false, place = 1.0).toFloat()

@@ -16,6 +16,8 @@ data class AccountUsage(
     val categories: Long,
     val sources: Long,
     val devices: Long,
+    /** Live custom repositories, present when extension sync is enabled or migrated on the account. */
+    val repos: Long? = null,
 )
 
 /** Summary returned by `GET /v1/account`. */
@@ -53,6 +55,15 @@ data class DeviceListPage(
     val nextToken: String? = null,
 )
 
+/** One page of live repositories and extensions returned by `GET /v1/extensions`. */
+data class AccountExtensions(
+    val repos: List<SyncRecord.Repo>,
+    val sources: List<SyncRecord.Source>,
+    /** Fails closed when absent or unknown so hidden-content gating never leaks. */
+    val hasHiddenContent: Boolean = true,
+    val nextToken: String? = null,
+)
+
 /**
  * Account and device management endpoints of the sync service. Reports every
  * failure as a [SyncRemoteException].
@@ -64,6 +75,10 @@ interface AccountRemote {
     /** Lists registered devices for the signed-in account, paginated by [nextToken]. */
     suspend fun listDevices(nextToken: String? = null, maxResults: Int = DEFAULT_DEVICES_PAGE): DeviceListPage
 
+    /** Lists live synced repositories and extensions (`GET /v1/extensions`), paginated by [nextToken]. */
+    suspend fun listExtensions(nextToken: String? = null): AccountExtensions =
+        throw UnsupportedOperationException("This remote does not list extensions")
+
     /** Removes a registered device. Idempotent. */
     suspend fun deleteDevice(deviceId: String)
 
@@ -73,4 +88,27 @@ interface AccountRemote {
     companion object {
         const val DEFAULT_DEVICES_PAGE = 50
     }
+}
+
+/**
+ * Only expose a completed account view. Any hidden page (including an unknown flag)
+ * protects the whole result. A missing kind on one page does not end pagination.
+ */
+suspend fun AccountRemote.listAllExtensions(): AccountExtensions {
+    val repos = mutableListOf<SyncRecord.Repo>()
+    val sources = mutableListOf<SyncRecord.Source>()
+    val seen = hashSetOf<String>()
+    var hidden = false
+    var token: String? = null
+    do {
+        val page = listExtensions(token)
+        repos += page.repos
+        sources += page.sources
+        hidden = hidden || page.hasHiddenContent
+        token = page.nextToken
+        if (token != null && (token.isBlank() || !seen.add(token))) {
+            throw SyncRemoteException(RemoteFailure.INVALID, "Extension listing did not advance")
+        }
+    } while (token != null)
+    return AccountExtensions(repos, sources, hidden)
 }

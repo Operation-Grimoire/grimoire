@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">Livros EPUB e TXT importados</string>
     <string name="account_what_syncs_pin">PIN das categorias ocultas</string>
     <string name="account_what_syncs_reading">Capítulos lidos e posição de leitura</string>
+    <string name="account_what_syncs_private">No modo anônimo, nada do que você lê é salvo ou sincronizado. Os capítulos que você marca manualmente como lidos ou não lidos continuam sendo sincronizados.</string>
     <string name="account_what_syncs_library">Biblioteca, categorias e avaliações</string>
     <string name="account_library_choice_title">Esta biblioteca foi sincronizada com outra conta</string>
     <string name="account_library_choice_body">As novels, categorias e capítulos lidos serão adicionados a esta conta. As avaliações deste dispositivo podem substituir as da conta.</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">Remova alguns livros ou faça upgrade e sincronize de novo.</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s de %2$s</string>
+    <string name="book_locker_trial">%1$s (Teste)</string>
+    <string name="book_locker_manage_files">Gerenciar arquivos do Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s de %2$s usados.</string>
     <string name="cloud_intro_title">Continue de onde você parou</string>
     <string name="cloud_intro_subtitle">O Grimoire Cloud mantém sua leitura sincronizada em todos os seus dispositivos.</string>

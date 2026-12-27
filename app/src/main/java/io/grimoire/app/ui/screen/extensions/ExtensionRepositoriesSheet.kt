@@ -29,12 +29,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.grimoire.app.extension.repo.localAddresses
 import io.grimoire.app.R
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.ui.PendingAddRepo
@@ -55,10 +60,11 @@ internal sealed interface RepoPage {
 @Composable
 internal fun ExtensionRepositoriesSheet(
     page: RepoPage,
+    sync: ExtensionSyncState? = null,
     onPage: (RepoPage) -> Unit,
     repos: List<RepoEntity>,
-    onAdd: (name: String, url: String) -> Unit,
-    onUpdate: (repo: RepoEntity, name: String, url: String) -> Unit,
+    onAdd: suspend (name: String, url: String) -> Boolean,
+    onUpdate: suspend (repo: RepoEntity, name: String, url: String) -> Boolean,
     onToggle: (RepoEntity) -> Unit,
     onRemove: (RepoEntity) -> Unit,
     onDismiss: () -> Unit,
@@ -90,9 +96,19 @@ internal fun ExtensionRepositoriesSheet(
                         )
                     } else {
                         LazyColumn {
+                            if (sync != null && sync.choices.enabled) {
+                                if (sync.excessUrls.isNotEmpty()) item { LimitNote(R.string.extsync_limit) }
+                                if (sync.extensionLimit) item { LimitNote(R.string.extsync_extension_limit) }
+                            }
                             items(repos, key = { it.id }) { repo ->
                                 RepoRow(
                                     repo = repo,
+                                    note = when {
+                                        sync == null || !sync.choices.enabled -> null
+                                        repo.indexUrl in sync.localOnlyUrls -> R.string.extsync_local
+                                        repo.indexUrl in sync.excessUrls -> R.string.extsync_stays
+                                        else -> null
+                                    },
                                     onToggle = { onToggle(repo) },
                                     onEdit = { onPage(RepoPage.Edit(repo)) },
                                     onRemove = { onPage(RepoPage.Remove(repo)) },
@@ -102,20 +118,23 @@ internal fun ExtensionRepositoriesSheet(
                     }
                 }
                 is RepoPage.Add -> RepoForm(
+                    repos = repos,
                     title = stringResource(R.string.extensions_add_repository),
                     confirmLabel = stringResource(R.string.extensions_add_repository),
                     initialName = page.prefill?.name.orEmpty(),
                     initialUrl = page.prefill?.url.orEmpty(),
                     onBack = toList,
-                    onConfirm = { name, url -> onAdd(name, url); toList() },
+                    onConfirm = onAdd,
                 )
                 is RepoPage.Edit -> RepoForm(
+                    repos = repos,
                     title = stringResource(R.string.extensions_edit_repository),
                     confirmLabel = stringResource(R.string.action_save),
                     initialName = page.repo.name,
                     initialUrl = page.repo.indexUrl,
+                    editing = page.repo.id,
                     onBack = toList,
-                    onConfirm = { name, url -> onUpdate(page.repo, name, url); toList() },
+                    onConfirm = { name, url -> onUpdate(page.repo, name, url) },
                 )
                 is RepoPage.Remove -> {
                     SheetPageHeader(stringResource(R.string.extensions_repo_remove_title, page.repo.name), onBack = toList)
@@ -167,14 +186,32 @@ internal fun SheetPageHeader(
 }
 
 @Composable
-private fun RepoRow(repo: RepoEntity, onToggle: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit) {
+private fun LimitNote(label: Int) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shape = MaterialTheme.shapes.medium,
+    ) { ExtensionInfoNote(label, Modifier.padding(12.dp)) }
+}
+
+@Composable
+private fun RepoRow(repo: RepoEntity, note: Int?, onToggle: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit) {
     ListItem(
         colors = sheetListItemColors(),
         headlineContent = { Text(repo.name) },
-        supportingContent = { Text(repo.indexUrl, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Column {
+                Text(repo.indexUrl, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (note != null) Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+            }
+        },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = repo.enabled, onCheckedChange = { onToggle() })
+                Switch(
+                    checked = repo.enabled,
+                    onCheckedChange = { onToggle() },
+                    modifier = Modifier.semantics { contentDescription = repo.name },
+                )
                 ActionsMenu(
                     MenuAction(stringResource(R.string.action_edit), onClick = onEdit),
                     MenuAction(stringResource(R.string.action_remove), onClick = onRemove),
@@ -185,43 +222,56 @@ private fun RepoRow(repo: RepoEntity, onToggle: () -> Unit, onEdit: () -> Unit, 
 }
 
 @Composable
-private fun RepoForm(
+internal fun RepoForm(
+    repos: List<RepoEntity>,
+    editing: Long? = null,
     title: String,
     confirmLabel: String,
     initialName: String,
     initialUrl: String,
     onBack: () -> Unit,
-    onConfirm: (name: String, url: String) -> Unit,
+    onConfirm: suspend (name: String, url: String) -> Boolean,
 ) {
     // Not saveable: the sheet closes on rotation, and the next repository opened would take the text.
     var name by remember(initialName, initialUrl) { mutableStateOf(initialName) }
     var url by remember(initialName, initialUrl) { mutableStateOf(initialUrl) }
-    val urlError = url.isNotEmpty() && (!url.startsWith("http") || !url.endsWith(".json"))
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var rejected by remember(url) { mutableStateOf(false) }
+    val trimmed = url.trim()
+    val duplicate = rejected || (editing == null || initialUrl != url) && localAddresses.duplicate(repos, url.trim(), editing)
+    val urlError = duplicate || trimmed.isNotEmpty() && (!trimmed.startsWith("http", true) || !trimmed.endsWith(".json", true))
     SheetPageHeader(title, onBack = onBack)
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OutlinedTextField(
-            value = name,
+            value = name, enabled = !saving,
             onValueChange = { name = it },
             label = { Text(stringResource(R.string.extensions_repository_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
-            value = url,
+            value = url, enabled = !saving,
             onValueChange = { url = it },
             label = { Text(stringResource(R.string.extensions_repository_index_url)) },
             placeholder = { Text("https://example.com/index.json") },
             singleLine = true,
             isError = urlError,
-            supportingText = if (urlError) ({ Text(stringResource(R.string.extensions_repository_url_error)) }) else null,
+            supportingText = if (urlError) ({ Text(stringResource(if (duplicate) R.string.repository_exists else R.string.extensions_repository_url_error)) }) else null,
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
-            onClick = { onConfirm(name, url) },
-            enabled = name.isNotBlank() && url.isNotBlank() && !urlError,
+            onClick = {
+                saving = true
+                scope.launch {
+                    if (onConfirm(name, url)) onBack() else rejected = true
+                    saving = false
+                }
+            },
+            enabled = !saving && name.isNotBlank() && url.isNotBlank() && !urlError,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(confirmLabel) }
     }

@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,7 +52,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -221,9 +220,8 @@ fun ReaderScreen(
         }
     }
 
-    val listState = rememberLazyListState()
-    // The heading on the page already names the chapter until it is scrolled away.
-    val headingVisible by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    // ReaderContent owns restoration. Never put a private viewport in saved instance state.
+    val listState = remember { LazyListState() }
     val projectedPages = projection?.body.orEmpty()
     val visiblePages = remember(projectedPages) { projectedPages.map { it.page } }
     // Settings-sheet preview: a snippet of the actual chapter so the sample is in
@@ -356,7 +354,7 @@ fun ReaderScreen(
                 if (restoredScrollContent === readerContent && projection != null) {
                     followed[0] = false
                     viewModel.userPosition(projection)
-                    viewModel.visualAuthority(projection)
+                    viewModel.visualInput(projection)
                 } else null
             },
             onConsumedInput = { writer ->
@@ -368,7 +366,7 @@ fun ReaderScreen(
                         last.key.toString().startsWith(pageKeyPrefix)) {
                         val fraction = (last.index + 1).toFloat() / info.totalItemsCount
                         AndroidViewportV1.create(first.index, last.index, info.totalItemsCount, fraction)?.let {
-                            viewModel.completeFromVisualInput(writer, projection, it)
+                            writer(it)
                         }
                     }
                 }
@@ -513,7 +511,7 @@ fun ReaderScreen(
         // Top bar — overlaid, slides in from top with its progress strip.
         ReaderTopBar(
             visible = barsVisible,
-            title = currentChapter?.name.takeUnless { error == null && headingVisible }.orEmpty(),
+            title = currentChapter?.name.orEmpty(),
             colors = colors,
             onBack = requestBack,
             modifier = Modifier.align(Alignment.TopCenter),

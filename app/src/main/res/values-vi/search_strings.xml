@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">gần đây, đọc lần cuối</string>
-    <string name="search_words_incognito">riêng tư, tạm dừng lịch sử</string>
+    <string name="search_words_incognito">riêng tư, lịch sử, tiến độ đọc, đồng bộ</string>
     <string name="search_words_update_problems">cảnh báo, lỗi, thất bại</string>
     <string name="search_words_parallel_downloads">đồng thời, cùng lúc, tốc độ</string>
     <string name="search_words_update_check">phiên bản mới, nâng cấp</string>

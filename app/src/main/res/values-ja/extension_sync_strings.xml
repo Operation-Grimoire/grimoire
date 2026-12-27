@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">リポジトリと拡張機能</string>
+    <string name="extsync_subtitle">追加やインストールの前に確認します</string>
+    <string name="extsync_detail">端末ごとに追加やインストールの前に確認します</string>
+    <string name="extsync_footer">各小説で最後に開いた章と時刻は他の端末にも表示されます。それ以外の履歴、拡張機能やアプリの設定、ログイン情報、Cookie、信頼済みの鍵、公開されていないリポジトリのアドレスはこの端末に残ります。</string>
+    <string name="extsync_ask_title">リポジトリと拡張機能を同期しますか？</string>
+    <string name="extsync_ask_sends">公開リポジトリのアドレスとインストール済みの拡張機能名を送信します</string>
+    <string name="extsync_ask_never_auto">追加、信頼、インストールの前に必ず端末ごとに確認します</string>
+    <string name="extsync_address_notice">リポジトリのアドレスは省略せずにアカウントに保存されます。秘密にしたいアドレスがある場合はオフのままにしてください。</string>
+    <string name="extsync_ask_no">オフのまま</string>
+    <string name="extsync_ask_yes">オンにする</string>
+    <string name="extsync_ask_footer">アカウントと同期でいつでも変更できます</string>
+    <string name="extsync_card_title">他の端末から</string>
+    <string name="extsync_new">新しいリポジトリ</string>
+    <plurals name="extsync_new_count">
+        <item quantity="other">新しいリポジトリ、拡張機能%1$d件</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="other">拡張機能%1$d件</item>
+    </plurals>
+    <string name="extsync_no">この端末には追加しない</string>
+    <string name="extsync_other">他の端末にインストール済み</string>
+    <string name="extsync_warning">Grimoire の管理外です。%1$s の運営元を信頼できる場合のみ追加してください。</string>
+    <string name="extsync_unavailable">この端末では利用できません</string>
+    <string name="extsync_system">拡張機能ごとに Android が確認を求めます。</string>
+    <string name="extsync_add_install">追加して%1$d件インストール</string>
+    <plurals name="extsync_install">
+        <item quantity="other">%1$d件インストール</item>
+    </plurals>
+    <string name="extsync_limit">リポジトリは50件まで同期できます。残りもこの端末で使えます。</string>
+    <string name="extsync_extension_limit">拡張機能は500件まで同期できます。残りもこの端末で使えます。</string>
+    <string name="extsync_local">この端末にのみ保存されます。公開 HTTPS アドレスのみ同期できます。</string>
+    <string name="extsync_stays">この端末のみ</string>
+    <string name="extsync_review">確認</string>
+    <string name="extsync_bad_address">このスマートフォンではリポジトリのアドレスをそのまま使用できません。変更はありません。</string>
+</resources>

@@ -40,6 +40,7 @@ import io.grimoire.reading.storage.ReadingCheckpointDao
 import io.grimoire.reading.storage.ReadingStateDao
 import io.grimoire.reading.storage.ReadingStateRejection
 import io.grimoire.reading.storage.ReadingStateSession
+import io.grimoire.reading.storage.ReadingPeriod
 import io.grimoire.reading.state.*
 import io.grimoire.reading.anchor.ReadingProjection
 import io.grimoire.reading.place.storedPlace
@@ -113,6 +114,7 @@ class ReaderViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val chapterDao: ChapterDao,
+    private val acceptedReading: io.grimoire.app.data.reading.AcceptedReadingWrites,
     private val chapterLoader: ChapterLoader,
     checkpointDao: ReadingCheckpointDao,
     completionFacade: ReadingStateFacade,
@@ -130,6 +132,7 @@ class ReaderViewModel @Inject constructor(
     private val connection: io.grimoire.app.util.PhoneConnection,
     private val analytics: io.grimoire.app.data.analytics.Analytics,
     private val syncRunner: SyncRunner,
+    private val resets: io.grimoire.app.data.reading.ContinueResets,
     private val readingPlaceDao: ReadingPlaceDao,
 ) : ViewModel() {
 
@@ -181,6 +184,17 @@ class ReaderViewModel @Inject constructor(
     private val _positionMessage = MutableStateFlow<ReaderPositionMessage?>(null)
     internal val positionMessage: StateFlow<ReaderPositionMessage?> = _positionMessage.asStateFlow()
     private val livePosition = MutableStateFlow<ReaderPosition?>(null)
+    private val privatePosition = MutableStateFlow<ReaderPosition?>(null)
+    private val period get() = incognitoManager.period.value
+    private var activePeriod: ReadingPeriod? = null
+    private var registering: Registration? = null
+
+    /** Only a public gesture can start registration. Keep its last input until Room catches up. */
+    private class Registration(val page: ReaderContent, val period: ReadingPeriod) {
+        var position: ReaderPosition? = null
+        var viewport: AndroidViewportV1? = null
+        var writer: ReadingStateSession? = null
+    }
 
     private val latestPlace = LatestPlace(
         scope = viewModelScope,
@@ -206,7 +220,7 @@ class ReaderViewModel @Inject constructor(
         if (checkpoint != null && checkpoints.isRevoked(checkpoint)) {
             if (_content.value?.checkpoint === checkpoint) _positionMessage.value = ReaderPositionMessage.RELOAD
         } else {
-            chapterDao.setReadAnchor(position.chapterId, position.fraction, position.anchorIndex, position.anchorOffset)
+            acceptedReading.save { chapterDao.setReadAnchor(position.chapterId, position.fraction, position.anchorIndex, position.anchorOffset) }
         }
         positionSaved()
     }
@@ -224,8 +238,8 @@ class ReaderViewModel @Inject constructor(
      * reader is scrolling (so reaching the end shows 100% before the async read mark lands), and
      * applies the shared unread-finished rule otherwise.
      */
-    val chapterPercent: StateFlow<Int> = combine(_chapters, _currentIndex, livePosition) { chapters, idx, position ->
-        readerChapterPercent(chapters.getOrNull(idx), position)
+    val chapterPercent: StateFlow<Int> = combine(_chapters, _currentIndex, livePosition, privatePosition) { chapters, idx, position, local ->
+        readerChapterPercent(chapters.getOrNull(idx), local ?: position)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val hasPrev: StateFlow<Boolean> = combine(_chapters, _currentIndex) { _, idx ->
@@ -403,6 +417,7 @@ class ReaderViewModel @Inject constructor(
     val ttsAutoAdvance: StateFlow<Boolean> = ttsPreferences.autoAdvance.stateIn(viewModelScope)
 
     init {
+        if (pkg == LOCAL_PKG) activeReaderTracker.openBook(novelUrl)
         val requestedChapter = viewModelScope.async {
             if (navNovelId != null) {
                 chapterDao.getByUrl(navNovelId, initialChapterUrl)
@@ -411,7 +426,21 @@ class ReaderViewModel @Inject constructor(
                 chapterDao.getByNovelUrl(sourceId, novelUrl, initialChapterUrl)
             }
         }
-        if (savedStateHandle.get<Boolean>(CONTINUED) == true) {
+        val entered = period
+        viewModelScope.launch {
+            incognitoManager.period.drop(1).collect {
+                // Finish public input already accepted by the debouncer. Private input never enters it.
+                flushProgress()
+                privatePosition.value = null
+                shownWhole.answer()
+                continued?.leftForOther()
+                continued = null
+                visualWriter.setTarget(null)
+                registering = null
+                activePeriod = null
+            }
+        }
+        if (!entered.incognito && savedStateHandle.get<Boolean>(CONTINUED) == true) {
             continued = ContinuedOpening(incognitoManager.enabled::value) { private ->
                 savedStateHandle[CONTINUED] = false
                 recordOpening(private) { requestedChapter.await() }
@@ -442,7 +471,7 @@ class ReaderViewModel @Inject constructor(
             }
             loadPages()
             offerOtherChapter()
-            trackReaderOpened()
+            if (entered.canRecordIn(period)) trackReaderOpened()
         }
         // The page marks a chapter read that was finished elsewhere. Its place stays.
         viewModelScope.launch {
@@ -531,6 +560,9 @@ class ReaderViewModel @Inject constructor(
                 latestHistoryOpenedAt = history?.openedAt,
                 syncedResume = synced?.resume,
                 preferSyncedResume = synced?.preferOverHistory == true,
+                fallbackSyncedChapterUrl = synced?.fallbackChapterUrl,
+                fallbackSyncedOpenedAt = synced?.fallbackOpenedAt,
+                timing = resets.times(it.sourceId, it.url, freshChapters),
             )
         }
         val target = selectChapterAfterFinishedElsewhere(freshChapters, chapter.id, resume) ?: return null
@@ -539,7 +571,7 @@ class ReaderViewModel @Inject constructor(
 
     /** Goes where the offer says. An ordinary move: it is saved and sent as one. */
     internal fun acceptOffer() {
-        if (leaving) return
+        if (leaving || period.incognito) return
         when (val offer = offer.value) {
             is ReaderOffer.Further -> {
                 val content = _content.value ?: return
@@ -583,6 +615,7 @@ class ReaderViewModel @Inject constructor(
     internal fun jumped() { _jump.value = null }
 
     internal fun dismissOffer() {
+        if (period.incognito) return
         when (offer.value) {
             ReaderOffer.Opened -> openedElsewhere.value = false
             is ReaderOffer.OtherChapter -> {
@@ -601,6 +634,7 @@ class ReaderViewModel @Inject constructor(
 
     /** Updates process-death restore state and retires any initial Continue gate on chapter switch. */
     private fun onChapterChanged(url: String) {
+        if (period.incognito) return
         savedStateHandle["chapterUrl"] = url
         val active = continued ?: return
         savedStateHandle[CONTINUED] = false
@@ -610,6 +644,7 @@ class ReaderViewModel @Inject constructor(
 
     /** Records reading history and last-read time once the chapter's text or image is shown. */
     private fun onChapterShown(shown: ChapterEntity, preloaded: Boolean) {
+        if (activePeriod?.canRecordIn(period) != true) return
         val active = continued
         if (active != null && shown.url == initialChapterUrl) {
             active.shown()
@@ -627,10 +662,50 @@ class ReaderViewModel @Inject constructor(
         openedHistory.open(pkg, private, System.currentTimeMillis(), chapter)
     }
 
+    private suspend fun resumeRecording(request: Registration) {
+        val page = request.page
+        fun current() = !leaving && registering === request && page === _content.value && request.period.canRecordIn(period)
+        try {
+            val key = page.projection.document?.key ?: return
+            val loaded = page.loaded ?: return
+            val observation = chapterLoader.observeCurrent(key, loaded)
+            if (!current()) return
+            if (observation == null) {
+                _positionMessage.value = ReaderPositionMessage.RELOAD
+                return
+            }
+            val load = checkpoints.open(page.projection, observation, null)
+            if (!current()) return
+            page.resumeRecording(observation, load)
+            checkpoints.userPosition(load)
+            synchronizeVisualWriter()
+            if (!current() || !checkpoints.canRecordPosition(load)) return
+            val session = visualWriter.authority(page.projection) ?: return
+            val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
+            request.writer = session
+            registering = null
+            activePeriod = request.period
+            onChapterShown(chapter, preloaded = false)
+            recordWordCount(chapter, loaded.pages)
+            request.position?.let { updateProgress(it.chapterId, it.fraction, it.anchorIndex, it.anchorOffset, page.projection) }
+            request.viewport?.let { completeFromVisualInput(session, page.projection, it) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (current()) _positionMessage.value = ReaderPositionMessage.RELOAD
+        } finally {
+            if (registering === request) registering = null
+        }
+    }
+
     fun loadPages() = loadPages(preloaded = null)
 
     private fun loadPages(preloaded: TtsChapterContent?) {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
+        val openingPeriod = period
+        activePeriod = null
+        registering = null
+        privatePosition.value = null
         checkpoints.retire()
         flushProgress()
         // Until the page shows, a place from another device goes to the table and not past it.
@@ -661,7 +736,7 @@ class ReaderViewModel @Inject constructor(
                     ChapterKey(NovelKey(novel.sourceId, novel.url), before.url)
                 }
                 // Following playback must display the body whose page indices the engine speaks.
-                val result = preloaded?.loaded ?: chapterLoader.load(key) {
+                val result = preloaded?.loaded ?: chapterLoader.load(key, readOnly = openingPeriod.incognito || period.incognito) {
                     extensionManager.awaitReady()
                     currentCoroutineContext().ensureActive()
                     val src = source
@@ -691,7 +766,8 @@ class ReaderViewModel @Inject constructor(
                 val legacyViewport = LegacyReaderViewport(fresh.readAnchorItemIndex, fresh.readAnchorItemOffset).takeIf {
                     !resetToStart && (fresh.readAnchorItemIndex != 0 || fresh.readAnchorItemOffset != 0)
                 }
-                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress, fresh.read, resetToStart = resetToStart)
+                val prepared = prepareReaderCheckpoint(loaded, checkpoints, legacyViewport, fresh.readProgress, fresh.read,
+                    resetToStart = resetToStart, readOnly = !openingPeriod.canRecordIn(period))
                 // Some extensions return normally even after cancellation.
                 currentCoroutineContext().ensureActive()
                 if (_chapters.value.getOrNull(_currentIndex.value)?.id != chapter.id) return@launch
@@ -701,11 +777,14 @@ class ReaderViewModel @Inject constructor(
                 }
                 openedElsewhere.value = opening.moved
                 finishedElsewhere.value = opening.finished
+                activePeriod = openingPeriod.takeIf { it.canRecordIn(period) }
                 _content.value = prepared
                 _positionMessage.value = prepared.notice()
                 if (prepared.hasShownContent) onChapterShown(shown, preloaded = preloaded != null)
-                persistenceScope.launch { synchronizeVisualWriter() }
-                recordWordCount(fresh, loaded.pages)
+                if (openingPeriod.canRecordIn(period)) {
+                    persistenceScope.launch { synchronizeVisualWriter() }
+                    recordWordCount(fresh, loaded.pages)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -743,7 +822,7 @@ class ReaderViewModel @Inject constructor(
         if (_currentIndex.value < _chapters.value.size - 1) {
             flushProgress()
             val chapter = _chapters.value.getOrNull(_currentIndex.value)
-            if (chapter != null && chapter.id == _content.value?.chapterId &&
+            if (!period.incognito && chapter != null && chapter.id == _content.value?.chapterId &&
                 !(completionKey(chapter)?.let { requestedCompletion[it]?.second } ?: chapter.read)) {
                 completionKey(chapter)?.let { key ->
                     // Finished, wherever the page was. This device still knows the text that was at its top.
@@ -768,6 +847,16 @@ class ReaderViewModel @Inject constructor(
     ) {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
         if (leaving) return
+        if (period.incognito) {
+            privatePosition.value = captureReaderPosition(chapter.id, _content.value, projection, chapterId, fraction, anchorIndex, anchorOffset)
+            return
+        }
+        if (activePeriod?.canRecordIn(period) != true) {
+            registering?.takeIf { it.period.canRecordIn(period) }?.let {
+                it.position = captureReaderPosition(chapter.id, it.page, projection, chapterId, fraction, anchorIndex, anchorOffset)
+            }
+            return
+        }
         val checkpoint = _content.value?.checkpoint
         if (checkpoint != null && !checkpoints.canRecordPosition(checkpoint)) return
         val savedFraction = storedPlace(chapter.read, fraction.toDouble()).toFloat()
@@ -782,8 +871,18 @@ class ReaderViewModel @Inject constructor(
         progressWriter.submit(position)
     }
 
-    internal fun visualAuthority(projection: ReadingProjection): ReadingStateSession? =
-        if (leaving) null else visualWriter.authority(projection)
+    /** A fling keeps the writer (or pending registration) of the gesture that began it. */
+    internal fun visualInput(projection: ReadingProjection): ((AndroidViewportV1) -> Unit)? {
+        if (leaving || period.incognito) return null
+        val request = registering
+        if (request != null) return { viewport ->
+            val session = request.writer
+            if (session != null) completeFromVisualInput(session, projection, viewport)
+            else if (request === registering) request.viewport = viewport
+        }
+        val writer = visualWriter.authority(projection) ?: return null
+        return { completeFromVisualInput(writer, projection, it) }
+    }
 
     internal fun completeFromVisualInput(
         session: ReadingStateSession,
@@ -792,7 +891,7 @@ class ReaderViewModel @Inject constructor(
     ) {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
         val content = _content.value ?: return
-        if (leaving || chapter.read || chapter.id != content.chapterId ||
+        if (leaving || activePeriod?.canRecordIn(period) != true || chapter.read || chapter.id != content.chapterId ||
             content.checkpoint?.let(checkpoints::canRecordPosition) != true ||
             viewport.total != projection.itemCount) return
         val policy = readerAutomaticPolicy(
@@ -812,8 +911,8 @@ class ReaderViewModel @Inject constructor(
         val content = _content.value ?: return
         val projection = content.projection
         val chapter = _chapters.value.firstOrNull { it.id == content.chapterId } ?: return
-        if (leaving || chapter.read || !shownWhole.counts(projection)) return
-        val session = visualAuthority(projection) ?: return
+        if (leaving || activePeriod?.canRecordIn(period) != true || chapter.read || !shownWhole.counts(projection)) return
+        val session = visualWriter.authority(projection) ?: return
         val viewport = AndroidViewportV1.create(0, projection.itemCount - 1, projection.itemCount, 1f) ?: return
         content.checkpoint?.let(checkpoints::userPosition)
         continued?.readWhole()
@@ -843,6 +942,7 @@ class ReaderViewModel @Inject constructor(
         activeChapterGuard.switchTo(null)
         // Finish queued writes after viewModelScope is cancelled, then release this scope.
         persistenceJob.complete()
+        if (pkg == LOCAL_PKG) activeReaderTracker.closeBook(novelUrl)
         super.onCleared()
     }
 
@@ -850,6 +950,16 @@ class ReaderViewModel @Inject constructor(
         ttsController.nowPlaying.value?.chapterUrl.takeIf { ttsController.state.value != TtsPlaybackState.IDLE }
 
     fun userPosition(projection: ReadingProjection) {
+        val page = _content.value ?: return
+        if (leaving || page.projection !== projection || period.incognito) return
+        if (activePeriod?.canRecordIn(period) != true) {
+            if (registering == null) {
+                val request = Registration(page, period)
+                registering = request
+                viewModelScope.launch { resumeRecording(request) }
+            }
+            return
+        }
         openedElsewhere.value = false
         if (!leaving) continued?.moved()
         if (!leaving && _content.value?.projection === projection) _content.value?.checkpoint?.let(checkpoints::userPosition)
@@ -989,7 +1099,7 @@ class ReaderViewModel @Inject constructor(
                             if (completionKey(ch) == current.key) {
                                 val liveForThis = live?.takeIf { it.chapterId == ch.id }
                                 val currentFraction = liveForThis?.fraction ?: ch.readProgress
-                                val atEnd = shouldPromoteCompletedEnd(currentFraction, isRead, isNext)
+                                val atEnd = !period.incognito && shouldPromoteCompletedEnd(currentFraction, isRead, isNext)
                                 val nextProgress = if (atEnd) 1f else ch.readProgress
                                 if (atEnd && !isNext && currentFraction < 1f) {
                                     promote = ReaderPosition(
@@ -1026,10 +1136,10 @@ class ReaderViewModel @Inject constructor(
         if (!leaving) {
             val content = _content.value
             val key = content?.projection?.document?.key
-            visualWriter.setTarget(content?.takeIf { key != null && key !in requestedCompletion })
+            visualWriter.setTarget(content?.takeIf { !period.incognito && key != null && key !in requestedCompletion })
         }
         try {
-            visualWriter.synchronize(register = !leaving)
+            visualWriter.synchronize(register = !leaving && !period.incognito)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

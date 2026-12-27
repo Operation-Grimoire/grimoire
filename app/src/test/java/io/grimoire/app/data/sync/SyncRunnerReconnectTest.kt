@@ -340,7 +340,7 @@ class SyncRunnerReconnectTest {
         assertEquals(1, remote.pulls())
         assertTrue(runner.status.value is SyncStatus.Synced)
 
-        // Advancing past RECONNECT_SETTLE must NOT fire a redundant second reconnect sync (Finding 11).
+        // Advancing past RECONNECT_SETTLE must not fire a redundant second reconnect sync.
         remote.calls.clear()
         advanceTimeBy(SyncRunner.RECONNECT_SETTLE + 1_000L)
         assertEquals(emptyList<String>(), remote.calls)
@@ -883,7 +883,7 @@ class SyncRunnerReconnectTest {
             }
         }
 
-        // Exact Argus scenario: A synced ch 2 (unread), goes offline; B marks ch 5 read from list; A opens ch 5 offline, reconnects.
+        // Device A synced ch 2 (unread), goes offline; B marks ch 5 read from list; A opens ch 5 offline, reconnects.
         assertEquals("/c/6", runScenario(chapter2AlreadyRead = false, otherDeviceSyncedChapter2 = false))
 
         // Same scenario with ch 2 already read (ch 3 unread): must lead to ch 6, not ch 3.
@@ -983,6 +983,107 @@ class SyncRunnerReconnectTest {
         runCurrent()
         assertTrue("Sync must not hang on a slow extension scan", slowRunner.status.value is SyncStatus.Synced)
         slowRunner.stop()
+    }
+
+    @Test fun newerRemoteResumeWinsOverAdoptedMarkerInIncognitoAndWhenChapterNotYetFetched() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+        val novel = install.long("SELECT id FROM novels WHERE url = '/n/1'")!!
+        install.exec("UPDATE chapters SET chapterNumber = 1.0 WHERE novelId = ? AND url = '/c/1'", novel)
+        for (c in 2..10) {
+            install.save(ChapterEntity(novelId = novel, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+        }
+        runner.syncNow()
+        runCurrent()
+        val novelId = io.grimoire.reading.sync.SyncIds.novelId(17L, "/n/1")
+        val ch3 = io.grimoire.reading.sync.SyncIds.chapterId(novelId, "/c/3")
+        val ch5 = io.grimoire.reading.sync.SyncIds.chapterId(novelId, "/c/5")
+        val ch8 = io.grimoire.reading.sync.SyncIds.chapterId(novelId, "/c/8")
+        val ch12 = io.grimoire.reading.sync.SyncIds.chapterId(novelId, "/c/12")
+
+        // Local history is newer (20_000) than the adopted marker at /c/5 (5_000).
+        install.open(novel, "/c/3", 20_000L)
+        install.exec("DELETE FROM sync_changes")
+        install.exec(
+            "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
+                "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                "VALUES (?, ?, '/c/5', 5000, NULL, NULL, NULL)",
+            novel, LibraryMirror.ADOPTED_HISTORY_ROW_ID,
+        )
+
+        fun continueUrl(target: SyncRunner.SyncedResume?): String? {
+            val chapters = install.database.sql.query(
+                "SELECT id, novelId, url, name, chapterNumber, read, readProgress, firstReadAt, locked FROM chapters WHERE novelId = ?",
+                listOf(novel),
+            ) { r ->
+                ChapterEntity(
+                    id = r.long(0)!!, novelId = r.long(1)!!, url = r.text(2)!!, name = r.text(3)!!,
+                    chapterNumber = r.double(4)!!.toFloat(), read = r.long(5)!! != 0L,
+                    readProgress = r.double(6)!!.toFloat(), firstReadAt = r.long(7), locked = r.long(8)!! != 0L,
+                )
+            }
+            val latest = install.database.sql.query(
+                "SELECT chapterUrl, openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1",
+                listOf(novel),
+            ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
+            val resolved = resolveResume(
+                sourceId = 17L,
+                novelUrl = "/n/1",
+                chapters = chapters,
+                latestHistoryChapterUrl = latest?.first,
+                latestHistoryOpenedAt = latest?.second,
+                syncedResume = target?.resume,
+                preferSyncedResume = target?.preferOverHistory == true,
+                fallbackSyncedChapterUrl = target?.fallbackChapterUrl,
+                fallbackSyncedOpenedAt = target?.fallbackOpenedAt,
+            )
+            return selectContinueChapter(chapters, resolved)?.url
+        }
+
+        // An older remote resume (2_000 < 5_000) must not beat the adopted marker.
+        remote.changes += SyncRecord.Resume(novelId, ch3, null, seq = 10, hlc = Hlc(2_000L, 0, "dev_other"))
+        runner.syncNow()
+        runCurrent()
+        val olderTarget = runner.resumeTargetFor(17L, "/n/1")
+        assertEquals(ch5, olderTarget?.resume?.chapterId)
+        assertEquals(true, olderTarget?.preferOverHistory)
+        assertEquals("/c/5", continueUrl(olderTarget))
+
+        // Case 1: Newer remote resume (/c/8 at 10_000) arrives while Incognito is on, so the
+        // adopted marker in sync_mirrored_resumes stays at /c/5. resumeTargetFor still picks /c/8.
+        val incognito = IncognitoSwitch(install.database)
+        incognito.set(true)
+        remote.changes += SyncRecord.Resume(novelId, ch8, null, seq = 11, hlc = Hlc(10_000L, 0, "dev_other"))
+        runner.syncNow()
+        runCurrent()
+        assertEquals("/c/5", install.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novel))
+        val incognitoTarget = runner.resumeTargetFor(17L, "/n/1")
+        assertEquals(ch8, incognitoTarget?.resume?.chapterId)
+        assertEquals(true, incognitoTarget?.preferOverHistory)
+        assertEquals("/c/8", continueUrl(incognitoTarget))
+        incognito.set(false)
+
+        // Case 2: Newer remote resume (/c/12 at 15_000) arrives before /c/12 exists in chapters.
+        // The marker stays at /c/5, resumeTargetFor returns /c/12, and adding /c/12 via refresh leads Continue there.
+        remote.changes += SyncRecord.Resume(novelId, ch12, null, seq = 12, hlc = Hlc(15_000L, 0, "dev_other"))
+        runner.syncNow()
+        runCurrent()
+        assertEquals("/c/5", install.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novel))
+        val missingTarget = runner.resumeTargetFor(17L, "/n/1")
+        assertEquals(ch12, missingTarget?.resume?.chapterId)
+        assertEquals(true, missingTarget?.preferOverHistory)
+        assertEquals("/c/5", missingTarget?.fallbackChapterUrl)
+        assertEquals("/c/5", continueUrl(missingTarget))
+
+        // Refresh adds chapters 11 and 12: Continue immediately resolves to /c/12, and the next sync updates the marker too.
+        install.save(ChapterEntity(novelId = novel, url = "/c/11", name = "Chapter 11", chapterNumber = 11f))
+        install.save(ChapterEntity(novelId = novel, url = "/c/12", name = "Chapter 12", chapterNumber = 12f))
+        assertEquals("/c/12", continueUrl(runner.resumeTargetFor(17L, "/n/1")))
+        runner.syncNow()
+        runCurrent()
+        assertEquals("/c/12", install.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novel))
+        assertEquals("/c/12", continueUrl(runner.resumeTargetFor(17L, "/n/1")))
+        runner.stop()
     }
 
     private companion object {

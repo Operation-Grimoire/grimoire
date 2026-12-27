@@ -21,7 +21,9 @@ flowchart LR
 
 | Part | Role |
 | --- | --- |
-| `SyncIds` | Novel and chapter ids derived from the source id and URLs (including canonical EPUB SHA-256 novel URLs and normalized TOC `href`s), so two devices that add the same novel offline arrive at one record. The service derives them again and refuses a mismatch. Category and device ids are random. |
+| `SyncIds` | Novel, chapter, and custom extension repository ids derived deterministically from source/URL/locator inputs (including canonical EPUB SHA-256 novel URLs and normalized TOC `href`s), so devices offline arrive at one record. The service derives them again and refuses a mismatch. Category and device ids are random. |
+| `SyncRepoUrls` | Standalone ASCII classifier for extension repository URLs (`Official`, `Eligible`, `LocalOnly`), canonical `DesktopPublicKey` (32-byte padded base64) validator, `sourceIdForPackage`, and `safeHostForLog` (host-only formatting so full repository URLs never enter logs or exceptions). |
+| `ExtensionSyncReconciler` | Pure two-stage offer planner for synced extension repositories and installed extensions shared by Android and Desktop. |
 | `Hlc`, `SyncClock` | The stamp on every edit and the injectable wall + monotonic clock (`(S, W, M)` anchor). The newest stamp wins: time, then counter, then device id. |
 | `SyncEdit`, `SyncRecord` | An edit is "set this value". A record is what the service holds after it merged every edit. |
 | `SyncStore` | Storage. It reads and writes inside transactions the engine composes, clears all sync tables atomically on reset (`clear()`), and supports chunked initial seeding (`seedInChunks` / `queueChunked`). |
@@ -31,7 +33,7 @@ flowchart LR
 | `SyncSession`, `SyncSessionProvider` | Immutable session metadata (`accountId`, `endpoint`, `email`, `displayName`) and Cognito **ID token** accessor with `forceRefresh: Boolean`. |
 | `SyncRemote` | The service as the engine uses it: register, push, pull. |
 | `HttpSyncRemote` | The `SyncRemote` both apps use: the service's HTTP API, with optional 1-shot forced token refresh when backed by a `SyncSession`. |
-| `AccountRemote`, `HttpAccountRemote` | Account summary, registered device list/delete, and account deletion over `SyncTransport`, sharing endpoint validation, headers, 1-shot refresh, and error mapping with `HttpSyncRemote`. |
+| `AccountRemote`, `HttpAccountRemote` | Account summary (including optional `usage.repos`), registered device list/delete, extension listing (`GET /v1/extensions`), and account deletion over `SyncTransport`, sharing endpoint validation, headers, 1-shot refresh, and error mapping with `HttpSyncRemote`. |
 | `AccountExport`, `exportAccount` | Shared deterministic v1 client-side JSON export paginating `SyncRemote.pull`. |
 | `SyncTransport` | Carries one HTTP request and returns status, body, and optional response headers. A platform gives `HttpSyncRemote` and `HttpAccountRemote` the HTTP client it already has. |
 | `SyncLimits` | The longest text, the longest address and the chapter numbers the service takes. A mirror fits what it reads to them. |
@@ -67,12 +69,13 @@ flowchart LR
   push that was answered is made smaller: an unanswered one goes again whole, wherever its
   edits are in the queue (`SyncTransaction.unanswered`). One that holds a place goes before
   anything else also after a restart, when nobody remembers that there was little room.
-- **No pull runs while a push is unanswered,** so a repeated answer is never older
-  than the service state the device has stored. There are two exceptions: a sync in which the
-  hidden-categories lock was turned away at a rate limit, and one in which that happened to an edit
-  queued before the push that waits, after a search was cut off.
-  So an answer never replaces a newer record, and one that comes in the middle of a pull of all
-  records is stored as from before that pull (`keepAnswer`). `sync` settles that push first, and
+- **An unanswered library push or hidden lock prevents a fetch.** An unanswered
+  extension upload permits a fetch and further library pushes. The extension request
+  stays frozen and a sequence check prevents a late receipt from replacing a newer record.
+  During `sync`, a pull can precede a repeat when the service rate-limits the hidden-categories
+  lock or an earlier edit after an interrupted search. It must precede a repeat carrying
+  unchanged mark requests. An answer never replaces a newer record, and one that comes in the
+  middle of a pull of all records is stored as from before that pull (`keepAnswer`).
   `fetch`, which only pulls, does nothing and answers null. A push the service turned
   away at a rate limit (`SyncRemoteException.throttled`) is answered: nothing of it was
   applied, the pull still runs, and its edits go again as a new push. An edit queued while the push was
@@ -160,6 +163,9 @@ arithmetic for every app; an app only finds its top line and scrolls to it.
   chapter, or left one that was wholly on the screen for at least 3 s.
 - **Opening** puts the line that holds the letter at the top: never later than the text
   that was there, at most a line earlier.
+- **Reopening a finished chapter** starts at the title, ignoring any saved end anchor (`startsOver`). A
+  partial place in a read chapter still resumes there, including for read-aloud.
+  Continue and percentages keep using the stored place and read mark.
 - **Opening writes nothing**, and neither does another font size, a turned screen, or a
   bar that comes and goes. Only a move of the reader or read-aloud does.
 - **Going to an offered place** stores that place, also when the page ends before it is at
@@ -204,6 +210,13 @@ resolves diverging resumes made while two devices read apart so Continue never r
 to an already-finished chapter without blocking intentional rereads. All three are pure:
 they store, wait for and send nothing.
 
+When every chapter is unread and has zero effective progress, a newer unread mark
+takes Continue back to the first unlocked chapter. The timestamp is optional. Without
+one, or after another opening, the last opened chapter still wins. Android keeps the
+local reset time in `continue_resets` and includes it in backups. It compares the latest
+local or accepted unread time with the chosen opening on the same clock. A reset never
+deletes a history entry or changes the last opened record.
+
 | Case | What happens |
 | --- | --- |
 | The second device opens the chapter before its fetch ended | It waits up to 1.5 s and opens at the newer place, and says so. If the answer comes later the page stays, and a clearly further place is offered. |
@@ -219,18 +232,26 @@ they store, wait for and send nothing.
 An offer goes away when the reader answers it, reads up to its place or to the end, or
 marks the chapter read. Going there is an ordinary move, saved and sent as one.
 
-**On Android** two tables hold what `sync_*` cannot. They belong to this device: they are
-never sent, not in the app's own backup, and emptied on sign-out.
+**On Android** two tables hold choices that belong to this device. Sign-out clears offers
+and public requests. Legacy private marks stay on the device and in its backups.
 
 | Table | A row |
 | --- | --- |
 | `kept_places` | The further place of a chapter (`fraction`), or that it was finished elsewhere (`fraction` null), and since when. The mirror writes it in the transaction of the record that arrives; a trigger removes it when the reader gets there. |
 | `read_requests` | What someone asked for with "mark read" or "mark unread" on this device, and when, for a chapter that already looked that way. Without it, chapters another device had read, which this one had not heard of yet, came back as read after "Mark all as unread". When an older mark arrives that says the opposite, the mirror answers it with an edit and forgets the request. It also forgets one from a time that has not come yet, made while the clock was wrong. |
 
-A restore wins over every request made before it. On the website it gives the records it
-writes its own, later time. When the service puts the whole account back, the records keep
-their old times and the cursor gets a new epoch: `SyncMirror.accountReset` then forgets the
-requests, before the first record is stored. A cursor that is only too old keeps them.
+A website restore writes fresh stamps in the same epoch. It wins over any mark
+stamped at or before the restore. A request to keep a mark as it already looked
+keeps the time of the tap through collection, splitting and retries. Only
+`clock_ahead` can change its stamp. Sync pulls before sending such requests and
+checks again after a failed push, even before trying a smaller batch. A push
+whose answer was lost repeats with its original edits and token.
+
+An epoch change requires a service recovery. The engine drops earlier unchanged
+requests outside a frozen push and calls `SyncMirror.accountReset` before storing
+the first record. Genuine edits stay. A cursor that is only too old keeps the
+requests. Only a sync spanning the service interruption can have its check and
+push on opposite sides of that recovery.
 
 "Continue" records the chapter it opens, which other devices then follow, only once the
 chapter's text or image is shown (`ReaderContent.hasShownContent`) and the account was asked
@@ -248,30 +269,41 @@ above its bar (`ReaderOffers.kt`). The page makes room for it, so no text is cov
 
 ### What is read in incognito
 
-Nothing of it is sent, also not after incognito ends: not the places, not the marks. A
-mark stays on the device it was made on. In `read_requests` such a row has `onlyHere`
-set, with no time and nothing about where it came from. With 2 instead of 1 the time of the
-chapter's first read belongs to it, and stays here too. Triggers that work with nobody
-signed in write it (`LibraryMirror.watchPrivately`).
+The reader and read-aloud use `ReadingPeriod` to decide whether input can be recorded.
+Each change of the switch starts a new period. An accepted public write can finish.
+A private scroll, a private speech callback or a stale callback from an earlier period
+cannot start a write. The first new public input resumes recording. A private page
+can use an existing place but does not register a writer, mark a chapter automatically
+or change History, Last read, Continue or statistics. The database triggers in
+`LibraryMirror.watchPrivately` also keep private progress and openings out of sync.
 
-- The mirror leaves the mark out of what it compares and sends: after incognito, in the
-  first sync of an account, and when the queue is made again. It follows the chapter to
-  another address, and to another source when the novel is moved there.
-- News of the chapter from another device keeps the mark here, and does not send it.
-- Marking the chapter outside incognito, or reading it to its end again, sends it with
-  the time of that, also as its first read, and removes the row. So does a mark back to what it was before, and
-  the chapter being removed. The 30 days do not apply.
-- Signing out keeps these rows and no other.
-- A backup says which marks and places are private (`privateMark`, `privatePlace` of
-  `BackupChapter`), and restoring writes those as if in incognito. A version without the two
-  fields ignores them and restores ordinary ones.
-- One row, in `sync_incognito`, says whether what is written now is private, and only
-  `IncognitoWrites` sets it: as the first statement of every transaction, to what the switch says
-  then. So the switch counts from the next write on, however busy the database is, and after a
-  start incognito is off, also for a process that ended with it on. What was on its way to the
-  database in the moment incognito is switched off counts as written after it.
-- What is private is read in the transaction that reads the marks themselves. A backup says it, and
-  a restore follows the backup, whatever the switch says meanwhile (`SyncIncognito.marking`).
+What the reader does on purpose by hand — including marking chapters read or unread (single or
+bulk) — is saved and synced as always, even while Incognito is on. No new `onlyHere` marks are
+created.
+
+#### Private records from earlier versions
+
+Legacy private marks left in `read_requests` (`onlyHere = 1`, or `2` when the chapter's first
+read time is also private) by older versions or restored from older backups stay protected on
+this device:
+
+- The mirror leaves legacy `onlyHere` marks out of what it compares and sends: in normal sync,
+  whole-list chapter marks, entering novels, first sync of an account, and queue rebuilds. They
+  follow the chapter to another address, and to another source when the novel is moved there.
+- News of the chapter from another device keeps a legacy private mark here and does not send it.
+- Marking the chapter by hand (outside or inside Incognito), or reading it to its end outside
+  Incognito, sends it with the time of that, replaces any legacy private `firstReadAt`, and
+  removes the `onlyHere` row. The 30 days do not apply.
+- Signing out keeps legacy `onlyHere` rows and no other `read_requests`.
+- A backup still exports legacy `privateMark` and `privatePlace` fields (`BackupChapter`), and
+  restoring an older backup restores those legacy private marks (`SyncIncognito.keepMark`) and
+  places (`SyncIncognito.marking`) regardless of the current Incognito switch.
+  A private first-read date stays private even if the chapter was already read here.
+  A legacy private place stays on the device until normal reading changes that place.
+  A pull can update the stored public place meanwhile without moving the reader.
+- One row, in `sync_incognito`, tells the database triggers whether Incognito is on, and only
+  `IncognitoWrites` sets it as the first statement of every transaction. After a process restart
+  Incognito is off, even if the previous process ended with it on.
 
 `PrivateMarksTest`, `SyncIncognitoTest`, `BackupRestoreMergeTest` and `ReadingStateTest` cover these.
 
@@ -334,15 +366,184 @@ reconciles it with `hiddenLockView` after every sync and every change here:
 
 There is no lockout or cooldown after wrong PINs.
 
+## Whole-list chapter marks, push cursor, and pull blocks
+
+Optional protocol features are advertised by the service in `features` on every push and
+pull response (`chapterMarks`, `pushCursor`, `blocks`, `actions`, `extensions`), stored per
+account in `sync_state`, and cleared on sign-out. Features may appear or disappear at any
+time. With no features, the engine uses the earlier single-edit protocol. One deliberate
+ordering change protects another device's further place. A place or resume saved while a
+push is in flight waits for a pull before it goes out, even on a service without features.
+If a pull already finished after the save in this sync, the engine reuses that check.
+
+- **Whole-list chapter marks (`chapterMarks`).** Call `SyncTransaction.queueChapterMarks`
+  (or `SyncEngine.markChapters`) to mark chapters of one novel read or unread. Fewer than
+  10 chapters (or whenever `features.chapterMarks` is false) queue single
+  `PutChapterState` edits. Ten or more chapters split into `PutChapterMarks` outbox entries
+  of at most 2,000 chapters and 900 KB per push body (trailing slices under 10 become single
+  edits). Private (Incognito) marks never enter a list. Each list keeps queue order with
+  single edits, survives restarts, and is dequeued only when the push answer contains
+  `chapterMarks`. Large list answers settle in bounded 200-chapter transactions (using
+  `withSettlingOutboxPosition` on intermediate chunks, dequeuing and advancing the cursor
+  atomically with the final chunk). Differing `records`, `absent` positions (calling
+  `SyncMirror.chapterAbsent` when no stored row exists), per-chapter `refused` entries,
+  `pullNeeded` (recording unreturned affected chapters durably in `sync_pending_reconcile`
+  and reconciling any empty-delta chapters strictly after the required follow-up pull
+  completes via `SyncMirror.reconcileChapter`, so pre-pull cached rows never release a
+  private Incognito mark), `"only if newer than what you hold"`, and `clock_ahead`
+  re-stamping are handled without losing `firstReadAt` or action boundaries. Each sync round
+  enforces an outbox high-water mark captured at `look()` so a place or resume arriving
+  during settlement waits for the next round's pre-pull before pushing. On a validation
+  error (`INVALID`) or when `features.chapterMarks` disappears, remaining chapters fall back
+  to single `PutChapterState` edits in the list's place with its stamp. Android captures
+  a bulk command and its chapters in the transaction that writes the marks. Each
+  chapter belongs to at most one pending action. A later hand mark takes it out of
+  the earlier one even when both asked for the same value. A repeated single taking
+  over a list member keeps its own time and any real change still owed. An action
+  shortened below ten still sends its remaining chapters as singles. Without
+  `features.chapterMarks`, the original notes and requests drive the single edits.
+  Unchanged-request outbox entries carry
+  `requestEpoch` / `unchangedIndices` and are invalidated atomically on a real epoch reset
+  (persisting the handled epoch on chunk 0 so retries never reset twice), while established
+  devices carry `pullFirst` across interrupted forced full pulls.
+- **Push cursor (`pushCursor`).** When a pull has already reached `upToDate`,
+  `features.pushCursor` is true, and the store is not in a full pull, pushes carry the
+  current `cursor`. A valid returned `cursor` in the same epoch that does not move backward
+  advances the stored cursor and lets the engine skip the follow-up pull when the push had
+  no repeats or refusals.
+- **Pull blocks (`blocks`).** When `features.blocks` is true, pulls send `blocks=true` and
+  unpack each returned `ChapterBlock` into `SyncRecord.ChapterState` and `SyncRecord.Deleted`
+  records, writing large pages in bounded transactions and saving the cursor only on the
+  final transaction so an interrupted page repeats safely. Multi-chunk full scans from a
+  null cursor mark `scanDirty` on the first chunk so a retry after interruption bumps
+  `generation` before storing the new snapshot and never leaves deleted rows behind.
+
+## Extension repositories and installed extensions
+
+Syncing extension repositories (`SyncRecord.Repo`) and installed extensions
+(`SyncRecord.Source`) is an offer system controlled by a per-device switch
+(`extensionsEnabled` on `SyncEngine` / `SyncRunner`). Nothing is fetched, added, trusted,
+installed, or removed on any device without explicit user action.
+
+- **Identity and URL screening (`SyncRepoUrls`).** A standalone ASCII parser classifies
+  raw repository URLs without delegating to platform URI parsers: official Grimoire
+  repositories map to `"official"` (never stored as a `RepoRecord`), public HTTPS `.json`
+  URLs derive deterministic `rep_...` ids (exact lowercase `index.json` and `jar-index.json`
+  in the same directory share one folder locator up to 2,000 bytes; every other filename is
+  its own address), and non-public, non-ASCII, or malformed URLs stay local-only. Desktop
+  Ed25519 keys are checked as canonical 44-character padded base64 decoding to 32 bytes.
+- **Explicit `onlyIfMissing` and stripped removals.** `PutRepo` and `PutSource` always
+  serialize `onlyIfMissing` (`true` for automatic first upload and missing-slot fills,
+  `false` for reader actions including removals/uninstalls). A `PutRepo` never sends a name
+  without a platform part (`android` or `desktop`). Removed repositories (`added = false`)
+  and uninstalled extensions (`installed = false`) strip URLs, names, keys, `repoId`, and
+  `lang`, keeping only identity and stamp. Cached rows in `sync_repos` and `sync_sources`
+  replace on a newer server `seq` even when `hlc` is unchanged and never roll back from an
+  older receipt. Both a stripped inactive record and a legacy tombstone prevent
+  automatic first upload and offers. The latter keeps just identity, sequence and
+  clock in `sync_extension_tombstones` until a newer record or a new snapshot replaces it.
+- **Separate queues and retries.** The library reads only `sync_outbox`. Extension
+  positions in `sync_extension_outbox` are local to that table. `sync_extension_attempt`
+  stores the frozen cursor, split progress, failure, retry deadline and server hold. A reader
+  action can interrupt a local delay. A wall-clock setback expires an impossible local
+  deadline and restarts any explicit server hold from the corrected time. Ordinary network or
+  response failures in that lane leave the request frozen, allow the incoming pull and
+  return `SyncReport.extensionFailure` and `extensionRetryAtMillis`. Schedule a wake at
+  the deadline while still accepting library changes. An adapter that writes its own
+  transactions calls `signalLibraryWork()` after committing library or hidden-lock work.
+  A stalled optional request can then yield while its frozen token survives. Account halts and service throttles
+  are shared. `rejected` and `retryRejected()` apply to the library and lock. Terminal
+  extension errors have their own `extensionRejected` count. A limit is a completed
+  answer, available via `extensionLimitRefusals` on the report and after restart via
+  `store.transaction { extensionLimitRefusals() }`. A new reader action or a confirmed
+  live record clears the target's notice. Show it only inside Repositories.
+- **Separate pushes, parent-live gate, and isolation.** Library edits always flush first.
+  `PutRepo` and `PutSource` go in separate pushes of their own. Custom-repo extension
+  installs wait until `sync_repos` confirms the parent repository live (`added = true`);
+  `"official"` installs and orphan uninstalls need no live parent. Outbox coalescing keeps
+  only the newest whole unsent action per source and, per repository, the newest removal
+  ahead of the newest write per part after it (preserving original stamps and never
+  creating a name-only write). An earlier reader name can require its original slot
+  carrier. An optional automatic label on a superseded slot cannot become a later rename.
+  In-flight requests stay frozen across `features.extensions`
+  disappearing and returning; sign-out, account change, and turning the switch off
+  invalidate the upload session, discard waiting extension edits, and ignore late replies.
+  Persist the preference and await `onExtensionsSwitchChanged(false)` before completing
+  OFF. Use `store.transaction { resetExtensionLane() }` when no engine is running.
+  Call `engine.captureExtensionAction()` before a local transaction waits. A saved
+  account works immediately on restart, including offline. In
+  `store.transactionWithSql { sql, sync -> ... }`, write the local change through
+  `sql` and call `ticket?.queue(sync) { queueRepoRemove(oldUrl) }` or the matching
+  typed helper. Let `SessionAbortedException` and `SyncAccountException` roll back
+  both writes. A first action initializes sync state offline in the same commit.
+  For a compound action such as adding a repository and installing several extensions,
+  use one ticket per edit in the same transaction. If a previously bound store was
+  emptied, all these edits share a fresh device ID. The old engine refuses its next
+  sync. Reopen for the same owner and send the saved work.
+  A local-only address can return null and still commit the local change.
+  Sign-out calls `invalidateExtensionSession()`, which ends the whole engine, then
+  cancels and joins callers and clears the store. Use a new engine for the next account.
+  Bind credentials to the owner. The engine checks the device and owner at each transaction,
+  chunk, registration and dispatch, including after HTTP token refresh.
+  A disconnected device can receive 403 `unauthenticated`. After at most one forced
+  refresh, stop on `SIGNED_OUT` and keep the frozen queue while reauthenticating the
+  same owner. An actual account change or explicit sign-out still requires cleanup.
+  Per-mutation refusals (`quota_exceeded` for 50 repos / 500 sources, `not_found`,
+  `extensions_disabled`, and extension `clock_ahead` estimation ticking against
+  `extensionsAccepted`) never block library sync. Local stamp generation reserves
+  counters 64,512 through 65,535 for extension clock corrections so an old library stamp
+  cannot be reused. Ordinary counters roll over to the next millisecond at this boundary.
+  The engine reserves corrected ticks in `extensionsAccepted` before sending in case a
+  reply is lost. Retain the clock floor if reusing a device ID for the same account and
+  installation after sign-out. Forced full pulls (`cursor_expired`) drop
+  only never-sent automatic writes (`onlyIfMissing = true`) and keep reader actions and a
+  completed `extensionsSeeded` flag intact.
+- **First upload, missing-slot fills, and offers.** `SyncEngine.seedExtensionsAfterPull`
+  runs after `SyncReport.completedPull` when enabled and `features.extensions` is true.
+  An empty completed pull sets this flag. A cursor-only push leaves it false. First upload
+  never sends removals or uninstalls and stays due until every queued automatic edit has an answer
+  (limit refusals count as answers). The durable queue and `sync_extension_answers`
+  resume the attempt across restart. A forced scan can rebuild never-sent work while
+  retaining the answers. A skipped or completed seed never initiates a sync. First
+  upload is suppressed along with
+  `fillMissingPlatformSlots` after `suppressAutomaticExtensionUploads` (Desktop Replace)
+  until the local switch is turned off and on again. Replace retires any frozen automatic
+  upload. Reader edits from a mixed request keep their stamps and receive a fresh token.
+  Both automatic paths skip conflicting or malformed Desktop pins across local aliases.
+  A clock pause with queued work sets `unsent` and `hasPending()`. Schedule a later pull
+  and use `hasActionableExtensionEdits(now)` for an immediate extension send.
+  `ExtensionSyncReconciler.plan`
+  computes deterministic two-stage offers (un-enrolled live custom repos as zero-fetch
+  `Review` rows; already-enrolled enabled repos with exact URL and Desktop key match as
+  `Direct` rows; official-before-foreign resolution against the enabled official catalog
+  without altering installed origins; hidden category or PIN locked — including an absent
+  `hasHiddenContent` field, which defaults fail-closed to `true` — suppresses all offers).
+
+- **Consent and account listings.** Use `AccountRemote.listAllExtensions()` to read
+  every page before publishing a snapshot. Any hidden flag protects the entire listing.
+  Pass `HiddenAccessState.from(hasHiddenCategory, hasPin, unlocked).hideOffers` to
+  the planner. Only include a catalog in the package map once it has loaded. Use
+  `ExtensionConsentSnapshot.capture` and then `verifyFetch` before the first request.
+  At confirmation
+  freeze the approved package set with `forSelection`. Call `verify` against fresh
+  inputs, the actual request address and the package set at dispatch. Advance the app's generation
+  on account, lock, switch and trust transitions. Supply the built-in address and pin
+  for Official. A null snapshot or failed check ends the flow. Use `displayLabel()`
+  for fallback names and `desktopKeyFingerprint(key)` for display. Always verify the
+  signature with the full key and obtain local trust before installation.
+
 ## Storage
 
 `SqlSyncStore` keeps sync in tables of its own and does not touch the app's tables.
 
 | Table | Holds |
 | --- | --- |
-| `sync_state` | One row: account, device id, cursor, "full pull under way", generation, and the stamps and times new edits are stamped from. |
-| `sync_outbox` | The queue. One row for each edit: its position, its record, the edit as text, its stamp, the bound it can be re-stamped from (`notBefore`), the token of its push, and the reason if the service refused it. A position is never used twice. |
-| `sync_novels`, `sync_categories`, `sync_chapter_states`, `sync_resumes` | Each record as the service returned it, with the generation it was confirmed under. |
+| `sync_state` | One row: account, device id, cursor, "full pull under way", generation, upgrade/forced-scan `pullFirst`, `previousCursor`, and `scanDirty` tracking, advertised service `features`, extension seeding/suppression state (`extensionsSeeded`, `extensionsSeedInFlight`, `extensionsAccepted`, `extensionsSeedSuppressed`, `extensionsActive`), and the stamps and times new edits are stamped from. |
+| `sync_outbox` | The library queue. One row for each edit: its position, its record, the edit as text, its stamp, the bound it can be re-stamped from (`notBefore`), its queued wall time (`queuedWallMillis`), unchanged-request origin tracking (`requestEpoch`, `unchangedIndices`), the token of its push, whole-list fallback slice state (`fallback`, `batchStart`, `batchSize`), and any refusal (`rejection`, `rejectionDetail`, `rejectionQuotaCode`). A position is never used twice. |
+| `sync_pending_reconcile` | Chapters affected by a `pullNeeded` whole-list answer awaiting post-pull reconciliation via `SyncMirror.reconcileChapter` after the required pull completes. |
+| `sync_extension_outbox`, `sync_extension_attempt`, `sync_extension_answers` | Optional uploads, current attempt and terminal responses. |
+| `sync_extension_tombstones` | Legacy repo and source deletion markers in the account snapshot. |
+| `sync_novels`, `sync_categories`, `sync_chapter_states`, `sync_resumes`, `sync_repos`, `sync_sources` | Each record as the service returned it, with the generation it was confirmed under. Non-identity columns on `sync_repos` and `sync_sources` allow `NULL` for stripped removed/uninstalled entries. |
 | `sync_hidden_lock`, `sync_hidden_lock_outbox` | One row each: the account's hidden-categories lock as the service returned it, and this device's pending lock with its token, `notBefore` and refusal. |
 
 A queued edit and a stamp are stored as text. The text of an edit carries a format
@@ -352,16 +553,24 @@ stays within SQLite 3.18, the oldest version the Android app runs on.
 A platform runs `SyncSchema.statements` in the migration that adds sync, and when it
 creates a new database. The statements create what is missing and change nothing
 that exists. A database that has sync from an older version runs `SyncSchema.upgrade`
-in its migration. It creates `sync_resumes` and the lock's tables, adds the label
-columns to `sync_chapter_states` and the file columns to `sync_novels`, and keeps
-every row and queued edit. The engine passed
-over the resumes, labels, lock and files it pulled before, so the store then pulls every record
-again (a full pull, as after an expired cursor). It may run again.
+in its migration. It creates any missing tables (`sync_resumes`, `sync_hidden_lock`,
+`sync_hidden_lock_outbox`, `sync_repos`, `sync_sources` and the four `sync_extension_*` tables),
+adds every missing column to
+`sync_chapter_states`, `sync_novels`, `sync_state`, and `sync_outbox`, and keeps every
+existing row and queued edit. Because older versions passed over records from newer
+features, `SyncSchema.upgrade` schedules one full pull when upgrading from an earlier
+schema (never repeating on subsequent calls), preserving `previousCursor` so an account
+restore before the upgrade still triggers `accountReset` and marking previously settled
+devices `pullFirst` so waiting places or resumes look before pushing after any unanswered
+request settles. It is safe to run again after an interrupted migration or interrupted full pull.
 
-On a complete account reset, `SyncStore.clear()` deletes all eight `SyncSchema`
-tables (`sync_state`, `sync_outbox`, `sync_novels`, `sync_categories`,
-`sync_chapter_states`, `sync_resumes`, `sync_hidden_lock`, `sync_hidden_lock_outbox`) atomically in one transaction without invoking `SyncMirror`
-hooks. For initial seeding of large libraries, `SyncStore.queueChunked` /
+**No downgrade compatibility:** once upgraded to Android database version 43 (or the
+corresponding Desktop schema using `reading-core` 0.9.0), older versions of the apps cannot
+open the upgraded database.
+
+On a complete account reset, `SyncStore.clear()` clears every table listed in
+`SyncSchema.TABLES` in one transaction without invoking `SyncMirror` hooks.
+For initial seeding of large libraries, `SyncStore.queueChunked` /
 `SyncStore.seedInChunks` and `SqlSyncStore.seedInChunks` split seeding across bounded
 transactions (default 200 edits per chunk) so SQLite write locks stay short.
 
@@ -518,9 +727,10 @@ thrown without looping.
 | Call | Request |
 | --- | --- |
 | Register | `PUT /v1/devices/{deviceId}` with the platform, app version and name |
-| Push | `POST /v1/sync/push` with the client token, the device id and the edits |
-| Pull | `GET /v1/sync/changes` with `deviceId`, `cursor` and `maxResults` |
-| Account summary | `GET /v1/account` -> `AccountSummary(status, createdAt, usage)` |
+| Push | `POST /v1/sync/push` with the client token, the device id, optional `cursor`, and edits, `hiddenLock`, or `chapterMarks` |
+| Pull | `GET /v1/sync/changes` with `deviceId`, `cursor`, `maxResults`, and optional `blocks=true` |
+| Account summary | `GET /v1/account` -> `AccountSummary(status, createdAt, usage)` (including optional `usage.repos`) |
+| List extensions | `GET /v1/extensions` with optional `nextToken` and `maxResults` across both kinds -> `AccountExtensions(repos, sources, hasHiddenContent, nextToken)` |
 | List devices | `GET /v1/devices` with `maxResults` (1..100) and optional `nextToken` -> `DeviceListPage` |
 | Delete device | `DELETE /v1/devices/{deviceId}` (204, idempotent) |
 | Delete account | `DELETE /v1/account` (2xx, idempotent) |
@@ -530,8 +740,9 @@ thrown without looping.
 `exportAccount(syncRemote, deviceId, pageSize = 500)` paginates `syncRemote.pull`
 from `cursor = null` until `upToDate`, deduplicates and applies tombstones seen
 mid-export, and serializes a deterministic v1 JSON bundle (`formatVersion`,
-`exportedAt`, `records: { categories, novels, chapterStates, resumes }`) sorted by
-record id. Chapter states and resumes have their labels.
+`exportedAt`, `records: { categories, novels, chapterStates, resumes, repos?, sources? }`)
+sorted by record id. Chapter states and resumes have their labels; `repos` and `sources`
+are included when present.
 
 An edit and a record are an object with one key, which names its kind. A time is
 RFC 3339 text and a source id is decimal text. A field with no value is left out.
@@ -665,15 +876,19 @@ the same with two whole installs; see [Android](#android).
 The store lives in the app's Room database, so a sync transaction is a Room
 transaction: the records, the queue and the app's rows change together or not at
 all. `RoomSyncDatabase` is the `SyncSqlDatabase`. Version 37 of the database adds the
-store's tables and two more (`LibrarySyncSchema`), and versions 38 (labels and resumes)
-39 (the hidden-categories lock) and 40 (Book Locker file columns on `sync_novels`)
-run `SyncSchema.upgrade`. They are not Room entities, and neither migration touches a
-table the app had.
+store's tables and two more (`LibrarySyncSchema`), and versions 38 (labels and resumes),
+39 (the hidden-categories lock), 40 (Book Locker file columns on `sync_novels`), and 43
+(whole-list chapter marks, service features, and extension repository/source sync tables
+`sync_repos` and `sync_sources`) run `SyncSchema.upgrade`. These tables are outside
+Room's entities. Version 43 also renews installed capture triggers in the migration
+transaction. Older versions of the app cannot open a version 43 database.
 
 | Table | Holds |
 | --- | --- |
 | `sync_changes` | Notes of what the app changed: which row, which field, and when. |
 | `sync_category_rows` | The sync id of each category row. A category's row id differs between devices. |
+| `sync_mark_actions`, `sync_mark_action_chapters` | Pending command, time, epoch, range of covered notes and the chapters it still owns. Each chapter records whether it really changed. |
+| `sync_removed_novels` | The local and sync ids of previously mirrored books that left the library. |
 
 `LibraryMirror` is the `SyncMirror`. The app reads and writes `novels`, `categories`,
 `chapters` and `reading_history` as before, and the mirror keeps them and the records in
@@ -720,9 +935,11 @@ names the chapter and not a paragraph anchor inside it.
 - A resume comes from a new row in `reading_history`. While incognito is on, neither
   progress nor resumes are noted: `SyncIncognito` keeps one row in `sync_incognito`
   that the triggers check, and notes each chapter whose progress was saved then in
-  `sync_incognito_progress`, so that progress never fills a gap later either. Each
-  transaction that writes begins by setting that row (`IncognitoWrites`). A mark made in incognito stays
-  on this device too (see [What is read in incognito](#what-is-read-in-incognito)). A novel that enters the library sends the last
+  `sync_incognito_progress` as a second lock so that progress never fills a gap later either. Each
+  transaction that writes begins by setting that row (`IncognitoWrites`). Manual read/unread marks
+  made in incognito are sent like any other, while legacy `onlyHere` marks from older versions stay
+  on this device (see [What is read in incognito](#what-is-read-in-incognito)). A novel that enters
+  the library sends the last
   chapter in its history, unless sync has a resume for it.
 - **A chapter whose address changes gets another id**, because the id is derived from the
   address. The row's read state, first read, progress and label go under the new id; the
@@ -744,8 +961,8 @@ names the chapter and not a paragraph anchor inside it.
 
 **From the app to sync.** `LibraryMirror.install` adds triggers named
 `sync_capture_*`. Each one appends a note to `sync_changes` when a synced value
-changes, in the transaction of the change. The migration does not add them: a
-device that does not sync has no triggers and pays nothing. The reader saves its
+changes, in the transaction of the change. Migration renews these triggers only
+where capture was already installed. A device that has never synced keeps none. The reader saves its
 progress all the time, so a note of progress takes the place of the one before it, and
 one waits for each chapter however long someone reads. When a sync
 transaction starts, the mirror takes each noted row, compares it with what sync
@@ -781,7 +998,18 @@ reads the same is not sent.
 the same transaction. A value that a queued edit sets is left alone until the
 service has answered that edit. A novel the service holds in the library gets a row
 if the device has none; its chapters take their read state in the first sync
-after the app loads the chapter list. Only chapters of a novel in the library on
+after they arrive. When a previously mirrored novel leaves the library, `LibraryMirror`
+records `(novelId, syncId)` in `sync_removed_novels` so that re-adding it locally or
+bringing it back via an account restore replays stored category, rating, overrides,
+chapter states (applying accepted places in either direction with `PlaceRule` offers,
+checkpoint cleanup only on change, active-reader deferral, and private guards), and
+resume instead of treating stale pre-removal local values as fresh choices (while explicit
+edits made on the way in, first-time imports, and chapter-address moves keep their own
+rules). When the account has no record for a chapter, the places and marks the reader
+saved on this phone before removing the book come back with it.
+Both upgrade from beta 416 and sign-in to the same account on the same
+installation recover this history from the saved removed membership. A new account
+starts without that history. Only chapters of a novel in the library on
 this device are written. A category sync has not heard of is sent the moment a
 novel needs its id.
 
@@ -805,13 +1033,17 @@ here is unread with no first read. This happens when a category is deleted on
 another device and when the account is restored to an earlier point. Deleting a
 category is final on the service: an edit to it that still waited is answered with
 the deletion. A novel that leaves keeps its chapters as they are, as any novel
-outside the library does. If the user adds it again, what is read here is sent.
+outside the library does. Re-adding it follows the return rule above.
 
-**The first sync** sends the library as it is, in short transactions: before every
-sync the runner has the mirror work through its notes (`LibraryMirror.seed`, on
-`SqlSyncStore.seedInChunks`), about 200 edits at a time. A note goes with the last edit
-it led to, so a seed that was cut off is taken up again and queues nothing twice. No
-pull runs before the notes are worked through. `install` notes every novel in the
+**Collecting local changes.** Startup and changes arriving during sync use the same
+`SyncMirror.collection` steps. Each commit rereads pending notes and action membership,
+then queues about 200 singles or a list of up to 2,000 chapters. Only page positions
+carry over. A note goes with the last edit it led to, so a restart can weigh it again
+against the durable queue. The final step and the caller's operation share a transaction.
+A new place saved between pages keeps its own time, even on a returning book or the
+last chapter of a split list.
+
+**The first sync** sends the library as it is. `install` notes every novel in the
 library and every category the first time it runs. If the account already has
 records, the two are merged by the rule for a novel that enters: this device's
 values win where both have one. Two devices that each had a category of the same

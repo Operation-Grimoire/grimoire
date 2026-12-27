@@ -92,6 +92,27 @@ internal class SyncIncognito(private val database: SyncSqlDatabase) {
             "INSERT OR IGNORE INTO ${LibraryMirror.READ_REQUESTS} (chapterId, read, at, onlyHere) VALUES (?, 0, 0, 1)", arrayOf<Any>(id),
         )
 
+        /**
+         * Preserves a legacy private mark (`onlyHere = 1` or [LibraryMirror.ONLY_HERE_DATED]) restored
+         * from an older backup, and clears any `sync_changes` read note produced after [afterChangeId].
+         */
+        fun keepMark(db: SupportSQLiteDatabase, id: Long, read: Boolean, onlyHere: Int, afterChangeId: Long = 0L) {
+            if (onlyHere <= 0) return
+            db.execSQL(
+                "INSERT OR REPLACE INTO ${LibraryMirror.READ_REQUESTS} (chapterId, read, at, onlyHere) VALUES (?, ?, 0, ?)",
+                arrayOf<Any>(id, if (read) 1 else 0, onlyHere),
+            )
+            if (hasTable(db, "sync_changes")) {
+                db.execSQL(
+                    "DELETE FROM sync_changes WHERE kind = '${LibraryMirror.CHAPTER}' AND localId = ? AND field = '${LibraryMirror.READ}' AND id > ?",
+                    arrayOf<Any>(id, afterChangeId),
+                )
+            }
+        }
+
+        private fun hasTable(db: SupportSQLiteDatabase, name: String): Boolean =
+            db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf<Any>(name)).use { it.moveToFirst() }
+
         /** The chapter in row [to] took the state of the one in row [from]: what is private of that stays private. */
         fun follow(db: SupportSQLiteDatabase, from: Long, to: Long) {
             for (sql in FOLLOW) if (sql !== FOLLOW.first() || hasPlaces(db)) db.execSQL(sql, arrayOf<Any>(to, from))

@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">Імпортовані книжки EPUB і TXT</string>
     <string name="account_what_syncs_pin">PIN-код прихованих категорій</string>
     <string name="account_what_syncs_reading">Прочитані розділи й місце читання</string>
+    <string name="account_what_syncs_private">У режимі інкогніто те, що ви читаєте, не зберігається й не синхронізується. Якщо вручну позначити розділ як прочитаний або непрочитаний, позначка синхронізується.</string>
     <string name="account_what_syncs_library">Бібліотека, категорії й оцінки</string>
     <string name="account_library_choice_title">Цю бібліотеку синхронізували з іншим обліковим записом</string>
     <string name="account_library_choice_body">Її новели, категорії та прочитані розділи буде додано до цього облікового запису. Оцінки з цього пристрою можуть замінити наявні.</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">Видаліть частину книжок або підвищте тариф, а тоді синхронізуйте знову.</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s із %2$s</string>
+    <string name="book_locker_trial">%1$s (Пробний період)</string>
+    <string name="book_locker_manage_files">Керувати файлами Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: використано %1$s із %2$s.</string>
     <string name="cloud_intro_title">Продовжуйте з того ж місця</string>
     <string name="cloud_intro_subtitle">Grimoire Cloud синхронізує ваше читання на всіх пристроях.</string>

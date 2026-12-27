@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">Batalkan sisanya</string>
+    <string name="trust_repository">Percayai ekstensi ini?</string>
+    <string name="repository_exists">Repositori ini sudah ada di perangkat ini.</string>
+    <string name="extension_trust_scope">Grimoire tidak akan bertanya lagi untuk ekstensi dari repositori ini dengan sidik jari yang sama.</string>
+    <string name="extension_trust_host">Grimoire tidak mengelola %1$s. Pasang hanya jika Anda memercayai repositori ini.</string>
+</resources>

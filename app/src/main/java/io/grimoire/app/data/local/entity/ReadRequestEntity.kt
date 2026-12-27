@@ -19,4 +19,6 @@ data class ReadRequestEntity(
     val at: Long,
     /** Above 0 the mark is for this device alone and is never sent, and [at] is 0. With 2 so is the time of the first read. */
     @ColumnInfo(defaultValue = "0") val onlyHere: Int = 0,
+    /** Service clock at the public tap. Null for private marks and requests from older versions. */
+    val requestHlc: String? = null,
 )

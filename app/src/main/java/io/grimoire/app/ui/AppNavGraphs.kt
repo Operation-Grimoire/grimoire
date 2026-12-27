@@ -9,7 +9,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -66,6 +65,7 @@ import io.grimoire.app.ui.screen.updates.UpdateIssuesScreen
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.ui.screen.webview.SourceLoginScreen
 import io.grimoire.app.ui.screen.webview.WebViewScreen
+import io.grimoire.app.ui.component.LocalPrivateReading
 import io.grimoire.app.ui.settings.SettingHighlightHost
 import io.grimoire.app.ui.settings.openSetting
 
@@ -78,6 +78,7 @@ internal fun NavGraphBuilder.libraryDestination(
     scrollToTopSignal: () -> Int,
 ) {
     composable(route = TopLevelDestination.Library.route) {
+        val incognito = LocalPrivateReading.current
         LibraryScreen(
             onNovelClick = { pkg, url, sourceId ->
                 navController.navigate(
@@ -85,13 +86,7 @@ internal fun NavGraphBuilder.libraryDestination(
                 )
             },
             onBrowse = {
-                navController.navigate(TopLevelDestination.Browse.route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                navController.openTab(TopLevelDestination.Browse, rememberTabs = !incognito)
             },
             onSelectionActiveChange = onSelectionActiveChange,
             onOverlayActiveChange = onOverlayActiveChange,
@@ -102,7 +97,10 @@ internal fun NavGraphBuilder.libraryDestination(
         )
     }
     composable(route = ROUTE_MANAGE_CATEGORIES) {
-        ManageCategoriesScreen(onNavigateBack = { navController.popBackStack() })
+        ManageCategoriesScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onSetPin = { navController.navigate(ROUTE_SETTINGS_HIDDEN) },
+        )
     }
 }
 

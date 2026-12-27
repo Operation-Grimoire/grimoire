@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,6 +27,7 @@ private const val TAG = "ExtensionRepository"
 @Singleton
 class ExtensionRepository @Inject constructor(
     private val repoDao: RepoDao,
+    internal val access: RepositoryAccess,
     private val fetcher: ExtensionIndexFetcher,
     private val extensionManager: ExtensionManager,
     private val appPreferences: AppPreferences,
@@ -79,19 +81,24 @@ class ExtensionRepository @Inject constructor(
         .map { list -> list.count { it is ExtensionItem.Installed && it.hasUpdate } }
         .stateIn(scope, SharingStarted.Eagerly, 0)
 
+    /** Planner input before merging sources by package. Never initiate a refresh for an offer. */
+    internal suspend fun cachedOfficialPackages(): Set<String>? = withContext(Dispatchers.IO) {
+        fetcher.cachedOfficialPackages(repoDao.getEnabled())
+    }
+
     /** Returns the [RepoEntity] that supplied [pkg] in the most recent index load, if known. */
     fun repoFor(pkg: String): RepoEntity? = lastRemoteByPkg[pkg]?.second
 
     /**
-     * Resolves the [RepoEntity] owning [pkg], falling back to scanning cached
+     * Resolves the [RepoEntity] owning [entry], falling back to scanning cached
      * indexes from enabled repos if [refresh] hasn't populated [lastRemoteByPkg] yet.
      */
-    suspend fun resolveRepoFor(pkg: String): RepoEntity? {
-        lastRemoteByPkg[pkg]?.second?.let { return it }
+    suspend fun resolveRepoFor(entry: RemoteExtension): RepoEntity? {
+        lastRemoteByPkg[entry.pkg]?.takeIf { it.first == entry }?.let { return it.second }
         var resolved: RepoEntity? = null
         for (repo in repoDao.getEnabled()) {
             val entries = fetcher.loadCached(repo.indexUrl) ?: continue
-            if (entries.any { it.pkg == pkg }) {
+            if (entry in entries) {
                 resolved = repo
             }
         }
@@ -102,10 +109,10 @@ class ExtensionRepository @Inject constructor(
      * Lightweight local re-merge against the cached index with no network I/O.
      * Used after private installs or removals so the UI flips immediately.
      */
-    suspend fun remerge() {
+    suspend fun remerge(reloadCatalogs: Boolean = false) {
         val installed = extensionManager.installedExtensions.value
             .associateBy { it.info.packageName }
-        val remote = if (lastRemoteByPkg.isNotEmpty()) {
+        val remote = if (!reloadCatalogs && lastRemoteByPkg.isNotEmpty()) {
             lastRemoteByPkg.mapValues { it.value.first }
         } else {
             val cached = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
@@ -145,7 +152,7 @@ class ExtensionRepository @Inject constructor(
                 fetcher.fetch(repo.indexUrl)
                     .onSuccess { list -> list.forEach { fresh[it.pkg] = it to repo } }
                     .onFailure { e ->
-                        Log.w(TAG, "Loading extension repository failed", e)
+                        Log.w(TAG, "Loading extension repository failed (${e.javaClass.simpleName})")
                         if (e is IndexAuthRequiredException) authRequired.add(repo) else failed.add(repo)
                         if (e is GitHubRateLimitException) rateLimited = true
                         // A transient fetch failure shouldn't blank a repo that
@@ -192,7 +199,7 @@ class ExtensionRepository @Inject constructor(
      */
     private suspend fun seedDefaultReposIfNeeded() {
         if (appPreferences.defaultReposSeeded.changes().first()) return
-        repoDao.insert(RepoEntity(name = DEFAULT_REPO_NAME, indexUrl = DEFAULT_REPO_INDEX_URL))
+        access.add(RepoEntity(name = DEFAULT_REPO_NAME, indexUrl = DEFAULT_REPO_INDEX_URL))
         appPreferences.defaultReposSeeded.set(true)
     }
 
@@ -258,11 +265,11 @@ class ExtensionRepository @Inject constructor(
         s.lowercase().filter(Char::isLetterOrDigit)
 
     suspend fun addRepo(name: String, indexUrl: String) =
-        repoDao.insert(RepoEntity(name = name, indexUrl = indexUrl))
+        access.add(RepoEntity(name = name, indexUrl = indexUrl))
 
-    suspend fun updateRepo(repo: RepoEntity) = repoDao.update(repo)
+    suspend fun updateRepo(repo: RepoEntity) = access.update(repo)
 
-    suspend fun deleteRepo(repo: RepoEntity) = repoDao.delete(repo)
+    suspend fun deleteRepo(repo: RepoEntity) = access.delete(repo)
 
     companion object {
         // The official first-party extension catalogue, shipped enabled by

@@ -8,6 +8,8 @@ import io.grimoire.api.model.pref.SourcePreference
 import io.grimoire.api.source.feature.ConfigurableSource
 import io.grimoire.api.source.feature.MultiHostSource
 import io.grimoire.api.source.feature.MultiLanguageSource
+import io.grimoire.app.data.sync.AndroidExtensionLane
+import io.grimoire.app.data.sync.ExtensionMutation
 import io.grimoire.app.data.analytics.Analytics
 import io.grimoire.app.data.analytics.AnalyticsEvent
 import io.grimoire.app.data.preferences.SourceSettingsPreferences
@@ -55,9 +57,39 @@ class ExtensionManager @Inject constructor(
     private val privateStore: PrivateExtensionStore,
     private val packageParser: ExtensionPackageParser,
     private val extensionTrust: ExtensionTrust,
+    private val sync: javax.inject.Provider<AndroidExtensionLane>,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val scanMutex = Mutex()
+    private val removals = java.util.concurrent.ConcurrentHashMap<String, ExtensionMutation>()
+
+    private suspend fun noteRemoval(pkg: String) {
+        val lane = sync.get()
+        val ticket = lane.capture()
+        removals[pkg] = ticket
+        try {
+            lane.prepareRemoval(ticket, pkg)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Uninstall still works if the optional account database is unavailable.
+        }
+    }
+
+    suspend fun finishRemoval(pkg: String) = withContext(Dispatchers.IO) {
+        val ticket = removals.remove(pkg) ?: return@withContext
+        try {
+            if (!privateStore.hasPackage(pkg) && !packageParser.isInstalledOnSystem(context.packageManager, pkg)) {
+                sync.get().removed(ticket, pkg)
+            } else {
+                sync.get().discard(ticket, pkg)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A durable pending removal can be reconciled on the next start.
+        }
+    }
 
     private data class ParseCacheKey(
         val path: String,
@@ -133,6 +165,7 @@ class ExtensionManager @Inject constructor(
         val hadShared = packageParser.isInstalledOnSystem(context.packageManager, pkg)
 
         if (!hadPrivate && !hadShared) return@withContext UninstallPlan.NotFound
+        noteRemoval(pkg)
 
         if (hadPrivate) {
             privateStore.delete(pkg)
@@ -147,6 +180,7 @@ class ExtensionManager @Inject constructor(
                 removedPrivateCopyFirst = hadPrivate,
             )
         } else {
+            finishRemoval(pkg)
             refresh()
             UninstallPlan.RemovedPrivately
         }

@@ -11,17 +11,25 @@ data class StampedEdit(val edit: SyncEdit, val hlc: Hlc)
 /**
  * One result per edit, in the order sent. [serverTime] is epoch milliseconds.
  * [hiddenLock] answers the lock of the push, and is there exactly when one was sent.
+ * [cursor] is returned when the push's cursor was at the head and all records are in the answer.
+ * [chapterMarks] answers a whole-list mark, and is present exactly when the service understood it.
+ * [features] lists the optional sync features the service currently advertises.
  */
 data class PushResponse(
     val results: List<EditResult>,
     val serverTime: Long,
     val hiddenLock: HiddenLockResult? = null,
+    val cursor: String? = null,
+    val chapterMarks: ChapterMarksResult? = null,
+    val features: SyncFeatures = SyncFeatures(),
 )
 
 /**
  * Changes after a cursor, oldest first. Ask again with [cursor] until [upToDate]. The
  * cursor moves past changes of the lock too, so [changes] may be empty while it moves.
  * [hiddenLock] is the account's lock when it changed after the cursor asked from.
+ * [blocks] holds compact chapter-state blocks when the pull asked with `blocks = true`.
+ * [features] lists the optional sync features the service currently advertises.
  */
 data class PullResponse(
     val changes: List<SyncRecord>,
@@ -29,6 +37,8 @@ data class PullResponse(
     val upToDate: Boolean,
     val serverTime: Long,
     val hiddenLock: HiddenLockRecord? = null,
+    val blocks: List<ChapterBlock> = emptyList(),
+    val features: SyncFeatures = SyncFeatures(),
 )
 
 enum class RemoteFailure {
@@ -130,6 +140,29 @@ interface SyncRemote {
         return push(deviceId, clientToken, edits)
     }
 
+    /**
+     * As the other [push], with an optional push [cursor] and whole-list [chapterMarks].
+     * A push with [chapterMarks] carries empty [edits] and a null [hiddenLock].
+     */
+    suspend fun push(
+        deviceId: String,
+        clientToken: String,
+        edits: List<StampedEdit>,
+        hiddenLock: StampedHiddenLock?,
+        cursor: String?,
+        chapterMarks: ChapterMarks?,
+    ): PushResponse {
+        if (chapterMarks != null) {
+            throw UnsupportedOperationException("This remote does not send chapterMarks")
+        }
+        return if (hiddenLock != null) push(deviceId, clientToken, edits, hiddenLock)
+        else push(deviceId, clientToken, edits)
+    }
+
     /** A null [cursor] asks for every record. */
     suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse
+
+    /** As the other [pull], asking for compact chapter blocks when [blocks] is true. */
+    suspend fun pull(deviceId: String, cursor: String?, limit: Int, blocks: Boolean): PullResponse =
+        pull(deviceId, cursor, limit)
 }

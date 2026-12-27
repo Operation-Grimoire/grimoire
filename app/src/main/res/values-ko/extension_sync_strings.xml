@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">저장소 및 확장 기능</string>
+    <string name="extsync_subtitle">추가하거나 설치하기 전에 확인합니다</string>
+    <string name="extsync_detail">각 기기에서 추가하거나 설치하기 전에 확인합니다</string>
+    <string name="extsync_footer">소설마다 마지막으로 연 장과 시간은 다른 기기에도 표시됩니다. 나머지 기록, 확장 기능과 앱 설정, 로그인 정보, 쿠키, 신뢰하는 키, 공개되지 않은 저장소 주소는 이 기기에 남습니다.</string>
+    <string name="extsync_ask_title">저장소와 확장 기능을 동기화할까요?</string>
+    <string name="extsync_ask_sends">공개 저장소 주소와 설치된 확장 기능 이름을 전송합니다</string>
+    <string name="extsync_ask_never_auto">각 기기에서 추가, 신뢰 또는 설치하기 전에 항상 확인합니다</string>
+    <string name="extsync_address_notice">저장소의 전체 주소가 계정에 저장됩니다. 비밀로 유지해야 하는 주소가 있으면 이 옵션을 꺼 두세요.</string>
+    <string name="extsync_ask_no">꺼두기</string>
+    <string name="extsync_ask_yes">켜기</string>
+    <string name="extsync_ask_footer">계정 및 동기화에서 언제든지 변경 가능</string>
+    <string name="extsync_card_title">다른 기기에서</string>
+    <string name="extsync_new">새 저장소</string>
+    <plurals name="extsync_new_count">
+        <item quantity="other">새 저장소, 확장 기능 %1$d개</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="other">확장 기능 %1$d개</item>
+    </plurals>
+    <string name="extsync_no">이 기기에서는 제외</string>
+    <string name="extsync_other">다른 기기에 설치됨</string>
+    <string name="extsync_warning">Grimoire에서 운영하지 않습니다. %1$s 운영자를 신뢰하는 경우에만 추가하세요.</string>
+    <string name="extsync_unavailable">이 기기에서 사용할 수 없음</string>
+    <string name="extsync_system">Android에서 확장 기능마다 확인을 요청합니다.</string>
+    <string name="extsync_add_install">추가하고 %1$d개 설치</string>
+    <plurals name="extsync_install">
+        <item quantity="other">확장 기능 %1$d개 설치</item>
+    </plurals>
+    <string name="extsync_limit">저장소를 최대 50개까지 동기화합니다. 나머지도 이 기기에서 사용할 수 있습니다.</string>
+    <string name="extsync_extension_limit">확장 기능을 최대 500개까지 동기화합니다. 나머지도 이 기기에서 사용할 수 있습니다.</string>
+    <string name="extsync_local">이 기기에만 저장됩니다. 공개 HTTPS 주소만 동기화됩니다.</string>
+    <string name="extsync_stays">이 기기에만 저장</string>
+    <string name="extsync_review">검토</string>
+    <string name="extsync_bad_address">이 휴대전화에서는 저장소 주소를 그대로 사용할 수 없습니다. 변경된 사항이 없습니다.</string>
+</resources>

@@ -16,6 +16,7 @@ import io.grimoire.app.data.sync.MIGRATION_36_37
 import io.grimoire.app.data.sync.MIGRATION_37_38
 import io.grimoire.app.data.sync.MIGRATION_38_39
 import io.grimoire.app.data.sync.MIGRATION_39_40
+import io.grimoire.app.data.sync.MIGRATION_42_43
 import io.grimoire.reading.*
 import io.grimoire.reading.anchor.*
 import io.grimoire.reading.storage.*
@@ -45,7 +46,7 @@ class ReadingCheckpointTest {
     @After fun cleanup() { database?.close(); context.deleteDatabase(name) }
     private fun open(migration: Migration = MIGRATION_34_35) {
         database = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingCheckpointDao(db, saved)
     }
     private suspend fun seed(content: Boolean = false) {
@@ -200,7 +201,7 @@ class ReadingCheckpointTest {
             raw.execSQL("INSERT INTO chapter_content VALUES(1,?,1)", arrayOf(legacy.content))
             raw.execSQL("INSERT INTO chapter_download_state(chapterId,revision,committedAttemptId,cacheRevision) VALUES(1,'generation','receipt','cache')")
             raw.rawQuery("SELECT identity_hash FROM room_master_table WHERE id=42", null).use { it.moveToFirst(); assertEquals("48b6a00fea18bc03786b997000ee932e", it.getString(0)) }
-            // Version 41 changes update_issues and drops task_log, version 42 adds two tables: their own tests have them.
+            // Exclude the v41 issue and log changes, v42 reading tables, and v43 extension tables and mark index.
             definitions = raw.rawQuery("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','update_issues','task_log') ORDER BY name", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
         }
         open(object : Migration(34, 35) { override fun migrate(db: SupportSQLiteDatabase) { MIGRATION_34_35.migrate(db); error("Migration fault") } })
@@ -210,11 +211,11 @@ class ReadingCheckpointTest {
             assertEquals(34, raw.version)
             raw.rawQuery("SELECT count(*) FROM sqlite_master WHERE name='reading_checkpoints'", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
         }
-        open(); assertEquals(42, db.openHelper.writableDatabase.version)
+        open(); assertEquals(43, db.openHelper.writableDatabase.version)
         assertEquals(metadata, db.chapterDao().getByUrl(1, key.url)); assertEquals(legacy, db.chapterDao().getContent(1))
         assertEquals("receipt", db.chapterDownloadStateDao().find(1)!!.committedAttemptId)
         assertEquals("cache", db.chapterDownloadStateDao().find(1)!!.cacheRevision); assertNull(dao.read(key))
-        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('reading_checkpoints','room_master_table','update_issues','task_log','kept_places','read_requests','checkpoint_chapter_identity','checkpoint_novel_identity','reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('reading_checkpoints','room_master_table','update_issues','task_log','kept_places','read_requests','checkpoint_chapter_identity','checkpoint_novel_identity','reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity','extension_origins','extension_pending','index_sync_mark_action_chapters_chapter') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
         assertEquals(definitions, after)
     }
 }

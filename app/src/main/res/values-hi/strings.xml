@@ -188,8 +188,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">क्रम बदलने के लिए खींचें</string>
-    <string name="library_unhide_category">दिखाएँ</string>
-    <string name="library_hide_category">छिपाएँ</string>
+    <string name="library_unhide_category">%1$s दिखाएँ</string>
+    <string name="library_hide_category">%1$s छिपाएँ</string>
     <string name="library_rename_category">श्रेणी का नाम बदलें</string>
     <string name="library_delete_category">श्रेणी मिटाएँ</string>
     <string name="library_add_category">श्रेणी बनाएँ</string>
@@ -618,7 +618,6 @@
     <string name="extensions_remove_old_copies">Android ऐप अनइंस्टॉल करें</string>
     <string name="extensions_remove_private_copy">Grimoire वाली कॉपी (सुझाया गया)</string>
     <string name="extensions_tofu_fingerprint">फ़िंगरप्रिंट: %1$s</string>
-    <string name="extensions_tofu_message">%1$s %2$s से है, जिसे Grimoire नहीं चलाता। इसे तभी इंस्टॉल करें जब आपको उस रिपॉज़िटरी पर भरोसा हो।</string>
     <string name="extensions_tofu_package">पैकेज: %1$s</string>
     <string name="extensions_tofu_title">इस एक्सटेंशन पर भरोसा करें?</string>
     <string name="extensions_tofu_trust_install">भरोसा करें और इंस्टॉल करें</string>

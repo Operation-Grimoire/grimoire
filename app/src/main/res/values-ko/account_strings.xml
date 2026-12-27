@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">가져온 EPUB 및 TXT 책</string>
     <string name="account_what_syncs_pin">숨긴 카테고리 PIN</string>
     <string name="account_what_syncs_reading">읽은 챕터와 읽던 위치</string>
+    <string name="account_what_syncs_private">시크릿 모드에서는 읽은 내용이 저장되거나 동기화되지 않습니다. 직접 읽음 또는 읽지 않음으로 표시한 장은 계속 동기화됩니다.</string>
     <string name="account_what_syncs_library">서재, 카테고리, 평점</string>
     <string name="account_library_choice_title">이 서재는 다른 계정과 동기화되어 있었습니다</string>
     <string name="account_library_choice_body">이 서재의 소설, 카테고리, 읽은 챕터가 이 계정에 추가돼요. 이 기기의 평점이 계정의 평점을 대체할 수 있어요.</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">책을 줄이거나 업그레이드한 후 다시 동기화하세요.</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_trial">%1$s(체험판)</string>
+    <string name="book_locker_manage_files">Book Locker 파일 관리</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s 중 %1$s 사용 중입니다.</string>
     <string name="cloud_intro_title">읽던 곳에서 바로 이어 읽기</string>
     <string name="cloud_intro_subtitle">Grimoire Cloud가 모든 기기에서 독서 기록을 동기화합니다.</string>

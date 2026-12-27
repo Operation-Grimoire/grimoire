@@ -37,13 +37,29 @@ class HttpSyncRemote private constructor(
         clientToken: String,
         edits: List<StampedEdit>,
         hiddenLock: StampedHiddenLock?,
-    ): PushResponse = http.read(http.call("POST", "/v1/sync/push", pushJson(deviceId, clientToken, edits, hiddenLock)), ::readPush)
+    ): PushResponse = push(deviceId, clientToken, edits, hiddenLock, cursor = null, chapterMarks = null)
 
-    override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+    override suspend fun push(
+        deviceId: String,
+        clientToken: String,
+        edits: List<StampedEdit>,
+        hiddenLock: StampedHiddenLock?,
+        cursor: String?,
+        chapterMarks: ChapterMarks?,
+    ): PushResponse = http.read(
+        http.call("POST", "/v1/sync/push", pushJson(deviceId, clientToken, edits, hiddenLock, cursor, chapterMarks)),
+        ::readPush,
+    )
+
+    override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse =
+        pull(deviceId, cursor, limit, blocks = false)
+
+    override suspend fun pull(deviceId: String, cursor: String?, limit: Int, blocks: Boolean): PullResponse {
         val query = buildString {
             append("deviceId=").append(SyncHttpClient.percent(deviceId))
             if (cursor != null) append("&cursor=").append(SyncHttpClient.percent(cursor))
             append("&maxResults=").append(limit.coerceIn(1, MAX_PAGE))
+            if (blocks) append("&blocks=true")
         }
         return http.read(http.call("GET", "/v1/sync/changes?$query"), ::readPull)
     }

@@ -17,7 +17,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** A deleted category and the novels that were in it, kept until its Undo notice goes away. */
-internal data class DeletedCategory(val category: CategoryEntity, val novelIds: List<Long>)
+internal data class DeletedCategory(val category: CategoryEntity, val novelIds: List<Long>) {
+    fun visibleWhen(unlocked: Boolean) = unlocked || !category.isHidden
+}
 
 /**
  * The categories whose order changes when one of the [listed] ids moves [from] one index [to]
@@ -31,6 +33,15 @@ internal fun reorderCategories(all: List<CategoryEntity>, listed: List<Long>, fr
     val next = moved.iterator()
     return all.map { if (it.id in movedIds) next.next() else it }
         .mapIndexedNotNull { index, category -> category.copy(order = index).takeIf { it != category } }
+}
+
+internal enum class VisibilityAction { SET_PIN, UNLOCK, TOGGLE }
+
+internal fun visibilityAction(category: CategoryEntity, hasPin: Boolean, unlocked: Boolean): VisibilityAction? = when {
+    category.isDefault || (category.isHidden && !unlocked) -> null
+    !hasPin -> VisibilityAction.SET_PIN
+    !unlocked -> VisibilityAction.UNLOCK
+    else -> VisibilityAction.TOGGLE
 }
 
 @HiltViewModel
@@ -68,6 +79,14 @@ class ManageCategoriesViewModel @Inject constructor(
     private val _deleted = MutableStateFlow<DeletedCategory?>(null)
     internal val deleted: StateFlow<DeletedCategory?> = _deleted.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            isUnlocked.collect { unlocked ->
+                _deleted.value?.takeUnless { it.visibleWhen(unlocked) }?.let(::deletedNoticeShown)
+            }
+        }
+    }
+
     fun add(name: String) = viewModelScope.launch {
         // Order from the unfiltered table, not `categories`: that flow excludes
         // hidden categories while locked, so its size collides with their orders.
@@ -76,22 +95,25 @@ class ManageCategoriesViewModel @Inject constructor(
     }
 
     fun rename(category: CategoryEntity, name: String) = viewModelScope.launch {
+        if (category.isHidden && !isUnlocked.value) return@launch
         categoryDao.upsert(category.copy(name = name.trim()))
     }
 
-    fun setHidden(category: CategoryEntity, hidden: Boolean) = viewModelScope.launch {
-        categoryDao.upsert(category.copy(isHidden = hidden))
+    fun setHidden(id: Long, hidden: Boolean) = viewModelScope.launch {
+        if (hasPin.value && isUnlocked.value) categoryDao.setHidden(id, hidden)
     }
 
     /** Moves the category's novels back to the default one. Offers Undo when there were any. */
     fun delete(category: CategoryEntity) = viewModelScope.launch {
         val novelIds = novelDao.getAll().filter { it.categoryId == category.id }.map { it.id }
+        if (category.isHidden && !isUnlocked.value) return@launch
         novelDao.clearCategory(category.id)
         categoryDao.delete(category)
-        _deleted.value = DeletedCategory(category, novelIds).takeIf { novelIds.isNotEmpty() }
+        _deleted.value = DeletedCategory(category, novelIds).takeIf { novelIds.isNotEmpty() && it.visibleWhen(isUnlocked.value) }
     }
 
     internal fun undoDelete(deleted: DeletedCategory) = viewModelScope.launch {
+        if (!deleted.visibleWhen(isUnlocked.value)) return@launch
         // Same id, so the novels and a remembered library tab find it again.
         categoryDao.upsert(deleted.category)
         deleted.novelIds.forEach { id ->

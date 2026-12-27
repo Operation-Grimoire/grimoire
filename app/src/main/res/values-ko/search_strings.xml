@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">최근, 마지막으로 읽은</string>
-    <string name="search_words_incognito">비공개, 기록 일시정지</string>
+    <string name="search_words_incognito">비공개, 기록, 읽기 진행률, 동기화</string>
     <string name="search_words_update_problems">경고, 오류, 실패</string>
     <string name="search_words_parallel_downloads">동시, 병렬, 속도</string>
     <string name="search_words_update_check">새 버전, 업그레이드</string>

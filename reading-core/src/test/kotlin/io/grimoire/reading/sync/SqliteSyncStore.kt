@@ -63,7 +63,15 @@ class SqliteSyncStore(
     override val state: SyncState? get() = runBlocking { transaction { state() } }
 
     override val outbox: SortedMap<Long, QueuedEdit>
-        get() = runBlocking { transaction { queued(0, Int.MAX_VALUE) } }.associateByTo(TreeMap()) { it.position }
+        get() = runBlocking {
+            transaction {
+                val rows = queued(0, Int.MAX_VALUE).associateByTo(TreeMap()) { it.position }
+                for (entry in queuedExtensions(0, Int.MAX_VALUE)) {
+                    rows[if (entry.position in rows) -entry.position else entry.position] = entry
+                }
+                rows
+            }
+        }
 
     override val records: Map<RecordRef, SyncRecord>
         get() = runBlocking { database.transaction { SyncRecords(it).all() } }.associateBy { it.ref }

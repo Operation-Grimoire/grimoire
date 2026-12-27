@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">रिपॉज़िटरी और एक्सटेंशन</string>
+    <string name="extsync_subtitle">जोड़ने या इंस्टॉल करने से पहले पूछता है</string>
+    <string name="extsync_detail">हर डिवाइस पर जोड़ने या इंस्टॉल करने से पहले पूछता है</string>
+    <string name="extsync_footer">हर उपन्यास का आखिरी खुला अध्याय और समय दूसरे डिवाइस पर भी दिखते हैं। बाकी इतिहास, एक्सटेंशन और ऐप की सेटिंग, लॉगिन, कुकी, भरोसेमंद कुंजियाँ और रिपॉज़िटरी के गैर-सार्वजनिक पते यहीं रहते हैं।</string>
+    <string name="extsync_ask_title">रिपॉज़िटरी और एक्सटेंशन सिंक करें?</string>
+    <string name="extsync_ask_sends">सार्वजनिक रिपॉज़िटरी के पते और इंस्टॉल किए गए एक्सटेंशन के नाम भेजता है</string>
+    <string name="extsync_ask_never_auto">हर डिवाइस पर जोड़ने, भरोसा करने या इंस्टॉल करने से पहले पूछा जाएगा</string>
+    <string name="extsync_address_notice">रिपॉज़िटरी के पूरे पते आपके खाते में सेव होते हैं। अगर कोई पता गोपनीय है, तो इस विकल्प को बंद रखें।</string>
+    <string name="extsync_ask_no">बंद रखें</string>
+    <string name="extsync_ask_yes">चालू करें</string>
+    <string name="extsync_ask_footer">खाता और सिंक में कभी भी बदलें</string>
+    <string name="extsync_card_title">आपके दूसरे डिवाइस से</string>
+    <string name="extsync_new">नई रिपॉज़िटरी</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">नई रिपॉज़िटरी, %1$d एक्सटेंशन</item>
+        <item quantity="other">नई रिपॉज़िटरी, %1$d एक्सटेंशन</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d एक्सटेंशन</item>
+        <item quantity="other">%1$d एक्सटेंशन</item>
+    </plurals>
+    <string name="extsync_no">इस डिवाइस पर नहीं</string>
+    <string name="extsync_other">दूसरे डिवाइस पर इंस्टॉल हैं</string>
+    <string name="extsync_warning">इसे Grimoire नहीं चलाता। %1$s चलाने वालों पर भरोसा हो तभी जोड़ें।</string>
+    <string name="extsync_unavailable">इस फ़ोन के लिए उपलब्ध नहीं</string>
+    <string name="extsync_system">Android हर एक्सटेंशन के लिए अलग से पुष्टि माँगेगा।</string>
+    <string name="extsync_add_install">जोड़ें और %1$d इंस्टॉल करें</string>
+    <plurals name="extsync_install">
+        <item quantity="one">%1$d एक्सटेंशन इंस्टॉल करें</item>
+        <item quantity="other">%1$d एक्सटेंशन इंस्टॉल करें</item>
+    </plurals>
+    <string name="extsync_limit">50 रिपॉज़िटरी तक सिंक होती हैं। बाकी यहाँ काम करती हैं।</string>
+    <string name="extsync_extension_limit">500 एक्सटेंशन तक सिंक होते हैं। बाकी यहाँ काम करते हैं।</string>
+    <string name="extsync_local">इसी डिवाइस पर रहती है। सिर्फ़ सार्वजनिक HTTPS पते सिंक होते हैं।</string>
+    <string name="extsync_stays">इसी डिवाइस पर रहती है</string>
+    <string name="extsync_review">समीक्षा करें</string>
+    <string name="extsync_bad_address">यह फ़ोन रिपॉज़िटरी के इस पते को ज्यों का त्यों इस्तेमाल नहीं कर सकता। कुछ नहीं बदला है।</string>
+</resources>

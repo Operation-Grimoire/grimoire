@@ -182,8 +182,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">Kéo để sắp xếp lại</string>
-    <string name="library_unhide_category">Bỏ ẩn</string>
-    <string name="library_hide_category">Ẩn</string>
+    <string name="library_unhide_category">Hiện %1$s</string>
+    <string name="library_hide_category">Ẩn %1$s</string>
     <string name="library_rename_category">Đổi tên danh mục</string>
     <string name="library_delete_category">Xóa danh mục</string>
     <string name="library_add_category">Tạo danh mục</string>
@@ -604,7 +604,6 @@
     <string name="extensions_remove_old_copies">Gỡ các ứng dụng Android</string>
     <string name="extensions_remove_private_copy">Bản trong Grimoire (khuyên dùng)</string>
     <string name="extensions_tofu_fingerprint">Dấu vân tay: %1$s</string>
-    <string name="extensions_tofu_message">%1$s đến từ %2$s, kho không do Grimoire quản lý. Chỉ cài nếu bạn tin tưởng kho đó.</string>
     <string name="extensions_tofu_package">Gói: %1$s</string>
     <string name="extensions_tofu_title">Tin tưởng tiện ích này?</string>
     <string name="extensions_tofu_trust_install">Tin cậy &amp; cài đặt</string>

@@ -1,0 +1,13 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Finished chapters open at the beginning. If you stopped partway through a reread, reading and read-aloud resume there."
+    },
+    {
+      "category": "fix",
+      "text": "The reader shows the chapter title after Next chapter, and the last line of What syncs stays clear of the navigation bar."
+    }
+  ],
+  "desktop": []
+}

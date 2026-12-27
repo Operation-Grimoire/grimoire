@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="other">%1$d 本未收藏也未閱讀的快取小說</item></plurals>
     <string name="data_chapter_text">章節文字</string>
     <string name="data_chapter_images">章節圖片</string>
-    <string name="data_book_files">已匯入的 EPUB 檔案</string>
+    <string name="data_book_files">匯入的書籍</string>
+    <string name="data_removed_books">已移除書籍的檔案</string>
+    <string name="data_delete_removed_title">要刪除已移除書籍的檔案嗎？</string>
+    <string name="data_delete_files">刪除檔案</string>
+    <string name="data_clear_removed_message">要從這部裝置刪除 %1$s 嗎？不在 Book Locker 中的檔案將無法重新下載。</string>
+    <string name="data_clear_removed_failed">部分檔案無法刪除，請再試一次。</string>
     <string name="data_cover_cache">封面快取</string>
     <string name="data_database">書櫃資料</string>
     <string name="data_installer_files">安裝檔</string>

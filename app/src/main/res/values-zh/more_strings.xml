@@ -24,7 +24,7 @@
     <!-- 更多 -->
     <string name="more_title">更多</string>
     <string name="more_incognito">无痕模式</string>
-    <string name="incognito_banner">历史记录已暂停</string>
+    <string name="incognito_banner">你阅读的内容不会被保存或同步。</string>
     <string name="more_updates">更新</string>
     <plurals name="more_updates_summary"><item quantity="other">书库中共有 %1$d 个新章节</item></plurals>
     <string name="more_history">历史记录</string>
@@ -253,7 +253,7 @@
     <string name="tts_error_source_unavailable">来源不可用。下载本章即可离线收听</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">暂停记录历史和同步阅读进度</string>
+    <string name="more_incognito_summary">你阅读的内容不会被保存或同步。</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d 个新章节</item></plurals>
     <string name="more_history_today">今天读过</string>
     <string name="more_history_yesterday">昨天读过</string>

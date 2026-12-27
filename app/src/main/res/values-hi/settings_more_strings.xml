@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="one">%1$d कैश किया गया उपन्यास जिसे आपने न सेव किया न पढ़ा</item><item quantity="other">%1$d कैश किए गए उपन्यास जिन्हें आपने न सेव किया न पढ़ा</item></plurals>
     <string name="data_chapter_text">अध्यायों का टेक्स्ट</string>
     <string name="data_chapter_images">अध्यायों की इमेज</string>
-    <string name="data_book_files">इंपोर्ट की गई EPUB फ़ाइलें</string>
+    <string name="data_book_files">इंपोर्ट की गई किताबें</string>
+    <string name="data_removed_books">हटाई गई किताबों की फ़ाइलें</string>
+    <string name="data_delete_removed_title">हटाई गई किताबों की फ़ाइलें मिटाएँ?</string>
+    <string name="data_delete_files">फ़ाइलें मिटाएँ</string>
+    <string name="data_clear_removed_message">इस डिवाइस से %1$s मिटाएँ? जो फ़ाइलें Book Locker में नहीं हैं, उन्हें आप दोबारा डाउनलोड नहीं कर पाएँगे।</string>
+    <string name="data_clear_removed_failed">सभी फ़ाइलें मिटाई नहीं जा सकीं। दोबारा कोशिश करें।</string>
     <string name="data_cover_cache">कवर कैश</string>
     <string name="data_database">लाइब्रेरी डेटा</string>
     <string name="data_installer_files">इंस्टॉलर फ़ाइलें</string>

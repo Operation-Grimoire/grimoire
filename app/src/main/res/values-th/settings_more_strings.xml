@@ -115,7 +115,12 @@
     <plurals name="data_browse_count"><item quantity="other">นิยายในแคช %1$d เรื่องที่คุณยังไม่ได้บันทึกหรืออ่าน</item></plurals>
     <string name="data_chapter_text">ข้อความของตอน</string>
     <string name="data_chapter_images">รูปภาพในตอน</string>
-    <string name="data_book_files">ไฟล์ EPUB ที่นำเข้า</string>
+    <string name="data_book_files">หนังสือที่นำเข้า</string>
+    <string name="data_removed_books">ไฟล์ของหนังสือที่นำออก</string>
+    <string name="data_delete_removed_title">ลบไฟล์ของหนังสือที่นำออกไหม</string>
+    <string name="data_delete_files">ลบไฟล์</string>
+    <string name="data_clear_removed_message">ลบ %1$s จากอุปกรณ์นี้ไหม ไฟล์ที่ไม่ได้อยู่ใน Book Locker จะดาวน์โหลดอีกไม่ได้</string>
+    <string name="data_clear_removed_failed">ลบไฟล์บางรายการไม่ได้ ลองอีกครั้ง</string>
     <string name="data_cover_cache">แคชรูปปก</string>
     <string name="data_database">ข้อมูลคลัง</string>
     <string name="data_installer_files">ไฟล์ติดตั้ง</string>

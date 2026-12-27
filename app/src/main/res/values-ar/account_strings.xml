@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">كتب EPUB وTXT المستوردة</string>
     <string name="account_what_syncs_pin">رمز PIN للفئات المخفية</string>
     <string name="account_what_syncs_reading">الفصول المقروءة وموضع القراءة</string>
+    <string name="account_what_syncs_private">في التصفّح المتخفي، لا يتم حفظ ما تقرؤه أو مزامنته. تستمر مزامنة الفصول التي تضع عليها علامة مقروء أو غير مقروء يدويًا.</string>
     <string name="account_what_syncs_library">المكتبة والفئات والتقييمات</string>
     <string name="account_library_choice_title">تمت مزامنة هذه المكتبة مع حساب آخر</string>
     <string name="account_library_choice_body">ستُضاف رواياتها وفئاتها وفصولها المقروءة إلى هذا الحساب. وقد تحل التقييمات على هذا الجهاز محل تقييمات الحساب.</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">أزل بعض الكتب أو قم بالترقية، ثم زامن مجددًا.</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s من %2$s</string>
+    <string name="book_locker_trial">%1$s (فترة تجريبية)</string>
+    <string name="book_locker_manage_files">إدارة ملفات Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: تم استخدام %1$s من %2$s.</string>
     <string name="cloud_intro_title">أكمل من حيث توقفت</string>
     <string name="cloud_intro_subtitle">يحافظ Grimoire Cloud على مزامنة قراءتك على جميع أجهزتك.</string>

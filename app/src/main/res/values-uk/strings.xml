@@ -200,8 +200,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">Перетягніть, щоб змінити порядок</string>
-    <string name="library_unhide_category">Показати</string>
-    <string name="library_hide_category">Приховати</string>
+    <string name="library_unhide_category">Показати %1$s</string>
+    <string name="library_hide_category">Приховати %1$s</string>
     <string name="library_rename_category">Перейменувати категорію</string>
     <string name="library_delete_category">Видалити категорію</string>
     <string name="library_add_category">Створити категорію</string>
@@ -651,7 +651,6 @@
     <string name="extensions_remove_old_copies">Видалити застосунки Android</string>
     <string name="extensions_remove_private_copy">Копія в Grimoire (рекомендовано)</string>
     <string name="extensions_tofu_fingerprint">Відбиток: %1$s</string>
-    <string name="extensions_tofu_message">%1$s походить із %2$s, яким Grimoire не керує. Встановлюйте, лише якщо довіряєте цьому репозиторію.</string>
     <string name="extensions_tofu_package">Пакет: %1$s</string>
     <string name="extensions_tofu_title">Довіряти цьому розширенню?</string>
     <string name="extensions_tofu_trust_install">Довіряти й встановити</string>

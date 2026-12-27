@@ -47,6 +47,7 @@ import javax.inject.Inject
 class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
 
     @Inject lateinit var hiddenAuthManager: HiddenCategoriesAuthManager
+    @Inject lateinit var removedBooks: Lazy<io.grimoire.app.data.storage.RemovedBookObserver>
     @Inject lateinit var coverPreloader: Lazy<CoverPreloader>
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var backupScheduler: BackupScheduler
@@ -156,8 +157,11 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
             override fun onStart(owner: LifecycleOwner) {
                 if (!launchWorkStarted) {
                     launchWorkStarted = true
+                    ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) { removedBooks.get().observe() }
                     coverPreloader.get().start()
-                    extensionRepository.get().checkForUpdatesOnLaunch()
+                    ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
+                        extensionRepository.get().checkForUpdatesOnLaunch()
+                    }
                 }
                 relockJob?.cancel()
                 relockJob = null

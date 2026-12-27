@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "After you mark a whole book unread, Continue returns to the first unlocked chapter if no chapter is partway read. Opening another chapter makes it your new starting point."
+    }
+  ],
+  "desktop": []
+}

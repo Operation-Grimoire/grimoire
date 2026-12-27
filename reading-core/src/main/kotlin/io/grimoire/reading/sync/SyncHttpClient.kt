@@ -1,5 +1,6 @@
 package io.grimoire.reading.sync
 
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -50,7 +51,7 @@ internal class SyncHttpClient(
     private suspend fun fetchToken(forceRefresh: Boolean): String? = try {
         token(forceRefresh)
     } catch (failure: IOException) {
-        throw SyncRemoteException(RemoteFailure.UNAVAILABLE, failure.message, failure)
+        throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "Sync transport unavailable")
     }
 
     private suspend fun sendOnce(method: String, path: String, body: JsonObject?, bearer: String): SyncHttpResponse = try {
@@ -60,9 +61,11 @@ internal class SyncHttpClient(
             put("accept", JSON)
             if (body != null) put("content-type", JSON)
         }
-        transport.send(SyncHttpRequest(method, endpoint + path, headers, body?.toString()))
+        val request = SyncHttpRequest(method, endpoint + path, headers, body?.toString())
+        currentCoroutineContext()[SyncDispatch]?.check?.invoke()
+        transport.send(request)
     } catch (failure: IOException) {
-        throw SyncRemoteException(RemoteFailure.UNAVAILABLE, failure.message, failure)
+        throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "Sync transport unavailable")
     }
 
     /**
@@ -73,7 +76,7 @@ internal class SyncHttpClient(
     fun <T> read(body: String, answer: (JsonObject) -> T): T = try {
         answer(Json.parseToJsonElement(body) as? JsonObject ?: throw IllegalArgumentException("Not an object"))
     } catch (failure: IllegalArgumentException) {
-        throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "An answer this version cannot read: ${failure.message}", failure)
+        throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "Unreadable sync response")
     }
 
     private fun refusal(response: SyncHttpResponse): SyncRemoteException {
@@ -114,7 +117,6 @@ internal class SyncHttpClient(
                 else -> RemoteFailure.UNAVAILABLE
             }
         }
-        val said = error?.text("message") ?: "No message"
         // The service names each field it refused by its path: "mutations/3/putNovel/snapshot/author".
         // Only a request it found invalid names edits.
         val unreadable = if (type != "ValidationException" || failure != RemoteFailure.INVALID) emptyList() else {
@@ -133,10 +135,10 @@ internal class SyncHttpClient(
         } else null
         return SyncRemoteException(
             failure = failure,
-            message = "$said (HTTP ${response.status}${reason?.let { ", $it" } ?: ""})",
+            message = "$failure (HTTP ${response.status})",
             unreadable = unreadable,
             retryAfterSeconds = retryAfterSeconds,
-            quotaCode = quotaCode,
+            quotaCode = quotaCode?.takeIf { CODE.matches(it) },
             throttled = type == "ThrottlingException",
         )
     }
@@ -144,6 +146,7 @@ internal class SyncHttpClient(
     companion object {
         /** The version of the service's API this client speaks, sent with every request. */
         const val API_VERSION = "2026-12-01"
+        private val CODE = Regex("[a-z_]{1,64}")
         private const val JSON = "application/json"
 
         /** The path of a field inside one edit of a push. */

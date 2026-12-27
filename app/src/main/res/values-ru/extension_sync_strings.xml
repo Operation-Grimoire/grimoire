@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Репозитории и расширения</string>
+    <string name="extsync_subtitle">Спрашивает перед добавлением или установкой</string>
+    <string name="extsync_detail">Спрашивает на каждом устройстве перед добавлением или установкой</string>
+    <string name="extsync_footer">Последняя открытая глава каждой книги и время открытия видны и на других устройствах. Остальная история, настройки расширений и приложения, данные входа, файлы cookie, доверенные ключи и непубличные адреса репозиториев остаются здесь.</string>
+    <string name="extsync_ask_title">Синхронизировать репозитории и расширения?</string>
+    <string name="extsync_ask_sends">Отправляет публичные адреса репозиториев и названия установленных расширений</string>
+    <string name="extsync_ask_never_auto">На каждом устройстве добавление, доверие и установка требуют подтверждения</string>
+    <string name="extsync_address_notice">Полные адреса репозиториев сохраняются в вашем аккаунте. Если какой-либо адрес нужно сохранить в тайне, оставьте эту настройку выключенной.</string>
+    <string name="extsync_ask_no">Оставить выключенным</string>
+    <string name="extsync_ask_yes">Включить</string>
+    <string name="extsync_ask_footer">Можно изменить в разделе «Аккаунт и синхронизация»</string>
+    <string name="extsync_card_title">С других устройств</string>
+    <string name="extsync_new">Новый репозиторий</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">Новый репозиторий, %1$d расширение</item>
+        <item quantity="few">Новый репозиторий, %1$d расширения</item>
+        <item quantity="many">Новый репозиторий, %1$d расширений</item>
+        <item quantity="other">Новый репозиторий, %1$d расширения</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d расширение</item>
+        <item quantity="few">%1$d расширения</item>
+        <item quantity="many">%1$d расширений</item>
+        <item quantity="other">%1$d расширения</item>
+    </plurals>
+    <string name="extsync_no">Не на этом устройстве</string>
+    <string name="extsync_other">Установлены на других устройствах</string>
+    <string name="extsync_warning">Репозиторий не принадлежит Grimoire. Добавляйте его, только если доверяете владельцам %1$s.</string>
+    <string name="extsync_unavailable">Недоступны для этого телефона</string>
+    <string name="extsync_system">Android попросит подтвердить установку каждого расширения отдельно.</string>
+    <string name="extsync_add_install">Добавить и установить %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="one">Установить %1$d расширение</item>
+        <item quantity="few">Установить %1$d расширения</item>
+        <item quantity="many">Установить %1$d расширений</item>
+        <item quantity="other">Установить %1$d расширения</item>
+    </plurals>
+    <string name="extsync_limit">Синхронизируются до 50 репозиториев. Остальные по-прежнему работают здесь.</string>
+    <string name="extsync_extension_limit">Синхронизируются до 500 расширений. Остальные по-прежнему работают здесь.</string>
+    <string name="extsync_local">Остаётся здесь. Синхронизируются только публичные адреса HTTPS.</string>
+    <string name="extsync_stays">Остаётся на этом устройстве</string>
+    <string name="extsync_review">Проверить</string>
+    <string name="extsync_bad_address">Этот телефон не может использовать адрес репозитория в точности как указано. Ничего не изменилось.</string>
+</resources>

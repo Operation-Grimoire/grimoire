@@ -287,4 +287,15 @@ class PrivateExtensionStoreTest {
         assertFalse("Newly written receipt must be rolled back on first-install failure", store.receiptFile(pkg).exists())
         assertNull(store.readReceipt(pkg))
     }
+
+    @Test fun siblingSymlinkCannotBeCommittedAsAnExtension() = runBlocking {
+        val store = store()
+        val pkg = "com.example.test"
+        val original = store.newStagingFile(pkg).apply { writeText("original") }
+        val link = store.newStagingFile(pkg)
+        java.nio.file.Files.createSymbolicLink(link.toPath(), original.toPath())
+        assertTrue(runCatching { store.commit(pkg, link, receipt(pkg, 1)) }.exceptionOrNull() is IOException)
+        assertFalse(store.extFile(pkg).exists())
+        assertEquals("original", original.readText())
+    }
 }

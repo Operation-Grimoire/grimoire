@@ -189,7 +189,7 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Chapters read per week | `data/reading/ReadingWeeks.kt`, `ui/screen/more/statistics/WeeklyChart.kt` |
 | More tab dot and More's update counts (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `ui/screen/more/MoreViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
 | Selection bar (three labeled actions + overflow) | `SelectionActionBar` in `shared-ui`'s `component/SelectionBars.kt` |
-| Room schema (version 42; exported to `app/schemas`) | `data/local/AppDatabase.kt`, `data/local/entity/*` |
+| Room schema (version 43; exported to `app/schemas`) | `data/local/AppDatabase.kt`, `data/local/entity/*` |
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |
 | Replacing a novel's chapter list (every refresh goes through it; what follows a chapter to a new address, when a list is refused) | `data/libraryupdate/ChapterListRefresher.kt` |

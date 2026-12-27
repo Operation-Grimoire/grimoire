@@ -41,7 +41,7 @@ data class PrivateExtensionReceipt(
  * filesDir/exts/
  *   <pkg>.ext                  committed APK, mode r--r--r-- (Android 14+ DCL safe)
  *   <pkg>.json                 sidecar receipt, rewritten atomically
- *   .staging/<pkg>-<uuid>.part in-flight download; swept on startup and on failure
+ *   .staging/<pkg>-<uuid>.apk in-flight download; swept on startup and on failure
  * ```
  */
 @Singleton
@@ -148,7 +148,7 @@ class PrivateExtensionStore internal constructor(
         if (!rootDir.isDirectory && !rootDir.mkdirs() && !rootDir.isDirectory) {
             throw IOException("Unable to create extensions directory: $rootDir")
         }
-        if (!stagingFile.isFile) {
+        if (java.nio.file.Files.isSymbolicLink(stagingFile.toPath()) || !stagingFile.isFile) {
             throw IOException("Staging file does not exist: $stagingFile")
         }
         ensureChildOf(stagingDir, stagingFile)
@@ -297,7 +297,7 @@ class PrivateExtensionStore internal constructor(
         const val STAGING_DIR_NAME = ".staging"
         const val EXT_SUFFIX = ".ext"
         const val RECEIPT_SUFFIX = ".json"
-        const val STAGING_SUFFIX = ".part"
+        const val STAGING_SUFFIX = ".apk"
 
         private val SAFE_PACKAGE_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._-]*$")
 

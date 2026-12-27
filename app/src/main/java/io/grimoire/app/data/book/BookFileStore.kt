@@ -5,6 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBookKey
 import io.grimoire.reading.sync.LocalBooks
+import kotlinx.coroutines.sync.Mutex
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -33,6 +34,9 @@ class StagedFile internal constructor(
 @Singleton
 class BookFileStore internal constructor(private val root: File) {
     @Inject constructor(@ApplicationContext context: Context) : this(File(context.filesDir, "books"))
+
+    /** A file and its chapters change together, including while reimporting a removed book. */
+    internal val changes = Mutex()
 
     /** Staged files live next to the kept ones, so that keeping one is a rename. */
     private val staging: File by lazy {

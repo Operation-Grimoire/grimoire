@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "feature", "text": "Sync repositories and extensions across devices. You choose which repositories to add and which extensions to install on each phone. Already signed-in phones keep this off until you turn it on."}
+  ],
+  "desktop": []
+}

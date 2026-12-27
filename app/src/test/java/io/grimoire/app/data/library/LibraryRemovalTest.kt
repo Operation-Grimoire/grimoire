@@ -39,7 +39,7 @@ class LibraryRemovalTest {
         /** The statement of `NovelDao.pruneTransient`. */
         override suspend fun pruneTransient(cutoff: Long): Int {
             phone.exec(
-                "DELETE FROM novels WHERE favorite = 0 AND lastAccessedAt < ? AND id NOT IN " +
+                "DELETE FROM novels WHERE favorite = 0 AND sourceId != 0 AND lastAccessedAt < ? AND id NOT IN " +
                     "(SELECT DISTINCT novelId FROM chapters WHERE read = 1 OR downloadStatus != 0)",
                 cutoff,
             )

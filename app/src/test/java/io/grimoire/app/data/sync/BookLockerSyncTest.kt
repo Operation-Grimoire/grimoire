@@ -1,6 +1,10 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.BookFileStore
+import io.grimoire.app.data.storage.RemovedBookFiles
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.reading.sync.BookDownload
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.ui.screen.browse.canUploadToBookLocker
 import io.grimoire.reading.sync.BookFileBlockedException
@@ -626,6 +630,327 @@ class BookLockerSyncTest {
         assertNull(view().storageUsage)
     }
 
+    private var busy = false
+    private var online = true
+    private var afterConfirmation: () -> Unit = {}
+    private val removed by lazy {
+        RemovedBookFiles(install.database, BookFileStore(books), folder.root, sync,
+            busy = { _, _, _ -> busy }, repair = { false })
+    }
+
+    private fun removedBook() {
+        row(favorite = false)
+        keep()
+        install.exec("INSERT INTO sync_state(id,account,deviceId,fullResync,generation) VALUES(1,'owner','d',0,0)")
+        record(file, inLibrary = false)
+        install.save(ChapterEntity(novelId = 1, name = "First", url = "/1", read = true, readProgress = .38f, downloadStatus = 3))
+        install.exec("INSERT INTO chapter_content(chapterId,content) VALUES(1,'text')")
+        File(folder.root, "chapter_images/1").apply { mkdirs() }.resolve("picture").writeText("image")
+        install.exec("UPDATE novels SET userRating = 8")
+    }
+
+    @Test fun activeTrialComesFromTheAccountAndClearsOnTheNextPaidStatus() = runBlocking {
+        locker.status = BookLockerStatus(true, 20, 500_000_000, trial = true)
+        assertTrue(sync.refreshStatus())
+        assertEquals(true, sync.accountStorage.value?.usage?.trial)
+        locker.status = locker.status.copy(trial = false)
+        assertTrue(sync.refreshStatus())
+        assertEquals(false, sync.accountStorage.value?.usage?.trial)
+    }
+
+    @Test fun disabledLockerAndWrongAccountBothKeepTheLocalCopy() = runBlocking {
+        removedBook()
+        removed.install()
+        locker.status = BookLockerStatus(false)
+        removed.sweep()
+        assertTrue(place(url)!!.exists())
+        install.exec("UPDATE novels SET favorite=1")
+        install.exec("UPDATE novels SET favorite=0")
+        locker.status = BookLockerStatus(true)
+        session = SyncSession("other", "https://sync.test") { "token" }
+        removed.sweep()
+        assertTrue(place(url)!!.exists())
+        assertEquals(0, locker.calls.count { it == "check" })
+    }
+
+    @Test fun aReaderKeepsTheWholeBookAcrossChapterChangesUntilItsLastWindowCloses() {
+        val reader = io.grimoire.app.data.reading.ActiveReaderTracker()
+        reader.openBook(url)
+        reader.openBook(url)
+        reader.enter(1)
+        reader.leave(1)
+        reader.closeBook(url)
+        assertTrue(reader.bookIsOpen(url))
+        reader.closeBook(url)
+        assertFalse(reader.bookIsOpen(url))
+    }
+
+    @Test fun cloudDeletionReservesTheLocalCopyBeforeSendingAndUntilTheRemovalIsPulled() = runBlocking {
+        removedBook()
+        val deleting = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        locker.onDelete = { deleting.complete(Unit); finish.await() }
+        val deletion = async { sync.removeFromCloud(url) }
+        deleting.await()
+        try {
+            upload() // The previous cloud snapshot still shows a file.
+            removed.sweep()
+            assertTrue(place(url)!!.isFile)
+            assertEquals("text", install.text("SELECT content FROM chapter_content"))
+        } finally {
+            finish.complete(Unit)
+        }
+        assertTrue(deletion.await())
+    }
+
+    @Test fun onlyAnUploadAfterConfirmedDeletionReleasesTheLocalCopy() = runBlocking {
+        removedBook()
+        install.exec("UPDATE novels SET favorite=1")
+        removed.install()
+        // Upgrading an existing installation must also protect the last local copy.
+        install.exec("CREATE TABLE book_locker_files (account TEXT, url TEXT, state TEXT, PRIMARY KEY(account,url))")
+        assertTrue(sync.removeFromCloud(url)) // The service confirms revision 9.
+        record(file) // A delayed pre-deletion edit to another field, still carrying the file.
+        upload()
+        install.exec("UPDATE novels SET favorite=0")
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        assertFalse("check" in locker.calls)
+
+        install.exec("UPDATE novels SET favorite=1")
+        seq = 9
+        record(file) // Another device puts the same file back at revision 10.
+        upload()
+        assertTrue(view().inCloud)
+        install.exec("UPDATE novels SET favorite=0")
+        removed.sweep()
+        assertEquals(1, locker.calls.count { it == "check" })
+        assertFalse(place(url)!!.exists())
+    }
+
+    @Test fun anUnansweredCloudDeletionKeepsTheReservationEvenIfAnotherEditArrives() = runBlocking {
+        removedBook()
+        locker.deleteFailure = BookTransferException(null, "No answer")
+        assertFalse(sync.removeFromCloud(url))
+        record(file, inLibrary = false)
+        upload()
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        assertFalse("check" in locker.calls)
+    }
+
+    @Test fun cloudDeletionCannotUseAStaleDialogAfterAutomaticCleanup() = runBlocking {
+        removedBook()
+        removed.sweep()
+        assertFalse(place(url)!!.exists())
+        assertFalse(sync.removeFromCloud(url))
+        assertFalse("delete $novelId" in locker.calls)
+    }
+
+    @Test fun anOlderRemovalIsCheckedOnceAndOnlyItsFilesGo() = runBlocking {
+        removedBook()
+        removed.install()
+        assertEquals(bytes.size + 9L, removed.measure().bytes)
+        removed.sweep()
+        removed.install()
+        removed.sweep()
+        assertFalse(place(url)!!.exists())
+        assertFalse(File(folder.root, "chapter_images/1").exists())
+        assertEquals(0L, install.long("SELECT COUNT(*) FROM chapter_content"))
+        assertEquals(1L, install.long("SELECT read FROM chapters"))
+        assertEquals(38L, install.long("SELECT ROUND(readProgress * 100) FROM chapters"))
+        assertEquals(8L, install.long("SELECT userRating FROM novels"))
+        assertEquals(1, locker.calls.count { it == "check" })
+        assertEquals(0L, removed.measure().bytes)
+    }
+
+    @Test fun removalWaitsForUseAndAnOldConfirmationCannotClearANewRemoval() = runBlocking {
+        removedBook()
+        install.exec("UPDATE novels SET favorite=1")
+        removed.install()
+        install.exec("UPDATE novels SET favorite=0")
+        val first = removed.measure()
+        busy = true
+        removed.sweep()
+        removed.clear(first)
+        assertTrue(place(url)!!.isFile)
+        busy = false
+        afterConfirmation = { install.exec("UPDATE novels SET favorite=1") }
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        install.exec("UPDATE novels SET favorite=0")
+        removed.clear(first)
+        assertTrue(place(url)!!.isFile)
+        removed.clear(removed.measure())
+        assertFalse(place(url)!!.exists())
+    }
+
+    @Test fun aChangedCloudRevisionNeedsItsOwnDownloadCheckEvenWithTheSameHash() = runBlocking {
+        removedBook()
+        afterConfirmation = { record(file, inLibrary = false) }
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        afterConfirmation = {}
+        removed.sweep()
+        assertFalse(place(url)!!.exists())
+        assertEquals(2, locker.calls.count { it == "check" })
+    }
+
+    @Test fun staleCloudMetadataAndChangedAccountsNeverAuthorizeCleanup() = runBlocking {
+        removedBook()
+        removed.install()
+        online = false
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        online = true
+        afterConfirmation = { session = SyncSession("another", "https://sync.test") { "token" } }
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        session = null
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        assertEquals(bytes.size + 9L, removed.measure().bytes)
+    }
+
+    @Test fun sameLengthReplacementDuringConfirmationIsNeverDeleted() = runBlocking {
+        removedBook()
+        removed.install()
+        afterConfirmation = { place(url)!!.writeBytes(ByteArray(bytes.size)) }
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        assertEquals("text", install.text("SELECT content FROM chapter_content"))
+    }
+
+    @Test fun anUnconfirmedOrDamagedOriginalIsKeptUntilExplicitlyCleared() = runBlocking {
+        removedBook()
+        removed.install()
+        place(url)!!.writeBytes(ByteArray(bytes.size))
+        removed.sweep()
+        assertTrue(place(url)!!.exists())
+        assertEquals(0, locker.calls.count { it == "check" })
+        removed.clear(removed.measure())
+        assertFalse(place(url)!!.exists())
+    }
+
+    @Test fun noUploadNoAutomaticClearEvenOnLaterLaunches() = runBlocking {
+        removedBook()
+        record(null, inLibrary = false)
+        removed.install()
+        removed.sweep()
+        removed.install()
+        removed.sweep()
+        assertEquals(0, locker.calls.count { it == "check" })
+        assertTrue(place(url)!!.isFile)
+        removed.clear(removed.measure())
+        assertFalse(place(url)!!.exists())
+    }
+
+    @Test fun databaseFailureLeavesFilesAndTextTogetherAndAReaddCancelsCleanup() = runBlocking {
+        removedBook()
+        removed.install()
+        install.exec("CREATE TRIGGER full BEFORE DELETE ON chapter_content BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+        assertTrue(runCatching { removed.sweep() }.isFailure)
+        assertTrue(place(url)!!.isFile)
+        assertEquals("text", install.text("SELECT content FROM chapter_content"))
+        install.exec("DROP TRIGGER full")
+        install.exec("UPDATE novels SET favorite=1")
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+    }
+
+    @Test fun anotherBookUsingTheSameFileKeepsItEvenOnManualClear() = runBlocking {
+        removedBook()
+        removed.install()
+        val question = removed.measure()
+        install.save(NovelEntity(sourceId = 8, url = url, title = "Shared", favorite = true))
+        removed.sweep()
+        removed.clear(question)
+        assertTrue(place(url)!!.isFile)
+        assertEquals("text", install.text("SELECT content FROM chapter_content"))
+    }
+
+    @Test fun readdedAfterInterruptedClearRepairsFromTheOriginalEvenBeforeSignInIsReady() = runBlocking {
+        removedBook()
+        removed.install()
+        install.exec("DELETE FROM chapter_content")
+        install.exec("UPDATE removed_book_files SET state='clearing'")
+        install.exec("UPDATE novels SET favorite=1")
+        val offline = RemovedBookFiles(install.database, BookFileStore(books), folder.root, sync,
+            busy = { _, _, _ -> false }, repair = { key ->
+                assertEquals(url, key)
+                assertArrayEquals(bytes, place(key)!!.readBytes())
+                install.exec("INSERT INTO chapter_content(chapterId,content) VALUES(1,'repaired')")
+                true
+            })
+        offline.sweep(ready = false)
+        assertEquals("repaired", install.text("SELECT content FROM chapter_content"))
+        assertEquals(0L, install.long("SELECT COUNT(*) FROM removed_book_files"))
+        assertTrue(locker.calls.isEmpty())
+    }
+
+    @Test fun failedRedownloadRetriesAfterSyncButNeverOnItsOwnTransferEvents() = runBlocking {
+        removedBook()
+        removed.sweep()
+        record(file)
+        install.exec("UPDATE novels SET favorite=1")
+        locker.downloadFailure = BookTransferException(null, "Offline")
+        removed.sweep()
+        locker.downloadFailure = null
+        removed.sweep(afterSync = false)
+        assertEquals(1, locker.calls.count { it.startsWith("download ") })
+        assertFalse(place(url)!!.isFile)
+        removed.sweep(afterSync = true)
+        assertTrue(place(url)!!.isFile)
+        assertEquals(2, locker.calls.count { it.startsWith("download ") })
+    }
+
+    @Test fun incompletePullAndUncommittedUploadCannotSettleARemoval() = runBlocking {
+        removedBook()
+        install.exec("UPDATE sync_state SET fullResync=1")
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        install.exec("UPDATE sync_state SET fullResync=0")
+        record(null, inLibrary = false)
+        install.sync { enqueue(SyncEdit.PutNovel(novelId, -1, url, file = file), Hlc(2, 0, "dev"), null) }
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        install.exec("DELETE FROM sync_outbox")
+        record(file, inLibrary = false)
+        removed.sweep()
+        assertFalse(place(url)!!.isFile)
+    }
+
+    @Test fun storageDoesNotWaitOnTheNetworkAndAPermanentRefusalIsCheckedOnce() = runBlocking {
+        removedBook()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        locker.onStatus = { started.complete(Unit); release.await(); locker.status }
+        afterConfirmation = { throw io.grimoire.reading.sync.BookNotFoundException(novelId, "Gone") }
+        val sweep = async { removed.sweep() }
+        started.await()
+        try {
+            assertTrue(withTimeout(2000) { removed.measure() }.bytes > 0)
+        } finally {
+            release.complete(Unit)
+        }
+        sweep.await()
+        removed.sweep()
+        assertEquals(1, locker.calls.count { it == "check" })
+        assertTrue(place(url)!!.isFile)
+    }
+
+    @Test fun aClearedBookThatReturnsDownloadsAgainAndKeepsItsPlace() = runBlocking {
+        removedBook()
+        removed.install()
+        removed.sweep()
+        assertFalse(place(url)!!.exists())
+        record(file)
+        install.exec("UPDATE novels SET favorite=1")
+        removed.sweep()
+        assertTrue(place(url)!!.isFile)
+        assertEquals(38L, install.long("SELECT ROUND(readProgress * 100) FROM chapters"))
+    }
+
     private inner class Locker : BookLockerRemote {
         var status = BookLockerStatus(true, 0, 1_000_000)
         var statusFailure: Exception? = null
@@ -634,6 +959,7 @@ class BookLockerSyncTest {
         var uploadFailure: Exception? = null
         var downloadFailure: Exception? = null
         var deleteFailure: Exception? = null
+        var onDelete: suspend () -> Unit = {}
         var deleteBookBytes: Long = 0L
         /** Upload failures by hash. */
         val failFor = HashMap<String, Exception>()
@@ -669,7 +995,12 @@ class BookLockerSyncTest {
             return true
         }
 
-        override suspend fun prepareDownload(novelId: String) = error("Not asked")
+        override suspend fun prepareDownload(novelId: String): BookDownload {
+            calls += "check"
+            check(online)
+            afterConfirmation()
+            return BookDownload("https://example.org/book", "", file)
+        }
 
         override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile {
             calls += "download $novelId"
@@ -681,6 +1012,7 @@ class BookLockerSyncTest {
 
         override suspend fun deleteFile(novelId: String): DeletedBookFile {
             calls += "delete $novelId"
+            onDelete()
             deleteFailure?.let { throw it }
             return DeletedBookFile(SyncRecord.Novel(novelId, -1, url, true, 1, seq = 9, hlc = Hlc(1, 0, "server")), deleteBookBytes)
         }

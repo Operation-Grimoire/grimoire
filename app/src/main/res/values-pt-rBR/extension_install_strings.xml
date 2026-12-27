@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">Cancelar restantes</string>
+    <string name="trust_repository">Confiar nestas extensões?</string>
+    <string name="repository_exists">Este repositório já está neste dispositivo.</string>
+    <string name="extension_trust_scope">O Grimoire não pedirá nova confirmação para extensões deste repositório com a mesma impressão digital.</string>
+    <string name="extension_trust_host">O Grimoire não administra %1$s. Instale somente se confiar neste repositório.</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Kho và tiện ích mở rộng</string>
+    <string name="extsync_subtitle">Hỏi trước khi thêm hoặc cài đặt</string>
+    <string name="extsync_detail">Hỏi trên từng thiết bị trước khi thêm hoặc cài đặt</string>
+    <string name="extsync_footer">Chương vừa mở của mỗi truyện cùng thời gian mở cũng hiện trên thiết bị khác. Phần lịch sử còn lại, cài đặt tiện ích và ứng dụng, thông tin đăng nhập, cookie, khóa tin cậy và địa chỉ kho không công khai vẫn ở đây.</string>
+    <string name="extsync_ask_title">Đồng bộ kho và tiện ích mở rộng?</string>
+    <string name="extsync_ask_sends">Gửi địa chỉ kho công khai và tên tiện ích đã cài</string>
+    <string name="extsync_ask_never_auto">Mỗi thiết bị đều hỏi trước khi thêm, tin cậy hoặc cài đặt</string>
+    <string name="extsync_address_notice">Địa chỉ đầy đủ của các kho được lưu vào tài khoản của bạn. Nếu có địa chỉ cần giữ bí mật, hãy để tùy chọn này ở trạng thái tắt.</string>
+    <string name="extsync_ask_no">Giữ tắt</string>
+    <string name="extsync_ask_yes">Bật</string>
+    <string name="extsync_ask_footer">Thay đổi bất cứ lúc nào trong Tài khoản và đồng bộ</string>
+    <string name="extsync_card_title">Từ thiết bị khác</string>
+    <string name="extsync_new">Kho mới</string>
+    <plurals name="extsync_new_count">
+        <item quantity="other">Kho mới, %1$d tiện ích</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="other">%1$d tiện ích</item>
+    </plurals>
+    <string name="extsync_no">Không dùng trên thiết bị này</string>
+    <string name="extsync_other">Đã cài trên thiết bị khác</string>
+    <string name="extsync_warning">Không do Grimoire quản lý. Chỉ thêm nếu bạn tin tưởng người quản lý %1$s.</string>
+    <string name="extsync_unavailable">Không có cho điện thoại này</string>
+    <string name="extsync_system">Android sẽ yêu cầu xác nhận từng tiện ích.</string>
+    <string name="extsync_add_install">Thêm và cài %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="other">Cài %1$d tiện ích</item>
+    </plurals>
+    <string name="extsync_limit">Đồng bộ tối đa 50 kho. Các kho khác vẫn hoạt động ở đây.</string>
+    <string name="extsync_extension_limit">Đồng bộ tối đa 500 tiện ích. Các tiện ích khác vẫn hoạt động ở đây.</string>
+    <string name="extsync_local">Chỉ lưu trên thiết bị này. Chỉ đồng bộ địa chỉ HTTPS công khai.</string>
+    <string name="extsync_stays">Chỉ lưu trên thiết bị này</string>
+    <string name="extsync_review">Xem xét</string>
+    <string name="extsync_bad_address">Điện thoại này không thể dùng nguyên văn địa chỉ kho này. Chưa có gì thay đổi.</string>
+</resources>

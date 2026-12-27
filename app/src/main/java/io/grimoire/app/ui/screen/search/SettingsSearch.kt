@@ -41,11 +41,13 @@ internal fun metNeeds(
     signedIn: Boolean,
     hasPin: Boolean,
     unlocked: Boolean,
+    extensionSyncAvailable: Boolean = false,
 ): Set<SettingNeed> = SettingNeed.entries.filterTo(mutableSetOf()) { need ->
     when (need) {
         SettingNeed.DynamicColor -> dynamicColor
         SettingNeed.GitHub -> gitHub
         SettingNeed.SignedIn -> signedIn
+        SettingNeed.ExtensionSync -> signedIn && extensionSyncAvailable
         SettingNeed.NoPin -> !hasPin
         SettingNeed.HiddenUnlocked -> hasPin && unlocked
     }

@@ -29,6 +29,8 @@ import dagger.hilt.android.EntryPointAccessors
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.api.model.novel.PageContent
+import io.grimoire.app.data.sync.*
+import io.grimoire.reading.sync.*
 import io.grimoire.app.BuildConfig
 import io.grimoire.app.MainActivity
 import io.grimoire.app.R
@@ -36,6 +38,8 @@ import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.RoomReadingCheckpointDao
+import io.grimoire.app.data.local.RoomReadingStateDao
+import io.grimoire.reading.state.NovelReadingCompletionIntent
 import io.grimoire.app.data.local.RoomSavedChapterDao
 import io.grimoire.app.data.local.entity.*
 import io.grimoire.app.data.preferences.MarkAsReadStrategy
@@ -50,7 +54,10 @@ import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.storage.CheckpointCommand
 import io.grimoire.reading.storage.CheckpointCommit
 import io.grimoire.reading.storage.decodeReadingStateRecord
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,7 +77,7 @@ class ReaderIntegrationTest {
     private val bindings get() = EntryPointAccessors.fromApplication(context, IntegrationTestEntryPoint::class.java)
     private val db get() = bindings.database()
     private var activity: ActivityScenario<MainActivity>? = null
-    private val novelUrl = "local://integration-book"
+    private val novelUrl = "txt:sha256:" + "a".repeat(64)
     private val key = ChapterKey(NovelKey(LOCAL_SOURCE_ID, novelUrl), "/integration/first")
     private val firstName = "Integration chapter one"
     private val secondName = "Integration chapter two"
@@ -126,8 +133,8 @@ class ReaderIntegrationTest {
                 ),
             )
             db.chapterDao().insertAll(listOf(
-                ChapterEntity(id = 1, novelId = 1, url = key.url, name = firstName, chapterNumber = 1f, downloadStatus = 2),
-                ChapterEntity(id = 2, novelId = 1, url = "/integration/second", name = secondName, chapterNumber = 2f, downloadStatus = 2),
+                ChapterEntity(id = 1, novelId = 1, url = key.url, name = firstName, chapterNumber = 1f, downloadStatus = ChapterDownloadStatus.DOWNLOADED.ordinal),
+                ChapterEntity(id = 2, novelId = 1, url = "/integration/second", name = secondName, chapterNumber = 2f, downloadStatus = ChapterDownloadStatus.DOWNLOADED.ordinal),
             ))
             db.chapterDao().upsertContent(ChapterContentEntity(1, encodeChapterContent(pages)))
             db.chapterDao().upsertContent(ChapterContentEntity(2, encodeChapterContent(listOf(NovelPage(0, PageContent.Text("Second chapter saved offline."))))))
@@ -210,16 +217,20 @@ class ReaderIntegrationTest {
         val url = io { checkNotNull(sync.beginSignIn()) }
         val state = checkNotNull(Uri.parse(url).getQueryParameter("state"))
         compose.waitUntil(10_000) { sync.state.value.signingIn && sync.state.value.problem == null }
-        activity!!.onActivity { existing ->
-            existing.startActivity(
-                Intent(existing, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra("com.operationleyline.cardea.android.REDIRECT",
-                        "${AccountConfig.REDIRECT_URI}?error=server_error&state=${Uri.encode(state)}"),
-            )
-        }
-        compose.waitUntil(10_000) {
-            !sync.state.value.signingIn && sync.state.value.problem == AccountProblem.SIGN_IN_FAILED
+        runBlocking {
+            // The library can consume the problem for a toast before waitUntil polls again.
+            val failure = async(start = CoroutineStart.UNDISPATCHED) {
+                sync.state.first { !it.signingIn && it.problem != null }.problem
+            }
+            activity!!.onActivity { existing ->
+                existing.startActivity(
+                    Intent(existing, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra("com.operationleyline.cardea.android.REDIRECT",
+                            "${AccountConfig.REDIRECT_URI}?error=server_error&state=${Uri.encode(state)}"),
+                )
+            }
+            assertEquals(AccountProblem.SIGN_IN_FAILED, withTimeout(10_000) { failure.await() })
         }
         activity!!.onActivity { assertNotNull(it.orphanSignInJob) }
         sync.dismissProblem()
@@ -289,6 +300,429 @@ class ReaderIntegrationTest {
         assertEquals(saved, checkpoint()); assertEquals(original, io { db.chapterDao().getContent(1) })
         snapshot("restore-passed")
         back()
+    }
+
+    @Test fun signedOutResetMovesContinueWithoutRewritingHistory() = journey("reset") {
+        val history = ReadingHistoryEntity(
+            sourcePackage = LOCAL_PKG, novelId = 1, novelUrl = novelUrl, novelTitle = "Integration book",
+            chapterUrl = "/integration/second", chapterName = secondName, chapterNumber = 2f, openedAt = 1000,
+        )
+        val again = context.getString(R.string.novel_continue_named, secondName)
+        io { db.readingHistoryDao().upsert(history) }
+        openDetail()
+        waitText(again)
+        io {
+            val dao = RoomReadingStateDao(db, RoomSavedChapterDao(db))
+            val reset = NovelReadingCompletionIntent(NovelKey(LOCAL_SOURCE_ID, novelUrl), false, 2000)
+            dao.commitNovelCompletion(requireNotNull(dao.prepareNovelCompletion(reset)))
+        }
+        waitText(context.getString(R.string.novel_continue_named, firstName))
+        assertEquals(secondName, io { db.readingHistoryDao().latestForNovel(1).first()?.chapterName })
+        io { db.readingHistoryDao().refresh(history.copy(openedAt = 3000)) }
+        waitText(again)
+    }
+
+    @Test fun finishedChapterStartsAtTitleWithoutChangingTheMarkOrContinue() = journey("reread") {
+        io {
+            db.chapterDao().deleteByIds(listOf(2L))
+            db.chapterDao().setRead(1, true)
+            db.chapterDao().setReadAnchor(1, 1f, pages.size, 0)
+        }
+        val label = context.getString(R.string.novel_continue_named, firstName)
+        fun checkStart() {
+            waitText(paragraphs.first().trim())
+            compose.waitForIdle()
+            compose.onNodeWithText(paragraphs.first().trim()).assertIsDisplayed()
+            assertTrue(first().read)
+            assertEquals(1f, first().readProgress, 0f)
+        }
+        openDetail()
+        waitText(label)
+        compose.onNodeWithText(label).performClick()
+        checkStart()
+        back()
+        waitText(label)
+        compose.onNodeWithText(firstName).performScrollTo().performClick()
+        checkStart()
+        back()
+        activity?.close()
+        openHistory()
+        waitText("Integration book")
+        compose.onNodeWithText("Integration book").performClick()
+        checkStart()
+    }
+
+    @Test fun nextChapterNamesTheFinishedChapterAndStartsAtItsFirstParagraph() = journey("next-reread") {
+        io {
+            db.chapterDao().upsertContent(ChapterContentEntity(2, encodeChapterContent(pages)))
+            db.chapterDao().setRead(2, true)
+            db.chapterDao().setReadAnchor(2, 1f, pages.size, 0)
+        }
+        openFirst()
+        showReaderActions()
+        val outsidePage = !hasAnyAncestor(hasScrollToIndexAction())
+        compose.onNode(hasText(context.getString(R.string.reader_next_chapter)) and outsidePage).performClick()
+        waitText(secondName)
+        waitText(paragraphs.first().trim())
+        if (compose.onAllNodesWithContentDescription(context.getString(R.string.reader_mark_unread)).fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithText(paragraphs.first().trim()).performTouchInput { click(center) }
+        }
+        compose.waitForIdle()
+        compose.onNode(hasText(secondName) and outsidePage).assertIsDisplayed()
+        compose.onNodeWithText(paragraphs.first().trim()).assertIsDisplayed()
+        snapshot("next-reread")
+        back()
+        val chapter = io { requireNotNull(db.chapterDao().getByUrl(1, "/integration/second")) }
+        assertTrue(chapter.read)
+        assertEquals(1f, chapter.readProgress, 0f)
+    }
+
+    @Test fun clearingARemovedBookThenImportingItRestoresItsTextAndPlace() = journey("reimport") {
+        val importer = bindings.bookImporter()
+        val removed = bindings.removedBookFiles()
+        val file = File(context.cacheDir, "A walk.txt").apply { writeText("The path followed the stream. ".repeat(200)) }
+        suspend fun add() = importer.commit(importer.stage(Uri.fromFile(file)).getOrThrow()).getOrThrow().novelId
+        io {
+            removed.install()
+            val novelId = add()
+            val chapterId = db.chapterDao().getChaptersOnce(novelId).single().id
+            db.chapterDao().setReadAnchor(chapterId, .38f, 2, 0)
+            db.novelDao().leaveLibrary(listOf(novelId), System.currentTimeMillis())
+            val files = removed.measure()
+            assertTrue(files.bytes >= file.length())
+            removed.clear(files)
+            assertNull(db.chapterDao().getContent(chapterId))
+            assertEquals(0, db.novelDao().countClearableBrowse())
+            assertEquals(0, db.novelDao().pruneTransient(Long.MAX_VALUE))
+            assertEquals(novelId, add())
+            val chapter = db.chapterDao().getChaptersOnce(novelId).single()
+            assertEquals(chapterId, chapter.id)
+            assertFalse(chapter.read)
+            assertEquals(.38f, chapter.readProgress, 0f)
+            assertNotNull(db.chapterDao().getContent(chapter.id))
+        }
+    }
+
+    @Test fun aHiddenShelfCannotBeRestoredFromItsOldNoticeAfterLocking() = journey("relock") {
+        val hidden = bindings.hiddenCategories()
+        val shelf = CategoryEntity(id = 7, name = "Private", order = 1, isHidden = true)
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(shelf)
+            db.novelDao().updateCategory(1, shelf.id)
+        }
+        hidden.unlock()
+        try {
+            activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+            lateinit var categories: io.grimoire.app.ui.screen.library.ManageCategoriesViewModel
+            requireNotNull(activity).onActivity {
+                categories = androidx.lifecycle.ViewModelProvider(it)[io.grimoire.app.ui.screen.library.ManageCategoriesViewModel::class.java]
+            }
+            io { categories.delete(shelf).join() }
+            val notice = requireNotNull(categories.deleted.value)
+            hidden.lock()
+            compose.waitUntil(5_000) { categories.deleted.value == null }
+            io {
+                categories.undoDelete(notice).join()
+                assertTrue(db.categoryDao().getAllOnce().none { it.id == shelf.id })
+                assertNull(db.novelDao().getById(1)?.categoryId)
+            }
+        } finally {
+            io { hidden.clearPin() }
+        }
+    }
+
+    private fun openManageCategories() {
+        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        val more = context.getString(R.string.action_more_actions)
+        compose.waitUntil(15_000) { compose.onAllNodesWithContentDescription(more).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription(more).onFirst().performClick()
+        waitText(context.getString(R.string.library_manage_categories))
+        compose.onNodeWithText(context.getString(R.string.library_manage_categories)).performClick()
+    }
+
+    @Test fun shelfVisibilityActionsNameTheShelfAndChangeAfterATap() = journey("shelf-visibility") {
+        val hidden = bindings.hiddenCategories()
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Reading", order = 1))
+            db.categoryDao().upsert(CategoryEntity(id = 8, name = "Science fiction", order = 2, isHidden = true))
+        }
+        hidden.unlock()
+        try {
+            openManageCategories()
+            waitText("Science fiction")
+            val hide = context.getString(R.string.library_hide_category, "Reading")
+            val show = context.getString(R.string.library_unhide_category, "Science fiction")
+            compose.onNodeWithContentDescription(hide).assertIsDisplayed()
+            compose.onNodeWithContentDescription(show).assertIsDisplayed().performClick()
+            val next = context.getString(R.string.library_hide_category, "Science fiction")
+            compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(next).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(next).performClick()
+            waitText(context.getString(R.string.library_category_hidden))
+            compose.onNodeWithContentDescription(show).assertIsDisplayed()
+        } finally {
+            io { hidden.clearPin() }
+        }
+    }
+
+    @Test fun manageCategoriesKeepsLockedShelvesPrivateAndShowsHidingWithoutAPin() = journey("shelf-privacy") {
+        val hidden = bindings.hiddenCategories()
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Mysteries", order = 1))
+            db.categoryDao().upsert(CategoryEntity(id = 8, name = "Not visible", order = 2, isHidden = true))
+        }
+        hidden.lock()
+        openManageCategories()
+        waitText("Mysteries")
+        compose.onNodeWithText("Not visible").assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.library_hide_category, "Mysteries")).assertIsDisplayed().performClick()
+        waitText(context.getString(R.string.hidden_title))
+        assertFalse(io { db.categoryDao().getAllOnce().single { it.id == 7L }.isHidden })
+    }
+
+    /** Run on a fresh disposable emulator with only a new loopback test account. */
+    @Test fun privateReadingSendsOnlyTheManualMark() = journey("private-sync") {
+        org.junit.Assume.assumeTrue(File(context.filesDir, "token").isFile)
+        val privacy = bindings.incognito()
+        val sql = RoomSyncDatabase(db)
+        val mirror = LibraryMirror()
+        val remote = HttpSyncRemote("http://127.0.0.1:18925", { File(context.filesDir, "token").readText().trim() },
+            OkHttpSyncTransport(okhttp3.OkHttpClient()))
+        val engine = SyncEngine("test", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), SqlSyncStore(sql, mirror), remote)
+        val other = SyncIds.newDeviceId()
+        val initial = io {
+            sql.transaction { mirror.install(it) }
+            engine.sync()
+            remote.register(other, SyncDevice(SyncDevice.Platform.DESKTOP_LINUX, "1.0"))
+            engine.sync()
+            remote.pull(other, null, 100).also { assertTrue(it.upToDate) }
+        }
+        val id = SyncIds.novelId(-1L, novelUrl)
+        assertTrue(initial.changes.filterIsInstance<SyncRecord.Novel>().any { it.novelId == id })
+        fun rows() = io {
+            val database = db.openHelper.readableDatabase
+            // Compare even empty queues, receipts and side tables. Only sync transport
+            // metadata (last contact and clock) may change because of a successful poll.
+            val names = database.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='sync_state'").use {
+                buildList { while (it.moveToNext()) add(it.getString(0)) }
+            }
+            names.associateWith { name ->
+                database.query("SELECT * FROM [$name]").use { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add((0 until cursor.columnCount).map {
+                            if (cursor.getType(it) == android.database.Cursor.FIELD_TYPE_BLOB) cursor.getBlob(it).contentToString() else cursor.getString(it)
+                        })
+                    }.sortedBy { it.toString() }
+                }
+            }
+        }
+        fun readToEnd(mark: Boolean) {
+            privacy.set(true)
+            try {
+                openFirst()
+                val list = compose.onNode(hasScrollToIndexAction())
+                list.performScrollToIndex(pages.size - 6)
+                repeat(3) { swipe() }
+                compose.waitForIdle()
+                if (mark) {
+                    list.performTouchInput { click(center) }
+                    val label = context.getString(R.string.reader_mark_read)
+                    compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithContentDescription(label).performClick()
+                    compose.waitUntil(10_000) { first().read }
+                }
+                back()
+                activity?.close()
+                activity = null
+            } finally {
+                privacy.set(false)
+            }
+            Thread.sleep(1000)
+        }
+        // Opening the detail page initializes lazy tables for file management.
+        // Start with the same schema as the screen where the user enters the reader.
+        io { bindings.removedBookFiles().install() }
+        openDetail()
+        compose.waitUntil(10_000) { "book_locker_files" in rows() }
+        compose.waitForIdle()
+        activity?.close()
+        activity = null
+        val before = rows()
+        readToEnd(false)
+        assertEquals(0, io { engine.sync() }.pushed)
+        val after = rows()
+        assertEquals(before.keys, after.keys)
+        before.forEach { (table, rows) -> assertEquals(table, rows, after[table]) }
+        val quiet = io { remote.pull(other, initial.cursor, 100) }
+        assertTrue(quiet.changes.isEmpty())
+        readToEnd(true)
+        val sent = io { engine.sync() }
+        assertEquals(0, sent.rejected)
+        val edit = io { remote.pull(other, quiet.cursor, 100) }.changes.single() as SyncRecord.ChapterState
+        assertEquals(id, edit.novelId)
+        assertEquals(key.url, edit.chapterUrl)
+        assertTrue(edit.read)
+        assertNull(edit.progress)
+    }
+
+    @Test fun privateNextAndWholeChapterLeaveNoReadingRows() = journey("private-next") {
+        val privacy = bindings.incognito()
+        val before = readingRows()
+        try {
+            privacy.set(true)
+            openFirst()
+            compose.onNode(hasScrollToIndexAction()).performScrollToIndex(pages.size - 6)
+            repeat(3) { swipe() }
+            compose.waitForIdle()
+            compose.onNode(hasScrollToIndexAction()).performTouchInput { click(center) }
+            val next = hasText(context.getString(R.string.reader_next_chapter)) and !hasAnyAncestor(hasScrollToIndexAction())
+            compose.waitUntil(10_000) { compose.onAllNodes(next).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(next).performClick()
+            waitText("Second chapter saved offline.")
+            Thread.sleep(3600)
+            back()
+            compose.waitForIdle()
+        } finally {
+            privacy.set(false)
+        }
+        Thread.sleep(800)
+        assertEquals(before, readingRows())
+    }
+
+    @Test fun leavingPrivateReadingDoesNotCommitTheVisiblePage() = journey("private-visible") {
+        val privacy = bindings.incognito()
+        val before = readingRows()
+        try {
+            privacy.set(true)
+            openFirst()
+            swipe()
+            compose.waitForIdle()
+        } finally {
+            privacy.set(false)
+        }
+        Thread.sleep(800)
+        assertEquals(before, readingRows())
+        swipe()
+        compose.waitUntil(10_000) { first().readProgress > 0f && checkpoint() != null && first().wordCount > 0 }
+    }
+
+    @Test fun bannerDoesNotRestoreAPrivateBookWhenReturningToLibrary() = journey("private-banner") {
+        val privacy = bindings.incognito()
+        try {
+            privacy.set(true)
+            openDetail()
+            val banner = context.getString(R.string.incognito_banner)
+            waitText(banner)
+            compose.onNodeWithText(banner).performClick()
+            // The banner and switch have the same description. Wait for More itself.
+            waitText(context.getString(R.string.settings_title))
+        } finally {
+            privacy.set(false)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.nav_library))
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        waitText("Integration book")
+        compose.waitForIdle()
+        compose.onNodeWithText(firstName).assertDoesNotExist()
+    }
+
+    @Test fun privateReaderSurvivesRecreationWithoutLeavingReadingRows() = journey("private-rotate") {
+        val privacy = bindings.incognito()
+        val before = readingRows()
+        try {
+            privacy.set(true)
+            openFirst()
+            swipe()
+            compose.waitForIdle()
+            requireNotNull(activity).recreate()
+            waitText("Integration paragraph", true)
+            assertEquals(before, readingRows())
+        } finally {
+            privacy.set(false)
+        }
+    }
+
+    @Test fun firstPublicScrollOffersReloadIfTheChapterChangedWhilePrivate() = journey("private-reload") {
+        val privacy = bindings.incognito()
+        val replacement = "A revised chapter saved during private reading."
+        try {
+            privacy.set(true)
+            openFirst()
+            io {
+                val updated = encodeChapterContent(listOf(NovelPage(0, PageContent.Text(replacement))))
+                db.chapterDao().upsertContent(ChapterContentEntity(1, updated))
+            }
+        } finally {
+            privacy.set(false)
+        }
+        swipe()
+        val reload = context.getString(R.string.reader_reload_chapter)
+        waitText(reload)
+        assertFalse(first().read)
+        assertEquals(0f, first().readProgress, 0f)
+        compose.onNodeWithText(reload).performClick()
+        waitText(replacement)
+    }
+
+    @Test fun firstPublicFlingCanFinishAPrivatePage() = journey("private-fling") {
+        val privacy = bindings.incognito()
+        try {
+            privacy.set(true)
+            openFirst()
+            compose.onNode(hasScrollToIndexAction()).performScrollToIndex(pages.size - 5)
+            compose.waitForIdle()
+            assertFalse(first().read)
+            assertEquals(0, first().wordCount)
+        } finally {
+            privacy.set(false)
+        }
+        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 150) }
+        compose.waitUntil(10_000) { first().read && first().wordCount > 0 && checkpoint() != null }
+    }
+
+    private fun readingRows() = io {
+        val sql = db.openHelper.readableDatabase
+        val queries = listOf(
+            "SELECT id,read,readProgress,readAnchorItemIndex,readAnchorItemOffset,firstReadAt,wordCount,downloadStatus FROM chapters",
+            "SELECT id,lastReadAt FROM novels",
+            "SELECT * FROM reading_history",
+            "SELECT * FROM chapter_download_state",
+            "SELECT * FROM reading_state_receipts",
+            "SELECT * FROM kept_places",
+        ) + sql.query("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'reading_checkpoint%' OR name LIKE 'reading_state%')").use {
+            buildList { while (it.moveToNext()) add("SELECT * FROM " + it.getString(0)) }
+        }
+        queries.associateWith { query ->
+            sql.query(query).use { cursor ->
+                buildList { while (cursor.moveToNext()) add((0 until cursor.columnCount).map { cursor.getString(it) }) }
+            }
+        }
+    }
+
+    @Test fun privacySwitchKeepsOnlyPublicScrolls() = journey("private-switch") {
+        val privacy = bindings.incognito()
+        openFirst()
+        swipe()
+        compose.waitUntil(10_000) { first().readProgress > 0f }
+        compose.waitForIdle()
+        try {
+            privacy.set(true)
+            Thread.sleep(800)
+            val before = first()
+            swipe()
+            compose.waitForIdle()
+            Thread.sleep(800)
+            assertEquals(before, first())
+        } finally {
+            privacy.set(false)
+        }
+        val public = first()
+        Thread.sleep(800)
+        assertEquals(public, first())
+        swipe()
+        compose.waitUntil(10_000) { first().readProgress > public.readProgress }
     }
 
     @Test fun syncedProgressFractionRestoresParagraphWithoutWriteback() = journey("synced-progress-restore") {

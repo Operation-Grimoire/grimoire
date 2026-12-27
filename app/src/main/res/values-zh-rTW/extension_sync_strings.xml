@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">存放庫和擴充功能</string>
+    <string name="extsync_subtitle">加入或安裝前詢問</string>
+    <string name="extsync_detail">每部裝置都會在加入或安裝前詢問</string>
+    <string name="extsync_footer">每本小說上次開啟的章節和時間也會顯示在其他裝置上。其餘閱讀記錄、擴充功能設定、登入資訊、Cookie、信任的金鑰、非公開的存放庫網址和應用程式設定都會留在此裝置。</string>
+    <string name="extsync_ask_title">同步存放庫和擴充功能？</string>
+    <string name="extsync_ask_sends">傳送公開存放庫網址和已安裝的擴充功能名稱</string>
+    <string name="extsync_ask_never_auto">每部裝置都會在加入、信任或安裝前徵得同意</string>
+    <string name="extsync_address_notice">存放庫的完整網址會儲存到你的帳號。如果有任何網址需要保密，請保持此選項關閉。</string>
+    <string name="extsync_ask_no">保持關閉</string>
+    <string name="extsync_ask_yes">開啟</string>
+    <string name="extsync_ask_footer">可隨時在帳號與同步中變更</string>
+    <string name="extsync_card_title">來自其他裝置</string>
+    <string name="extsync_new">新存放庫</string>
+    <plurals name="extsync_new_count">
+        <item quantity="other">新存放庫，%1$d 個擴充功能</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="other">%1$d 個擴充功能</item>
+    </plurals>
+    <string name="extsync_no">不在此裝置上使用</string>
+    <string name="extsync_other">已安裝在其他裝置</string>
+    <string name="extsync_warning">不由 Grimoire 管理。請僅在信任 %1$s 的管理者時加入。</string>
+    <string name="extsync_unavailable">不適用於此手機</string>
+    <string name="extsync_system">Android 會要求你逐一確認擴充功能。</string>
+    <string name="extsync_add_install">加入並安裝 %1$d 個</string>
+    <plurals name="extsync_install">
+        <item quantity="other">安裝 %1$d 個擴充功能</item>
+    </plurals>
+    <string name="extsync_limit">最多可同步 50 個存放庫，其餘仍可在此裝置上使用。</string>
+    <string name="extsync_extension_limit">最多可同步 500 個擴充功能，其餘仍可在此裝置上使用。</string>
+    <string name="extsync_local">留在此裝置。僅同步公開的 HTTPS 網址。</string>
+    <string name="extsync_stays">留在此裝置</string>
+    <string name="extsync_review">檢視</string>
+    <string name="extsync_bad_address">這部手機無法原樣使用此存放庫網址。未變更任何內容。</string>
+</resources>

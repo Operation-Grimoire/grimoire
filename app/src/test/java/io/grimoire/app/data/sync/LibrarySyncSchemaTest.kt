@@ -10,8 +10,12 @@ import org.junit.Test
 class LibrarySyncSchemaTest {
     private val database = LibraryDatabase()
     private val added = setOf(
-        "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes", "sync_changes",
+        "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes",
+        "sync_repos", "sync_sources", "sync_changes",
+        "sync_extension_outbox", "sync_extension_attempt", "sync_extension_answers", "sync_extension_tombstones",
+        "extension_pending", "extension_origins",
         "sync_category_rows", "sync_hidden_lock", "sync_hidden_lock_outbox",
+        "sync_pending_reconcile", "sync_mark_actions", "sync_mark_action_chapters", "sync_removed_novels", "sync_removed_places",
     )
 
     private fun tables(schema: Map<String, String?>) =
@@ -56,6 +60,7 @@ class LibrarySyncSchemaTest {
             MIGRATION_37_38.migrate(it.support)
             MIGRATION_38_39.migrate(it.support)
             MIGRATION_39_40.migrate(it.support)
+            MIGRATION_42_43.migrate(it.support)
         }
         SYNC_SCHEMA_CALLBACK.onCreate(database.support)
         assertEquals(upgraded.schema(), database.schema())

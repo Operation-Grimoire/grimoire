@@ -13,6 +13,8 @@ import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.reading.ContinueResets
+import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.app.data.local.InstalledSourceIdentity
 import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY
 import io.grimoire.app.data.local.SourceIdMigrator
@@ -295,6 +297,8 @@ class BackupManager @Inject constructor(
                 overrideStatus = n.overrideStatus,
                 overrideGenres = n.overrideGenres,
                 chapters = chapters,
+                markedUnreadAt = if (chapters.any { it.read || it.readProgress > 0f && it.readProgress < 1f }) null
+                    else RoomSyncDatabase(database).transaction { ContinueResets.times(it, n.id, n.sourceId, n.url).markedAt },
             )
             json.encodeToStream(BackupNovel.serializer(), backupNovel, out)
         }
@@ -377,18 +381,15 @@ class BackupManager @Inject constructor(
             categoryIdByName[cat.name] = id
         }
 
-        val existingRepos = repoDao.getAllOnce().associateBy { it.indexUrl }
         for (repo in backup.repos) {
-            if (!existingRepos.containsKey(repo.indexUrl)) {
-                repoDao.insert(
-                    RepoEntity(
-                        name = repo.name,
-                        indexUrl = repo.indexUrl,
-                        enabled = repo.enabled,
-                        addedAt = repo.addedAt,
-                    )
-                )
-            }
+            repoDao.saveDistinct(
+                RepoEntity(
+                    name = repo.name,
+                    indexUrl = repo.indexUrl,
+                    enabled = repo.enabled,
+                    addedAt = repo.addedAt,
+                ),
+            )
         }
 
         for (bookmark in backup.nuBookmarks) {
@@ -414,6 +415,9 @@ class BackupManager @Inject constructor(
             novelCount++
             chapterCount += novel.chapters.size
             if (novel.chapters.isNotEmpty()) database.restoreChapters(effectiveId, novel.chapters)
+            novel.markedUnreadAt?.let { at ->
+                RoomSyncDatabase(database).transaction { ContinueResets.remember(it, effectiveId, at) }
+            }
         }
         return RestoreResult.Success(novelCount, chapterCount)
     }

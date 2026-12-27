@@ -3,6 +3,7 @@ package io.grimoire.app.extension.repo
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.di.GitHubAuthorized
+import io.grimoire.app.data.local.entity.RepoEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -29,20 +30,30 @@ class GitHubRateLimitException(message: String) : RuntimeException(message)
 
 @Singleton
 class ExtensionIndexFetcher internal constructor(
-    private val cacheDir: File,
+    directory: () -> File,
     private val client: OkHttpClient,
 ) {
+    internal constructor(cacheDir: File, client: OkHttpClient) : this({ cacheDir }, client)
+
     @Inject constructor(
         @ApplicationContext context: Context,
         @GitHubAuthorized client: OkHttpClient,
-    ) : this(File(context.cacheDir, "ext_index"), client)
+    ) : this({ File(context.cacheDir, "ext_index") }, client)
 
+    private val revisions = kotlinx.coroutines.flow.MutableStateFlow(emptyMap<String, Long>())
+    internal val changes: kotlinx.coroutines.flow.StateFlow<Map<String, Long>> = revisions
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    init { cacheDir.mkdirs() }
+    private val cacheDir by lazy(directory)
 
+    // A custom address with the same String.hashCode must never populate the official package list.
     private fun cacheFile(indexUrl: String) =
-        File(cacheDir, indexUrl.hashCode().toString() + ".json")
+        if (localAddresses.official(indexUrl, ExtensionRepository.DEFAULT_REPO_INDEX_URL)) {
+            File(cacheDir, "official.json")
+        } else {
+            val key = java.security.MessageDigest.getInstance("SHA-256").digest(indexUrl.toByteArray()).toHexString()
+            File(cacheDir, "$key.json")
+        }
 
     fun loadCached(indexUrl: String): List<RemoteExtension>? = runCatching {
         val file = cacheFile(indexUrl)
@@ -50,29 +61,57 @@ class ExtensionIndexFetcher internal constructor(
         json.decodeFromString<List<RemoteExtension>>(file.readText())
     }.getOrNull()
 
-    suspend fun fetch(indexUrl: String): Result<List<RemoteExtension>> =
+    /** Empty if disabled or absent, null when enabled but the official listing is not yet known. */
+    internal fun cachedOfficialPackages(repos: List<RepoEntity>): Set<String>? {
+        val address = ExtensionRepository.DEFAULT_REPO_INDEX_URL
+        if (repos.none { it.enabled && localAddresses.official(it.indexUrl, address) }) return emptySet()
+        return loadCached(address)?.mapTo(mutableSetOf()) { it.pkg }
+    }
+
+    suspend fun fetch(indexUrl: String): Result<List<RemoteExtension>> = fetch(indexUrl, cache = true) {}
+
+    /** Review does not enroll a repository or replace the listing used by other screens. */
+    internal suspend fun fetch(indexUrl: String, cache: Boolean, checkCurrent: () -> Unit): Result<List<RemoteExtension>> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            val builtIn = ExtensionRepository.DEFAULT_REPO_INDEX_URL
+            val address = if (localAddresses.official(indexUrl, builtIn)) builtIn else indexUrl
+            repositoryRequest(address) {
                 // Public releases work directly without spending REST API quota.
                 // Private release downloads may ignore Bearer auth and return
                 // 401/404, so only those responses trigger the API fallback.
                 val list = try {
-                    fetchDirect(indexUrl)
+                    checkCurrent()
+                    fetchDirect(address)
                 } catch (e: IndexAuthRequiredException) {
-                    val asset = GitHubReleaseAsset.parse(indexUrl) ?: throw e
-                    fetchViaGitHubApi(asset, indexUrl)
+                    val asset = GitHubReleaseAsset.parse(address) ?: throw e
+                    fetchViaGitHubApi(asset, checkCurrent)
                 }
-                cacheFile(indexUrl).writeText(
-                    json.encodeToString(ListSerializer(RemoteExtension.serializer()), list),
-                )
+                checkCurrent()
+                if (cache) remember(indexUrl, list)
                 list
             }
         }
 
-    private fun fetchDirect(indexUrl: String): List<RemoteExtension> {
+    @Synchronized
+    internal fun rememberReviewed(url: String, expected: Long, list: List<RemoteExtension>): Long? {
+        if ((revisions.value[url] ?: 0L) != expected) return null
+        remember(url, list)
+        return revisions.value[url] ?: 0L
+    }
+
+    @Synchronized
+    internal fun remember(indexUrl: String, list: List<RemoteExtension>) {
+        if (loadCached(indexUrl) == list) return
+        cacheDir.mkdirs()
+        cacheFile(indexUrl).writeText(json.encodeToString(ListSerializer(RemoteExtension.serializer()), list))
+        val key = localAddresses.target(indexUrl) ?: indexUrl
+        revisions.value = revisions.value + (key to ((revisions.value[key] ?: 0L) + 1))
+    }
+
+    private suspend fun fetchDirect(indexUrl: String): List<RemoteExtension> {
         val request = Request.Builder().url(indexUrl).build()
-        return client.newCall(request).execute().use { response ->
-            checkSuccess(response, indexUrl)
+        return client.newCall(request).executeCancellable { response ->
+            checkSuccess(response)
             json.decodeFromString(response.body!!.string())
         }
     }
@@ -91,37 +130,39 @@ class ExtensionIndexFetcher internal constructor(
      * APK installer, the cache — then transparently hit endpoints that
      * actually accept Bearer auth on private repos.
      */
-    private fun fetchViaGitHubApi(asset: GitHubReleaseAsset, indexUrl: String): List<RemoteExtension> {
+    private suspend fun fetchViaGitHubApi(asset: GitHubReleaseAsset, checkCurrent: () -> Unit): List<RemoteExtension> {
+        checkCurrent()
         val release = fetchRelease(asset)
         val indexAsset = release.assets.firstOrNull { it.name == asset.name }
             ?: throw IndexAuthRequiredException(
-                "Release ${asset.tag} has no asset named ${asset.name}.",
+                "Missing release asset.",
                 statusCode = 404,
             )
-        val indexBody = downloadAsset(asset, indexAsset.id, indexUrl)
+        checkCurrent()
+        val indexBody = downloadAsset(asset, indexAsset.id)
         val raw: List<RemoteExtension> = json.decodeFromString(indexBody)
         val byName = release.assets.associateBy { it.name }
         return raw.map { it.rewriteGitHubUrls(asset, byName) }
     }
 
-    private fun fetchRelease(asset: GitHubReleaseAsset): GitHubRelease {
+    private suspend fun fetchRelease(asset: GitHubReleaseAsset): GitHubRelease {
         val req = Request.Builder()
             .url(asset.releaseByTagUrl())
             .header("Accept", "application/vnd.github+json")
             .build()
-        return client.newCall(req).execute().use { resp ->
-            checkSuccess(resp, asset.releaseByTagUrl())
+        return client.newCall(req).executeCancellable { resp ->
+            checkSuccess(resp)
             json.decodeFromString(resp.body!!.string())
         }
     }
 
-    private fun downloadAsset(asset: GitHubReleaseAsset, assetId: Long, indexUrl: String): String {
+    private suspend fun downloadAsset(asset: GitHubReleaseAsset, assetId: Long): String {
         val req = Request.Builder()
             .url(asset.assetDownloadUrl(assetId))
             .header("Accept", "application/octet-stream")
             .build()
-        return client.newCall(req).execute().use { resp ->
-            checkSuccess(resp, indexUrl)
+        return client.newCall(req).executeCancellable { resp ->
+            checkSuccess(resp)
             resp.body!!.string()
         }
     }
@@ -150,20 +191,20 @@ class ExtensionIndexFetcher internal constructor(
         return source.assetDownloadUrl(match.id)
     }
 
-    private fun checkSuccess(response: Response, requestedUrl: String) {
+    private fun checkSuccess(response: Response) {
         if (response.isSuccessful) return
         val host = response.request.url.host
         val isGitHub = host == "github.com" || host == "api.github.com"
         if (isGitHub && response.code == 403 && response.isRateLimited()) {
-            throw GitHubRateLimitException("GitHub rate limit reached for $requestedUrl.")
+            throw GitHubRateLimitException("GitHub rate limit reached.")
         }
         if (isGitHub && (response.code == 401 || response.code == 404)) {
             throw IndexAuthRequiredException(
-                "HTTP ${response.code} for $requestedUrl — repo may be private or require sign-in.",
+                "HTTP ${response.code} from $host",
                 statusCode = response.code,
             )
         }
-        error("HTTP ${response.code} for $requestedUrl")
+        throw RepositoryHttpFailure(response.code)
     }
 
     /**

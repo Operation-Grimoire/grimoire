@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">बाकी रद्द करें</string>
+    <string name="trust_repository">इन एक्सटेंशन पर भरोसा करें?</string>
+    <string name="repository_exists">यह रिपॉज़िटरी इस डिवाइस पर पहले से है।</string>
+    <string name="extension_trust_scope">इस रिपॉज़िटरी के इसी फ़िंगरप्रिंट वाले एक्सटेंशन के लिए Grimoire फिर नहीं पूछेगा।</string>
+    <string name="extension_trust_host">%1$s को Grimoire नहीं चलाता। इस रिपॉज़िटरी पर भरोसा हो तभी इंस्टॉल करें।</string>
+</resources>

@@ -1,6 +1,10 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.reading.sync.SyncSql
+import io.grimoire.app.data.reading.acceptedReading
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.local.entity.ChapterEntity
+import java.util.Random
 import io.grimoire.reading.sync.SyncSqlDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -15,6 +19,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncIncognitoTest {
+    @Test fun acceptedPublicProgressAndCompletionRemainPublicAfterTheSwitch() = runBlocking {
+        val phone = LibraryInstall(StandInRemote(), Random(1), Random(2))
+        val book = phone.save(NovelEntity(sourceId = 8, url = "/book", title = "Title", favorite = true))
+        phone.save(ChapterEntity(novelId = book, url = "/1", name = "One"))
+        phone.save(ChapterEntity(novelId = book, url = "/2", name = "Two"))
+        phone.install()
+        on = true
+        val app = start(phone.database)
+        app.beginTransaction()
+        try {
+            app.acceptedReading {
+                app.execSQL("UPDATE chapters SET readProgress=.5, read=1 WHERE id=1")
+                assertFalse(SyncIncognito.isOn(app))
+            }
+            assertTrue(SyncIncognito.isOn(app))
+            app.execSQL("UPDATE chapters SET readProgress=.6 WHERE id=2")
+            app.setTransactionSuccessful()
+        } finally {
+            app.endTransaction()
+        }
+        assertEquals(listOf("2"), phone.database.rows(LibraryMirror.INCOGNITO_PROGRESS))
+        assertEquals(0L, phone.long("SELECT COUNT(*) FROM read_requests WHERE chapterId=1 AND onlyHere>0"))
+    }
+
     @Test fun aDeviceThatNeverSyncedGetsATableOnlyWhenIncognitoIsOn() = runBlocking {
         val database = LibraryDatabase()
         val incognito = IncognitoSwitch(database)

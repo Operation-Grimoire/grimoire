@@ -11,6 +11,7 @@ data class BookLockerStatus(
     val bookBytes: Long? = null,
     /** The account's Book Locker limit in bytes, when the service says. */
     val bookStorageLimitBytes: Long? = null,
+    val trial: Boolean = false,
 ) {
     /** Whether a file of [size] bytes fits under the limit, as far as this status knows. */
     fun fits(size: Long): Boolean {

@@ -25,7 +25,7 @@
     <!-- More -->
     <string name="more_title">Lainnya</string>
     <string name="more_incognito">Penyamaran</string>
-    <string name="incognito_banner">Riwayat dijeda</string>
+    <string name="incognito_banner">Yang Anda baca tidak disimpan atau disinkronkan.</string>
     <string name="more_updates">Pembaruan</string>
     <plurals name="more_updates_summary">
         <item quantity="other">%1$d bab baru di seluruh pustaka Anda</item>
@@ -258,7 +258,7 @@
     <string name="tts_error_source_unavailable">Sumber tidak tersedia. Unduh bab untuk mendengarkan secara offline</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Menjeda riwayat dan sinkronisasi bacaan Anda</string>
+    <string name="more_incognito_summary">Yang Anda baca tidak disimpan atau disinkronkan.</string>
     <plurals name="more_updates_new"><item quantity="other">%1$d baru</item></plurals>
     <string name="more_history_today">Dibaca hari ini</string>
     <string name="more_history_yesterday">Dibaca kemarin</string>

@@ -196,7 +196,7 @@ class HttpSyncRemoteTest {
                         CHAPTER, NOVEL, "/c/1", true, 1_700_000_000_123, ChapterProgress(0.25, "anchor"), 4, stamp.copy(counter = 5),
                     ),
                 ),
-                EditResult.Rejected(Rejection.QUOTA_EXCEEDED),
+                EditResult.Rejected(Rejection.QUOTA_EXCEEDED, quotaCode = "novels"),
                 EditResult.Rejected(Rejection.INVALID_FIRST_READ),
                 EditResult.Rejected(Rejection.ID_MISMATCH),
                 EditResult.Rejected(Rejection.BASE_REVISION_REQUIRED),
@@ -258,7 +258,7 @@ class HttpSyncRemoteTest {
                 SyncRecord.Resume(NOVEL, CHAPTER, "a", 5, at(5)),
                 SyncRecord.ChapterState(CHAPTER, NOVEL, "/c/1", true, seq = 12, hlc = at(12), chapterTitle = "One", chapterNumber = 42.0),
                 SyncRecord.Resume(NOVEL, CHAPTER, seq = 13, hlc = at(13), chapterTitle = "One", chapterNumber = 42.5),
-                SyncRecord.Other(RecordRef(RecordKind.SOURCE, "12"), 6, at(6)),
+                SyncRecord.Source("12", "a.b", true, 6, at(6)),
                 SyncRecord.Deleted(RecordRef(RecordKind.CHAPTER_STATE, CHAPTER), 7, at(7)),
                 SyncRecord.Deleted(RecordRef(RecordKind.NOVEL, NOVEL), 8, at(8)),
                 SyncRecord.Deleted(RecordRef(RecordKind.RESUME, NOVEL), 9, at(9)),
@@ -341,7 +341,7 @@ class HttpSyncRemoteTest {
 
         val wire = Wire()
         wire.answer(service("ConflictException", "cursor_expired"), 409)
-        assertEquals("Why. (HTTP 409, cursor_expired)", failure { wire.remote.pull(DEVICE, "c1.0.0", 200) }.message)
+        assertEquals("CURSOR_EXPIRED (HTTP 409)", failure { wire.remote.pull(DEVICE, "c1.0.0", 200) }.message)
     }
 
     @Test fun onlyTheServicesOwnRateLimitSaysThatNothingWasApplied() = runBlocking {
@@ -596,7 +596,7 @@ class HttpSyncRemoteTest {
         wire.fail(lost)
         val failure = failure { wire.remote.pull(DEVICE, null, 200) }
         assertEquals(RemoteFailure.UNAVAILABLE, failure.failure)
-        assertSame(lost, failure.cause)
+        assertNull(failure.cause)
 
         // The token could not be fetched: the same.
         val remote = HttpSyncRemote("https://sync.example", { throw lost }, wire)
@@ -664,6 +664,336 @@ class HttpSyncRemoteTest {
         )) {
             assertThrows(text, IllegalArgumentException::class.java) { timeMillis(text) }
         }
+    }
+
+    @Test fun pushSerializesChapterMarksAndCursorAndReadsFeaturesAndAppliedResult() = runBlocking {
+        val wire = Wire()
+        val ch2 = SyncIds.chapterId(NOVEL, "/c/2")
+        wire.answer(
+            """
+            {
+              "results": [],
+              "serverTime": "2026-12-15T01:27:46.612Z",
+              "cursor": "c1.1.25",
+              "features": {"chapterMarks": true, "pushCursor": true, "blocks": true, "actions": false, "unknownFuture": true},
+              "chapterMarks": {
+                "applied": {
+                  "seqs": {"first": 6, "last": 25},
+                  "records": [
+                    {"chapterId": "$ch2", "novelId": "$NOVEL", "chapterUrl": "/c/2", "read": false, "seq": 25, "hlc": ${hlc(9)}, "chapterTitle": "Two", "chapterNumber": 2.0}
+                  ],
+                  "absent": [3],
+                  "refused": [
+                    {"reason": "quota_exceeded", "quotaCode": "chapter_states", "chapters": [4, 5]},
+                    {"reason": "record_too_large", "chapters": [6]}
+                  ]
+                }
+              }
+            }
+            """,
+        )
+        val marks = ChapterMarks(
+            novelId = NOVEL,
+            read = true,
+            cause = ReadCause.BULK,
+            hlc = stamp,
+            firstReadAt = 1_700_000_000_000,
+            chapters = listOf(
+                ChapterMark("/c/1", " One ", 1.0),
+                ChapterMark("/c/2", " ", -1.0),
+            ),
+        )
+        val answer = wire.remote.push(
+            deviceId = DEVICE,
+            clientToken = "marks-1",
+            edits = emptyList(),
+            hiddenLock = null,
+            cursor = "c1.1.5",
+            chapterMarks = marks,
+        )
+        assertEquals(
+            json(
+                """
+                {
+                  "clientToken": "marks-1",
+                  "deviceId": "$DEVICE",
+                  "mutations": [],
+                  "cursor": "c1.1.5",
+                  "chapterMarks": {
+                    "novelId": "$NOVEL",
+                    "read": true,
+                    "cause": "bulk",
+                    "hlc": ${hlc(3)},
+                    "firstReadAt": "2023-11-14T22:13:20Z",
+                    "chapters": [
+                      {"chapterUrl": "/c/1", "chapterTitle": "One", "chapterNumber": 1.0},
+                      {"chapterUrl": "/c/2"}
+                    ]
+                  }
+                }
+                """,
+            ),
+            json(wire.requests.single().body!!),
+        )
+        assertEquals("c1.1.25", answer.cursor)
+        assertEquals(SyncFeatures(chapterMarks = true, pushCursor = true, blocks = true, actions = false), answer.features)
+        assertEquals(
+            ChapterMarksResult.Applied(
+                ChapterMarksApplied(
+                    seqs = SeqRange(6, 25),
+                    records = listOf(
+                        SyncRecord.ChapterState(ch2, NOVEL, "/c/2", false, seq = 25, hlc = stamp.copy(counter = 9), chapterTitle = "Two", chapterNumber = 2.0),
+                    ),
+                    pullNeeded = false,
+                    absent = listOf(3),
+                    refused = listOf(
+                        RefusedMarks(Rejection.QUOTA_EXCEEDED, "chapter_states", listOf(4, 5)),
+                        RefusedMarks(Rejection.RECORD_TOO_LARGE, null, listOf(6)),
+                    ),
+                ),
+            ),
+            answer.chapterMarks,
+        )
+
+        // Rejected chapterMarks (clock_ahead with serverTime, and invalid_first_read) and pullNeeded.
+        wire.answer(
+            """
+            {
+              "results": [],
+              "serverTime": "2026-12-15T01:27:46.612Z",
+              "chapterMarks": {"rejected": {"reason": "clock_ahead", "serverTime": "2026-12-15T01:27:46.000Z"}}
+            }
+            """,
+        )
+        val ahead = wire.remote.push(
+            DEVICE, "marks-2", emptyList(), hiddenLock = null, cursor = null,
+            chapterMarks = marks.copy(read = false, firstReadAt = null),
+        )
+        assertEquals(ChapterMarksResult.Rejected(Rejection.CLOCK_AHEAD, 1_797_298_066_000), ahead.chapterMarks)
+        assertEquals(SyncFeatures(), ahead.features)
+
+        wire.answer(
+            """
+            {
+              "results": [],
+              "serverTime": "2026-12-15T01:27:46.612Z",
+              "chapterMarks": {"applied": {"pullNeeded": true}}
+            }
+            """,
+        )
+        val needPull = wire.remote.push(DEVICE, "marks-3", emptyList(), hiddenLock = null, cursor = null, chapterMarks = marks)
+        assertEquals(ChapterMarksResult.Applied(ChapterMarksApplied(pullNeeded = true)), needPull.chapterMarks)
+    }
+
+    @Test fun pullSendsBlocksQueryAndParsesChapterBlocksAndFeatures() = runBlocking {
+        val wire = Wire()
+        val ch1 = SyncIds.chapterId(NOVEL, "/c/1")
+        val ch2 = SyncIds.chapterId(NOVEL, "/c/2")
+        val ch3 = SyncIds.chapterId(NOVEL, "/c/3")
+        val customId = "chp_" + "z".repeat(26)
+        wire.answer(
+            """
+            {
+              "changes": [],
+              "blocks": [
+                {
+                  "novelId": "$NOVEL",
+                  "seq": 40,
+                  "read": true,
+                  "hlc": ${hlc(3)},
+                  "firstReadAt": "2023-11-14T22:13:20Z",
+                  "chapters": [
+                    {"chapterUrl": "/c/1", "chapterTitle": "One", "chapterNumber": 1},
+                    {"chapterUrl": "/c/2", "read": false, "noFirstRead": true, "hlc": ${hlc(5)}, "progress": {"fraction": 0.5, "anchor": "p5"}},
+                    {"chapterUrl": "/c/3", "firstReadAt": "2022-01-01T00:00:00Z"},
+                    {"chapterId": "$customId", "removed": true}
+                  ]
+                }
+              ],
+              "cursor": "c1.1.40",
+              "upToDate": true,
+              "serverTime": "2026-12-15T01:27:46.592Z",
+              "features": {"blocks": true, "pushCursor": true}
+            }
+            """,
+        )
+        val page = wire.remote.pull(DEVICE, "c1.1.10", 200, blocks = true)
+        assertEquals(
+            "https://sync.example/v1/sync/changes?deviceId=$DEVICE&cursor=c1.1.10&maxResults=200&blocks=true",
+            wire.requests.single().url,
+        )
+        assertEquals(SyncFeatures(blocks = true, pushCursor = true), page.features)
+        assertEquals(1, page.blocks.size)
+        val expanded = page.blocks.single().expand()
+        assertEquals(
+            listOf(
+                SyncRecord.ChapterState(ch1, NOVEL, "/c/1", true, 1_700_000_000_000, null, 40, stamp, "One", 1.0),
+                SyncRecord.ChapterState(ch2, NOVEL, "/c/2", false, null, ChapterProgress(0.5, "p5"), 40, stamp.copy(counter = 5)),
+                SyncRecord.ChapterState(ch3, NOVEL, "/c/3", true, 1_640_995_200_000, null, 40, stamp),
+                SyncRecord.Deleted(RecordRef(RecordKind.CHAPTER_STATE, customId), 40, stamp),
+            ),
+            expanded,
+        )
+    }
+
+    @Test fun pushAndPullSerializeAndReadExtensionMutationsRecordsTombstonesAndRefusalCodes() = runBlocking {
+        val wire = Wire()
+        val repoId = "rep_bowt24kcltoivpdkqkxubj5ho3"
+        val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        val desktopUrl = "https://github.com/alice/my-exts/releases/download/latest/jar-index.json"
+        val androidUrl = "https://github.com/alice/my-exts/releases/download/latest/index.json"
+        val sourceId = "1274264049194160859"
+        val pkg = "io.grimoire.extension.en.royalroad"
+
+        wire.answer(
+            """
+            {
+              "serverTime": "2026-12-25T12:00:00Z",
+              "features": {"extensions": true},
+              "results": [
+                {"applied": {"record": {"repo": {"repoId": "$repoId", "added": true, "name": "Alice's Extensions", "desktop": {"indexUrl": "$desktopUrl", "publicKey": "$key"}, "seq": 1, "hlc": ${hlc(0)}}}}},
+                {"applied": {"record": {"repo": {"repoId": "$repoId", "added": false, "seq": 2, "hlc": ${hlc(1)}}}}},
+                {"applied": {"record": {"source": {"sourceId": "$sourceId", "packageName": "$pkg", "installed": true, "repoId": "official", "name": "Royal Road", "lang": "en", "seq": 3, "hlc": ${hlc(2)}}}}},
+                {"applied": {"record": {"source": {"sourceId": "$sourceId", "packageName": "$pkg", "installed": false, "seq": 4, "hlc": ${hlc(3)}}}}},
+                {"rejected": {"reason": "quota_exceeded", "detail": "repos"}},
+                {"rejected": {"reason": "quota_exceeded", "quotaCode": "sources"}},
+                {"rejected": {"reason": "id_mismatch", "detail": "not_found"}},
+                {"rejected": {"reason": "id_mismatch", "detail": "extensions_disabled"}}
+              ]
+            }
+            """,
+        )
+        // Payload-bearing uninstall/removal must be refused at the wire boundary before serialization.
+        for (bad in listOf(
+            SyncEdit.PutSource(sourceId, pkg, installed = false, repoId = "official", name = "Royal Road", lang = "en", onlyIfMissing = false),
+            SyncEdit.PutRepo(repoId, added = false, android = AndroidRepoTarget(androidUrl), onlyIfMissing = false),
+        )) {
+            try {
+                pushJson(DEVICE, "bad-tok", listOf(StampedEdit(bad, stamp)))
+                fail("Expected wire refusal of payload-bearing removal/uninstall")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        val edits = listOf(
+            SyncEdit.PutRepo(repoId, added = true, name = " Alice's Extensions ", desktop = DesktopRepoTarget(desktopUrl, key), onlyIfMissing = false),
+            SyncEdit.PutRepo(repoId, added = false, onlyIfMissing = false),
+            SyncEdit.PutSource(sourceId, pkg, installed = true, repoId = "official", name = "Royal Road", lang = "en", onlyIfMissing = true),
+            SyncEdit.PutSource(sourceId, pkg, installed = false, onlyIfMissing = false),
+            SyncEdit.PutRepo(repoId, added = true, android = AndroidRepoTarget(androidUrl), onlyIfMissing = true),
+            SyncEdit.PutSource(sourceId, pkg, installed = true, repoId = repoId, onlyIfMissing = false),
+            SyncEdit.PutRepo(repoId, added = false, onlyIfMissing = false),
+            SyncEdit.PutSource(sourceId, pkg, installed = false, onlyIfMissing = false),
+        )
+        val pushed = wire.remote.push(
+            DEVICE,
+            "ext-1",
+            edits.mapIndexed { i, edit -> StampedEdit(edit, stamp.copy(counter = i)) },
+        )
+        assertEquals(
+            json(
+                """
+                {
+                  "clientToken": "ext-1",
+                  "deviceId": "$DEVICE",
+                  "mutations": [
+                    {"putRepo": {"repoId": "$repoId", "hlc": ${hlc(0)}, "added": true, "name": "Alice's Extensions", "desktop": {"indexUrl": "$desktopUrl", "publicKey": "$key"}, "onlyIfMissing": false}},
+                    {"putRepo": {"repoId": "$repoId", "hlc": ${hlc(1)}, "added": false, "onlyIfMissing": false}},
+                    {"putSource": {"sourceId": "$sourceId", "packageName": "$pkg", "hlc": ${hlc(2)}, "installed": true, "repoId": "official", "name": "Royal Road", "lang": "en", "onlyIfMissing": true}},
+                    {"putSource": {"sourceId": "$sourceId", "packageName": "$pkg", "hlc": ${hlc(3)}, "installed": false, "onlyIfMissing": false}},
+                    {"putRepo": {"repoId": "$repoId", "hlc": ${hlc(4)}, "added": true, "android": {"indexUrl": "$androidUrl"}, "onlyIfMissing": true}},
+                    {"putSource": {"sourceId": "$sourceId", "packageName": "$pkg", "hlc": ${hlc(5)}, "installed": true, "repoId": "$repoId", "onlyIfMissing": false}},
+                    {"putRepo": {"repoId": "$repoId", "hlc": ${hlc(6)}, "added": false, "onlyIfMissing": false}},
+                    {"putSource": {"sourceId": "$sourceId", "packageName": "$pkg", "hlc": ${hlc(7)}, "installed": false, "onlyIfMissing": false}}
+                  ]
+                }
+                """,
+            ),
+            json(wire.requests.single().body!!),
+        )
+        assertTrue(pushed.features.extensions)
+        assertEquals(
+            listOf(
+                EditResult.Accepted(
+                    EditResult.Outcome.APPLIED,
+                    SyncRecord.Repo(repoId, true, "Alice's Extensions", null, DesktopRepoTarget(desktopUrl, key), 1, stamp.copy(counter = 0)),
+                ),
+                EditResult.Accepted(
+                    EditResult.Outcome.APPLIED,
+                    SyncRecord.Repo(repoId, false, seq = 2, hlc = stamp.copy(counter = 1)),
+                ),
+                EditResult.Accepted(
+                    EditResult.Outcome.APPLIED,
+                    SyncRecord.Source(sourceId, pkg, true, 3, stamp.copy(counter = 2), "official", "Royal Road", "en"),
+                ),
+                EditResult.Accepted(
+                    EditResult.Outcome.APPLIED,
+                    SyncRecord.Source(sourceId, pkg, false, 4, stamp.copy(counter = 3)),
+                ),
+                EditResult.Rejected(Rejection.QUOTA_EXCEEDED, detail = "repos"),
+                EditResult.Rejected(Rejection.QUOTA_EXCEEDED, quotaCode = "sources"),
+                EditResult.Rejected(Rejection.ID_MISMATCH, detail = "not_found"),
+                EditResult.Rejected(Rejection.ID_MISMATCH, detail = "extensions_disabled"),
+            ),
+            pushed.results,
+        )
+
+        // Pull parses repo records and repo tombstones too.
+        wire.answer(
+            """
+            {
+              "changes": [
+                {"repo": {"repoId": "$repoId", "added": true, "android": {"indexUrl": "$androidUrl"}, "seq": 10, "hlc": ${hlc(10)}}},
+                {"tombstone": {"kind": "repo", "id": "$repoId", "seq": 11, "hlc": ${hlc(11)}}}
+              ],
+              "cursor": "c1.1.11",
+              "upToDate": true,
+              "serverTime": "2026-12-25T12:00:05Z",
+              "features": {"extensions": true}
+            }
+            """,
+        )
+        val pulled = wire.remote.pull(DEVICE, "c1.1.9", 200)
+        assertEquals(
+            listOf(
+                SyncRecord.Repo(repoId, true, android = AndroidRepoTarget(androidUrl), seq = 10, hlc = stamp.copy(counter = 10)),
+                SyncRecord.Deleted(RecordRef(RecordKind.REPO, repoId), 11, stamp.copy(counter = 11)),
+            ),
+            pulled.changes,
+        )
+    }
+
+    @Test fun emptyOrOversizedChapterBlockIsRefusedAsUnavailable() = runBlocking {
+        val wire = Wire()
+        // Empty block (0 chapters) violates the 1..2000 bound and must fail closed before taking any part of the page.
+        wire.answer(
+            """
+            {
+              "changes": [],
+              "blocks": [{"novelId": "$NOVEL", "seq": 5, "read": true, "hlc": ${hlc(1)}, "chapters": []}],
+              "cursor": "c1.1.5",
+              "upToDate": true,
+              "serverTime": "2026-12-15T01:27:46.592Z",
+              "features": {"blocks": true}
+            }
+            """,
+        )
+        assertEquals(RemoteFailure.UNAVAILABLE, failure { wire.remote.pull(DEVICE, "c1.1.0", 200, blocks = true) }.failure)
+
+        // Block with 2001 chapters also fails closed.
+        val rows = (1..2_001).joinToString(",") { """{"chapterUrl":"/c/$it"}""" }
+        wire.answer(
+            """
+            {
+              "changes": [],
+              "blocks": [{"novelId": "$NOVEL", "seq": 6, "read": true, "hlc": ${hlc(2)}, "chapters": [$rows]}],
+              "cursor": "c1.1.6",
+              "upToDate": true,
+              "serverTime": "2026-12-15T01:27:46.592Z",
+              "features": {"blocks": true}
+            }
+            """,
+        )
+        assertEquals(RemoteFailure.UNAVAILABLE, failure { wire.remote.pull(DEVICE, "c1.1.0", 200, blocks = true) }.failure)
     }
 
     private companion object {

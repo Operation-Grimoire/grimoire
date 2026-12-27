@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">取り込んだ EPUB と TXT の本</string>
     <string name="account_what_syncs_pin">非表示カテゴリの PIN</string>
     <string name="account_what_syncs_reading">既読の章と読書位置</string>
+    <string name="account_what_syncs_private">シークレットモードでは、読んだ内容は保存も同期もされません。手動で設定した章の既読・未読は引き続き同期されます。</string>
     <string name="account_what_syncs_library">ライブラリ、カテゴリ、評価</string>
     <string name="account_library_choice_title">このライブラリは別のアカウントと同期されていました</string>
     <string name="account_library_choice_body">このライブラリの小説、カテゴリ、既読の章がこのアカウントに追加されます。このデバイスの評価がアカウントの評価を置き換えることがあります。</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">本を減らすかアップグレードしてから、もう一度同期してください。</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
+    <string name="book_locker_trial">%1$s（試用版）</string>
+    <string name="book_locker_manage_files">Book Locker のファイルを管理</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s 中 %1$s を使用しています。</string>
     <string name="cloud_intro_title">前回の続きからすぐ読める</string>
     <string name="cloud_intro_subtitle">Grimoire Cloudは、すべての端末で読書状況を同期します。</string>

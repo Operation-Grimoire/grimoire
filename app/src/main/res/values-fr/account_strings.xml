@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">Livres EPUB et TXT importés</string>
     <string name="account_what_syncs_pin">Code PIN des catégories masquées</string>
     <string name="account_what_syncs_reading">Chapitres lus et position de lecture</string>
+    <string name="account_what_syncs_private">En mode incognito, rien de ce que vous lisez n’est enregistré ni synchronisé. Les chapitres marqués manuellement comme lus ou non lus restent synchronisés.</string>
     <string name="account_what_syncs_library">Bibliothèque, catégories et notes</string>
     <string name="account_library_choice_title">Cette bibliothèque a été synchronisée avec un autre compte</string>
     <string name="account_library_choice_body">Ses romans, catégories et chapitres lus seront ajoutés à ce compte. Les notes de cet appareil peuvent remplacer celles du compte.</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">Supprimez des livres ou changez de forfait, puis synchronisez à nouveau.</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s sur %2$s</string>
+    <string name="book_locker_trial">%1$s (Essai)</string>
+    <string name="book_locker_manage_files">Gérer les fichiers de Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker : %1$s sur %2$s utilisés.</string>
     <string name="cloud_intro_title">Reprenez là où vous vous êtes arrêté</string>
     <string name="cloud_intro_subtitle">Grimoire Cloud synchronise votre lecture sur tous vos appareils.</string>

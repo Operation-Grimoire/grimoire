@@ -27,9 +27,14 @@ internal data class CloudIntroEligibility(
  * Every exclusion waits for the next quiet start without consuming the one-time mark.
  */
 internal fun shouldShowCloudIntro(input: CloudIntroEligibility): Boolean =
+    input.accountState == AccountState.SignedOut && quietStart(input)
+
+internal fun shouldAskExtensionSync(input: CloudIntroEligibility): Boolean =
+    input.accountState is AccountState.SignedIn && quietStart(input)
+
+private fun quietStart(input: CloudIntroEligibility) =
     input.onboardingDone &&
         !input.alreadySeen &&
-        input.accountState == AccountState.SignedOut &&
         !input.restoreFailed &&
         input.networkState == NetworkState.USABLE &&
         input.isOnFirstScreen &&

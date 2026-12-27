@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -142,28 +143,31 @@ class BookImporter @Inject constructor(
      */
     suspend fun commit(staged: StagedBook): Result<BookImportResult> =
         withContext(Dispatchers.IO) {
-            importing(BookImportFailure.ADD_FAILED) {
-                // The file comes first: a book in the library with this key has its original.
-                val new = staged.file?.let(files::keep) ?: false
-                files.original(staged.url)?.let { staged.parsed.source?.file = it }
-                try {
-                    persist(
-                        parsed = staged.parsed,
-                        sourceId = LOCAL_SOURCE_ID,
-                        url = staged.url,
-                        favorite = true,
-                        markRead = true,
-                        keyed = staged.file?.format,
-                    )
-                } catch (failure: Throwable) {
-                    discard(staged)
-                    withContext(NonCancellable) {
-                        if (new && novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url) == null) files.delete(staged.file!!)
-                    }
-                    throw failure
-                }
-            }.onFailure { discard(staged) }
+            files.changes.withLock { keepAndImport(staged) }
         }
+
+    private suspend fun keepAndImport(staged: StagedBook): Result<BookImportResult> =
+        importing(BookImportFailure.ADD_FAILED) {
+            // The file comes first: a book in the library with this key has its original.
+            val new = staged.file?.let(files::keep) ?: false
+            files.original(staged.url)?.let { staged.parsed.source?.file = it }
+            try {
+                persist(
+                    parsed = staged.parsed,
+                    sourceId = LOCAL_SOURCE_ID,
+                    url = staged.url,
+                    favorite = true,
+                    markRead = true,
+                    keyed = staged.file?.format,
+                )
+            } catch (failure: Throwable) {
+                discard(staged)
+                withContext(NonCancellable) {
+                    if (new && novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url) == null) files.delete(staged.file!!)
+                }
+                throw failure
+            }
+        }.onFailure { discard(staged) }
 
     /** The one book imported before books were keyed by their file that this file is, if there is one. */
     private suspend fun unkeyed(format: LocalBookFormat, parsed: ParsedBook, wordCounts: List<Int>): NovelEntity? =
@@ -180,6 +184,10 @@ class BookImporter @Inject constructor(
      * keeps its place in the library and what the user set on it.
      */
     suspend fun importKept(novelUrl: String, originalName: String?): Result<BookImportResult> = withContext(Dispatchers.IO) {
+        files.changes.withLock { importOriginal(novelUrl, originalName) }
+    }
+
+    private suspend fun importOriginal(novelUrl: String, originalName: String?): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {
             val key = requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }
             val original = requireNotNull(files.original(novelUrl)) { "The book's file is not here" }
@@ -198,7 +206,6 @@ class BookImporter @Inject constructor(
                 keyed = key.format,
             )
         }
-    }
 
     /**
      * Stores [bytes] (a complete EPUB delivered by an extension source) as a

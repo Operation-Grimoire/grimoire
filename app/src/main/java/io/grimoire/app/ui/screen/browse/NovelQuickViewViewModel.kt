@@ -59,6 +59,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     private val categoryDao: CategoryDao,
     private val downloadManager: DownloadManager,
     private val authManager: HiddenCategoriesAuthManager,
+    private val privacy: io.grimoire.app.data.preferences.IncognitoManager,
     private val analytics: io.grimoire.app.data.analytics.Analytics,
 ) : ViewModel() {
 
@@ -156,6 +157,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     }
 
     private suspend fun loadNovel() {
+        val viewing = privacy.period.value
         val src = source ?: run {
             _error.value = localizedContext.getString(R.string.novel_source_missing_error)
             _isLoading.value = false
@@ -168,7 +170,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
             val fresh = existing.favorite || age < BROWSE_TTL_MS
             if (fresh) {
                 // Re-opening a cached novel extends its prune grace window.
-                if (!existing.favorite) novelDao.touchAccessed(existing.id, System.currentTimeMillis())
+                if (!existing.favorite && viewing.canRecordIn(privacy.period.value)) novelDao.touchAccessed(existing.id, System.currentTimeMillis())
                 cachedNovelId = existing.id
                 _liveNovelId.value = existing.id
                 _novel.value = existing.toNovel()
@@ -194,6 +196,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
                         categoryId = current?.categoryId,
                         url = novelUrl,
                         lastReadAt = current?.lastReadAt ?: 0L,
+                        lastAccessedAt = viewing.accessTime(privacy.period.value, current?.lastAccessedAt),
                         notifyOnNewChapters = current?.notifyOnNewChapters ?: false,
                         notifyOnNewLockedChapters = current?.notifyOnNewLockedChapters ?: false,
                         autoDownloadNewChapters = current?.autoDownloadNewChapters ?: false,

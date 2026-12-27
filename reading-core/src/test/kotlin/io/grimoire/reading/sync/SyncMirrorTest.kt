@@ -60,6 +60,25 @@ class SyncMirrorTest {
         return mirror.calls.toList()
     }
 
+    @Test fun aPagedMirrorSettlesEachCommitAndCallsTheConsumerOnceEvenWhenItReturnsNull() = runBlocking {
+        val paged = object : SyncMirror by mirror {
+            override fun collection(): SyncCollection {
+                var page = 0
+                return SyncCollection { _, _, limit ->
+                    assertEquals(DEFAULT_SEED_CHUNK_SIZE, limit)
+                    mirror.calls += "page ${++page}"
+                    page < 3
+                }
+            }
+        }
+        val result = SqliteSyncStore(mirror = paged).transaction<String?> {
+            mirror.calls += "consumer"
+            null
+        }
+        assertNull(result)
+        assertEquals(listOf("page 1", "settle", "page 2", "settle", "page 3", "consumer", "settle"), mirror.calls)
+    }
+
     @Test fun aTransactionCollectsFirstAndSettlesLast() = runBlocking {
         assertEquals(listOf("collect", "settle"), calls { state() })
         assertEquals(
@@ -162,7 +181,7 @@ class SyncMirrorTest {
         store.transaction { }
         assertEquals(1, mirror.changes.size)
 
-        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true), engine.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true, completedPull = true), engine.sync())
         assertTrue(mirror.changes.isEmpty())
         val pushed = server.pushes.single().edits.single()
         assertEquals(category, pushed.edit)

@@ -62,9 +62,103 @@ class HttpAccountRemoteTest {
         assertEquals(AccountStatus.DELETING, remote.getAccount().status)
 
         wire.answer(
-            """{"account":{"status":"suspended_future_state","createdAt":"2026-12-15T08:49:34.029Z","usage":{"novels":0,"chapterStates":0,"categories":0,"sources":0,"devices":0}}}""",
+            """{"account":{"status":"suspended_future_state","createdAt":"2026-12-15T08:49:34.029Z","usage":{"novels":0,"chapterStates":0,"categories":0,"sources":0,"devices":0,"repos":7}}}""",
         )
-        assertEquals(AccountStatus.UNKNOWN, remote.getAccount().status)
+        val withRepos = remote.getAccount()
+        assertEquals(AccountStatus.UNKNOWN, withRepos.status)
+        assertEquals(7L, withRepos.usage.repos)
+    }
+
+    @Test fun listAllExtensionsCombinesSingleKindPagesAndFailsClosedOnCyclesOrPartialReads() = runBlocking {
+        val wire = Wire()
+        val remote = HttpAccountRemote("https://sync.example/", { "id-tok" }, wire)
+        val hlc = """{"wallMillis":1798156800000,"counter":1,"deviceId":"$DEVICE"}"""
+        val repo = """{"repoId":"rep_bowt24kcltoivpdkqkxubj5ho3","added":true,"seq":1,"hlc":$hlc}"""
+        val source = """{"sourceId":"1274264049194160859","packageName":"io.grimoire.extension.en.royalroad","installed":true,"repoId":"official","seq":2,"hlc":$hlc}"""
+        val first = """{"repos":[$repo],"sources":[],"hasHiddenContent":false,"nextToken":"one"}"""
+        wire.answer(first)
+        wire.answer("""{"repos":[],"sources":[$source],"nextToken":"two"}""")
+        wire.answer("""{"repos":[],"sources":[],"hasHiddenContent":false}""")
+        val all = remote.listAllExtensions()
+        assertEquals(1, all.repos.size)
+        assertEquals(1, all.sources.size)
+        assertTrue(all.hasHiddenContent)
+        assertNull(all.nextToken)
+        wire.answer(first)
+        wire.answer(first)
+        assertEquals(RemoteFailure.INVALID, failure { remote.listAllExtensions() }.failure)
+        wire.answer(first)
+        wire.fail(IOException("offline"))
+        assertEquals(RemoteFailure.UNAVAILABLE, failure { remote.listAllExtensions() }.failure)
+    }
+
+    @Test fun listExtensionsPaginatesAndParsesReposSourcesAndHiddenFlag() = runBlocking {
+        val wire = Wire()
+        val remote = HttpAccountRemote("https://sync.example/", { "id-tok" }, wire)
+        val repoId = "rep_bowt24kcltoivpdkqkxubj5ho3"
+        val sourceId = "1274264049194160859"
+        val hlc = """{"wallMillis":1798156800000,"counter":1,"deviceId":"$DEVICE"}"""
+        wire.answer(
+            """
+            {
+              "repos": [
+                {"repoId": "$repoId", "added": true, "name": "Alice", "android": {"indexUrl": "https://github.com/alice/my-exts/releases/download/latest/index.json"}, "seq": 1, "hlc": $hlc}
+              ],
+              "sources": [
+                {"sourceId": "$sourceId", "packageName": "io.grimoire.extension.en.royalroad", "installed": true, "repoId": "official", "name": "Royal Road", "lang": "en", "seq": 2, "hlc": $hlc}
+              ],
+              "hasHiddenContent": true,
+              "nextToken": "ext.p1+a/b"
+            }
+            """,
+        )
+        val page1 = remote.listExtensions()
+        assertEquals("GET", wire.requests.last().method)
+        assertEquals("https://sync.example/v1/extensions", wire.requests.last().url)
+        assertTrue(page1.hasHiddenContent)
+        assertEquals("ext.p1+a/b", page1.nextToken)
+        assertEquals(1, page1.repos.size)
+        assertEquals(repoId, page1.repos.single().repoId)
+        assertEquals(1, page1.sources.size)
+        assertEquals(sourceId, page1.sources.single().sourceId)
+
+        wire.answer("""{"repos":[],"sources":[],"hasHiddenContent":false}""")
+        val page2 = remote.listExtensions(page1.nextToken)
+        assertEquals("https://sync.example/v1/extensions?nextToken=ext.p1%2Ba%2Fb", wire.requests.last().url)
+        assertTrue(page2.repos.isEmpty())
+        assertTrue(page2.sources.isEmpty())
+        assertFalse(page2.hasHiddenContent)
+        assertNull(page2.nextToken)
+
+        // Missing hasHiddenContent fails closed (true).
+        wire.answer("""{"repos":[],"sources":[]}""")
+        val page3 = remote.listExtensions()
+        assertTrue("Absent hasHiddenContent must fail closed to true", page3.hasHiddenContent)
+    }
+
+    @Test fun exportAccountIncludesReposAndSourcesDeterministically() = runBlocking {
+        val hlc = Hlc(1_798_156_800_000, 1, DEVICE)
+        val repo = SyncRecord.Repo(
+            "rep_bowt24kcltoivpdkqkxubj5ho3", true, "Alice",
+            AndroidRepoTarget("https://github.com/alice/my-exts/releases/download/latest/index.json"),
+            DesktopRepoTarget("https://github.com/alice/my-exts/releases/download/latest/jar-index.json", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            1, hlc,
+        )
+        val source = SyncRecord.Source(
+            "1274264049194160859", "io.grimoire.extension.en.royalroad", true, 2, hlc, "official", "Royal Road", "en",
+        )
+        val remote = object : SyncRemote {
+            override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>) = error("unused")
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse =
+                PullResponse(listOf(source, repo), "c1.1.2", upToDate = true, serverTime = 1_798_156_800_000)
+        }
+        val exported = exportAccount(remote, DEVICE)
+        assertEquals(listOf(repo), exported.repos)
+        assertEquals(listOf(source), exported.sources)
+        val compact = exported.toJson(pretty = false)
+        assertTrue("\"repos\":[{\"repoId\":\"rep_bowt24kcltoivpdkqkxubj5ho3\"" in compact)
+        assertTrue("\"sources\":[{\"sourceId\":\"1274264049194160859\"" in compact)
     }
 
     @Test fun listDevicesParsesPagesAndUnknownPlatformsForwardCompatibly() = runBlocking {

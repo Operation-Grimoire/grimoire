@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">terbaru, terakhir dibaca</string>
-    <string name="search_words_incognito">pribadi, jeda riwayat</string>
+    <string name="search_words_incognito">pribadi, riwayat, progres membaca, sinkronisasi</string>
     <string name="search_words_update_problems">peringatan, kesalahan, gagal</string>
     <string name="search_words_parallel_downloads">bersamaan, sekaligus, kecepatan</string>
     <string name="search_words_update_check">versi baru, upgrade</string>

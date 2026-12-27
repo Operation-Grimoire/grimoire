@@ -12,7 +12,6 @@ import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBooks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -36,7 +35,7 @@ class BookTextUpdater @Inject constructor(
     private val files: BookFileStore,
     private val writer: BookChapterWriter,
 ) {
-    private val running = Mutex()
+    private val running = files.changes
     private val failed = HashSet<String>()
 
     /**

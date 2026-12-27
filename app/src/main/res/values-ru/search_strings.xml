@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">недавние, последнее прочитанное</string>
-    <string name="search_words_incognito">приватный, приостановить историю</string>
+    <string name="search_words_incognito">приватный, история, прогресс чтения, синхронизация</string>
     <string name="search_words_update_problems">предупреждения, ошибки, сбой</string>
     <string name="search_words_parallel_downloads">одновременно, параллельно, скорость</string>
     <string name="search_words_update_check">новая версия, обновить</string>

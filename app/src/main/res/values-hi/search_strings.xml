@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">हाल का, पिछली बार पढ़ा</string>
-    <string name="search_words_incognito">निजी, इतिहास रोकें</string>
+    <string name="search_words_incognito">निजी, इतिहास, पढ़ने की प्रगति, सिंक</string>
     <string name="search_words_update_problems">चेतावनी, त्रुटि, विफल</string>
     <string name="search_words_parallel_downloads">एक साथ, समानांतर, गति</string>
     <string name="search_words_update_check">नया वर्शन, अपग्रेड</string>

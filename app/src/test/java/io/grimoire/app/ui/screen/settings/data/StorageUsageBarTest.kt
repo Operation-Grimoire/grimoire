@@ -29,6 +29,16 @@ class StorageUsageBarTest {
         deviceTotalBytes = 0,
     )
 
+    @Test fun theRemovedBooksLineIsNotAlsoCountedUnderInUse() {
+        val removed = io.grimoire.app.data.storage.RemovedFiles(originals = 10, covers = 2, images = 3, text = 4)
+        val storage = breakdown(100, 1000).copy(removed = removed)
+        assertEquals(19, removed.bytes)
+        assertEquals(8, storage.keptBookBytes)
+        assertEquals(7, storage.keptImageBytes)
+        assertEquals(96, storage.keptTextBytes)
+        assertEquals(130, removed.bytes + storage.keptBookBytes + storage.keptImageBytes + storage.keptTextBytes)
+    }
+
     @Test fun downloadedTextIsNotCountedAgainAsLibraryData() {
         val storage = breakdown(text = 300, database = 1000)
         assertEquals(310, storage.bytesOf(StoragePart.Downloads))

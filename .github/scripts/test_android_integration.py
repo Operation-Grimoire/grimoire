@@ -68,7 +68,10 @@ class IntegrationResultTest(unittest.TestCase):
                 elif tail == ["shell", "getprop", "ro.build.version.sdk"]: output = b"35"
                 elif tail[:3] == ["shell", "pm", "clear"]: output = b"Success"
                 elif tail[:3] == ["shell", "settings", "get"]: output = b"1"
-                elif "instrument" in tail: output = instrument.encode()
+                elif "instrument" in tail:
+                    self.assertEqual(["-e", "class", runner.CLASS, "-e", "notClass",
+                                      f"{runner.CLASS}#privateReadingSendsOnlyTheManualMark"], tail[5:11])
+                    output = instrument.encode()
                 elif tail[:2] == ["logcat", "-d"]:
                     if timeout:
                         raise subprocess.TimeoutExpired(args, 90, output=b"Partial logcat output without a crash")

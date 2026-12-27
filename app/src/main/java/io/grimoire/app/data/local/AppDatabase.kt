@@ -52,9 +52,9 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
         ReadRequestEntity::class,
     ],
     // 37 adds the sync tables, which are not entities: see LibrarySyncSchema. 39 adds the hidden-categories lock to them,
-    // 40 the Book Locker files of imported books.
+    // 40 the Book Locker files of imported books, 43 upgrades the sync tables for whole-list marks and extension sync.
     // Every version from 40 on has its schema in app/schemas.
-    version = 42,
+    version = 43,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun readingStateStorageDao(): ReadingStateStorageDao

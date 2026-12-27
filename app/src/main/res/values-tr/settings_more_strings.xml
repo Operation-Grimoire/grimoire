@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="one">Kaydetmediğiniz veya okumadığınız %1$d önbellekteki roman</item><item quantity="other">Kaydetmediğiniz veya okumadığınız %1$d önbellekteki roman</item></plurals>
     <string name="data_chapter_text">Bölüm metni</string>
     <string name="data_chapter_images">Bölüm görselleri</string>
-    <string name="data_book_files">İçe aktarılan EPUB dosyaları</string>
+    <string name="data_book_files">İçe aktarılan kitaplar</string>
+    <string name="data_removed_books">Kaldırılan kitapların dosyaları</string>
+    <string name="data_delete_removed_title">Kaldırılan kitapların dosyaları silinsin mi?</string>
+    <string name="data_delete_files">Dosyaları sil</string>
+    <string name="data_clear_removed_message">Bu cihazdan %1$s silinsin mi? Book Locker’da olmayan dosyaları tekrar indiremezsiniz.</string>
+    <string name="data_clear_removed_failed">Bazı dosyalar silinemedi. Tekrar deneyin.</string>
     <string name="data_cover_cache">Kapak önbelleği</string>
     <string name="data_database">Kitaplık verileri</string>
     <string name="data_installer_files">Yükleyici dosyaları</string>

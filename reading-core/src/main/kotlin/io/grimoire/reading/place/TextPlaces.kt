@@ -121,12 +121,15 @@ fun offsetOfLetter(text: CharSequence, letter: Int): Int {
 }
 
 /**
- * The effective reading place of a chapter for opening, Continue and percentages:
+ * The effective reading place of a chapter for Continue and percentages:
  * an unread chapter whose stored place is finished (`>= 1.0`) counts as `0.0` (the start).
  * Any finite place below `1.0`, and any read chapter, stays as it is.
  */
 fun effectivePlace(read: Boolean, place: Double): Double =
     if (!read && place.isFinite() && place >= 1.0) 0.0 else place
+
+/** Opening a finished chapter starts a reread, even with a saved end anchor. Keep its mark and stored place. */
+fun startsOver(place: Double): Boolean = place.isFinite() && place >= 1.0
 
 /**
  * The reading place to store while scrolling or finishing: exact `1.0` is reserved for a chapter

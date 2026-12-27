@@ -49,9 +49,14 @@ data class StorageBreakdown(
     val installerCount: Int,
     val deviceFreeBytes: Long,
     val deviceTotalBytes: Long,
+    val removed: RemovedFiles = RemovedFiles(),
 ) {
     /** Never more than the database that holds the text. */
     val downloadedTextBytes: Long get() = downloadedTextLength.coerceAtMost(files.databaseBytes)
+
+    val keptTextBytes get() = (downloadedTextBytes - removed.text).coerceAtLeast(0L)
+    val keptImageBytes get() = (files.chapterImageBytes - removed.images).coerceAtLeast(0L)
+    val keptBookBytes get() = (files.bookFileBytes - removed.originals - removed.covers).coerceAtLeast(0L)
 
     /** The database without the text of downloaded chapters. */
     val libraryDataBytes: Long get() = files.databaseBytes - downloadedTextBytes
@@ -69,6 +74,7 @@ class StorageManager @Inject constructor(
     private val chapterDao: ChapterDao,
     private val chapterImageStore: ChapterImageStore,
     private val bookFileStore: BookFileStore,
+    private val removedBooks: RemovedBookFiles,
     private val transientNovelPruner: TransientNovelPruner,
     private val privateExtensionStore: PrivateExtensionStore,
 ) {
@@ -80,6 +86,7 @@ class StorageManager @Inject constructor(
 
     /** Everything the Storage page shows. Slow with many downloads, because it goes through their text. */
     suspend fun measure(): StorageBreakdown = withContext(Dispatchers.IO) {
+        val removed = removedBooks.measure()
         val chapterStats = chapterDao.getStorageChapterStats()
         val images = chapterImageStore.usage()
         val installers = installerApks()
@@ -87,6 +94,7 @@ class StorageManager @Inject constructor(
         val device = StatFs(context.dataDir.path)
         StorageBreakdown(
             files = files,
+            removed = removed,
             libraryNovels = novelDao.countFavorites(),
             libraryChapters = chapterStats.libraryChapters,
             browseNovels = novelDao.countClearableBrowse(),
@@ -106,12 +114,16 @@ class StorageManager @Inject constructor(
 
     private fun files(images: ImageStoreUsage, installers: List<File>) = StorageFiles(
         chapterImageBytes = images.bytes,
-        bookFileBytes = bookFileStore.usage(),
+        bookFileBytes = bookFileStore.usage() + File(context.filesDir, "epub_covers").listFiles().orEmpty().sumOf { it.length() },
         coverCacheBytes = context.imageLoader.diskCache?.size ?: 0L,
         databaseBytes = databaseBytes(),
         installerBytes = installers.sumOf { it.length() },
         privateExtensionsBytes = privateExtensionStore.usageBytes(),
     )
+
+    suspend fun clearRemovedBooks(confirmed: RemovedFiles) = withContext(Dispatchers.IO) {
+        removedBooks.clear(confirmed)
+    }
 
     /** Drop the Coil cover cache (disk + memory). Covers re-download on next view. */
     suspend fun clearCoverCache() = withContext(Dispatchers.IO) {
@@ -129,16 +141,11 @@ class StorageManager @Inject constructor(
         installerApks().count { it.delete() }
     }
 
-    /**
-     * Leftover `*.apk` files at the root of [Context.getCacheDir]: the app self-update
-     * download (`grimoire-update.apk`) and per-extension installers (`<package>.apk`).
-     * Both are handed to the system installer and never cleaned up afterwards.
-     */
+    /** Include older versions' cached installers as well as the current update directory. */
     private fun installerApks(): List<File> =
-        context.cacheDir
-            .listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }
-            ?.toList()
-            ?: emptyList()
+        listOf(context.cacheDir, File(context.cacheDir, "updates")).flatMap { dir ->
+            dir.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }.orEmpty().toList()
+        }
 
     /** grimoire.db plus its write-ahead log and shared-memory sidecar files. */
     private fun databaseBytes(): Long {

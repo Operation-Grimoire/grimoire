@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="one">%1$d novela en caché que no guardaste ni leíste</item><item quantity="many">%1$d novelas en caché que no guardaste ni leíste</item><item quantity="other">%1$d novelas en caché que no guardaste ni leíste</item></plurals>
     <string name="data_chapter_text">Texto de capítulos</string>
     <string name="data_chapter_images">Imágenes de capítulos</string>
-    <string name="data_book_files">Archivos EPUB importados</string>
+    <string name="data_book_files">Libros importados</string>
+    <string name="data_removed_books">Archivos de libros quitados</string>
+    <string name="data_delete_removed_title">¿Eliminar los archivos de los libros quitados?</string>
+    <string name="data_delete_files">Eliminar archivos</string>
+    <string name="data_clear_removed_message">¿Eliminar %1$s de este dispositivo? Si los archivos no están en Book Locker, no podrás volver a descargarlos.</string>
+    <string name="data_clear_removed_failed">No se pudieron eliminar todos los archivos. Inténtalo de nuevo.</string>
     <string name="data_cover_cache">Caché de portadas</string>
     <string name="data_database">Datos de la biblioteca</string>
     <string name="data_installer_files">Archivos de instalación</string>

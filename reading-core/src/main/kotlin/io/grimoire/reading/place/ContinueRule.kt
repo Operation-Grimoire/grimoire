@@ -27,6 +27,9 @@ object ContinueRule {
      * [chapters] are in reading order. [lastOpened] is the place in it of the chapter opened
      * last on any device, opened at [openedAt]; null or -1 when none was, or it is gone.
      *
+     * - After an explicit reset newer than the opening, the first available chapter,
+     *   only if the entire book is unread and has no effective progress. Both times
+     *   must use the same clock. A new book simply opened in the middle stays there.
      * - The chapter opened last, when it is not read.
      * - The chapter opened last, when it is read but being read again: opened after it was
      *   first finished, and partly read.
@@ -35,7 +38,13 @@ object ContinueRule {
      *
      * Locked chapters are passed over, unless every chapter is locked.
      */
-    fun select(chapters: List<ContinueChapter>, lastOpened: Int?, openedAt: Long?): Int? {
+    fun select(
+        chapters: List<ContinueChapter>, lastOpened: Int?, openedAt: Long?, markedUnreadAt: Long? = null,
+    ): Int? {
+        if (markedUnreadAt != null && openedAt != null && markedUnreadAt > openedAt &&
+            chapters.all { !it.read && effectivePlace(it.read, it.progress) == 0.0 }) {
+            return chapters.indexOfFirst { !it.locked }.takeIf { it >= 0 } ?: chapters.lastIndex.takeIf { it >= 0 }
+        }
         val last = lastOpened?.takeIf { it in chapters.indices && !chapters[it].locked }
         if (last != null) {
             if (!chapters[last].read || isBeingReread(chapters[last], openedAt)) return last

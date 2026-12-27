@@ -52,12 +52,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavHostController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.grimoire.app.data.crash.CrashContext
 import io.grimoire.app.ui.cloud.CloudIntroBottomSheet
+import io.grimoire.app.ui.cloud.ExtensionQuestion
+import io.grimoire.app.ui.screen.extensions.LocalExtensionSync
 import io.grimoire.app.ui.cloud.CloudIntroViewModel
 import io.grimoire.app.ui.component.IncognitoBanner
 import io.grimoire.app.ui.screen.more.MoreViewModel
@@ -79,6 +82,16 @@ private val EmptyBookUri: StateFlow<Uri?> = MutableStateFlow(null)
 private val EmptyAddRepo: StateFlow<PendingAddRepo?> = MutableStateFlow(null)
 private val EmptySignInRedirect: StateFlow<Boolean> = MutableStateFlow(false)
 
+internal fun NavHostController.openTab(tab: TopLevelDestination, rememberTabs: Boolean) {
+    navigate(tab.route) {
+        popUpTo(this@openTab.graph.findStartDestination().id) { saveState = rememberTabs }
+        launchSingleTop = true
+        // Library is the start destination and remains on the stack. Restoring it can
+        // put the tab just popped (e.g. More after leaving Incognito) back on top.
+        restoreState = rememberTabs && tab != TopLevelDestination.Library
+    }
+}
+
 @Composable
 fun AppNavigation(
     modifier: Modifier = Modifier,
@@ -96,6 +109,8 @@ fun AppNavigation(
     onCloudIntroVisibleChange: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
+    val moreVm: MoreViewModel = hiltViewModel()
+    val incognito by moreVm.incognito.collectAsStateWithLifecycle()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
 
@@ -133,11 +148,7 @@ fun AppNavigation(
         // Same cold-start hazard as the pending target above: an "Open with"
         // book can arrive before the graph is set. Wait for it before navigating.
         navController.currentBackStackEntryFlow.first()
-        navController.navigate(TopLevelDestination.Library.route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
+        navController.openTab(TopLevelDestination.Library, rememberTabs = !incognito)
     }
 
     // An add-repo magic link needs the Extensions screen to render the
@@ -173,11 +184,9 @@ fun AppNavigation(
 
     // Counts taps on a tab that is already open; each one scrolls that tab to the top.
     val reselects = remember { mutableStateMapOf<TopLevelDestination, Int>() }
-    val moreVm: MoreViewModel = hiltViewModel()
     val activeDownloadCount by moreVm.activeDownloadCount.collectAsStateWithLifecycle()
     val hasUnseenUpdates by hiltViewModel<UnseenUpdatesViewModel>().hasUnseen.collectAsStateWithLifecycle()
     val extensionUpdateCount by moreVm.extensionUpdateCount.collectAsStateWithLifecycle()
-    val incognito by moreVm.incognito.collectAsStateWithLifecycle()
 
     // Tours. The registry collects target bounds; the controller owns which tour
     // is running + the position. AppNavigation is the one place that can both see
@@ -288,13 +297,7 @@ fun AppNavigation(
                                     reselects[dest] = (reselects[dest] ?: 0) + 1
                                 } else {
                                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                    navController.navigate(dest.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                                    navController.openTab(dest, rememberTabs = !incognito)
                                 }
                             },
                             icon = {
@@ -354,12 +357,7 @@ fun AppNavigation(
             // More has the switch that turns incognito off.
             IncognitoBanner(
                 onClick = {
-                    // Same options as a tab tap; otherwise More is saved as part of the tab being left.
-                    navController.navigate(TopLevelDestination.More.route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navController.openTab(TopLevelDestination.More, rememberTabs = false)
                 },
             )
         }
@@ -429,7 +427,7 @@ fun AppNavigation(
                 onAction = onTourAction,
             )
 
-            if (cloudIntroVisible) {
+            if (cloudIntroVisible && !otherDialogVisible) {
                 CloudIntroBottomSheet(
                     onSignIn = cloudIntroVm::signIn,
                     onDismiss = cloudIntroVm::dismiss,
@@ -467,8 +465,16 @@ internal fun CloudIntroNavigationEffect(
     val isFirstScreen = currentRoute == TopLevelDestination.Library.route
     val toastContext = LocalContext.current
 
-    LaunchedEffect(cloudIntroVisible) {
-        onCloudIntroVisibleChange(cloudIntroVisible)
+    val extensionSync = LocalExtensionSync.current
+    val extensionState = extensionSync?.state?.collectAsStateWithLifecycle()?.value
+    val question by cloudIntroVm.questionAccount.collectAsStateWithLifecycle()
+    val asking = question != null && question == extensionState?.account && isFirstScreen &&
+        !otherDialogVisible && !tourRunning && launchedQuietly
+    if (asking && extensionSync != null) {
+        ExtensionQuestion { cloudIntroVm.answerExtensions(extensionSync::answer, it) }
+    }
+    LaunchedEffect(cloudIntroVisible, asking) {
+        onCloudIntroVisibleChange(cloudIntroVisible || asking)
     }
     LaunchedEffect(
         currentRoute,
@@ -478,6 +484,7 @@ internal fun CloudIntroNavigationEffect(
         otherDialogVisible,
         isResumed,
         updateCheckFinished,
+        extensionState,
     ) {
         if (currentRoute == null) return@LaunchedEffect
         cloudIntroVm.evaluate(
@@ -488,6 +495,7 @@ internal fun CloudIntroNavigationEffect(
             isResumed = isResumed,
             updateCheckFinished = updateCheckFinished,
             settleMillis = settleMillis,
+            extensionState = extensionState,
         )
     }
     LaunchedEffect(signInRedirectPending, currentRoute) {

@@ -156,7 +156,7 @@ class AppUpdateChecker @Inject constructor(
         onProgress: (bytesRead: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val file = File(context.cacheDir, "grimoire-update.apk")
+            val file = File(context.cacheDir, "updates/grimoire-update.apk").apply { parentFile?.mkdirs() }
             val conn = URL(apkUrl).openConnection() as HttpURLConnection
             conn.connectTimeout = 10_000
             conn.readTimeout = 30_000

@@ -13,6 +13,30 @@ class ReorderCategoriesTest {
         CategoryEntity(4, "Hidden B", order = 3, isHidden = true),
         CategoryEntity(5, "Finished", order = 4),
     )
+    @Test fun hidingRequiresAnUnlockedPinAndOnlyNonDefaultShelvesCanChange() {
+        assertEquals(null, visibilityAction(all.first(), hasPin = true, unlocked = true))
+        val shelf = all.first { !it.isHidden && !it.isDefault }
+        assertEquals(VisibilityAction.SET_PIN, visibilityAction(shelf, hasPin = false, unlocked = true))
+        assertEquals(VisibilityAction.UNLOCK, visibilityAction(shelf, hasPin = true, unlocked = false))
+        assertEquals(VisibilityAction.TOGGLE, visibilityAction(shelf, hasPin = true, unlocked = true))
+        val hidden = all.first { it.isHidden }
+        assertEquals(null, visibilityAction(hidden, hasPin = true, unlocked = false))
+        assertEquals(VisibilityAction.TOGGLE, visibilityAction(hidden, hasPin = true, unlocked = true))
+    }
+
+    @Test fun eyesShowCurrentVisibility() {
+        assertEquals("visibility", all[2].visibilityIcon().name)
+        assertEquals("visibility_off", all[1].visibilityIcon().name)
+    }
+
+    @Test fun relockingDropsUndoOnlyForHiddenShelves() {
+        val hidden = DeletedCategory(all[1], listOf(7))
+        val visible = DeletedCategory(all[2], listOf(8))
+        assertTrue(hidden.visibleWhen(unlocked = true))
+        assertTrue(!hidden.visibleWhen(unlocked = false))
+        assertTrue(visible.visibleWhen(unlocked = false))
+    }
+
     private val listed = all.filter { !it.isHidden }.map { it.id }
 
     /** What the table holds once the changed rows are saved. */
