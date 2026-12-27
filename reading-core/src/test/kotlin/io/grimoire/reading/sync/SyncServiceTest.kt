@@ -106,8 +106,8 @@ class SyncServiceTest {
             chapter(1, 1, firstReadAt = now - 120_000),
             chapter(2, 1),
         )
-        assertEquals(SyncReport(pushed = 4, pulled = 4, fullResync = true), a.sync())
-        assertEquals(SyncReport(pushed = 5, pulled = 7, fullResync = true), b.sync())
+        assertEquals(SyncReport(pushed = 4, pulled = 4, fullResync = true, completedPull = true), a.sync())
+        assertEquals(SyncReport(pushed = 5, pulled = 7, fullResync = true, completedPull = true), b.sync())
         a.sync()
 
         assertEquals(7, a.records.size)
@@ -148,7 +148,7 @@ class SyncServiceTest {
         val c = Device()
         c.sync()
         assertEquals(a.records, c.records)
-        assertEquals(SyncReport(), c.sync())
+        assertEquals(SyncReport(completedPull = true), c.sync())
     }
 
     @Test fun aLostAnswerIsAskedForAgainAndNothingIsAppliedTwice() = runBlocking {
@@ -159,7 +159,7 @@ class SyncServiceTest {
         assertEquals(3, a.store.outbox.size)
         assertTrue(a.records.isEmpty())
 
-        assertEquals(SyncReport(pushed = 3, pulled = 3, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 3, fullResync = true, completedPull = true), a.sync())
         // The same push went twice, and the service gave its first answer again.
         assertEquals(2, a.pushes.size)
         assertEquals(a.pushes[0].body, a.pushes[1].body)
@@ -196,7 +196,7 @@ class SyncServiceTest {
         assertEquals(setOf(novel(1), novel(2)), a.records.keys)
         assertFalse(a.state.fullResync)
         assertNotEquals(old, a.state.cursor)
-        assertEquals(SyncReport(), a.sync())
+        assertEquals(SyncReport(completedPull = true), a.sync())
     }
 
     @Test fun aDeletionReachesTheOtherDeviceAndAnEditToWhatIsDeletedIsAnsweredWithIt() = runBlocking {
@@ -214,7 +214,7 @@ class SyncServiceTest {
         a.sync()
         assertNull(a.records[category(shelf)])
         // The later edit does not bring the category back: a delete is final.
-        assertEquals(SyncReport(pushed = 1, pulled = 1), b.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, completedPull = true), b.sync())
         assertNull(b.records[category(shelf)])
         assertTrue(b.store.outbox.isEmpty())
         a.sync()
@@ -228,7 +228,7 @@ class SyncServiceTest {
         assertEquals(204, a.send("DELETE", "/v1/devices/${a.state.deviceId}").status)
 
         a.queue(a.membership(1, true))
-        assertEquals(SyncReport(pushed = 1, pulled = 1), a.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, completedPull = true), a.sync())
         assertEquals(2, a.wire.requests.count { it.method == "PUT" })
         assertTrue(a.wire.answers.any { it.status == 400 && "device_not_registered" in it.body })
     }
@@ -244,7 +244,7 @@ class SyncServiceTest {
         val a = Device()
         a.ahead = HOUR
         a.queue(a.membership(1, true), chapter(1, 1, firstReadAt = System.currentTimeMillis() + HOUR))
-        assertEquals(SyncReport(pushed = 2, pulled = 2, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 2, fullResync = true, completedPull = true), a.sync())
 
         val limit = System.currentTimeMillis() + Hlc.MAX_AHEAD_MILLIS
         assertTrue(a.wire.answers.any { "clock_ahead" in it.body })
@@ -259,10 +259,10 @@ class SyncServiceTest {
         val b = Device()
         a.queue(a.membership(1, true))
         for (c in 1..450) a.queue(chapter(1, c, progress = ChapterProgress(c / 450.0)))
-        assertEquals(SyncReport(pushed = 451, pulled = 451, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 451, pulled = 451, fullResync = true, completedPull = true), a.sync())
         assertEquals(12, a.pushes.size)
 
-        assertEquals(SyncReport(pulled = 451, fullResync = true), b.sync())
+        assertEquals(SyncReport(pulled = 451, fullResync = true, completedPull = true), b.sync())
         assertEquals(3, b.wire.requests.count { "/v1/sync/changes" in it.url })
         assertEquals(a.records, b.records)
         assertEquals(451, b.records.size)
@@ -276,7 +276,7 @@ class SyncServiceTest {
             SyncEdit.PutCategory(SyncIds.newCategoryId(), order = 3),
             a.membership(2, true),
         )
-        assertEquals(SyncReport(pushed = 4, pulled = 1, rejected = 3, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 4, pulled = 1, rejected = 3, fullResync = true, completedPull = true), a.sync())
         assertEquals(
             listOf(Rejection.ID_MISMATCH, Rejection.INVALID_FIRST_READ, Rejection.CATEGORY_NAME_REQUIRED),
             a.store.outbox.values.map { it.rejection },
@@ -288,7 +288,7 @@ class SyncServiceTest {
         val a = Device()
         // A name must have a character; the service refuses the whole push and names the edit.
         a.queue(a.membership(1, true), SyncEdit.PutCategory(SyncIds.newCategoryId(), ""), a.membership(2, true))
-        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1, fullResync = true, completedPull = true), a.sync())
 
         assertTrue(a.wire.answers.any { it.status == 400 && "field_validation_failed" in it.body })
         // The push of three, then the two the service can read: nothing went alone.
@@ -313,7 +313,7 @@ class SyncServiceTest {
         }
         a.queue(a.membership(1, true).copy(snapshot = NovelSnapshot("\u6f22".repeat(500))), chapter(1, 1))
 
-        assertEquals(SyncReport(pushed = 47, pulled = 2, rejected = 45, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 47, pulled = 2, rejected = 45, fullResync = true, completedPull = true), a.sync())
         // Forty named at once, then five more, then the two the service reads.
         assertEquals(3, a.pushes.size)
         assertEquals(45, a.store.outbox.size)
@@ -321,7 +321,7 @@ class SyncServiceTest {
         assertEquals(setOf(novel(1), chapterRef(1, 1)), a.records.keys)
     }
 
-    @Test fun recordsOfAKindThisVersionDoesNotKeepArePassedOver() = runBlocking {
+    @Test fun legacySourceAndResumeRecordsAreKeptAndAdvanceTheClock() = runBlocking {
         val a = Device()
         a.queue(a.membership(1, true))
         a.sync()
@@ -340,10 +340,13 @@ class SyncServiceTest {
         )
         assertEquals(pushed.body, 200, pushed.status)
 
-        assertEquals(SyncReport(pulled = 2), a.sync())
-        assertEquals(setOf(novel(1), RecordRef(RecordKind.RESUME, novel(1).id)), a.records.keys)
+        assertEquals(SyncReport(pulled = 2, completedPull = true), a.sync())
+        assertEquals(
+            setOf(novel(1), RecordRef(RecordKind.RESUME, novel(1).id), RecordRef(RecordKind.SOURCE, SOURCE.toString())),
+            a.records.keys,
+        )
         val b = Device()
-        assertEquals(SyncReport(pulled = 3, fullResync = true), b.sync())
+        assertEquals(SyncReport(pulled = 3, fullResync = true, completedPull = true), b.sync())
         assertEquals(a.records, b.records)
         // Their stamps still count: an edit made now, by a clock a minute behind them, is stamped above them.
         b.queue(b.membership(2, true))

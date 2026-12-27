@@ -24,7 +24,7 @@
     <!-- More -->
     <string name="more_title">More</string>
     <string name="more_incognito">Incognito</string>
-    <string name="incognito_banner">History is paused</string>
+    <string name="incognito_banner">Nothing you read is saved or synced.</string>
     <string name="more_updates">Updates</string>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d new chapter across your library</item>
@@ -259,7 +259,7 @@
     <string name="tts_error_source_unavailable">Source unavailable. Download the chapter to listen offline</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Pauses your history and reading sync</string>
+    <string name="more_incognito_summary">Nothing you read is saved or synced.</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d new</item><item quantity="other">%1$d new</item></plurals>
     <string name="more_history_today">Read today</string>
     <string name="more_history_yesterday">Read yesterday</string>

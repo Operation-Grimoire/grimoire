@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Repositórios e extensões</string>
+    <string name="extsync_subtitle">Pede confirmação antes de adicionar ou instalar</string>
+    <string name="extsync_detail">Pede confirmação em cada dispositivo antes de adicionar ou instalar</string>
+    <string name="extsync_footer">O último capítulo aberto de cada romance e o horário também aparecem nos outros dispositivos. O restante do histórico, as configurações de extensões e do app, logins, cookies, chaves confiáveis e endereços não públicos dos repositórios ficam aqui.</string>
+    <string name="extsync_ask_title">Sincronizar repositórios e extensões?</string>
+    <string name="extsync_ask_sends">Envia os endereços públicos dos repositórios e os nomes das extensões instaladas</string>
+    <string name="extsync_ask_never_auto">Cada dispositivo pede sua permissão antes de adicionar, confiar ou instalar</string>
+    <string name="extsync_address_notice">Os endereços completos dos repositórios são salvos na sua conta. Se algum endereço for secreto, deixe esta opção desativada.</string>
+    <string name="extsync_ask_no">Manter desativado</string>
+    <string name="extsync_ask_yes">Ativar</string>
+    <string name="extsync_ask_footer">Altere quando quiser em Conta e sincronização</string>
+    <string name="extsync_card_title">Dos outros dispositivos</string>
+    <string name="extsync_new">Novo repositório</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">Novo repositório, %1$d extensão</item>
+        <item quantity="many">Novo repositório, %1$d extensões</item>
+        <item quantity="other">Novo repositório, %1$d extensões</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d extensão</item>
+        <item quantity="many">%1$d extensões</item>
+        <item quantity="other">%1$d extensões</item>
+    </plurals>
+    <string name="extsync_no">Neste dispositivo não</string>
+    <string name="extsync_other">Instaladas nos outros dispositivos</string>
+    <string name="extsync_warning">Não é gerenciado pelo Grimoire. Adicione apenas se confiar em quem administra %1$s.</string>
+    <string name="extsync_unavailable">Indisponíveis neste celular</string>
+    <string name="extsync_system">O Android pedirá a confirmação de cada extensão separadamente.</string>
+    <string name="extsync_add_install">Adicionar e instalar %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="one">Instalar %1$d extensão</item>
+        <item quantity="many">Instalar %1$d extensões</item>
+        <item quantity="other">Instalar %1$d extensões</item>
+    </plurals>
+    <string name="extsync_limit">Até 50 repositórios podem ser sincronizados. Os demais ainda funcionam aqui.</string>
+    <string name="extsync_extension_limit">Até 500 extensões podem ser sincronizadas. As demais ainda funcionam aqui.</string>
+    <string name="extsync_local">Fica neste dispositivo. Só endereços HTTPS públicos são sincronizados.</string>
+    <string name="extsync_stays">Fica neste dispositivo</string>
+    <string name="extsync_review">Revisar</string>
+    <string name="extsync_bad_address">Este celular não pode usar o endereço do repositório exatamente como está. Nada foi alterado.</string>
+</resources>

@@ -25,7 +25,7 @@
     <!-- More -->
     <string name="more_title">Daha fazla</string>
     <string name="more_incognito">Gizli mod</string>
-    <string name="incognito_banner">Geçmiş duraklatıldı</string>
+    <string name="incognito_banner">Okuduklarınız kaydedilmez veya eşitlenmez.</string>
     <string name="more_updates">Güncellemeler</string>
     <plurals name="more_updates_summary">
         <item quantity="one">Kitaplığınızda %1$d yeni bölüm</item>
@@ -260,7 +260,7 @@
     <string name="tts_error_source_unavailable">Kaynak kullanılamıyor. Çevrimdışı dinlemek için bölümü indirin</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Geçmişinizi ve okuma eşitlemesini duraklatır</string>
+    <string name="more_incognito_summary">Okuduklarınız kaydedilmez veya eşitlenmez.</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d yeni</item><item quantity="other">%1$d yeni</item></plurals>
     <string name="more_history_today">Bugün okundu</string>
     <string name="more_history_yesterday">Dün okundu</string>

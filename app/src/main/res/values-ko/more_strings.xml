@@ -25,7 +25,7 @@
     <!-- More -->
     <string name="more_title">더보기</string>
     <string name="more_incognito">시크릿 모드</string>
-    <string name="incognito_banner">기록이 일시정지됨</string>
+    <string name="incognito_banner">읽은 내용은 저장되거나 동기화되지 않습니다.</string>
     <string name="more_updates">업데이트</string>
     <plurals name="more_updates_summary">
         <item quantity="other">서재 전체에 새 챕터 %1$d개</item>
@@ -258,7 +258,7 @@
     <string name="tts_error_source_unavailable">소스를 사용할 수 없어요. 오프라인으로 들으려면 챕터를 다운로드하세요</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">기록과 읽기 동기화를 일시정지해요</string>
+    <string name="more_incognito_summary">읽은 내용은 저장되거나 동기화되지 않습니다.</string>
     <plurals name="more_updates_new"><item quantity="other">새 챕터 %1$d개</item></plurals>
     <string name="more_history_today">오늘 읽음</string>
     <string name="more_history_yesterday">어제 읽음</string>

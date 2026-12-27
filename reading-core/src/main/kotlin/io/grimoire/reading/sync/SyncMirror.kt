@@ -1,6 +1,15 @@
 package io.grimoire.reading.sync
 
 /**
+ * One invocation of a mirror, possibly spanning several commits. A step returns true
+ * to commit the work so far and resume with a fresh transaction. Keep only a paging
+ * cursor between steps. Pending edits must be read again inside each transaction.
+ */
+fun interface SyncCollection {
+    suspend fun step(sql: SyncSql, sync: SyncTransaction, limit: Int): Boolean
+}
+
+/**
  * Keeps an app's own tables and the stored records in step. [SqlSyncStore] calls it
  * inside its transactions, with the statements of the transaction.
  *
@@ -10,11 +19,16 @@ package io.grimoire.reading.sync
  */
 interface SyncMirror {
     /**
-     * Called first in every transaction. Queues an edit, with [SyncTransaction.queue],
-     * for each change made in the app's tables since the last call, oldest first.
-     * This is the only place a mirror queues edits.
+     * Called before each store operation. The final step and the operation share a
+     * transaction. A mirror with a bounded change log can continue to override [collect].
      */
-    suspend fun collect(sql: SyncSql, sync: SyncTransaction)
+    fun collection(): SyncCollection = SyncCollection { sql, sync, _ ->
+        collect(sql, sync)
+        false
+    }
+
+    /** Single-step hook for mirrors that can always queue their changes in one transaction. */
+    suspend fun collect(sql: SyncSql, sync: SyncTransaction) {}
 
     /**
      * [record] was stored. Writes it to the app's tables, except where an edit still
@@ -40,6 +54,32 @@ interface SyncMirror {
     suspend fun removed(sql: SyncSql, sync: SyncTransaction, record: SyncRecord)
 
     /**
+     * A whole-list chapter mark answer reported ([novelId], [chapterId], [chapterUrl]) as
+     * `absent` on the service (for instance removed by a restore after the list's stamp),
+     * and no stored row existed in `sync_chapter_states` to trigger [removed]. Re-projects
+     * the chapter back to unread/empty while respecting any newer waiting edits and private
+     * (Incognito) marks.
+     */
+    suspend fun chapterAbsent(
+        sql: SyncSql,
+        sync: SyncTransaction,
+        novelId: String,
+        chapterId: String,
+        chapterUrl: String,
+    ) {}
+
+    /**
+     * Re-projects a previously held [SyncRecord.ChapterState] after a `pullNeeded` whole-list
+     * settlement's required follow-up pull completed with no newer delta for this chapter.
+     *
+     * Unlike [stored], [record] was already held before the pull and must never release a
+     * private (Incognito) mark or act as newly arriving evidence against an existing offer.
+     * By default delegates to [stored] with `previous = record`.
+     */
+    suspend fun reconcileChapter(sql: SyncSql, sync: SyncTransaction, record: SyncRecord.ChapterState) =
+        stored(sql, sync, record, previous = record)
+
+    /**
      * The service put the account's data back to an earlier state, and every record of it
      * follows in [stored]. What the user asked for before that must not win over those
      * records, though it can be later than they are. By default nothing: for a mirror
@@ -56,8 +96,8 @@ interface SyncMirror {
 
     /**
      * Called last in every transaction. What the mirror itself wrote to the app's
-     * tables since [collect] is not a change to queue. A mirror may still leave
-     * itself word that a row is to be compared with sync in the next [collect].
+     * tables since this collection step began is not a change to queue. A mirror may still leave
+     * itself word that a row is to be compared with sync in the next [collection].
      */
     suspend fun settle(sql: SyncSql)
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">ยกเลิกรายการที่เหลือ</string>
+    <string name="trust_repository">เชื่อถือส่วนขยายเหล่านี้ไหม</string>
+    <string name="repository_exists">มีรีโพสิทอรีนี้ในอุปกรณ์แล้ว</string>
+    <string name="extension_trust_scope">Grimoire จะไม่ถามอีกสำหรับส่วนขยายจากรีโพสิทอรีนี้ที่มีลายนิ้วมือเดียวกัน</string>
+    <string name="extension_trust_host">Grimoire ไม่ได้ดูแล %1$s โปรดติดตั้งเมื่อคุณเชื่อถือรีโพสิทอรีนี้เท่านั้น</string>
+</resources>

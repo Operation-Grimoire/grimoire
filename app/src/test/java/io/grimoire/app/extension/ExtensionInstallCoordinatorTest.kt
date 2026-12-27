@@ -8,6 +8,12 @@ import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.extension.repo.GitHubRateLimitException
 import io.grimoire.app.extension.repo.HashMismatchException
 import io.grimoire.app.extension.repo.RemoteExtension
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,7 +24,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -75,194 +80,429 @@ class ExtensionInstallCoordinatorTest {
         return ExtensionItem.Installed(loaded, rem)
     }
 
-    @Test
-    fun updateAllInPrivateModeUsesBoundedConcurrencyAndLosesZeroItems() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        try {
-            val active = AtomicInteger(0)
-            val peakActive = AtomicInteger(0)
-            val completed = CopyOnWriteArrayList<String>()
-            val remerges = AtomicInteger(0)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val keys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val returns = AtomicInteger()
+    private var systemCopy: ExistingExtensionCopy? = ExistingExtensionCopy(2L, setOf("aa"))
+    private val installed = CopyOnWriteArrayList<String>()
+    private val active = AtomicInteger()
+    private val peak = AtomicInteger()
+    private var changedKey = false
+    private var holdSecond = false
+    private var rejectSecond = false
+    private var beforeRecheck: suspend (StagedExtension) -> Unit = {}
+    private var beforeCommit: (StagedExtension) -> Unit = {}
+    private var onStage: suspend (InstallSelection) -> Unit = {}
+    private var onTrusted: () -> Unit = {}
+    private var afterCommit: () -> Unit = {}
 
-            val coordinator = ExtensionInstallCoordinator(
-                scope = scope,
-                modeProvider = { ExtensionInstallerMode.PRIVATE },
-                repoResolver = { officialRepo },
-                isOfficialRepo = { it == officialRepo.indexUrl },
-                systemDownloader = { _, _ -> error("SYSTEM mode should not run") },
-                privateInstaller = { entry, _, _, _, onState ->
-                    val now = active.incrementAndGet()
-                    peakActive.updateAndGet { prev -> maxOf(prev, now) }
-                    onState(InstallState.Downloading(10, 100))
-                    delay(40)
-                    onState(InstallState.Verifying)
-                    onState(InstallState.Installing)
-                    active.decrementAndGet()
-                    completed.add(entry.pkg)
-                    Result.success(
-                        ExtensionInfo(entry.pkg, entry.name, entry.versionName, entry.versionCode.toLong(), "S", "/exts/${entry.pkg}.ext", origin = ExtensionOrigin.PRIVATE),
-                    )
-                },
-                onPrivateInstalled = { remerges.incrementAndGet() },
-                onSystemInstallFinished = {},
-                errorMapper = { (it.message ?: "err") to false },
-                maxConcurrentDownloads = 2,
-            )
+    @org.junit.After fun stop() = scope.cancel()
 
-            val updates = (1..6).map(::installedItem)
-            coordinator.updateAll(updates)
+    private val sourceLock = kotlinx.coroutines.sync.Mutex()
 
-            withTimeout(5_000) {
-                coordinator.installStates.first { it.isEmpty() && completed.size == 6 }
+    private fun coordinator(system: Boolean = false) = ExtensionInstallCoordinator(
+        scope, { if (system) ExtensionInstallerMode.SYSTEM else ExtensionInstallerMode.PRIVATE },
+        { officialRepo }, { it == officialRepo.indexUrl },
+        stage = { selection, _ ->
+            onStage(selection)
+            val now = active.incrementAndGet()
+            peak.updateAndGet { maxOf(it, now) }
+            delay(10)
+            active.decrementAndGet()
+            val entry = selection.entry
+            if (entry == remote(2)) {
+                if (holdSecond) kotlinx.coroutines.awaitCancellation()
+                if (rejectSecond) throw ExtensionInstallException(ExtensionInstallFailureReason.PACKAGE_MISMATCH, "wrong")
             }
+            val file = File(temp.root, entry.pkg).apply { writeText(entry.name) }
+            StagedExtension(selection, file, file.sha256(), if (entry == remote(2)) "bb" else "aa")
+        },
+        recheck = { beforeRecheck(it); it.checkIdentity(if (changedKey) "cc" else it.signer) },
+        trusted = { url, key -> onTrusted(); url == officialRepo.indexUrl || key in keys },
+        approve = { _, key -> keys.add(key) },
+        commit = { apk, _ -> beforeCommit(apk); installed.add(apk.entry.pkg); afterCommit() },
+        systemCopy = { systemCopy },
+        onSystemInstallFinished = { returns.incrementAndGet() },
+        errorMapper = { it.toString() to false },
+        lock = { sourceLock },
+    )
 
-            assertEquals(6, completed.size)
-            assertEquals(updates.map { it.packageName }.toSet(), completed.toSet())
-            assertTrue("Expected bounded concurrency <= 2, saw ${peakActive.get()}", peakActive.get() <= 2)
-            assertEquals(6, remerges.get())
-        } finally {
-            scope.cancel()
+    @Test fun changedAuthorizationCannotStartDownloadOrApprovePendingPrompt() = runBlocking {
+        val c = coordinator()
+        val allowed = java.util.concurrent.atomic.AtomicBoolean(false)
+        c.installBatch(listOf(remote(1)), customRepo, isCurrent = allowed::get)
+        withTimeout(5000) { c.installStates.first { it.isEmpty() } }
+        assertEquals(0, peak.get())
+        allowed.set(true)
+        c.installBatch(listOf(remote(1)), customRepo, isCurrent = allowed::get)
+        val question = withTimeout(5000) { c.pendingTofu.first { it != null }!! }
+        allowed.set(false)
+        c.answer(question, true)
+        withTimeout(5000) {
+            c.installStates.first { it.isEmpty() }
+            while (!temp.root.list().orEmpty().isEmpty()) delay(10)
+        }
+        assertTrue(keys.isEmpty())
+        assertTrue(installed.isEmpty())
+    }
+
+    @Test fun signOutCancelsAnOpenQuestionAndOnlyItsOwnSystemQueue() = runBlocking {
+        val c = coordinator(true)
+        val account = ExtensionInstallSession()
+        c.installBatch(listOf(remote(1)), officialRepo, session = account)
+        val queued = withTimeout(5000) { c.pendingSystemInstall.first { it != null }!! }
+        c.install(remote(2), officialRepo)
+        withTimeout(5000) {
+            c.installStates.first { it[remote(2).pkg] == InstallState.Installing }
+        }
+        c.installBatch(listOf(remote(3)), customRepo, session = account)
+        val question = withTimeout(5000) { c.pendingTofu.first { it != null }!! }
+        c.cancelSession(account)
+        c.answer(question, true)
+        assertNull(c.pendingTofu.value)
+        assertFalse(queued.exists())
+        assertTrue(keys.isEmpty())
+        assertEquals(remote(2).pkg, c.pendingSystemInstall.value?.name)
+        assertEquals(setOf(remote(2).pkg), c.installStates.value.keys)
+        c.cancelRemaining()
+        assertTrue(temp.root.list().orEmpty().isEmpty())
+    }
+
+    @Test fun staleAuthorizationDiscardsSystemHandoff() = runBlocking {
+        val c = coordinator(true)
+        val allowed = java.util.concurrent.atomic.AtomicBoolean(true)
+        c.installBatch(listOf(remote(1)), officialRepo, isCurrent = allowed::get)
+        val file = withTimeout(5000) { c.pendingSystemInstall.first { it != null }!! }
+        allowed.set(false)
+        assertFalse(c.handOff(file) { })
+        assertFalse(file.exists())
+        assertTrue(c.installStates.value.isEmpty())
+    }
+
+    @Test fun officialWithoutDigestNeverFallsBackToAndroid() = runBlocking {
+        val c = coordinator()
+        val system = CompletableDeferred<Boolean>()
+        onStage = { system.complete(it.system) }
+        c.install(remote(1, null), officialRepo)
+        assertFalse(withTimeout(3000) { system.await() })
+        withTimeout(3000) { c.installStates.first { it.isEmpty() } }
+        assertNull(c.pendingSystemInstall.value)
+    }
+
+    @Test fun revokedBetweenDownloadAndQuestionNeverPrompts() = runBlocking {
+        val c = coordinator()
+        var valid = true
+        onTrusted = { valid = false }
+        c.installBatch(listOf(remote(1)), customRepo, isCurrent = { valid })
+        withTimeout(2000) {
+            while (c.installStates.value.isNotEmpty() && c.pendingTofu.value == null) delay(5)
+        }
+        assertNull(c.pendingTofu.value)
+        assertTrue(c.installStates.value.isEmpty())
+    }
+
+    @Test fun revokedDuringRecheckDoesNotCommitOrTrust() = runBlocking {
+        val c = coordinator()
+        var valid = true
+        beforeRecheck = { valid = false }
+        c.installBatch(listOf(remote(1)), customRepo, isCurrent = { valid })
+        c.answer(withTimeout(3000) { c.pendingTofu.first { it != null }!! }, true)
+        withTimeout(3000) { c.installStates.first { it.isEmpty() } }
+        assertTrue(keys.isEmpty())
+        assertTrue(installed.isEmpty())
+    }
+
+    @Test fun revocationDuringCommitCannotSaveTrust() = runBlocking {
+        val c = coordinator()
+        var valid = true
+        afterCommit = { valid = false }
+        c.installBatch(listOf(remote(1)), customRepo, isCurrent = { valid })
+        c.answer(withTimeout(3000) { c.pendingTofu.first { it != null }!! }, true)
+        withTimeout(3000) { c.installStates.first { it.isEmpty() } }
+        assertTrue(keys.isEmpty())
+    }
+
+    @Test fun failedPrivateCommitDoesNotSaveTrust() = runBlocking {
+        val c = coordinator()
+        beforeCommit = { error("disk full") }
+        c.install(remote(1), customRepo)
+        c.answer(withTimeout(3000) { c.pendingTofu.first { it != null }!! }, true)
+        withTimeout(3000) { c.installStates.first { it.values.singleOrNull() is InstallState.Error } }
+        assertTrue(keys.isEmpty())
+    }
+
+    @Test fun secondItemOfApprovedGroupCanBeTheFirstSuccessfulCommit() = runBlocking {
+        val c = coordinator()
+        beforeCommit = {
+            check(keys.isEmpty())
+            if (it.entry == remote(1)) error("disk full")
+        }
+        c.installBatch(listOf(remote(1), remote(3)), customRepo)
+        val prompt = withTimeout(3000) { c.pendingTofu.first { it != null }!! }
+        assertEquals(2, prompt.entries.size)
+        c.answer(prompt, true)
+        withTimeout(3000) { c.installStates.first { it.values.singleOrNull() is InstallState.Error } }
+        assertEquals(listOf(remote(3).pkg), installed)
+        assertEquals(setOf("aa"), keys)
+    }
+
+    @Test fun systemApprovalWaitsForConfirmedInstallAfterLaunchFailure() = runBlocking {
+        val c = coordinator(true)
+        c.installBatch(listOf(remote(1), remote(3)), customRepo)
+        c.answer(withTimeout(3000) { c.pendingTofu.first { it != null }!! }, true)
+        val file = withTimeout(3000) { c.pendingSystemInstall.first { it != null }!! }
+        assertTrue(keys.isEmpty())
+        assertFalse(c.handOff(file) { error("installer not found") })
+        assertTrue(keys.isEmpty())
+        val second = c.pendingSystemInstall.value!!
+        assertTrue(c.handOff(second) { assertTrue(keys.isEmpty()) })
+        assertTrue(keys.isEmpty())
+        c.onSystemInstallResult(installed = true)
+        withTimeout(3000) { while (returns.get() == 0) delay(10) }
+        assertEquals(setOf("aa"), keys)
+        assertFalse(second.exists())
+    }
+
+    @Test fun cancelledSystemInstallNeverAuthorizesAFuturePrivateInstall() = runBlocking {
+        for (mode in listOf("system", "forced", "digestless")) {
+            val c = coordinator(system = mode == "system")
+            val item = if (mode == "digestless") remote(1, null) else remote(1)
+            c.install(item, customRepo, forceSystem = mode == "forced")
+            c.answer(withTimeout(3000) { c.pendingTofu.first { it != null }!! }, true)
+            val file = withTimeout(3000) { c.pendingSystemInstall.first { it != null }!! }
+            assertTrue(c.handOff(file) {})
+            assertTrue(keys.isEmpty())
+            val before = returns.get()
+            c.onSystemInstallResult(installed = false)
+            withTimeout(3000) { while (returns.get() == before) delay(10) }
+            assertFalse(file.exists())
+            assertTrue(keys.isEmpty())
+            val next = coordinator()
+            next.install(remote(3), customRepo)
+            next.answer(withTimeout(3000) { next.pendingTofu.first { it != null }!! }, false)
+            withTimeout(3000) { next.installStates.first { it.isEmpty() } }
+            assertTrue(installed.isEmpty())
         }
     }
 
-    @Test
-    fun updateAllInSystemModeQueuesFifoAndDequeuesOnlyAfterCompletion() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Test fun aSystemResultOwnsThePackageUntilItsConfirmationCommits() = runBlocking {
+        val c = coordinator()
+        val entry = remote(1)
+        c.install(entry, officialRepo, forceSystem = true)
+        val file = withTimeout(3000) { c.pendingSystemInstall.first { it != null }!! }
+        assertTrue(c.handOff(file) {})
+        sourceLock.lock()
         try {
-            val refreshes = AtomicInteger(0)
-            val coordinator = ExtensionInstallCoordinator(
-                scope = scope,
-                modeProvider = { ExtensionInstallerMode.SYSTEM },
-                repoResolver = { officialRepo },
-                isOfficialRepo = { it == officialRepo.indexUrl },
-                systemDownloader = { entry, _ ->
-                    delay(15)
-                    Result.success(File(temp.root, "${entry.pkg}.apk"))
-                },
-                privateInstaller = { _, _, _, _, _ -> error("PRIVATE mode should not run") },
-                onPrivateInstalled = {},
-                onSystemInstallFinished = { refreshes.incrementAndGet() },
-                errorMapper = { (it.message ?: "err") to false },
-                maxConcurrentDownloads = 2,
-            )
-
-            val updates = (1..5).map(::installedItem)
-            coordinator.updateAll(updates)
-
-            // Wait for all 5 downloads to finish so all 5 APKs sit in the coordinator's FIFO queue.
-            withTimeout(5_000) {
-                coordinator.installStates.first { it.isEmpty() }
-            }
-
-            val claimed = mutableListOf<File>()
-            repeat(5) {
-                val head = withTimeout(5_000) { coordinator.pendingSystemInstall.first { it != null }!! }
-                assertTrue("First claim for ${head.name} must succeed", coordinator.claimPendingSystemInstall(head))
-                // While active, pendingSystemInstall clears so Activity recreation cannot double-launch.
-                assertNull(coordinator.pendingSystemInstall.value)
-                assertFalse("Duplicate claim while active must fail", coordinator.claimPendingSystemInstall(head))
-                claimed.add(head)
-                coordinator.onSystemInstallResult()
-            }
-
-            assertNull("Queue must be empty after all 5 completions", coordinator.pendingSystemInstall.value)
-            assertEquals(5, claimed.size)
-            assertEquals(
-                updates.map { "${it.packageName}.apk" }.toSet(),
-                claimed.map { it.name }.toSet(),
-            )
-            withTimeout(5_000) {
-                while (refreshes.get() < 5) delay(10)
-            }
+            c.onSystemInstallResult(installed = true)
+            assertFalse(file.exists())
+            assertEquals(InstallState.Installing, c.installStates.value[entry.pkg])
+            c.install(entry, officialRepo)
+            assertEquals(InstallState.Installing, c.installStates.value[entry.pkg])
         } finally {
-            scope.cancel()
+            sourceLock.unlock()
+        }
+        withTimeout(3000) { c.installStates.first { it.isEmpty() } }
+        assertTrue(installed.isEmpty())
+        c.install(entry, officialRepo)
+        withTimeout(3000) { c.installStates.first { it.isEmpty() } }
+        assertEquals(listOf(entry.pkg), installed)
+    }
+
+    @Test fun systemSuccessRequiresTheInstalledVersionCurrentKeyAndLiveAuthorization() = runBlocking {
+        val rotated = ExistingExtensionCopy(2, setOf("aa", "bb"), currentSigner = "bb")
+        for (copy in listOf(null, ExistingExtensionCopy(3, setOf("aa")), rotated, rotated.copy(currentSigner = null), systemCopy)) {
+            val c = coordinator(true)
+            val valid = java.util.concurrent.atomic.AtomicBoolean(true)
+            c.installBatch(listOf(remote(1)), customRepo, isCurrent = valid::get)
+            c.answer(withTimeout(3000) { c.pendingTofu.first { it != null }!! }, true)
+            val file = withTimeout(3000) { c.pendingSystemInstall.first { it != null }!! }
+            assertTrue(c.handOff(file) {})
+            systemCopy = copy
+            if (copy?.currentSigner == "aa" && copy.versionCode == 2L) valid.set(false)
+            val before = returns.get()
+            c.onSystemInstallResult(installed = true)
+            withTimeout(3000) { while (returns.get() == before) delay(10) }
+            assertTrue(keys.isEmpty())
         }
     }
 
-    @Test
-    fun customRepoEntryWithoutSha256FallsBackToSystemInstaller() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        try {
-            val coordinator = ExtensionInstallCoordinator(
-                scope = scope,
-                modeProvider = { ExtensionInstallerMode.PRIVATE },
-                repoResolver = { customRepo },
-                isOfficialRepo = { it == officialRepo.indexUrl },
-                systemDownloader = { entry, _ -> Result.success(File(temp.root, "${entry.pkg}.apk")) },
-                privateInstaller = { _, _, _, _, _ -> error("Must fall back to system installer when custom repo omits sha256") },
-                onPrivateInstalled = {},
-                onSystemInstallFinished = {},
-                errorMapper = { (it.message ?: "err") to false },
-            )
+    @Test fun cancellingClaimBeforeLaunchLeavesHeadAvailable() = runBlocking {
+        val c = coordinator(true)
+        c.install(remote(1), officialRepo)
+        val file = withTimeout(3000) { c.pendingSystemInstall.first { it != null }!! }
+        val entered = CompletableDeferred<Unit>()
+        beforeRecheck = { entered.complete(Unit); kotlinx.coroutines.awaitCancellation() }
+        val claim = launch { c.handOff(file) { error("cancelled claim launched") } }
+        entered.await()
+        claim.cancelAndJoin()
+        beforeRecheck = {}
+        assertTrue(c.handOff(file) {})
+        c.onSystemInstallResult(installed = false)
+        assertTrue(c.installStates.value.isEmpty())
+        assertFalse(file.exists())
+    }
 
-            val entryNoSha = remote(1, sha256 = null)
-            coordinator.install(entryNoSha, repo = customRepo)
+    @Test fun cancellationDuringHandoffDoesNotLeaveAnError() = runBlocking {
+        val c = coordinator(true)
+        val session = ExtensionInstallSession()
+        c.installBatch(listOf(remote(1)), officialRepo, session = session)
+        val file = withTimeout(3000) { c.pendingSystemInstall.first { it != null }!! }
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        beforeRecheck = { entered.complete(Unit); resume.await() }
+        val claim = async { c.handOff(file) { error("stale launch") } }
+        entered.await()
+        c.cancelSession(session)
+        resume.complete(Unit)
+        assertFalse(claim.await())
+        assertTrue(c.installStates.value.isEmpty())
+        assertFalse(file.exists())
+    }
 
-            val file = withTimeout(5_000) { coordinator.pendingSystemInstall.first { it != null }!! }
-            assertEquals("${entryNoSha.pkg}.apk", file.name)
-            assertTrue(coordinator.claimPendingSystemInstall(file))
-            coordinator.onSystemInstallResult()
-            assertNull(coordinator.pendingSystemInstall.value)
-        } finally {
-            scope.cancel()
+    @Test fun oldFailureCannotEraseRetryWhileAnotherPromptWaits() = runBlocking {
+        val c = coordinator(true)
+        beforeRecheck = { if (it.entry == remote(1)) error("bad first file") }
+        c.installBatch(listOf(remote(1), remote(2)), customRepo)
+        val first = withTimeout(3000) { c.pendingTofu.first { it != null }!! }
+        c.answer(first, true)
+        val second = withTimeout(3000) { c.pendingTofu.first { it != null && it !== first }!! }
+        val retryStarted = CompletableDeferred<Unit>()
+        onStage = { retryStarted.complete(Unit); kotlinx.coroutines.awaitCancellation() }
+        c.install(remote(1), customRepo)
+        withTimeout(3000) { retryStarted.await() }
+        c.answer(second, false)
+        withTimeout(3000) { c.installStates.first { remote(2).pkg !in it } }
+        assertEquals(InstallState.Queued, c.installStates.value[remote(1).pkg])
+    }
+
+    @Test fun invalidationClosesTheTrustPromptWithoutWaitingForAnAnswer() = runBlocking {
+        val c = coordinator()
+        val permitted = MutableStateFlow(true)
+        val live = object : InstallGuard {
+            override fun invoke() = permitted.value
+            override fun updates() = permitted.map { Unit }
+        }
+        c.installBatch(listOf(remote(1)), customRepo, isCurrent = live)
+        val question = withTimeout(3000) { c.pendingTofu.first { it != null }!! }
+        permitted.value = false
+        withTimeout(3000) { c.installStates.first { it.isEmpty() } }
+        assertNull(c.pendingTofu.value)
+        c.answer(question, true)
+        assertTrue(keys.isEmpty())
+        assertTrue(temp.root.list().orEmpty().isEmpty())
+    }
+
+    @Test fun updateAllBoundsDownloadsAndCommitsEveryItem() = runBlocking {
+        val c = coordinator()
+        c.updateAll((1..6).map(::installedItem))
+        withTimeout(5000) { c.installStates.first { it.isEmpty() } }
+        assertEquals(6, installed.size)
+        assertTrue(peak.get() in 1..2)
+        assertTrue(temp.root.list().orEmpty().isEmpty())
+    }
+
+    @Test fun systemFifoIsClaimedOnceAndCancellingDeletesRemainder() = runBlocking {
+        val c = coordinator(true)
+        c.updateAll((1..5).map(::installedItem))
+        val file = withTimeout(5000) { c.pendingSystemInstall.first { it != null }!! }
+        assertEquals(remote(1).pkg, file.name)
+        assertTrue(c.handOff(file) { })
+        assertFalse(c.handOff(file) { })
+        c.onSystemInstallResult(installed = false)
+        assertEquals(remote(2).name, c.nextName.value)
+        c.proceed()
+        assertEquals(remote(2).pkg, c.pendingSystemInstall.value?.name)
+        c.cancelRemaining()
+        assertNull(c.pendingSystemInstall.value)
+        assertTrue(temp.root.list().orEmpty().isEmpty())
+    }
+
+    @Test fun digestlessSystemFallbackStillAsksAndRechecksAtHandoff() = runBlocking {
+        val c = coordinator()
+        c.install(remote(1, null), customRepo)
+        val request = withTimeout(5000) { c.pendingTofu.first { it != null }!! }
+        assertNull(c.pendingSystemInstall.value)
+        c.answer(request, true)
+        val file = withTimeout(5000) { c.pendingSystemInstall.first { it != null }!! }
+        file.writeText("changed")
+        assertFalse(c.handOff(file) { })
+        assertFalse(file.exists())
+    }
+
+    @Test fun stagesAllBeforeAskingAndRefusalSkipsOnlyThatKey() = runBlocking {
+        val c = coordinator()
+        c.installBatch((1..3).map { remote(it) }, customRepo)
+        val first = withTimeout(5000) { c.pendingTofu.first { it != null }!! }
+        assertEquals(3, temp.root.list()!!.size)
+        assertEquals(listOf(remote(1), remote(3)), first.entries)
+        c.answer(first, false)
+        val second = withTimeout(5000) { c.pendingTofu.first { it != null && it !== first }!! }
+        assertEquals(1, temp.root.list()!!.size)
+        c.answer(first, false)
+        c.answer(second, true)
+        withTimeout(5000) { c.installStates.first { it.isEmpty() } }
+        assertEquals(setOf("bb"), keys)
+        assertEquals(listOf(remote(2).pkg), installed)
+        assertTrue(temp.root.list().orEmpty().isEmpty())
+    }
+
+    @Test fun trustedKeyInstallsWithoutPromptAndRefusalDoesNotRollItBack() = runBlocking {
+        keys.add("aa")
+        val c = coordinator()
+        c.installBatch((1..3).map { remote(it) }, customRepo)
+        val request = withTimeout(5000) { c.pendingTofu.first { it != null }!! }
+        assertEquals(listOf(remote(2)), request.entries)
+        c.answer(request, false)
+        withTimeout(5000) { c.installStates.first { it.isEmpty() } }
+        assertEquals(listOf(remote(1).pkg, remote(3).pkg), installed)
+        assertEquals(setOf("aa"), keys)
+    }
+
+    @Test fun changedBytesOrKeyCannotInheritApproval() = runBlocking {
+        for (changeKey in listOf(false, true)) {
+            val c = coordinator()
+            c.install(remote(1), customRepo)
+            val request = withTimeout(5000) { c.pendingTofu.first { it != null }!! }
+            changedKey = changeKey
+            if (!changeKey) temp.root.listFiles()!!.single().writeText("changed")
+            c.answer(request, true)
+            withTimeout(5000) { c.installStates.first { it.values.singleOrNull() is InstallState.Error } }
+            assertTrue(keys.isEmpty())
+            assertTrue(installed.isEmpty())
         }
     }
 
-    @Test
-    fun tofuPromptRetriesWithApprovalAndDeclineSurfacesFallbackError() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        try {
-            val installedPkgs = CopyOnWriteArrayList<String>()
-            val coordinator = ExtensionInstallCoordinator(
-                scope = scope,
-                modeProvider = { ExtensionInstallerMode.PRIVATE },
-                repoResolver = { customRepo },
-                isOfficialRepo = { it == officialRepo.indexUrl },
-                systemDownloader = { _, _ -> error("unused") },
-                privateInstaller = { entry, _, _, tofuApproved, _ ->
-                    if (!tofuApproved) {
-                        Result.failure(
-                            ExtensionInstallException(
-                                ExtensionInstallFailureReason.TOFU_REQUIRED,
-                                "confirm",
-                                signerFingerprint = "11:22:33:44:55:66:77:88",
-                            ),
-                        )
-                    } else {
-                        installedPkgs.add(entry.pkg)
-                        Result.success(
-                            ExtensionInfo(entry.pkg, entry.name, entry.versionName, entry.versionCode.toLong(), "S", "/exts/${entry.pkg}.ext", origin = ExtensionOrigin.PRIVATE),
-                        )
-                    }
-                },
-                onPrivateInstalled = {},
-                onSystemInstallFinished = {},
-                errorMapper = { (it.message ?: "err") to false },
-            )
+    @Test fun interruptionDuringBatchBeforeQuestionCleansCompletedDownloads() = runBlocking {
+        holdSecond = true
+        val c = coordinator()
+        c.installBatch(listOf(remote(1), remote(2)), customRepo)
+        withTimeout(5000) { while (temp.root.list().orEmpty().isEmpty()) delay(5) }
+        assertNull(c.pendingTofu.value)
+        scope.cancel()
+        withTimeout(5000) { while (temp.root.list().orEmpty().isNotEmpty()) delay(5) }
+        assertTrue(keys.isEmpty())
+    }
 
-            val ext1 = remote(1)
-            coordinator.install(ext1, repo = customRepo)
-            val req1 = withTimeout(5_000) { coordinator.pendingTofu.first { it != null } }
-            assertNotNull(req1)
-            assertEquals("11:22:33:44:55:66:77:88", req1!!.signerFingerprint)
+    @Test fun invalidFileDoesNotEnterQuestionOrStopOtherInstalls() = runBlocking {
+        rejectSecond = true
+        val c = coordinator()
+        c.installBatch(listOf(remote(1), remote(2), remote(3)), customRepo)
+        val request = withTimeout(5000) { c.pendingTofu.first { it != null }!! }
+        assertEquals(listOf(remote(1), remote(3)), request.entries)
+        c.answer(request, true)
+        withTimeout(5000) { c.installStates.first { it.values.singleOrNull() is InstallState.Error } }
+        assertEquals(listOf(remote(1).pkg, remote(3).pkg), installed)
+        assertEquals(setOf("aa"), keys)
+    }
 
-            coordinator.approveTofu()
-            withTimeout(5_000) {
-                coordinator.installStates.first { ext1.pkg !in it && ext1.pkg in installedPkgs }
-            }
-            assertNull(coordinator.pendingTofu.value)
-
-            val ext2 = remote(2)
-            coordinator.install(ext2, repo = customRepo)
-            withTimeout(5_000) { coordinator.pendingTofu.first { it?.entry?.pkg == ext2.pkg } }
-            coordinator.declineTofu()
-
-            // Declining is a choice, not a failure: the row goes back to Install.
-            assertNull(coordinator.pendingTofu.value)
-            assertNull(coordinator.installStates.value[ext2.pkg])
-        } finally {
-            scope.cancel()
-        }
+    @Test fun interruptedQuestionDeletesStagingWithoutTrust() = runBlocking {
+        val c = coordinator()
+        c.installBatch((1..3).map { remote(it) }, customRepo)
+        withTimeout(5000) { c.pendingTofu.first { it != null } }
+        scope.cancel()
+        withTimeout(5000) { c.installStates.first { it.isEmpty() } }
+        assertTrue(temp.root.list().orEmpty().isEmpty())
+        assertTrue(keys.isEmpty())
     }
 
     @Test
@@ -271,7 +511,7 @@ class ExtensionInstallCoordinatorTest {
             ExtensionInstallCoordinator.installErrorMessageRes(ExtensionInstallException(reason, "internal detail"))
 
         assertEquals(R.string.extension_problem_damaged to false, message(ExtensionInstallFailureReason.CORRUPT_APK))
-        assertEquals(R.string.extension_problem_tampered to true, message(ExtensionInstallFailureReason.SIGNER_MISMATCH))
+        assertEquals(R.string.extension_problem_tampered to false, message(ExtensionInstallFailureReason.SIGNER_MISMATCH))
         assertEquals(
             R.string.extension_problem_android_only to true,
             message(ExtensionInstallFailureReason.NATIVE_LIBS_NOT_ALLOWED),

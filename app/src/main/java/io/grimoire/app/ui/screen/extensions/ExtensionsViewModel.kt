@@ -9,7 +9,6 @@ import io.grimoire.app.data.preferences.AppLanguagePreferences
 import io.grimoire.app.extension.ExtensionInstallCoordinator
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.InstallState
-import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.UninstallPlan
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
@@ -26,7 +25,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 import javax.inject.Inject
 
 /** Which extensions section the user is viewing on the Extensions screen. */
@@ -42,7 +40,10 @@ class ExtensionsViewModel @Inject constructor(
     private val extensionManager: ExtensionManager,
     appLanguages: AppLanguagePreferences,
     githubAuthStore: GitHubAuthStore,
+    privacy: ExtensionOfferPrivacy,
 ) : ViewModel() {
+
+    internal val offerPrivacy = privacy.state
 
     val items: StateFlow<List<ExtensionItem>> = repository.items
     val isFetching: StateFlow<Boolean> = repository.isFetching
@@ -63,8 +64,6 @@ class ExtensionsViewModel @Inject constructor(
         .stateIn<List<RepoEntity>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val installStates: StateFlow<Map<String, InstallState>> = coordinator.installStates
-    val pendingSystemInstall: StateFlow<File?> = coordinator.pendingSystemInstall
-    val pendingTofu: StateFlow<TofuConfirmationRequest?> = coordinator.pendingTofu
 
     /** FIFO queue of package names awaiting sequential Android system uninstall dialogs. */
     private val _pendingSystemUninstalls = MutableStateFlow<List<String>>(emptyList())
@@ -171,14 +170,6 @@ class ExtensionsViewModel @Inject constructor(
         coordinator.install(remote, forceSystem = true)
     }
 
-    fun approveTofu() = coordinator.approveTofu()
-    fun declineTofu() = coordinator.declineTofu()
-
-    fun claimPendingSystemInstall(file: File): Boolean = coordinator.claimPendingSystemInstall(file)
-
-    /** Called by the Screen's ActivityResult callback after a system install dialog finishes. */
-    fun onInstallResult() = coordinator.onSystemInstallResult()
-
     fun dismissInstallError(pkg: String) = coordinator.dismissError(pkg)
 
     /** Removes an extension using [ExtensionManager.uninstall] (private delete and/or system uninstall). */
@@ -222,23 +213,22 @@ class ExtensionsViewModel @Inject constructor(
             if (list.firstOrNull() == pkg) list.drop(1) else list.filterNot { it == pkg }
         }
         viewModelScope.launch {
+            extensionManager.finishRemoval(pkg)
             extensionManager.refresh()
             repository.remerge()
         }
     }
 
-    fun addRepo(name: String, url: String) {
-        viewModelScope.launch {
-            repository.addRepo(name.trim(), url.trim())
-            repository.refresh()
+    suspend fun addRepo(name: String, url: String): Boolean =
+        repository.addRepo(name.trim(), url.trim()).also { saved ->
+            if (saved) viewModelScope.launch { repository.refresh() }
         }
-    }
 
-    fun updateRepo(repo: RepoEntity, name: String, url: String) {
-        viewModelScope.launch {
-            repository.updateRepo(repo.copy(name = name.trim(), indexUrl = url.trim()))
-            repository.refresh()
-        }
+    suspend fun updateRepo(repo: RepoEntity, name: String, url: String): Boolean {
+        val address = if (url == repo.indexUrl) repo.indexUrl else url.trim()
+        val saved = repository.updateRepo(repo.copy(name = name.trim(), indexUrl = address))
+        if (saved) viewModelScope.launch { repository.refresh() }
+        return saved
     }
 
     fun toggleRepo(repo: RepoEntity) {

@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="other">%1$d truyện trong bộ nhớ đệm mà bạn chưa lưu hoặc chưa đọc</item></plurals>
     <string name="data_chapter_text">Văn bản chương</string>
     <string name="data_chapter_images">Ảnh trong chương</string>
-    <string name="data_book_files">Tệp EPUB đã nhập</string>
+    <string name="data_book_files">Sách đã nhập</string>
+    <string name="data_removed_books">Tệp của sách đã xóa</string>
+    <string name="data_delete_removed_title">Xóa tệp của những sách đã gỡ?</string>
+    <string name="data_delete_files">Xóa tệp</string>
+    <string name="data_clear_removed_message">Xóa %1$s khỏi thiết bị này? Bạn sẽ không thể tải lại các tệp không có trong Book Locker.</string>
+    <string name="data_clear_removed_failed">Không thể xóa hết các tệp. Hãy thử lại.</string>
     <string name="data_cover_cache">Bộ nhớ đệm ảnh bìa</string>
     <string name="data_database">Dữ liệu thư viện</string>
     <string name="data_installer_files">Tệp cài đặt</string>

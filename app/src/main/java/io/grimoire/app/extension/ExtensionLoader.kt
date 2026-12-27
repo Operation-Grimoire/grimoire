@@ -85,6 +85,7 @@ class ExtensionLoader internal constructor(
      */
     private fun ensureSafePrivateArchive(apkPath: String): Boolean {
         val file = File(apkPath)
+        if (java.nio.file.Files.isSymbolicLink(file.toPath())) return false
         val canonicalRoot = runCatching { privateExtsDir.canonicalFile }.getOrNull() ?: return false
         val canonicalFile = runCatching { file.canonicalFile }.getOrNull() ?: return false
         if (canonicalFile.parentFile != canonicalRoot || !canonicalFile.name.endsWith(PrivateExtensionStore.EXT_SUFFIX)) {

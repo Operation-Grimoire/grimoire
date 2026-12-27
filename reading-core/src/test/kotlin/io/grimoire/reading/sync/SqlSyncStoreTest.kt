@@ -2,6 +2,7 @@ package io.grimoire.reading.sync
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -22,6 +23,15 @@ class SqlSyncStoreTest {
         val full = SyncState(
             "owner", device, cursor = "c1.1.9", fullResync = false, generation = 4, floor = stamp, lastQueued = stamp.after(device),
             accepted = Hlc(5, 0, ""), serverTime = 1_700_000_000_500, wallAtServerTime = 1_600_000_000_000,
+            features = SyncFeatures(chapterMarks = true, pushCursor = true, blocks = true, actions = true, extensions = true),
+            extensionsSeeded = true,
+            extensionsSeedInFlight = true,
+            extensionsAccepted = Hlc(6, 1, device),
+            extensionsSeedSuppressed = true,
+            previousCursor = "c1.1.5",
+            pullFirst = true,
+            scanDirty = true,
+            extensionsActive = true,
         )
         for (state in listOf(first, full, first)) {
             store.transaction { saveState(state) }
@@ -123,6 +133,8 @@ class SqlSyncStoreTest {
             SyncRecord.Category("category", "", 0, hidden = false, seq = 2, hlc = stamp),
             SyncRecord.ChapterState("chapter", novel, "/c/1", read = false, seq = 3, hlc = stamp),
             SyncRecord.Resume(novel, "chapter", seq = 4, hlc = stamp),
+            SyncRecord.Repo("rep_bowt24kcltoivpdkqkxubj5ho3", added = false, seq = 5, hlc = stamp),
+            SyncRecord.Source("1274264049194160859", "io.grimoire.extension.en.royalroad", installed = false, seq = 6, hlc = stamp),
         )
         val full = listOf(
             SyncRecord.Novel(
@@ -132,12 +144,42 @@ class SqlSyncStoreTest {
             SyncRecord.Category("category", "Fantasy", 10_000, hidden = true, seq = 5, hlc = stamp),
             SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, 1_600_000_000_000, ChapterProgress(0.25, "p2"), 6, stamp, "One", 1.5),
             SyncRecord.Resume(novel, "chapter", "p2", 7, stamp, "One", 1.5),
+            SyncRecord.Repo(
+                "rep_bowt24kcltoivpdkqkxubj5ho3",
+                added = true,
+                name = "Alice",
+                android = AndroidRepoTarget("https://github.com/alice/my-exts/releases/download/latest/index.json"),
+                desktop = DesktopRepoTarget(
+                    "https://github.com/alice/my-exts/releases/download/latest/jar-index.json",
+                    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                ),
+                seq = 8,
+                hlc = stamp,
+            ),
+            SyncRecord.Source(
+                "1274264049194160859",
+                "io.grimoire.extension.en.royalroad",
+                installed = true,
+                seq = 9,
+                hlc = stamp,
+                repoId = "official",
+                name = "Royal Road",
+                lang = "en",
+            ),
         )
         // An empty group of overrides is not the same as none, and a snapshot may hold only a title.
         val between = listOf(
             SyncRecord.Novel(novel, 7, "/n/1", true, 6, NovelSnapshot("Title"), NovelOverrides(), seq = 7, hlc = stamp),
             SyncRecord.ChapterState("chapter", novel, "/c/1", read = true, progress = ChapterProgress(1.0), seq = 8, hlc = stamp, chapterNumber = 0.0),
             SyncRecord.Resume(novel, "other", seq = 9, hlc = stamp, chapterTitle = "Two"),
+            SyncRecord.Repo(
+                "rep_bowt24kcltoivpdkqkxubj5ho3",
+                added = true,
+                desktop = DesktopRepoTarget("https://github.com/alice/my-exts/releases/download/latest/jar-index.json"),
+                seq = 10,
+                hlc = stamp,
+            ),
+            SyncRecord.Source("1274264049194160859", "io.grimoire.extension.en.royalroad", installed = true, seq = 11, hlc = stamp, repoId = "official"),
         )
         val kept = HashMap<RecordRef, SyncRecord>()
         for (records in listOf(bare, full, between, bare)) {
@@ -145,7 +187,7 @@ class SqlSyncStoreTest {
             kept += records.associateBy { it.ref }
             assertEquals(kept, store.records)
         }
-        assertEquals(4, kept.size)
+        assertEquals(6, kept.size)
     }
 
     @Test fun recordsLeaveOneByOneOrByGeneration() = runBlocking {
@@ -210,7 +252,15 @@ class SqlSyncStoreTest {
         val old = SyncRecord.ChapterState("chapter", novel, "/c/1", true, 9, ChapterProgress(0.5, "p2"), 6, stamp)
         assertEquals(mapOf(old.ref to old), store.records)
         // The resumes the old version passed over, and the labels, come with a full pull.
-        assertEquals(SyncState("owner", device, null, fullResync = true, generation = 2), store.state)
+        // Because the old database already had a cursor and stored chapter records, upgrade conservatively
+        // marks it established with pullFirst = true so an interrupted scan still finishes before pushing places.
+        assertEquals(
+            SyncState(
+                "owner", device, null, fullResync = true, generation = 2,
+                previousCursor = "c1.1.3", pullFirst = true,
+            ),
+            store.state,
+        )
         assertEquals(1, store.outbox.size)
 
         val labelled = old.copy(chapterTitle = "One", chapterNumber = 1.0)
@@ -270,7 +320,11 @@ class SqlSyncStoreTest {
             SyncSchema.upgrade(sql)
         }
         // A lock another device set before this one knew of locks is behind the cursor: a full pull brings it.
-        assertEquals(SyncState("owner", device, null, fullResync = true, generation = 2), store.state)
+        // Because the device was settled (fullResync = false), pullFirst is set and previousCursor is retained.
+        assertEquals(
+            SyncState("owner", device, null, fullResync = true, generation = 2, previousCursor = "c1.1.3", pullFirst = true),
+            store.state,
+        )
         assertEquals(1, store.outbox.size)
         assertEquals(mapOf(stored.ref to stored), store.records)
         val record = HiddenLockRecord(false, null, 4, stamp)
@@ -330,7 +384,10 @@ class SqlSyncStoreTest {
             SyncSchema.upgrade(sql)
         }
         // A file another device kept before this one knew of files is behind the cursor: a full pull brings it.
-        assertEquals(SyncState("owner", device, null, fullResync = true, generation = 2), store.state)
+        assertEquals(
+            SyncState("owner", device, null, fullResync = true, generation = 2, previousCursor = "c1.1.3", pullFirst = true),
+            store.state,
+        )
         assertEquals(mapOf(stored.ref to stored), store.records)
         store.database.transaction { sql ->
             assertEquals(
@@ -341,6 +398,13 @@ class SqlSyncStoreTest {
         // Again, it finds nothing to do.
         store.database.transaction { SyncSchema.upgrade(it) }
         assertEquals(2L, store.state?.generation)
+    }
+
+    @Test fun resetTableListCoversTheEntireSyncSchema() = runBlocking {
+        val tables = store.database.transaction { sql ->
+            sql.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'sync_*'") { it.text(0)!! }
+        }
+        assertEquals(tables.sorted(), SyncSchema.TABLES.sorted())
     }
 
     @Test fun clearEmptiesAllSyncTablesAtomicallyWithoutInvokingMirror() = runBlocking {
@@ -429,5 +493,119 @@ class SqlSyncStoreTest {
         assertEquals(5, chunksRun) // 1250 / 250 = 5
         assertEquals(5, transactions)
         assertEquals(1_250, sqlStore.transaction { queued(0, 2_000) }.size)
+    }
+
+    @Test fun chapterMarksEntriesPersistWithFallbackMetadataAndQueryByNovel() = runBlocking {
+        val otherNovel = SyncIds.novelId(7, "/n/2")
+        val marks = SyncEdit.PutChapterMarks(
+            novel, read = true, cause = ReadCause.BULK, firstReadAt = 1_700_000_000_000,
+            chapters = listOf(ChapterMark("/c/1", "One", 1.0), ChapterMark("/c/2", "Two", 2.0)),
+        )
+        val otherMarks = SyncEdit.PutChapterMarks(otherNovel, read = false, cause = ReadCause.EXPLICIT, chapters = listOf(ChapterMark("/c/9")))
+        val single = SyncEdit.PutChapterState(SyncIds.chapterId(novel, "/c/1"), novel, "/c/1", ReadIntent(false, ReadCause.EXPLICIT))
+        val updated = store.transaction {
+            val first = enqueue(marks, stamp, null)
+            enqueue(otherMarks, stamp, null)
+            enqueue(single, stamp, null)
+            first.copy(
+                batch = "tok-1", fallback = true, batchStart = 1, batchSize = 1,
+                rejection = Rejection.QUOTA_EXCEEDED, rejectionDetail = "chapter_states", rejectionQuotaCode = "chapter_states",
+            ).also { replace(it) }
+        }
+        store.transaction {
+            assertEquals(listOf(updated), queuedChapterMarks(novel))
+            assertEquals(listOf(otherMarks), queuedChapterMarks(otherNovel).map { it.edit })
+            assertEquals(listOf(single), queuedFor(single.target, 0).map { it.edit })
+            assertTrue(queuedFor(RecordRef(RecordKind.NOVEL, novel), 0).isEmpty())
+        }
+    }
+
+    @Test fun aStoreFrom080UpgradesAndKeepsOldOutboxEntriesWorking() = runBlocking {
+        val single = SyncEdit.PutChapterState(SyncIds.chapterId(novel, "/c/1"), novel, "/c/1", ReadIntent(true, ReadCause.EXPLICIT))
+        store.transaction {
+            saveState(SyncState("owner", device, cursor = "c1.1.5", fullResync = false))
+            enqueue(single, stamp, null)
+        }
+        // Recreate sync_state, sync_outbox, and drop sync_repos/sync_sources as 0.8.0 had them.
+        store.database.transaction { sql ->
+            sql.execute("DROP TABLE sync_repos")
+            sql.execute("DROP TABLE sync_sources")
+            sql.execute("ALTER TABLE sync_state RENAME TO sync_state_old")
+            sql.execute(
+                "CREATE TABLE sync_state (id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1), account TEXT NOT NULL, " +
+                    "deviceId TEXT NOT NULL, cursor TEXT, fullResync INTEGER NOT NULL, generation INTEGER NOT NULL, " +
+                    "floor TEXT, lastQueued TEXT, accepted TEXT, serverTime INTEGER, wallAtServerTime INTEGER)",
+            )
+            sql.execute(
+                "INSERT INTO sync_state SELECT id, account, deviceId, cursor, fullResync, generation, " +
+                    "floor, lastQueued, accepted, serverTime, wallAtServerTime FROM sync_state_old",
+            )
+            sql.execute("DROP TABLE sync_state_old")
+            sql.execute("ALTER TABLE sync_outbox RENAME TO sync_outbox_old")
+            sql.execute(
+                "CREATE TABLE sync_outbox (position INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, " +
+                    "record TEXT NOT NULL, edit TEXT NOT NULL, hlc TEXT NOT NULL, notBefore TEXT, batch TEXT, rejection TEXT)",
+            )
+            sql.execute(
+                "INSERT INTO sync_outbox SELECT position, kind, record, edit, hlc, notBefore, batch, rejection FROM sync_outbox_old",
+            )
+            sql.execute("DROP TABLE sync_outbox_old")
+            SyncSchema.upgrade(sql)
+        }
+        assertEquals(
+            SyncState("owner", device, cursor = null, fullResync = true, generation = 2, previousCursor = "c1.1.5", pullFirst = true),
+            store.state,
+        )
+        assertEquals(listOf(single), store.outbox.values.map { it.edit })
+        store.database.transaction { sql ->
+            assertTrue(SyncSchema.columns(sql, "sync_repos").isNotEmpty())
+            assertTrue(SyncSchema.columns(sql, "sync_sources").isNotEmpty())
+            assertTrue(SyncSchema.columns(sql, "sync_pending_reconcile").isNotEmpty())
+        }
+        // Idempotent second call: does not trigger another full pull or bump generation again.
+        store.database.transaction { SyncSchema.upgrade(it) }
+        assertEquals(
+            SyncState("owner", device, cursor = null, fullResync = true, generation = 2, previousCursor = "c1.1.5", pullFirst = true),
+            store.state,
+        )
+
+        // Brand-new v0.8.0 install with no cursor and no baseline stays unestablished (pullFirst = false).
+        val freshStore = SqliteSyncStore()
+        freshStore.transaction { saveState(SyncState("owner", device, cursor = null, fullResync = true)) }
+        freshStore.database.transaction { sql ->
+            sql.execute("DROP TABLE sync_pending_reconcile")
+            SyncSchema.upgrade(sql)
+        }
+        assertFalse(freshStore.state!!.pullFirst)
+    }
+
+    @Test fun libraryAndExtensionQueriesAndDropExtensionEditsWorkSeparately() = runBlocking {
+        val repoId = "rep_bowt24kcltoivpdkqkxubj5ho3"
+        val sourceId = "1274264049194160859"
+        val autoRepo = SyncEdit.PutRepo(repoId, added = true, android = AndroidRepoTarget("https://github.com/alice/my-exts/releases/download/latest/index.json"), onlyIfMissing = true)
+        val readerSource = SyncEdit.PutSource(sourceId, "io.grimoire.extension.en.royalroad", installed = true, repoId = "official", onlyIfMissing = false)
+        val autoSource = SyncEdit.PutSource("8079458636447419378", "io.grimoire.extension.en.novelfull", installed = true, repoId = "official", onlyIfMissing = true)
+        store.transaction {
+            val e1 = enqueue(autoRepo, stamp, null, queuedWallMillis = 10_000L)
+            val e2 = enqueue(readerSource, stamp.after(device), null, queuedWallMillis = 11_000L)
+            val e3 = enqueue(autoSource, stamp.after(device).after(device), null, queuedWallMillis = 12_000L)
+            val lib = enqueue(category(1), stamp, null, queuedWallMillis = 13_000L)
+            replace(e3.copy(batch = "in-flight"))
+            assertEquals(10_000L, e1.queuedWallMillis)
+            assertEquals(listOf(lib.position), sendableLibrary(10).map { it.position })
+            assertEquals(listOf(e1.position, e2.position, e3.position), sendableExtensions(10).map { it.position })
+            assertEquals(listOf(e3.position), unansweredExtensions().map { it.position })
+            assertTrue(unansweredLibrary().isEmpty())
+
+            // automaticOnly drops ONLY never-sent automatic writes (e1), preserving reader (e2), in-flight (e3), and library (lib).
+            assertEquals(1, dropExtensionEdits(automaticOnly = true))
+            assertEquals(listOf(e2.position, e3.position), sendableExtensions(10).map { it.position })
+            assertEquals(listOf(lib.position), sendableLibrary(10).map { it.position })
+
+            // automaticOnly = false drops ALL extension edits, leaving library untouched.
+            assertEquals(2, dropExtensionEdits(automaticOnly = false))
+            assertTrue(sendableExtensions(10).isEmpty())
+            assertEquals(listOf(lib.position), sendableLibrary(10).map { it.position })
+        }
     }
 }

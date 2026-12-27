@@ -32,6 +32,18 @@ data class DeferredChapterRelease(
 class ActiveReaderTracker @Inject constructor() {
     private val lock = Any()
     private val counts = HashMap<Long, Int>()
+    private val books = HashMap<String, Int>()
+
+    /** Covers the initial load and gaps while changing chapters, including a paused reader. */
+    fun openBook(url: String) = synchronized(lock) { books[url] = (books[url] ?: 0) + 1 }
+
+    fun closeBook(url: String) = synchronized(lock) {
+        val remaining = (books[url] ?: 0) - 1
+        if (remaining > 0) books[url] = remaining else books.remove(url)
+        Unit
+    }
+
+    fun bookIsOpen(url: String): Boolean = synchronized(lock) { url in books }
     private val deferred = HashMap<Long, Boolean>()
     private val _releasedDeferred = MutableSharedFlow<DeferredChapterRelease>(
         extraBufferCapacity = 64,

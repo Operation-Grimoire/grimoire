@@ -49,6 +49,55 @@ class SyncCodecTest {
         SyncEdit.PutChapterState(chapter, novel, "/c/1", chapterNumber = 1_000_000_000.0),
         SyncEdit.PutResume(novel, chapter),
         SyncEdit.PutResume(novel, chapter, "p3", "One", 1.0),
+        SyncEdit.PutChapterMarks(
+            novel, read = true, cause = ReadCause.BULK, firstReadAt = 1_700_000_000_000,
+            chapters = listOf(
+                ChapterMark("/c/1", "One", 1.0),
+                ChapterMark("/c/2", "Two \"quoted\"", 2.5),
+                ChapterMark("/c/3"),
+            ),
+        ),
+        SyncEdit.PutChapterMarks(
+            novel, read = false, cause = ReadCause.EXPLICIT,
+            chapters = listOf(ChapterMark("/c/1"), ChapterMark("/c/2", chapterNumber = 0.0)),
+        ),
+        SyncEdit.PutRepo(
+            repoId = "rep_bowt24kcltoivpdkqkxubj5ho3",
+            added = true,
+            name = "Alice's Extensions",
+            android = AndroidRepoTarget("https://github.com/alice/my-exts/releases/download/latest/index.json"),
+            desktop = DesktopRepoTarget(
+                "https://github.com/alice/my-exts/releases/download/latest/jar-index.json",
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            ),
+            onlyIfMissing = false,
+        ),
+        SyncEdit.PutRepo(
+            repoId = "rep_bowt24kcltoivpdkqkxubj5ho3",
+            added = true,
+            android = AndroidRepoTarget("https://github.com/alice/my-exts/releases/download/latest/index.json"),
+            onlyIfMissing = true,
+        ),
+        SyncEdit.PutRepo(
+            repoId = "rep_bowt24kcltoivpdkqkxubj5ho3",
+            added = false,
+            onlyIfMissing = false,
+        ),
+        SyncEdit.PutSource(
+            sourceId = "1274264049194160859",
+            packageName = "io.grimoire.extension.en.royalroad",
+            installed = true,
+            repoId = "official",
+            name = "Royal Road",
+            lang = "en",
+            onlyIfMissing = true,
+        ),
+        SyncEdit.PutSource(
+            sourceId = "1274264049194160859",
+            packageName = "io.grimoire.extension.en.royalroad",
+            installed = false,
+            onlyIfMissing = false,
+        ),
     )
 
     @Test fun everyEditReadsBackAsItWasWritten() {
@@ -158,5 +207,31 @@ class SyncCodecTest {
 
     @Test fun textThatIsNotAStampIsRefused() {
         for (text in listOf("1:2", "x:1:device", "1:x:device", "1:70000:device", "-1:0:device", "")) refused(text, ::decodeHlc)
+    }
+
+    @Test fun chapterMarksCodecRefusesUnknownChapterFieldsAndInvalidStructure() {
+        val marks = SyncEdit.PutChapterMarks(
+            novel, read = true, cause = ReadCause.BULK, firstReadAt = 1_700_000_000_000,
+            chapters = listOf(ChapterMark("/c/1", "One", 1.0)),
+        )
+        val written = encodeEdit(marks)
+        assertEquals(marks, decodeEdit(written))
+        refused(written.replace("\"url\":\"/c/1\"", "\"url\":\"/c/1\",\"extra\":1"), ::decodeEdit)
+        refused(written.replace("\"chapters\":[", "\"chapters\":{},\"x\":["), ::decodeEdit)
+        refused(written.replace("\"cause\":\"BULK\"", "\"cause\":\"UNKNOWN\""), ::decodeEdit)
+    }
+
+    @Test fun featuresCodecRoundTripsAndIgnoresUnknownFlags() {
+        assertEquals(SyncFeatures(), decodeFeatures(null))
+        assertEquals(SyncFeatures(), decodeFeatures(""))
+        assertEquals(SyncFeatures(), decodeFeatures("{}"))
+        val all = SyncFeatures(chapterMarks = true, pushCursor = true, blocks = true, actions = true, extensions = true)
+        assertEquals(all, decodeFeatures(encodeFeatures(all)))
+        val partial = SyncFeatures(chapterMarks = true, blocks = true)
+        assertEquals(partial, decodeFeatures(encodeFeatures(partial)))
+        assertEquals(
+            SyncFeatures(pushCursor = true),
+            decodeFeatures("pushCursor,futureFeature,other"),
+        )
     }
 }

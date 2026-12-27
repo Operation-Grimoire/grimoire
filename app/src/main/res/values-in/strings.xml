@@ -182,8 +182,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">Seret untuk mengurutkan ulang</string>
-    <string name="library_unhide_category">Tampilkan</string>
-    <string name="library_hide_category">Sembunyikan</string>
+    <string name="library_unhide_category">Tampilkan %1$s</string>
+    <string name="library_hide_category">Sembunyikan %1$s</string>
     <string name="library_rename_category">Ganti nama kategori</string>
     <string name="library_delete_category">Hapus kategori</string>
     <string name="library_add_category">Buat kategori</string>
@@ -604,7 +604,6 @@
     <string name="extensions_remove_old_copies">Copot aplikasi Android</string>
     <string name="extensions_remove_private_copy">Salinan di Grimoire (disarankan)</string>
     <string name="extensions_tofu_fingerprint">Sidik jari: %1$s</string>
-    <string name="extensions_tofu_message">%1$s berasal dari %2$s, yang tidak dikelola Grimoire. Pasang hanya jika Anda memercayai repositori itu.</string>
     <string name="extensions_tofu_package">Paket: %1$s</string>
     <string name="extensions_tofu_title">Percayai ekstensi ini?</string>
     <string name="extensions_tofu_trust_install">Percaya &amp; pasang</string>

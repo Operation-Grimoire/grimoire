@@ -1,6 +1,7 @@
 package io.grimoire.reading.sync
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 // How SqlSyncStore writes stamps and queued edits as text. A key that is absent is
 // a null field. Text that does not read as written is refused with
@@ -22,10 +24,10 @@ private const val FORMAT = 1
 
 internal fun encodeHlc(hlc: Hlc): String = "${hlc.wallMillis}:${hlc.counter}:${hlc.deviceId}"
 
-internal fun decodeHlc(text: String): Hlc {
+fun decodeHlc(text: String): Hlc {
     val parts = text.split(':', limit = 3)
-    require(parts.size == 3) { "Not a stamp: $text" }
-    return Hlc(parts[0].toLong(), parts[1].toInt(), parts[2])
+    require(parts.size == 3) { "Not a stamp" }
+    return Hlc(requireNotNull(parts[0].toLongOrNull()), requireNotNull(parts[1].toIntOrNull()), parts[2])
 }
 
 /** A PIN hash as "algorithm:iterations:salt:verifier". Base64url has no colon. */
@@ -35,6 +37,28 @@ internal fun decodePin(text: String): HiddenPinHash {
     val parts = text.split(':')
     require(parts.size == 4) { "Not a PIN hash" }
     return HiddenPinHash(parts[0], requireNotNull(parts[1].toIntOrNull()) { "Not a PIN hash" }, parts[2], parts[3])
+}
+
+/** Active feature names as sorted comma-separated text, or null when none are active. */
+internal fun encodeFeatures(features: SyncFeatures): String? = buildList {
+    if (features.actions) add("actions")
+    if (features.blocks) add("blocks")
+    if (features.chapterMarks) add("chapterMarks")
+    if (features.extensions) add("extensions")
+    if (features.pushCursor) add("pushCursor")
+}.takeIf { it.isNotEmpty() }?.joinToString(",")
+
+/** Decodes [encodeFeatures]; unknown feature names from a later version are ignored. */
+internal fun decodeFeatures(text: String?): SyncFeatures {
+    if (text.isNullOrEmpty()) return SyncFeatures()
+    val names = text.split(',').toSet()
+    return SyncFeatures(
+        chapterMarks = "chapterMarks" in names,
+        pushCursor = "pushCursor" in names,
+        blocks = "blocks" in names,
+        actions = "actions" in names,
+        extensions = "extensions" in names,
+    )
 }
 
 internal fun encodeEdit(edit: SyncEdit): String = buildJsonObject {
@@ -91,11 +115,59 @@ internal fun encodeEdit(edit: SyncEdit): String = buildJsonObject {
             chapterLabel(edit.chapterTitle, edit.chapterNumber)
             if (edit.knownRead) put("knownRead", true)
         }
+        is SyncEdit.PutChapterMarks -> {
+            put("type", "chapterMarks")
+            put("novel", edit.novelId)
+            put("read", edit.read)
+            put("cause", edit.cause.name)
+            if (edit.read) edit.firstReadAt?.let { put("firstReadAt", it) }
+            putJsonArray("chapters") {
+                for (chapter in edit.chapters) {
+                    add(
+                        buildJsonObject {
+                            put("url", chapter.chapterUrl)
+                            chapterLabel(chapter.chapterTitle, chapter.chapterNumber)
+                        },
+                    )
+                }
+            }
+        }
+        is SyncEdit.PutRepo -> {
+            put("type", "repo")
+            put("id", edit.repoId)
+            edit.added?.let { put("added", it) }
+            text("name", edit.name)
+            edit.android?.let { group("android") { put("url", it.indexUrl) } }
+            edit.desktop?.let {
+                group("desktop") {
+                    put("url", it.indexUrl)
+                    text("key", it.publicKey)
+                }
+            }
+            put("onlyIfMissing", edit.onlyIfMissing)
+        }
+        is SyncEdit.PutSource -> {
+            put("type", "source")
+            put("id", edit.sourceId)
+            put("pkg", edit.packageName)
+            put("installed", edit.installed)
+            text("repo", edit.repoId)
+            text("name", edit.name)
+            text("lang", edit.lang)
+            put("onlyIfMissing", edit.onlyIfMissing)
+        }
     }
 }.toString()
 
-internal fun decodeEdit(text: String): SyncEdit {
-    val json = Json.parseToJsonElement(text) as? JsonObject ?: unreadable(text)
+internal fun decodeEdit(text: String): SyncEdit = try {
+    readEdit(text)
+} catch (_: IllegalArgumentException) {
+    // JSON exceptions include input fragments and may include a complete repository address.
+    throw IllegalArgumentException("Unreadable queued edit")
+}
+
+private fun readEdit(text: String): SyncEdit {
+    val json = Json.parseToJsonElement(text) as? JsonObject ?: unreadable("root")
     require(json.required("format").int() == FORMAT) { "A queued edit in a format this version does not read" }
     return when (val type = json.required("type").string()) {
         "novel" -> SyncEdit.PutNovel(
@@ -149,6 +221,37 @@ internal fun decodeEdit(text: String): SyncEdit {
             chapterNumber = json["chapterNumber"]?.double(),
             knownRead = json["knownRead"]?.flag() == true,
         )
+        "chapterMarks" -> SyncEdit.PutChapterMarks(
+            novelId = json.edit("novel", "read", "cause", "firstReadAt", "chapters").required("novel").string(),
+            read = json.required("read").flag(),
+            cause = ReadCause.valueOf(json.required("cause").string()),
+            firstReadAt = json["firstReadAt"]?.long(),
+            chapters = (json.required("chapters") as? JsonArray ?: unreadable("chapters")).map { element ->
+                val obj = (element as? JsonObject ?: unreadable("chapter entry")).only("url", "chapterTitle", "chapterNumber")
+                ChapterMark(
+                    chapterUrl = obj.required("url").string(),
+                    chapterTitle = obj.text("chapterTitle"),
+                    chapterNumber = obj["chapterNumber"]?.double(),
+                )
+            },
+        )
+        "repo" -> SyncEdit.PutRepo(
+            repoId = json.edit("id", "added", "name", "android", "desktop", "onlyIfMissing").required("id").string(),
+            added = json["added"]?.flag(),
+            name = json.text("name"),
+            android = json.group("android", "url")?.let { AndroidRepoTarget(it.required("url").string()) },
+            desktop = json.group("desktop", "url", "key")?.let { DesktopRepoTarget(it.required("url").string(), it.text("key")) },
+            onlyIfMissing = json.required("onlyIfMissing").flag(),
+        )
+        "source" -> SyncEdit.PutSource(
+            sourceId = json.edit("id", "pkg", "installed", "repo", "name", "lang", "onlyIfMissing").required("id").string(),
+            packageName = json.required("pkg").string(),
+            installed = json.required("installed").flag(),
+            repoId = json.text("repo"),
+            name = json.text("name"),
+            lang = json.text("lang"),
+            onlyIfMissing = json.required("onlyIfMissing").flag(),
+        )
         else -> throw IllegalArgumentException("A queued edit of a type this version does not read: $type")
     }
 }
@@ -192,28 +295,28 @@ private fun JsonObject.only(vararg names: String): JsonObject {
 private fun JsonObject.edit(vararg names: String): JsonObject = only("format", "type", *names)
 
 private fun JsonObject.group(name: String, vararg fields: String): JsonObject? =
-    get(name)?.let { (it as? JsonObject ?: unreadable(it)).only(*fields) }
+    get(name)?.let { (it as? JsonObject ?: unreadable("\"$name\"")).only(*fields) }
 
 private fun <T> JsonObject.choice(name: String, value: (JsonElement) -> T): Choice<T>? {
-    val group = get(name)?.let { it as? JsonObject ?: unreadable(it) } ?: return null
+    val group = get(name)?.let { it as? JsonObject ?: unreadable("\"$name\"") } ?: return null
     return when (group.keys) {
         emptySet<String>() -> Choice.Clear
         setOf("set") -> Choice.Set(value(group.getValue("set")))
-        else -> unreadable(group)
+        else -> unreadable("\"$name\"")
     }
 }
 
 /** Text, and not a number or a null that happens to print as text. */
-private fun JsonElement.string(): String = (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable(this)
+private fun JsonElement.string(): String = (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable("string")
 
 /** A number or a flag as JSON writes one, not as text. */
 private fun JsonElement.plain(): JsonPrimitive =
-    (this as? JsonPrimitive)?.takeUnless { it.isString || it is JsonNull } ?: unreadable(this)
+    (this as? JsonPrimitive)?.takeUnless { it.isString || it is JsonNull } ?: unreadable("value")
 
-private fun JsonElement.int(): Int = plain().intOrNull ?: unreadable(this)
+private fun JsonElement.int(): Int = plain().intOrNull ?: unreadable("int")
 
-private fun JsonElement.long(): Long = plain().longOrNull ?: unreadable(this)
+private fun JsonElement.long(): Long = plain().longOrNull ?: unreadable("long")
 
-private fun JsonElement.double(): Double = plain().doubleOrNull ?: unreadable(this)
+private fun JsonElement.double(): Double = plain().doubleOrNull ?: unreadable("double")
 
-private fun JsonElement.flag(): Boolean = plain().booleanOrNull ?: unreadable(this)
+private fun JsonElement.flag(): Boolean = plain().booleanOrNull ?: unreadable("boolean")

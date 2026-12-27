@@ -113,8 +113,8 @@ open class SyncEngineTest {
         val a = Device()
         val b = Device()
         a.queue(a.membership(1, true))
-        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true), a.sync())
-        assertEquals(SyncReport(pulled = 1, fullResync = true), b.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true, completedPull = true), a.sync())
+        assertEquals(SyncReport(pulled = 1, fullResync = true, completedPull = true), b.sync())
 
         assertTrue((b.store.records.getValue(novel(1)) as SyncRecord.Novel).inLibrary)
         assertEquals(service.live(), a.store.records)
@@ -123,7 +123,7 @@ open class SyncEngineTest {
         assertEquals("c1.1.1", b.state.cursor)
         assertFalse(b.state.fullResync)
         assertNotEquals(a.state.deviceId, b.state.deviceId)
-        assertEquals(SyncReport(), b.sync())
+        assertEquals(SyncReport(completedPull = true), b.sync())
     }
 
     @Test fun aFirstReadDatedByAClockThatRunsAheadIsBroughtDownToTheStamp() = runBlocking {
@@ -176,7 +176,7 @@ open class SyncEngineTest {
         assertEquals(1, a.store.outbox.size)
 
         a.queue(chapter(1, 1, true))
-        assertEquals(SyncReport(pushed = 2, pulled = 2, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 2, fullResync = true, completedPull = true), a.sync())
 
         assertEquals(3, service.pushes.size)
         assertEquals(service.pushes[0], service.pushes[1])
@@ -261,7 +261,7 @@ open class SyncEngineTest {
         a.queue(read)
         a.queue(chapter(1, 1, false))
 
-        assertEquals(SyncReport(pushed = 2, pulled = 1), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 1, completedPull = true), a.sync())
 
         assertEquals(2, service.pushes.size)
         assertNotEquals(service.pushes[0].token, service.pushes[1].token)
@@ -310,7 +310,7 @@ open class SyncEngineTest {
         b.queue(b.membership(1, true).copy(snapshot = NovelSnapshot("Renamed")))
         b.queue(b.membership(1, true).copy(snapshot = null))
         val before = service.pushes.size
-        assertEquals(SyncReport(pushed = 2, pulled = 1), b.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 1, completedPull = true), b.sync())
 
         assertEquals(listOf(1, 1), service.pushes.drop(before).map { it.edits.size })
         assertFalse(inLibrary(1))
@@ -326,7 +326,7 @@ open class SyncEngineTest {
         a.queue(unknown)
         a.queue(a.membership(1, true))
 
-        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true, completedPull = true), a.sync())
         val kept = a.store.outbox.values.single()
         assertEquals(unknown, kept.edit)
         assertEquals(Rejection.CATEGORY_NAME_REQUIRED, kept.rejection)
@@ -334,10 +334,10 @@ open class SyncEngineTest {
         assertTrue(inLibrary(1))
 
         // It is not sent again until asked.
-        assertEquals(SyncReport(), a.sync())
+        assertEquals(SyncReport(completedPull = true), a.sync())
         assertEquals(1, service.pushes.size)
         assertEquals(1, a.engine.retryRejected())
-        assertEquals(SyncReport(pushed = 1, rejected = 1), a.sync())
+        assertEquals(SyncReport(pushed = 1, rejected = 1, completedPull = true), a.sync())
         assertEquals(2, service.pushes.size)
     }
 
@@ -346,7 +346,7 @@ open class SyncEngineTest {
         a.sync()
         service.forgetDevices()
         a.queue(a.membership(1, true))
-        assertEquals(SyncReport(pushed = 1, pulled = 1), a.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, completedPull = true), a.sync())
         assertEquals(2, service.registrations)
         assertTrue(inLibrary(1))
     }
@@ -395,7 +395,7 @@ open class SyncEngineTest {
         val a = Device()
         val stamp = Hlc(START + 90_000, 4, "dev_other")
         service.insertOther(RecordRef(RecordKind.SOURCE, "12"), stamp)
-        assertEquals(SyncReport(pulled = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pulled = 1, fullResync = true, completedPull = true), a.sync())
         assertTrue(a.store.records.isEmpty())
         assertEquals(stamp, a.state.floor)
         assertEquals("c1.1.1", a.state.cursor)
@@ -468,7 +468,7 @@ open class SyncEngineTest {
                 a.queue(chapter(1, 1, true))
             }
         }
-        assertEquals(SyncReport(pushed = 2, pulled = 2, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 2, fullResync = true, completedPull = true), a.sync())
         assertTrue(a.store.outbox.isEmpty())
         assertEquals(service.live(), a.store.records)
     }
@@ -486,7 +486,7 @@ open class SyncEngineTest {
         a.clock.now += HOUR
         val unread = chapter(1, 1, false)
         a.queue(unread)
-        assertEquals(SyncReport(pushed = 1, pulled = 1), a.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, completedPull = true), a.sync())
 
         val sent = service.pushes.last().edits.single()
         assertEquals(read.hlc.after(a.state.deviceId), sent.hlc)
@@ -501,7 +501,7 @@ open class SyncEngineTest {
         // The service's clock falls back before every push, so each new stamp is ahead again.
         service.beforePush = { server.now -= HOUR }
 
-        assertEquals(SyncReport(pushed = 1, rejected = 1), a.sync())
+        assertEquals(SyncReport(pushed = 1, rejected = 1, completedPull = true), a.sync())
         assertEquals(3, service.pushes.size)
         val kept = a.store.outbox.values.single()
         assertEquals(Rejection.CLOCK_AHEAD, kept.rejection)
@@ -512,7 +512,7 @@ open class SyncEngineTest {
         val a = Device()
         a.queue(a.membership(1, true))
         service.failPushes += RemoteFailure.TOKEN_MISMATCH
-        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true, completedPull = true), a.sync())
         assertEquals(2, service.pushes.size)
         assertNotEquals(service.pushes[0].token, service.pushes[1].token)
         assertEquals(service.pushes[0].edits, service.pushes[1].edits)
@@ -534,7 +534,7 @@ open class SyncEngineTest {
         val bad = listOf(1, 3, 4).map { chapter(1, it, true) }
         service.unreadable = { it in bad }
 
-        assertEquals(SyncReport(pushed = 5, pulled = 2, rejected = 3, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 5, pulled = 2, rejected = 3, fullResync = true, completedPull = true), a.sync())
         // The push of five is refused whole, then each edit goes alone.
         assertEquals(listOf(5, 1, 1, 1, 1, 1), service.pushes.map { it.edits.size })
         assertEquals(bad, a.store.outbox.values.map { it.edit })
@@ -549,7 +549,7 @@ open class SyncEngineTest {
         service.unreadable = { it in bad }
         service.nameTheUnreadable()
 
-        assertEquals(SyncReport(pushed = 5, pulled = 2, rejected = 3, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 5, pulled = 2, rejected = 3, fullResync = true, completedPull = true), a.sync())
         // The push of five is refused with its three edits named, and the other two go as a new push.
         assertEquals(listOf(5, 2), service.pushes.map { it.edits.size })
         assertNotEquals(service.pushes[0].token, service.pushes[1].token)
@@ -558,10 +558,10 @@ open class SyncEngineTest {
         assertEquals(2, a.store.records.size)
 
         // Set aside, they wait for a retry like any refused edit.
-        assertEquals(SyncReport(), a.sync())
+        assertEquals(SyncReport(completedPull = true), a.sync())
         service.unreadable = { false }
         assertEquals(3, a.engine.retryRejected())
-        assertEquals(SyncReport(pushed = 3, pulled = 3), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 3, completedPull = true), a.sync())
     }
 
     @Test fun namedEditsDoNotStopASyncHoweverManyThereAre() = runBlocking {
@@ -572,7 +572,7 @@ open class SyncEngineTest {
         service.unreadable = { it is SyncEdit.PutChapterState }
         service.nameTheUnreadable()
 
-        assertEquals(SyncReport(pushed = 46, pulled = 1, rejected = 45, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 46, pulled = 1, rejected = 45, fullResync = true, completedPull = true), a.sync())
         assertEquals(listOf(40, 6, 1), service.pushes.map { it.edits.size })
         assertEquals(45, a.store.outbox.size)
         assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID })
@@ -588,7 +588,7 @@ open class SyncEngineTest {
         service.named = { listOf(-1, 2, 40) }
 
         // As for a push refused with no names: each edit goes alone.
-        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true, completedPull = true), a.sync())
         assertEquals(listOf(2, 1, 1), service.pushes.map { it.edits.size })
         assertEquals(listOf(bad), a.store.outbox.values.map { it.edit })
     }
@@ -602,7 +602,7 @@ open class SyncEngineTest {
         // The first refusal names nothing. Each one after it names its edit.
         service.beforePush = { if (service.pushes.isNotEmpty()) service.nameTheUnreadable() }
 
-        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2, fullResync = true, completedPull = true), a.sync())
         // Three refused whole, then two refused alone and named, then the one the service reads.
         assertEquals(listOf(3, 1, 1, 1), service.pushes.map { it.edits.size })
         assertEquals(bad, a.store.outbox.values.map { it.edit })
@@ -620,7 +620,7 @@ open class SyncEngineTest {
         service.named = { edits -> if (edits.size == 1 && edits[0].edit == second) listOf(0) else emptyList() }
 
         // A service that names an edit has read the push. So the first, refused alone with no name, is at fault too.
-        assertEquals(SyncReport(pushed = 2, rejected = 2, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, rejected = 2, fullResync = true, completedPull = true), a.sync())
         assertEquals(listOf(2, 1, 1), service.pushes.map { it.edits.size })
         assertEquals(listOf(first, second), a.store.outbox.values.map { it.edit })
         assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID && it.batch == null })
@@ -634,7 +634,7 @@ open class SyncEngineTest {
         service.nameTheUnreadable()
 
         // The service said the fault is in the edit, so the sync does not fail.
-        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 1, rejected = 1, fullResync = true, completedPull = true), a.sync())
         assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
     }
 
@@ -646,7 +646,7 @@ open class SyncEngineTest {
         service.unreadable = { it == removal }
         service.nameTheUnreadable()
 
-        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, fullResync = true, completedPull = true), a.sync())
         assertEquals(listOf(1, 1), service.pushes.map { it.edits.size })
         assertTrue(inLibrary(1))
         // The removal stays set aside without its choice: sent again, it could undo the later one.
@@ -692,7 +692,7 @@ open class SyncEngineTest {
         catch (failure: SyncRemoteException) { assertEquals(RemoteFailure.UNAVAILABLE, failure.failure) }
         assertTrue(a.store.outbox.values.all { it.rejection == null })
 
-        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1, fullResync = true, completedPull = true), a.sync())
         assertEquals(bad, a.store.outbox.values.single().edit)
     }
 
@@ -711,7 +711,7 @@ open class SyncEngineTest {
         assertEquals(1, a.store.records.size)
 
         // The next sync finds the same edit and finishes.
-        assertEquals(SyncReport(pushed = 2, pulled = 2, rejected = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 2, rejected = 1, fullResync = true, completedPull = true), a.sync())
         assertEquals(bad, a.store.outbox.values.single().edit)
         assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
         assertEquals(2, a.store.records.size)
@@ -741,7 +741,7 @@ open class SyncEngineTest {
 
         // The freed edit is refused alone. The waiting push goes as it first went, and
         // its answer shows the service can read.
-        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 2, rejected = 1, completedPull = true), a.sync())
         assertEquals(listOf(listOf(bad), lost.edits.map { it.edit }), service.pushes.drop(before).map { p -> p.edits.map { it.edit } })
         assertEquals(lost.token, service.pushes.last().token)
         assertEquals(bad, a.store.outbox.values.single().edit)
@@ -764,7 +764,7 @@ open class SyncEngineTest {
         val before = service.pushes.size
 
         // The freed edit alone, the waiting push whole, then its two edits alone.
-        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2, completedPull = true), a.sync())
         assertEquals(listOf(1, 2, 1, 1), service.pushes.drop(before).map { it.edits.size })
         assertEquals(listOf(bad, worse), a.store.outbox.values.map { it.edit })
         assertTrue(a.store.outbox.values.all { it.rejection == Rejection.INVALID })
@@ -806,7 +806,7 @@ open class SyncEngineTest {
 
         // The service reads the next edit, which shows the fault is in the first.
         a.queue(chapter(1, 1, true))
-        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1), a.sync())
+        assertEquals(SyncReport(pushed = 2, pulled = 1, rejected = 1, completedPull = true), a.sync())
         assertEquals(Rejection.INVALID, a.store.outbox.values.single().rejection)
     }
 
@@ -821,7 +821,7 @@ open class SyncEngineTest {
         a.queue(removal)
         a.queue(a.membership(1, true))
 
-        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 3, pulled = 1, rejected = 2, fullResync = true, completedPull = true), a.sync())
         assertEquals(listOf(2, 1, 1, 1), service.pushes.map { it.edits.size })
         assertTrue(inLibrary(1))
         // Both are set aside. The removal's choice is dropped: a later one was taken.
@@ -842,7 +842,7 @@ open class SyncEngineTest {
         val queued = a.queue(chapter(1, 1, true))
         assertNull(queued.notBefore)
 
-        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, fullResync = true, completedPull = true), a.sync())
         assertEquals(Hlc(START, 1, a.state.deviceId), service.pushes.last().edits.single().hlc)
         assertTrue(a.store.outbox.isEmpty())
     }
@@ -1038,7 +1038,7 @@ open class SyncEngineTest {
         // ListChanges (pull-only, zero pushes) also raises floor.
         service.failPull = null
         val f = Device()
-        assertEquals(SyncReport(pulled = 1, fullResync = true), f.sync())
+        assertEquals(SyncReport(pulled = 1, fullResync = true, completedPull = true), f.sync())
         assertEquals("ListChanges raises floor", bApplied.hlc, f.state.floor)
     }
 
@@ -1088,7 +1088,7 @@ open class SyncEngineTest {
         val edits = List(95) { i -> chapter(5, i, true) }
         assertEquals(95, a.engine.queueChunked(edits, chunkSize = 25))
         assertEquals(95, a.store.outbox.size)
-        assertEquals(SyncReport(pushed = 95, pulled = 95, fullResync = true), a.sync())
+        assertEquals(SyncReport(pushed = 95, pulled = 95, fullResync = true, completedPull = true), a.sync())
         assertEquals(95, a.store.records.size)
 
         a.store.clear()

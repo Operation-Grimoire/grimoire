@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">รีโพสิทอรีและส่วนขยาย</string>
+    <string name="extsync_subtitle">ถามก่อนเพิ่มหรือติดตั้ง</string>
+    <string name="extsync_detail">ถามในแต่ละอุปกรณ์ก่อนเพิ่มหรือติดตั้ง</string>
+    <string name="extsync_footer">บทล่าสุดที่เปิดในนิยายแต่ละเรื่องและเวลาที่เปิดจะแสดงบนอุปกรณ์อื่นด้วย ประวัติอื่น การตั้งค่าส่วนขยายและแอป ข้อมูลเข้าสู่ระบบ คุกกี้ คีย์ที่เชื่อถือ และที่อยู่รีโพสิทอรีที่ไม่เป็นสาธารณะจะอยู่ในอุปกรณ์นี้</string>
+    <string name="extsync_ask_title">ซิงค์รีโพสิทอรีและส่วนขยายไหม</string>
+    <string name="extsync_ask_sends">ส่งที่อยู่รีโพสิทอรีสาธารณะและชื่อส่วนขยายที่ติดตั้ง</string>
+    <string name="extsync_ask_never_auto">ทุกอุปกรณ์จะถามก่อนเพิ่ม เชื่อถือ หรือติดตั้งเสมอ</string>
+    <string name="extsync_address_notice">ระบบจะบันทึกที่อยู่รีโพสิทอรีแบบเต็มไว้ในบัญชีของคุณ หากมีที่อยู่ที่ต้องเก็บเป็นความลับ ให้ปิดตัวเลือกนี้ไว้</string>
+    <string name="extsync_ask_no">ปิดไว้</string>
+    <string name="extsync_ask_yes">เปิด</string>
+    <string name="extsync_ask_footer">เปลี่ยนได้ทุกเมื่อในบัญชีและการซิงค์</string>
+    <string name="extsync_card_title">จากอุปกรณ์อื่น</string>
+    <string name="extsync_new">รีโพสิทอรีใหม่</string>
+    <plurals name="extsync_new_count">
+        <item quantity="other">รีโพสิทอรีใหม่ ส่วนขยาย %1$d รายการ</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="other">ส่วนขยาย %1$d รายการ</item>
+    </plurals>
+    <string name="extsync_no">ไม่ใช้ในอุปกรณ์นี้</string>
+    <string name="extsync_other">ติดตั้งในอุปกรณ์อื่น</string>
+    <string name="extsync_warning">ไม่ได้ดูแลโดย Grimoire เพิ่มเมื่อคุณเชื่อถือผู้ดูแล %1$s เท่านั้น</string>
+    <string name="extsync_unavailable">ใช้กับโทรศัพท์นี้ไม่ได้</string>
+    <string name="extsync_system">Android จะให้ยืนยันส่วนขยายทีละรายการ</string>
+    <string name="extsync_add_install">เพิ่มและติดตั้ง %1$d รายการ</string>
+    <plurals name="extsync_install">
+        <item quantity="other">ติดตั้งส่วนขยาย %1$d รายการ</item>
+    </plurals>
+    <string name="extsync_limit">ซิงค์ได้สูงสุด 50 รีโพสิทอรี ที่เหลือยังใช้ในอุปกรณ์นี้ได้</string>
+    <string name="extsync_extension_limit">ซิงค์ได้สูงสุด 500 ส่วนขยาย ที่เหลือยังใช้ในอุปกรณ์นี้ได้</string>
+    <string name="extsync_local">อยู่ในอุปกรณ์นี้ ซิงค์เฉพาะที่อยู่ HTTPS สาธารณะ</string>
+    <string name="extsync_stays">อยู่ในอุปกรณ์นี้</string>
+    <string name="extsync_review">ตรวจสอบ</string>
+    <string name="extsync_bad_address">โทรศัพท์เครื่องนี้ใช้ที่อยู่รีโพสิทอรีตามที่ระบุไว้ไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ</string>
+</resources>

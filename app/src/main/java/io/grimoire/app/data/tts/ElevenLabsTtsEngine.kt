@@ -3,6 +3,8 @@ package io.grimoire.app.data.tts
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.MediaDataSource
+import io.grimoire.app.data.preferences.IncognitoManager
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +34,7 @@ private const val TAG = "ElevenLabsTts"
 class ElevenLabsTtsEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: ElevenLabsApi,
+    private val incognito: IncognitoManager,
 ) : TtsEngine {
 
     override val type = TtsEngineType.ELEVENLABS
@@ -46,12 +49,9 @@ class ElevenLabsTtsEngine @Inject constructor(
     private val requests = TtsSynthesisRequests(scope)
     private val playback = TtsAudioPlayback()
     private var playingId: String? = null
-    private var playerFile: File? = null
     private val voiceMutex = Mutex()
     private val audioCache by lazy { TtsAudioCache(File(context.cacheDir, "tts-audio")) }
     private var resolvedDefaultVoiceId: String? = null
-
-    private val cacheDir: File by lazy { File(context.cacheDir, "tts").apply { mkdirs() } }
 
     override suspend fun init(): Boolean = !config?.elevenLabsApiKey.isNullOrBlank()
 
@@ -66,22 +66,15 @@ class ElevenLabsTtsEngine @Inject constructor(
         playback.reset()
         playingId = utteranceId
         speakJob = scope.launch {
-            var file: File? = null
             try {
                 val request = request(utteranceId, text)
                 val bytes = request.await()
                 requests.consumed(utteranceId, request)
-                withContext(Dispatchers.IO) {
-                    file = File.createTempFile("utterance-", ".mp3", cacheDir)
-                    file!!.writeBytes(bytes)
-                }
                 currentCoroutineContext().ensureActive()
-                play(utteranceId, file!!)
+                play(utteranceId, bytes)
             } catch (ce: CancellationException) {
-                file?.delete()
                 throw ce
             } catch (e: Exception) {
-                file?.delete()
                 Log.w(TAG, "Speech was not synthesized", e)
                 listener?.onError(utteranceId, e.toTtsFailure())
             }
@@ -116,16 +109,17 @@ class ElevenLabsTtsEngine @Inject constructor(
         playback.reset()
         playingId = null
         releasePlayer()
-        runCatching { cacheDir.listFiles()?.forEach { it.delete() } }
     }
 
     override fun release() = stop()
 
     private suspend fun synthesize(text: String, cfg: TtsEngineConfig): ByteArray {
+        val started = incognito.period.value
         val voiceId = voiceMutex.withLock { resolveVoiceId(cfg) }
         val key = ttsAudioCacheKey(cfg, voiceId, text)
         return withContext(Dispatchers.IO) {
-            audioCache.get(key) ?: api.synthesize(
+            val cached = if (started.canRecordIn(incognito.period.value)) audioCache.get(key) else null
+            cached ?: api.synthesize(
                 apiKey = cfg.elevenLabsApiKey,
                 voiceId = voiceId,
                 modelId = cfg.elevenLabsModel,
@@ -133,7 +127,7 @@ class ElevenLabsTtsEngine @Inject constructor(
                 speed = cfg.rate,
             ).also {
                 currentCoroutineContext().ensureActive()
-                audioCache.put(key, it)
+                audioCache.store(key, it, started, incognito.period.value)
             }
         }
     }
@@ -148,7 +142,7 @@ class ElevenLabsTtsEngine @Inject constructor(
         return id
     }
 
-    private fun play(utteranceId: String, file: File) {
+    private fun play(utteranceId: String, bytes: ByteArray) {
         releasePlayer()
         val mp = MediaPlayer()
         mp.setAudioAttributes(
@@ -165,21 +159,23 @@ class ElevenLabsTtsEngine @Inject constructor(
         }
         mp.setOnCompletionListener {
             if (player === it) {
-                file.delete()
                 if (playback.completed()) listener?.onDone(utteranceId)
             }
         }
         mp.setOnErrorListener { failed, what, _ ->
             if (player !== failed) return@setOnErrorListener true
-            file.delete()
             Log.w(TAG, "Audio playback error $what")
             listener?.onError(utteranceId, TtsFailure.FAILED)
             true
         }
         player = mp
-        playerFile = file
         runCatching {
-            mp.setDataSource(file.path)
+            mp.setDataSource(object : MediaDataSource() {
+                override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) =
+                    bytes.readAudio(position, buffer, offset, size)
+                override fun getSize() = bytes.size.toLong()
+                override fun close() = Unit
+            })
             mp.prepareAsync()
         }.onFailure {
             Log.w(TAG, "Audio could not be played", it)
@@ -198,7 +194,5 @@ class ElevenLabsTtsEngine @Inject constructor(
             }
         }
         player = null
-        playerFile?.delete()
-        playerFile = null
     }
 }

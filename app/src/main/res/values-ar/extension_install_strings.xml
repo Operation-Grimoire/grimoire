@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">إلغاء الباقي</string>
+    <string name="trust_repository">هل تثق بهذه الإضافات؟</string>
+    <string name="repository_exists">هذا المستودع موجود على هذا الجهاز.</string>
+    <string name="extension_trust_scope">لن يسألك Grimoire مجددًا عن إضافات هذا المستودع التي تحمل البصمة نفسها.</string>
+    <string name="extension_trust_host">لا تدير Grimoire موقع %1$s. لا تثبّت إلا إذا كنت تثق بهذا المستودع.</string>
+</resources>

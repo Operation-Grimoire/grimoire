@@ -115,7 +115,12 @@
     <plurals name="data_browse_count"><item quantity="one">%1$d zwischengespeicherter Roman, den du weder gespeichert noch gelesen hast</item><item quantity="other">%1$d zwischengespeicherte Romane, die du weder gespeichert noch gelesen hast</item></plurals>
     <string name="data_chapter_text">Kapiteltext</string>
     <string name="data_chapter_images">Kapitelbilder</string>
-    <string name="data_book_files">Importierte EPUB-Dateien</string>
+    <string name="data_book_files">Importierte Bücher</string>
+    <string name="data_removed_books">Dateien entfernter Bücher</string>
+    <string name="data_delete_removed_title">Dateien entfernter Bücher löschen?</string>
+    <string name="data_delete_files">Dateien löschen</string>
+    <string name="data_clear_removed_message">%1$s von diesem Gerät löschen? Dateien, die nicht im Book Locker sind, kannst du nicht erneut herunterladen.</string>
+    <string name="data_clear_removed_failed">Nicht alle Dateien konnten gelöscht werden. Versuche es erneut.</string>
     <string name="data_cover_cache">Cover-Cache</string>
     <string name="data_database">Bibliotheksdaten</string>
     <string name="data_installer_files">Installationsdateien</string>

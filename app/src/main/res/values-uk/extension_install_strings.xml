@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">Скасувати решту</string>
+    <string name="trust_repository">Довіряти цим розширенням?</string>
+    <string name="repository_exists">Цей репозиторій уже є на пристрої.</string>
+    <string name="extension_trust_scope">Grimoire більше не запитуватиме про довіру до розширень із цього репозиторію з таким самим відбитком.</string>
+    <string name="extension_trust_host">Grimoire не керує сайтом %1$s. Установлюйте розширення, лише якщо довіряєте цьому репозиторію.</string>
+</resources>

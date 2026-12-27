@@ -5,6 +5,7 @@ import io.grimoire.app.data.preferences.PreferenceStore
 import io.grimoire.app.extension.privateext.PrivateExtensionReceipt
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.extension.repo.RemoteExtension
+import io.grimoire.app.extension.repo.localAddresses
 import io.grimoire.reading.supportsExtensionApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -46,6 +47,7 @@ interface TofuTrustStore {
     suspend fun trust(repoIndexUrl: String, pkg: String, signers: Set<String>)
     suspend fun isAnyTrusted(pkg: String, signers: Set<String>): Boolean
     suspend fun revoke(pkg: String)
+    suspend fun revokeRepository(url: String)
 }
 
 @Singleton
@@ -71,7 +73,8 @@ class DataStoreTofuTrustStore @Inject constructor(
         if (normalized.isEmpty()) return
         mutex.withLock {
             val current = pref.changes().first().toMutableMap()
-            current[keyFor(repoIndexUrl, pkg)] = normalized.sorted()
+            val key = keyFor(repoIndexUrl, pkg)
+            current[key] = if (pkg.isEmpty()) (current[key].orEmpty() + normalized).distinct() else normalized.sorted()
             pref.set(current)
         }
     }
@@ -98,6 +101,14 @@ class DataStoreTofuTrustStore @Inject constructor(
         }
     }
 
+    override suspend fun revokeRepository(url: String) {
+        mutex.withLock {
+            val current = pref.changes().first()
+            val kept = current.filterKeys { it.substringBeforeLast('|') != url }
+            if (kept.size != current.size) pref.set(kept)
+        }
+    }
+
     private fun keyFor(repoIndexUrl: String, pkg: String): String = "$repoIndexUrl|$pkg"
 }
 
@@ -118,7 +129,7 @@ class ExtensionTrust internal constructor(
     )
 
     fun isOfficialRepo(repoIndexUrl: String): Boolean =
-        repoIndexUrl.trim() == officialRepoIndexUrl
+        localAddresses.official(repoIndexUrl, officialRepoIndexUrl)
 
     suspend fun trustedSigners(repoIndexUrl: String, pkg: String): Set<String>? =
         tofuStore.trustedSigners(repoIndexUrl, pkg)
@@ -129,7 +140,15 @@ class ExtensionTrust internal constructor(
         }
     }
 
+    // Empty package is reserved for explicit repository-wide decisions. Older
+    // package receipts (including silently accepted pins) never grant this trust.
+    suspend fun trustsKey(url: String, key: String) =
+        isOfficialRepo(url) || key in tofuStore.trustedSigners(url, "").orEmpty()
+
+    suspend fun approveKey(url: String, key: String) = recordTrust(url, "", setOf(key))
+
     suspend fun revoke(pkg: String) = tofuStore.revoke(pkg)
+    suspend fun revokeRepository(url: String) = tofuStore.revokeRepository(url)
 
     suspend fun verifyArchive(
         entry: RemoteExtension,
@@ -140,8 +159,9 @@ class ExtensionTrust internal constructor(
         existingPrivate: ExistingExtensionCopy?,
         allowReinstall: Boolean = false,
         tofuApproved: Boolean = false,
+        system: Boolean = false,
     ): Set<String> {
-        val trustedTofu = if (isOfficialRepo(repoIndexUrl)) null else tofuStore.trustedSigners(repoIndexUrl, entry.pkg)
+        val trustedTofu = tofuStore.trustedSigners(repoIndexUrl, "")
         return verifyPrivateExtensionArchive(
             entry = entry,
             repoIndexUrl = repoIndexUrl,
@@ -155,6 +175,7 @@ class ExtensionTrust internal constructor(
             trustedTofuSigners = trustedTofu,
             allowReinstall = allowReinstall,
             tofuApproved = tofuApproved,
+            system = system,
         )
     }
 
@@ -168,7 +189,7 @@ class ExtensionTrust internal constructor(
         receipt: PrivateExtensionReceipt?,
     ): Boolean {
         val signers = archive.signerSha256.normalizeSigners()
-        if (signers.isEmpty()) return false
+        if (archive.currentSigner !in signers) return false
         if (!archive.isGrimoireExtension || archive.sourceClassName.isNullOrBlank()) return false
         if (archive.hasNativeLibs || !archive.hasCode) return false
 
@@ -177,14 +198,14 @@ class ExtensionTrust internal constructor(
             if (archive.packageName != receipt.pkg) return false
             val expected = receipt.signerSha256.normalizeSigners()
             if (expected.isEmpty() || !signersMatchForUpdate(expected, signers)) return false
-            if (isOfficialRepo(receipt.repoIndexUrl) && officialPin.isNotEmpty() && officialPin !in signers) {
+            if (isOfficialRepo(receipt.repoIndexUrl) && archive.currentSigner != officialPin) {
                 return false
             }
             return true
         }
         // Receipt missing: still accept if signed by the pinned official key or
         // explicitly trusted via TOFU for this package.
-        if (officialPin.isNotEmpty() && officialPin in signers) return true
+        if (archive.currentSigner == officialPin) return true
         return tofuStore.isAnyTrusted(archive.packageName, signers)
     }
 }
@@ -207,6 +228,7 @@ fun verifyPrivateExtensionArchive(
     trustedTofuSigners: Set<String>? = null,
     allowReinstall: Boolean = false,
     tofuApproved: Boolean = false,
+    system: Boolean = false,
 ): Set<String> {
     // 1. Integrity
     val expectedSha = entry.sha256?.trim()
@@ -250,7 +272,7 @@ fun verifyPrivateExtensionArchive(
             "Archive versionCode ${archive.versionCode} does not match index versionCode ${entry.versionCode}.",
         )
     }
-    if (archive.hasNativeLibs) {
+    if (!system && archive.hasNativeLibs) {
         throw ExtensionInstallException(
             ExtensionInstallFailureReason.NATIVE_LIBS_NOT_ALLOWED,
             "Extension archive ${entry.pkg} contains native libraries, which are not allowed.",
@@ -281,10 +303,12 @@ fun verifyPrivateExtensionArchive(
         )
     }
 
-    val isOfficial = repoIndexUrl.trim() == officialRepoIndexUrl
+    val current = archive.currentSigner?.lowercase()?.takeIf { it in signers }
+        ?: throw ExtensionInstallException(ExtensionInstallFailureReason.SIGNER_MISMATCH, "Expected one current key")
+    val isOfficial = localAddresses.official(repoIndexUrl, officialRepoIndexUrl)
     val officialPin = officialSignerSha256.trim().lowercase()
     // 5a. Official repo pin
-    if (isOfficial && officialPin.isNotEmpty() && officialPin !in signers) {
+    if (isOfficial && current != officialPin) {
         throw ExtensionInstallException(
             ExtensionInstallFailureReason.SIGNER_MISMATCH,
             "Extension ${entry.pkg} from official repository was not signed by the pinned Grimoire key.",
@@ -293,8 +317,8 @@ fun verifyPrivateExtensionArchive(
     }
 
     // 5b. Optional index signer pin
-    val indexPin = entry.signerSha256?.trim()?.lowercase()
-    if (!indexPin.isNullOrEmpty() && indexPin !in signers) {
+    val indexPin = entry.signerSha256?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+    if (indexPin != null && indexPin != current) {
         throw ExtensionInstallException(
             ExtensionInstallFailureReason.SIGNER_MISMATCH,
             "Extension ${entry.pkg} signer does not match index signerSha256 pin.",
@@ -326,26 +350,6 @@ fun verifyPrivateExtensionArchive(
         }
     }
 
-    // 5e. First install from a custom repo without an explicit index pin (TOFU)
-    if (!isOfficial && indexPin.isNullOrEmpty() && existingShared == null && existingPrivate == null) {
-        val trusted = trustedTofuSigners?.normalizeSigners()
-        if (!trusted.isNullOrEmpty()) {
-            if (!signersMatchForUpdate(trusted, signers)) {
-                throw ExtensionInstallException(
-                    ExtensionInstallFailureReason.SIGNER_MISMATCH,
-                    "Extension ${entry.pkg} signer changed from the trusted custom-repo key.",
-                    signerFingerprint = formatSignerFingerprint(signers.first()),
-                )
-            }
-        } else if (!tofuApproved) {
-            throw ExtensionInstallException(
-                ExtensionInstallFailureReason.TOFU_REQUIRED,
-                "Confirmation required before trusting ${entry.pkg} from a custom repository.",
-                signerFingerprint = formatSignerFingerprint(signers.first()),
-            )
-        }
-    }
-
     // 6. Anti-downgrade
     val currentMax = listOfNotNull(existingShared?.versionCode, existingPrivate?.versionCode).maxOrNull()
     if (currentMax != null) {
@@ -363,6 +367,13 @@ fun verifyPrivateExtensionArchive(
         }
     }
 
+    if (!isOfficial && !tofuApproved && current !in trustedTofuSigners.orEmpty().normalizeSigners()) {
+        throw ExtensionInstallException(
+            ExtensionInstallFailureReason.TOFU_REQUIRED,
+            "Confirmation required for ${entry.pkg}",
+            signerFingerprint = formatSignerFingerprint(current),
+        )
+    }
     return signers
 }
 
@@ -380,10 +391,10 @@ internal fun signersMatchForUpdate(
 }
 
 /**
- * Formats the first 8 bytes (16 hex characters) of a SHA-256 hex digest as
+ * Formats a full SHA-256 hex digest as
  * uppercase colon-separated octets, e.g. `64:AF:06:09:59:73:E4:2F`.
  */
 fun formatSignerFingerprint(sha256Hex: String): String {
     val clean = sha256Hex.trim().uppercase().filter { it in '0'..'9' || it in 'A'..'F' }
-    return clean.take(16).chunked(2).joinToString(":")
+    return clean.chunked(2).joinToString(":")
 }

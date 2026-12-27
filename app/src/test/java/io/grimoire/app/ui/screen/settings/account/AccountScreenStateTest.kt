@@ -16,6 +16,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountScreenStateTest {
+    @Test fun bookLockerFilesOpenTheAccountPage() {
+        assertEquals("https://cloud.grimoireapp.org/account", BOOK_LOCKER_ACCOUNT)
+    }
+
     @Test fun manageAccountOpensOnlyThePortalRoot() {
         val opened = mutableListOf<String>()
         manageAccount { opened.add(it) }
@@ -83,6 +87,11 @@ class AccountScreenStateTest {
         assertFalse(deviceLimit.isBookStorageLimit)
         assertTrue(deviceLimit.isProblem)
         assertTrue(deviceLimit.showManageAccount)
+        val devicesQuota = syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "devices")) as SyncLine.Quota
+        assertTrue(devicesQuota.isDeviceLimit)
+        assertFalse(devicesQuota.isBookStorageLimit)
+        assertTrue(devicesQuota.isProblem)
+        assertTrue(devicesQuota.showManageAccount)
         val bookStorage = syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "book_storage")) as SyncLine.Quota
         assertTrue(bookStorage.isBookStorageLimit)
         assertFalse(bookStorage.isDeviceLimit)

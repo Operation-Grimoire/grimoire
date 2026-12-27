@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">son, son okunan</string>
-    <string name="search_words_incognito">özel, geçmişi duraklat</string>
+    <string name="search_words_incognito">özel, geçmiş, okuma ilerlemesi, eşitleme</string>
     <string name="search_words_update_problems">uyarılar, hatalar, başarısız</string>
     <string name="search_words_parallel_downloads">eşzamanlı, aynı anda, hız</string>
     <string name="search_words_update_check">yeni sürüm, yükseltme</string>

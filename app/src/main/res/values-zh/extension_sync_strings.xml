@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">仓库和扩展</string>
+    <string name="extsync_subtitle">添加或安装前询问</string>
+    <string name="extsync_detail">每台设备都会在添加或安装前询问</string>
+    <string name="extsync_footer">每本小说最后打开的章节和时间也会显示在其他设备上。其余阅读记录、扩展设置、登录信息、Cookie、受信任的密钥、非公开的仓库地址和应用设置保留在本设备上。</string>
+    <string name="extsync_ask_title">同步仓库和扩展？</string>
+    <string name="extsync_ask_sends">发送公开仓库地址和已安装的扩展名称</string>
+    <string name="extsync_ask_never_auto">每台设备都会在添加、信任或安装前征得同意</string>
+    <string name="extsync_address_notice">仓库的完整地址会保存到你的账号。如果有任何地址需要保密，请保持此选项关闭。</string>
+    <string name="extsync_ask_no">保持关闭</string>
+    <string name="extsync_ask_yes">开启</string>
+    <string name="extsync_ask_footer">可随时在账号与同步中修改</string>
+    <string name="extsync_card_title">来自其他设备</string>
+    <string name="extsync_new">新仓库</string>
+    <plurals name="extsync_new_count">
+        <item quantity="other">新仓库，%1$d 个扩展</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="other">%1$d 个扩展</item>
+    </plurals>
+    <string name="extsync_no">不在此设备上使用</string>
+    <string name="extsync_other">已在其他设备上安装</string>
+    <string name="extsync_warning">此仓库不由 Grimoire 管理。请仅在信任 %1$s 的管理者时添加。</string>
+    <string name="extsync_unavailable">不适用于此手机</string>
+    <string name="extsync_system">Android 会要求你逐个确认扩展。</string>
+    <string name="extsync_add_install">添加并安装 %1$d 个</string>
+    <plurals name="extsync_install">
+        <item quantity="other">安装 %1$d 个扩展</item>
+    </plurals>
+    <string name="extsync_limit">最多可同步 50 个仓库，其余仓库仍可在本设备上使用。</string>
+    <string name="extsync_extension_limit">最多可同步 500 个扩展，其余扩展仍可在本设备上使用。</string>
+    <string name="extsync_local">保留在本设备上。仅同步公开的 HTTPS 地址。</string>
+    <string name="extsync_stays">保留在本设备上</string>
+    <string name="extsync_review">查看</string>
+    <string name="extsync_bad_address">这部手机无法原样使用此仓库地址。未做任何更改。</string>
+</resources>

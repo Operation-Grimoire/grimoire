@@ -88,7 +88,7 @@ internal class TtsCompletionWriter(
 
     fun complete(callback: TtsUtteranceCallbacks.Finished, index: Int, count: Int): Job? {
         val active = writer ?: return null
-        if (!callback.completedWhilePlaying || count <= 0 || index != count - 1) return null
+        if (!callback.saveReading || !callback.completedWhilePlaying || count <= 0 || index != count - 1) return null
         submitted?.let { return it }
         val evidence = AudioCompletionEvidence(active.id, active.content, active.document.logicalRevision,
             count, index, engineCompleted = true)

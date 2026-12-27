@@ -186,8 +186,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">Sıralamak için sürükleyin</string>
-    <string name="library_unhide_category">Göster</string>
-    <string name="library_hide_category">Gizle</string>
+    <string name="library_unhide_category">%1$s kategorisini göster</string>
+    <string name="library_hide_category">%1$s kategorisini gizle</string>
     <string name="library_rename_category">Kategoriyi yeniden adlandır</string>
     <string name="library_delete_category">Kategoriyi sil</string>
     <string name="library_add_category">Kategori oluştur</string>
@@ -616,7 +616,6 @@
     <string name="extensions_remove_old_copies">Android uygulamalarını kaldır</string>
     <string name="extensions_remove_private_copy">Grimoire’daki kopya (önerilen)</string>
     <string name="extensions_tofu_fingerprint">Parmak izi: %1$s</string>
-    <string name="extensions_tofu_message">%1$s, Grimoire’ın yönetmediği %2$s deposundan geliyor. Yalnızca bu depoya güveniyorsanız yükleyin.</string>
     <string name="extensions_tofu_package">Paket: %1$s</string>
     <string name="extensions_tofu_title">Bu uzantıya güvenilsin mi?</string>
     <string name="extensions_tofu_trust_install">Güven ve yükle</string>

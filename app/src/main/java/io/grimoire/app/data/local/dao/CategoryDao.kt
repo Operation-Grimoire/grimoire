@@ -18,6 +18,9 @@ interface CategoryDao {
     @Upsert
     suspend fun upsert(category: CategoryEntity): Long
 
+    @Query("UPDATE categories SET isHidden = :hidden WHERE id = :id AND isDefault = 0")
+    suspend fun setHidden(id: Long, hidden: Boolean)
+
     @Delete
     suspend fun delete(category: CategoryEntity)
 }

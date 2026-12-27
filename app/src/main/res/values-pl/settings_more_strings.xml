@@ -151,7 +151,12 @@
     </plurals>
     <string name="data_chapter_text">Tekst rozdziałów</string>
     <string name="data_chapter_images">Obrazy w rozdziałach</string>
-    <string name="data_book_files">Zaimportowane pliki EPUB</string>
+    <string name="data_book_files">Zaimportowane książki</string>
+    <string name="data_removed_books">Pliki usuniętych książek</string>
+    <string name="data_delete_removed_title">Usunąć pliki usuniętych książek?</string>
+    <string name="data_delete_files">Usuń pliki</string>
+    <string name="data_clear_removed_message">Usunąć %1$s z tego urządzenia? Plików, których nie ma w Book Locker, nie można pobrać ponownie.</string>
+    <string name="data_clear_removed_failed">Nie udało się usunąć wszystkich plików. Spróbuj ponownie.</string>
     <string name="data_cover_cache">Pamięć podręczna okładek</string>
     <string name="data_database">Dane biblioteki</string>
     <string name="data_installer_files">Pliki instalacyjne</string>

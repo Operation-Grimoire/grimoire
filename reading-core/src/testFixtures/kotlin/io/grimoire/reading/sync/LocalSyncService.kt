@@ -41,13 +41,13 @@ class LocalSyncService private constructor(
          * take it in between. The service then does not start, and another port is
          * tried.
          */
-        fun start(): LocalSyncService {
+        fun start(features: String? = null, dbFile: File? = null): LocalSyncService {
             val binary = checkNotNull(binary) { "$VARIABLE names no service binary" }
             check(binary.canExecute()) { "$VARIABLE names $binary, which cannot be run" }
             var last: IllegalStateException? = null
             repeat(ATTEMPTS) {
                 try {
-                    return start(binary)
+                    return start(binary, features, dbFile)
                 } catch (failure: IllegalStateException) {
                     last = failure
                 }
@@ -55,12 +55,15 @@ class LocalSyncService private constructor(
             throw IllegalStateException("The service did not start in $ATTEMPTS tries", last)
         }
 
-        private fun start(binary: File): LocalSyncService {
+        private fun start(binary: File, features: String?, dbFile: File?): LocalSyncService {
             val port = ServerSocket(0).use { it.localPort }
             val builder = ProcessBuilder(binary.path).redirectErrorStream(true)
             builder.environment()["CRUCIBLE_ADDR"] = "127.0.0.1:$port"
             builder.environment()["GRIMOIRE_DEV_SUBJECT"] = "reading-core"
-            builder.environment().remove("GRIMOIRE_DEV_DB")
+            if (dbFile != null) builder.environment()["GRIMOIRE_DEV_DB"] = dbFile.absolutePath
+            else builder.environment().remove("GRIMOIRE_DEV_DB")
+            if (features != null) builder.environment()["GRIMOIRE_SYNC_FEATURES"] = features
+            else builder.environment().remove("GRIMOIRE_SYNC_FEATURES")
             val process = builder.start()
 
             // Read the output for as long as the service runs, so it never waits on a

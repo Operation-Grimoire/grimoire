@@ -43,8 +43,9 @@ class TtsPlaybackService : Service() {
         if (!observing) {
             observing = true
             scope.launch {
-                combine(manager.state, manager.nowPlaying) { state, _ -> state }
+                combine(manager.state, manager.nowPlaying, manager.privacy) { state, _, _ -> state }
                     .collectLatest { state ->
+                        manager.refreshMediaPrivacy()
                         applyState(state)
                         if (state == TtsPlaybackState.PAUSED) {
                             delay(PAUSED_IDLE_TIMEOUT_MS)

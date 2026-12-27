@@ -187,8 +187,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">Zum Sortieren ziehen</string>
-    <string name="library_unhide_category">Einblenden</string>
-    <string name="library_hide_category">Verstecken</string>
+    <string name="library_unhide_category">%1$s einblenden</string>
+    <string name="library_hide_category">%1$s ausblenden</string>
     <string name="library_rename_category">Kategorie umbenennen</string>
     <string name="library_delete_category">Kategorie löschen</string>
     <string name="library_add_category">Kategorie erstellen</string>
@@ -617,7 +617,6 @@
     <string name="extensions_remove_old_copies">Android-Apps deinstallieren</string>
     <string name="extensions_remove_private_copy">Kopie in Grimoire (empfohlen)</string>
     <string name="extensions_tofu_fingerprint">Fingerabdruck: %1$s</string>
-    <string name="extensions_tofu_message">%1$s kommt von %2$s, das nicht von Grimoire betrieben wird. Installiere es nur, wenn du diesem Repository vertraust.</string>
     <string name="extensions_tofu_package">Paket: %1$s</string>
     <string name="extensions_tofu_title">Dieser Erweiterung vertrauen?</string>
     <string name="extensions_tofu_trust_install">Vertrauen &amp; installieren</string>

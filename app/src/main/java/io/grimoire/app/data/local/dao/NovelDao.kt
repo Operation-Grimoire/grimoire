@@ -36,14 +36,15 @@ interface NovelDao {
     suspend fun getForBackup(): List<NovelEntity>
 
     /**
-     * Delete transient browse rows: not in the library, no fully-read chapter,
+     * Delete transient web browse rows: not in the library, no fully-read chapter,
      * no download state, and untouched since [cutoff]. A partial read percentage
      * does not protect a row — only `read = 1`. Chapters cascade-delete.
+     * Imported books keep their reading state even after their local files are cleared.
      * Returns the number of novels removed.
      */
     @Query("""
         DELETE FROM novels
-        WHERE favorite = 0
+        WHERE favorite = 0 AND sourceId != 0
           AND lastAccessedAt < :cutoff
           AND id NOT IN (
               SELECT DISTINCT novelId FROM chapters
@@ -68,7 +69,7 @@ interface NovelDao {
      */
     @Query("""
         SELECT COUNT(*) FROM novels
-        WHERE favorite = 0
+        WHERE favorite = 0 AND sourceId != 0
           AND id NOT IN (
               SELECT DISTINCT novelId FROM chapters
               WHERE read = 1 OR downloadStatus != 0

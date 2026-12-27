@@ -26,6 +26,8 @@ data class ParsedExtensionArchive(
     val hasCode: Boolean,
     val hasNativeLibs: Boolean,
     val signerSha256: Set<String>,
+    // History is useful for update continuity, but must never satisfy a current-key pin.
+    val currentSigner: String? = signerSha256.singleOrNull(),
 ) {
     fun toExtensionInfo(
         origin: ExtensionOrigin,
@@ -51,6 +53,7 @@ data class ParsedExtensionArchive(
 data class ExistingExtensionCopy(
     val versionCode: Long,
     val signerSha256: Set<String>,
+    val currentSigner: String? = signerSha256.singleOrNull(),
 )
 
 @Singleton
@@ -79,6 +82,7 @@ class ExtensionPackageParser @Inject constructor() {
         return ExistingExtensionCopy(
             versionCode = PackageInfoCompat.getLongVersionCode(pkg),
             signerSha256 = extractSignerSha256(pkg),
+            currentSigner = currentSigner(pkg),
         )
     }
 
@@ -160,9 +164,19 @@ class ExtensionPackageParser @Inject constructor() {
             minimumApiVersion = minApi,
             hasCode = zipInspection.hasDexCode,
             hasNativeLibs = zipInspection.hasNativeLibs,
+            currentSigner = currentSigner(pkg),
             signerSha256 = extractSignerSha256(pkg),
         )
     }
+
+    private fun currentSigner(pkg: PackageInfo): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkg.signingInfo?.takeUnless { it.hasMultipleSigners() }
+                ?.apkContentsSigners?.singleOrNull()?.let { sha256Hex(it.toByteArray()) }
+        } else {
+            @Suppress("DEPRECATION")
+            pkg.signatures?.singleOrNull()?.let { sha256Hex(it.toByteArray()) }
+        }
 
     fun extractSignerSha256(pkg: PackageInfo): Set<String> {
         val certs: List<ByteArray> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

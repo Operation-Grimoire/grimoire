@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Depolar ve uzantılar</string>
+    <string name="extsync_subtitle">Eklemeden veya yüklemeden önce sorar</string>
+    <string name="extsync_detail">Her cihazda eklemeden veya yüklemeden önce sorar</string>
+    <string name="extsync_footer">Her romanda son açtığınız bölüm ve açılış saati diğer cihazlarda da görünür. Geçmişin kalanı, uzantı ve uygulama ayarları, oturumlar, çerezler, güvenilen anahtarlar ve herkese açık olmayan depo adresleri burada kalır.</string>
+    <string name="extsync_ask_title">Depolar ve uzantılar eşitlensin mi?</string>
+    <string name="extsync_ask_sends">Herkese açık depo adreslerini ve yüklü uzantı adlarını gönderir</string>
+    <string name="extsync_ask_never_auto">Her cihazda eklemeden, güvenmeden veya yüklemeden önce izin istenir</string>
+    <string name="extsync_address_notice">Depoların tam adresleri hesabınıza kaydedilir. Gizli bir adres varsa bu seçeneği kapalı tutun.</string>
+    <string name="extsync_ask_no">Kapalı kalsın</string>
+    <string name="extsync_ask_yes">Aç</string>
+    <string name="extsync_ask_footer">Hesap ve eşitleme bölümünden istediğiniz zaman değiştirin</string>
+    <string name="extsync_card_title">Diğer cihazlarınızdan</string>
+    <string name="extsync_new">Yeni depo</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">Yeni depo, %1$d uzantı</item>
+        <item quantity="other">Yeni depo, %1$d uzantı</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d uzantı</item>
+        <item quantity="other">%1$d uzantı</item>
+    </plurals>
+    <string name="extsync_no">Bu cihazda değil</string>
+    <string name="extsync_other">Diğer cihazlarınızda yüklü</string>
+    <string name="extsync_warning">Grimoire yönetmiyor. Yalnızca %1$s yöneticilerine güveniyorsanız ekleyin.</string>
+    <string name="extsync_unavailable">Bu telefonda kullanılamıyor</string>
+    <string name="extsync_system">Android her uzantı için ayrı onay isteyecek.</string>
+    <string name="extsync_add_install">Ekle ve %1$d tane yükle</string>
+    <plurals name="extsync_install">
+        <item quantity="one">%1$d uzantı yükle</item>
+        <item quantity="other">%1$d uzantı yükle</item>
+    </plurals>
+    <string name="extsync_limit">En fazla 50 depo eşitlenir. Diğerleri burada çalışmaya devam eder.</string>
+    <string name="extsync_extension_limit">En fazla 500 uzantı eşitlenir. Diğerleri burada çalışmaya devam eder.</string>
+    <string name="extsync_local">Bu cihazda kalır. Yalnızca herkese açık HTTPS adresleri eşitlenir.</string>
+    <string name="extsync_stays">Bu cihazda kalır</string>
+    <string name="extsync_review">İncele</string>
+    <string name="extsync_bad_address">Bu telefon depo adresini olduğu gibi kullanamıyor. Hiçbir şey değişmedi.</string>
+</resources>

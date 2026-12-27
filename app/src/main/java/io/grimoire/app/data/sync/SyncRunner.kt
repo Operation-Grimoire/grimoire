@@ -23,6 +23,8 @@ import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSessionProvider
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.cursorSeq as seqOf
+import io.grimoire.reading.sync.hasActionableExtensionEdits
+import io.grimoire.reading.sync.resetExtensionLane
 import io.grimoire.reading.sync.hiddenLockView
 import io.grimoire.reading.sync.queueHiddenLock
 import kotlinx.coroutines.CancellationException
@@ -207,6 +209,12 @@ class SyncRunner(
     /** How long an unvalidated network is given to validate before trying once. */
     private val unvalidatedWaitMillis: Long = UNVALIDATED_WAIT,
     /**
+     * Per-device switch deciding whether extension repositories and installed extensions
+     * are uploaded. Off: unsent extension edits are discarded and library sync continues.
+     */
+    private val extensionLane: AndroidExtensionLane? = null,
+    private val extensionsEnabled: () -> Boolean = { false },
+    /**
      * This install, from storage that backups and device transfers leave out. A saved
      * device id is reused only on the install that saved it, so a restored copy of the
      * database never registers as the device it came from.
@@ -329,12 +337,20 @@ class SyncRunner(
         }
 
         /** Something of this device waits to be sent. What only waits for the account's own records does not count. */
-        suspend fun waits(): Boolean = database.transaction { sql ->
-            sql.query(
-                "SELECT EXISTS (SELECT 1 FROM sync_changes WHERE field != '${LibraryMirror.BACKFILL}') " +
-                    "OR EXISTS (SELECT 1 FROM sync_outbox WHERE rejection IS NULL) " +
-                    "OR EXISTS (SELECT 1 FROM sync_hidden_lock_outbox WHERE rejection IS NULL)",
-            ) { it.long(0) == 1L }.single()
+        suspend fun waits(): Boolean {
+            val libraryWaits = database.transaction { sql ->
+                sql.query(
+                    "SELECT EXISTS (SELECT 1 FROM sync_changes WHERE field != '${LibraryMirror.BACKFILL}') " +
+                        "OR (EXISTS (SELECT 1 FROM sync_state WHERE ',' || COALESCE(features, '') || ',' LIKE '%,chapterMarks,%') " +
+                        "AND EXISTS (SELECT 1 FROM sync_mark_actions)) " +
+                        "OR EXISTS (SELECT 1 FROM sync_pending_reconcile) " +
+                        "OR EXISTS (SELECT 1 FROM sync_outbox WHERE rejection IS NULL) " +
+                        "OR EXISTS (SELECT 1 FROM sync_hidden_lock_outbox WHERE rejection IS NULL)",
+                ) { it.long(0) == 1L }.single()
+            }
+            if (libraryWaits) return true
+            if (!extensionsEnabled()) return false
+            return SqlSyncStore(database).transaction { hasActionableExtensionEdits(clock.wallMillis()) }
         }
 
         fun onReconnect() {
@@ -343,8 +359,9 @@ class SyncRunner(
         }
 
         /**
-         * Waits for [syncNow], or for the app to come back once [untilReturn] has passed since
-         * the last try, and lets changes of the library pass. With null only a person is heard.
+         * Waits for [syncNow], for the app to come back once [untilReturn] has passed since
+         * the last try, for a reconnect or worker wake when [allowReconnect] is set, or for
+         * going offline when [allowOfflineBreak] is set. Lets ordinary library changes pass.
          */
         suspend fun awaitRequest(
             untilReturn: Long?,
@@ -389,7 +406,7 @@ class SyncRunner(
         }
 
         /**
-         * Pulls and sends nothing. Null when it cannot: before the first sync, or while a push
+         * Pulls and sends nothing. Null when it cannot: before the first sync, or while a library push or lock
          * waits for its answer, which only a [sync] settles.
          */
         suspend fun fetch(): SyncReport? {
@@ -445,11 +462,16 @@ class SyncRunner(
                 SyncReport(
                     pushed = report.pushed + kept.pushed,
                     pulled = report.pulled + kept.pulled,
+                    completedPull = report.completedPull || kept.completedPull,
                     rejected = report.rejected + kept.rejected,
                     fullResync = report.fullResync || kept.fullResync,
                     hiddenLock = kept.hiddenLock ?: report.hiddenLock,
                     fileRefusals = report.fileRefusals + kept.fileRefusals,
                     unsent = kept.unsent,
+                    extensionLimitRefusals = report.extensionLimitRefusals + kept.extensionLimitRefusals,
+                    extensionRejected = report.extensionRejected + kept.extensionRejected,
+                    extensionFailure = kept.extensionFailure,
+                    extensionRetryAtMillis = kept.extensionRetryAtMillis,
                 )
             } finally {
                 anchors.save(engine.monotonicAnchor)
@@ -473,8 +495,7 @@ class SyncRunner(
      * Edits the service refused before are offered again.
      */
     suspend fun start(connection: SyncConnection, takeLibrary: Boolean = false) = control.withLock {
-        stopSession()
-        begin(connection, takeLibrary)
+        replaceConnection(connection, takeLibrary)
     }
 
     /**
@@ -487,9 +508,11 @@ class SyncRunner(
         intervalMillis: Long = SyncConnection.DEFAULT_INTERVAL,
         takeLibrary: Boolean = false,
     ): Boolean = control.withLock {
-        stopSession()
-        val session = sessions.current() ?: return@withLock false
-        begin(SyncConnection(BoundSession(session, sessions), intervalMillis), takeLibrary)
+        val session = sessions.current() ?: run {
+            stopSession()
+            return@withLock false
+        }
+        replaceConnection(SyncConnection(BoundSession(session, sessions), intervalMillis), takeLibrary)
         true
     }
 
@@ -499,7 +522,26 @@ class SyncRunner(
             sessions.current()?.takeIf { it.accountId == session.accountId && it.endpoint == session.endpoint }?.idToken(forceRefresh)
     }
 
-    private suspend fun begin(connection: SyncConnection, takeLibrary: Boolean) {
+    internal var restoredSubject: String? = null
+
+    /** Check before endpoint discovery, including accounts with an empty library. */
+    internal suspend fun needsLibraryChoice(subject: String, clearExpired: Boolean = false): Boolean {
+        val (owner, active) = database.transaction { sql ->
+            sql.execute(LibrarySyncSchema.OWNER)
+            sql.query("SELECT account FROM sync_owner") { it.text(0) }.firstOrNull() to
+                sql.query("SELECT account FROM sync_state") { it.text(0) }.firstOrNull()
+        }
+        // Expiry stops the old session and preserves its queue for the same reader. A different
+        // reader must leave that account before the library-choice dialog, even after a restart.
+        val previous = active != null && active != subject
+        if (previous && clearExpired) leave()
+        return previous || (owner != null && owner != subject)
+    }
+
+    /** Join the old transport first. The same reader can still commit a local install
+     * during discovery or if opening the replacement connection fails. */
+    private suspend fun replaceConnection(connection: SyncConnection, takeLibrary: Boolean) {
+        stopSession(reconnectingTo = connection.account)
         val remote = remoteFor(connection.session)
         lateinit var engine: SyncEngine
         val mirror = LibraryMirror(
@@ -513,7 +555,7 @@ class SyncRunner(
             anchor = { engine.monotonicAnchor },
         )
         val store = SqlSyncStore(database, mirror)
-        engine = SyncEngine(connection.account, device, store, remote, clock, random, anchors.load())
+        engine = SyncEngine(connection.account, device, store, remote, clock, random, anchors.load(), extensionsEnabled)
         val first = database.transaction { sql ->
             // The account checks come first, so a device of another account installs nothing.
             val account = sql.query("SELECT account FROM sync_state") { it.text(0)!! }.firstOrNull()
@@ -530,14 +572,14 @@ class SyncRunner(
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'saved_sync_state'",
                 ) { it.text(0) }.isNotEmpty()
                 if (returning) {
-                    val bound = sql.query(
-                        "SELECT name FROM pragma_table_info('saved_sync_state') WHERE name = 'installation'",
-                    ) { it.text(0) }.isNotEmpty()
+                    val savedColumns = SyncSchema.columns(sql, "saved_sync_state")
                     // Another install (a restored backup) starts a first sync as a new device.
-                    if (owner == connection.account && bound) {
+                    if (owner == connection.account && "installation" in savedColumns) {
+                        // A reused device must not issue a second edit with an old corrected tick.
+                        val floor = if ("extensionsAccepted" in savedColumns) "extensionsAccepted" else "NULL"
                         sql.execute(
-                            "INSERT INTO sync_state (id, account, deviceId, fullResync, generation) " +
-                                "SELECT 1, account, deviceId, 1, 1 FROM saved_sync_state WHERE account = ? AND installation = ?",
+                            "INSERT INTO sync_state (id, account, deviceId, fullResync, generation, extensionsAccepted, pullFirst) " +
+                                "SELECT 1, account, deviceId, 1, 1, $floor, 1 FROM saved_sync_state WHERE account = ? AND installation = ?",
                             listOf(connection.account, installation()),
                         )
                         if (sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()) {
@@ -546,6 +588,7 @@ class SyncRunner(
                                 val columns = SyncSchema.columns(sql, "saved_$it").joinToString()
                                 if (columns.isNotEmpty()) sql.execute("INSERT INTO $it ($columns) SELECT $columns FROM saved_$it")
                             }
+                            LibraryMirror.rememberRemovedNovels(sql)
                         }
                     }
                     SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
@@ -564,6 +607,10 @@ class SyncRunner(
             account == null
         }
         val started = Session(connection, engine, store, mirror, first)
+        extensionLane?.open(connection.account, engine, !first || restoredSubject == connection.account) {
+            started.request(send = true)
+        }
+        restoredSubject = null
         started.job = scope.launch { run(started) }
         session = started
     }
@@ -584,12 +631,19 @@ class SyncRunner(
         stopSession()
         database.transaction { sql ->
             LibraryMirror(random).uninstall(sql)
+            sql.execute("DELETE FROM extension_pending")
             val active = sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()
             // A repeated leave after process death must preserve the first snapshot.
             if (active || reset) SAVED.forEach { sql.execute("DROP TABLE IF EXISTS saved_$it") }
             if (active && !reset) {
-                sql.execute("CREATE TABLE saved_sync_state (account TEXT NOT NULL, deviceId TEXT NOT NULL, installation TEXT NOT NULL)")
-                sql.execute("INSERT INTO saved_sync_state SELECT account, deviceId, ? FROM sync_state", listOf(installation()))
+                sql.execute(
+                    "CREATE TABLE saved_sync_state (account TEXT NOT NULL, deviceId TEXT NOT NULL, " +
+                        "installation TEXT NOT NULL, extensionsAccepted TEXT)",
+                )
+                sql.execute(
+                    "INSERT INTO saved_sync_state SELECT account, deviceId, ?, extensionsAccepted FROM sync_state",
+                    listOf(installation()),
+                )
                 BASELINES.forEach {
                     sql.execute("CREATE TABLE saved_$it AS SELECT * FROM $it")
                     sql.execute("UPDATE saved_$it SET generation = 0")
@@ -608,6 +662,8 @@ class SyncRunner(
             // A mark for this device alone stays one, or the next sign-in would send it.
             sql.execute("DELETE FROM ${LibraryMirror.READ_REQUESTS} WHERE onlyHere = 0")
         }
+        restoredSubject = null
+        extensionLane?.clearChoices()
         anchors.save(null)
         books?.reset()
     }
@@ -619,6 +675,22 @@ class SyncRunner(
      */
     fun syncNow(): Boolean {
         val running = session ?: return false
+        if ((_status.value as? SyncStatus.Failed)?.failure == RemoteFailure.SIGNED_OUT) {
+            // Restart the halted transport only on an explicit retry. The identity provider
+            // still fences an expired or signed-out account independently of this response.
+            scope.launch {
+                control.withLock {
+                    if (session !== running) return@withLock
+                    try {
+                        replaceConnection(running.connection, takeLibrary = false)
+                    } catch (failure: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        _status.value = SyncStatus.Failed(null, failure.syncDiagnostic(), clock.wallMillis(), null)
+                    }
+                }
+            }
+            return true
+        }
         running.asked.set(true)
         running.request(send = true)
         return true
@@ -756,8 +828,14 @@ class SyncRunner(
      * kept, when this device does not sync. Throws [IllegalArgumentException] for a lock the
      * service would refuse. It does not ask for a sync: see [syncNow].
      */
-    suspend fun queueHiddenLock(lock: HiddenLock): Boolean = SqlSyncStore(database).transaction {
-        queueHiddenLock(lock, clock, session?.engine?.monotonicAnchor ?: anchors.load()) != null
+    suspend fun queueHiddenLock(lock: HiddenLock): Boolean {
+        val running = session
+        val queued = SqlSyncStore(database).transaction {
+            if (running !== session) return@transaction false
+            queueHiddenLock(lock, clock, running?.engine?.monotonicAnchor ?: anchors.load()) != null
+        }
+        if (queued) running?.engine?.signalLibraryWork()
+        return queued
     }
 
     /** Removes the pending lock if the service refused it and it was set aside; one on its way stays. */
@@ -778,13 +856,17 @@ class SyncRunner(
     data class SyncedResume(
         val resume: SyncRecord.Resume,
         val preferOverHistory: Boolean = false,
+        /** Adopted chapter URL to fall back to when [resume]'s chapter is not yet in this device's chapter list. */
+        val fallbackChapterUrl: String? = null,
+        /** Timestamp of [fallbackChapterUrl], when present. */
+        val fallbackOpenedAt: Long? = null,
     )
 
     /**
-     * The latest synced resume record for the novel at ([sourceId], [novelUrl]), or null when
-     * sync is not set up on this device, no resume record is stored for the novel, or a local
-     * resume edit is still queued or uncollected (so the device's pending open wins over a
-     * stored remote record).
+     * The latest settled resume for the novel at ([sourceId], [novelUrl]) — either a stored
+     * remote resume or an adopted marker when a chapter was finished elsewhere without a newer
+     * remote resume — or null when sync is not set up on this device, none is recorded, or a
+     * local resume edit is still queued or uncollected (so the device's pending open wins).
      */
     suspend fun resumeFor(sourceId: Long, novelUrl: String): SyncRecord.Resume? =
         resumeTargetFor(sourceId, novelUrl)?.resume
@@ -828,11 +910,19 @@ class SyncRunner(
             val stored = SyncRecords(sql).resume(novelId)
             val adoptedChapterId = adopted?.first?.let(SyncLimits::url)?.let { SyncIds.chapterId(novelId, it) }
             when {
-                // Only prefer a stored resume over newer local history when it is the remote
-                // resume from another device that ResumeRule actually adopted.
+                // Prefer a remote stored resume over newer local history when it matches the
+                // adopted marker, or is at least as new as the marker (for instance when the
+                // marker could not move because the resume arrived in Incognito or before the
+                // chapter was added to this device's chapter list).
                 stored != null && adopted != null &&
-                    stored.hlc.deviceId != here && stored.chapterId == adoptedChapterId ->
-                    SyncedResume(stored, preferOverHistory = true)
+                    stored.hlc.deviceId != here &&
+                    (stored.chapterId == adoptedChapterId || stored.hlc.wallMillis >= adopted.second) ->
+                    SyncedResume(
+                        resume = stored,
+                        preferOverHistory = true,
+                        fallbackChapterUrl = adopted.first.takeIf { stored.chapterId != adoptedChapterId },
+                        fallbackOpenedAt = adopted.second.takeIf { stored.chapterId != adoptedChapterId },
+                    )
                 // An adopted marker that does not match a remote stored resume (for example, when
                 // another device only marked a chapter read without sending a resume while this
                 // device still holds its own older resume) must resolve to the adopted chapter
@@ -874,12 +964,32 @@ class SyncRunner(
 
     private fun elapsed(): Long = clock.monotonicMillis() ?: clock.wallMillis()
 
+    /** Notifies the running session (if any) when the reader toggles extension sync. */
+    suspend fun onExtensionsSwitchChanged(enabled: Boolean): Unit = control.withLock {
+        val running = session
+        if (running != null) {
+            running.engine.onExtensionsSwitchChanged(enabled)
+        } else if (!enabled) {
+            SqlSyncStore(database).transaction {
+                resetExtensionLane()
+            }
+        }
+    }
+
     /** Runs to its end even when the caller is cancelled, so that [status] is never left behind. */
-    private suspend fun stopSession() = withContext(NonCancellable) {
-        val running = session ?: return@withContext
+    private suspend fun stopSession(reconnectingTo: String? = null) = withContext(NonCancellable) {
+        val running = session
         session = null
         _live.value = null
-        running.ready = false
+        running?.ready = false
+        // The lane may still own the previous local engine after a failed reconnect.
+        val local = extensionLane?.state?.value
+        if (local != null && local.owner.account != reconnectingTo) {
+            extensionLane?.close(local.engine)
+            local.engine.invalidateExtensionSession(dropEdits = false)
+        }
+        if (running == null) return@withContext
+        if (running.engine !== local?.engine) running.engine.invalidateExtensionSession(dropEdits = false)
         running.job.cancelAndJoin()
         // Nobody waits for a sync that will not come.
         running.done.value = Long.MAX_VALUE
@@ -1006,6 +1116,7 @@ class SyncRunner(
                     session.full = Full(at, at + maxOf(heldFor(limit.retryAfterSeconds), RETRY_BASE))
                     limit.report ?: SyncReport()
                 }
+                extensionLane?.afterSync(session.engine, report)
                 val (rejected, waiting, asked, deviceId) = database.transaction { sql ->
                     sql.query(
                         "SELECT (SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NOT NULL), " +
@@ -1020,7 +1131,9 @@ class SyncRunner(
                 if (asked && session.full == null) session.request(send = true)
                 // A fetch may have drained pending edits from sync_changes into sync_outbox; if watch() is not
                 // currently waiting to push them (e.g. edits made offline), send them now instead of showing "Last synced".
-                val followUpSend = !sent && report.unsent && session.full == null && !session.watchPending
+                // A clock-paused extension is still visible as waiting. A second pull cannot send it.
+                val followUpSend = !sent && report.unsent && session.full == null && !session.watchPending &&
+                    (!extensionsEnabled() || session.waits())
                 if (followUpSend) session.request(send = true)
                 if (deviceId != null && this@SyncRunner.session === session) _live.value = LiveSync(session.connection.session, deviceId)
                 Result.success(Triple(report, rejected.toInt(), (session.full != null && session.waits()) to followUpSend))
@@ -1049,7 +1162,10 @@ class SyncRunner(
                 session.needsReconnectSync = nowOffline
                 val untilSending = session.full?.let { (it.until - ended).coerceAtLeast(0) }
                 // Fetching does not put off the next sync that sends.
-                wait = untilSending?.let { minOf(interval, it) } ?: session.left(interval, session.sent)
+                val ordinary = untilSending?.let { minOf(interval, it) } ?: session.left(interval, session.sent)
+                // The extension retry is just another wake. New library changes can always cut it short.
+                val retry = report.extensionRetryAtMillis?.takeIf { untilSending == null && extensionsEnabled() }
+                wait = if (retry == null) ordinary else minOf(ordinary, (retry - now).coerceAtLeast(0))
                 if (!followUpSend) {
                     _status.value = SyncStatus.Synced(
                         report, now, now + wait, maxOf(report.rejected, rejected),
@@ -1085,7 +1201,15 @@ class SyncRunner(
                 failures = 0
                 lastBackoffFailure = null
             }
-            if (failure is SyncAccountException || remote in HALTING) _live.value = null
+            if (failure is SyncAccountException || remote in HALTING) {
+                _live.value = null
+                // A token rejection halts transport. Account expiry, sign-out and account
+                // replacement end the owner through stop/leave, even without another sync.
+                if (failure is SyncAccountException) {
+                    extensionLane?.close(session.engine)
+                    session.engine.invalidateExtensionSession(dropEdits = false)
+                }
+            }
             wait = when {
                 failure is SyncAccountException -> null
                 remote in HALTING -> null
@@ -1098,7 +1222,7 @@ class SyncRunner(
                 else -> interval
             }
             val failedStatus = SyncStatus.Failed(
-                remote, failure.message ?: failure.javaClass.simpleName, now, wait?.let { now + it }, refusal?.quotaCode,
+                remote, failure.syncDiagnostic(), now, wait?.let { now + it }, refusal?.quotaCode,
             )
             if (held > 0) heldFailure = failedStatus
             if (backingOff) lastBackoffFailure = failedStatus
@@ -1250,7 +1374,7 @@ class SyncRunner(
                     val now = clock.wallMillis()
                     _status.value = SyncStatus.Failed(
                         failure = null,
-                        message = failure.message ?: failure.javaClass.simpleName,
+                        message = failure.syncDiagnostic(),
                         at = now,
                         next = now + session.connection.intervalMillis,
                     )
@@ -1270,13 +1394,24 @@ class SyncRunner(
                 val (noted, beyondProgress) = try {
                     val (notes, more) = database.transaction { sql ->
                         sql.query(
-                            "SELECT EXISTS (SELECT 1 FROM sync_changes), " +
-                                "EXISTS (SELECT 1 FROM sync_changes WHERE field != '${LibraryMirror.PROGRESS}')",
+                            "SELECT EXISTS (SELECT 1 FROM sync_changes) " +
+                                "OR (EXISTS (SELECT 1 FROM sync_state WHERE ',' || COALESCE(features, '') || ',' LIKE '%,chapterMarks,%') " +
+                                "AND EXISTS (SELECT 1 FROM sync_mark_actions)) " +
+                                "OR EXISTS (SELECT 1 FROM sync_pending_reconcile), " +
+                                "EXISTS (SELECT 1 FROM sync_changes WHERE field != '${LibraryMirror.PROGRESS}') " +
+                                "OR (EXISTS (SELECT 1 FROM sync_state WHERE ',' || COALESCE(features, '') || ',' LIKE '%,chapterMarks,%') " +
+                                "AND EXISTS (SELECT 1 FROM sync_mark_actions)) " +
+                                "OR EXISTS (SELECT 1 FROM sync_pending_reconcile)",
                         ) { (it.long(0) == 1L) to (it.long(1) == 1L) }
                     }.single()
                     // A fetch meanwhile made edits of the notes, and sent none.
-                    val edits = SqlSyncStore(database).transaction { sendable(SOME_EDITS) }.map { it.edit }
-                    (notes || edits.isNotEmpty()) to (more || edits.size == SOME_EDITS || edits.any { !it.isProgress() })
+                    val (edits, hasExt) = SqlSyncStore(database).transaction {
+                        val lib = sendable(SOME_EDITS)
+                        val ext = !notes && lib.isEmpty() && extensionsEnabled() && hasActionableExtensionEdits(clock.wallMillis())
+                        lib.map { it.edit } to ext
+                    }
+                    if (notes || edits.isNotEmpty()) session.engine.signalLibraryWork()
+                    (notes || edits.isNotEmpty() || hasExt) to (more || hasExt || edits.size == SOME_EDITS || edits.any { !it.isProgress() })
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -1300,7 +1435,13 @@ class SyncRunner(
     }
 
     companion object {
-        private val BASELINES = setOf("sync_categories", "sync_novels", "sync_chapter_states", "sync_resumes")
+        private fun Throwable.syncDiagnostic(): String =
+            message?.takeUnless { it.contains("https:", ignoreCase = true) || it.contains("http:", ignoreCase = true) }
+                ?: javaClass.simpleName
+
+        private val BASELINES = setOf(
+            "sync_categories", "sync_novels", "sync_chapter_states", "sync_resumes", "sync_repos", "sync_sources", "sync_extension_tombstones",
+        )
         private val SAVED = BASELINES + "sync_state"
 
         /** With this many edits waiting, one of them is surely more than a place. */

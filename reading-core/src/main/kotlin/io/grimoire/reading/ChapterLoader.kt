@@ -2,6 +2,7 @@ package io.grimoire.reading
 
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.reading.storage.SavedChapterRepository
+import io.grimoire.reading.storage.SavedChapterRead
 import io.grimoire.reading.storage.ChapterStorageObservation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -24,7 +25,22 @@ sealed interface ChapterPageAccess {
 }
 
 /** Selects original pages. Presentation transforms and user-facing errors belong to callers. */
-class ChapterLoader(private val savedChapters: SavedChapterRepository) {
+class ChapterLoader(
+    private val savedChapters: SavedChapterRepository,
+    private val snapshots: SavedChapterRepository = savedChapters,
+) {
+    /** After Incognito, only register a writer for the exact content still on the page. */
+    suspend fun observeCurrent(key: ChapterKey, loaded: LoadedChapter): ChapterStorageObservation? {
+        val current = savedChapters.readObserved(key)
+        return current.observation?.takeIf {
+            if (loaded.origin == ChapterOrigin.SAVED) current.pages == loaded.pages && current.cacheRevision == loaded.cacheRevision
+            else current.pages == null
+        }
+    }
+
+    suspend fun load(key: ChapterKey?, readOnly: Boolean, sourceAccess: suspend () -> ChapterPageAccess): LoadedChapter =
+        loadPages(key, null, readOnly, sourceAccess)
+
     /**
      * A null key means the caller has no stored novel identity. Only absence permits fallback;
      * empty saved/preloaded lists are present. Storage/source failures propagate unchanged.
@@ -34,9 +50,19 @@ class ChapterLoader(private val savedChapters: SavedChapterRepository) {
         key: ChapterKey?,
         preloaded: List<NovelPage>? = null,
         sourceAccess: suspend () -> ChapterPageAccess,
+    ): LoadedChapter = loadPages(key, preloaded, readOnly = false, sourceAccess)
+
+    private suspend fun loadPages(
+        key: ChapterKey?,
+        preloaded: List<NovelPage>?,
+        readOnly: Boolean,
+        sourceAccess: suspend () -> ChapterPageAccess,
     ): LoadedChapter {
         currentCoroutineContext().ensureActive()
-        val saved = key?.let { savedChapters.readObserved(it) }
+        val saved = key?.let {
+            if (readOnly) snapshots.readSnapshot(it)?.let { snapshot -> SavedChapterRead(snapshot.pages, snapshot.cacheRevision, null) }
+            else savedChapters.readObserved(it)
+        }
         currentCoroutineContext().ensureActive()
         val savedPages = saved?.pages
         if (savedPages != null) return LoadedChapter(savedPages, ChapterOrigin.SAVED, saved.cacheRevision, saved.observation)

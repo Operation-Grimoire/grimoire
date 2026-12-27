@@ -14,6 +14,7 @@ import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.app.R
+import io.grimoire.reading.storage.ReadingPeriod
 import io.grimoire.app.util.ContentLanguages
 import io.grimoire.api.source.feature.ConfigurableSource
 import io.grimoire.api.source.epub.EpubSource
@@ -70,7 +71,6 @@ import io.grimoire.app.extension.ExtensionInstallCoordinator
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.serving
 import io.grimoire.app.extension.InstallState
-import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.ui.screen.updates.text
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
@@ -132,6 +132,7 @@ class NovelDetailViewModel @Inject constructor(
     private val authManager: HiddenCategoriesAuthManager,
     private val analytics: io.grimoire.app.data.analytics.Analytics,
     syncRunner: io.grimoire.app.data.sync.SyncRunner,
+    resets: io.grimoire.app.data.reading.ContinueResets,
 ) : ViewModel() {
 
     /** Resources in the in-app UI language, for error text surfaced to the screen. */
@@ -236,17 +237,10 @@ class NovelDetailViewModel @Inject constructor(
         item?.let { states[it.packageName] }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val pendingTofu: StateFlow<TofuConfirmationRequest?> = installCoordinator.pendingTofu
-    val pendingSystemInstall: StateFlow<File?> = installCoordinator.pendingSystemInstall
 
     fun installMissingSource() {
         missingSourceAvailable.value?.let { installCoordinator.install(it.remote) }
     }
-
-    fun claimPendingSystemInstall(file: File): Boolean = installCoordinator.claimPendingSystemInstall(file)
-    fun onSystemInstallResult() = installCoordinator.onSystemInstallResult()
-    fun approveTofu() = installCoordinator.approveTofu()
-    fun declineTofu() = installCoordinator.declineTofu()
 
     /**
      * Diff produced by the most recent user-triggered [refresh]; the screen shows it as
@@ -310,18 +304,19 @@ class NovelDetailViewModel @Inject constructor(
         .flatMapLatest { id -> if (id > 0L) readingHistoryDao.latestForNovel(id) else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val syncedResume: StateFlow<SyncRunner.SyncedResume?> = combine(
+    // A pull may change only the unread stamp. Do not conflate equal resume targets.
+    private val syncedResume = combine(
         syncRunner.synced.onStart { emit(Unit) },
         latestReadingHistory,
     ) { _, _ -> Unit }
         .map { syncRunner.resumeTargetFor(canonicalSourceId, novelUrl) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val resolvedResume: StateFlow<ResolvedResume?> = combine(
         chapters,
         latestReadingHistory,
         syncedResume,
-    ) { list, history, target ->
+        resets.changes,
+    ) { list, history, target, _ ->
         resolveResume(
             sourceId = canonicalSourceId,
             novelUrl = novelUrl,
@@ -330,6 +325,9 @@ class NovelDetailViewModel @Inject constructor(
             latestHistoryOpenedAt = history?.openedAt,
             syncedResume = target?.resume,
             preferSyncedResume = target?.preferOverHistory == true,
+            fallbackSyncedChapterUrl = target?.fallbackChapterUrl,
+            fallbackSyncedOpenedAt = target?.fallbackOpenedAt,
+            timing = resets.times(canonicalSourceId, novelUrl, list),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -844,6 +842,7 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     private suspend fun loadNovel(forceRefresh: Boolean) {
+        val viewing = incognitoManager.period.value
         val src = source ?: run {
             failWithoutSource()
             _isLoadingNovel.value = false
@@ -857,7 +856,7 @@ class NovelDetailViewModel @Inject constructor(
                 val fresh = existing.favorite || age < BROWSE_TTL_MS
                 if (fresh) {
                     // Re-opening a cached novel extends its prune grace window.
-                    if (!existing.favorite) {
+                    if (!existing.favorite && viewing.canRecordIn(incognitoManager.period.value)) {
                         novelDao.touchAccessed(existing.id, System.currentTimeMillis())
                         recordBrowseHistory(existing.id, existing.url, existing.title, existing.thumbnailUrl)
                     }
@@ -892,6 +891,7 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     private suspend fun fetchFromNetwork(src: Source, userAsked: Boolean) {
+        val viewing = incognitoManager.period.value
         _isLoadingNovel.value = true
         _novelError.value = null
         _novelErrorNeedsSource.value = false
@@ -912,6 +912,7 @@ class NovelDetailViewModel @Inject constructor(
                 categoryId = existing?.categoryId,
                 url = novelUrl,
                 lastReadAt = existing?.lastReadAt ?: 0L,
+                lastAccessedAt = viewing.accessTime(incognitoManager.period.value, existing?.lastAccessedAt),
                 notifyOnNewChapters = existing?.notifyOnNewChapters ?: false,
                 notifyOnNewLockedChapters = existing?.notifyOnNewLockedChapters ?: false,
                 autoDownloadNewChapters = existing?.autoDownloadNewChapters ?: false,
@@ -927,7 +928,7 @@ class NovelDetailViewModel @Inject constructor(
             ))
             cachedNovelId = existing?.id ?: upsertId
             _liveNovelId.value = cachedNovelId
-            if (existing?.favorite != true) {
+            if (existing?.favorite != true && viewing.canRecordIn(incognitoManager.period.value)) {
                 recordBrowseHistory(cachedNovelId, novel.url, novel.title, novel.thumbnailUrl)
             }
             novelDao.getById(cachedNovelId)?.let { show(it, details = false) }
@@ -1308,6 +1309,7 @@ internal fun Novel.toEntity(
     overrideGenres: String? = null,
     userRating: Int? = null,
     readerTextAlign: Int = 0,
+    lastAccessedAt: Long = System.currentTimeMillis(),
 ) = NovelEntity(
     id = existingId,
     sourceId = sourceId,
@@ -1323,7 +1325,7 @@ internal fun Novel.toEntity(
     chapterSortOrder = chapterSortOrder,
     categoryId = categoryId,
     lastReadAt = lastReadAt,
-    lastAccessedAt = System.currentTimeMillis(),
+    lastAccessedAt = lastAccessedAt,
     rating = rating,
     ratingCount = ratingCount,
     language = language.takeIf { it != Language.UNKNOWN && it != Language.MULTI }?.displayName,
@@ -1382,3 +1384,7 @@ private fun ChapterEntity.toChapter() = Chapter(
     translator = translator,
     locked = locked,
 )
+
+/** A metadata refresh can outlive the public or private visit that requested it. */
+internal fun ReadingPeriod.accessTime(current: ReadingPeriod, previous: Long?): Long =
+    if (canRecordIn(current)) System.currentTimeMillis() else previous ?: 0L

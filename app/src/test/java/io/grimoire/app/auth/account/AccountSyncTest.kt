@@ -217,6 +217,28 @@ class AccountSyncTest {
         assertEquals(listOf("sub-a", "sub-b"), remotesFor.distinct())
     }
 
+    @Test fun repositoriesAloneStillWaitForConsentBeforeOpeningTheNextAccount() = runTest {
+        install.exec("INSERT INTO repos(name,indexUrl,enabled,addedAt) VALUES('Books','https://books.example.org/index.json',1,1)")
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        identity.expire()
+        runCurrent()
+        remote.calls.clear()
+        identity.signIn(other)
+        runCurrent()
+        assertTrue(sync.state.value.libraryChoice)
+        assertNull(runner.connection)
+        assertTrue(remote.calls.isEmpty())
+        assertEquals(listOf(reader.subject), remotesFor)
+        assertEquals(1L, count("repos"))
+        sync.takeLibrary(other.subject)
+        runCurrent()
+        assertEquals(other.subject, runner.connection?.account)
+        assertEquals(listOf(reader.subject, other.subject), remotesFor)
+    }
+
     @Test fun anAccountChangeLeavesThenAsksAboutTheLibrary() = runTest {
         addNovel(1)
         val identity = FakeIdentity(AccountState.SignedIn(reader))
@@ -314,14 +336,14 @@ class AccountSyncTest {
         identity.signIn(other)
         runCurrent()
         assertEquals(AccountState.Loading, identity.state.value)
-        assertEquals(listOf("sub-a", "sub-b"), remotesFor.distinct())
-        // It waits for the person's answer about the library, and started nothing for the old account.
-        assertEquals("sub-b", remotesFor.last())
+        // Wait for the library decision before even resolving the endpoint or making a remote.
+        assertEquals(listOf("sub-a"), remotesFor)
         assertNull(runner.connection)
         assertEquals(0L, count("sync_state"))
         sync.takeLibrary(other.subject)
         runCurrent()
         assertEquals("sub-b", runner.connection?.account)
+        assertEquals(listOf("sub-a", "sub-b"), remotesFor)
         assertEquals("sub-b", install.text("SELECT account FROM sync_owner"))
     }
 

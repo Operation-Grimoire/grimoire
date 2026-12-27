@@ -1,6 +1,11 @@
 package io.grimoire.app.ui.screen.settings.account
 
 import android.text.BidiFormatter
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import io.grimoire.app.ui.screen.extensions.LocalExtensionSync
+import io.grimoire.app.ui.settings.SettingsSwitchRow
+import io.grimoire.ui.icon.Extension
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -10,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,10 +50,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.ui.cloud.RepositoryAddressNotice
 import io.grimoire.app.auth.account.AccountConfig
 import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
+import io.grimoire.app.ui.screen.extensions.extensionSubject
 import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
@@ -243,13 +252,14 @@ private fun SignedInBody(
 ) {
     val browser = LocalUriHandler.current
     val context = LocalContext.current
-    val openManageAccount: () -> Unit = {
+    fun openAccountPage(url: String) {
         try {
-            manageAccount(browser::openUri)
+            browser.openUri(url)
         } catch (_: IllegalArgumentException) {
             Toast.makeText(context, R.string.account_problem_no_browser, Toast.LENGTH_SHORT).show()
         }
     }
+    val openManageAccount: () -> Unit = { manageAccount(::openAccountPage) }
     val line = syncLineOf(state.sync)
     // The limit message has its own "Manage account" button.
     val atLimit = !state.libraryChoice && line.showManageAccount
@@ -288,15 +298,36 @@ private fun SignedInBody(
             SignOutButton(onSignOut)
         }
     }
+    val extensionSync = LocalExtensionSync.current
+    val choices = extensionSync?.state?.collectAsState()?.value?.takeIf { it.account == state.extensionSubject() }?.choices
     if (bookLockerUsage != null) {
         BookLockerStorageItem(bookLockerUsage)
+    }
+    TextButton(
+        onClick = { openAccountPage(BOOK_LOCKER_ACCOUNT) },
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) {
+        Text(stringResource(R.string.book_locker_manage_files))
+    }
+    if (extensionSync != null && choices != null) {
+        SettingsSwitchRow(
+            entry = SettingEntry.SyncExtensions,
+            checked = choices.enabled,
+            onCheckedChange = extensionSync::answer,
+            subtitle = stringResource(R.string.extsync_subtitle),
+            icon = AppIcons.Extension,
+        )
+        RepositoryAddressNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
     }
     ListItem(
         leadingContent = { Icon(AppIcons.Info, contentDescription = null) },
         headlineContent = { Text(stringResource(R.string.account_what_syncs)) },
         modifier = Modifier.clickable { showWhatSyncs = true },
     )
-    if (showWhatSyncs) WhatSyncsSheet(onDismiss = { showWhatSyncs = false })
+    if (showWhatSyncs) WhatSyncsSheet(
+        choices != null || (state.libraryChoice && extensionSync != null),
+        onDismiss = { showWhatSyncs = false },
+    )
 }
 
 @Composable
@@ -305,12 +336,14 @@ private fun BookLockerStorageItem(usage: BookLockerUsage) {
     val bidi = BidiFormatter.getInstance()
     val used = bidi.unicodeWrap(Formatter.formatShortFileSize(context, usage.usedBytes))
     val limit = bidi.unicodeWrap(Formatter.formatShortFileSize(context, usage.limitBytes))
-    val usageText = stringResource(R.string.book_locker_storage_usage, used, limit)
-    val spoken = stringResource(R.string.book_locker_storage_a11y, used, limit)
+    @Composable fun label(value: String) =
+        if (usage.trial) stringResource(R.string.book_locker_trial, value) else value
+    val usageText = label(stringResource(R.string.book_locker_storage_usage, used, limit))
+    val spoken = stringResource(R.string.book_locker_storage_a11y, used, label(limit))
     ListItem(
         leadingContent = { Icon(AppIcons.Storage, contentDescription = null) },
         headlineContent = { Text(stringResource(R.string.book_locker_title)) },
-        trailingContent = {
+        supportingContent = {
             Text(
                 text = usageText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -328,9 +361,12 @@ private fun SignOutButton(onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WhatSyncsSheet(onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+private fun WhatSyncsSheet(extensions: Boolean, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             SheetTitle(stringResource(R.string.account_what_syncs))
             listOf(
                 R.string.account_what_syncs_library,
@@ -343,12 +379,21 @@ private fun WhatSyncsSheet(onDismiss: () -> Unit) {
                     colors = sheetListItemColors(),
                 )
             }
-            Text(
-                stringResource(R.string.account_what_syncs_local),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            if (extensions) {
+                ListItem(
+                    headlineContent = { Text(SettingEntry.SyncExtensions.titleText) },
+                    supportingContent = { Text(stringResource(R.string.extsync_detail)) },
+                    colors = sheetListItemColors(),
+                )
+            }
+            listOf(R.string.account_what_syncs_private, if (extensions) R.string.extsync_footer else R.string.account_what_syncs_local).forEach { note ->
+                Text(
+                    stringResource(note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }
@@ -468,5 +513,7 @@ private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
         }
     }
 }
+
+internal const val BOOK_LOCKER_ACCOUNT = "${AccountConfig.PORTAL}/account"
 
 internal fun manageAccount(open: (String) -> Unit) = open(AccountConfig.PORTAL)

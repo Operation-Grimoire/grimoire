@@ -149,7 +149,7 @@ class ChapterObservationQueriesTest {
         read("/4", 600, here = true)
         // The same, and since moved to another source or address, where the receipt does not follow it.
         read("/9", 650)
-        app.exec("INSERT INTO read_requests SELECT id, 1, 0, 2 FROM chapters WHERE url = '/9'")
+        app.exec("INSERT INTO read_requests (chapterId, read, at, onlyHere) SELECT id, 1, 0, 2 FROM chapters WHERE url = '/9'")
         // At the same address in another source, read here in Incognito: opened there, not in this one.
         val other = app.save(NovelEntity(sourceId = 8, url = "/n1", title = "Elsewhere", favorite = true))
         app.exec("INSERT INTO reading_state_receipts VALUES (?, '/3', '')",

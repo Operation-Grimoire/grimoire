@@ -39,13 +39,13 @@ class CrashLogStore @Inject constructor(
      * failed write must never mask the original crash.
      */
     fun save(throwable: Throwable, thread: Thread) {
-        runCatching { file.writeText(buildReport(throwable, thread)) }
+        runCatching { file.writeText(redactReportAddresses(buildReport(throwable, thread))) }
     }
 
     fun hasPendingCrash(): Boolean = file.exists()
 
     fun readPending(): String? = runCatching {
-        file.takeIf { it.exists() }?.readText()
+        file.takeIf { it.exists() }?.readText()?.let(::redactReportAddresses)
     }.getOrNull()
 
     fun clear() {
@@ -97,6 +97,11 @@ class CrashLogStore @Inject constructor(
     }
 }
 
+// A URL may occur in a cause, a breadcrumb, an encoded redirect or an older saved report.
+// Drop the rest of that line, including quoted/escaped payloads and whitespace in invalid URLs.
+private val reportAddress = Regex("""(?i)https?(?::|%3a)[^\r\n]*""")
+internal fun redactReportAddresses(text: String) = reportAddress.replace(text, "[address omitted]")
+
 private const val CRASH_REPO = "Operation-Grimoire/grimoire"
 
 // GitHub serves the prefilled "new issue" page over GET, so the whole report
@@ -111,11 +116,12 @@ private const val MAX_URL_BODY = 6000
  * leaves room for the user to describe what they were doing.
  */
 fun buildCrashIssueUrl(report: String): String {
-    val title = report.lineSequence().firstOrNull()?.take(120)?.ifBlank { null } ?: "App crash"
-    val log = if (report.length > MAX_URL_BODY) {
-        report.take(MAX_URL_BODY) + "\n…(truncated — use \"Copy details\" for the full log)"
+    val safeReport = redactReportAddresses(report)
+    val title = safeReport.lineSequence().firstOrNull()?.take(120)?.ifBlank { null } ?: "App crash"
+    val log = if (safeReport.length > MAX_URL_BODY) {
+        safeReport.take(MAX_URL_BODY) + "\n…(truncated — use \"Copy details\" for the full log)"
     } else {
-        report
+        safeReport
     }
     val body = buildString {
         appendLine("**What were you doing when the app crashed?**")

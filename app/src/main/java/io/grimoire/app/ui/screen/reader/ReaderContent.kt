@@ -16,6 +16,7 @@ import io.grimoire.reading.anchor.ReaderCheckpointLoad
 import io.grimoire.reading.anchor.ReaderCheckpoints
 import io.grimoire.reading.anchor.LegacyReaderViewport
 import io.grimoire.reading.place.effectivePlace
+import io.grimoire.reading.place.startsOver
 import io.grimoire.reading.storage.ChapterStorageObservation
 import java.util.Collections
 import java.util.UUID
@@ -23,14 +24,19 @@ import java.util.UUID
 /** Atomically published load. Audio keeps its previous input; the screen uses the mapped body. */
 internal class ReaderContent(
     val chapterId: Long, val projection: ReadingProjection, val pages: List<NovelPage>,
-    val storageObservation: ChapterStorageObservation? = null,
-    val checkpoint: ReaderCheckpointLoad? = null,
+    storageObservation: ChapterStorageObservation? = null,
+    checkpoint: ReaderCheckpointLoad? = null,
     val loaded: LoadedChapter? = null,
     val opening: PageTarget? = null,
     /** By canonical ordinal, the text of pages that read better than they are stored. See [WrappedLines]. */
     private val readable: Map<Int, String> = emptyMap(),
     private val suppressRestoreNotice: Boolean = false,
 ) {
+    var storageObservation = storageObservation
+        private set
+    var checkpoint = checkpoint
+        private set
+
     // Stable lazy-item identity for this load; not a measured-layout or persistence/session token.
     val loadKey: String = UUID.randomUUID().toString()
 
@@ -47,11 +53,20 @@ internal class ReaderContent(
     fun prepared(checkpoint: ReaderCheckpointLoad, opening: PageTarget?, suppressRestoreNotice: Boolean = false) =
         ReaderContent(chapterId, projection, pages, storageObservation, checkpoint, loaded, opening, readable, suppressRestoreNotice)
 
+    /** Attach a writer to the same page after Incognito without moving its viewport. */
+    fun resumeRecording(observation: ChapterStorageObservation, load: ReaderCheckpointLoad) {
+        storageObservation = observation
+        checkpoint = load
+    }
+
     fun target(): PageTarget = shown ?: opening ?: PageTarget(0)
 
     /** What to say about the place. One that this device lost does not matter when the chapter opens at its synced place. */
-    fun notice(): ReaderPositionMessage? = if (suppressRestoreNotice) null else checkpoint?.restore?.notice?.let(::readerPositionMessage)
-        ?.takeUnless { it == ReaderPositionMessage.LOST && opening != null && opening.index != checkpoint.restore.viewport.index }
+    fun notice(): ReaderPositionMessage? = if (suppressRestoreNotice) null else checkpoint?.restore?.let { restore ->
+        restore.notice?.let(::readerPositionMessage)?.takeUnless {
+            it == ReaderPositionMessage.LOST && opening != null && opening.index != restore.viewport.index
+        }
+    }
 }
 
 /** Production preparation, also exercised with real Room in instrumentation. No restore callback writes. */
@@ -61,10 +76,11 @@ internal suspend fun prepareReaderCheckpoint(
     legacy: LegacyReaderViewport?,
     readProgress: Float = 0f,
     read: Boolean = true,
-    resetToStart: Boolean = !read && readProgress.toDouble().let { it.isFinite() && it >= 1.0 },
+    resetToStart: Boolean = startsOver(readProgress.toDouble()),
+    readOnly: Boolean = false,
 ): ReaderContent {
     val place = effectivePlace(read, readProgress.toDouble())
-    val load = checkpoints.open(content.projection, content.storageObservation, if (resetToStart) null else legacy)
+    val load = checkpoints.open(content.projection, content.storageObservation.takeUnless { readOnly }, if (resetToStart) null else legacy)
     if (resetToStart) {
         return content.prepared(load, PageTarget(0), suppressRestoreNotice = true)
     }

@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="other">%1$d novel dalam cache yang belum Anda simpan atau baca</item></plurals>
     <string name="data_chapter_text">Teks bab</string>
     <string name="data_chapter_images">Gambar bab</string>
-    <string name="data_book_files">File EPUB yang diimpor</string>
+    <string name="data_book_files">Buku yang diimpor</string>
+    <string name="data_removed_books">File buku yang dihapus</string>
+    <string name="data_delete_removed_title">Hapus file buku yang telah dihapus dari koleksi?</string>
+    <string name="data_delete_files">Hapus file</string>
+    <string name="data_clear_removed_message">Hapus %1$s dari perangkat ini? File yang tidak ada di Book Locker tidak dapat diunduh lagi.</string>
+    <string name="data_clear_removed_failed">Sebagian file tidak dapat dihapus. Coba lagi.</string>
     <string name="data_cover_cache">Cache sampul</string>
     <string name="data_database">Data pustaka</string>
     <string name="data_installer_files">File penginstal</string>

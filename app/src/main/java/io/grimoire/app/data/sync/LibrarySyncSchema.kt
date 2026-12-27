@@ -33,7 +33,67 @@ internal object LibrarySyncSchema {
             id TEXT NOT NULL UNIQUE
         )
         """,
+        // Local installation provenance is independent of account membership. No signing grant.
+        "CREATE TABLE IF NOT EXISTS extension_origins (pkg TEXT PRIMARY KEY NOT NULL, address TEXT NOT NULL, " +
+            "signer TEXT NOT NULL, version INTEGER NOT NULL)",
+        // File and Android package commits cannot participate in Room. Recover a confirmed change
+        // only for the owner who requested it and only while that account still has sync enabled.
+        "CREATE TABLE IF NOT EXISTS extension_pending (pkg TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, " +
+            "address TEXT NOT NULL, signer TEXT NOT NULL, version INTEGER NOT NULL, removing INTEGER NOT NULL, attempt TEXT NOT NULL)",
+        // Durable bulk read/unread actions captured at commit time, separate from sync_changes.
+        """
+        CREATE TABLE IF NOT EXISTS sync_mark_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            novelLocalId INTEGER NOT NULL,
+            read INTEGER NOT NULL,
+            at INTEGER NOT NULL,
+            epoch TEXT,
+            changeStartId INTEGER NOT NULL DEFAULT 0,
+            changeEndId INTEGER NOT NULL DEFAULT 0
+        )
+        """,
+        // Chapters belonging to a durable bulk mark action; removed as bounded chunks queue them.
+        """
+        CREATE TABLE IF NOT EXISTS sync_mark_action_chapters (
+            actionId INTEGER NOT NULL,
+            chapterId INTEGER NOT NULL,
+            changed INTEGER NOT NULL,
+            PRIMARY KEY (actionId, chapterId),
+            FOREIGN KEY (actionId) REFERENCES sync_mark_actions(id) ON DELETE CASCADE
+        )
+        """,
+        "CREATE UNIQUE INDEX IF NOT EXISTS index_sync_mark_action_chapters_chapter ON sync_mark_action_chapters (chapterId)",
+        // Previously mirrored novels removed from the library, so re-adding or restoring them
+        // replays stored sync state instead of treating stale local rows as fresh first-import choices.
+        """
+        CREATE TABLE IF NOT EXISTS sync_removed_novels (
+            novelId INTEGER PRIMARY KEY NOT NULL REFERENCES novels(id) ON DELETE CASCADE,
+            syncId TEXT NOT NULL
+        )
+        """,
+        // A restore can drop a chapter while the book is out of the library.
+        // Remember only its last synced place until the book returns.
+        """
+        CREATE TABLE IF NOT EXISTS sync_removed_places (
+            novelId INTEGER NOT NULL REFERENCES sync_removed_novels(novelId) ON DELETE CASCADE,
+            chapterUrl TEXT NOT NULL,
+            fraction REAL NOT NULL,
+            PRIMARY KEY (novelId, chapterUrl)
+        )
+        """,
     ).map { it.trimIndent() }
+
+    /** Creates any mirror tables added in database version 43 and cleans up removed trigger artifacts. */
+    fun upgrade(sql: SyncSql) {
+        SyncSchema.upgrade(sql)
+        val requests = SyncSchema.columns(sql, "read_requests")
+        if (requests.isNotEmpty() && "requestHlc" !in requests) sql.execute("ALTER TABLE read_requests ADD COLUMN requestHlc TEXT")
+        statements.drop(SyncSchema.statements.size).forEach { sql.execute(it) }
+        sql.execute("DROP TRIGGER IF EXISTS ${LibraryMirror.PREFIX}chapter_requested")
+        LibraryMirror.upgradePrivateTriggersIfPresent(sql)
+        LibraryMirror.rememberRemovedNovels(sql)
+        LibraryMirror.upgradeCaptureIfPresent(sql)
+    }
 
     /**
      * The account this device's library was last synced for. It stays when the device
@@ -75,6 +135,16 @@ internal val MIGRATION_39_40 = object : Migration(39, 40) {
         SyncSchema.upgrade(sql)
         healStrayLocalBooks(sql)
     }
+}
+
+/**
+ * Upgrades the sync tables for reading-core 0.9.0 (advertised service features, whole-list
+ * chapter marks outbox fields, and extension sync tables). Every existing row stays. Once new
+ * sync record tables are added, a device that already syncs runs one full pull to populate them.
+ * Older app versions cannot open a database upgraded to version 43.
+ */
+internal val MIGRATION_42_43 = object : Migration(42, 43) {
+    override fun migrate(db: SupportSQLiteDatabase) = LibrarySyncSchema.upgrade(SupportSyncSql(db))
 }
 
 /**

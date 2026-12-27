@@ -14,7 +14,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 
 internal fun restoreBackupPreferences(prefs: MutablePreferences, preferences: List<BackupPreference>) {
     for (p in preferences) {
-        if (p.key == CLOUD_INTRO_SEEN_KEY ||
+        if (p.key in localExtensionPreferences ||
+            p.key == CLOUD_INTRO_SEEN_KEY ||
             p.key == READING_HISTORY_CLEARED_AT_KEY ||
             p.key.startsWith(AUTOMATIC_BACKUP_REGISTRY_PREFIX) ||
             p.key.startsWith(SOURCE_ID_MIGRATION_KEY_PREFIX)) continue

@@ -165,7 +165,12 @@
     </plurals>
     <string name="data_chapter_text">نص الفصول</string>
     <string name="data_chapter_images">صور الفصول</string>
-    <string name="data_book_files">ملفات EPUB المستوردة</string>
+    <string name="data_book_files">الكتب المستوردة</string>
+    <string name="data_removed_books">ملفات الكتب التي أزلتها</string>
+    <string name="data_delete_removed_title">هل تريد حذف ملفات الكتب التي تمت إزالتها؟</string>
+    <string name="data_delete_files">حذف الملفات</string>
+    <string name="data_clear_removed_message">هل تريد حذف %1$s من هذا الجهاز؟ إذا لم تكن هذه الملفات في Book Locker، فلن تتمكن من تنزيلها مجددًا.</string>
+    <string name="data_clear_removed_failed">تعذّر حذف كل الملفات. حاول مرة أخرى.</string>
     <string name="data_cover_cache">ذاكرة تخزين الأغلفة المؤقتة</string>
     <string name="data_database">بيانات المكتبة</string>
     <string name="data_installer_files">ملفات التثبيت</string>

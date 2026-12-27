@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">最近, 上次閱讀</string>
-    <string name="search_words_incognito">隱私, 暫停歷史紀錄</string>
+    <string name="search_words_incognito">隱私、歷史記錄、閱讀進度、同步</string>
     <string name="search_words_update_problems">警告, 錯誤, 失敗</string>
     <string name="search_words_parallel_downloads">同時, 平行, 速度</string>
     <string name="search_words_update_check">新版本, 升級</string>

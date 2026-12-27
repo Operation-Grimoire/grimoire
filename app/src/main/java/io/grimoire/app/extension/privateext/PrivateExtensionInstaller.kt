@@ -2,7 +2,10 @@ package io.grimoire.app.extension.privateext
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.grimoire.app.data.local.entity.RepoEntity
+import io.grimoire.app.extension.InstallSelection
+import io.grimoire.app.extension.ParsedExtensionArchive
+import io.grimoire.app.extension.StagedExtension
+import io.grimoire.app.extension.SigningGroup
 import io.grimoire.app.extension.ExistingExtensionCopy
 import io.grimoire.app.extension.ExtensionInfo
 import io.grimoire.app.extension.ExtensionInstallException
@@ -30,64 +33,82 @@ import javax.inject.Singleton
  * No dex code is ever loaded before commit succeeds.
  */
 @Singleton
-class PrivateExtensionInstaller @Inject constructor(
-    @ApplicationContext private val context: Context,
+class PrivateExtensionInstaller internal constructor(
     private val downloader: ExtensionInstaller,
     private val store: PrivateExtensionStore,
-    private val parser: ExtensionPackageParser,
     private val trust: ExtensionTrust,
-    private val extensionManager: ExtensionManager,
+    private val parse: (File) -> ParsedExtensionArchive?,
+    private val installed: (String) -> ExistingExtensionCopy?,
+    private val awaitReady: suspend () -> Unit,
+    private val refresh: suspend (String) -> ExtensionInfo?,
 ) {
-    suspend fun install(
-        entry: RemoteExtension,
-        repo: RepoEntity,
-        allowReinstall: Boolean = false,
-        tofuApproved: Boolean = false,
-        onState: (InstallState) -> Unit = {},
-    ): Result<ExtensionInfo> = withContext(Dispatchers.IO) {
-        runCatching {
-            val expectedSha = entry.sha256?.trim()
-            if (expectedSha.isNullOrEmpty()) {
-                throw ExtensionInstallException(
-                    ExtensionInstallFailureReason.MISSING_SHA256,
-                    "Extension index entry is missing a SHA-256 digest for ${entry.pkg}.",
-                )
-            }
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        downloader: ExtensionInstaller,
+        store: PrivateExtensionStore,
+        parser: ExtensionPackageParser,
+        trust: ExtensionTrust,
+        manager: ExtensionManager,
+    ) : this(
+        downloader, store, trust,
+        { parser.parseArchive(context.packageManager, it) },
+        { parser.getInstalledPackageSummary(context.packageManager, it) },
+        manager::awaitReady,
+        { manager.refresh(); manager.findInstalledInfo(it) },
+    )
 
-            val staging = store.newStagingFile(entry.pkg)
-            var committed = false
-            try {
-                onState(InstallState.Downloading(0L, 0L))
-                val downloaded = downloader.downloadToFile(
-                    apkUrl = entry.url,
-                    targetFile = staging,
-                    expectedSha256 = expectedSha,
-                ) { read, total ->
-                    onState(InstallState.Downloading(read, total))
-                }.getOrElse { error ->
-                    throw mapDownloadError(error)
-                }
-
-                val info = verifyAndCommit(
-                    stagingFile = downloaded.file,
-                    actualSha256 = downloaded.sha256,
-                    entry = entry,
-                    repoIndexUrl = repo.indexUrl,
-                    allowReinstall = allowReinstall,
-                    tofuApproved = tofuApproved,
-                    onState = onState,
-                )
-                committed = true
-                info
-            } finally {
-                if (!committed) staging.delete()
+    internal suspend fun stage(selection: InstallSelection, onState: (InstallState) -> Unit): StagedExtension {
+        awaitReady()
+        val entry = selection.entry
+        val file = store.newStagingFile(entry.pkg)
+        try {
+            val expected = entry.sha256?.takeIf { it.isNotBlank() }
+            if (expected == null && !selection.system) {
+                throw ExtensionInstallException(ExtensionInstallFailureReason.MISSING_SHA256, "Missing digest")
             }
+            selection.requireCurrent()
+            val download = downloader.downloadToFile(entry.url, file, expected) { read, total ->
+                onState(InstallState.Downloading(read, total))
+            }.getOrElse { throw mapDownloadError(it) }
+            check(file.setReadOnly())
+            onState(InstallState.Verifying)
+            val parsed = parse(file)
+            // A digest-less custom listing is allowed only in system mode.
+            // Bind the exact downloaded bytes to this selection in either mode.
+            val bound = selection.copy(entry = entry.copy(sha256 = expected ?: download.sha256))
+            trust.verifyArchive(
+                bound.entry, selection.repo.indexUrl, download.sha256, parsed,
+                installed(entry.pkg), readExistingPrivateCopy(entry.pkg),
+                selection.reinstall, tofuApproved = true, system = selection.system,
+            )
+            return StagedExtension(bound, file, download.sha256, requireNotNull(parsed?.currentSigner))
+                .also { it.checkIdentity(parsed?.currentSigner) }
+        } catch (error: Throwable) {
+            file.delete()
+            throw error
         }
+    }
+
+    internal suspend fun recheck(apk: StagedExtension) {
+        val parsed = parse(apk.file)
+        apk.checkIdentity(parsed?.currentSigner)
+        trust.verifyArchive(
+            apk.entry, apk.repo.indexUrl, apk.digest, parsed,
+            installed(apk.entry.pkg), readExistingPrivateCopy(apk.entry.pkg),
+            apk.selection.reinstall, tofuApproved = true, system = apk.selection.system,
+        )
+    }
+
+    internal suspend fun commit(apk: StagedExtension, approval: SigningGroup?) {
+        verifyAndCommit(
+            apk.file, apk.digest, apk.entry, apk.repo.indexUrl,
+            apk.selection.reinstall, tofuApproved = approval == apk.group, onState = {}, staged = apk,
+        )
     }
 
     /**
      * Local-file entry point running the exact same verify + read-only commit +
-     * hot-reload pipeline as [install], without HTTP. Used by instrumented tests.
+     * hot-reload pipeline as [commit], without HTTP. Used by instrumented tests.
      */
     suspend fun installFromFile(
         sourceFile: File,
@@ -127,12 +148,12 @@ class PrivateExtensionInstaller @Inject constructor(
         allowReinstall: Boolean,
         tofuApproved: Boolean,
         onState: (InstallState) -> Unit,
+        staged: StagedExtension? = null,
     ): ExtensionInfo {
         val committedInfo = store.withPackageLock(entry.pkg) {
             onState(InstallState.Verifying)
-            val pm = context.packageManager
-            val parsed = parser.parseArchive(pm, stagingFile)
-            val existingShared = parser.getInstalledPackageSummary(pm, entry.pkg)
+            val parsed = parse(stagingFile)
+            val existingShared = installed(entry.pkg)
             val existingPrivate = readExistingPrivateCopy(entry.pkg)
 
             val verifiedSigners = trust.verifyArchive(
@@ -160,6 +181,8 @@ class PrivateExtensionInstaller @Inject constructor(
                 minApi = validArchive.minimumApiVersion,
             )
 
+            staged?.checkIdentity(validArchive.currentSigner)
+            staged?.selection?.requireCurrent()
             val targetExt = try {
                 store.commitLocked(entry.pkg, stagingFile, receipt)
             } catch (t: Throwable) {
@@ -181,8 +204,7 @@ class PrivateExtensionInstaller @Inject constructor(
             )
         }
 
-        extensionManager.refresh()
-        return extensionManager.findInstalledInfo(entry.pkg) ?: committedInfo
+        return refresh(entry.pkg) ?: committedInfo
     }
 
     private fun readExistingPrivateCopy(pkg: String): ExistingExtensionCopy? {
@@ -195,7 +217,7 @@ class PrivateExtensionInstaller @Inject constructor(
         }
         val existingFile = runCatching { store.extFile(pkg) }.getOrNull()
         if (existingFile == null || !existingFile.isFile) return null
-        val parsed = parser.parseArchive(context.packageManager, existingFile) ?: return null
+        val parsed = parse(existingFile) ?: return null
         return ExistingExtensionCopy(
             versionCode = parsed.versionCode,
             signerSha256 = parsed.signerSha256,

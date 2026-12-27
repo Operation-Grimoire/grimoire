@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">หนังสือ EPUB และ TXT ที่นำเข้า</string>
     <string name="account_what_syncs_pin">PIN ของหมวดหมู่ที่ซ่อน</string>
     <string name="account_what_syncs_reading">บทที่อ่านแล้วและตำแหน่งที่อ่าน</string>
+    <string name="account_what_syncs_private">ในโหมดไม่ระบุตัวตน สิ่งที่คุณอ่านจะไม่ถูกบันทึกหรือซิงค์ บทที่คุณทำเครื่องหมายเองว่าอ่านแล้วหรือยังไม่ได้อ่านจะยังคงซิงค์</string>
     <string name="account_what_syncs_library">คลัง หมวดหมู่ และคะแนน</string>
     <string name="account_library_choice_title">คลังหนังสือนี้เคยซิงค์กับบัญชีอื่น</string>
     <string name="account_library_choice_body">นิยาย หมวดหมู่ และบทที่อ่านแล้วจะถูกเพิ่มลงในบัญชีนี้ คะแนนในอุปกรณ์นี้อาจแทนที่คะแนนในบัญชี</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">ลบหนังสือบางเล่มหรืออัปเกรด แล้วซิงค์อีกครั้ง</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s จาก %2$s</string>
+    <string name="book_locker_trial">%1$s (ทดลองใช้)</string>
+    <string name="book_locker_manage_files">จัดการไฟล์ใน Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: ใช้ไปแล้ว %1$s จาก %2$s</string>
     <string name="cloud_intro_title">อ่านต่อจากจุดที่ค้างไว้</string>
     <string name="cloud_intro_subtitle">Grimoire Cloud ซิงค์การอ่านของคุณให้ตรงกันทุกอุปกรณ์</string>

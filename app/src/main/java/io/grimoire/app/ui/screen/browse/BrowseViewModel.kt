@@ -157,6 +157,7 @@ class BrowseViewModel @Inject constructor(
             if (list.firstOrNull() == pkg) list.drop(1) else list.filterNot { it == pkg }
         }
         viewModelScope.launch {
+            extensionManager.finishRemoval(pkg)
             extensionManager.refresh()
             repository.remerge()
         }

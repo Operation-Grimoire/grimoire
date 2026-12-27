@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">المستودعات والإضافات</string>
+    <string name="extsync_subtitle">يطلب الإذن قبل الإضافة أو التثبيت</string>
+    <string name="extsync_detail">يطلب الإذن على كل جهاز قبل الإضافة أو التثبيت</string>
+    <string name="extsync_footer">يظهر آخر فصل فتحته في كل رواية ووقت فتحه على أجهزتك الأخرى. تبقى بقية سجلات القراءة وإعدادات الإضافات وتسجيلات الدخول وملفات تعريف الارتباط والمفاتيح الموثوقة وعناوين المستودعات غير العامة وإعدادات التطبيق على هذا الجهاز.</string>
+    <string name="extsync_ask_title">مزامنة المستودعات والإضافات؟</string>
+    <string name="extsync_ask_sends">يرسل عناوين المستودعات العامة وأسماء الإضافات المثبتة</string>
+    <string name="extsync_ask_never_auto">لن تتم إضافة أي شيء أو الوثوق به أو تثبيته على أي جهاز دون إذنك</string>
+    <string name="extsync_address_notice">تُحفظ عناوين المستودعات كاملةً في حسابك. اترك هذا الخيار متوقفًا إذا كان أحد العناوين سريًا.</string>
+    <string name="extsync_ask_no">إبقاؤها متوقفة</string>
+    <string name="extsync_ask_yes">تشغيل</string>
+    <string name="extsync_ask_footer">يمكن التغيير في أي وقت من الحساب والمزامنة</string>
+    <string name="extsync_card_title">من أجهزتك الأخرى</string>
+    <string name="extsync_new">مستودع جديد</string>
+    <plurals name="extsync_new_count">
+        <item quantity="zero">مستودع جديد، عدد الإضافات %1$d</item>
+        <item quantity="one">مستودع جديد، إضافة واحدة</item>
+        <item quantity="two">مستودع جديد، إضافتان</item>
+        <item quantity="few">مستودع جديد، عدد الإضافات %1$d</item>
+        <item quantity="many">مستودع جديد، عدد الإضافات %1$d</item>
+        <item quantity="other">مستودع جديد، عدد الإضافات %1$d</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="zero">عدد الإضافات %1$d</item>
+        <item quantity="one">إضافة واحدة</item>
+        <item quantity="two">إضافتان</item>
+        <item quantity="few">عدد الإضافات %1$d</item>
+        <item quantity="many">عدد الإضافات %1$d</item>
+        <item quantity="other">عدد الإضافات %1$d</item>
+    </plurals>
+    <string name="extsync_no">ليس على هذا الجهاز</string>
+    <string name="extsync_other">مثبتة على أجهزتك الأخرى</string>
+    <string name="extsync_warning">لا يديره Grimoire. أضفه فقط إذا كنت تثق بالقائمين على %1$s.</string>
+    <string name="extsync_unavailable">غير متاحة لهذا الهاتف</string>
+    <string name="extsync_system">سيطلب Android تأكيد كل إضافة على حدة.</string>
+    <string name="extsync_add_install">إضافة وتثبيت %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="zero">تثبيت %1$d من الإضافات</item>
+        <item quantity="one">تثبيت إضافة واحدة</item>
+        <item quantity="two">تثبيت إضافتين</item>
+        <item quantity="few">تثبيت %1$d من الإضافات</item>
+        <item quantity="many">تثبيت %1$d من الإضافات</item>
+        <item quantity="other">تثبيت %1$d من الإضافات</item>
+    </plurals>
+    <string name="extsync_limit">يمكن مزامنة 50 مستودعًا. تعمل البقية على هذا الجهاز.</string>
+    <string name="extsync_extension_limit">يمكن مزامنة 500 إضافة. تعمل البقية على هذا الجهاز.</string>
+    <string name="extsync_local">يبقى على هذا الجهاز. تتم مزامنة عناوين HTTPS العامة فقط.</string>
+    <string name="extsync_stays">يبقى على هذا الجهاز</string>
+    <string name="extsync_review">مراجعة</string>
+    <string name="extsync_bad_address">يتعذّر على هذا الهاتف استخدام عنوان المستودع هذا كما هو. لم يتغير شيء.</string>
+</resources>

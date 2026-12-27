@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">取消其餘安裝</string>
+    <string name="trust_repository">要信任這些擴充功能嗎？</string>
+    <string name="repository_exists">此裝置已加入這個存放庫。</string>
+    <string name="extension_trust_scope">此存放庫中指紋相同的擴充功能，Grimoire 不會再詢問是否信任。</string>
+    <string name="extension_trust_host">%1$s 並非由 Grimoire 營運。請只在信任此存放庫時安裝。</string>
+</resources>

@@ -25,7 +25,7 @@
     <!-- More -->
     <string name="more_title">Más</string>
     <string name="more_incognito">Incógnito</string>
-    <string name="incognito_banner">El historial está en pausa</string>
+    <string name="incognito_banner">Nada de lo que lees se guarda ni se sincroniza.</string>
     <string name="more_updates">Actualizaciones</string>
     <plurals name="more_updates_summary">
         <item quantity="one">%1$d capítulo nuevo en tu biblioteca</item>
@@ -262,7 +262,7 @@
     <string name="tts_error_source_unavailable">Fuente no disponible. Descarga el capítulo para escucharlo sin conexión</string>
 
     <!-- State at a glance on More, Updates and Statistics -->
-    <string name="more_incognito_summary">Pausa tu historial y la sincronización de la lectura</string>
+    <string name="more_incognito_summary">Nada de lo que lees se guarda ni se sincroniza.</string>
     <plurals name="more_updates_new"><item quantity="one">%1$d nuevo</item><item quantity="many">%1$d nuevos</item><item quantity="other">%1$d nuevos</item></plurals>
     <string name="more_history_today">Leíste hoy</string>
     <string name="more_history_yesterday">Leíste ayer</string>

@@ -6,6 +6,7 @@ import io.grimoire.app.data.sync.StandInRemote
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.HttpSyncRemote
+import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncBootstrap
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
@@ -140,6 +141,36 @@ class AccountCellsTest {
         runner.syncNow()
         runCurrent()
         assertEquals(4, asked.size)
+    }
+
+    @Test fun foregroundReturnDoesNotRestartAHaltedRunnerWithoutAStoredCell() = runTest {
+        install.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel 1", favorite = true))
+        failures += IOException("offline")
+        remote.failures += RemoteFailure.SIGNED_OUT
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        assertEquals(1, asked.size)
+        assertNull(store.stored)
+        val failed = runner.status.value as SyncStatus.Failed
+        assertEquals(RemoteFailure.SIGNED_OUT, failed.failure)
+        assertNull(failed.next)
+        assertEquals(1L, install.long("SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NULL"))
+
+        // Returning to the foreground while halted must not re-ask bootstrap or restart sync.
+        sync.onForeground()
+        runCurrent()
+        assertEquals(1, asked.size)
+        assertEquals(1, remotes.size)
+        assertEquals(RemoteFailure.SIGNED_OUT, (runner.status.value as SyncStatus.Failed).failure)
+        assertEquals(1L, install.long("SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NULL"))
+
+        // An explicit Sync now reconnects and sends the queued edit.
+        sync.syncNow()
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(0L, install.long("SELECT COUNT(*) FROM sync_outbox WHERE rejection IS NULL"))
     }
 
     @Test fun aSignInAsksForTheCellEvenWithOneKeptAndSignOutForgetsIt() = runTest {

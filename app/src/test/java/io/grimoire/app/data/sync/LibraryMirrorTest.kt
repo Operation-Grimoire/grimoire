@@ -6,6 +6,8 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.reading.DeferredChapterRelease
+import io.grimoire.app.data.reading.resolveResume
+import io.grimoire.app.data.reading.selectContinueChapter
 import io.grimoire.reading.sync.ChapterProgress
 import io.grimoire.reading.sync.Choice
 import io.grimoire.reading.sync.EditResult
@@ -27,6 +29,7 @@ import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRecords
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSql
@@ -92,6 +95,13 @@ class LibraryMirrorTest {
             }
             is SyncEdit.PutResume ->
                 SyncRecord.Resume(edit.novelId, edit.chapterId, edit.anchor, ++seq, hlc, edit.chapterTitle, edit.chapterNumber)
+            is SyncEdit.PutRepo -> SyncRecord.Repo(
+                edit.repoId, edit.added != false, edit.name, edit.android, edit.desktop, ++seq, hlc,
+            )
+            is SyncEdit.PutSource -> SyncRecord.Source(
+                edit.sourceId, edit.packageName, edit.installed, ++seq, hlc, edit.repoId, edit.name, edit.lang,
+            )
+            is SyncEdit.PutChapterMarks -> error("PutChapterMarks is sent as chapterMarks, not a single edit")
         }
         service[record.ref] = record
         return record
@@ -942,8 +952,18 @@ class LibraryMirrorTest {
 
         a.exec("UPDATE chapters SET url = '/c/1' || id")
         assertEquals(emptyList<ChapterProgress>(), a.sent().filterIsInstance<SyncEdit.PutChapterState>().mapNotNull { it.progress })
-        assertEquals(listOf(0.5, 0.8, 0.5), a.database.sql.query("SELECT readProgress FROM chapters ORDER BY id") { it.double(0)!!.toFloat().toDouble() }
-            .map { Math.round(it * 10) / 10.0 })
+        // Even the further public place cannot replace a legacy private one.
+        assertEquals(listOf(0.5, 0.5, 0.5), a.database.sql.query("SELECT readProgress FROM chapters ORDER BY id") { it.double(0)!! })
+        fun privateChapters() = a.database.sql.query("SELECT chapterId FROM sync_incognito_progress ORDER BY chapterId") { it.long(0)!! }
+        assertEquals(listOf(1L, 2L, 3L), privateChapters())
+        a.assertQuiet()
+
+        // Normal reading releases only this chapter at its new address.
+        a.exec("UPDATE chapters SET readProgress = 0.9 WHERE id = 2")
+        val sent = a.sent().filterIsInstance<SyncEdit.PutChapterState>().single { it.progress != null }
+        assertEquals("/c/12", sent.chapterUrl)
+        assertEquals(0.9, sent.progress!!.fraction, 1e-5)
+        assertEquals(listOf(1L, 3L), privateChapters())
         a.assertQuiet()
     }
 
@@ -1273,9 +1293,9 @@ class LibraryMirrorTest {
         a.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (1, 'local-checkpoint')")
         a.sent()
 
-        // Same fraction (or null progress) keeps the fine-grained local checkpoint and offsets intact.
+        // The same fraction keeps the fine-grained local checkpoint and offsets intact.
         a.pull(chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(0.5)))
-        a.pull(chapterRecord(1, 1, read = true, firstReadAt = T).copy(progress = null))
+        a.pull(chapterRecord(1, 1, read = true, firstReadAt = T).copy(progress = ChapterProgress(0.5)))
         assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
         assertEquals("9|15", a.database.sql.query(
             "SELECT readAnchorItemIndex, readAnchorItemOffset FROM chapters WHERE id = 1",
@@ -1315,6 +1335,86 @@ class LibraryMirrorTest {
             "SELECT sourcePackage, chapterUrl, openedAt FROM reading_history WHERE novelId = 1",
         ) { "${it.text(0)}|${it.text(1)}|${it.long(2)}" })
         assertEquals(resumeAt, a.long("SELECT lastReadAt FROM novels WHERE id = 1"))
+    }
+
+    @Test fun aFasterSecondResponseStillMovesContinue() = changedSample(1_500, 50)
+
+    @Test fun correctingAFastClockStillMovesContinue() = changedSample(300_000, 0)
+
+    @Test fun anOpeningUnderTheMirrorStillBeatsAnOlderRemoteOpening() = changedSample(1_500, 50, local = 1)
+
+    @Test fun anOpeningBehindTheMirrorStillBeatsAnOlderRemoteOpening() = changedSample(1_500, 50, local = 3)
+
+    private fun changedSample(firstOffset: Long, secondOffset: Long, local: Int? = null) {
+        val a = Device()
+        a.pulledAll()
+        val id = a.save(novel(1))
+        val chapters = (1..3).map { chapter(id, it).copy(chapterNumber = it.toFloat()) }
+        for (chapter in chapters) a.save(chapter)
+        val localAt = T + 1_200
+        if (local != null) {
+            a.open(id, "/c/$local", localAt)
+            a.exec("UPDATE novels SET lastReadAt = ? WHERE id = ?", localAt, id)
+        }
+        a.sent()
+        fun sample(offset: Long) = a.sync { saveState(state()!!.copy(serverTime = T, wallAtServerTime = T + offset)) }
+        sample(firstOffset)
+        val first = SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T, 0, "other"))
+        a.pull(first)
+        assertEquals(T + firstOffset, a.long("SELECT MAX(openedAt) FROM reading_history"))
+        val second = SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(T + 1_000, 0, "another"))
+        sample(secondOffset)
+        a.pull(second)
+        fun checkWinner() {
+            val url = a.text("SELECT chapterUrl FROM reading_history ORDER BY openedAt DESC, id DESC LIMIT 1")
+            val opened = a.long("SELECT MAX(openedAt) FROM reading_history")
+            val expected = "/c/${local ?: 2}"
+            assertEquals(expected, url)
+            assertEquals(if (local == null) T + 1_000 + secondOffset else localAt, opened)
+            assertEquals(opened, a.long("SELECT lastReadAt FROM novels WHERE id = ?", id))
+            val stored = SyncRecords(a.database.sql).resume(novelId(1))
+            assertEquals(second, stored)
+            val resume = resolveResume(SOURCE, "/n/1", chapters, url, opened, stored)
+            assertEquals(expected, selectContinueChapter(chapters, resume)?.url)
+        }
+        checkWinner()
+        sample(firstOffset)
+        a.pull(first)
+        checkWinner()
+    }
+
+    @Test fun aSlowPhoneKeepsRemoteHistoryOnItsOwnClockAfterSignOut() {
+        val a = Device()
+        a.sync { saveState(state()!!.copy(serverTime = T + 300_000, wallAtServerTime = T)) }
+        val id = a.save(novel(1))
+        for (c in 1..4) a.save(chapter(id, c))
+        a.sent()
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 4), null, ++seq, Hlc(T + 301_000, 0, "other")))
+        a.uninstall()
+        a.exec("DELETE FROM sync_state")
+        assertEquals(T + 1_000, a.long("SELECT openedAt FROM reading_history WHERE novelId=?", id))
+    }
+
+    @Test fun aFastPhoneComparesAndRevertsRemoteOpeningsOnItsOwnClock() {
+        val a = Device()
+        a.sync { saveState(state()!!.copy(serverTime = T - 300_000, wallAtServerTime = T)) }
+        val id = a.save(novel(1))
+        for (c in 1..2) a.save(chapter(id, c))
+        a.open(id, "/c/1", T)
+        a.exec("UPDATE novels SET lastReadAt = ? WHERE id = ?", T, id)
+        a.sent()
+        fun resume(offset: Long) = SyncRecord.Resume(
+            novelId(1), chapterId(1, 2), null, ++seq, Hlc(T - 300_000 + offset, 0, "other"),
+        )
+        a.pull(resume(-1_000))
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_history WHERE novelId = ?", id))
+        val newer = resume(1_000)
+        a.pull(newer)
+        assertEquals(T + 1_000, a.long("SELECT openedAt FROM reading_history WHERE chapterUrl = '/c/2'"))
+        assertEquals(T + 1_000, a.long("SELECT lastReadAt FROM novels WHERE id = ?", id))
+        a.sync { remove(newer.ref) }
+        assertEquals(T, a.long("SELECT lastReadAt FROM novels WHERE id = ?", id))
+        assertEquals(T, a.long("SELECT openedAt FROM reading_history WHERE novelId = ?", id))
     }
 
     @Test fun incomingResumeDoesNotRegressNewerLocalReadOrOverwriteQueuedEdit() {
@@ -1444,8 +1544,8 @@ class LibraryMirrorTest {
         assertEquals("/c/2", b.text("SELECT chapterUrl FROM reading_history WHERE novelId = 1 ORDER BY openedAt DESC, id DESC LIMIT 1"))
         assertTrue((b.long("SELECT lastReadAt FROM novels WHERE id = 1") ?: 0L) > 0L)
         // Neither device echoes back.
-        assertEquals(SyncReport(), b.engine.sync())
-        assertEquals(SyncReport(), a.engine.sync())
+        assertEquals(SyncReport(completedPull = true), b.engine.sync())
+        assertEquals(SyncReport(completedPull = true), a.engine.sync())
         a.assertQuiet()
         b.assertQuiet()
 
@@ -1458,7 +1558,7 @@ class LibraryMirrorTest {
         a.engine.sync()
         assertEquals(0.4, a.database.sql.query("SELECT readProgress FROM chapters WHERE url = '/c/3'") { it.double(0)!! }.single(), 1e-6)
         assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novelA))
-        assertEquals(SyncReport(), a.engine.sync())
+        assertEquals(SyncReport(completedPull = true), a.engine.sync())
         a.assertQuiet()
     }
 
@@ -1500,6 +1600,36 @@ class LibraryMirrorTest {
         a.mirror.reconcileDeferredChapter(a.store, 2L)
         assertEquals(0.5, a.database.sql.query("SELECT readProgress FROM chapters WHERE id = 2") { it.double(0)!! }.single(), 1e-6)
         assertEquals(listOf(state(1, 2).copy(progress = ChapterProgress(0.5))), a.edits())
+    }
+
+    @Test fun restoringAMarkWithoutProgressResetsOnlySyncedPlaces() = runBlocking {
+        var active = false
+        var deferredReset = false
+        val a = Device(deferIfChapterActive = { id, reset ->
+            (active && id == 2L).also { if (it) deferredReset = reset }
+        })
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        for (n in 1..5) a.save(chapter(novel, n))
+        a.sent()
+        for (n in 1..4) a.pull(chapterRecord(1, n).copy(progress = ChapterProgress(0.65)))
+        a.exec("UPDATE chapters SET readProgress = 0.65, readAnchorItemIndex = 3")
+        a.exec("UPDATE chapters SET readProgress = 0.6500001 WHERE id = 1")
+        a.exec("DELETE FROM sync_changes")
+        a.exec("INSERT INTO reading_checkpoints (chapterId, state) SELECT id, 'cp' FROM chapters")
+        a.exec("UPDATE chapters SET readProgress = 0.45 WHERE id = 3")
+        a.exec("INSERT INTO sync_incognito_progress (chapterId) VALUES (4)")
+        active = true
+        for (n in 1..5) a.pull(chapterRecord(1, n))
+        assertTrue(deferredReset)
+        fun places() = a.database.sql.query("SELECT readProgress FROM chapters ORDER BY id") { it.double(0)!! }
+        assertEquals(listOf(0.0, 0.65, 0.45, 0.65, 0.65), places())
+        assertEquals(0L, a.long("SELECT readAnchorItemIndex FROM chapters WHERE id = 1"))
+        assertEquals(4L, a.long("SELECT count(*) FROM reading_checkpoints"))
+        active = false
+        a.mirror.reconcileDeferredChapter(a.store, 2, reset = deferredReset)
+        assertEquals(listOf(0.0, 0.0, 0.45, 0.65, 0.65), places())
+        assertEquals(3L, a.long("SELECT count(*) FROM reading_checkpoints"))
     }
 
     @Test fun deferredTombstoneRemovalClearsActiveChapterOnCloseAndIsSupersededByNewerState() = runBlocking {
@@ -2451,8 +2581,8 @@ class LibraryMirrorTest {
         a.save(novel(3, favorite = false))
         a.install()
         b.install()
-        assertEquals(SyncReport(pushed = 4, pulled = 4, fullResync = true), a.engine.sync())
-        assertEquals(SyncReport(pulled = 4, fullResync = true), b.engine.sync())
+        assertEquals(SyncReport(pushed = 4, pulled = 4, fullResync = true, completedPull = true), a.engine.sync())
+        assertEquals(SyncReport(pulled = 4, fullResync = true, completedPull = true), b.engine.sync())
         assertEquals(
             listOf("novel /n/1|Fantasy|8|Mine|null|Novel 1", "novel /n/2|null|null|null|null|Novel 2", "category Fantasy|1|0"),
             b.library(),
@@ -2492,7 +2622,7 @@ class LibraryMirrorTest {
 
         // Nothing either device wrote for sync comes back as a change of its own.
         for (device in listOf(a, b)) {
-            assertEquals(SyncReport(), device.engine.sync())
+            assertEquals(SyncReport(completedPull = true), device.engine.sync())
             device.assertQuiet()
         }
         assertEquals(3, a.database.rows("novels").size)
@@ -2542,27 +2672,27 @@ class LibraryMirrorTest {
 
         // Device B pulls it while having the source installed: no re-upload just for the name.
         val b = Device(sourceNameFor = { if (it == SOURCE) "Royal Road" else null })
-        assertEquals(SyncReport(pulled = 1, fullResync = true), b.engine.sync())
-        assertEquals(SyncReport(), b.engine.sync())
+        assertEquals(SyncReport(pulled = 1, fullResync = true, completedPull = true), b.engine.sync())
+        assertEquals(SyncReport(completedPull = true), b.engine.sync())
         b.assertQuiet()
         assertNull((service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
 
         // When B edits the novel (e.g. rates it), the missing sourceName piggybacks onto that edit.
         b.exec("UPDATE novels SET userRating = 8 WHERE url = '/n/1'")
-        assertEquals(SyncReport(pushed = 1, pulled = 1), b.engine.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, completedPull = true), b.engine.sync())
         assertEquals("Royal Road", (service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
 
         // Device C has a different label for the same source: pulling or editing never ping-pongs the name.
         val c = Device(sourceNameFor = { if (it == SOURCE) "RoyalRoad" else null })
-        assertEquals(SyncReport(pulled = 1, fullResync = true), c.engine.sync())
-        assertEquals(SyncReport(), c.engine.sync())
+        assertEquals(SyncReport(pulled = 1, fullResync = true, completedPull = true), c.engine.sync())
+        assertEquals(SyncReport(completedPull = true), c.engine.sync())
         c.assertQuiet()
         c.exec("UPDATE novels SET userRating = 9 WHERE url = '/n/1'")
-        assertEquals(SyncReport(pushed = 1, pulled = 1), c.engine.sync())
+        assertEquals(SyncReport(pushed = 1, pulled = 1, completedPull = true), c.engine.sync())
         assertEquals("Royal Road", (service[RecordRef(RecordKind.NOVEL, novelId(1))] as SyncRecord.Novel).snapshot?.sourceName)
-        assertEquals(SyncReport(pulled = 1), b.engine.sync())
-        assertEquals(SyncReport(), b.engine.sync())
-        assertEquals(SyncReport(), c.engine.sync())
+        assertEquals(SyncReport(pulled = 1, completedPull = true), b.engine.sync())
+        assertEquals(SyncReport(completedPull = true), b.engine.sync())
+        assertEquals(SyncReport(completedPull = true), c.engine.sync())
     }
 
     @Test fun missingExtensionResumeIsNotMarkedAdoptedAndLegacyNullRowsRecoverOnInstall() = runBlocking {
@@ -2689,6 +2819,75 @@ class LibraryMirrorTest {
             phone2.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", p2),
         )
         assertEquals("/c/11", phone2.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", p2))
+    }
+
+    @Test fun offlineOpenAndFinishOfUnreadChapterFinishedElsewhereFollowsFurtherRemoteResume() = runBlocking {
+        val now = System.currentTimeMillis() + 10_000L
+        val phone = Device(deviceId = "dev_phone_fin")
+        val other = Device(deviceId = "dev_other_fin")
+        val pRow = phone.save(novel(1))
+        for (c in 1..10) phone.save(chapter(pRow, c).copy(chapterNumber = c.toFloat()))
+        phone.engine.sync()
+        other.engine.sync()
+        val oRow = other.long("SELECT id FROM novels WHERE url = '/n/1'")!!
+        for (c in 1..10) other.save(chapter(oRow, c).copy(chapterNumber = c.toFloat()))
+        other.engine.sync()
+
+        // Other device finishes Ch 5 and moves on to Ch 8.
+        other.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/5'", now, oRow)
+        other.open(oRow, "/c/8", now + 1_000)
+        other.engine.sync()
+
+        // Phone (offline, unaware) opens unread Ch 5 later and finishes it in the same offline session.
+        phone.open(pRow, "/c/5", now + 50_000)
+        phone.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/5'", now + 51_000, pRow)
+
+        // Sync pulls before pushing: markedReadAfterOpen keeps knownRead=false, so Case 1 drops Ch 5
+        // and adopts Ch 8 instead of rolling Continue back to Ch 5.
+        phone.engine.sync()
+        other.engine.sync()
+        assertEquals(
+            LibraryMirror.ADOPTED_HISTORY_ROW_ID,
+            phone.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", pRow),
+        )
+        assertEquals("/c/8", phone.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", pRow))
+        val serviceResume = service[RecordRef(RecordKind.RESUME, novelId(1))] as SyncRecord.Resume
+        assertEquals(chapterId(1, 8), serviceResume.chapterId)
+    }
+
+    @Test fun laterRemoteResumeStillOlderThanLocalHistoryUpdatesAdoptedMarkerWithoutTouchingHistory() = runBlocking {
+        val d = Device(deviceId = "dev_phone_adopt")
+        val novelRow = d.save(novel(1))
+        for (c in 1..12) d.save(chapter(novelRow, c).copy(chapterNumber = c.toFloat()))
+        d.sent()
+
+        // Local history is at T + 50_000 on Ch 5; Ch 8 (T + 10_000) was adopted over it.
+        d.open(novelRow, "/c/5", T + 50_000)
+        d.exec("DELETE FROM sync_changes")
+        d.exec(
+            "INSERT OR REPLACE INTO ${LibraryMirror.MIRRORED_RESUMES} " +
+                "(novelId, historyRowId, chapterUrl, openedAt, previousOpenedAt, appliedLastReadAt, previousLastReadAt) " +
+                "VALUES (?, ?, '/c/8', ?, NULL, NULL, NULL)",
+            novelRow, LibraryMirror.ADOPTED_HISTORY_ROW_ID, T + 10_000,
+        )
+
+        // Another device moves on to Ch 10 at T + 20_000 (newer than adopted T + 10_000, still older than local T + 50_000).
+        d.pull(SyncRecord.Resume(novelId(1), chapterId(1, 10), null, ++seq, Hlc(T + 20_000, 0, "dev_other")))
+        assertEquals(
+            LibraryMirror.ADOPTED_HISTORY_ROW_ID,
+            d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow),
+        )
+        assertEquals("/c/10", d.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+        assertEquals(T + 20_000, d.long("SELECT openedAt FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novelRow))
+        // Local reading_history stays intact.
+        assertEquals(
+            "/c/5",
+            d.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novelRow),
+        )
+        assertEquals(
+            T + 50_000,
+            d.long("SELECT openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novelRow),
+        )
     }
 
     private companion object {

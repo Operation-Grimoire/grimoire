@@ -5,7 +5,16 @@ import io.grimoire.app.data.preferences.CLOUD_INTRO_SEEN_KEY
 import io.grimoire.app.data.preferences.DOWNLOAD_PROBLEMS_KEY
 import io.grimoire.app.data.preferences.READING_HISTORY_CLEARED_AT_KEY
 
-private val deviceOnlyPreferences = setOf(
+internal val localExtensionPreferences = setOf(
+    "default_repos_seeded",
+    "extension_tofu_trusted_signers",
+    "extension_sync_owner",
+    "sync_extensions_enabled",
+    "sync_extensions_answered",
+    "local_extension_dismissals",
+)
+
+private val deviceOnlyPreferences = localExtensionPreferences + setOf(
     "tts_elevenlabs_api_key",
     "hidden_pin_hash",
     "hidden_pin_salt",

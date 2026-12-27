@@ -181,8 +181,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">ลากเพื่อจัดลำดับ</string>
-    <string name="library_unhide_category">เลิกซ่อน</string>
-    <string name="library_hide_category">ซ่อน</string>
+    <string name="library_unhide_category">แสดง %1$s</string>
+    <string name="library_hide_category">ซ่อน %1$s</string>
     <string name="library_rename_category">เปลี่ยนชื่อหมวดหมู่</string>
     <string name="library_delete_category">ลบหมวดหมู่</string>
     <string name="library_add_category">สร้างหมวดหมู่</string>
@@ -603,7 +603,6 @@
     <string name="extensions_remove_old_copies">ถอนการติดตั้งแอป Android</string>
     <string name="extensions_remove_private_copy">สำเนาใน Grimoire (แนะนำ)</string>
     <string name="extensions_tofu_fingerprint">ลายนิ้วมือ: %1$s</string>
-    <string name="extensions_tofu_message">%1$s มาจาก %2$s ซึ่ง Grimoire ไม่ได้ดูแล ติดตั้งเฉพาะเมื่อคุณเชื่อถือรีโพสิทอรีนั้น</string>
     <string name="extensions_tofu_package">แพ็กเกจ: %1$s</string>
     <string name="extensions_tofu_title">เชื่อถือส่วนขยายนี้ไหม?</string>
     <string name="extensions_tofu_trust_install">เชื่อถือและติดตั้ง</string>

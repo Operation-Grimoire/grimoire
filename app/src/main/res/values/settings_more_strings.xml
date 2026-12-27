@@ -115,7 +115,12 @@
     <plurals name="data_browse_count"><item quantity="one">%1$d cached novel you haven’t saved or read</item><item quantity="other">%1$d cached novels you haven’t saved or read</item></plurals>
     <string name="data_chapter_text">Chapter text</string>
     <string name="data_chapter_images">Chapter images</string>
-    <string name="data_book_files">Imported EPUB files</string>
+    <string name="data_book_files">Imported books</string>
+    <string name="data_removed_books">Files of removed books</string>
+    <string name="data_delete_removed_title">Delete files of removed books?</string>
+    <string name="data_delete_files">Delete files</string>
+    <string name="data_clear_removed_message">Delete %1$s from this device? If these files aren’t in the Book Locker, you can’t download them again.</string>
+    <string name="data_clear_removed_failed">Couldn’t clear all the files. Try again.</string>
     <string name="data_cover_cache">Cover cache</string>
     <string name="data_database">Library data</string>
     <string name="data_installer_files">Installer files</string>

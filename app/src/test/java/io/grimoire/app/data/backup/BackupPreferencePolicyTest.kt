@@ -25,6 +25,18 @@ class BackupPreferencePolicyTest {
         assertFalse(restored.contains(androidx.datastore.preferences.core.booleanPreferencesKey("cloud_intro_seen")))
     }
 
+    @Test fun `restore cannot reset seeding or import approvals and sync choices`() {
+        val seeded = androidx.datastore.preferences.core.booleanPreferencesKey("default_repos_seeded")
+        val prefs = mutablePreferencesOf(seeded to true)
+        val keys = listOf("extension_tofu_trusted_signers", "sync_extensions_enabled",
+            "extension_sync_owner", "sync_extensions_answered", "local_extension_dismissals")
+        restoreBackupPreferences(prefs, keys.map { BackupPreference(it, "s", "injected") } +
+            BackupPreference(seeded.name, "b", "false"))
+        assertEquals(true, prefs[seeded])
+        assertEquals(1, prefs.asMap().size)
+        (keys + seeded.name).forEach { assertFalse(shouldExportPreference(it)) }
+    }
+
     @Test fun `portable preferences remain available`() {
         listOf("reader_font_size", "library_sort", "include_hidden_in_all").forEach {
             assertTrue(it, shouldExportPreference(it))

@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">Libros EPUB y TXT importados</string>
     <string name="account_what_syncs_pin">PIN de las categorías ocultas</string>
     <string name="account_what_syncs_reading">Capítulos leídos y posición de lectura</string>
+    <string name="account_what_syncs_private">En Incógnito no se guarda ni se sincroniza lo que lees. Los capítulos que marcas a mano como leídos o no leídos se siguen sincronizando.</string>
     <string name="account_what_syncs_library">Biblioteca, categorías y valoraciones</string>
     <string name="account_library_choice_title">Esta biblioteca se sincronizó con otra cuenta</string>
     <string name="account_library_choice_body">Sus novelas, categorías y capítulos leídos se añadirán a esta cuenta. Las valoraciones de este dispositivo pueden reemplazar las de la cuenta.</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">Quita algunos libros o mejora tu plan y vuelve a sincronizar.</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s de %2$s</string>
+    <string name="book_locker_trial">%1$s (Prueba)</string>
+    <string name="book_locker_manage_files">Gestionar archivos de Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s de %2$s usados.</string>
     <string name="cloud_intro_title">Sigue justo donde lo dejaste</string>
     <string name="cloud_intro_subtitle">Grimoire Cloud mantiene tu lectura sincronizada en todos tus dispositivos.</string>

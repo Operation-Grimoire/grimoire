@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.ui.screen.extensions.ExtensionSyncState
 import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
+import io.grimoire.app.ui.screen.extensions.extensionSubject
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.preferences.OnboardingPreferences
 import io.grimoire.app.data.preferences.TourPreferences
@@ -70,6 +72,9 @@ class CloudIntroViewModel internal constructor(
         },
         savedStateHandle = savedStateHandle,
     )
+
+    private val _questionAccount = MutableStateFlow<String?>(null)
+    val questionAccount = _questionAccount.asStateFlow()
 
     private val _visible = MutableStateFlow(savedStateHandle[KEY_VISIBLE] ?: false)
     val visible: StateFlow<Boolean> = _visible.asStateFlow()
@@ -149,7 +154,7 @@ class CloudIntroViewModel internal constructor(
      * - Backgrounding or waiting for the startup update check cancels any pending timer without
      *   consuming `cloud_intro_seen`.
      */
-    fun evaluate(
+    internal fun evaluate(
         isOnFirstScreen: Boolean,
         launchedQuietly: Boolean,
         tourRunning: Boolean,
@@ -158,6 +163,7 @@ class CloudIntroViewModel internal constructor(
         updateCheckFinished: Boolean = true,
         settleMillis: Long = SETTLE_MS,
         updateCheckTimeoutMillis: Long = UPDATE_CHECK_TIMEOUT_MS,
+        extensionState: ExtensionSyncState? = null,
     ) {
         latestIsOnFirstScreen = isOnFirstScreen
         latestLaunchedQuietly = launchedQuietly
@@ -165,6 +171,16 @@ class CloudIntroViewModel internal constructor(
         latestOtherDialogVisible = otherDialogVisible
         latestIsResumed = isResumed
         latestUpdateCheckFinished = updateCheckFinished
+
+        if (_questionAccount.value != null) {
+            if (!launchedQuietly || !isOnFirstScreen || tourRunning || otherDialogVisible ||
+                extensionState?.account != _questionAccount.value || extensionState?.choices?.answered == true
+            ) {
+                decidedForThisSession = true
+                _questionAccount.value = null
+            }
+            return
+        }
 
         if (_visible.value) {
             if (!launchedQuietly || !isOnFirstScreen || tourRunning || otherDialogVisible) {
@@ -224,23 +240,27 @@ class CloudIntroViewModel internal constructor(
                 return@launch
             }
             val readAloudActive = isReadAloudActive()
-            val eligible = shouldShowCloudIntro(
-                CloudIntroEligibility(
-                    onboardingDone = onboardingDone,
-                    alreadySeen = alreadySeen,
-                    accountState = accountState.account,
-                    restoreFailed = accountState.restoreFailed,
-                    networkState = syncNetwork.current,
-                    isOnFirstScreen = latestIsOnFirstScreen,
-                    launchedQuietly = latestLaunchedQuietly,
-                    tourRunningOrDue = latestTourRunning || welcomeTourDue,
-                    otherDialogVisible = latestOtherDialogVisible,
-                    readAloudActive = readAloudActive,
-                    isResumed = latestIsResumed,
-                    updateCheckFinished = latestUpdateCheckFinished,
-                ),
+            val gate = CloudIntroEligibility(
+                onboardingDone = onboardingDone,
+                alreadySeen = alreadySeen,
+                accountState = accountState.account,
+                restoreFailed = accountState.restoreFailed,
+                networkState = syncNetwork.current,
+                isOnFirstScreen = latestIsOnFirstScreen,
+                launchedQuietly = latestLaunchedQuietly,
+                tourRunningOrDue = latestTourRunning || welcomeTourDue,
+                otherDialogVisible = latestOtherDialogVisible,
+                readAloudActive = readAloudActive,
+                isResumed = latestIsResumed,
+                updateCheckFinished = latestUpdateCheckFinished,
             )
-            if (eligible) {
+            if (extensionState != null &&
+                accountState.extensionSubject() == extensionState.account &&
+                shouldAskExtensionSync(gate.copy(alreadySeen = extensionState.choices.answered))
+            ) {
+                _questionAccount.value = extensionState.account
+            }
+            if (shouldShowCloudIntro(gate)) {
                 decidedForThisSession = true
                 setVisible(true)
                 // Only persisted when the screen is resumed and the sheet actually appeared.
@@ -252,6 +272,13 @@ class CloudIntroViewModel internal constructor(
     /** Called when an orphan browser sign-in redirect arrives outside Account & sync after process death. */
     fun onOrphanSignInRedirect() {
         setAwaitingSignIn(true)
+    }
+
+    fun answerExtensions(answer: (Boolean) -> Unit, enabled: Boolean) {
+        if (_questionAccount.value == null) return
+        decidedForThisSession = true
+        _questionAccount.value = null
+        answer(enabled)
     }
 
     fun dismiss() {

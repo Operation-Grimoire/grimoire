@@ -36,6 +36,7 @@ import io.grimoire.app.ui.settings.SettingEntry
 import io.grimoire.app.ui.settings.settingAnchor
 import io.grimoire.app.ui.settings.titleText
 import io.grimoire.app.R
+import io.grimoire.app.data.storage.RemovedFiles
 
 private enum class ConfirmTarget { COVER_CACHE, BROWSE_DATA, INSTALLERS }
 
@@ -48,12 +49,14 @@ fun DataSettingsScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val snackbarHost = remember { SnackbarHostState() }
+    var clearFiles by remember { mutableStateOf<RemovedFiles?>(null) }
     var confirm by remember { mutableStateOf<ConfirmTarget?>(null) }
 
     fun bytes(value: Long) = Formatter.formatShortFileSize(context, value)
 
     state.message?.let { message ->
         val msg = when (message) {
+            DataSettingsMessage.ClearFailed -> stringResource(R.string.data_clear_removed_failed)
             DataSettingsMessage.CoverCacheCleared -> stringResource(R.string.data_cover_cache_cleared)
             is DataSettingsMessage.BrowseDataCleared -> pluralStringResource(
                 R.plurals.data_browse_cleared,
@@ -117,6 +120,12 @@ fun DataSettingsScreen(
             onClear = { confirm = ConfirmTarget.BROWSE_DATA },
         )
         ClearableRow(
+            SettingEntry.RemovedBooks,
+            detail = b?.let { bytes(it.removed.bytes) },
+            enabled = b != null && b.removed.bytes > 0 && !state.busy,
+            onClear = { clearFiles = b?.removed },
+        )
+        ClearableRow(
             SettingEntry.InstallerFiles,
             detail = b?.let { bytes(it.files.installerBytes) },
             enabled = b != null && b.installerCount > 0 && !state.busy,
@@ -124,13 +133,29 @@ fun DataSettingsScreen(
         )
 
         SettingsSectionHeader(stringResource(R.string.data_in_use))
-        StorageRow(stringResource(R.string.data_chapter_text), b?.let { bytes(it.downloadedTextBytes) })
-        StorageRow(stringResource(R.string.data_chapter_images), b?.let { bytes(it.files.chapterImageBytes) })
-        StorageRow(stringResource(R.string.data_book_files), b?.let { bytes(it.files.bookFileBytes) })
+        StorageRow(stringResource(R.string.data_chapter_text), b?.let { bytes(it.keptTextBytes) })
+        StorageRow(stringResource(R.string.data_chapter_images), b?.let { bytes(it.keptImageBytes) })
+        StorageRow(stringResource(R.string.data_book_files), b?.let { bytes(it.keptBookBytes) })
         StorageRow(stringResource(R.string.data_extensions), b?.let { bytes(it.files.privateExtensionsBytes) })
         StorageRow(stringResource(R.string.data_database), b?.let { bytes(it.libraryDataBytes) })
     }
 
+    clearFiles?.let { files ->
+        AlertDialog(
+            onDismissRequest = { clearFiles = null },
+            title = { Text(stringResource(R.string.data_delete_removed_title)) },
+            text = { Text(stringResource(R.string.data_clear_removed_message, bytes(files.bytes))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearFiles = null
+                    viewModel.clearRemovedBooks(files)
+                }) { Text(stringResource(R.string.data_delete_files), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { clearFiles = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
     confirm?.let { target ->
         val action = stringResource(
             when (target) {

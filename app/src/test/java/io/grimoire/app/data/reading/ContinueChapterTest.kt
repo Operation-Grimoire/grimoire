@@ -291,6 +291,56 @@ class ContinueChapterTest {
     }
 
     @Test
+    fun fallsBackToAdoptedChapterWhenPreferredRemoteChapterIsMissingUntilRefreshAddsIt() {
+        val chaptersBefore = listOf(chapter(1, read = true), chapter(2, read = true), chapter(3), chapter(4), chapter(5))
+        // Local history is newer (/c/3 at 20_000) than adopted /c/5 (5_000); remote /c/12 (15_000) is missing locally.
+        val beforeRefresh = resolveResume(
+            sourceId = sourceId,
+            novelUrl = novelUrl,
+            chapters = chaptersBefore,
+            latestHistoryChapterUrl = "/c/3",
+            latestHistoryOpenedAt = 20_000L,
+            syncedResume = resume("/c/12", 15_000L),
+            preferSyncedResume = true,
+            fallbackSyncedChapterUrl = "/c/5",
+            fallbackSyncedOpenedAt = 5_000L,
+        )
+        assertEquals(ResolvedResume("/c/5", 5_000L), beforeRefresh)
+        assertEquals("/c/5", selectContinueChapter(chaptersBefore, beforeRefresh)?.url)
+
+        // Pending local resume still overrides both the preferred remote target and the adopted fallback.
+        val pendingLocal = resolveResume(
+            sourceId = sourceId,
+            novelUrl = novelUrl,
+            chapters = chaptersBefore,
+            latestHistoryChapterUrl = "/c/3",
+            latestHistoryOpenedAt = 20_000L,
+            syncedResume = resume("/c/12", 15_000L),
+            hasPendingLocalResume = true,
+            preferSyncedResume = true,
+            fallbackSyncedChapterUrl = "/c/5",
+            fallbackSyncedOpenedAt = 5_000L,
+        )
+        assertEquals(ResolvedResume("/c/3", 20_000L), pendingLocal)
+
+        // Once refresh adds /c/12, Continue switches directly to /c/12.
+        val chaptersAfter = chaptersBefore + chapter(12)
+        val afterRefresh = resolveResume(
+            sourceId = sourceId,
+            novelUrl = novelUrl,
+            chapters = chaptersAfter,
+            latestHistoryChapterUrl = "/c/3",
+            latestHistoryOpenedAt = 20_000L,
+            syncedResume = resume("/c/12", 15_000L),
+            preferSyncedResume = true,
+            fallbackSyncedChapterUrl = "/c/5",
+            fallbackSyncedOpenedAt = 5_000L,
+        )
+        assertEquals(ResolvedResume("/c/12", 15_000L), afterRefresh)
+        assertEquals("/c/12", selectContinueChapter(chaptersAfter, afterRefresh)?.url)
+    }
+
+    @Test
     fun returnsNullForEmptyChapterList() {
         assertNull(selectContinueChapter(emptyList(), ResolvedResume("/c/1", 1_000L)))
     }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">Annuler la suite</string>
+    <string name="trust_repository">Faire confiance à ces extensions ?</string>
+    <string name="repository_exists">Ce dépôt est déjà sur cet appareil.</string>
+    <string name="extension_trust_scope">Grimoire ne redemandera pas votre accord pour les extensions de ce dépôt ayant la même empreinte.</string>
+    <string name="extension_trust_host">Grimoire ne gère pas %1$s. Ne lancez l’installation que si vous faites confiance à ce dépôt.</string>
+</resources>

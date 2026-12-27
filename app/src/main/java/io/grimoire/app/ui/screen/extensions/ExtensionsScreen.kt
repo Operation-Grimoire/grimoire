@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -18,12 +17,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +75,8 @@ fun ExtensionsScreen(
     onAddRepoHandled: () -> Unit = {},
     prefillQuery: String = "",
 ) {
+    val sync = LocalExtensionSync.current
+    val syncState = sync?.state?.collectAsState()?.value
     val ui by viewModel.ui.collectAsState()
     val repos by viewModel.repos.collectAsState()
     val isFetching by viewModel.isFetching.collectAsState()
@@ -93,24 +92,8 @@ fun ExtensionsScreen(
     val section by viewModel.section.collectAsState()
 
     val context = LocalContext.current
-    val pendingSystemInstall by viewModel.pendingSystemInstall.collectAsState()
-    val pendingTofu by viewModel.pendingTofu.collectAsState()
     val pendingSystemUninstalls by viewModel.pendingSystemUninstalls.collectAsState()
 
-    val installLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { viewModel.onInstallResult() }
-    LaunchedEffect(pendingSystemInstall) {
-        val file = pendingSystemInstall ?: return@LaunchedEffect
-        if (viewModel.claimPendingSystemInstall(file)) {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            installLauncher.launch(intent)
-        }
-    }
 
     var activeSystemUninstall by rememberSaveable { mutableStateOf<String?>(null) }
     val uninstallLauncher = rememberLauncherForActivityResult(
@@ -251,10 +234,7 @@ fun ExtensionsScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             val list = loadedUi.inSection(section)
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 96.dp),
-            ) {
+            ExtensionCatalog(sync, viewModel.offerPrivacy) {
                 if (authRequiredRepos.isNotEmpty()) {
                     item(key = "__auth__") {
                         AuthRequiredBanner(
@@ -385,6 +365,7 @@ fun ExtensionsScreen(
             page = page,
             onPage = { repoPage = it },
             repos = repos.orEmpty(),
+            sync = syncState,
             onAdd = viewModel::addRepo,
             onUpdate = viewModel::updateRepo,
             onToggle = viewModel::toggleRepo,
@@ -436,13 +417,6 @@ fun ExtensionsScreen(
         )
     }
 
-    pendingTofu?.let { request ->
-        TofuTrustDialog(
-            request = request,
-            onApprove = viewModel::approveTofu,
-            onDecline = viewModel::declineTofu,
-        )
-    }
 
     pendingRemove?.let { item ->
         RemoveExtensionDialog(

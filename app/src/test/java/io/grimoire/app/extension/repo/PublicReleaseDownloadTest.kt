@@ -3,7 +3,14 @@ package io.grimoire.app.extension.repo
 import io.grimoire.app.auth.github.GitHubAccount
 import io.grimoire.app.auth.github.GitHubAuthInterceptor
 import io.grimoire.app.auth.github.GitHubAuthStore
+import io.grimoire.app.data.local.entity.RepoEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.net.ServerSocket
+import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -21,6 +28,19 @@ class PublicReleaseDownloadTest {
     private val api = "https://api.github.com/repos/owner/repo/releases"
     private val index = """[{"name":"Source","pkg":"source.pkg","lang":"en","baseUrl":"https://source.test","versionCode":1,"versionName":"1","apk":"source.apk","url":"$base/source.apk","iconUrl":"$base/icon.png"}]"""
     private val release = """{"assets":[{"id":1,"name":"index.json"},{"id":2,"name":"source.apk"},{"id":3,"name":"icon.png"}]}"""
+
+    @Test fun constructingTheFetcherDoesNotTouchDiskAndOnlyWritingCreatesTheCache() {
+        val directory = temporary.root.resolve("index-cache")
+        var resolved = false
+        val fetcher = ExtensionIndexFetcher({ resolved = true; directory }, OkHttpClient())
+        assertFalse(resolved)
+        assertNull(fetcher.loadCached(base))
+        assertTrue(resolved)
+        assertFalse(directory.exists())
+        fetcher.remember(base, emptyList())
+        assertTrue(directory.isDirectory)
+        assertTrue(fetcher.loadCached(base)!!.isEmpty())
+    }
 
     private fun authenticatedStore() = GitHubAuthStore { error("in-memory test") }.apply {
         save(GitHubAccount("test-token", "reader", 42L))
@@ -188,5 +208,123 @@ class PublicReleaseDownloadTest {
         ).exceptionOrNull()
         assertTrue("Expected ApkTooLargeException for unknown-length stream, got $failure", failure is ApkTooLargeException)
         assertFalse("Partial .part file must be deleted on streaming overflow", target.exists())
+    }
+
+    @Test fun officialPackagesComeOnlyFromTheEnabledBuiltInCacheWithoutFetching() = runBlocking {
+        val url = ExtensionRepository.DEFAULT_REPO_INDEX_URL
+        val enabled = RepoEntity(1, "Official", url)
+        val cache = temporary.newFolder()
+        val requests = mutableListOf<String>()
+        val fetcher = ExtensionIndexFetcher(cache, client(mapOf(url to (200 to index)), requests))
+        // The old general cache has no proof of origin, even if its 32-bit key matches.
+        cache.resolve("${url.hashCode()}.json").writeText(index.replace("source.pkg", "foreign.pkg"))
+        assertNull(fetcher.cachedOfficialPackages(listOf(enabled)))
+        assertTrue(requests.isEmpty())
+        fetcher.fetch(url).getOrThrow()
+        assertEquals(setOf("source.pkg"), fetcher.cachedOfficialPackages(listOf(enabled)))
+        assertEquals(emptySet<String>(), fetcher.cachedOfficialPackages(listOf(enabled.copy(enabled = false))))
+        assertEquals(emptySet<String>(), fetcher.cachedOfficialPackages(listOf(enabled.copy(indexUrl = "$base/index.json"))))
+        assertEquals(listOf(url), requests)
+    }
+
+    @Test fun indexAndInstallerNeverPropagatePrivateAddressesOrNetworkCauses() = runBlocking {
+        val secret = "hidden-path"
+        val address = "https://example.org/$secret/index.json?access=hidden-token"
+        val throwing = OkHttpClient.Builder().addInterceptor {
+            throw java.io.IOException("redirected to $address", IllegalStateException("body $address")).apply {
+                addSuppressed(IllegalArgumentException(address))
+            }
+        }.build()
+        val failed = client(mapOf(address to (503 to address)), mutableListOf())
+        val malformed = client(mapOf(address to (200 to "[$address]")), mutableListOf())
+        val fallback = client(mapOf(
+            "$base/index.json" to (404 to ""),
+            "$base/source.apk" to (401 to ""),
+            "$api/tags/latest" to (500 to address),
+        ), mutableListOf())
+        fun checkError(error: Throwable?) {
+            val safe = requireNotNull(error)
+            val printed = safe.stackTraceToString()
+            for (part in listOf(secret, "hidden-token", "/owner/repo/", "https://")) {
+                assertFalse(printed.contains(part))
+            }
+            assertNull(safe.cause)
+            assertTrue(safe.suppressed.isEmpty())
+        }
+        for (http in listOf(throwing, failed, malformed, fallback)) {
+            val fetcher = ExtensionIndexFetcher(temporary.newFolder(), http)
+            val installer = ExtensionInstaller(temporary.newFolder(), http) { "HTTP $it" }
+            checkError(fetcher.fetch(if (http === fallback) "$base/index.json" else address).exceptionOrNull())
+            if (http !== malformed) {
+                checkError(installer.download(if (http === fallback) "$base/source.apk" else address, "source.pkg").exceptionOrNull())
+            }
+        }
+    }
+
+    @Test fun storedOfficialSpellingReadsAndWritesTheBuiltInListing() = runBlocking {
+        val url = ExtensionRepository.DEFAULT_REPO_INDEX_URL
+        val row = RepoEntity(1, "Official", " $url ")
+        val requests = mutableListOf<String>()
+        val fetcher = ExtensionIndexFetcher(temporary.newFolder(), client(mapOf(url to (200 to index)), requests))
+        val listed = fetcher.fetch(row.indexUrl).getOrThrow()
+        assertEquals(listOf(url), requests)
+        assertEquals(setOf("source.pkg"), fetcher.cachedOfficialPackages(listOf(row)))
+        assertEquals(listed, fetcher.loadCached(row.indexUrl))
+        assertEquals(listed, fetcher.loadCached(url))
+        assertEquals(" $url ", row.indexUrl)
+    }
+
+    @Test fun cancellationClosesDirectReleaseAndAssetRequestsDuringHeadersAndBody() = runBlocking {
+        val listing = "$base/index.json"
+        val metadata = "$api/tags/latest"
+        val asset = "$api/assets/1"
+        for (stall in listOf(listing, metadata, asset)) {
+            for (sendHeaders in listOf(false, true)) {
+                ServerSocket(0).use { server ->
+                    server.soTimeout = 5000
+                    val http = OkHttpClient.Builder().readTimeout(20, TimeUnit.SECONDS)
+                        .addInterceptor { chain ->
+                            val request = chain.request()
+                            when (request.url.toString()) {
+                                stall -> chain.proceed(request.newBuilder()
+                                    .url("http://127.0.0.1:${server.localPort}/stall").build())
+                                listing -> Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                                    .code(404).message("Missing").body("".toResponseBody()).build()
+                                metadata -> Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                                    .code(200).message("OK").body(release.toResponseBody()).build()
+                                else -> error("unexpected request")
+                            }
+                        }.build()
+                    val fetcher = ExtensionIndexFetcher(temporary.newFolder(), http)
+                    val job = launch(Dispatchers.IO) { fetcher.fetch(listing) }
+                    server.accept().use { socket ->
+                        socket.soTimeout = 5000
+                        val reader = socket.getInputStream().bufferedReader()
+                        while (!reader.readLine().isNullOrEmpty()) Unit
+                        if (sendHeaders) {
+                            socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n[".toByteArray())
+                        }
+                        withTimeout(2000) { job.cancelAndJoin() }
+                        assertTrue(job.isCancelled)
+                        assertNull(fetcher.loadCached(listing))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun onlyAnAcceptedAndStillCurrentReviewCanPublishTheListing() = runBlocking {
+        val url = "$base/index.json"
+        val requests = mutableListOf<String>()
+        val fetcher = ExtensionIndexFetcher(temporary.newFolder(), client(mapOf(url to (200 to index)), requests))
+        val reviewed = fetcher.fetch(url, cache = false) {}.getOrThrow()
+        assertNull(fetcher.loadCached(url))
+        assertEquals(1L, fetcher.rememberReviewed(url, 0, reviewed))
+        assertEquals(reviewed, fetcher.loadCached(url))
+        val replacement = listOf(reviewed.single().copy(signerSha256 = "aa".repeat(32)))
+        fetcher.remember(url, replacement)
+        assertNull(fetcher.rememberReviewed(url, 1, reviewed))
+        assertEquals(replacement, fetcher.loadCached(url))
+        assertEquals(listOf(url), requests)
     }
 }

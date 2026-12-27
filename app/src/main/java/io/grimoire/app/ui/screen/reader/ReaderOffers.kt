@@ -6,6 +6,7 @@ import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
 import io.grimoire.reading.place.effectivePlace
 import io.grimoire.reading.place.shownPercent
+import io.grimoire.reading.place.startsOver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -129,7 +130,7 @@ internal class ReaderOpening(
     val chapter: ChapterEntity,
     val moved: Boolean = false,
     val finished: Boolean = false,
-    /** True when the chapter was locally unread-finished and must ignore stale local checkpoints/anchors. */
+    /** Ignore local checkpoints and anchors when reopening a finished chapter. */
     val resetToStart: Boolean = false,
 )
 
@@ -142,7 +143,7 @@ internal fun readerOpening(before: ChapterEntity, after: ChapterEntity, asked: B
     val beforePlace = effectivePlace(before.read, before.readProgress.toDouble())
     val finished = asked && after.read && !before.read
     if (finished) {
-        val resetToStart = !before.read && before.readProgress >= 1f
+        val resetToStart = startsOver(before.readProgress.toDouble())
         val here = after.copy(
             readProgress = beforePlace.toFloat(),
             readAnchorItemIndex = if (resetToStart) 0 else before.readAnchorItemIndex,
@@ -152,8 +153,8 @@ internal fun readerOpening(before: ChapterEntity, after: ChapterEntity, asked: B
     }
     val afterPlace = effectivePlace(after.read, after.readProgress.toDouble())
     val place = PlaceRule.opensAt(beforePlace, afterPlace, hasMoved = false, finishedMeanwhile = false)
-    val resetToStart = !after.read && after.readProgress >= 1f
-    return ReaderOpening(after, moved = asked && place != null, resetToStart = resetToStart)
+    val resetToStart = startsOver(after.readProgress.toDouble())
+    return ReaderOpening(after, moved = asked && !resetToStart && place != null, resetToStart = resetToStart)
 }
 
 private fun standing(chapter: ChapterEntity, kept: KeptPlaceEntity?, finished: Boolean, now: Long): PlaceOffer? {

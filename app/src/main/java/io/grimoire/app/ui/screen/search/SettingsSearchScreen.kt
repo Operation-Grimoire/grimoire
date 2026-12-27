@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.grimoire.app.R
+import io.grimoire.app.ui.screen.extensions.LocalExtensionSync
 import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.app.ui.settings.SettingEntry
 import io.grimoire.app.ui.settings.titleText
@@ -60,6 +61,8 @@ internal fun SettingsSearchScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
+    val extensionAccount = LocalExtensionSync.current?.state?.collectAsStateWithLifecycle()?.value?.account
+    LaunchedEffect(extensionAccount) { viewModel.setExtensionAccount(extensionAccount) }
     LaunchedEffect(context) { viewModel.readNames(context) }
 
     Scaffold(

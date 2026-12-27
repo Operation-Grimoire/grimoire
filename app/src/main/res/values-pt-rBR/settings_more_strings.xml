@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="one">%1$d novel em cache que você não salvou nem leu</item><item quantity="many">%1$d novels em cache que você não salvou nem leu</item><item quantity="other">%1$d novels em cache que você não salvou nem leu</item></plurals>
     <string name="data_chapter_text">Texto dos capítulos</string>
     <string name="data_chapter_images">Imagens dos capítulos</string>
-    <string name="data_book_files">Arquivos EPUB importados</string>
+    <string name="data_book_files">Livros importados</string>
+    <string name="data_removed_books">Arquivos de livros removidos</string>
+    <string name="data_delete_removed_title">Excluir arquivos de livros removidos?</string>
+    <string name="data_delete_files">Excluir arquivos</string>
+    <string name="data_clear_removed_message">Excluir %1$s deste dispositivo? Não será possível baixar de novo os arquivos que não estiverem no Book Locker.</string>
+    <string name="data_clear_removed_failed">Não foi possível excluir todos os arquivos. Tente de novo.</string>
     <string name="data_cover_cache">Cache de capas</string>
     <string name="data_database">Dados da biblioteca</string>
     <string name="data_installer_files">Arquivos de instalação</string>

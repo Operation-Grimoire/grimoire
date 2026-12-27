@@ -166,8 +166,11 @@ fun ZoomableImageDialog(
                 },
             contentAlignment = Alignment.Center,
         ) {
+            val private = LocalPrivateReading.current
             AsyncImage(
-                model = model,
+                model = remember(model, private) {
+                    if (private) coil.request.ImageRequest.Builder(context).data(model).forReading(true).build() else model
+                },
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier

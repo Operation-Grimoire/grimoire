@@ -46,10 +46,16 @@ internal fun pushJson(
     clientToken: String,
     edits: List<StampedEdit>,
     hiddenLock: StampedHiddenLock? = null,
+    cursor: String? = null,
+    chapterMarks: ChapterMarks? = null,
 ): JsonObject = buildJsonObject {
+    require(chapterMarks == null || (edits.isEmpty() && hiddenLock == null)) {
+        "A push with chapterMarks must carry empty mutations and no hiddenLock"
+    }
     put("clientToken", clientToken)
     put("deviceId", deviceId)
     putJsonArray("mutations") { edits.forEach { add(mutationJson(it)) } }
+    text("cursor", cursor)
     hiddenLock?.let {
         // The service refuses the whole push for a lock it cannot take: it is never built.
         require(it.lock.isValid) { "Not a lock the service takes" }
@@ -59,6 +65,27 @@ internal fun pushJson(
             it.lock.pin?.let { pin -> put("pin", pinJson(pin)) }
         }
     }
+    chapterMarks?.let { marks ->
+        group("chapterMarks") {
+            put("novelId", marks.novelId)
+            put("read", marks.read)
+            put("cause", readCauseWire(marks.cause))
+            put("hlc", hlcJson(marks.hlc))
+            if (marks.read) marks.firstReadAt?.let { put("firstReadAt", timeText(it)) }
+            putJsonArray("chapters") { marks.chapters.forEach { add(chapterMarkJson(it)) } }
+        }
+    }
+}
+
+internal fun chapterMarkJson(mark: ChapterMark): JsonObject = buildJsonObject {
+    put("chapterUrl", mark.chapterUrl)
+    chapterLabel(mark.chapterTitle, mark.chapterNumber)
+}
+
+private fun readCauseWire(cause: ReadCause): String = when (cause) {
+    ReadCause.EXPLICIT -> "explicit"
+    ReadCause.AUTOMATIC -> "automatic"
+    ReadCause.BULK -> "bulk"
 }
 
 private fun pinJson(pin: HiddenPinHash): JsonObject = buildJsonObject {
@@ -125,14 +152,7 @@ private fun mutationJson(stamped: StampedEdit): JsonObject {
             edit.read?.let {
                 group("read") {
                     put("read", it.read)
-                    put(
-                        "cause",
-                        when (it.cause) {
-                            ReadCause.EXPLICIT -> "explicit"
-                            ReadCause.AUTOMATIC -> "automatic"
-                            ReadCause.BULK -> "bulk"
-                        },
-                    )
+                    put("cause", readCauseWire(it.cause))
                 }
             }
             edit.firstReadAt?.let { put("firstReadAt", timeText(it)) }
@@ -151,6 +171,45 @@ private fun mutationJson(stamped: StampedEdit): JsonObject {
             text("anchor", edit.anchor)
             chapterLabel(edit.chapterTitle, edit.chapterNumber)
         }
+        is SyncEdit.PutRepo -> {
+            val clean = validateAndNormalizeExtensionEdit(edit) as? SyncEdit.PutRepo
+                ?: throw IllegalArgumentException("Invalid repository mutation")
+            member("putRepo") {
+                put("repoId", clean.repoId)
+                put("hlc", hlc)
+                clean.added?.let { put("added", it) }
+                if (clean.added != false) {
+                    clean.name?.let { put("name", it) }
+                    clean.android?.let {
+                        group("android") { put("indexUrl", it.indexUrl) }
+                    }
+                    clean.desktop?.let {
+                        group("desktop") {
+                            put("indexUrl", it.indexUrl)
+                            text("publicKey", it.publicKey)
+                        }
+                    }
+                }
+                put("onlyIfMissing", clean.onlyIfMissing)
+            }
+        }
+        is SyncEdit.PutSource -> {
+            val clean = validateAndNormalizeExtensionEdit(edit) as? SyncEdit.PutSource
+                ?: throw IllegalArgumentException("Invalid extension mutation")
+            member("putSource") {
+                put("sourceId", clean.sourceId)
+                put("packageName", clean.packageName)
+                put("hlc", hlc)
+                put("installed", clean.installed)
+                if (clean.installed) {
+                    text("repoId", clean.repoId)
+                    clean.name?.let { put("name", it) }
+                    clean.lang?.let { put("lang", it) }
+                }
+                put("onlyIfMissing", clean.onlyIfMissing)
+            }
+        }
+        is SyncEdit.PutChapterMarks -> throw IllegalArgumentException("PutChapterMarks is sent as chapterMarks, not a mutation")
     }
 }
 
@@ -200,9 +259,12 @@ private fun hlcJson(hlc: Hlc): JsonObject = buildJsonObject {
 }
 
 internal fun readPush(json: JsonObject): PushResponse = PushResponse(
-    json.list("results").map { readResult(it.obj()) },
-    json.time("serverTime"),
-    json.optional("hiddenLock")?.let { readLockResult(it.obj()) },
+    results = json.list("results").map { readResult(it.obj()) },
+    serverTime = json.time("serverTime"),
+    hiddenLock = json.optional("hiddenLock")?.let { readLockResult(it.obj()) },
+    cursor = json.textOrNull("cursor"),
+    chapterMarks = json.optional("chapterMarks")?.let { readChapterMarksResult(it.obj()) },
+    features = readFeatures(json.optional("features")?.obj()),
 )
 
 internal fun readPull(json: JsonObject): PullResponse = PullResponse(
@@ -211,6 +273,113 @@ internal fun readPull(json: JsonObject): PullResponse = PullResponse(
     upToDate = json.flag("upToDate"),
     serverTime = json.time("serverTime"),
     hiddenLock = json.optional("hiddenLock")?.let { readLockRecord(it.obj()) },
+    blocks = json.optional("blocks")?.let { (it as? JsonArray ?: unreadable("\"blocks\" is no list")).map { b -> readChapterBlock(b.obj()) } }.orEmpty(),
+    features = readFeatures(json.optional("features")?.obj()),
+)
+
+private fun readFeatures(json: JsonObject?): SyncFeatures = if (json == null) SyncFeatures() else SyncFeatures(
+    chapterMarks = json.optionalFlag("chapterMarks") ?: false,
+    pushCursor = json.optionalFlag("pushCursor") ?: false,
+    blocks = json.optionalFlag("blocks") ?: false,
+    actions = json.optionalFlag("actions") ?: false,
+    extensions = json.optionalFlag("extensions") ?: false,
+)
+
+private fun readHlc(json: JsonObject): Hlc = Hlc(
+    json.required("wallMillis").long(),
+    json.required("counter").int(),
+    json.string("deviceId"),
+)
+
+private fun readRejectionReason(reason: String): Rejection = when (reason) {
+    "clock_ahead" -> Rejection.CLOCK_AHEAD
+    "invalid_first_read" -> Rejection.INVALID_FIRST_READ
+    "id_mismatch" -> Rejection.ID_MISMATCH
+    "base_revision_required" -> Rejection.BASE_REVISION_REQUIRED
+    "category_name_required" -> Rejection.CATEGORY_NAME_REQUIRED
+    "record_too_large" -> Rejection.RECORD_TOO_LARGE
+    "quota_exceeded" -> Rejection.QUOTA_EXCEEDED
+    else -> Rejection.OTHER
+}
+
+private fun readChapterMarksResult(json: JsonObject): ChapterMarksResult {
+    val (name, value) = json.member()
+    return when (name) {
+        "applied" -> {
+            val seqs = value.optional("seqs")?.obj()?.let {
+                SeqRange(it.required("first").long(), it.required("last").long())
+            }
+            val records = value.optional("records")?.let { elem ->
+                (elem as? JsonArray ?: unreadable("\"records\" is no list")).map { readChapterStateRecord(it.obj()) }
+            }.orEmpty()
+            val pullNeeded = value.optionalFlag("pullNeeded") ?: false
+            val absent = value.optional("absent")?.let { elem ->
+                (elem as? JsonArray ?: unreadable("\"absent\" is no list")).map { it.int() }
+            }.orEmpty()
+            val refused = value.optional("refused")?.let { elem ->
+                (elem as? JsonArray ?: unreadable("\"refused\" is no list")).map { r ->
+                    val obj = r.obj()
+                    RefusedMarks(
+                        reason = readRejectionReason(obj.string("reason")),
+                        quotaCode = obj.textOrNull("quotaCode"),
+                        chapters = obj.list("chapters").map { it.int() },
+                    )
+                }
+            }.orEmpty()
+            ChapterMarksResult.Applied(ChapterMarksApplied(seqs, records, pullNeeded, absent, refused))
+        }
+        "rejected" -> ChapterMarksResult.Rejected(
+            reason = readRejectionReason(value.string("reason")),
+            serverTime = value.optional("serverTime")?.let { timeMillis(it.string()) },
+        )
+        else -> ChapterMarksResult.Rejected(Rejection.OTHER)
+    }
+}
+
+private fun readChapterBlock(json: JsonObject): ChapterBlock = ChapterBlock(
+    novelId = json.string("novelId"),
+    seq = json.required("seq").long(),
+    read = json.flag("read"),
+    hlc = readHlc(json.required("hlc").obj()),
+    firstReadAt = json.optional("firstReadAt")?.let { timeMillis(it.string()) },
+    chapters = json.list("chapters").map { readChapterBlockRow(it.obj()) },
+)
+
+private fun readChapterBlockRow(json: JsonObject): ChapterBlockRow {
+    val removed = json.optionalFlag("removed") ?: false
+    val chapterUrl = json.textOrNull("chapterUrl")
+    val chapterId = json.textOrNull("chapterId")
+    if (!removed && chapterUrl == null) unreadable("block row missing \"chapterUrl\"")
+    if (removed && chapterId == null && chapterUrl == null) unreadable("removed block row missing \"chapterId\"")
+    return ChapterBlockRow(
+        chapterUrl = chapterUrl,
+        chapterId = chapterId,
+        removed = removed,
+        chapterTitle = json.textOrNull("chapterTitle"),
+        chapterNumber = json.optional("chapterNumber")?.double(),
+        progress = json.optional("progress")?.obj()?.let {
+            ChapterProgress(it.required("fraction").double(), it.textOrNull("anchor"))
+        },
+        read = json.optionalFlag("read"),
+        hlc = json.optional("hlc")?.obj()?.let(::readHlc),
+        firstReadAt = json.optional("firstReadAt")?.let { timeMillis(it.string()) },
+        noFirstRead = json.optionalFlag("noFirstRead") ?: false,
+    )
+}
+
+private fun readChapterStateRecord(value: JsonObject): SyncRecord.ChapterState = SyncRecord.ChapterState(
+    chapterId = value.string("chapterId"),
+    novelId = value.string("novelId"),
+    chapterUrl = value.string("chapterUrl"),
+    read = value.flag("read"),
+    firstReadAt = value.optional("firstReadAt")?.let { timeMillis(it.string()) },
+    progress = value.optional("progress")?.obj()?.let {
+        ChapterProgress(it.required("fraction").double(), it.textOrNull("anchor"))
+    },
+    seq = value.required("seq").long(),
+    hlc = readHlc(value.required("hlc").obj()),
+    chapterTitle = value.textOrNull("chapterTitle"),
+    chapterNumber = value.optional("chapterNumber")?.double(),
 )
 
 private fun readLockResult(json: JsonObject): HiddenLockResult {
@@ -270,9 +439,17 @@ internal fun readAccountSummary(json: JsonObject): AccountSummary {
             categories = usage.required("categories").long(),
             sources = usage.required("sources").long(),
             devices = usage.required("devices").long(),
+            repos = usage.optional("repos")?.long(),
         ),
     )
 }
+
+internal fun readAccountExtensions(json: JsonObject): AccountExtensions = AccountExtensions(
+    repos = json.list("repos").map { readRepoRecord(it.obj()) },
+    sources = json.list("sources").map { readSourceRecord(it.obj()) },
+    hasHiddenContent = json.optionalFlag("hasHiddenContent") ?: true,
+    nextToken = json.textOrNull("nextToken"),
+)
 
 internal fun readDeviceListPage(json: JsonObject): DeviceListPage = DeviceListPage(
     devices = json.list("devices").map { readRegisteredDevice(it.obj()) },
@@ -357,6 +534,53 @@ internal fun resumeRecordJson(record: SyncRecord.Resume): JsonObject = buildJson
     put("hlc", hlcJson(record.hlc))
 }
 
+internal fun repoRecordJson(record: SyncRecord.Repo): JsonObject = buildJsonObject {
+    put("repoId", record.repoId)
+    put("added", record.added)
+    text("name", record.name)
+    record.android?.let { group("android") { put("indexUrl", it.indexUrl) } }
+    record.desktop?.let {
+        group("desktop") {
+            put("indexUrl", it.indexUrl)
+            text("publicKey", it.publicKey)
+        }
+    }
+    put("seq", record.seq)
+    put("hlc", hlcJson(record.hlc))
+}
+
+internal fun sourceRecordJson(record: SyncRecord.Source): JsonObject = buildJsonObject {
+    put("sourceId", record.sourceId)
+    put("packageName", record.packageName)
+    put("installed", record.installed)
+    text("repoId", record.repoId)
+    text("name", record.name)
+    text("lang", record.lang)
+    put("seq", record.seq)
+    put("hlc", hlcJson(record.hlc))
+}
+
+private fun readRepoRecord(value: JsonObject): SyncRecord.Repo = SyncRecord.Repo(
+    repoId = value.string("repoId"),
+    added = value.flag("added"),
+    name = value.textOrNull("name"),
+    android = value.optional("android")?.obj()?.let { AndroidRepoTarget(it.string("indexUrl")) },
+    desktop = value.optional("desktop")?.obj()?.let { DesktopRepoTarget(it.string("indexUrl"), it.textOrNull("publicKey")) },
+    seq = value.required("seq").long(),
+    hlc = readHlc(value.required("hlc").obj()),
+)
+
+private fun readSourceRecord(value: JsonObject): SyncRecord.Source = SyncRecord.Source(
+    sourceId = value.string("sourceId"),
+    packageName = value.string("packageName"),
+    installed = value.flag("installed"),
+    seq = value.required("seq").long(),
+    hlc = readHlc(value.required("hlc").obj()),
+    repoId = value.textOrNull("repoId"),
+    name = value.textOrNull("name"),
+    lang = value.textOrNull("lang"),
+)
+
 private fun readResult(json: JsonObject): EditResult {
     val (name, value) = json.member()
     val outcome = when (name) {
@@ -364,18 +588,10 @@ private fun readResult(json: JsonObject): EditResult {
         "alreadyApplied" -> EditResult.Outcome.ALREADY_APPLIED
         "superseded" -> EditResult.Outcome.SUPERSEDED
         "rejected" -> return EditResult.Rejected(
-            when (value.string("reason")) {
-                "clock_ahead" -> Rejection.CLOCK_AHEAD
-                "invalid_first_read" -> Rejection.INVALID_FIRST_READ
-                "id_mismatch" -> Rejection.ID_MISMATCH
-                "base_revision_required" -> Rejection.BASE_REVISION_REQUIRED
-                "category_name_required" -> Rejection.CATEGORY_NAME_REQUIRED
-                "record_too_large" -> Rejection.RECORD_TOO_LARGE
-                "quota_exceeded" -> Rejection.QUOTA_EXCEEDED
-                else -> Rejection.OTHER
-            },
+            readRejectionReason(value.string("reason")),
             value.optional("serverTime")?.let { timeMillis(it.string()) },
             value.textOrNull("detail"),
+            value.textOrNull("quotaCode"),
         )
         // An outcome this version does not know cannot be read as accepted.
         else -> return EditResult.Rejected(Rejection.OTHER)
@@ -418,20 +634,7 @@ internal fun readRecord(json: JsonObject): SyncRecord? {
             seq = seq,
             hlc = hlc,
         )
-        "chapterState" -> SyncRecord.ChapterState(
-            chapterId = value.string("chapterId"),
-            novelId = value.string("novelId"),
-            chapterUrl = value.string("chapterUrl"),
-            read = value.flag("read"),
-            firstReadAt = value.optional("firstReadAt")?.let { timeMillis(it.string()) },
-            progress = value.optional("progress")?.obj()?.let {
-                ChapterProgress(it.required("fraction").double(), it.textOrNull("anchor"))
-            },
-            seq = seq,
-            hlc = hlc,
-            chapterTitle = value.textOrNull("chapterTitle"),
-            chapterNumber = value.optional("chapterNumber")?.double(),
-        )
+        "chapterState" -> readChapterStateRecord(value)
         "resume" -> SyncRecord.Resume(
             novelId = value.string("novelId"),
             chapterId = value.string("chapterId"),
@@ -441,7 +644,8 @@ internal fun readRecord(json: JsonObject): SyncRecord? {
             chapterTitle = value.textOrNull("chapterTitle"),
             chapterNumber = value.optional("chapterNumber")?.double(),
         )
-        "source" -> SyncRecord.Other(RecordRef(RecordKind.SOURCE, value.string("sourceId")), seq, hlc)
+        "source" -> readSourceRecord(value)
+        "repo" -> readRepoRecord(value)
         "tombstone" -> {
             val kind = when (value.string("kind")) {
                 "novel" -> RecordKind.NOVEL
@@ -449,6 +653,7 @@ internal fun readRecord(json: JsonObject): SyncRecord? {
                 "chapter_state" -> RecordKind.CHAPTER_STATE
                 "resume" -> RecordKind.RESUME
                 "source" -> RecordKind.SOURCE
+                "repo" -> RecordKind.REPO
                 else -> return null
             }
             SyncRecord.Deleted(RecordRef(kind, value.string("id")), seq, hlc)
@@ -464,9 +669,9 @@ internal fun timeText(millis: Long): String = Instant.ofEpochMilli(millis).toStr
 internal fun timeMillis(text: String): Long = try {
     OffsetDateTime.parse(text).toInstant().toEpochMilli()
 } catch (_: DateTimeException) {
-    unreadable("a time: $text")
+    unreadable("a time")
 } catch (_: ArithmeticException) {
-    unreadable("a time: $text")
+    unreadable("a time")
 }
 
 private fun member(name: String, fields: JsonObjectBuilder.() -> Unit): JsonObject =
@@ -495,6 +700,9 @@ private fun JsonObject.string(name: String): String = required(name).string()
 
 private fun JsonObject.flag(name: String): Boolean = required(name).plain().booleanOrNull ?: unreadable("\"$name\" is no flag")
 
+private fun JsonObject.optionalFlag(name: String): Boolean? =
+    optional(name)?.let { it.plain().booleanOrNull ?: unreadable("\"$name\" is no flag") }
+
 private fun JsonObject.time(name: String): Long = timeMillis(string(name))
 
 private fun JsonObject.list(name: String): JsonArray = required(name) as? JsonArray ?: unreadable("\"$name\" is no list")
@@ -502,18 +710,18 @@ private fun JsonObject.list(name: String): JsonArray = required(name) as? JsonAr
 /** Text if the field is there and is text; null if it is absent. */
 private fun JsonObject.textOrNull(name: String): String? = optional(name)?.string()
 
-private fun JsonElement.obj(): JsonObject = this as? JsonObject ?: unreadable("$this where an object belongs")
+private fun JsonElement.obj(): JsonObject = this as? JsonObject ?: unreadable("unexpected JSON value where an object belongs")
 
 /** Text, and not a number that happens to print as text. */
 private fun JsonElement.string(): String =
-    (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable("$this where text belongs")
+    (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: unreadable("unexpected JSON value where text belongs")
 
 /** A number or a flag as JSON writes one, not as text. */
 private fun JsonElement.plain(): JsonPrimitive =
-    (this as? JsonPrimitive)?.takeUnless { it.isString } ?: unreadable("$this where a number or a flag belongs")
+    (this as? JsonPrimitive)?.takeUnless { it.isString } ?: unreadable("unexpected JSON value where a number or a flag belongs")
 
-private fun JsonElement.int(): Int = plain().intOrNull ?: unreadable("$this where a number belongs")
+private fun JsonElement.int(): Int = plain().intOrNull ?: unreadable("unexpected JSON value where a number belongs")
 
-private fun JsonElement.long(): Long = plain().longOrNull ?: unreadable("$this where a number belongs")
+private fun JsonElement.long(): Long = plain().longOrNull ?: unreadable("unexpected JSON value where a number belongs")
 
-private fun JsonElement.double(): Double = plain().doubleOrNull ?: unreadable("$this where a number belongs")
+private fun JsonElement.double(): Double = plain().doubleOrNull ?: unreadable("unexpected JSON value where a number belongs")

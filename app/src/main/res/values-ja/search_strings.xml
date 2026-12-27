@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">最近, 最後に読んだ</string>
-    <string name="search_words_incognito">プライベート, 履歴を止める</string>
+    <string name="search_words_incognito">プライベート、履歴、読書の進捗、同期</string>
     <string name="search_words_update_problems">警告, エラー, 失敗</string>
     <string name="search_words_parallel_downloads">同時, 並列, 速度</string>
     <string name="search_words_update_check">新しいバージョン, アップグレード</string>

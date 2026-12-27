@@ -1,6 +1,184 @@
 package io.grimoire.reading.sync
 
-enum class RecordKind { NOVEL, CATEGORY, CHAPTER_STATE, RESUME, SOURCE }
+/** Optional sync protocol features advertised by the service on push and pull answers. */
+data class SyncFeatures(
+    val chapterMarks: Boolean = false,
+    val pushCursor: Boolean = false,
+    val blocks: Boolean = false,
+    val actions: Boolean = false,
+    val extensions: Boolean = false,
+)
+
+/** One chapter in a whole-list mark ([ChapterMarks] / [SyncEdit.PutChapterMarks]). */
+data class ChapterMark(
+    val chapterUrl: String,
+    val chapterTitle: String? = null,
+    val chapterNumber: Double? = null,
+)
+
+/** A whole-list read/unread mark sent in one push when the service supports `chapterMarks`. */
+data class ChapterMarks(
+    val novelId: String,
+    val read: Boolean,
+    val cause: ReadCause,
+    val hlc: Hlc,
+    val firstReadAt: Long? = null,
+    val chapters: List<ChapterMark>,
+) {
+    init {
+        require(chapters.isNotEmpty() && chapters.size <= MAX_CHAPTERS) {
+            "A chapter marks list holds 1 to $MAX_CHAPTERS chapters"
+        }
+        require(read || firstReadAt == null) { "firstReadAt is sent only with read = true" }
+        require(chapters.mapTo(HashSet(chapters.size)) { it.chapterUrl }.size == chapters.size) {
+            "A chapter marks list must not name the same chapter address twice"
+        }
+    }
+
+    companion object {
+        /** Maximum chapters in a single `chapterMarks` push. */
+        const val MAX_CHAPTERS = 2_000
+
+        /** Maximum UTF-8 byte length of a `PushChanges` request body carrying a `chapterMarks` list. */
+        const val MAX_BODY_BYTES = 900_000
+
+        /** Fewer chapters than this are queued as single [SyncEdit.PutChapterState] edits rather than a list. */
+        const val MIN_LIST_SIZE = 10
+    }
+}
+
+/** Inclusive range of sequence numbers written by a whole-list mark. */
+data class SeqRange(val first: Long, val last: Long)
+
+/** Chapters of a whole-list mark the service refused to save, by 0-based position in the sent list. */
+data class RefusedMarks(
+    val reason: Rejection,
+    val quotaCode: String? = null,
+    val chapters: List<Int>,
+)
+
+/** Details of an applied whole-list mark. */
+data class ChapterMarksApplied(
+    val seqs: SeqRange? = null,
+    val records: List<SyncRecord.ChapterState> = emptyList(),
+    val pullNeeded: Boolean = false,
+    val absent: List<Int> = emptyList(),
+    val refused: List<RefusedMarks> = emptyList(),
+)
+
+/** What the service did with a whole-list mark in a push. */
+sealed interface ChapterMarksResult {
+    data class Applied(val applied: ChapterMarksApplied) : ChapterMarksResult
+    data class Rejected(val reason: Rejection, val serverTime: Long? = null) : ChapterMarksResult
+}
+
+/** One chapter row inside a pulled [ChapterBlock]. */
+data class ChapterBlockRow(
+    val chapterUrl: String? = null,
+    val chapterId: String? = null,
+    val removed: Boolean = false,
+    val chapterTitle: String? = null,
+    val chapterNumber: Double? = null,
+    val progress: ChapterProgress? = null,
+    val read: Boolean? = null,
+    val hlc: Hlc? = null,
+    val firstReadAt: Long? = null,
+    val noFirstRead: Boolean = false,
+) {
+    init {
+        require(removed || chapterUrl != null) { "A non-removed block row requires chapterUrl" }
+        require(!removed || chapterId != null || chapterUrl != null) { "A removed block row requires chapterId or chapterUrl" }
+    }
+}
+
+/** Compact block of chapter states returned by a pull when `blocks=true`. */
+data class ChapterBlock(
+    val novelId: String,
+    val seq: Long,
+    val read: Boolean,
+    val hlc: Hlc,
+    val firstReadAt: Long? = null,
+    val chapters: List<ChapterBlockRow>,
+) {
+    init {
+        require(chapters.isNotEmpty() && chapters.size <= ChapterMarks.MAX_CHAPTERS) {
+            "A chapter block holds 1 to ${ChapterMarks.MAX_CHAPTERS} chapters"
+        }
+    }
+
+    /** Unpacks every row into the equivalent [SyncRecord.ChapterState] or [SyncRecord.Deleted]. */
+    fun expand(): List<SyncRecord> = chapters.map { row ->
+        val rowHlc = row.hlc ?: hlc
+        val id = row.chapterId ?: SyncIds.chapterId(novelId, checkNotNull(row.chapterUrl))
+        if (row.removed) {
+            SyncRecord.Deleted(RecordRef(RecordKind.CHAPTER_STATE, id), seq, rowHlc)
+        } else {
+            SyncRecord.ChapterState(
+                chapterId = id,
+                novelId = novelId,
+                chapterUrl = checkNotNull(row.chapterUrl),
+                read = row.read ?: read,
+                firstReadAt = if (row.noFirstRead) null else (row.firstReadAt ?: firstReadAt),
+                progress = row.progress,
+                seq = seq,
+                hlc = rowHlc,
+                chapterTitle = row.chapterTitle,
+                chapterNumber = row.chapterNumber,
+            )
+        }
+    }
+}
+
+enum class RecordKind { NOVEL, CATEGORY, CHAPTER_STATE, RESUME, SOURCE, REPO }
+
+/** Platform for extension repository and installed-extension sync. */
+enum class ExtensionPlatform { ANDROID, DESKTOP }
+
+/** Android index target on a synced custom extension repository. */
+data class AndroidRepoTarget(val indexUrl: String)
+
+/**
+ * Desktop index target on a synced custom extension repository.
+ * [publicKey], when present, is a canonical 44-character padded base64 Ed25519 key
+ * (informational only; never pre-trusted).
+ */
+data class DesktopRepoTarget(
+    val indexUrl: String,
+    val publicKey: String? = null,
+)
+
+/** One local custom extension repository observed on this device, for seeding and slot filling. */
+data class LocalExtensionRepo(
+    val indexUrl: String,
+    val name: String? = null,
+    val platform: ExtensionPlatform,
+    val publicKey: String? = null,
+)
+
+/** One local installed extension observed on this device, for seeding. */
+data class LocalInstalledExtension(
+    val packageName: String,
+    /** Raw index URL of the owning repository (official or custom), or null if orphaned/sideloaded. */
+    val repoIndexUrl: String?,
+    val name: String? = null,
+    val lang: String? = null,
+)
+
+/** One non-blocking per-mutation extension limit refusal returned by the service. */
+data class ExtensionLimitRefusal(
+    val target: RecordRef,
+    val kind: Kind,
+) {
+    enum class Kind { REPOS, SOURCES }
+}
+
+/** Fixed machine-readable refusal codes on extension mutations (Section 3 of extension sync v5). */
+object ExtensionRefusalCodes {
+    const val REPOS = "repos"
+    const val SOURCES = "sources"
+    const val NOT_FOUND = "not_found"
+    const val EXTENSIONS_DISABLED = "extensions_disabled"
+}
 
 /** One synced record, by kind and sync id. */
 data class RecordRef(val kind: RecordKind, val id: String)
@@ -94,6 +272,33 @@ sealed interface SyncRecord {
         val chapterNumber: Double? = null,
     ) : SyncRecord {
         override val ref get() = RecordRef(RecordKind.RESUME, novelId)
+    }
+
+    /** A synced custom extension repository (`g#<repoId>`). */
+    data class Repo(
+        val repoId: String,
+        val added: Boolean,
+        val name: String? = null,
+        val android: AndroidRepoTarget? = null,
+        val desktop: DesktopRepoTarget? = null,
+        override val seq: Long,
+        override val hlc: Hlc,
+    ) : SyncRecord {
+        override val ref get() = RecordRef(RecordKind.REPO, repoId)
+    }
+
+    /** A synced installed extension (`x#<sourceId>`). */
+    data class Source(
+        val sourceId: String,
+        val packageName: String,
+        val installed: Boolean,
+        override val seq: Long,
+        override val hlc: Hlc,
+        val repoId: String? = null,
+        val name: String? = null,
+        val lang: String? = null,
+    ) : SyncRecord {
+        override val ref get() = RecordRef(RecordKind.SOURCE, sourceId)
     }
 
     /** The record was deleted. */
@@ -210,6 +415,141 @@ sealed interface SyncEdit {
     ) : SyncEdit {
         override val target get() = RecordRef(RecordKind.RESUME, novelId)
     }
+
+    /**
+     * A whole-list read/unread mark for chapters of one novel. Queued as one entry in the
+     * outbox so it keeps order with single edits and survives restarts. Sent via `chapterMarks`
+     * when the service advertises [SyncFeatures.chapterMarks], or sent as single
+     * [PutChapterState] edits in its place when the feature is absent or on a validation error.
+     */
+    data class PutChapterMarks(
+        val novelId: String,
+        val read: Boolean,
+        val cause: ReadCause,
+        /** Epoch milliseconds. Only valid when [read] is true; clamped to the stamp if dated after it. */
+        val firstReadAt: Long? = null,
+        val chapters: List<ChapterMark>,
+    ) : SyncEdit {
+        init {
+            require(chapters.isNotEmpty() && chapters.size <= ChapterMarks.MAX_CHAPTERS) {
+                "A chapter marks list holds 1 to ${ChapterMarks.MAX_CHAPTERS} chapters"
+            }
+            require(read || firstReadAt == null) { "firstReadAt is sent only with read = true" }
+            require(chapters.mapTo(HashSet(chapters.size)) { it.chapterUrl }.size == chapters.size) {
+                "A chapter marks list must not name the same chapter address twice"
+            }
+        }
+
+        override val target get() = RecordRef(RecordKind.NOVEL, novelId)
+
+        /** Converts one [ChapterMark] of this list into the equivalent single edit. */
+        fun asSingle(mark: ChapterMark): PutChapterState = PutChapterState(
+            chapterId = SyncIds.chapterId(novelId, mark.chapterUrl),
+            novelId = novelId,
+            chapterUrl = mark.chapterUrl,
+            read = ReadIntent(read, cause),
+            firstReadAt = firstReadAt,
+            progress = null,
+            chapterTitle = mark.chapterTitle,
+            chapterNumber = mark.chapterNumber,
+        )
+    }
+
+    /**
+     * Adds, updates, fills a platform slot on, or removes a custom extension repository.
+     * - Removal: `added = false` with no `name`, `android`, or `desktop`, and `onlyIfMissing = false`.
+     * - Add / update / slot fill: carries at least one of `android` or `desktop` (never `name` alone).
+     * - [onlyIfMissing] is `true` for automatic writes (first upload, missing-slot fill) and `false`
+     *   for explicit reader actions.
+     */
+    data class PutRepo(
+        val repoId: String,
+        val added: Boolean? = null,
+        val name: String? = null,
+        val android: AndroidRepoTarget? = null,
+        val desktop: DesktopRepoTarget? = null,
+        val onlyIfMissing: Boolean = false,
+    ) : SyncEdit {
+        override val target get() = RecordRef(RecordKind.REPO, repoId)
+    }
+
+    /**
+     * Records an extension install or uninstall (`x#<sourceId>`).
+     * - Install (`installed = true`): carries [repoId] (`"official"` or `"rep_..."`), plus optional [name]/[lang].
+     * - Uninstall (`installed = false`): carries [sourceId], [packageName], `installed = false`, and
+     *   `onlyIfMissing = false` only (metadata cleared).
+     */
+    data class PutSource(
+        val sourceId: String,
+        val packageName: String,
+        val installed: Boolean,
+        val repoId: String? = null,
+        val name: String? = null,
+        val lang: String? = null,
+        val onlyIfMissing: Boolean = false,
+    ) : SyncEdit {
+        override val target get() = RecordRef(RecordKind.SOURCE, sourceId)
+    }
+}
+
+/** True for repository and installed-extension mutations (sent in separate pushes after library edits). */
+val SyncEdit.isExtensionEdit: Boolean
+    get() = this is SyncEdit.PutRepo || this is SyncEdit.PutSource
+
+/** True for automatic extension writes (`onlyIfMissing = true`: first upload and missing-slot fills). */
+val SyncEdit.isAutomaticExtensionWrite: Boolean
+    get() = (this as? SyncEdit.PutRepo)?.onlyIfMissing == true || (this as? SyncEdit.PutSource)?.onlyIfMissing == true
+
+/**
+ * Validates and canonicalizes a [SyncEdit.PutRepo] or [SyncEdit.PutSource] against v5 wire and
+ * privacy invariants before outbox coalescing or serialization. Returns null for any invalid,
+ * non-eligible, non-canonical-ID, name-only, automatic-removal, or payload-bearing-removal edit.
+ * Non-extension edits are returned unchanged.
+ */
+internal fun validateAndNormalizeExtensionEdit(edit: SyncEdit): SyncEdit? {
+    return when (edit) {
+        is SyncEdit.PutRepo -> {
+            if (!SyncRepoUrls.isValidRepoId(edit.repoId)) return null
+            if (edit.added == false) {
+                if (edit.onlyIfMissing || edit.name != null || edit.android != null || edit.desktop != null) return null
+                edit
+            } else {
+                if (edit.android == null && edit.desktop == null) return null
+                val normAndroid = edit.android?.let { target ->
+                    val parsed = SyncRepoUrls.classify(target.indexUrl) as? SyncRepoUrl.Eligible ?: return null
+                    if (parsed.repoId != edit.repoId) return null
+                    AndroidRepoTarget(parsed.normalizedUrl)
+                }
+                val normDesktop = edit.desktop?.let { target ->
+                    val parsed = SyncRepoUrls.classify(target.indexUrl) as? SyncRepoUrl.Eligible ?: return null
+                    if (parsed.repoId != edit.repoId) return null
+                    if (target.publicKey != null && !SyncRepoUrls.isValidDesktopPublicKey(target.publicKey)) return null
+                    DesktopRepoTarget(parsed.normalizedUrl, target.publicKey)
+                }
+                edit.copy(
+                    name = SyncLimits.repoName(edit.name),
+                    android = normAndroid,
+                    desktop = normDesktop,
+                )
+            }
+        }
+        is SyncEdit.PutSource -> {
+            val derived = SyncRepoUrls.sourceIdForPackage(edit.packageName) ?: return null
+            if (edit.sourceId != derived) return null
+            if (!edit.installed) {
+                if (edit.onlyIfMissing || edit.repoId != null || edit.name != null || edit.lang != null) return null
+                edit
+            } else {
+                val repoId = edit.repoId ?: return null
+                if (!SyncRepoUrls.isValidSourceRepoRef(repoId)) return null
+                edit.copy(
+                    name = SyncLimits.text(edit.name?.trim())?.trimEnd()?.takeIf { it.isNotEmpty() },
+                    lang = SyncLimits.languageTag(edit.lang),
+                )
+            }
+        }
+        else -> edit
+    }
 }
 
 /** 1 January 2020 UTC, before any Grimoire release. The service refuses an earlier first read. */
@@ -251,7 +591,13 @@ sealed interface EditResult {
 
     /**
      * [serverTime] comes with [Rejection.CLOCK_AHEAD]: the time to re-stamp against.
-     * [detail] says more, for a Book Locker file: see [BookFileRefusal].
+     * [detail] says more, for a Book Locker file (see [BookFileRefusal]) or a repository limit.
+     * [quotaCode] names the quota for per-mutation quota refusals (such as `"sources"`).
      */
-    data class Rejected(val reason: Rejection, val serverTime: Long? = null, val detail: String? = null) : EditResult
+    data class Rejected(
+        val reason: Rejection,
+        val serverTime: Long? = null,
+        val detail: String? = null,
+        val quotaCode: String? = null,
+    ) : EditResult
 }

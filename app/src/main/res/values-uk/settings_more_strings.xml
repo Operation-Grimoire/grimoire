@@ -151,7 +151,12 @@
     </plurals>
     <string name="data_chapter_text">Текст розділів</string>
     <string name="data_chapter_images">Зображення розділів</string>
-    <string name="data_book_files">Імпортовані файли EPUB</string>
+    <string name="data_book_files">Імпортовані книги</string>
+    <string name="data_removed_books">Файли вилучених книг</string>
+    <string name="data_delete_removed_title">Видалити файли вилучених книжок?</string>
+    <string name="data_delete_files">Видалити файли</string>
+    <string name="data_clear_removed_message">Видалити %1$s із цього пристрою? Файли, яких немає в Book Locker, не можна буде завантажити знову.</string>
+    <string name="data_clear_removed_failed">Не вдалося видалити всі файли. Спробуйте ще раз.</string>
     <string name="data_cover_cache">Кеш обкладинок</string>
     <string name="data_database">Дані бібліотеки</string>
     <string name="data_installer_files">Інсталяційні файли</string>

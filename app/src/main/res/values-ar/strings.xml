@@ -212,8 +212,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">اسحب لإعادة الترتيب</string>
-    <string name="library_unhide_category">إظهار</string>
-    <string name="library_hide_category">إخفاء</string>
+    <string name="library_unhide_category">إظهار %1$s</string>
+    <string name="library_hide_category">إخفاء %1$s</string>
     <string name="library_rename_category">إعادة تسمية الفئة</string>
     <string name="library_delete_category">حذف الفئة</string>
     <string name="library_add_category">إنشاء فئة</string>
@@ -681,7 +681,6 @@
     <string name="extensions_remove_old_copies">إلغاء تثبيت تطبيقات Android</string>
     <string name="extensions_remove_private_copy">النسخة الموجودة في Grimoire (موصى بها)</string>
     <string name="extensions_tofu_fingerprint">البصمة: %1$s</string>
-    <string name="extensions_tofu_message">%1$s من %2$s، وهو مستودع لا يديره Grimoire. ثبّتها فقط إذا كنت تثق بهذا المستودع.</string>
     <string name="extensions_tofu_package">الحزمة: %1$s</string>
     <string name="extensions_tofu_title">هل تثق بهذه الإضافة؟</string>
     <string name="extensions_tofu_trust_install">الوثوق والتثبيت</string>

@@ -21,7 +21,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
 
-/** What is read in incognito is never sent: not then, not when it is over, and not after a sign-in. */
+/**
+ * Verifies the Incognito sync rules:
+ * - Manual read/unread marks made in Incognito are saved and sent like any other (no new `onlyHere` rows).
+ * - Places (`readProgress`) and chapter opens (`reading_history`) written during Incognito are still blocked
+ *   from syncing as a second lock behind the reader.
+ * - Legacy `onlyHere` marks left by older versions or restored from older backups stay protected on the device.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PrivateMarksTest {
     private val remote = StandInRemote()
@@ -43,19 +49,42 @@ class PrivateMarksTest {
 
     private fun connection(account: String = "owner") = SyncConnection(SyncSession(account, "http://127.0.0.1:1") { "token" })
 
-    /** The reader finishes the chapter. */
+    /** The reader finishes the chapter outside Incognito. */
     private fun finish(chapter: Int) {
         install.exec("UPDATE chapters SET readProgress = 0.97 WHERE id = ?", chapter.toLong())
         install.exec("UPDATE chapters SET read = 1, firstReadAt = COALESCE(firstReadAt, $PRIVATELY) WHERE id = ? AND read = 0", chapter.toLong())
         install.exec("UPDATE chapters SET readProgress = 1.0 WHERE id = ?", chapter.toLong())
     }
 
+    /** Seeds a legacy private mark (`onlyHere = 1` or `2`) left behind by an older app version. */
+    private suspend fun legacyPrivateMark(
+        chapter: Int,
+        read: Boolean = true,
+        firstReadAt: Long? = if (read) PRIVATELY else null,
+        onlyHere: Int = if (firstReadAt != null) LibraryMirror.ONLY_HERE_DATED else 1,
+        withPrivateProgress: Boolean = false,
+    ) {
+        LibraryMirror.watchPrivately(database.sql)
+        if (withPrivateProgress) {
+            incognito.set(true)
+            install.exec("UPDATE chapters SET readProgress = 1.0 WHERE id = ?", chapter.toLong())
+            incognito.set(false)
+        }
+        install.exec(
+            "UPDATE chapters SET read = ?, firstReadAt = ? WHERE id = ?",
+            if (read) 1L else 0L, firstReadAt, chapter.toLong(),
+        )
+        SyncIncognito.keepMark(database.support, chapter.toLong(), read, onlyHere)
+    }
+
     private fun mark(chapter: Int, read: Boolean) = install.exec("UPDATE chapters SET read = ? WHERE id = ?", if (read) 1L else 0L, chapter.toLong())
 
-    /** What the app does for "mark read" and "mark unread" outside incognito, after the row. */
-    private fun ask(chapter: Int, read: Boolean) {
+    /** What the app does for manual "mark read" and "mark unread" (both outside and inside Incognito). */
+    private fun ask(chapter: Int, read: Boolean, firstReadAt: Long = OPENLY) {
         if (install.long("SELECT COUNT(*) FROM read_requests WHERE chapterId = ? AND onlyHere = 2", chapter.toLong()) == 1L) {
-            install.exec("UPDATE chapters SET firstReadAt = ? WHERE id = ?", if (read) OPENLY else null, chapter.toLong())
+            install.exec("UPDATE chapters SET firstReadAt = ? WHERE id = ?", if (read) firstReadAt else null, chapter.toLong())
+        } else if (read) {
+            install.exec("UPDATE chapters SET firstReadAt = COALESCE(firstReadAt, ?) WHERE id = ?", firstReadAt, chapter.toLong())
         }
         mark(chapter, read)
         install.exec(RELEASE_MARK.replace(Regex(":\\w+"), "?"), chapter.toLong())
@@ -63,7 +92,7 @@ class PrivateMarksTest {
         install.exec(REQUEST_READ.replace(Regex(":\\w+"), "?"), chapter.toLong(), if (read) 1L else 0L, stamp)
     }
 
-    private suspend fun privately(block: () -> Unit) {
+    private suspend fun inIncognito(block: () -> Unit) {
         incognito.set(true)
         block()
         incognito.set(false)
@@ -83,16 +112,48 @@ class PrivateMarksTest {
 
     private suspend fun TestScope.synced() = runner().also { it.start(connection()); runCurrent(); remote.sent.clear() }
 
-    @Test fun aChapterFinishedInIncognitoIsNeverSent() = runTest {
+    @Test fun manualMarkInIncognitoIsSentLikeAnyOtherWhileProgressGuardStays() = runTest {
         val runner = synced()
-        privately { finish(1) }
+        // Manual mark in Incognito creates NO onlyHere row and sends read + firstReadAt like any other mark.
+        inIncognito {
+            ask(1, read = true, firstReadAt = OPENLY)
+            // Second lock: any progress or history written while Incognito is on stays on the device.
+            install.exec("UPDATE chapters SET readProgress = 0.65 WHERE id = 2")
+            install.open(novel, "/c/2", OPENLY)
+        }
+        assertEquals(listOf("1|1|$stamp|0"), kept())
+        assertEquals(1L, install.long("SELECT COUNT(*) FROM ${LibraryMirror.INCOGNITO_PROGRESS} WHERE chapterId = 2"))
+        runner.syncNow()
+        runCurrent()
+        assertEquals(listOf(true to OPENLY), sent("/c/1").map { it.read?.read to it.firstReadAt })
+        assertEquals(emptyList<SyncEdit>(), sent("/c/2"))
+        assertTrue(remote.sent.none { it.edit is SyncEdit.PutResume })
+        assertTrue(isRead(1))
+    }
+
+    @Test fun manualMarkInIncognitoReleasesLegacyPrivateMarkWithoutLeakingOldDate() = runTest {
+        val runner = synced()
+        legacyPrivateMark(1, read = true, firstReadAt = PRIVATELY, onlyHere = LibraryMirror.ONLY_HERE_DATED)
+        assertEquals(listOf("1|1|0|2"), kept())
+        inIncognito {
+            ask(1, read = true, firstReadAt = OPENLY)
+        }
+        runner.syncNow()
+        runCurrent()
+        assertEquals(listOf(true to OPENLY), sent("/c/1").map { it.read?.read to it.firstReadAt })
+        assertEquals(0L, install.long("SELECT COUNT(*) FROM read_requests WHERE chapterId = 1 AND onlyHere > 0"))
+    }
+
+    @Test fun aLegacyPrivateMarkIsNeverSent() = runTest {
+        val runner = synced()
+        legacyPrivateMark(1, withPrivateProgress = true)
         runner.syncNow()
         runCurrent()
         assertEquals(emptyList<SyncEdit>(), sent())
         assertTrue(isRead(1))
         // Nothing that says when, and nothing but the chapter that has to be known.
         assertEquals(listOf("1|1|0|2"), kept())
-        // One finished after it goes as always.
+        // One finished normally goes as always.
         finish(2)
         runner.syncNow()
         runCurrent()
@@ -100,9 +161,9 @@ class PrivateMarksTest {
         assertEquals(emptyList<SyncEdit>(), sent())
     }
 
-    @Test fun aNewsOfTheChapterFromAnotherDeviceDoesNotPushItOut() = runTest {
+    @Test fun aNewsOfTheChapterFromAnotherDeviceDoesNotPushLegacyPrivateMarkOut() = runTest {
         val runner = synced()
-        privately { finish(1) }
+        legacyPrivateMark(1, withPrivateProgress = true)
         remote.changes += record(1, read = false, progress = 0.3)
         runner.syncNow()
         runCurrent()
@@ -125,9 +186,9 @@ class PrivateMarksTest {
         assertEquals(emptyList<SyncEdit>(), sent())
     }
 
-    @Test fun theFirstSyncAfterSigningInDoesNotSendIt() = runTest {
+    @Test fun theFirstSyncAfterSigningInDoesNotSendLegacyPrivateMarks() = runTest {
         // Nobody signed in, and none ever was.
-        privately { finish(1) }
+        legacyPrivateMark(1, withPrivateProgress = true)
         finish(2)
         val runner = runner()
         runner.start(connection())
@@ -135,11 +196,11 @@ class PrivateMarksTest {
         assertEquals(emptyList<SyncEdit>(), sent())
         assertTrue(sent("/c/2").any { it.read?.read == true })
 
-        // Signing out keeps this one thing, and what is read while signed out is kept back too.
+        // Signing out keeps legacy onlyHere rows and drops ordinary read_requests.
         ask(3, read = false)
         runner.leave()
         assertEquals(listOf("1|1|0|2"), kept())
-        privately { finish(4) }
+        legacyPrivateMark(4, withPrivateProgress = true)
         remote.sent.clear()
         runner.start(connection())
         runCurrent()
@@ -154,9 +215,9 @@ class PrivateMarksTest {
         assertEquals(emptyList<SyncEdit>(), sent() + sent("/c/4"))
     }
 
-    @Test fun aQueueThatIsMadeAgainDoesNotHoldIt() = runTest {
+    @Test fun aQueueThatIsMadeAgainDoesNotHoldLegacyPrivateMark() = runTest {
         val runner = synced()
-        privately { finish(1) }
+        legacyPrivateMark(1, withPrivateProgress = true)
         runner.stop()
         database.transaction { sql ->
             sql.execute("DELETE FROM sync_outbox")
@@ -176,9 +237,9 @@ class PrivateMarksTest {
         assertEquals(emptyList<SyncEdit>(), sent())
     }
 
-    @Test fun itFollowsTheChapterToAnotherAddress() = runTest {
+    @Test fun legacyPrivateMarkFollowsTheChapterToAnotherAddress() = runTest {
         val runner = synced()
-        privately { finish(1) }
+        legacyPrivateMark(1, withPrivateProgress = true)
         install.exec("UPDATE chapters SET url = '/moved/1', name = 'The first' WHERE id = 1")
         runner.syncNow()
         runCurrent()
@@ -190,10 +251,10 @@ class PrivateMarksTest {
         assertEquals(emptyList<String>(), kept())
     }
 
-    @Test fun readingItAgainOutsideIncognitoSendsIt() = runTest {
+    @Test fun readingLegacyPrivateChapterAgainOutsideIncognitoSendsIt() = runTest {
         remote.serverTime = OPENLY
         val runner = synced()
-        privately { finish(1) }
+        legacyPrivateMark(1, withPrivateProgress = true)
         // Looking into it is not reading it to the end: only the place goes.
         install.exec("UPDATE chapters SET readProgress = 0.4 WHERE id = 1")
         runner.syncNow()
@@ -209,9 +270,10 @@ class PrivateMarksTest {
         assertTrue("Nor when it was read before", sent().single().firstReadAt!! > PRIVATELY)
     }
 
-    @Test fun markingItOutsideIncognitoSendsIt() = runTest {
+    @Test fun markingLegacyPrivateChapterOutsideIncognitoSendsIt() = runTest {
         val runner = synced()
-        privately { finish(1); finish(2) }
+        legacyPrivateMark(1, withPrivateProgress = true)
+        legacyPrivateMark(2, withPrivateProgress = true)
         // "Mark all as read", where it already is.
         ask(1, read = true)
         runner.syncNow()
@@ -227,11 +289,11 @@ class PrivateMarksTest {
         assertEquals(emptyList<SyncEdit>(), sent("/c/2"))
     }
 
-    @Test fun aFirstReadThatAReadChapterGetsInIncognitoIsKeptBackToo() = runTest {
+    @Test fun aLegacyPrivateFirstReadOnAReadChapterIsKeptBackToo() = runTest {
         // Marked read by an older version, or restored: without a time.
         mark(1, read = true)
         val runner = synced()
-        privately { install.exec("UPDATE chapters SET firstReadAt = $PRIVATELY WHERE id = 1") }
+        legacyPrivateMark(1, read = true, firstReadAt = PRIVATELY, onlyHere = LibraryMirror.ONLY_HERE_DATED)
         runner.syncNow()
         runCurrent()
         assertEquals(emptyList<SyncEdit>(), sent())
@@ -243,10 +305,10 @@ class PrivateMarksTest {
         assertEquals(listOf(null to null), sent().map { it.read?.read to it.firstReadAt })
     }
 
-    @Test fun aMovedChapterMarkedUnreadInIncognitoIsNotSentUnderItsNewAddress() = runTest {
+    @Test fun aMovedChapterWithLegacyPrivateUnreadIsNotSentUnderItsNewAddress() = runTest {
         finish(1)
         val runner = synced()
-        privately { mark(1, read = false) }
+        legacyPrivateMark(1, read = false, firstReadAt = PRIVATELY, onlyHere = 1)
         install.exec("UPDATE chapters SET url = '/moved/1' WHERE id = 1")
         runner.syncNow()
         runCurrent()
@@ -259,8 +321,8 @@ class PrivateMarksTest {
         assertEquals(listOf("1|0|0|1"), kept())
     }
 
-    @Test fun aChapterMarkedReadAndUnreadInIncognitoDoesNotSayWhenItWasRead() = runTest {
-        privately { finish(1); mark(1, read = false) }
+    @Test fun aLegacyPrivateDatedUnreadDoesNotSayWhenItWasRead() = runTest {
+        legacyPrivateMark(1, read = false, firstReadAt = PRIVATELY, onlyHere = LibraryMirror.ONLY_HERE_DATED)
         val runner = synced()
         runner.syncNow()
         runCurrent()
@@ -272,21 +334,50 @@ class PrivateMarksTest {
         assertEquals(listOf(OPENLY), sent().mapNotNull { it.firstReadAt })
     }
 
-    @Test fun aMarkOfUnreadInIncognitoStaysHereToo() = runTest {
+    @Test fun aLegacyPrivateUnreadStaysHereUntilMarkedBack() = runTest {
         finish(1)
         val runner = synced()
         remote.changes += record(1, read = true, progress = 1.0)
         runner.syncNow()
         runCurrent()
-        privately { mark(1, read = false) }
+        legacyPrivateMark(1, read = false, firstReadAt = PRIVATELY, onlyHere = 1)
         remote.changes += record(1, read = true, progress = 0.5)
         runner.syncNow()
         runCurrent()
         assertTrue(!isRead(1))
         assertEquals(emptyList<SyncEdit>(), sent())
-        // Marked back in incognito, there is nothing left to keep.
-        privately { mark(1, read = true) }
+        // Marked back to read by hand (even in Incognito), the legacy row clears.
+        inIncognito { mark(1, read = true) }
         assertEquals(emptyList<String>(), kept())
+    }
+
+    @Test fun legacyPrivateUnreadSurvivesOfflineProgressBeforeRemoteReadPulls() = runTest {
+        val runner = synced()
+        // Legacy private unread on a chapter that sync has never held a record for.
+        legacyPrivateMark(1, read = false, firstReadAt = null, onlyHere = 1)
+        // Offline progress writes (including a second write while a progress-only edit waits) must not clear onlyHere.
+        install.exec("UPDATE chapters SET readProgress = 0.3 WHERE id = 1")
+        remote.changes += record(1, read = true, progress = 0.2)
+        runner.syncNow()
+        runCurrent()
+        assertTrue("Legacy private unread must survive remote read after offline progress", !isRead(1))
+        assertEquals(listOf("1|0|0|1"), kept())
+        assertEquals(listOf(null to 0.3), sent("/c/1").map { it.read?.read to it.progress?.fraction })
+    }
+
+    @Test fun releasingLegacyPrivateUnreadAdoptsEarlierSyncedFirstReadAt() = runTest {
+        val runner = synced()
+        legacyPrivateMark(1, read = false, firstReadAt = null, onlyHere = 1)
+        remote.changes += record(1, read = true, progress = 1.0).copy(firstReadAt = PRIVATELY)
+        runner.syncNow()
+        runCurrent()
+        assertTrue(!isRead(1))
+        // Manually marking read releases onlyHere with a later local timestamp, and must adopt the earlier synced firstReadAt.
+        ask(1, read = true, firstReadAt = OPENLY)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(PRIVATELY, install.long("SELECT firstReadAt FROM chapters WHERE id = 1"))
+        assertEquals(emptyList<String>(), kept().filter { it.endsWith("|1") || it.endsWith("|2") })
     }
 
     @Test fun whatSyncWritesDuringIncognitoIsNotTakenForPrivate() = runTest {
@@ -300,14 +391,15 @@ class PrivateMarksTest {
         assertEquals(emptyList<String>(), kept())
     }
 
-    /** `BackupManager` writes the chapter as everybody may know it, and then this on top, for a chapter that is new here too. */
-    @Test fun whatABackupHoldsOfIncognitoComesBackAsPrivate() = runTest {
+    /** `BackupManager` writes the chapter as everybody may know it, and then restores legacy private flags on top. */
+    @Test fun whatAnOlderBackupHoldsOfIncognitoComesBackAsPrivate() = runTest {
         val runner = synced()
         val chapter = install.save(ChapterEntity(novelId = novel, url = "/c/9", name = "Chapter 9"))
         database.transaction {
             SyncIncognito.marking(database.support, private = true) {
                 install.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = $PRIVATELY WHERE id = ?", chapter)
             }
+            SyncIncognito.keepMark(database.support, chapter, read = true, onlyHere = LibraryMirror.ONLY_HERE_DATED)
         }
         assertEquals(false, SyncIncognito.isOn(database.support))
         val kept = SyncIncognito.kept(database.support, novel)
@@ -319,11 +411,11 @@ class PrivateMarksTest {
         assertTrue(isRead(chapter.toInt()))
     }
 
-    @Test fun aNovelMovedToAnotherSourceTakesItAlong() = runTest {
+    @Test fun aNovelMovedToAnotherSourceTakesLegacyPrivateMarkAlong() = runTest {
         val runner = synced()
         val target = install.save(NovelEntity(sourceId = 18, url = "/m/1", title = "Novel 1", favorite = true))
         val chapter = install.save(ChapterEntity(novelId = target, url = "/m/c/1", name = "Chapter 1"))
-        privately { finish(1) }
+        legacyPrivateMark(1, withPrivateProgress = true)
         install.exec("UPDATE chapters SET read = 1, firstReadAt = 1700000000000, readProgress = 1.0 WHERE id = ?", chapter)
         SyncIncognito.follow(database.support, 1, chapter)
         runner.syncNow()

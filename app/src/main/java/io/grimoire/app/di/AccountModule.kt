@@ -114,7 +114,8 @@ object AccountModule {
         client: OkHttpClient,
         @SyncScope scope: CoroutineScope,
         books: BookLockerSync,
-        extensionManager: ExtensionManager,
+        extensionManager: dagger.Lazy<ExtensionManager>,
+        extensions: io.grimoire.app.data.sync.AndroidExtensionLane,
         activeReader: ActiveReaderTracker,
         network: SyncNetwork,
     ): SyncRunner = appSyncRunner(
@@ -123,19 +124,20 @@ object AccountModule {
         client = client,
         scope = scope,
         books = books,
+        extensionLane = extensions,
         sourcePackageFor = { sourceId ->
             if (sourceId == LOCAL_SOURCE_ID) LOCAL_PKG
-            else extensionManager.installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
+            else extensionManager.get().installedExtensions.value.firstOrNull { it.id == sourceId }?.info?.packageName
         },
         sourceNameFor = { sourceId ->
-            extensionManager.extensions.value.syncedSourceNameFor(sourceId)
+            extensionManager.get().extensions.value.syncedSourceNameFor(sourceId)
         },
         deferIfChapterActive = activeReader::deferIfActive,
         isChapterOpen = activeReader::isActive,
         deferredReleases = activeReader.releasedDeferred,
         network = network,
         onOfflineWait = { SendOnLeaveWorker.enqueueIfNeeded(context) },
-        awaitSourceNames = { withTimeoutOrNull(1_500L) { extensionManager.awaitReady() } },
+        awaitSourceNames = { withTimeoutOrNull(1_500L) { extensionManager.get().awaitReady() } },
     )
 
     /** Imported books' files in the Book Locker, moved by the [SyncRunner] after each sync. */

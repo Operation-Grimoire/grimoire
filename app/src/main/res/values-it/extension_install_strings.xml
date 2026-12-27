@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">Annulla le rimanenti</string>
+    <string name="trust_repository">Vuoi fidarti di queste estensioni?</string>
+    <string name="repository_exists">Questo repository è già sul dispositivo.</string>
+    <string name="extension_trust_scope">Grimoire non chiederà più conferma per le estensioni di questo repository con la stessa impronta.</string>
+    <string name="extension_trust_host">Grimoire non gestisce %1$s. Installa solo se ti fidi di questo repository.</string>
+</resources>

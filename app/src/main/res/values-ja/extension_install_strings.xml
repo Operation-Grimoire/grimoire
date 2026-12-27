@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">残りをキャンセル</string>
+    <string name="trust_repository">これらの拡張機能を信頼しますか？</string>
+    <string name="repository_exists">このリポジトリはこの端末に追加済みです。</string>
+    <string name="extension_trust_scope">このリポジトリで同じフィンガープリントの拡張機能については、次回から信頼するかどうかを確認しません。</string>
+    <string name="extension_trust_host">%1$s は Grimoire が運営するサイトではありません。このリポジトリを信頼できる場合のみインストールしてください。</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel_remaining">나머지 취소</string>
+    <string name="trust_repository">이 확장 기능들을 신뢰하시겠어요?</string>
+    <string name="repository_exists">이 저장소는 이미 이 기기에 있습니다.</string>
+    <string name="extension_trust_scope">이 저장소에서 같은 지문을 사용하는 확장 기능은 다시 신뢰 여부를 묻지 않습니다.</string>
+    <string name="extension_trust_host">Grimoire에서 %1$s 사이트를 운영하지 않아요. 이 저장소를 신뢰하는 경우에만 설치하세요.</string>
+</resources>

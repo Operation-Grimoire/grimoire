@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.data.storage.StorageBreakdown
+import io.grimoire.app.data.storage.RemovedFiles
+import kotlinx.coroutines.CancellationException
 import io.grimoire.app.data.storage.StorageManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +21,7 @@ data class DataSettingsState(
 )
 
 sealed interface DataSettingsMessage {
+    data object ClearFailed : DataSettingsMessage
     data object CoverCacheCleared : DataSettingsMessage
     data class BrowseDataCleared(val count: Int) : DataSettingsMessage
     data class InstallerFilesCleared(val count: Int) : DataSettingsMessage
@@ -44,6 +47,20 @@ class DataSettingsViewModel @Inject constructor(
 
     fun clearCoverCache() = runAction(DataSettingsMessage.CoverCacheCleared) {
         storageManager.clearCoverCache()
+    }
+
+    fun clearRemovedBooks(files: RemovedFiles) = viewModelScope.launch {
+        _state.value = _state.value.copy(busy = true)
+        try {
+            storageManager.clearRemovedBooks(files)
+            val fresh = storageManager.measure()
+            val failed = fresh.removed.serials.any { it in files.serials }
+            _state.value = _state.value.copy(breakdown = fresh, busy = false, message = if (failed) DataSettingsMessage.ClearFailed else null)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _state.value = _state.value.copy(busy = false, message = DataSettingsMessage.ClearFailed)
+        }
     }
 
     fun clearBrowseData() = runAction({ removed -> DataSettingsMessage.BrowseDataCleared(removed) }) {

@@ -55,6 +55,7 @@ internal enum class SettingNeed {
     /** This build can connect to GitHub. */
     GitHub,
     SignedIn,
+    ExtensionSync,
 
     /** No PIN for hidden categories yet. */
     NoPin,
@@ -143,6 +144,7 @@ internal enum class SettingEntry(
         words = R.string.search_words_github, needs = SettingNeed.GitHub,
     ),
 
+    SyncExtensions(SettingsPage.Account, R.string.extsync_title, needs = SettingNeed.ExtensionSync),
     SyncNow(SettingsPage.Account, R.string.account_sync_now, needs = SettingNeed.SignedIn),
     SignOut(
         SettingsPage.Account, R.string.account_sign_out,
@@ -256,6 +258,7 @@ internal enum class SettingEntry(
 
     CoverCache(SettingsPage.Storage, R.string.data_cover_cache),
     BrowseData(SettingsPage.Storage, R.string.data_browse),
+    RemovedBooks(SettingsPage.Storage, R.string.data_removed_books),
     InstallerFiles(SettingsPage.Storage, R.string.data_installer_files),
 
     CrashReports(SettingsPage.Privacy, R.string.privacy_crash_reports),

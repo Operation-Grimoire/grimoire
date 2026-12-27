@@ -4,15 +4,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
-import io.grimoire.reading.storage.ReadingStateSession
 
-internal class ReaderScrollInput(
-    private val onUserInput: () -> ReadingStateSession?,
-    private val onConsumedInput: (ReadingStateSession) -> Unit,
+internal class ReaderScrollInput<T : Any>(
+    private val onUserInput: () -> T?,
+    private val onConsumedInput: (T) -> Unit,
 ) : NestedScrollConnection {
-    private var inputWriter: ReadingStateSession? = null
-    private var lastConsumedWriter: ReadingStateSession? = null
-    private var flingWriter: ReadingStateSession? = null
+    private var inputWriter: T? = null
+    private var lastConsumedWriter: T? = null
+    private var flingWriter: T? = null
 
     fun resetVisualInput() {
         inputWriter = null

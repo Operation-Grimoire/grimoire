@@ -20,9 +20,11 @@ data class AccountExport(
     val categories: List<SyncRecord.Category>,
     val chapterStates: List<SyncRecord.ChapterState>,
     val resumes: List<SyncRecord.Resume> = emptyList(),
+    val repos: List<SyncRecord.Repo> = emptyList(),
+    val sources: List<SyncRecord.Source> = emptyList(),
 ) {
-    /** All exported records in stable deterministic order: categories, novels, chapter states, resumes. */
-    val records: List<SyncRecord> get() = categories + novels + chapterStates + resumes
+    /** All exported records in stable deterministic order: categories, novels, chapter states, resumes, repos, sources. */
+    val records: List<SyncRecord> get() = categories + novels + chapterStates + resumes + repos + sources
 
     /** Encodes this export as a deterministic JSON string. */
     fun toJson(pretty: Boolean = true): String {
@@ -39,6 +41,8 @@ data class AccountExport(
             putJsonArray("novels") { novels.forEach { add(novelRecordJson(it)) } }
             putJsonArray("chapterStates") { chapterStates.forEach { add(chapterStateRecordJson(it)) } }
             putJsonArray("resumes") { resumes.forEach { add(resumeRecordJson(it)) } }
+            if (repos.isNotEmpty()) putJsonArray("repos") { repos.forEach { add(repoRecordJson(it)) } }
+            if (sources.isNotEmpty()) putJsonArray("sources") { sources.forEach { add(sourceRecordJson(it)) } }
         }
     }
 
@@ -84,14 +88,16 @@ suspend fun exportAccount(
             collected.clear()
             continue
         }
-        if (!page.upToDate && page.changes.isEmpty() && page.cursor == cursor) {
+        val pageRecords = if (page.blocks.isEmpty()) page.changes else page.changes + page.blocks.flatMap { it.expand() }
+        if (!page.upToDate && pageRecords.isEmpty() && page.cursor == cursor) {
             throw SyncRemoteException(RemoteFailure.INVALID, "The pull does not move")
         }
-        for (record in page.changes) {
+        for (record in pageRecords) {
             when (record) {
                 is SyncRecord.Deleted -> collected.remove(record.ref)
                 is SyncRecord.Other -> Unit
-                is SyncRecord.Novel, is SyncRecord.Category, is SyncRecord.ChapterState, is SyncRecord.Resume ->
+                is SyncRecord.Novel, is SyncRecord.Category, is SyncRecord.ChapterState,
+                is SyncRecord.Resume, is SyncRecord.Repo, is SyncRecord.Source ->
                     collected[record.ref] = record
             }
         }
@@ -112,6 +118,12 @@ suspend fun exportAccount(
     val resumes = collected.values
         .filterIsInstance<SyncRecord.Resume>()
         .sortedBy { it.novelId }
+    val repos = collected.values
+        .filterIsInstance<SyncRecord.Repo>()
+        .sortedBy { it.repoId }
+    val sources = collected.values
+        .filterIsInstance<SyncRecord.Source>()
+        .sortedBy { it.sourceId }
 
     return AccountExport(
         formatVersion = AccountExport.FORMAT_VERSION,
@@ -120,5 +132,7 @@ suspend fun exportAccount(
         categories = categories,
         chapterStates = chapterStates,
         resumes = resumes,
+        repos = repos,
+        sources = sources,
     )
 }

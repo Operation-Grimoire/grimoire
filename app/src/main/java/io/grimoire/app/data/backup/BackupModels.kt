@@ -92,6 +92,7 @@ data class BackupNovel(
     val overrideStatus: Int? = null,
     val overrideGenres: String? = null,
     val chapters: List<BackupChapter> = emptyList(),
+    val markedUnreadAt: Long? = null,
 )
 
 @Serializable

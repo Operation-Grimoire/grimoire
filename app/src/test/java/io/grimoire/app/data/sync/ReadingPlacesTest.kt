@@ -1,12 +1,14 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.local.dao.REQUEST_READ
+import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.ui.screen.reader.ContinuedOpening
 import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
+import io.grimoire.reading.sync.Choice
 import io.grimoire.reading.sync.EditResult
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.PullResponse
@@ -57,7 +59,25 @@ class ReadingPlacesTest {
             val latest = listOfNotNull(old?.hlc, hlc).max()
             val record = when (edit) {
                 is SyncEdit.PutNovel -> ((old as? SyncRecord.Novel) ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = hlc))
-                    .let { it.copy(inLibrary = edit.membership?.inLibrary ?: it.inLibrary, snapshot = edit.snapshot ?: it.snapshot, seq = ++seq, hlc = latest) }
+                    .let {
+                        it.copy(
+                            inLibrary = edit.membership?.inLibrary ?: it.inLibrary,
+                            snapshot = edit.snapshot ?: it.snapshot,
+                            categoryId = when (val c = edit.category) {
+                                is Choice.Set -> c.value
+                                is Choice.Clear -> null
+                                null -> it.categoryId
+                            },
+                            rating = when (val r = edit.rating) {
+                                is Choice.Set -> r.value
+                                is Choice.Clear -> null
+                                null -> it.rating
+                            },
+                            seq = ++seq,
+                            hlc = latest,
+                        )
+                    }
+                is SyncEdit.PutCategory -> SyncRecord.Category(edit.categoryId, edit.name!!, edit.order ?: 0, false, ++seq, latest)
                 is SyncEdit.PutChapterState -> {
                     val was = old as? SyncRecord.ChapterState ?: SyncRecord.ChapterState(edit.chapterId, edit.novelId, edit.chapterUrl, false, seq = 0, hlc = hlc)
                     was.copy(
@@ -609,17 +629,63 @@ class ReadingPlacesTest {
         assertNull(desktop.offer())
     }
 
-    @Test fun nothingReadInIncognitoIsKept() {
+    @Test fun returningToReadOfflineSurvivesRestoringTheAccount() {
+        val phone = Device(chapters = 3)
+        val restore = account.saved()
+        phone.mark(true, 1..3)
+        phone.sync()
+        phone.mark(false, 1..3)
+        phone.mark(true, 1..3)
+        phone.restart()
+        restore()
+        phone.fetch()
+        phone.sync()
+        assertEquals(listOf(1L, 2L, 3L), phone.readChapters())
+        for (n in 1..3) assertEquals(true, account.chapter(n)?.read)
+    }
+
+    @Test fun finishingAgainCountsAfterAnUnseenUnreadExceptInIncognito() {
+        val phone = Device(chapters = 2)
+        phone.mark(true, 1..2)
+        phone.sync()
+        val desktop = Device(chapters = 2)
+        phone.mark(false, 1..2)
+        phone.sync()
+        desktop.read(1.0)
+        desktop.exec("INSERT INTO ${LibraryMirror.INCOGNITO} (id) VALUES (1)")
+        desktop.read(1.0, 2)
+        desktop.exec("DELETE FROM ${LibraryMirror.INCOGNITO}")
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(1L), phone.readChapters())
+        assertEquals(true, account.chapter(1)?.read)
+        assertEquals(false, account.chapter(2)?.read)
+        assertNull(account.chapter(2)?.progress)
+    }
+
+    @Test fun aLegacyPrivatePlaceStaysLocalAfterIncognitoEndsUntilNormalReading() {
         val phone = Device()
         val desktop = Device()
+        // Simulate an older reader which saved progress with Incognito on.
         phone.exec("INSERT INTO ${LibraryMirror.INCOGNITO} (id) VALUES (1)")
         phone.read(0.80)
         phone.exec("DELETE FROM ${LibraryMirror.INCOGNITO}")
         desktop.read(0.20)
         desktop.sync()
         phone.sync()
-        assertPlace(0.20, phone.place())
+        assertPlace(0.80, phone.place())
         assertNull(phone.offer())
+        assertPlace(0.20, account.chapter(1)!!.progress!!.fraction)
+        assertEquals(1L, phone.long("SELECT COUNT(*) FROM sync_incognito_progress"))
+
+        phone.restart()
+        phone.sync()
+        assertPlace(0.80, phone.place())
+        phone.read(0.35)
+        phone.sync()
+        desktop.sync()
+        assertPlace(0.35, desktop.place())
+        assertEquals(0L, phone.long("SELECT COUNT(*) FROM sync_incognito_progress"))
     }
 
     // Read and unread marks that were asked for.
@@ -803,6 +869,78 @@ class ReadingPlacesTest {
         assertEquals(listOf(1L, 2L, 3L), phone.readChapters())
     }
 
+    @Test fun restoredAccountBringsBackTheBookAndItsReadingState() {
+        val phone = Device(chapters = 3)
+        val old = phone.save(CategoryEntity(name = "Old"))
+        phone.exec("UPDATE novels SET userRating = 3, categoryId = ?", old)
+        phone.read(0.38, 2)
+        phone.sync()
+        val desktop = Device(chapters = 3)
+        val fresh = desktop.save(CategoryEntity(name = "New"))
+        desktop.exec("UPDATE novels SET userRating = 8, categoryId = ?", fresh)
+        desktop.finish(1)
+        desktop.read(0.42, 2)
+        desktop.open(1, "/c/3", System.currentTimeMillis())
+        desktop.sync()
+        val putBack = account.saved()
+        phone.exec("UPDATE novels SET favorite = 0")
+        phone.sync()
+        assertEquals(0L, phone.long("SELECT favorite FROM novels"))
+        putBack()
+        repeat(3) { phone.sync() }
+        assertEquals(1L, phone.long("SELECT favorite FROM novels"))
+        assertEquals(
+            listOf(listOf(1L), 0.42f, 8L, "New", "/c/3"),
+            listOf(
+                phone.readChapters(),
+                phone.place(2).toFloat(),
+                phone.long("SELECT userRating FROM novels"),
+                phone.text("SELECT name FROM categories WHERE id = (SELECT categoryId FROM novels)"),
+                phone.text("SELECT chapterUrl FROM reading_history ORDER BY openedAt DESC LIMIT 1"),
+            ),
+        )
+    }
+
+    @Test fun readdedBookPreservesExplicitEditGuardsCheckpointsAndOffersFurtherPlace() {
+        val phone = Device(chapters = 3)
+        val desktop = Device(chapters = 3)
+        phone.read(0.38, 1)
+        phone.read(0.38, 2)
+        phone.read(0.38, 3)
+        phone.sync()
+        desktop.sync()
+
+        // Save local checkpoints on chapters 1..3 before removing the book.
+        for (c in 1..3) {
+            phone.exec("INSERT INTO reading_checkpoints (chapterId, state) VALUES (?, 'cp')", c.toLong())
+        }
+        phone.exec("UPDATE novels SET favorite = 0")
+        phone.sync()
+
+        // While removed: desktop leaves ch 1 at 0.38, moves ch 2 back to 0.08, and advances ch 3 to 0.50.
+        desktop.read(0.08, 2)
+        desktop.read(0.50, 3)
+        desktop.sync()
+        phone.sync()
+
+        // Phone re-adds the book AND explicitly edits rating = 9 and ch 3 progress = 0.70 on the way in.
+        phone.exec("UPDATE novels SET favorite = 1, userRating = 9")
+        phone.exec("UPDATE chapters SET readProgress = 0.70 WHERE id = 3")
+        repeat(2) { phone.sync(); desktop.sync() }
+
+        // Chapter 1 unchanged (0.38): checkpoint preserved!
+        assertPlace(0.38, phone.place(1))
+        assertEquals(1L, phone.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 1"))
+        // Chapter 2 adopted newer lower place 0.08: checkpoint cleared AND 0.38 offered!
+        assertPlace(0.08, phone.place(2))
+        assertEquals(0L, phone.long("SELECT COUNT(*) FROM reading_checkpoints WHERE chapterId = 2"))
+        assertEquals(PlaceOffer.Further(0.38, phone.offer(2)!!.keptAt), phone.offer(2))
+        // Chapter 3 explicit local 0.70 and rating 9 win on both devices!
+        assertPlace(0.70, phone.place(3))
+        assertPlace(0.70, desktop.place(3))
+        assertEquals(9L, desktop.long("SELECT userRating FROM novels"))
+    }
+
     @Test fun anAccountPutBackAsAWholeWinsOverALaterRequest() {
         for (read in listOf(true, false)) {
             account = Account()
@@ -823,6 +961,46 @@ class ReadingPlacesTest {
             // What stays on this device is no request.
             assertEquals(listOf(6L), phone.database.sql.query("SELECT chapterId FROM read_requests") { it.long(0)!! })
         }
+    }
+
+    @Test fun accountRestoreBeforeSchemaUpgradeStillResetsRequestsAndKeepsPrivateMarks() {
+        for (read in listOf(true, false)) {
+            account = Account()
+            val phone = twoNovels()
+            phone.mark(true, 1..5)
+            if (!read) phone.mark(false, 1..5)
+            phone.sync()
+            val putBack = account.saved()
+            phone.mark(!read, 1..5)
+            phone.sync()
+            phone.exec("INSERT INTO read_requests (chapterId, read, at, onlyHere) VALUES (6, 0, 0, 1)")
+            putBack()
+            // Simulate a schema upgrade from 42 -> 43 before seeing the restore: cursor clears and fullResync
+            // begins, while previousCursor preserves the old epoch so accountReset still fires.
+            phone.exec("UPDATE sync_state SET previousCursor = COALESCE(previousCursor, cursor), cursor = NULL, fullResync = 1, pullFirst = 1, generation = generation + 1")
+            val sent = account.edits
+            repeat(2) { phone.sync() }
+            assertEquals(if (read) (1L..5L).toList() else emptyList(), phone.readChapters())
+            assertEquals("nothing is sent against a pre-upgrade account restore", sent, account.edits)
+            assertEquals(listOf(6L), phone.database.sql.query("SELECT chapterId FROM read_requests") { it.long(0)!! })
+        }
+    }
+
+    @Test fun sameEpochSchemaUpgradeRetainsValidOfflineReadRequests() {
+        val phone = Device(chapters = 4)
+        val desktop = Device(chapters = 4)
+        phone.sync()
+        desktop.sync()
+        desktop.mark(true, 1..4)
+        tick()
+        phone.mark(false, 1..4)
+        desktop.sync()
+        // Same-epoch upgrade refresh (no restore): phone's newer offline read_requests must still oppose desktop's older marks.
+        phone.exec("UPDATE sync_state SET previousCursor = COALESCE(previousCursor, cursor), cursor = NULL, fullResync = 1, pullFirst = 1, generation = generation + 1")
+        phone.sync()
+        assertEquals(emptyList<Long>(), phone.readChapters())
+        desktop.sync()
+        assertEquals(emptyList<Long>(), desktop.readChapters())
     }
 
     @Test fun aRequestStillHoldsAfterTheDeviceWasAwayForLong() {

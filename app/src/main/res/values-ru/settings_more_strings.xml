@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="one">%1$d новелла в кеше, которую вы не сохранили и не читали</item><item quantity="few">%1$d новеллы в кеше, которые вы не сохранили и не читали</item><item quantity="many">%1$d новелл в кеше, которые вы не сохранили и не читали</item><item quantity="other">%1$d новеллы в кеше, которые вы не сохранили и не читали</item></plurals>
     <string name="data_chapter_text">Текст глав</string>
     <string name="data_chapter_images">Изображения глав</string>
-    <string name="data_book_files">Импортированные файлы EPUB</string>
+    <string name="data_book_files">Импортированные книги</string>
+    <string name="data_removed_books">Файлы удалённых книг</string>
+    <string name="data_delete_removed_title">Удалить файлы убранных книг?</string>
+    <string name="data_delete_files">Удалить файлы</string>
+    <string name="data_clear_removed_message">Удалить %1$s с этого устройства? Файлы, которых нет в Book Locker, нельзя будет скачать снова.</string>
+    <string name="data_clear_removed_failed">Не удалось удалить все файлы. Повторите попытку.</string>
     <string name="data_cover_cache">Кеш обложек</string>
     <string name="data_database">Данные библиотеки</string>
     <string name="data_installer_files">Установочные файлы</string>

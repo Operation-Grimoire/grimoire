@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">recente, última leitura</string>
-    <string name="search_words_incognito">privado, pausar histórico</string>
+    <string name="search_words_incognito">privado, histórico, progresso de leitura, sincronização</string>
     <string name="search_words_update_problems">avisos, erros, falhas</string>
     <string name="search_words_parallel_downloads">simultâneos, ao mesmo tempo, velocidade</string>
     <string name="search_words_update_check">nova versão, atualizar</string>

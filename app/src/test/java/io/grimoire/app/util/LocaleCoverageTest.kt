@@ -89,6 +89,40 @@ class LocaleCoverageTest {
         assertEquals(shipped, AppLocale.supported.filter { it != AppLocale.SYSTEM }.toSet())
     }
 
+    @Test fun extensionFooterDescribesNonPublicAddressesInEveryLanguage() {
+        // A private repository can have a public URL. Only the address determines eligibility.
+        val terms = mapOf(
+            "values" to "non-public repository addresses",
+            "values-ar" to "عناوين المستودعات غير العامة",
+            "values-de" to "nicht öffentliche Repository-Adressen",
+            "values-es" to "las direcciones no públicas de los repositorios",
+            "values-fr" to "adresses non publiques des dépôts",
+            "values-hi" to "रिपॉज़िटरी के गैर-सार्वजनिक पते",
+            "values-in" to "alamat repositori yang tidak bersifat publik",
+            "values-it" to "gli indirizzi non pubblici dei repository",
+            "values-ja" to "公開されていないリポジトリのアドレス",
+            "values-ko" to "공개되지 않은 저장소 주소",
+            "values-pl" to "niepubliczne adresy repozytoriów",
+            "values-pt-rBR" to "endereços não públicos dos repositórios",
+            "values-ru" to "непубличные адреса репозиториев",
+            "values-th" to "ที่อยู่รีโพสิทอรีที่ไม่เป็นสาธารณะ",
+            "values-tr" to "herkese açık olmayan depo adresleri",
+            "values-uk" to "непублічні адреси репозиторіїв",
+            "values-vi" to "địa chỉ kho không công khai",
+            "values-zh" to "非公开的仓库地址",
+            "values-zh-rTW" to "非公開的存放庫網址",
+        )
+        for (dir in translations + File(res, "values")) {
+            val text = entries(dir).getValue("extsync_footer")
+            assertTrue(dir.name, terms.getValue(dir.name) in text)
+        }
+    }
+
+    @Test fun addressNoticeUsesTaiwanAccountTermAndHindiFooterAgreesWithAddresses() {
+        assertTrue("帳號" in entries(File(res, "values-zh-rTW")).getValue("extsync_address_notice"))
+        assertTrue("पते यहीं रहते हैं" in entries(File(res, "values-hi")).getValue("extsync_footer"))
+    }
+
     /** Translatable string and plural texts in [dir], keyed by name (plural items as `name#quantity`). */
     private fun entries(dir: File): Map<String, String> {
         val out = mutableMapOf<String, String>()

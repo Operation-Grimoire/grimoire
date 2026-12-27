@@ -1,13 +1,22 @@
 package io.grimoire.app.data.local
 
+import android.content.Context
 import androidx.room.withTransaction
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.local.entity.*
-import io.grimoire.app.data.sync.SyncIncognito
+import io.grimoire.app.data.sync.AnchorStore
+import io.grimoire.app.data.sync.AndroidSyncClock
+import io.grimoire.app.data.sync.LibraryMirror
+import io.grimoire.app.data.sync.PreferencesAnchorStore
+import io.grimoire.app.data.sync.SupportSyncSql
+import io.grimoire.app.data.reading.ContinueResets
+import io.grimoire.app.data.reading.acceptedReading
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.anchor.CanonicalDocument
 import io.grimoire.reading.state.*
 import io.grimoire.reading.storage.*
+import io.grimoire.reading.sync.SyncClock
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.util.UUID
@@ -15,10 +24,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class RoomReadingStateDao @Inject constructor(
+class RoomReadingStateDao internal constructor(
     private val database: AppDatabase,
     private val saved: RoomSavedChapterDao,
+    private val clock: SyncClock = SyncClock.SYSTEM,
+    private val anchors: AnchorStore = AnchorStore.None,
 ) : ReadingStateDao, NovelReadingCompletionDao {
+    @Inject constructor(database: AppDatabase, saved: RoomSavedChapterDao, @ApplicationContext context: Context) :
+        this(database, saved, AndroidSyncClock(context), PreferencesAnchorStore(context))
+
     private data class ChapterTarget(val rowId: Long, val novelId: Long, val storedUrl: String, val binding: ReadingStateBinding)
     private data class WholeNovel(val rowId: Long, val key: NovelKey)
     private data class Batch(
@@ -155,10 +169,40 @@ class RoomReadingStateDao @Inject constructor(
         if ((replayed && writes.isNotEmpty()) || (!replayed && chapters.size != batch.targets.size)) {
             return@withTransaction NovelReadingCompletionCommit.NotApplied(ReadingStateRejection.CONFLICT)
         }
-        val privately = SyncIncognito.isOn(database.openHelper.writableDatabase)
-        for ((rowId, transition) in writes) {
-            applyTransition(rowId, transition, batch.atMillis, privately)
-            if (!privately) asked(rowId, batch.read, batch.atMillis)
+        val writable = database.openHelper.writableDatabase
+        val sql = SupportSyncSql(writable)
+        val beforeChangeId = LibraryMirror.maxChangeId(sql)
+        val privateChapters = if (writes.isNotEmpty()) {
+            sql.query("SELECT chapterId FROM read_requests WHERE onlyHere > 0") { it.long(0)!! }.toHashSet()
+        } else {
+            emptySet()
+        }
+        // All batch actions are explicit, including a selection made during Incognito.
+        val chaptersByNovel = LinkedHashMap<Long, ArrayList<Pair<Long, Boolean>>>()
+        writable.acceptedReading {
+            for ((rowId, transition) in writes) {
+                val before = checkNotNull(chapters[rowId])
+                val next = checkNotNull(transition.record).value
+                val nextRead = next.status == ReadStatus.READ
+                val changed = before.read != nextRead || before.firstReadAt != next.firstReadAt || rowId in privateChapters
+                chaptersByNovel.getOrPut(before.novelId) { ArrayList() }.add(rowId to changed)
+                applyTransition(rowId, transition, batch.atMillis)
+                asked(rowId, batch.read, batch.atMillis)
+            }
+        }
+        val afterChangeId = LibraryMirror.maxChangeId(sql)
+        for ((novelLocalId, list) in chaptersByNovel) {
+            LibraryMirror.recordMarkAction(
+                sql = sql,
+                novelLocalId = novelLocalId,
+                read = batch.read,
+                chapters = list,
+                changeStartId = beforeChangeId + 1,
+                changeEndId = afterChangeId,
+                atMillis = batch.atMillis,
+                clock = clock, anchor = anchors.load(),
+            )
+            if (!batch.read) ContinueResets.remember(sql, novelLocalId, batch.atMillis)
         }
         currentCoroutineContext().ensureActive()
         NovelReadingCompletionCommit.Committed(replayed)
@@ -194,15 +238,39 @@ class RoomReadingStateDao @Inject constructor(
     override suspend fun commit(command: ReadingStateCommand): ReadingStateCommit = database.withTransaction {
         val c = chapter(command.binding.key)
         val transition = decide(command, c)
-        if (transition.record != null) {
+        val updatedRecord = transition.record
+        if (updatedRecord != null) {
             val id = requireNotNull(c).id
-            val privately = SyncIncognito.isOn(database.openHelper.writableDatabase)
-            applyTransition(id, transition, System.currentTimeMillis(), privately)
-            when (command.input) {
+            val writable = database.openHelper.writableDatabase
+            val sql = SupportSyncSql(writable)
+            val wasPrivate = sql.query(
+                "SELECT 1 FROM read_requests WHERE chapterId = ? AND onlyHere > 0 LIMIT 1",
+                listOf(id),
+            ) { it }.isNotEmpty()
+            val next = updatedRecord.value
+            val nextRead = next.status == ReadStatus.READ
+            val changed = c.read != nextRead || c.firstReadAt != next.firstReadAt || wasPrivate
+            val now = System.currentTimeMillis()
+            val readFlag = when (command.input) {
                 is ReadingCompletionInput.MarkRead -> true
                 is ReadingCompletionInput.MarkUnread -> false
                 else -> null
-            }?.let { if (!privately) asked(id, it, System.currentTimeMillis()) }
+            }
+            val beforeChangeId = if (readFlag != null) LibraryMirror.maxChangeId(sql) else 0L
+            writable.acceptedReading { applyTransition(id, transition, now) }
+            if (readFlag != null) {
+                asked(id, readFlag, now)
+                LibraryMirror.recordMarkAction(
+                    sql, c.novelId, readFlag, listOf(id to changed),
+                    changeStartId = beforeChangeId + 1,
+                    changeEndId = LibraryMirror.maxChangeId(sql),
+                    atMillis = now,
+                    clock = clock, anchor = anchors.load(),
+                )
+                if (!readFlag) ContinueResets.remember(sql, c.novelId, now)
+            } else if (changed) {
+                LibraryMirror.supersedeMarkActions(sql, listOf(id))
+            }
         }
         currentCoroutineContext().ensureActive()
         transition.result
@@ -216,10 +284,10 @@ class RoomReadingStateDao @Inject constructor(
             command.session?.let { saved.isObservationCurrent(it.content) } ?: false)
     }
 
-    private suspend fun applyTransition(id: Long, transition: ReadingStateTransition, atMillis: Long, privately: Boolean) {
+    private suspend fun applyTransition(id: Long, transition: ReadingStateTransition, atMillis: Long) {
         var next = requireNotNull(transition.record)
         // Read first where nobody may know: for everybody else it is read now, or not yet.
-        if (!privately && database.readingPlaceDao().hasPrivateFirstRead(id) > 0) {
+        if (database.readingPlaceDao().hasPrivateFirstRead(id) > 0) {
             next = next.copy(value = next.value.copy(firstReadAt = atMillis.takeIf { next.value.status == ReadStatus.READ }))
         }
         val receipt = requireNotNull(transition.receipt)

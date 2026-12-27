@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Repozytoria i rozszerzenia</string>
+    <string name="extsync_subtitle">Pyta przed dodaniem lub instalacją</string>
+    <string name="extsync_detail">Pyta na każdym urządzeniu przed dodaniem lub instalacją</string>
+    <string name="extsync_footer">Ostatnio otwarty rozdział każdej powieści i jego czas pojawiają się też na innych urządzeniach. Pozostała historia, ustawienia aplikacji i rozszerzeń, loginy, pliki cookie, zaufane klucze i niepubliczne adresy repozytoriów zostają tutaj.</string>
+    <string name="extsync_ask_title">Synchronizować repozytoria i rozszerzenia?</string>
+    <string name="extsync_ask_sends">Wysyła publiczne adresy repozytoriów i nazwy zainstalowanych rozszerzeń</string>
+    <string name="extsync_ask_never_auto">Każde urządzenie pyta przed dodaniem, uznaniem za zaufane lub instalacją</string>
+    <string name="extsync_address_notice">Pełne adresy repozytoriów są zapisywane na Twoim koncie. Jeśli któryś adres jest tajny, pozostaw tę opcję wyłączoną.</string>
+    <string name="extsync_ask_no">Pozostaw wyłączone</string>
+    <string name="extsync_ask_yes">Włącz</string>
+    <string name="extsync_ask_footer">Zmień w dowolnej chwili w sekcji Konto i synchronizacja</string>
+    <string name="extsync_card_title">Z innych urządzeń</string>
+    <string name="extsync_new">Nowe repozytorium</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">Nowe repozytorium, %1$d rozszerzenie</item>
+        <item quantity="few">Nowe repozytorium, %1$d rozszerzenia</item>
+        <item quantity="many">Nowe repozytorium, %1$d rozszerzeń</item>
+        <item quantity="other">Nowe repozytorium, %1$d rozszerzenia</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d rozszerzenie</item>
+        <item quantity="few">%1$d rozszerzenia</item>
+        <item quantity="many">%1$d rozszerzeń</item>
+        <item quantity="other">%1$d rozszerzenia</item>
+    </plurals>
+    <string name="extsync_no">Nie na tym urządzeniu</string>
+    <string name="extsync_other">Zainstalowane na innych urządzeniach</string>
+    <string name="extsync_warning">Grimoire nim nie zarządza. Dodaj tylko wtedy, gdy ufasz osobom prowadzącym %1$s.</string>
+    <string name="extsync_unavailable">Niedostępne na tym telefonie</string>
+    <string name="extsync_system">Android poprosi o osobne potwierdzenie każdego rozszerzenia.</string>
+    <string name="extsync_add_install">Dodaj i zainstaluj %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="one">Zainstaluj %1$d rozszerzenie</item>
+        <item quantity="few">Zainstaluj %1$d rozszerzenia</item>
+        <item quantity="many">Zainstaluj %1$d rozszerzeń</item>
+        <item quantity="other">Zainstaluj %1$d rozszerzenia</item>
+    </plurals>
+    <string name="extsync_limit">Można synchronizować do 50 repozytoriów. Pozostałe nadal działają tutaj.</string>
+    <string name="extsync_extension_limit">Można synchronizować do 500 rozszerzeń. Pozostałe nadal działają tutaj.</string>
+    <string name="extsync_local">Zostaje tutaj. Synchronizowane są tylko publiczne adresy HTTPS.</string>
+    <string name="extsync_stays">Zostaje na tym urządzeniu</string>
+    <string name="extsync_review">Sprawdź</string>
+    <string name="extsync_bad_address">Ten telefon nie może użyć adresu repozytorium w tej postaci. Nic się nie zmieniło.</string>
+</resources>

@@ -23,6 +23,7 @@
     <string name="account_what_syncs_books">Buku EPUB dan TXT yang diimpor</string>
     <string name="account_what_syncs_pin">PIN kategori tersembunyi</string>
     <string name="account_what_syncs_reading">Bab yang sudah dibaca dan posisi baca</string>
+    <string name="account_what_syncs_private">Dalam mode Penyamaran, yang Anda baca tidak disimpan atau disinkronkan. Bab yang Anda tandai sendiri sebagai sudah atau belum dibaca tetap disinkronkan.</string>
     <string name="account_what_syncs_library">Pustaka, kategori, dan penilaian</string>
     <string name="account_library_choice_title">Pustaka ini pernah disinkronkan dengan akun lain</string>
     <string name="account_library_choice_body">Novel, kategori, dan bab yang sudah dibaca akan ditambahkan ke akun ini. Penilaian di perangkat ini mungkin menggantikan penilaian di akun.</string>
@@ -71,6 +72,8 @@
     <string name="sync_status_book_storage_limit_body">Hapus beberapa buku atau tingkatkan paket, lalu sinkronkan lagi.</string>
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s dari %2$s</string>
+    <string name="book_locker_trial">%1$s (Uji coba)</string>
+    <string name="book_locker_manage_files">Kelola file Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s dari %2$s terpakai.</string>
     <string name="cloud_intro_title">Lanjutkan dari tempat terakhir Anda</string>
     <string name="cloud_intro_subtitle">Grimoire Cloud menjaga bacaan Anda tetap sinkron di semua perangkat.</string>

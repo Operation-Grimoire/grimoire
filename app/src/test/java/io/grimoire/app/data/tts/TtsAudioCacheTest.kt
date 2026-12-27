@@ -9,6 +9,23 @@ class TtsAudioCacheTest {
     @get:Rule val temporary = TemporaryFolder()
     private val config = TtsEngineConfig("voice", "en", 1f, 1f, "secret")
 
+    @Test fun privateSpeechNeverTouchesTheReplayCacheAndPlaybackStaysInMemory() {
+        val directory = temporary.newFolder()
+        val cache = TtsAudioCache(directory)
+        val bytes = byteArrayOf(3, 8, 11)
+        val before = io.grimoire.reading.storage.ReadingPeriod(false)
+        val private = io.grimoire.reading.storage.ReadingPeriod(true)
+        cache.store("secret", bytes, private, private)
+        cache.store("late", bytes, private, before)
+        cache.store("switched", bytes, before, private)
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
+        val target = ByteArray(4)
+        assertEquals(2, bytes.readAudio(1, target, 1, 3))
+        assertArrayEquals(byteArrayOf(0, 8, 11, 0), target)
+        assertEquals(-1, bytes.readAudio(3, target, 0, 1))
+        assertEquals(0, bytes.readAudio(0, target, 0, 0))
+    }
+
     @Test fun replaySurvivesCacheRecreation() {
         val directory = temporary.newFolder()
         val key = ttsAudioCacheKey(config, "voice", "paragraph")

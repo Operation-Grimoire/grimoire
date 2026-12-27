@@ -1,0 +1,7 @@
+{
+  "android": [
+    {"category": "fix", "text": "Extensions from custom repositories ask for trust once per key, even when the repository supplies a fingerprint. You can cancel the remaining Android installs."},
+    {"category": "fix", "text": "Editing a repository to a duplicate address no longer crashes the app. Restoring a backup keeps your choice to remove the built-in repository."}
+  ],
+  "desktop": []
+}

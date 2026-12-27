@@ -140,7 +140,7 @@ class BookLockerTest {
         assertEquals(
             listOf(
                 EditResult.Rejected(Rejection.ID_MISMATCH, detail = "file_missing"),
-                EditResult.Rejected(Rejection.QUOTA_EXCEEDED, detail = "book_storage"),
+                EditResult.Rejected(Rejection.QUOTA_EXCEEDED, detail = "book_storage", quotaCode = "book_storage"),
                 EditResult.Rejected(Rejection.ID_MISMATCH),
             ),
             answer.results,
@@ -152,6 +152,17 @@ class BookLockerTest {
             "book_locker_unavailable" to BookFileRefusal.Reason.LOCKER_UNAVAILABLE, "from_a_later_service" to BookFileRefusal.Reason.OTHER,
         )) {
             assertEquals(reason, BookFileRefusal.of(novelId, file, EditResult.Rejected(Rejection.ID_MISMATCH, detail = detail))!!.reason)
+        }
+    }
+
+    @Test fun onlyTheExplicitTrialStatusLabelsTheSameStorageLimitAsATrial() = runBlocking {
+        val wire = Wire()
+        val locker = HttpBookLocker("https://sync.example", { "tok" }, wire, NoFiles)
+        val usage = """"usage":{"novels":1,"chapterStates":2,"categories":3,"sources":4,"devices":5}"""
+        for (status in listOf("trialing", "active", "other", null)) {
+            val billing = status?.let { ""","billingStatus":"$it"""" }.orEmpty()
+            wire.answer("""{"account":{"status":"active","createdAt":"2026-12-01T00:00:00Z",$usage,"bookLockerEnabled":true,"bookBytes":0,"bookStorageLimitBytes":500000000$billing}}""")
+            assertEquals(status == "trialing", locker.status().trial)
         }
     }
 

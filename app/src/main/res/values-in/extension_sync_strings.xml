@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Repositori dan ekstensi</string>
+    <string name="extsync_subtitle">Meminta izin sebelum menambah atau memasang</string>
+    <string name="extsync_detail">Meminta izin di setiap perangkat sebelum menambah atau memasang</string>
+    <string name="extsync_footer">Bab terakhir yang dibuka di tiap novel beserta waktunya juga muncul di perangkat lain. Riwayat lainnya, setelan ekstensi dan aplikasi, login, cookie, kunci tepercaya, serta alamat repositori yang tidak bersifat publik tetap di sini.</string>
+    <string name="extsync_ask_title">Sinkronkan repositori dan ekstensi?</string>
+    <string name="extsync_ask_sends">Mengirim alamat repositori publik dan nama ekstensi yang terpasang</string>
+    <string name="extsync_ask_never_auto">Setiap perangkat meminta izin sebelum menambahkan, memercayai, atau memasang apa pun</string>
+    <string name="extsync_address_notice">Alamat lengkap repositori disimpan di akun Anda. Biarkan opsi ini nonaktif jika ada alamat yang rahasia.</string>
+    <string name="extsync_ask_no">Tetap nonaktif</string>
+    <string name="extsync_ask_yes">Aktifkan</string>
+    <string name="extsync_ask_footer">Ubah kapan saja di Akun dan sinkronisasi</string>
+    <string name="extsync_card_title">Dari perangkat lain</string>
+    <string name="extsync_new">Repositori baru</string>
+    <plurals name="extsync_new_count">
+        <item quantity="other">Repositori baru, %1$d ekstensi</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="other">%1$d ekstensi</item>
+    </plurals>
+    <string name="extsync_no">Jangan di perangkat ini</string>
+    <string name="extsync_other">Terpasang di perangkat lain</string>
+    <string name="extsync_warning">Tidak dikelola Grimoire. Tambahkan hanya jika Anda memercayai pengelola %1$s.</string>
+    <string name="extsync_unavailable">Tidak tersedia untuk ponsel ini</string>
+    <string name="extsync_system">Android akan meminta konfirmasi untuk setiap ekstensi.</string>
+    <string name="extsync_add_install">Tambahkan dan pasang %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="other">Pasang %1$d ekstensi</item>
+    </plurals>
+    <string name="extsync_limit">Maksimal 50 repositori disinkronkan. Sisanya tetap berfungsi di sini.</string>
+    <string name="extsync_extension_limit">Maksimal 500 ekstensi disinkronkan. Sisanya tetap berfungsi di sini.</string>
+    <string name="extsync_local">Tetap di perangkat ini. Hanya alamat HTTPS publik yang disinkronkan.</string>
+    <string name="extsync_stays">Tetap di perangkat ini</string>
+    <string name="extsync_review">Tinjau</string>
+    <string name="extsync_bad_address">Ponsel ini tidak dapat memakai alamat repositori ini persis seperti yang tertera. Tidak ada yang berubah.</string>
+</resources>

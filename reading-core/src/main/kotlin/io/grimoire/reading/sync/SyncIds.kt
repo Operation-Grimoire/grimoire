@@ -26,6 +26,10 @@ object SyncIds {
     fun chapterId(novelId: String, chapterUrl: String): String =
         "chp_" + derive("grimoire.chapter.v1", novelId, chapterUrl)
 
+    /** Derives the deterministic `rep_` sync id from a canonical repository [locator]. */
+    fun repoId(locator: String): String =
+        "rep_" + derive("grimoire.repo.v1", locator)
+
     /**
      * Canonical novel URL for an EPUB identified by its SHA-256 digest:
      * `"epub:sha256:<64 lowercase hex>"`.

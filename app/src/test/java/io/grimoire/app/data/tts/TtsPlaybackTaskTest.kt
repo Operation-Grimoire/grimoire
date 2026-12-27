@@ -58,10 +58,11 @@ class TtsPlaybackTaskTest {
         listOf(Utterance(0, "", 0), Utterance(0, "", 2), Utterance(0, "", 2, 250)),
     )
 
-    @Test fun explicitRestartIgnoresSavedProgress() {
+    @Test fun onlyAnExplicitRestartOrTheEndStartsOver() {
         assertEquals(0, spoken.start(false, 0.9, 0))
         assertEquals(2, spoken.start(false, 0.9, null))
-        assertEquals(0, spoken.start(true, 0.9, null))
+        assertEquals(2, spoken.start(true, 0.9, null))
+        assertEquals(0, spoken.start(true, 1.0, null))
         assertEquals(0, spoken.start(false, 1.0, null))
     }
 

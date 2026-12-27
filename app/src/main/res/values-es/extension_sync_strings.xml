@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Repositorios y extensiones</string>
+    <string name="extsync_subtitle">Pregunta antes de añadir o instalar</string>
+    <string name="extsync_detail">Pregunta en cada dispositivo antes de añadir o instalar</string>
+    <string name="extsync_footer">El último capítulo abierto de cada novela y la hora también aparecen en tus otros dispositivos. El resto del historial, los ajustes de extensiones y de la aplicación, las sesiones, las cookies, las claves de confianza y las direcciones no públicas de los repositorios se quedan aquí.</string>
+    <string name="extsync_ask_title">¿Sincronizar repositorios y extensiones?</string>
+    <string name="extsync_ask_sends">Envía las direcciones públicas de tus repositorios y los nombres de las extensiones instaladas</string>
+    <string name="extsync_ask_never_auto">Cada dispositivo pide permiso antes de añadir, confiar o instalar</string>
+    <string name="extsync_address_notice">Las direcciones completas de los repositorios se guardan en tu cuenta. Si alguna es secreta, deja esta opción desactivada.</string>
+    <string name="extsync_ask_no">Dejar desactivado</string>
+    <string name="extsync_ask_yes">Activar</string>
+    <string name="extsync_ask_footer">Puedes cambiarlo en Cuenta y sincronización</string>
+    <string name="extsync_card_title">De tus otros dispositivos</string>
+    <string name="extsync_new">Nuevo repositorio</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">Nuevo repositorio, %1$d extensión</item>
+        <item quantity="many">Nuevo repositorio, %1$d extensiones</item>
+        <item quantity="other">Nuevo repositorio, %1$d extensiones</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d extensión</item>
+        <item quantity="many">%1$d extensiones</item>
+        <item quantity="other">%1$d extensiones</item>
+    </plurals>
+    <string name="extsync_no">En este dispositivo no</string>
+    <string name="extsync_other">Instaladas en tus otros dispositivos</string>
+    <string name="extsync_warning">Grimoire no lo administra. Añádelo solo si confías en quienes gestionan %1$s.</string>
+    <string name="extsync_unavailable">No disponibles para este teléfono</string>
+    <string name="extsync_system">Android te pedirá que confirmes cada extensión por separado.</string>
+    <string name="extsync_add_install">Añadir e instalar %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="one">Instalar %1$d extensión</item>
+        <item quantity="many">Instalar %1$d extensiones</item>
+        <item quantity="other">Instalar %1$d extensiones</item>
+    </plurals>
+    <string name="extsync_limit">Se sincronizan hasta 50 repositorios. Los demás siguen funcionando aquí.</string>
+    <string name="extsync_extension_limit">Se sincronizan hasta 500 extensiones. Las demás siguen funcionando aquí.</string>
+    <string name="extsync_local">Se queda en este dispositivo. Solo se sincronizan direcciones HTTPS públicas.</string>
+    <string name="extsync_stays">Se queda en este dispositivo</string>
+    <string name="extsync_review">Revisar</string>
+    <string name="extsync_bad_address">Este teléfono no puede usar la dirección del repositorio tal como está. No se ha cambiado nada.</string>
+</resources>

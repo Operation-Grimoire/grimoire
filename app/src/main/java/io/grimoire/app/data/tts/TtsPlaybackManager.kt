@@ -67,6 +67,7 @@ class TtsPlaybackManager @Inject constructor(
     private val cloudEngine: ElevenLabsTtsEngine,
     private val ttsPreferences: TtsPreferences,
     private val chapterDao: ChapterDao,
+    private val acceptedReading: io.grimoire.app.data.reading.AcceptedReadingWrites,
     private val novelDao: NovelDao,
     private val openedHistory: AndroidOpenedHistory,
     private val incognitoManager: IncognitoManager,
@@ -111,7 +112,10 @@ class TtsPlaybackManager @Inject constructor(
 
     // Request context.
     private var pkg = ""
-    private var novelId = 0L
+    @Volatile private var novelId = 0L
+
+    /** Also true while loading a chapter list, before nowPlaying has a title. */
+    internal fun usesBook(id: Long) = _state.value != TtsPlaybackState.IDLE && novelId == id
     private var novelTitle = ""
     private var novelLanguage: String? = null
     private var chapters: List<ChapterEntity> = emptyList()
@@ -126,7 +130,10 @@ class TtsPlaybackManager @Inject constructor(
     private var places: SpokenPlaces? = null
     private var utteranceIndex = 0
     private var generation = 0
-    private var spokenGeneration = -1
+    internal val privacy = incognitoManager.period
+    private var speechPeriod = privacy.value
+    private var recordedPeriod: io.grimoire.reading.storage.ReadingPeriod? = null
+    private var unbound: TtsChapterInput? = null
     private var pendingChapterContent: TtsChapterContent? = null
     private var speechAttempt = 0
     private val callbacks = TtsUtteranceCallbacks()
@@ -303,9 +310,13 @@ class TtsPlaybackManager @Inject constructor(
     fun buildNotification(): Notification {
         ensureSession()
         return TtsNotificationBuilder.build(
-            context, mediaSession!!.sessionToken, _nowPlaying.value, _state.value,
+            context, mediaSession!!.sessionToken, publicTitle(), _state.value,
         )
     }
+
+    private fun publicTitle() = _nowPlaying.value.takeUnless { privacy.value.incognito }
+
+    internal fun refreshMediaPrivacy() = updateMediaSession()
 
     fun handleMediaButton(intent: Intent?) {
         ensureSession()
@@ -320,6 +331,8 @@ class TtsPlaybackManager @Inject constructor(
 
     private fun retireChapter() {
         generation++
+        recordedPeriod = null
+        unbound = null
         speechAttempt = 0
         pendingChapterContent = null
         callbacks.clear()
@@ -335,8 +348,9 @@ class TtsPlaybackManager @Inject constructor(
         _state.value = TtsPlaybackState.LOADING
         updateNowPlaying()
 
+        val opening = privacy.value
         val input = preloaded?.takeIf { it.pages.isNotEmpty() } ?: run {
-            val loaded = chapterLoader.loadChapter(pkg, chapter)
+            val loaded = chapterLoader.loadChapter(pkg, chapter, readOnly = opening.incognito)
             withContext(Dispatchers.Default) { TtsChapterInput.fromLoaded(loaded) }
         }
         currentCoroutineContext().ensureActive()
@@ -358,7 +372,8 @@ class TtsPlaybackManager @Inject constructor(
         utteranceIndex = places.start(chapter.read, chapter.readProgress.toDouble(), startIndex)
         configureEngine(locale)
         currentCoroutineContext().ensureActive()
-        completionWriter.bind(input)
+        if (opening.canRecordIn(privacy.value) && input.observation != null) completionWriter.bind(input)
+        else unbound = input
         currentCoroutineContext().ensureActive()
         if (!requestAudioFocus()) return fail(TtsFailure.AUDIO_BUSY)
         registerNoisy()
@@ -378,6 +393,7 @@ class TtsPlaybackManager @Inject constructor(
         _progress.value = TtsProgress(utteranceIndex, utterances.size, utterance.pageIndex)
         updateMediaSession()
         val id = uid(utteranceIndex)
+        speechPeriod = privacy.value
         callbacks.speak(id)
         engine.speak(id, utterance.text)
         utterances.getOrNull(utteranceIndex + 1)?.let {
@@ -386,8 +402,16 @@ class TtsPlaybackManager @Inject constructor(
     }
 
     private suspend fun endOfChapter(completed: TtsUtteranceCallbacks.Finished) {
-        completionWriter.complete(completed, utteranceIndex, utterances.size)?.join()
-        persistProgress(atChapterEnd = true)
+        if (completed.saveReading) {
+            val pending = unbound
+            if (pending != null && speechPeriod.canRecordIn(privacy.value)) {
+                val chapter = chapters.getOrNull(chapterIndex) ?: return
+                chapterLoader.resumeInput(chapter, pending)?.let { completionWriter.bind(it) }
+                currentCoroutineContext().ensureActive()
+            }
+            completionWriter.complete(completed, utteranceIndex, utterances.size)?.join()
+            persistProgress(atChapterEnd = true)
+        }
         val advance = autoAdvance()
         currentCoroutineContext().ensureActive()
         if (_state.value != TtsPlaybackState.PLAYING) return
@@ -398,37 +422,40 @@ class TtsPlaybackManager @Inject constructor(
         }
     }
 
-    private fun onChapterSpoken() {
-        if (spokenGeneration == generation) return
-        spokenGeneration = generation
+    private fun onChapterSpoken(saveReading: Boolean) {
         pendingChapterContent?.let {
             _chapterContent.value = it
             pendingChapterContent = null
         }
+        if (!saveReading || recordedPeriod === speechPeriod) return
+        recordedPeriod = speechPeriod
         val chapter = chapters.getOrNull(chapterIndex) ?: return
         val now = System.currentTimeMillis()
-        openedHistory.open(pkg, incognitoManager.enabled.value, now) { chapter }
+        openedHistory.open(pkg, false, now) { chapter }
         scope.launch { novelDao.updateLastReadAt(chapter.novelId, now) }
     }
 
     private val engineListener = object : TtsEngine.Listener {
         override fun onStart(utteranceId: String) {
+            val delivered = privacy.value
             scope.launch {
                 if (_state.value != TtsPlaybackState.PLAYING) return@launch
                 if (!callbacks.isCurrent(utteranceId)) return@launch
-                onChapterSpoken()
+                onChapterSpoken(speechPeriod.canRecordIn(delivered))
             }
         }
 
         override fun onDone(utteranceId: String) {
+            val delivered = privacy.value
             val deliveredState = _state.value
             if (deliveredState != TtsPlaybackState.PLAYING && deliveredState != TtsPlaybackState.PAUSED) return
             val acceptedAt = (System.currentTimeMillis() / 1000) * 1000
             scope.launch {
                 val playing = _state.value == TtsPlaybackState.PLAYING
                 if (!playing && _state.value != TtsPlaybackState.PAUSED) return@launch
-                callbacks.finish(utteranceId, deliveredState == TtsPlaybackState.PLAYING, acceptedAt) ?: return@launch
-                onChapterSpoken()
+                val saveReading = speechPeriod.canRecordIn(delivered)
+                callbacks.finish(utteranceId, deliveredState == TtsPlaybackState.PLAYING, acceptedAt, saveReading) ?: return@launch
+                onChapterSpoken(saveReading)
                 if (playing) advanceCompletedUtterance()
             }
         }
@@ -445,7 +472,7 @@ class TtsPlaybackManager @Inject constructor(
         val completed = callbacks.finished ?: return
         playbackTask.launch {
             val isLast = utteranceIndex >= utterances.lastIndex
-            if (!isLast) persistProgress()
+            if (!isLast && completed.saveReading) persistProgress()
             currentCoroutineContext().ensureActive()
             if (_state.value != TtsPlaybackState.PLAYING || completed !== callbacks.finished ||
                 completed.id != uid(utteranceIndex)
@@ -469,7 +496,7 @@ class TtsPlaybackManager @Inject constructor(
                 chapter.read
             }
             val saved = storedPlace(markedRead, place).toFloat()
-            chapterDao.setReadProgress(chapter.id, saved)
+            acceptedReading.save { chapterDao.setReadProgress(chapter.id, saved) }
             _savedPlaces.tryEmit(SpokenPlace(chapter.id, saved, finished = atChapterEnd && markedRead))
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -592,7 +619,7 @@ class TtsPlaybackManager @Inject constructor(
                 )
                 .build(),
         )
-        val np = _nowPlaying.value
+        val np = publicTitle()
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, np?.chapterName ?: "")

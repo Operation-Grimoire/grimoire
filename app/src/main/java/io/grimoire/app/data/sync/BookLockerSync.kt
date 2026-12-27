@@ -10,6 +10,7 @@ import io.grimoire.reading.sync.BookLockerRemote
 import io.grimoire.reading.sync.BookLockerUnavailableException
 import io.grimoire.reading.sync.BookNotFoundException
 import io.grimoire.reading.sync.BookStorageExceededException
+import io.grimoire.reading.sync.DeletedBookFile
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.NovelFile
 import io.grimoire.reading.sync.RecordKind
@@ -20,6 +21,7 @@ import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSqlDatabase
+import io.grimoire.reading.sync.SyncSql
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +73,7 @@ sealed interface BookTransfer {
 }
 
 /** Account Book Locker storage usage reported by the service, in bytes. */
-data class BookLockerUsage(val usedBytes: Long, val limitBytes: Long)
+data class BookLockerUsage(val usedBytes: Long, val limitBytes: Long, val trial: Boolean = false)
 
 /** Account-scoped Book Locker availability and storage usage as last reported by the service. */
 data class AccountBookLocker(
@@ -166,6 +168,7 @@ class BookLockerSync(
     val accountStorage: StateFlow<AccountBookLocker?> = _accountStorage.asStateFlow()
 
     private val statusRefreshLock = Mutex()
+    private val cloudRemovalLock = Mutex()
 
     private fun touched() = _version.update { it + 1 }
 
@@ -221,7 +224,7 @@ class BookLockerSync(
             touched()
         }
         if (usage != null) {
-            updateUsage(usage.usedBytes, usage.limitBytes, account)
+            updateUsage(usage.usedBytes, usage.limitBytes, account, status.trial)
         } else {
             if (!status.enabled && storageUsage != null) {
                 storageUsage = null
@@ -232,9 +235,14 @@ class BookLockerSync(
         }
     }
 
-    private fun updateUsage(usedBytes: Long?, limitBytes: Long?, account: String? = lastAccount ?: session()?.accountId) {
+    private fun updateUsage(
+        usedBytes: Long?,
+        limitBytes: Long?,
+        account: String? = lastAccount ?: session()?.accountId,
+        trial: Boolean = _accountStorage.value?.takeIf { it.account == account }?.usage?.trial == true,
+    ) {
         if (usedBytes != null && limitBytes != null && usedBytes >= 0 && limitBytes > 0) {
-            val next = BookLockerUsage(usedBytes, limitBytes)
+            val next = BookLockerUsage(usedBytes, limitBytes, trial)
             if (storageUsage != next) {
                 storageUsage = next
                 touched()
@@ -305,6 +313,44 @@ class BookLockerSync(
             lockerEnabled = if (sameAccount) enabled else null,
             storageUsage = if (sameAccount) storageUsage else null,
         )
+    }
+
+    /**
+     * A cached file record can outlive a deletion on the website. Ask for a fresh download
+     * authorization and recheck the account and record inside the final local transaction.
+     * Never send the book, fetch its body or use a different account to prove a copy exists.
+     */
+    internal fun copyChecks(signedInAs: (String) -> Boolean) = CopyChecks(signedInAs)
+
+    /** One status check per sweep, always bound to the same session. */
+    internal inner class CopyChecks(private val signedInAs: (String) -> Boolean) {
+        private val owner = session()
+        private val generation = resetGeneration.get()
+        private var enabled: Boolean? = null
+
+        suspend fun confirm(url: String, size: Long): ((SyncSql) -> Boolean)? {
+            val key = LocalBooks.parse(url) ?: return null
+            val running = owner ?: return null
+            fun revision(sql: SyncSql): Long? {
+                if (!signedInAs(running.accountId) || !isStillCurrent(running.accountId, generation) || transfers.value[url] != null) return null
+                return sql.query(
+                    "SELECT n.seq FROM sync_novels n JOIN sync_state s ON s.id = 1 WHERE s.account = ? " +
+                        "AND s.fullResync = 0 AND n.id = ? AND n.fileSha256 = ? AND n.fileSize = ? " +
+                        "AND NOT EXISTS (SELECT 1 FROM book_locker_files WHERE account = s.account AND url = n.url AND state = '$KEPT_LOCAL')",
+                    listOf(running.accountId, key.novelId, key.sha256, size),
+                ) { it.long(0) }.singleOrNull()
+            }
+            val known = database.transaction { sql ->
+                sql.execute(TABLE)
+                revision(sql)
+            } ?: return null
+            val locker = lockerFor(running)
+            if (enabled == null) enabled = locker.status().enabled
+            if (enabled != true) return null
+            val copy = locker.prepareDownload(key.novelId).file
+            if (copy.novelUrl != url || copy.size != size) return null
+            return { sql -> revision(sql) == known }
+        }
     }
 
     override suspend fun synced(report: SyncReport) {
@@ -421,12 +467,17 @@ class BookLockerSync(
      */
     private suspend fun waiting(account: String): List<Waiting> {
         val rows = database.transaction { sql ->
-            sql.execute(TABLE)
+            ensureDeletionRevision(sql)
             val local = LocalBooks.SOURCE_ID
             sql.execute(
-                "INSERT OR REPLACE INTO book_locker_files (account, url, state) SELECT ?, url, '$IN_CLOUD' FROM sync_novels " +
-                    "WHERE sourceId = $local AND fileSha256 IS NOT NULL",
-                listOf(account),
+                // NULL blocks release during DELETE and after a lost reply. Once acknowledged,
+                // only a file newer than that deletion can become eligible for a fresh copy check.
+                "INSERT OR REPLACE INTO book_locker_files (account, url, state) " +
+                    "SELECT ?, n.url, '$IN_CLOUD' FROM sync_novels n " +
+                    "LEFT JOIN book_locker_files k ON k.account = ? AND k.url = n.url " +
+                    "WHERE n.sourceId = $local AND n.fileSha256 IS NOT NULL " +
+                    "AND (k.url IS NULL OR (k.state = '$KEPT_LOCAL' AND n.seq > k.deletedThrough))",
+                listOf(account, account),
             )
             sql.execute(
                 "UPDATE book_locker_files SET state = '$KEPT_LOCAL' WHERE account = ? AND state = '$IN_CLOUD' AND url IN " +
@@ -497,24 +548,43 @@ class BookLockerSync(
         val key = LocalBooks.parse(novelUrl) ?: return false
         val running = session() ?: return false
         val generation = resetGeneration.get()
-        var remainingBytes: Long? = null
+        return cloudRemovalLock.withLock {
+            deleteCloudCopy(novelUrl, key.novelId, running, generation)
+        }
+    }
+
+    private suspend fun deleteCloudCopy(novelUrl: String, novelId: String, running: SyncSession, generation: Long): Boolean {
+        // Serialize the last-copy decision with local cleanup. If cleanup already won,
+        // an old dialog no longer authorizes deleting the cloud copy. A lost response
+        // might mean DELETE succeeded, so keep this reservation even on network failure.
+        val reserved = database.transaction { sql ->
+            if (!isStillCurrent(running.accountId, generation) || original(novelUrl)?.isFile != true) return@transaction false
+            ensureDeletionRevision(sql)
+            sql.execute(
+                "INSERT OR REPLACE INTO book_locker_files (account, url, state, deletedThrough) VALUES (?, ?, '$KEPT_LOCAL', NULL)",
+                listOf(running.accountId, novelUrl),
+            )
+            true
+        }
+        if (!reserved || !isStillCurrent(running.accountId, generation)) return false
+        var deletion: DeletedBookFile? = null
         val outcome = transfer(upload = false, accountId = running.accountId, generation = generation) {
-            remainingBytes = lockerFor(running).deleteFile(key.novelId).bookBytes
+            deletion = lockerFor(running).deleteFile(novelId)
         }
         if (!isStillCurrent(running.accountId, generation)) return false
         // Gone already is what was asked for.
         val done = outcome == null || outcome.problem == BookFileProblem.NOT_FOUND
         if (done) {
-            storageFull = false
-            remainingBytes?.let { bytes -> storageUsage?.let { updateUsage(bytes, it.limitBytes, running.accountId) } }
-            // It stays out of the cloud until a person asks again: the next sync would upload it.
             database.transaction { sql ->
-                sql.execute(TABLE)
+                // A 404 has no revision. Keep the reservation through the current snapshot.
                 sql.execute(
-                    "INSERT OR REPLACE INTO book_locker_files (account, url, state) VALUES (?, ?, '$KEPT_LOCAL')",
-                    listOf(running.accountId, novelUrl),
+                    "UPDATE book_locker_files SET deletedThrough = COALESCE(?, (SELECT seq FROM sync_novels WHERE id = ?), 0) " +
+                        "WHERE account = ? AND url = ? AND state = '$KEPT_LOCAL'",
+                    listOf(deletion?.novel?.seq, novelId, running.accountId, novelUrl),
                 )
             }
+            storageFull = false
+            deletion?.bookBytes?.let { bytes -> storageUsage?.let { updateUsage(bytes, it.limitBytes, running.accountId) } }
             changed()
         }
         set(novelUrl, if (done) null else outcome)
@@ -525,9 +595,11 @@ class BookLockerSync(
     suspend fun uploadAgain(novelUrl: String) {
         storageFull = false
         session()?.accountId?.let { account ->
-            database.transaction { sql ->
-                sql.execute(TABLE)
-                sql.execute("DELETE FROM book_locker_files WHERE account = ? AND url = ?", listOf(account, novelUrl))
+            cloudRemovalLock.withLock {
+                database.transaction { sql ->
+                    sql.execute(TABLE)
+                    sql.execute("DELETE FROM book_locker_files WHERE account = ? AND url = ?", listOf(account, novelUrl))
+                }
             }
         }
         set(novelUrl, null)
@@ -588,7 +660,15 @@ class BookLockerSync(
          * left it ([KEPT_LOCAL]). Not a table of Room's, nor of sync's: made when first needed.
          */
         private const val TABLE = "CREATE TABLE IF NOT EXISTS book_locker_files (account TEXT NOT NULL, url TEXT NOT NULL, " +
-            "state TEXT NOT NULL, PRIMARY KEY (account, url))"
+            "state TEXT NOT NULL, deletedThrough INTEGER DEFAULT 0, PRIMARY KEY (account, url))"
+
+        private fun ensureDeletionRevision(sql: SyncSql) {
+            sql.execute(TABLE)
+            if ("deletedThrough" !in sql.query("PRAGMA table_info(book_locker_files)") { it.text(1) }) {
+                sql.execute("ALTER TABLE book_locker_files ADD COLUMN deletedThrough INTEGER DEFAULT 0")
+            }
+        }
+
         private const val IN_CLOUD = "cloud"
         private const val KEPT_LOCAL = "local"
 

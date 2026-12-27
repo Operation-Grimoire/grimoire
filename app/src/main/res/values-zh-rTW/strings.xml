@@ -182,8 +182,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">拖曳以重新排序</string>
-    <string name="library_unhide_category">取消隱藏</string>
-    <string name="library_hide_category">隱藏</string>
+    <string name="library_unhide_category">顯示%1$s</string>
+    <string name="library_hide_category">隱藏%1$s</string>
     <string name="library_rename_category">重新命名分類</string>
     <string name="library_delete_category">刪除分類</string>
     <string name="library_add_category">建立分類</string>
@@ -604,7 +604,6 @@
     <string name="extensions_remove_old_copies">解除安裝 Android 應用程式</string>
     <string name="extensions_remove_private_copy">Grimoire 中的副本（建議）</string>
     <string name="extensions_tofu_fingerprint">指紋：%1$s</string>
-    <string name="extensions_tofu_message">%1$s 來自 %2$s，該存放庫並非由 Grimoire 營運。只有在你信任該存放庫時才安裝。</string>
     <string name="extensions_tofu_package">套件：%1$s</string>
     <string name="extensions_tofu_title">要信任這個擴充功能嗎？</string>
     <string name="extensions_tofu_trust_install">信任並安裝</string>

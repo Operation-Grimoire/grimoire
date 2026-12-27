@@ -15,6 +15,7 @@ import io.grimoire.reading.sync.SyncRecord
 internal data class ResolvedResume(
     val chapterUrl: String,
     val openedAt: Long?,
+    val markedUnreadAt: Long? = null,
 )
 
 /**
@@ -35,6 +36,9 @@ internal fun resolveResume(
     syncedResume: SyncRecord.Resume?,
     hasPendingLocalResume: Boolean = false,
     preferSyncedResume: Boolean = false,
+    fallbackSyncedChapterUrl: String? = null,
+    fallbackSyncedOpenedAt: Long? = null,
+    timing: ContinueTiming = ContinueTiming(),
 ): ResolvedResume? {
     val effectiveSyncedResume = syncedResume.takeUnless { hasPendingLocalResume }
     val syncedChapterUrl = effectiveSyncedResume?.let { resume ->
@@ -45,14 +49,22 @@ internal fun resolveResume(
             SyncLimits.url(chapter.url) != null && SyncIds.chapterId(novelId, chapter.url) == resume.chapterId
         }?.url
     }
-    val syncedAt = effectiveSyncedResume?.hlc?.wallMillis
+    val syncedAt = effectiveSyncedResume?.hlc?.wallMillis?.minus(timing.serviceOffset)
+    // Older mirrors copied a remote timestamp verbatim into History.
+    val historyAt = if (latestHistoryChapterUrl == syncedChapterUrl && latestHistoryOpenedAt == effectiveSyncedResume?.hlc?.wallMillis) {
+        syncedAt
+    } else latestHistoryOpenedAt
+    val fallbackUrl = if (syncedChapterUrl == null && preferSyncedResume && !hasPendingLocalResume) {
+        fallbackSyncedChapterUrl?.takeIf { url -> chapters.any { it.url == url } }
+    } else null
     return when {
         syncedChapterUrl != null &&
             (preferSyncedResume || latestHistoryChapterUrl == null ||
-                (syncedAt != null && (latestHistoryOpenedAt == null || syncedAt >= latestHistoryOpenedAt))) ->
-            ResolvedResume(syncedChapterUrl, syncedAt)
-        latestHistoryChapterUrl != null -> ResolvedResume(latestHistoryChapterUrl, latestHistoryOpenedAt)
-        syncedChapterUrl != null -> ResolvedResume(syncedChapterUrl, syncedAt)
+                (syncedAt != null && (historyAt == null || syncedAt >= historyAt))) ->
+            ResolvedResume(syncedChapterUrl, syncedAt, timing.markedAt)
+        fallbackUrl != null -> ResolvedResume(fallbackUrl, fallbackSyncedOpenedAt?.minus(timing.serviceOffset), timing.markedAt)
+        latestHistoryChapterUrl != null -> ResolvedResume(latestHistoryChapterUrl, historyAt, timing.markedAt)
+        syncedChapterUrl != null -> ResolvedResume(syncedChapterUrl, syncedAt, timing.markedAt)
         else -> null
     }
 }
@@ -68,7 +80,7 @@ internal fun selectContinueChapter(
     val sorted = chapters.sortedBy { it.chapterNumber }
     val opened = resume?.let { last -> sorted.indexOfFirst { it.url == last.chapterUrl } }
     val states = sorted.map { ContinueChapter(it.read, it.locked, effectivePlace(it.read, it.readProgress.toDouble()), it.firstReadAt) }
-    return ContinueRule.select(states, opened, resume?.openedAt)?.let(sorted::get)
+    return ContinueRule.select(states, opened, resume?.openedAt, resume?.markedUnreadAt)?.let(sorted::get)
 }
 
 /**

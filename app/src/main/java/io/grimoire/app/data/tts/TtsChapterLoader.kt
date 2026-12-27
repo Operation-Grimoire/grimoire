@@ -34,7 +34,14 @@ class TtsChapterLoader @Inject constructor(
     suspend fun loadChapterList(novelId: Long): List<ChapterEntity> =
         chapterDao.getChapterMetadataOnce(novelId)
 
-    suspend fun loadChapter(pkg: String, chapter: ChapterEntity): LoadedChapter {
+    suspend fun resumeInput(chapter: ChapterEntity, input: TtsChapterInput): TtsChapterInput? {
+        val novel = novelDao.getById(chapter.novelId) ?: return null
+        val key = ChapterKey(NovelKey(novel.sourceId, novel.url), chapter.url)
+        val observation = chapterLoader.observeCurrent(key, input.loaded) ?: return null
+        return TtsChapterInput.fromLoaded(input.loaded.copy(storageObservation = observation))
+    }
+
+    suspend fun loadChapter(pkg: String, chapter: ChapterEntity, readOnly: Boolean = false): LoadedChapter {
         // Re-read the row (the passed entity may be a stale snapshot) and serve a
         // downloaded chapter's saved pages instead of hitting the network.
         val full = chapterDao.getByUrl(chapter.novelId, chapter.url) ?: chapter
@@ -42,7 +49,7 @@ class TtsChapterLoader @Inject constructor(
             ChapterKey(NovelKey(novel.sourceId, novel.url), full.url)
         }
         return try {
-            chapterLoader.load(key) {
+            chapterLoader.load(key, readOnly = readOnly) {
                 val source = extensionManager.extensions.value
                     .firstOrNull { it.info.packageName == pkg }?.source
                 val pageSource = source as? PageListSource

@@ -14,6 +14,56 @@ import java.util.Random
 open class SyncEngineOrderTest {
     protected open fun newStore(): TestSyncStore = MemorySyncStore()
 
+    @Test fun aPlaceSavedDuringThePullStillNeedsItsOwnLook() = runBlocking {
+        val phone = Device()
+        phone.sync()
+        service.calls.clear()
+        service.beforePull = {
+            service.beforePull = null
+            phone.reads(0.45)
+        }
+        phone.sync()
+        assertEquals(listOf("pull", "pull", "push", "pull"), kinds())
+        assertEquals(0.45, phone.progress()!!, 0.0001)
+    }
+
+    @Test fun aPlaceSavedDuringPushNeedsOnlyTheFollowingPullWithoutFeatures() = runBlocking {
+        var saveDuringPush = false
+        lateinit var phone: Device
+        phone = Device {
+            object : SyncRemote by service.remote {
+                override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+                    val reply = service.remote.push(deviceId, clientToken, edits)
+                    if (saveDuringPush) {
+                        saveDuringPush = false
+                        phone.reads(0.45, 2)
+                    }
+                    return reply
+                }
+            }
+        }
+        phone.sync()
+        val desktop = Device()
+        desktop.sync()
+        now += 1_000L
+        desktop.reads(0.85, 2)
+        desktop.sync()
+        now += 1_000L
+        phone.engine.queue(read(1))
+        service.calls.clear()
+        saveDuringPush = true
+        phone.sync()
+        assertFalse(saveDuringPush)
+        assertEquals(listOf("push", "pull", "push", "pull"), kinds())
+        assertEquals(0.45, phone.progress(2)!!, 0.0001)
+
+        // No concurrent save means the usual single push and pull.
+        phone.engine.queue(read(3))
+        service.calls.clear()
+        phone.sync()
+        assertEquals(listOf("push", "pull"), kinds())
+    }
+
     private var now = START
     private val service = FakeSyncService { now }
     private var seed = 0L
@@ -211,7 +261,7 @@ open class SyncEngineOrderTest {
         a.reads(0.8); a.sync()
         b.engine.queue(read(7))
         service.calls.clear()
-        assertEquals(SyncReport(pulled = 1, unsent = true), b.engine.fetch())
+        assertEquals(SyncReport(pulled = 1, unsent = true, completedPull = true), b.engine.fetch())
         assertTrue(b.engine.hasPending())
         assertEquals(listOf("pull"), kinds())
         assertEquals(0.8, b.progress())
@@ -265,7 +315,7 @@ open class SyncEngineOrderTest {
         service.capped = false
         a.reads(0.9); a.sync()
         service.capped = true
-        assertEquals(SyncReport(pulled = 1, unsent = true), b.engine.fetch())
+        assertEquals(SyncReport(pulled = 1, unsent = true, completedPull = true), b.engine.fetch())
         assertTrue(b.engine.hasPending())
         assertEquals(0.9, b.progress())
 
@@ -455,6 +505,35 @@ open class SyncEngineOrderTest {
 
     /** An edit older than what the service has is answered with that, and the pull of everything has not come to it yet. */
     @Test fun anAnswerDuringAPullOfEverythingStays() = runBlocking {
+        // Brand-new (unestablished) device starts its first pull of everything, fails partway,
+        // sends an older place mid-pull, receives the newer 0.8 answer, and completes the pull.
+        val a = Device()
+        val b = Device()
+        repeat(5) { b.engine.queue(read(100 + it)) }
+        b.sync()
+        now += 60_000; b.reads(0.8); b.sync()
+
+        service.pageSize = 2
+        service.failPull = service.pulls + 2
+        a.syncFails()
+        val mid = checkNotNull(a.store.transaction { state() })
+        assertTrue("In the middle of it", mid.fullResync)
+        assertFalse("Unestablished device does not hold back initial sync", mid.pullFirst)
+        assertNull(a.progress())
+        a.ahead = -30_000
+        a.engine.queue(place(1, 0.3))
+        service.failPull = service.pulls + 1
+        a.syncFails()
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(0.8, a.progress())
+
+        service.failPull = null
+        a.sync()
+        assertEquals(service.live(), a.store.records)
+    }
+
+    /** An established device interrupted during a forced full pull holds a waiting place until the pull completes. */
+    @Test fun anEstablishedDeviceHoldsAPlaceDuringInterruptedForcedPullUntilPullCompletes() = runBlocking {
         val a = Device()
         val b = Device()
         val gone = SyncEdit.PutCategory("cat_gone", name = "Gone")
@@ -468,17 +547,26 @@ open class SyncEngineOrderTest {
         service.pageSize = 2
         service.failPull = service.pulls + 3
         a.syncFails()
-        assertTrue("In the middle of it", checkNotNull(a.store.transaction { state() }).fullResync)
+        val mid = checkNotNull(a.store.transaction { state() })
+        assertTrue("In the middle of forced full pull", mid.fullResync)
+        assertTrue("Established device keeps pullFirst through interrupted forced scan", mid.pullFirst)
         assertNull(a.progress())
-        a.ahead = -30_000
+
+        // Queue a newer local lower place while the forced pull is interrupted: must NOT push before pull finishes!
+        a.ahead = 60_000
         a.engine.queue(place(1, 0.3))
         service.failPull = service.pulls + 1
         a.syncFails()
-        assertTrue(a.store.outbox.isEmpty())
-        assertEquals(0.8, a.progress())
+        assertEquals("Waiting place must stay queued until forced full pull finishes", 1, a.store.outbox.size)
+        assertEquals("Remote 0.8 must not be overwritten before pull finishes", 0.8, (service.live()[ref(1)] as SyncRecord.ChapterState).progress?.fraction)
 
+        var seenBeforePush: Double? = null
+        service.beforePush = { seenBeforePush = a.progress() }
         service.failPull = null
         a.sync()
+        assertEquals("The 0.8 place must reach the device before its newer 0.3 goes out", 0.8, seenBeforePush)
+        assertTrue(a.store.outbox.isEmpty())
+        assertEquals(0.3, a.progress())
         assertEquals(service.live(), a.store.records)
     }
 
@@ -714,7 +802,7 @@ open class SyncEngineOrderTest {
         val b = Device()
         a.sync(); b.sync()
         // No pending edits: fetch reports unsent = false.
-        assertEquals(SyncReport(pulled = 0, unsent = false), b.engine.fetch())
+        assertEquals(SyncReport(pulled = 0, unsent = false, completedPull = true), b.engine.fetch())
         assertFalse(b.engine.hasPending())
 
         // Offline local edit plus a remote change: fetch pulls and flags unsent = true.

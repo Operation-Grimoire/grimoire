@@ -3,7 +3,7 @@
 
     <!-- Other words people may type to find a setting. Separate them with commas. -->
     <string name="search_words_history">ล่าสุด, อ่านล่าสุด</string>
-    <string name="search_words_incognito">ส่วนตัว, หยุดประวัติชั่วคราว</string>
+    <string name="search_words_incognito">ส่วนตัว, ประวัติ, ความคืบหน้าในการอ่าน, ซิงค์</string>
     <string name="search_words_update_problems">คำเตือน, ข้อผิดพลาด, ล้มเหลว</string>
     <string name="search_words_parallel_downloads">พร้อมกัน, ขนาน, ความเร็ว</string>
     <string name="search_words_update_check">เวอร์ชันใหม่, อัปเกรด</string>

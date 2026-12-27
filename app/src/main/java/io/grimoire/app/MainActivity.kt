@@ -11,8 +11,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
+import io.grimoire.app.data.preferences.IncognitoManager
+import io.grimoire.reading.storage.ReadingPeriod
+import io.grimoire.app.ui.component.LocalPrivateReading
 import androidx.compose.runtime.setValue
+import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +32,9 @@ import io.grimoire.app.data.crash.CrashLogStore
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.preferences.UiPreferences
 import io.grimoire.app.ui.AppNavigation
+import io.grimoire.app.ui.screen.extensions.LocalInstallDialogOpen
+import io.grimoire.app.ui.screen.extensions.SystemInstallPrompt
+import io.grimoire.app.ui.screen.extensions.installDialogs
 import io.grimoire.app.ui.NAV_TARGET_CRASH
 import io.grimoire.app.ui.NAV_TARGET_EXTENSIONS
 import io.grimoire.app.ui.PendingAddRepo
@@ -44,8 +55,59 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.awaitCancellation
 import javax.inject.Inject
 
+/** Survives rotation in the same process only. No SavedStateHandle, Bundle or disk writer. */
+internal class PrivateScreenMemory : ViewModel() {
+    private var period: ReadingPeriod? = null
+    private var restored = mutableMapOf<String, Any?>()
+    private var saved = mutableMapOf<String, Any?>()
+
+    // Background saves belong to a successor Activity, never to the live registry.
+    fun startActivity() {
+        restored = saved
+        saved = mutableMapOf()
+    }
+
+    fun discardSaved() = saved.clear()
+
+    fun forPeriod(current: ReadingPeriod): PrivateScreenMemory {
+        if (current !== period) {
+            restored.clear()
+            saved.clear()
+            period = current
+        }
+        return this
+    }
+
+    fun consume(key: String) = restored.remove(key)
+    fun save(key: String, value: Any?) { saved[key] = value }
+}
+
+/** The navigation controller serializes its arguments independently of the reader viewport. */
+internal class PublicScreenState(
+    private val parent: SaveableStateRegistry,
+    private val privacy: IncognitoManager,
+    private val memory: PrivateScreenMemory,
+) : SaveableStateRegistry by parent {
+    override fun consumeRestored(key: String): Any? {
+        val period = privacy.period.value
+        return if (period.incognito) memory.forPeriod(period).consume(key) else parent.consumeRestored(key)
+    }
+
+    override fun registerProvider(key: String, valueProvider: () -> Any?): SaveableStateRegistry.Entry =
+        parent.registerProvider(key) {
+            val period = privacy.period.value
+            if (period.incognito) {
+                memory.forPeriod(period).save(key, valueProvider())
+                null
+            } else valueProvider()
+        }
+}
+
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+
+    @Inject lateinit var privacy: IncognitoManager
+    private val memory by viewModels<PrivateScreenMemory>()
 
     @Inject lateinit var uiPreferences: UiPreferences
 
@@ -54,6 +116,10 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var downloadManager: DownloadManager
 
     @Inject lateinit var accountSync: AccountSync
+
+    @Inject internal lateinit var extensionSync: io.grimoire.app.ui.screen.extensions.AndroidExtensionSync
+
+    @Inject lateinit var installs: io.grimoire.app.extension.ExtensionInstallCoordinator
 
     /** Destination requested by an inbound intent (e.g. a notification tap); cleared once consumed. */
     private val pendingTarget = MutableStateFlow<String?>(null)
@@ -76,6 +142,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        memory.startActivity()
         enableEdgeToEdge()
         val signIn = registerForActivityResult(CardeaBrowserContract()) { accountSync.completeSignIn(it) }
         lifecycleScope.launch {
@@ -121,10 +188,20 @@ class MainActivity : FragmentActivity() {
                     dynamicColor = theme.useDynamicColor,
                     colorTheme = theme.colorTheme,
                 ) {
+                    val dialogs = installDialogs(installs)
+                    val period by privacy.period.collectAsState()
+                    androidx.compose.runtime.LaunchedEffect(period) { memory.forPeriod(period) }
+                    val owner = LocalSaveableStateRegistry.current
+                    val screens = remember(owner) { owner?.let { PublicScreenState(it, privacy, memory) } }
                     CompositionLocalProvider(
+                        LocalPrivateReading provides period.incognito,
+                        LocalSaveableStateRegistry provides screens,
+                        LocalInstallDialogOpen provides dialogs.visible,
+                        io.grimoire.app.ui.screen.extensions.LocalExtensionSync provides extensionSync,
                         LocalSynopsisRenderLinks provides theme.renderSynopsisLinks,
                     ) {
                         ProvideAppHaptics(enabled = theme.hapticsEnabled) {
+                            SystemInstallPrompt(this@MainActivity, installs, dialogs)
                             val onboardingVm: io.grimoire.app.ui.screen.onboarding.OnboardingViewModel =
                                 androidx.hilt.navigation.compose.hiltViewModel()
                             val onboardingDone by onboardingVm.done.collectAsState()
@@ -152,12 +229,11 @@ class MainActivity : FragmentActivity() {
                                         pendingSignInRedirect = pendingSignInRedirect.asStateFlow(),
                                         onSignInRedirectHandled = { pendingSignInRedirect.value = false },
                                         launchedQuietly = isQuietLaunch,
-                                        otherDialogVisible = !cloudIntroOpen && updateRelease != null,
+                                        otherDialogVisible = dialogs.blockCloudIntro(cloudIntroOpen, updateRelease != null),
                                         updateCheckFinished = updateCheckFinished,
                                         onCloudIntroVisibleChange = { cloudIntroOpen = it },
                                     )
-                                    // Never stack an update dialog on top of an already-open cloud intro sheet.
-                                    if (!cloudIntroOpen) {
+                                    if (dialogs.allowUpdate(cloudIntroOpen)) {
                                         AppUpdateUi(viewModel = updateVm)
                                     }
                                 }
@@ -169,7 +245,13 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        memory.discardSaved()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
+        memory.discardSaved()
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_QUIET_LAUNCH, quietLaunch.value)
     }

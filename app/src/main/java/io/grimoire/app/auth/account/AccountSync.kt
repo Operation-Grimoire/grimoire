@@ -162,6 +162,7 @@ class AccountSync(
             if (logoutMarker.exists()) {
                 signOutAsync(replay = true)
             } else if (restored is AccountState.SignedIn) {
+                runner.restoredSubject = restored.account.subject
                 commands.send(Command.Connect())
             }
         }
@@ -254,6 +255,10 @@ class AccountSync(
         val account = (identity.current() as? AccountState.SignedIn)?.account ?: return
         val subject = account.subject
         if (logoutMarker.exists() || heldElsewhere() || (consentFor != null && consentFor != subject)) return
+        if (consentFor == null && runner.needsLibraryChoice(subject, clearExpired = true)) {
+            libraryChoice.value = subject
+            return
+        }
         // After sign-in, or for a session saved before cells were kept. Offline, sync goes to
         // the default API meanwhile, and the cell is asked for again later (see recell).
         if (refreshCell || cells.stored(subject) == null) cells.refresh(sessions.atDefault(account))
@@ -281,6 +286,8 @@ class AccountSync(
     private suspend fun recell() {
         val account = (identity.current() as? AccountState.SignedIn)?.account ?: return
         if (logoutMarker.exists() || heldElsewhere() || cells.stored(account.subject) != null) return
+        if ((runner.status.value as? SyncStatus.Failed)?.failure in SyncRunner.HALTING) return
+        if (libraryChoice.value != null || runner.needsLibraryChoice(account.subject)) return
         cells.refresh(sessions.atDefault(account)) ?: return
         // The running session still names the default API: start it again at the cell.
         if (runner.connection?.account == account.subject && libraryChoice.value == null) connect(null)

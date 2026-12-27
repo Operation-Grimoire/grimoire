@@ -182,8 +182,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">ドラッグで並べ替え</string>
-    <string name="library_unhide_category">再表示</string>
-    <string name="library_hide_category">非表示</string>
+    <string name="library_unhide_category">%1$s を表示する</string>
+    <string name="library_hide_category">%1$s を非表示にする</string>
     <string name="library_rename_category">カテゴリ名を変更</string>
     <string name="library_delete_category">カテゴリを削除</string>
     <string name="library_add_category">カテゴリを作成</string>
@@ -604,7 +604,6 @@
     <string name="extensions_remove_old_copies">Android アプリをアンインストール</string>
     <string name="extensions_remove_private_copy">Grimoire 内のコピー（推奨）</string>
     <string name="extensions_tofu_fingerprint">フィンガープリント: %1$s</string>
-    <string name="extensions_tofu_message">%1$s の提供元 %2$s は Grimoire が運営するものではありません。このリポジトリを信頼できる場合のみインストールしてください。</string>
     <string name="extensions_tofu_package">パッケージ: %1$s</string>
     <string name="extensions_tofu_title">この拡張機能を信頼しますか？</string>
     <string name="extensions_tofu_trust_install">信頼してインストール</string>

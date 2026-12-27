@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extsync_title">Dépôts et extensions</string>
+    <string name="extsync_subtitle">Demande avant tout ajout ou installation</string>
+    <string name="extsync_detail">Demande sur chaque appareil avant tout ajout ou installation</string>
+    <string name="extsync_footer">Le dernier chapitre ouvert de chaque roman et l’heure apparaissent aussi sur vos autres appareils. Le reste de l’historique, les réglages des extensions et de l’application, les connexions, cookies, clés approuvées et adresses non publiques des dépôts restent ici.</string>
+    <string name="extsync_ask_title">Synchroniser les dépôts et les extensions ?</string>
+    <string name="extsync_ask_sends">Envoie les adresses publiques des dépôts et les noms des extensions installées</string>
+    <string name="extsync_ask_never_auto">Chaque appareil demande votre accord avant tout ajout, approbation ou installation</string>
+    <string name="extsync_address_notice">Les adresses complètes des dépôts sont enregistrées dans votre compte. Si une adresse est secrète, laissez cette option désactivée.</string>
+    <string name="extsync_ask_no">Laisser désactivé</string>
+    <string name="extsync_ask_yes">Activer</string>
+    <string name="extsync_ask_footer">Modifiable à tout moment dans Compte et synchronisation</string>
+    <string name="extsync_card_title">Depuis vos autres appareils</string>
+    <string name="extsync_new">Nouveau dépôt</string>
+    <plurals name="extsync_new_count">
+        <item quantity="one">Nouveau dépôt, %1$d extension</item>
+        <item quantity="many">Nouveau dépôt, %1$d extensions</item>
+        <item quantity="other">Nouveau dépôt, %1$d extensions</item>
+    </plurals>
+    <plurals name="extsync_count">
+        <item quantity="one">%1$d extension</item>
+        <item quantity="many">%1$d extensions</item>
+        <item quantity="other">%1$d extensions</item>
+    </plurals>
+    <string name="extsync_no">Pas sur cet appareil</string>
+    <string name="extsync_other">Installées sur vos autres appareils</string>
+    <string name="extsync_warning">Ce dépôt n’est pas géré par Grimoire. Ajoutez-le uniquement si vous faites confiance aux responsables de %1$s.</string>
+    <string name="extsync_unavailable">Indisponibles sur ce téléphone</string>
+    <string name="extsync_system">Android demandera une confirmation pour chaque extension.</string>
+    <string name="extsync_add_install">Ajouter et en installer %1$d</string>
+    <plurals name="extsync_install">
+        <item quantity="one">Installer %1$d extension</item>
+        <item quantity="many">Installer %1$d extensions</item>
+        <item quantity="other">Installer %1$d extensions</item>
+    </plurals>
+    <string name="extsync_limit">Jusqu’à 50 dépôts synchronisés. Les autres fonctionnent toujours ici.</string>
+    <string name="extsync_extension_limit">Jusqu’à 500 extensions synchronisées. Les autres fonctionnent toujours ici.</string>
+    <string name="extsync_local">Reste sur cet appareil. Seules les adresses HTTPS publiques sont synchronisées.</string>
+    <string name="extsync_stays">Reste sur cet appareil</string>
+    <string name="extsync_review">Examiner</string>
+    <string name="extsync_bad_address">Ce téléphone ne peut pas utiliser cette adresse de dépôt telle quelle. Rien n’a été modifié.</string>
+</resources>

@@ -210,13 +210,27 @@ class PrivateExtensionVerificationTest {
                 "1.5.0", officialUrl, officialSigner,
             )
         }
-        // Matching index pin on custom repo passes without TOFU prompt.
-        val pinned = verifyPrivateExtensionArchive(
-            entry(signerSha256 = otherSigner), customUrl, goodSha,
-            archive(signerSha256 = setOf(otherSigner)),
-            "1.5.0", officialUrl, officialSigner,
-        )
-        assertEquals(setOf(otherSigner), pinned)
+        expectFailure(ExtensionInstallFailureReason.TOFU_REQUIRED) {
+            verifyPrivateExtensionArchive(
+                entry(signerSha256 = otherSigner), customUrl, goodSha,
+                archive(signerSha256 = setOf(otherSigner)),
+                "1.5.0", officialUrl, officialSigner,
+            )
+        }
+        expectFailure(ExtensionInstallFailureReason.SIGNER_MISMATCH) {
+            verifyPrivateExtensionArchive(
+                entry(), customUrl, goodSha,
+                archive(signerSha256 = setOf(otherSigner, officialSigner)),
+                "1.5.0", officialUrl, officialSigner, tofuApproved = true,
+            )
+        }
+        expectFailure(ExtensionInstallFailureReason.SIGNER_MISMATCH) {
+            verifyPrivateExtensionArchive(
+                entry(), officialUrl, goodSha,
+                archive(signerSha256 = setOf(otherSigner, officialSigner)).copy(currentSigner = otherSigner),
+                "1.5.0", officialUrl, officialSigner, system = true,
+            )
+        }
     }
 
     @Test
@@ -248,7 +262,7 @@ class PrivateExtensionVerificationTest {
                 "1.5.0", officialUrl, officialSigner,
             )
         }
-        assertEquals("11:22:33:44:55:66:77:88", tofu.signerFingerprint)
+        assertEquals(formatSignerFingerprint(otherSigner), tofu.signerFingerprint)
 
         // Approved TOFU passes
         val approved = verifyPrivateExtensionArchive(
@@ -268,8 +282,8 @@ class PrivateExtensionVerificationTest {
         )
         assertEquals(setOf(otherSigner), updated)
 
-        // Signer change on custom repo fails SIGNER_MISMATCH
-        expectFailure(ExtensionInstallFailureReason.SIGNER_MISMATCH) {
+        // A different key requires a new decision.
+        expectFailure(ExtensionInstallFailureReason.TOFU_REQUIRED) {
             verifyPrivateExtensionArchive(
                 entry(versionCode = 6), customUrl, goodSha,
                 archive(versionCode = 6, signerSha256 = setOf(officialSigner)),
@@ -370,6 +384,7 @@ class PrivateExtensionVerificationTest {
             }
             override suspend fun isAnyTrusted(pkg: String, signers: Set<String>): Boolean =
                 entries.entries.any { (k, v) -> k.endsWith("|$pkg") && signersMatchForUpdate(v, signers) }
+            override suspend fun revokeRepository(url: String) { entries.keys.removeIf { it.substringBeforeLast('|') == url } }
             override suspend fun revoke(pkg: String) {
                 entries.keys.removeIf { it.endsWith("|$pkg") }
             }
@@ -411,5 +426,40 @@ class PrivateExtensionVerificationTest {
         // Missing receipt with TOFU-trusted custom signer -> true
         tofu.trust(customUrl, pkg, setOf(otherSigner))
         assertTrue(trust.verifyLoadedPrivateArchive(archive(signerSha256 = setOf(otherSigner)), null))
+    }
+
+    @Test fun blankPinsStillAskAndMalformedPinsAreRejected() = runBlocking {
+        val trust = ExtensionTrust(MemoryTrust(), officialUrl, officialSigner, "1.5.0")
+        for (pin in listOf("", "  ")) {
+            val found = runCatching { trust.verifyArchive(entry(signerSha256 = pin), customUrl, goodSha, archive(), null, null) }
+            assertEquals(ExtensionInstallFailureReason.TOFU_REQUIRED, (found.exceptionOrNull() as ExtensionInstallException).reason)
+            trust.verifyArchive(entry(signerSha256 = pin), customUrl, goodSha, archive(), null, null, tofuApproved = true)
+        }
+        assertTrue(runCatching {
+            trust.verifyArchive(entry(signerSha256 = "bad"), customUrl, goodSha, archive(), null, null, tofuApproved = true)
+        }.isFailure)
+    }
+
+    @Test fun legacyPackageTrustDoesNotAuthorizeAnInstall() = runBlocking {
+        val trust = ExtensionTrust(MemoryTrust(), officialUrl, officialSigner, "1.5.0")
+        trust.recordTrust(customUrl, entry().pkg, setOf(officialSigner))
+        val failure = runCatching { trust.verifyArchive(entry(), customUrl, goodSha, archive(), null, null) }.exceptionOrNull()
+        assertEquals(ExtensionInstallFailureReason.TOFU_REQUIRED, (failure as? ExtensionInstallException)?.reason)
+        trust.approveKey(customUrl, officialSigner)
+        assertEquals(setOf(officialSigner), trust.verifyArchive(entry(), customUrl, goodSha, archive(), null, null))
+    }
+
+    @Test fun loadedCustomReceiptCannotAuthorizeMultipleCurrentKeys() = runBlocking {
+        val trust = ExtensionTrust(MemoryTrust(), officialUrl, officialSigner, "1.5.0")
+        val receipt = PrivateExtensionReceipt(entry().pkg, 5, "1", goodSha, setOf(otherSigner), customUrl, 1)
+        val multiple = archive(signerSha256 = setOf(otherSigner, officialSigner))
+        assertFalse(trust.verifyLoadedPrivateArchive(multiple, receipt))
+    }
+
+    @Test fun loadedOfficialArchiveRequiresTheCurrentBuiltInKey() = runBlocking {
+        val trust = ExtensionTrust(MemoryTrust(), officialUrl, officialSigner, "1.5.0")
+        val receipt = PrivateExtensionReceipt(entry().pkg, 5, "1", goodSha, setOf(officialSigner), officialUrl, 1)
+        val rotated = archive(signerSha256 = setOf(officialSigner, otherSigner)).copy(currentSigner = otherSigner)
+        assertFalse(trust.verifyLoadedPrivateArchive(rotated, receipt))
     }
 }

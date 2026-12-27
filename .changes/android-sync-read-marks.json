@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "feature", "text": "Marking a long list of chapters read or unread now syncs in batches. Single marks override older list actions, and restored backups keep your newer reading safe."}
+  ],
+  "desktop": []
+}

@@ -116,7 +116,12 @@
     <plurals name="data_browse_count"><item quantity="other">저장하거나 읽지 않은 캐시된 소설 %1$d편</item></plurals>
     <string name="data_chapter_text">챕터 텍스트</string>
     <string name="data_chapter_images">챕터 이미지</string>
-    <string name="data_book_files">가져온 EPUB 파일</string>
+    <string name="data_book_files">가져온 책</string>
+    <string name="data_removed_books">삭제한 책의 파일</string>
+    <string name="data_delete_removed_title">삭제한 책의 파일을 삭제할까요?</string>
+    <string name="data_delete_files">파일 삭제</string>
+    <string name="data_clear_removed_message">이 기기에서 %1$s을(를) 삭제할까요? Book Locker에 없는 파일은 다시 다운로드할 수 없습니다.</string>
+    <string name="data_clear_removed_failed">일부 파일을 삭제하지 못했습니다. 다시 시도하세요.</string>
     <string name="data_cover_cache">표지 캐시</string>
     <string name="data_database">서재 데이터</string>
     <string name="data_installer_files">설치 파일</string>

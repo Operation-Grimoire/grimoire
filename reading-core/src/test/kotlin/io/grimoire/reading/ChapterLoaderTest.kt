@@ -12,6 +12,14 @@ class ChapterLoaderTest {
     private val key = ChapterKey(NovelKey(17, "/book"), "/chapter")
     private val pages = listOf(NovelPage(0, PageContent.Text("Original")))
 
+    @Test fun privateReadingNeverAsksStorageToRegisterAnObservation() = runBlocking {
+        val observed = SavedChapterRepository { error("A private load must not touch writer state") }
+        val snapshots = SavedChapterRepository { encodeChapterContent(pages) }
+        val result = ChapterLoader(observed, snapshots).load(key, readOnly = true) { error("Already saved") }
+        assertEquals(pages, result.pages)
+        assertNull(result.storageObservation)
+    }
+
     @Test fun savedContentWinsOverPreloadedAndUnavailableSourcesIncludingEmptyContent() = runBlocking {
         for (record in listOf(encodeChapterContent(pages), encodeChapterContent(emptyList()), StoredChapterContent("", 1))) {
             val loader = ChapterLoader(SavedChapterRepository { requested -> assertEquals(key, requested); record })

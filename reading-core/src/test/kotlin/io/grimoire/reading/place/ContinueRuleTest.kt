@@ -15,6 +15,19 @@ class ContinueRuleTest {
     private fun check(what: String, expected: Int?, lastOpened: Int?, openedAt: Long?, vararg chapters: ContinueChapter) =
         assertEquals(what, expected, ContinueRule.select(chapters.toList(), lastOpened, openedAt))
 
+    @Test fun onlyANewerUnreadMarkCanResetABookWithNoEffectiveProgress() {
+        val fresh = List(500) { unread }
+        assertEquals(499, ContinueRule.select(fresh, 499, 1000))
+        assertEquals(499, ContinueRule.select(fresh, 499, 1000, 1000))
+        assertEquals(499, ContinueRule.select(fresh, 499, 1002, 1001))
+        assertEquals(499, ContinueRule.select(fresh, 499, null, 1001))
+        assertEquals(0, ContinueRule.select(fresh, 499, 1000, 1001))
+        assertEquals(1, ContinueRule.select(listOf(locked, started(1.0), unread), 2, 1000, 1001))
+        assertEquals(2, ContinueRule.select(listOf(unread, started(0.1), unread), 2, 1000, 1001))
+        assertEquals(2, ContinueRule.select(listOf(unread, read(), unread), 2, 1000, 1001))
+        assertNull(ContinueRule.select(emptyList(), 2, 1000, 1001))
+    }
+
     @Test fun theChapterOpenedLastGoesOnUntilItIsRead() {
         check("not finished", 2, 2, 20_000, read(), read(), started(0.65), unread)
         check("opened and not moved in", 2, 2, 20_000, read(), read(), unread, unread)

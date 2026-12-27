@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Incognito keeps reading and read-aloud out of your progress, read marks, History and statistics. Chapters you mark by hand still sync, and returning from Incognito offers to reload if a chapter changed."
+    }
+  ],
+  "desktop": []
+}

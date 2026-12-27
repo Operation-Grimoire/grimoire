@@ -4,6 +4,7 @@ import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.reading.anchor.AnchorBlock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +12,15 @@ import kotlin.random.Random
 
 /** The worked examples of the rule for reading places, part 2. Every app has to agree with them. */
 class TextPlacesTest {
+    @Test fun openingDoesNotChangeThePlaceUsedForContinueOrPercentages() {
+        assertTrue(startsOver(1.0))
+        assertTrue(startsOver(1.1))
+        assertFalse(startsOver(TextPlaces.UNFINISHED_END))
+        assertFalse(startsOver(0.45))
+        assertEquals(1.0, effectivePlace(read = true, 1.0), 0.0)
+        assertEquals(100, shownPercent(read = true, 1.0))
+    }
+
     private fun text(letters: Int) = AnchorBlock.Text("x".repeat(letters))
     private val image = AnchorBlock.Image("i")
 
