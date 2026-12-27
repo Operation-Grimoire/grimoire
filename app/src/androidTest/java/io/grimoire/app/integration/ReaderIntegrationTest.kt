@@ -54,7 +54,10 @@ import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.storage.CheckpointCommand
 import io.grimoire.reading.storage.CheckpointCommit
 import io.grimoire.reading.storage.decodeReadingStateRecord
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -214,16 +217,20 @@ class ReaderIntegrationTest {
         val url = io { checkNotNull(sync.beginSignIn()) }
         val state = checkNotNull(Uri.parse(url).getQueryParameter("state"))
         compose.waitUntil(10_000) { sync.state.value.signingIn && sync.state.value.problem == null }
-        activity!!.onActivity { existing ->
-            existing.startActivity(
-                Intent(existing, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra("com.operationleyline.cardea.android.REDIRECT",
-                        "${AccountConfig.REDIRECT_URI}?error=server_error&state=${Uri.encode(state)}"),
-            )
-        }
-        compose.waitUntil(10_000) {
-            !sync.state.value.signingIn && sync.state.value.problem == AccountProblem.SIGN_IN_FAILED
+        runBlocking {
+            // The library can consume the problem for a toast before waitUntil polls again.
+            val failure = async(start = CoroutineStart.UNDISPATCHED) {
+                sync.state.first { !it.signingIn && it.problem != null }.problem
+            }
+            activity!!.onActivity { existing ->
+                existing.startActivity(
+                    Intent(existing, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra("com.operationleyline.cardea.android.REDIRECT",
+                            "${AccountConfig.REDIRECT_URI}?error=server_error&state=${Uri.encode(state)}"),
+                )
+            }
+            assertEquals(AccountProblem.SIGN_IN_FAILED, withTimeout(10_000) { failure.await() })
         }
         activity!!.onActivity { assertNotNull(it.orphanSignInJob) }
         sync.dismissProblem()

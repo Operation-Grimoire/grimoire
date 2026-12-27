@@ -117,7 +117,7 @@ class SyncStorageTest {
         )
         val library = db.library()
         val tables = db.schema("sync_")
-        assertEquals(TABLES, tables.filterNot { it.startsWith("sync_outbox_") }.toSet())
+        assertEquals(TABLES + INDEXES, tables.toSet())
         db.close()
 
         // The file as the version before sync left it: its version number, and no table of sync's.
@@ -356,10 +356,16 @@ class SyncStorageTest {
         const val NAME = "sync-storage-test.db"
         const val SOURCE = 17L
         const val T = 1_700_000_000_000L
+        val INDEXES = setOf(
+            "sync_outbox_record", "sync_outbox_sendable", "sync_extension_record", "sync_extension_batch",
+        )
         val TABLES = setOf(
             "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes",
             "sync_repos", "sync_sources", "sync_changes",
             "sync_category_rows", "sync_hidden_lock", "sync_hidden_lock_outbox",
+            "sync_extension_answers", "sync_extension_attempt", "sync_extension_outbox", "sync_extension_tombstones",
+            "sync_mark_action_chapters", "sync_mark_actions", "sync_pending_reconcile",
+            "sync_removed_places", "sync_removed_novels",
         )
     }
 }

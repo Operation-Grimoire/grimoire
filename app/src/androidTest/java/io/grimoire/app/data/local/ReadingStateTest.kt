@@ -803,9 +803,9 @@ class ReadingStateTest {
             ReadingAnchor(key, document.logicalRevision, AnchorPosition.End)))
         val oldDefinitions: List<String>
         lateinit var oldRows: Map<String, List<List<Pair<Int, String?>>>>
-        // Version 41 changes update_issues and drops task_log, version 42 adds two tables: their own tests have them.
+        // Exclude the v41 issue and log changes, v42 reading tables, and v43 extension tables and mark index.
         fun snapshot(query: (String) -> android.database.Cursor): Map<String, List<List<Pair<Int, String?>>>> {
-            val names = query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata','update_issues','task_log','kept_places','read_requests','reading_states','reading_state_receipts') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
+            val names = query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata','update_issues','task_log','kept_places','read_requests','reading_states','reading_state_receipts','extension_origins','extension_pending') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
             return names.associateWith { name -> query("SELECT * FROM \"$name\" ORDER BY rowid").use { c -> buildList { while(c.moveToNext()) add((0 until c.columnCount).map { c.getType(it) to c.getString(it) }) } } }
         }
         SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { raw ->
@@ -836,7 +836,7 @@ class ReadingStateTest {
         assertEquals("receipt", db.chapterDownloadStateDao().find(1)!!.committedAttemptId)
         assertEquals("cache", db.chapterDownloadStateDao().find(1)!!.cacheRevision)
         assertNull(db.readingStateStorageDao().find(1)); dao.read(key); assertNull(db.readingStateStorageDao().find(1))
-        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('update_issues','task_log','kept_places','read_requests','reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
+        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('update_issues','task_log','kept_places','read_requests','reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity','extension_origins','extension_pending','index_sync_mark_action_chapters_chapter') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while(c.moveToNext()) add(c.getString(0)) } }
         assertEquals(oldDefinitions, after); assertEquals(oldRows, snapshot { db.openHelper.readableDatabase.query(it) }); prepare()
         assertEquals(oldRows, snapshot { db.openHelper.readableDatabase.query(it) })
         assertEquals(metadata.copy(read = true, firstReadAt = 789), db.chapterDao().getByUrl(1, key.url))

@@ -36,6 +36,20 @@ TESTS = (
     "onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels",
     "aChapterOnOneScreenIsReadOnceItWasShownAndLeft",
     "goingToAFurtherPlaceNearTheEndIsNotReadingToTheEnd",
+    "signedOutResetMovesContinueWithoutRewritingHistory",
+    "finishedChapterStartsAtTitleWithoutChangingTheMarkOrContinue",
+    "nextChapterNamesTheFinishedChapterAndStartsAtItsFirstParagraph",
+    "clearingARemovedBookThenImportingItRestoresItsTextAndPlace",
+    "aHiddenShelfCannotBeRestoredFromItsOldNoticeAfterLocking",
+    "shelfVisibilityActionsNameTheShelfAndChangeAfterATap",
+    "manageCategoriesKeepsLockedShelvesPrivateAndShowsHidingWithoutAPin",
+    "privateNextAndWholeChapterLeaveNoReadingRows",
+    "leavingPrivateReadingDoesNotCommitTheVisiblePage",
+    "bannerDoesNotRestoreAPrivateBookWhenReturningToLibrary",
+    "privateReaderSurvivesRecreationWithoutLeavingReadingRows",
+    "firstPublicScrollOffersReloadIfTheChapterChangedWhilePrivate",
+    "firstPublicFlingCanFinishAPrivatePage",
+    "privacySwitchKeepsOnlyPublicScrolls",
 )
 PACKAGE = "io.grimoire.app"
 # Sync's tables and store on the device's SQLite, through Room: an upgrade and the two directions.
@@ -295,7 +309,9 @@ def main():
         adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
         adb("shell", "wm", "dismiss-keyguard")
         adb("logcat", "-c")
+        # The manual-mark sync journey needs a sync service and runs locally.
         output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", CLASS,
+                     "-e", "notClass", f"{CLASS}#privateReadingSendsOnlyTheManualMark",
                      "-e", "integrationFixtures", "true", "-e", "integrationSourceSha", sha,
                      PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner", timeout=240, log_name="instrumentation.log")
         report["executedTests"] = parse_instrumentation(output)
