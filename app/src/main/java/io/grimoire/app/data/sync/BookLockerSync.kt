@@ -1,6 +1,14 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.newSourceFile
+import io.grimoire.reading.sync.BookFileChangedException
+import io.grimoire.reading.sync.BookTransferException
+import io.grimoire.reading.sync.SyncFeatures
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRecords
+import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.BookFileBlockedException
 import io.grimoire.reading.sync.BookFileMismatchException
 import io.grimoire.reading.sync.BookFileRefusal
@@ -15,6 +23,7 @@ import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.NovelFile
 import io.grimoire.reading.sync.RecordKind
 import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.SourceFileConsent
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncRemoteException
@@ -63,7 +72,7 @@ enum class BookFileProblem {
     FAILED,
 }
 
-/** What one imported book's file is doing on this device. */
+/** What one book's file is doing on this device. */
 sealed interface BookTransfer {
     data object Uploading : BookTransfer
 
@@ -82,7 +91,7 @@ data class AccountBookLocker(
     val usage: BookLockerUsage?,
 )
 
-/** One imported book's file as this device sees it: here, in the Book Locker, or both. */
+/** One book's file as this device sees it: here, in the Book Locker, or both. */
 data class BookFileView(
     /** The original is on this device. */
     val local: Boolean,
@@ -97,6 +106,15 @@ data class BookFileView(
     val lockerEnabled: Boolean? = null,
     /** Latest account storage usage reported by the service, if known. */
     val storageUsage: BookLockerUsage? = null,
+    val source: Boolean = false,
+    val localHash: String? = null,
+    val cloudHash: String? = null,
+    val account: String? = null,
+    val canUpload: Boolean = true,
+    val resumeNumber: Double? = null,
+    val resumeTitle: String? = null,
+    val uploadPending: Boolean = false,
+    val hasResume: Boolean = false,
 ) {
     /** The book came from sync and its file is not here yet: it can be downloaded. */
     val cloudOnly get() = !local && inCloud
@@ -114,12 +132,15 @@ interface SyncedBookFiles {
     /** Uploads the files that wait, and queues each with [queue]. True when any was queued. */
     suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean
 
+    /** Which of [edits] may carry their file now. The same check protects the object and the edit that keeps it. */
+    suspend fun sourceFileConsent(account: String, edits: List<SyncEdit.PutNovel>) = SourceFileConsent(emptySet())
+
     /** Clears in-memory state when signing out or switching accounts. */
     fun reset() {}
 }
 
 /**
- * Imported books (EPUB and TXT files keyed by their SHA-256) in the Book Locker.
+ * Imported books and chosen source EPUBs in the Book Locker.
  *
  * - **Upload**, after a sync: each imported book in the library that the service holds
  *   without a file, whose original is here, goes up once, then a `putNovel` with its
@@ -142,8 +163,8 @@ interface SyncedBookFiles {
 class BookLockerSync(
     private val database: SyncSqlDatabase,
     private val lockerFor: (SyncSession) -> BookLockerRemote,
-    private val original: (novelUrl: String) -> File?,
-    private val place: (novelUrl: String) -> File?,
+    private val original: (key: String) -> File?,
+    private val place: (key: String) -> File?,
     private val imported: suspend (novelUrl: String, fileName: String?) -> Result<*>,
     /** The session of the running sync, or null when sync is off. */
     private val session: () -> SyncSession?,
@@ -151,10 +172,12 @@ class BookLockerSync(
     private val changed: () -> Unit = {},
     /** A download goes on here when the page it was asked for on is left. */
     private val downloads: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val sourceImported: suspend (Long, String, File, String) -> Result<*> = { _, _, _, _ -> error("No importer") },
+    private val unlocked: () -> Boolean = { false },
 ) : SyncedBookFiles {
     private val _transfers = MutableStateFlow<Map<String, BookTransfer>>(emptyMap())
 
-    /** What each imported book's file is doing now, by novel URL. */
+    /** Transfers by import URL or source novel sync id, so identical addresses never collide. */
     val transfers: StateFlow<Map<String, BookTransfer>> = _transfers.asStateFlow()
 
     private val _version = MutableStateFlow(0L)
@@ -219,18 +242,18 @@ class BookLockerSync(
         } else {
             null
         }
-        if (enabled != status.enabled) {
-            enabled = status.enabled
+        if (enabled != (status.enabled && limit != 0L)) {
+            enabled = status.enabled && limit != 0L
             touched()
         }
         if (usage != null) {
             updateUsage(usage.usedBytes, usage.limitBytes, account, status.trial)
         } else {
-            if (!status.enabled && storageUsage != null) {
+            if (storageUsage != null) {
                 storageUsage = null
                 touched()
             }
-            val next = AccountBookLocker(account, status.enabled, null)
+            val next = AccountBookLocker(account, status.enabled && limit != 0L, null)
             if (_accountStorage.value != next) _accountStorage.value = next
         }
     }
@@ -280,8 +303,7 @@ class BookLockerSync(
 
     private suspend fun cloudFilesFingerprint(): String = database.transaction { sql ->
         sql.query(
-            "SELECT id, fileSha256, fileSize FROM sync_novels WHERE sourceId = ? AND fileSha256 IS NOT NULL ORDER BY id",
-            listOf(LocalBooks.SOURCE_ID),
+            "SELECT id, fileSha256, fileSize FROM sync_novels WHERE fileSha256 IS NOT NULL ORDER BY id",
         ) { "${it.text(0)}:${it.text(1)}:${it.long(2)}" }.joinToString("|")
     }
 
@@ -290,30 +312,87 @@ class BookLockerSync(
         touched()
     }
 
-    /** What sync and this device know of the file of the book at [novelUrl]. Null for a book with no file to sync. */
-    suspend fun view(novelUrl: String): BookFileView? {
-        val key = LocalBooks.parse(novelUrl) ?: return null
-        val account = session()?.accountId
-        val (cloud, kept) = database.transaction { sql ->
-            sql.execute(TABLE)
-            val record = sql.query("SELECT fileSha256 FROM sync_novels WHERE id = ?", listOf(key.novelId)) { it.text(0) }
-            // Seen in the cloud and without a file now, it left: the next upload notes that, and a fetch does not.
-            val kept = account != null && sql.query(
-                "SELECT state FROM book_locker_files WHERE account = ? AND url = ?", listOf(account, novelUrl),
-            ) { it.text(0) }.any { it == KEPT_LOCAL || record.isNotEmpty() }
-            record.firstOrNull() to kept
-        }
-        val sameAccount = account != null && account == lastAccount
-        return BookFileView(
-            local = original(novelUrl) != null,
-            inCloud = cloud == key.sha256,
-            syncing = account != null,
-            transfer = _transfers.value[novelUrl],
-            keptLocal = kept && cloud == null,
-            lockerEnabled = if (sameAccount) enabled else null,
-            storageUsage = if (sameAccount) storageUsage else null,
-        )
+    private suspend fun features(account: String?): SyncFeatures = SqlSyncStore(database).transaction {
+        state()?.takeIf { it.account == account }?.features ?: SyncFeatures()
     }
+
+    /** Re-read after a source download or a local deletion, including while signed out. */
+    fun localChanged(sourceId: Long, url: String) {
+        set(SyncIds.novelId(sourceId, url), null)
+        changed()
+    }
+
+    /** Snapshot the choice when the extension download starts. Do not enroll a signed-out device. */
+    fun uploadOwner(): String? = session()?.accountId?.takeUnless { it == lastAccount && enabled == false }
+
+    suspend fun view(novelUrl: String, sourceId: Long = LOCAL_SOURCE_ID): BookFileView? {
+        val source = sourceId != LOCAL_SOURCE_ID
+        val key = if (source) null else LocalBooks.parse(novelUrl) ?: return null
+        val id = key?.novelId ?: SyncIds.novelId(sourceId, novelUrl)
+        val account = session()?.accountId
+        val flags = if (source) features(account) else SyncFeatures()
+        return database.transaction { sql ->
+            sql.execute(LOCKER_FILES)
+            val sameAccount = account != null && account == lastAccount
+            val current = !source || account != null && sql.query(
+                "SELECT 1 FROM sync_state WHERE account=?", listOf(account),
+            ) { true }.isNotEmpty()
+            val records = SyncRecords(sql)
+            val record = if (current) records.novel(id) else null
+            val local = if (source) sourceRow(sql, sourceId, novelUrl) else null
+            val reserved = if (account != null) sql.query(
+                "SELECT state,deletedThrough FROM book_locker_files WHERE account=? AND novelId=?", listOf(account, id),
+            ) { it.text(0) to it.long(1) }.singleOrNull() else null
+            val removed = reserved?.first == KEPT_LOCAL
+            // A deletion receipt outranks the mirror until a newer attachment arrives.
+            val deleted = removed && (reserved?.second ?: -1) >= (record?.seq ?: 0)
+            val cloud = record?.file?.takeIf {
+                if (source) it.format == "epub" && local?.favorite == true && record.inLibrary && !deleted
+                else it.sha256 == key?.sha256
+            }
+            val transfer = transfers.value[if (source) id else novelUrl]
+            if (source && (local == null || local.hidden && !unlocked() ||
+                    local.hash == null && cloud == null && record?.file == null && transfer == null)) return@transaction null
+            val hash = local?.hash ?: key?.sha256
+            val here = hash != null && original(if (source) checkNotNull(local?.file) else novelUrl) != null
+            val kept = source || reserved != null && (removed || record != null)
+            val resume = if (source && cloud != null && !here) records.resume(id) else null
+            val chapter = resume?.let { records.chapterState(it.chapterId) }
+            // No complete chapter list yet. A finished opening may advance or wrap,
+            // so it can be named only if Continue would stay on the opening itself. What another edition
+            // calls it is no number of a chapter here.
+            val known = (resume == null || !isOfAnother(sql, sourceId, novelUrl, resume)) && (chapter?.read != true || io.grimoire.reading.place.ContinueRule.isBeingReread(
+                io.grimoire.reading.place.ContinueChapter(true, progress = chapter.progress?.fraction ?: 0.0,
+                    firstReadAt = chapter.firstReadAt), resume?.hlc?.wallMillis,
+            ))
+            BookFileView(
+                local = here, inCloud = cloud != null, syncing = account != null,
+                transfer = transfer.takeUnless { source && !here && cloud == null },
+                keptLocal = kept && cloud == null, lockerEnabled = if (sameAccount) enabled else null,
+                storageUsage = if (sameAccount) storageUsage else null, source = source,
+                localHash = hash, cloudHash = cloud?.sha256, account = account,
+                canUpload = !source || local?.favorite == true && flags.sourceBookFiles && (!sameAccount || enabled != false),
+                hasResume = resume != null,
+                resumeNumber = (resume?.chapterNumber ?: chapter?.chapterNumber).takeIf { known },
+                resumeTitle = (resume?.chapterTitle ?: chapter?.chapterTitle).takeIf { known },
+                uploadPending = source && account != null && local?.favorite == true && local.owner == account &&
+                    cloud == null && here && !removed && reserved?.first != IN_CLOUD && flags.sourceBookFiles,
+            )
+        }
+    }
+
+    private fun isOfAnother(sql: SyncSql, sourceId: Long, novelUrl: String, resume: SyncRecord.Resume): Boolean =
+        sql.query("SELECT id FROM novels WHERE sourceId=? AND url=?", listOf(sourceId, novelUrl)) { it.long(0)!! }.firstOrNull()
+            ?.let { SourceChapters(sql).isOfAnother(it, resume.novelId, resume.chapterId, resume.chapterTitle, resume.hlc) } == true
+
+    /** [file] is the name of the original among the kept ones: with [hash], or with neither. */
+    private data class SourceRow(val favorite: Boolean, val hidden: Boolean, val hash: String?, val owner: String?, val file: String?)
+
+    private fun sourceRow(sql: SyncSql, sourceId: Long, url: String): SourceRow? = sql.query(
+        "SELECT n.favorite, c.isHidden, f.sha256, f.uploadAccount, f.storedAs FROM novels n " +
+            "LEFT JOIN categories c ON c.id=n.categoryId LEFT JOIN novel_files f ON f.novelId=n.id " +
+            "WHERE n.sourceId=? AND n.url=?", listOf(sourceId, url),
+    ) { SourceRow(it.long(0) == 1L, it.long(1) == 1L, it.text(2), it.text(3), it.text(4)) }.singleOrNull()
 
     /**
      * A cached file record can outlive a deletion on the website. Ask for a fresh download
@@ -322,40 +401,133 @@ class BookLockerSync(
      */
     internal fun copyChecks(signedInAs: (String) -> Boolean) = CopyChecks(signedInAs)
 
+    /** What a person has to know before the EPUB of a source leaves this device. */
+    internal enum class DeleteWarning {
+        /** The service says it has none, or no account ever had this book's file. */
+        ONLY_COPY,
+        /** The service has a file of this book, but not this one. */
+        OTHER_EDITION,
+        /** Nobody answered, or what came is no proof. */
+        UNKNOWN,
+    }
+
+    /** [proof] is there when the Book Locker holds this very file. It is asked once more when the file goes. */
+    internal class SourceCopy(val warning: DeleteWarning, val proof: ((SyncSql) -> Boolean)? = null)
+
     /** One status check per sweep, always bound to the same session. */
     internal inner class CopyChecks(private val signedInAs: (String) -> Boolean) {
         private val owner = session()
         private val generation = resetGeneration.get()
         private var enabled: Boolean? = null
 
-        suspend fun confirm(url: String, size: Long): ((SyncSql) -> Boolean)? {
-            val key = LocalBooks.parse(url) ?: return null
+        suspend fun confirm(
+            url: String, size: Long, sourceId: Long = LOCAL_SOURCE_ID, originalHash: String? = null,
+            requireRemoved: Boolean = true,
+        ): ((SyncSql) -> Boolean)? {
+            val source = sourceId != LOCAL_SOURCE_ID
+            val key = if (source) null else LocalBooks.parse(url) ?: return null
+            val id = key?.novelId ?: SyncIds.novelId(sourceId, url)
+            val hash = key?.sha256 ?: originalHash ?: return null
             val running = owner ?: return null
-            fun revision(sql: SyncSql): Long? {
-                if (!signedInAs(running.accountId) || !isStillCurrent(running.accountId, generation) || transfers.value[url] != null) return null
-                return sql.query(
-                    "SELECT n.seq FROM sync_novels n JOIN sync_state s ON s.id = 1 WHERE s.account = ? " +
-                        "AND s.fullResync = 0 AND n.id = ? AND n.fileSha256 = ? AND n.fileSize = ? " +
-                        "AND NOT EXISTS (SELECT 1 FROM book_locker_files WHERE account = s.account AND url = n.url AND state = '$KEPT_LOCAL')",
-                    listOf(running.accountId, key.novelId, key.sha256, size),
-                ) { it.long(0) }.singleOrNull()
-            }
+            fun revision(sql: SyncSql) = held(sql, running, url, id, sourceId, hash, size, key?.format?.wire ?: "epub", requireRemoved)
             val known = database.transaction { sql ->
-                sql.execute(TABLE)
+                sql.execute(LOCKER_FILES)
                 revision(sql)
             } ?: return null
             val locker = lockerFor(running)
             if (enabled == null) enabled = locker.status().enabled
             if (enabled != true) return null
-            val copy = locker.prepareDownload(key.novelId).file
-            if (copy.novelUrl != url || copy.size != size) return null
+            val copy = locker.prepareDownload(id).file
+            if (copy.sha256 != hash || copy.size != size || copy.format != (key?.format?.wire ?: "epub")) return null
             return { sql -> revision(sql) == known }
+        }
+
+        /** The state of the record that names this very file, or null when nothing here says the cloud has it. */
+        private fun held(
+            sql: SyncSql, running: SyncSession, url: String, id: String, sourceId: Long, hash: String, size: Long,
+            format: String, requireRemoved: Boolean,
+        ): Long? {
+            val source = sourceId != LOCAL_SOURCE_ID
+            if (!signedInAs(running.accountId) || !isStillCurrent(running.accountId, generation) || transfers.value[if (source) id else url] != null) return null
+            if (source) {
+                val row = sourceRow(sql, sourceId, url) ?: return null
+                if (row.favorite == requireRemoved || row.hash != hash || row.hidden && !unlocked()) return null
+            }
+            return sql.query(
+                "SELECT n.seq FROM sync_novels n JOIN sync_state s ON s.id = 1 WHERE s.account = ? " +
+                    "AND s.fullResync = 0 AND n.id = ? AND n.fileSha256 = ? AND n.fileSize = ? AND n.fileFormat = ? " +
+                    "AND NOT EXISTS (SELECT 1 FROM book_locker_files WHERE account = s.account AND novelId = n.id AND state = '$KEPT_LOCAL')",
+                listOf(running.accountId, id, hash, size, format),
+            ) { it.long(0) }.singleOrNull()
+        }
+
+        /**
+         * What the Book Locker has of a source EPUB, by a fresh answer: another device can have sent a file, or
+         * removed it, since the last sync. [hash] is null when the file here is not known. Fails when nobody answers.
+         */
+        suspend fun find(sourceId: Long, url: String, hash: String?, size: Long): SourceCopy {
+            require(sourceId != LOCAL_SOURCE_ID)
+            val id = SyncIds.novelId(sourceId, url)
+            val running = owner ?: return SourceCopy(
+                if (database.transaction { sql -> mayBeKept(sql, sourceId, url, id) }) DeleteWarning.UNKNOWN else DeleteWarning.ONLY_COPY,
+            )
+            if (!signedInAs(running.accountId)) return SourceCopy(DeleteWarning.UNKNOWN)
+            fun revision(sql: SyncSql) = hash?.let { held(sql, running, url, id, sourceId, it, size, "epub", requireRemoved = false) }
+            val known = database.transaction { sql ->
+                sql.execute(LOCKER_FILES)
+                revision(sql)
+            }
+            val locker = lockerFor(running)
+            val copy = try {
+                locker.prepareDownload(id).file
+            } catch (_: BookNotFoundException) {
+                return SourceCopy(DeleteWarning.ONLY_COPY)
+            }
+            if (hash != null && copy.sha256 != hash) return SourceCopy(DeleteWarning.OTHER_EDITION)
+            if (known == null || copy.size != size || copy.format != "epub") return SourceCopy(DeleteWarning.UNKNOWN)
+            if (enabled == null) enabled = locker.status().enabled
+            if (enabled != true) return SourceCopy(DeleteWarning.UNKNOWN)
+            return SourceCopy(DeleteWarning.UNKNOWN) { sql -> revision(sql) == known }
+        }
+
+        /** Nobody is signed in now. An account that was can still hold the file. */
+        private fun mayBeKept(sql: SyncSql, sourceId: Long, url: String, id: String): Boolean {
+            sql.execute(LOCKER_FILES)
+            return sql.query("SELECT 1 FROM sync_state LIMIT 1") { true }.isNotEmpty() ||
+                sql.query("SELECT 1 FROM book_locker_files WHERE novelId = ? AND state != '$KEPT_LOCAL' LIMIT 1", listOf(id)) { true }.isNotEmpty() ||
+                sourceRow(sql, sourceId, url)?.owner != null
         }
     }
 
     override suspend fun synced(report: SyncReport) {
+        val account = session()?.accountId ?: return
+        val features = features(account)
+        if (report.completedPull) touched()
+        for (conflict in report.fileConflicts) {
+            disarm(account, conflict.novelId, conflict.requested.sha256)
+            set(conflict.novelId, null)
+        }
+        // Stop after the attachment is observed, even if another device supplied the winning edition.
+        if (report.pushed > 0 || report.pulled > 0) {
+            database.transaction { sql ->
+                sql.execute(
+                    "UPDATE novel_files SET uploadAccount=NULL WHERE uploadAccount=? AND novelId IN (" +
+                        "SELECT n.id FROM novels n JOIN sync_novels s ON s.sourceId=n.sourceId AND s.url=n.url " +
+                        "WHERE s.fileSha256 IS NOT NULL AND EXISTS (SELECT 1 FROM sync_state WHERE account=?))",
+                    listOf(account, account),
+                )
+            }
+        }
         if (report.fileRefusals.isNotEmpty()) {
             for (refusal in report.fileRefusals) {
+                val source = refusal.source
+                val key = if (source) refusal.novelId else refusal.file.novelUrl
+                // [remember] has decided already. A file that still may go is no failure to show.
+                if (source && (!features.sourceBookFiles && refusal.reason == BookFileRefusal.Reason.INVALID_FILE ||
+                        armed(account, refusal.novelId, refusal.file.sha256))) {
+                    set(key, null)
+                    continue
+                }
                 val problem = when (refusal.reason) {
                     BookFileRefusal.Reason.STORAGE_EXCEEDED -> {
                         storageFull = true
@@ -366,7 +538,7 @@ class BookLockerSync(
                     BookFileRefusal.Reason.INVALID_FILE -> BookFileProblem.DAMAGED
                     BookFileRefusal.Reason.FILE_MISSING, BookFileRefusal.Reason.OTHER -> BookFileProblem.FAILED
                 }
-                set(refusal.file.novelUrl, BookTransfer.Failed(problem, upload = true))
+                set(key, BookTransfer.Failed(problem, upload = true))
             }
         } else if (report.pulled > 0 || report.pushed > 0) {
             touched()
@@ -386,18 +558,78 @@ class BookLockerSync(
         }
     }
 
-    /** A book that waits for its upload, as sync and this device have it. */
-    private class Waiting(val novelUrl: String, val title: String?)
+    private suspend fun disarm(account: String, id: String, hash: String) = database.transaction { disarm(it, account, id, hash) }
+
+    private suspend fun armed(account: String, id: String, hash: String) = database.transaction { sql ->
+        sql.query("SELECT 1 FROM novel_files WHERE uploadAccount=? AND sha256=? AND novelId IN ($ROWS_OF_NOVEL)", listOf(account, hash, id)) { true }
+            .isNotEmpty()
+    }
+
+    private data class Waiting(
+        val sourceId: Long, val novelUrl: String, val id: String, val title: String?,
+        val hash: String?, val size: Long?, val name: String?, val storedAs: String?,
+    ) {
+        val source get() = sourceId != LocalBooks.SOURCE_ID
+        val key get() = if (source) id else novelUrl
+        val path get() = if (source) checkNotNull(storedAs) else novelUrl
+    }
+
+    /** What a source edition is asked about: exactly this file of this novel. */
+    private class SourceFile(val source: Long, val url: String, val id: String, val hash: String, val size: Long)
+
+    override suspend fun sourceFileConsent(account: String, edits: List<SyncEdit.PutNovel>): SourceFileConsent =
+        consent(account, edits.mapNotNull { edit -> edit.file?.let { SourceFile(edit.sourceId, edit.novelUrl, edit.novelId, it.sha256, it.size) } })
+
+    private suspend fun consent(book: Waiting, account: String) = consent(
+        account,
+        if (book.hash == null || book.size == null) emptyList()
+        else listOf(SourceFile(book.sourceId, book.novelUrl, book.id, book.hash, book.size)),
+    )
+
+    private suspend fun eligible(book: Waiting, account: String) =
+        !book.source || consent(book, account).let { book.id in it.novelIds && it.holds() }
+
+    /** One look at all [files], so that none was allowed at another time than the rest. The same look says later whether that still holds. */
+    private suspend fun consent(account: String, files: List<SourceFile>): SourceFileConsent {
+        if (files.isEmpty() || session()?.accountId != account || !features(account).sourceBookFiles) return SourceFileConsent(emptySet())
+        val generation = resetGeneration.get()
+        val allowed = database.transaction { allowed(it, account, files) }
+        return SourceFileConsent(allowed.keys) {
+            database.transactionNow { allowed(it, account, files) } == allowed &&
+                isStillCurrent(account, generation) && (true !in allowed.values || unlocked())
+        }
+    }
+
+    /** The ids of those [files] that may go to [account] now, each with whether it takes an open shelf. */
+    private fun allowed(sql: SyncSql, account: String, files: List<SourceFile>): Map<String, Boolean> {
+        sql.execute(LOCKER_FILES)
+        return files.groupBy { it.id }.mapNotNull { (id, asked) ->
+            val rows = asked.map { file ->
+                sourceRow(sql, file.source, file.url)?.takeIf { row ->
+                    row.favorite && row.owner == account && row.hash == file.hash &&
+                        (!row.hidden || unlocked()) && row.file?.let(original)?.length() == file.size &&
+                        sql.query(
+                            "SELECT 1 FROM sync_novels n JOIN sync_state s ON s.id=1 AND s.account=? " +
+                                "WHERE n.id=? AND n.inLibrary=1 AND n.fileSha256 IS NULL " +
+                                "AND NOT EXISTS (SELECT 1 FROM book_locker_files WHERE account=s.account " +
+                                "AND novelId=n.id AND state='$KEPT_LOCAL')", listOf(account, id),
+                        ) { true }.isNotEmpty()
+                } ?: return@mapNotNull null
+            }
+            id to rows.any { it.hidden }
+        }.toMap()
+    }
 
     override suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean {
         if (lastAccount != null && lastAccount != session.accountId) reset()
         val generation = resetGeneration.get()
-        val waiting = waiting(session.accountId).filter { book ->
+        val candidates = waiting(session.accountId, features(session.accountId).sourceBookFiles).filter { book ->
             // What failed waits for a person, or for the next start of the app, before it is tried again.
-            val transfer = _transfers.value[book.novelUrl]
-            (transfer !is BookTransfer.Failed || !transfer.upload) && original(book.novelUrl) != null
+            val transfer = _transfers.value[book.key]
+            (transfer !is BookTransfer.Failed || !transfer.upload || book.source && transfer.problem == BookFileProblem.FAILED) &&
+                original(book.path) != null && eligible(book, session.accountId)
         }
-        if (waiting.isEmpty()) return false
+        if (candidates.isEmpty()) return false
         val locker = lockerFor(session)
         val status = try {
             locker.status()
@@ -410,11 +642,20 @@ class BookLockerSync(
         lastAccount = session.accountId
         recordStatus(session.accountId, status)
         // The account's locker is off: nothing goes, and nothing is wrong with the books.
-        if (!status.enabled) return false
+        if (!status.enabled || status.bookStorageLimitBytes == 0L) {
+            for (book in candidates.filter { it.source }) {
+                disarm(session.accountId, book.id, checkNotNull(book.hash))
+                set(book.key, BookTransfer.Failed(BookFileProblem.UNAVAILABLE, upload = true))
+            }
+            if (!status.enabled) return false
+        }
+        // Imports still prepare their hash when capacity is zero: it may already be stored.
+        val waiting = if (status.bookStorageLimitBytes == 0L) candidates.filterNot { it.source } else candidates
+        if (waiting.isEmpty()) return false
         if (storageFull) {
             val knownUsage = status.bookBytes != null && status.bookStorageLimitBytes != null
             val hasRoom = knownUsage && waiting.any { book ->
-                val size = original(book.novelUrl)?.length() ?: 0L
+                val size = original(book.path)?.length() ?: 0L
                 size in 1..LocalBooks.MAX_FILE_SIZE && status.fits(size)
             }
             if (!hasRoom) return false
@@ -423,34 +664,54 @@ class BookLockerSync(
         var queued = false
         for (book in waiting) {
             if (!isStillCurrent(session.accountId, generation)) break
-            val file = original(book.novelUrl) ?: continue
+            val file = original(book.path) ?: continue
             val size = file.length()
-            val novelFile = LocalBooks.file(book.novelUrl, size, uploadName(book.title, book.novelUrl))
+            val novelFile = if (book.source) {
+                if (size in 1..LocalBooks.MAX_FILE_SIZE) NovelFile(
+                    checkNotNull(book.hash), size, "epub", "application/epub+zip", book.name,
+                ) else null
+            } else LocalBooks.file(book.novelUrl, size, uploadName(book.title, book.novelUrl))
             if (novelFile == null) {
-                set(book.novelUrl, BookTransfer.Failed(BookFileProblem.TOO_LARGE, upload = true))
+                if (book.source) disarm(session.accountId, book.id, checkNotNull(book.hash))
+                set(book.key, BookTransfer.Failed(BookFileProblem.TOO_LARGE, upload = true))
                 continue
             }
-            set(book.novelUrl, BookTransfer.Uploading)
+            set(book.key, BookTransfer.Uploading)
+            var prepared = !book.source
             val outcome = transfer(upload = true, accountId = session.accountId, generation = generation) {
                 // The name is the hash: a file that changed here is not the book's any more, and is not sent.
                 if (LocalBooks.sha256(file) != novelFile.sha256) throw BookFileMismatchException("The original here changed")
                 // Ask the locker directly: if it already holds these bytes, prepareUpload returns exists even at quota;
                 // otherwise the service returns 402 before any file bytes are uploaded.
-                locker.upload(novelFile) { file.inputStream() }
+                if (book.source) {
+                    val flags = features(session.accountId)
+                    if (!flags.sourceBookFiles || !eligible(book, session.accountId) ||
+                        !isStillCurrent(session.accountId, generation)) return@transfer
+                    if (book.size != size) throw BookFileMismatchException("The local size changed")
+                    prepared = locker.uploadIfAllowed(book.sourceId, book.novelUrl, novelFile, flags, {
+                        if (isStillCurrent(session.accountId, generation)) consent(book, session.accountId)
+                        else SourceFileConsent(emptySet())
+                    }) { file.inputStream() } != null
+                } else locker.upload(novelFile) { file.inputStream() }
             }
             if (!isStillCurrent(session.accountId, generation)) break
             when (outcome) {
                 null -> {
-                    queue(SyncEdit.PutNovel(LocalBooks.parse(book.novelUrl)!!.novelId, LocalBooks.SOURCE_ID, book.novelUrl, file = novelFile))
-                    queued = true
+                    if (prepared && eligible(book, session.accountId)) {
+                        queue(SyncEdit.PutNovel(book.id, book.sourceId, book.novelUrl, file = novelFile))
+                        queued = true
+                    }
                     // Kept once the service answers the push that follows.
-                    set(book.novelUrl, null)
+                    set(book.key, null)
                 }
                 else -> {
                     if (outcome.problem == BookFileProblem.STORAGE_FULL) {
                         storageFull = true
                     }
-                    set(book.novelUrl, outcome)
+                    if (book.source && outcome.problem != BookFileProblem.FAILED) {
+                        disarm(session.accountId, book.id, novelFile.sha256)
+                    }
+                    set(book.key, outcome)
                     // The locker or the network is down: the rest would fail the same way.
                     if (outcome.problem in STOPPING) break
                 }
@@ -460,149 +721,213 @@ class BookLockerSync(
         return queued
     }
 
-    /**
-     * Imported books in the library that the service holds with no file, and no file queued
-     * for, but those whose file left the cloud. It first notes which books have a file in
-     * the cloud, and which had one and have none now.
-     */
-    private suspend fun waiting(account: String): List<Waiting> {
+    /** A previously seen cloud file that disappeared is never an instruction to upload it again. */
+    private suspend fun waiting(account: String, sources: Boolean): List<Waiting> {
         val rows = database.transaction { sql ->
-            ensureDeletionRevision(sql)
+            migrateLockerFiles(sql)
             val local = LocalBooks.SOURCE_ID
             sql.execute(
-                // NULL blocks release during DELETE and after a lost reply. Once acknowledged,
-                // only a file newer than that deletion can become eligible for a fresh copy check.
-                "INSERT OR REPLACE INTO book_locker_files (account, url, state) " +
-                    "SELECT ?, n.url, '$IN_CLOUD' FROM sync_novels n " +
-                    "LEFT JOIN book_locker_files k ON k.account = ? AND k.url = n.url " +
-                    "WHERE n.sourceId = $local AND n.fileSha256 IS NOT NULL " +
-                    "AND (k.url IS NULL OR (k.state = '$KEPT_LOCAL' AND n.seq > k.deletedThrough))",
+                "INSERT OR REPLACE INTO book_locker_files (account, novelId, state) " +
+                    "SELECT ?, n.id, '$IN_CLOUD' FROM sync_novels n " +
+                    "LEFT JOIN book_locker_files k ON k.account = ? AND k.novelId = n.id " +
+                    "WHERE n.fileSha256 IS NOT NULL AND (k.novelId IS NULL OR k.state='retry' OR " +
+                    "(k.state = '$KEPT_LOCAL' AND n.seq > k.deletedThrough))",
                 listOf(account, account),
             )
             sql.execute(
-                "UPDATE book_locker_files SET state = '$KEPT_LOCAL' WHERE account = ? AND state = '$IN_CLOUD' AND url IN " +
-                    "(SELECT url FROM sync_novels WHERE sourceId = $local AND fileSha256 IS NULL)",
-                listOf(account),
+                "UPDATE book_locker_files SET state = '$KEPT_LOCAL' WHERE account = ? AND state = '$IN_CLOUD' AND novelId IN " +
+                    "(SELECT id FROM sync_novels WHERE fileSha256 IS NULL)", listOf(account),
             )
             sql.query(
-                "SELECT n.url, n.title FROM novels n JOIN sync_novels s ON s.sourceId = $local AND s.url = n.url " +
-                    "WHERE n.favorite = 1 AND n.sourceId = $LOCAL_SOURCE_ID AND s.inLibrary = 1 AND s.fileSha256 IS NULL " +
-                    "AND NOT EXISTS (SELECT 1 FROM book_locker_files k WHERE k.account = ? AND k.url = n.url AND k.state = '$KEPT_LOCAL') " +
-                    "ORDER BY n.id",
-                listOf(account),
-            ) { Waiting(it.text(0)!!, it.text(1)) }
-        }.filter { LocalBooks.parse(it.novelUrl) != null }
+                "SELECT s.sourceId,n.url,s.id,n.title,f.sha256,f.size,f.fileName,f.storedAs FROM novels n " +
+                    "JOIN sync_novels s ON s.sourceId=CASE WHEN n.sourceId=$LOCAL_SOURCE_ID THEN $local ELSE n.sourceId END AND s.url=n.url " +
+                    "LEFT JOIN novel_files f ON f.novelId=n.id " +
+                    "WHERE n.favorite=1 AND s.inLibrary=1 AND s.fileSha256 IS NULL AND " +
+                    "(n.sourceId=$LOCAL_SOURCE_ID OR (?=1 AND f.uploadAccount=?)) " +
+                    "AND NOT EXISTS (SELECT 1 FROM book_locker_files k WHERE k.account=? AND k.novelId=s.id AND k.state='$KEPT_LOCAL') " +
+                    "ORDER BY n.id", listOf(if (sources) 1 else 0, account, account),
+            ) { Waiting(it.long(0)!!, it.text(1)!!, it.text(2)!!, it.text(3), it.text(4), it.long(5), it.text(6), it.text(7)) }
+        }.filter { it.source || LocalBooks.parse(it.novelUrl) != null }
         if (rows.isEmpty()) return rows
         return SqlSyncStore(database).transaction {
             rows.filter { book ->
-                val ref = RecordRef(RecordKind.NOVEL, LocalBooks.parse(book.novelUrl)!!.novelId)
-                queuedFor(ref, 0).none { (it.edit as? SyncEdit.PutNovel)?.file != null }
+                queuedFor(RecordRef(RecordKind.NOVEL, book.id), 0).none { (it.edit as? SyncEdit.PutNovel)?.file != null }
             }
         }
     }
 
-    /**
-     * Downloads the file of the book at [novelUrl] from the Book Locker and makes the book
-     * readable from it. False, with the reason in [transfers], when it could not. It goes on
-     * when the caller is cancelled.
-     */
-    suspend fun download(novelUrl: String): Boolean = downloads.async { fetch(novelUrl) }.await()
+    /** Bulk library actions use a source sync id or the existing import URL. */
+    suspend fun download(key: String): Boolean = downloads.async {
+        val imported = LocalBooks.parse(key)
+        if (imported != null) fetch(imported.novelId, LocalBooks.SOURCE_ID, key)
+        else {
+            val record = database.read { SyncRecords(it).novel(key) } ?: return@async false
+            if (record.sourceId == LocalBooks.SOURCE_ID) return@async false
+            fetch(key, record.sourceId, record.novelUrl)
+        }
+    }.await()
 
-    private suspend fun fetch(novelUrl: String): Boolean {
-        val key = LocalBooks.parse(novelUrl) ?: return false
+    private suspend fun fetch(id: String, sourceId: Long, url: String): Boolean {
+        val source = sourceId != LocalBooks.SOURCE_ID
+        val key = if (source) id else url
         val running = session() ?: return false
-        val target = place(novelUrl) ?: return false
-        // Of two that come at once, one begins.
-        if (_transfers.getAndUpdate { it + (novelUrl to BookTransfer.Downloading) }[novelUrl] == BookTransfer.Downloading) return false
+        val generation = resetGeneration.get()
+        val account = running.accountId
+        // The file that may come now. Of a source, null when none may: the book left, it is locked, or its file is here.
+        suspend fun wanted(): NovelFile? = database.transaction { sql ->
+            if (!source) SyncRecords(sql).novel(id)?.file?.takeIf { it.novelUrl == url }
+            else {
+                val local = sourceRow(sql, sourceId, url) ?: return@transaction null
+                if (!local.favorite || local.hidden && !unlocked() ||
+                    local.file?.let(original) != null ||
+                    sql.query("SELECT 1 FROM sync_state WHERE account=?", listOf(account)) { true }.isEmpty()
+                ) return@transaction null
+                val record = SyncRecords(sql).novel(id)?.takeIf { it.inLibrary } ?: return@transaction null
+                sql.execute(LOCKER_FILES)
+                if (sql.query(
+                        "SELECT 1 FROM book_locker_files WHERE account=? AND novelId=? AND state='$KEPT_LOCAL' AND deletedThrough>=?",
+                        listOf(account, id, record.seq),
+                    ) { true }.isNotEmpty()) return@transaction null
+                record.file?.takeIf { it.format == "epub" }
+            }
+        }
+        val expected = wanted()
+        if (source && expected == null) return false
+        if (!isStillCurrent(account, generation)) return false
+        // The importer gives a source file its name. This one only says where the download can wait next to it.
+        val destination = place(if (source) newSourceFile() else url) ?: return false
+        if (_transfers.getAndUpdate { it + (key to BookTransfer.Downloading) }[key] == BookTransfer.Downloading) return false
         touched()
-        val expected = database.transaction { sql ->
-            sql.query(
-                "SELECT fileSha256, fileSize, fileFormat, fileMediaType, fileName FROM sync_novels WHERE id = ?", listOf(key.novelId),
-            ) { row -> row.text(0)?.let { runCatching { NovelFile(it, row.long(1)!!, row.text(2)!!, row.text(3)!!, row.text(4)) }.getOrNull() } }
-                .firstOrNull()
-        }
-        val hadFile = target.isFile
-        var name: String? = expected?.fileName
-        val generation = resetGeneration.get()
-        val outcome = try {
-            transfer(upload = false, accountId = running.accountId, generation = generation) {
-                name = lockerFor(running).download(key.novelId, target, expected?.takeIf { it.sha256 == key.sha256 }).fileName
-                imported(novelUrl, name).getOrThrow()
+        val hadFile = destination.isFile
+        var target: File? = null
+        var outcome: BookTransfer.Failed? = null
+        var success = false
+        try {
+            outcome = transfer(upload = false, accountId = account, generation = generation) {
+                // A source may be replaced on this device during the GET. Only commit under the importer lock.
+                val temp = if (source) File.createTempFile("source-", ".part", destination.parentFile) else destination
+                target = temp
+                val file = try {
+                    lockerFor(running).download(id, temp, expected)
+                } catch (failure: BookTransferException) {
+                    // The connection broke. Asking once more does no harm, if the first question still has the same answer.
+                    if (failure.status != null || wanted() != expected || !isStillCurrent(account, generation)) throw failure
+                    lockerFor(running).download(id, temp, expected)
+                }
+                check(isStillCurrent(account, generation))
+                if (source) {
+                    val row = database.read { sourceRow(it, sourceId, url) }
+                    check(row != null && row.favorite && (!row.hidden || unlocked()))
+                    sourceImported(sourceId, url, temp, file.sha256).getOrThrow()
+                } else imported(url, file.fileName).getOrThrow()
+                success = true
             }
-        } catch (cancelled: CancellationException) {
-            // Do not leave a newly downloaded file behind when importing it was cancelled.
-            if (!hadFile && target.isFile) target.delete()
-            set(novelUrl, null)
-            throw cancelled
+            if (source && outcome?.problem in setOf(BookFileProblem.DAMAGED, BookFileProblem.NOT_FOUND)) changed()
+            return success && isStillCurrent(account, generation)
+        } finally {
+            if (source || !hadFile && !success) target?.delete()
+            if (isStillCurrent(account, generation)) set(key, outcome)
         }
-        if (outcome != null && !hadFile && target.isFile) {
-            // Keep the book cloud-only if importing the downloaded file failed so the user can retry.
-            target.delete()
-        }
-        set(novelUrl, outcome)
-        return outcome == null
     }
 
-    /** Deletes the Book Locker's copy of the book at [novelUrl]. The copy here stays. */
-    suspend fun removeFromCloud(novelUrl: String): Boolean {
-        val key = LocalBooks.parse(novelUrl) ?: return false
+    /** Bind the question to the account and edition shown, never to a later recomposition. */
+    suspend fun removeFromCloud(
+        novelUrl: String, sourceId: Long = LOCAL_SOURCE_ID, displayed: BookFileView? = null,
+    ): Boolean {
+        val source = sourceId != LOCAL_SOURCE_ID
+        val id = if (source) SyncIds.novelId(sourceId, novelUrl) else LocalBooks.parse(novelUrl)?.novelId ?: return false
         val running = session() ?: return false
         val generation = resetGeneration.get()
+        if (source && (displayed?.account != running.accountId || displayed.cloudHash == null)) return false
         return cloudRemovalLock.withLock {
-            deleteCloudCopy(novelUrl, key.novelId, running, generation)
+            deleteCloudCopy(novelUrl, sourceId, id, running, generation, displayed)
         }
     }
 
-    private suspend fun deleteCloudCopy(novelUrl: String, novelId: String, running: SyncSession, generation: Long): Boolean {
-        // Serialize the last-copy decision with local cleanup. If cleanup already won,
-        // an old dialog no longer authorizes deleting the cloud copy. A lost response
-        // might mean DELETE succeeded, so keep this reservation even on network failure.
+    private suspend fun deleteCloudCopy(
+        novelUrl: String, sourceId: Long, novelId: String, running: SyncSession, generation: Long, displayed: BookFileView?,
+    ): Boolean {
+        val source = sourceId != LOCAL_SOURCE_ID
+        val key = if (source) novelId else novelUrl
+        // Reserve the local copy before asking. Even a lost reply can mean DELETE succeeded.
         val reserved = database.transaction { sql ->
-            if (!isStillCurrent(running.accountId, generation) || original(novelUrl)?.isFile != true) return@transaction false
-            ensureDeletionRevision(sql)
+            if (!isStillCurrent(running.accountId, generation)) return@transaction false
+            val path = if (source) {
+                val row = sourceRow(sql, sourceId, novelUrl) ?: return@transaction false
+                if (row.hash == null || row.hash != displayed?.localHash || row.hidden && !unlocked()) return@transaction false
+                checkNotNull(row.file)
+            } else novelUrl
+            if (original(path)?.isFile != true) return@transaction false
+            migrateLockerFiles(sql)
             sql.execute(
-                "INSERT OR REPLACE INTO book_locker_files (account, url, state, deletedThrough) VALUES (?, ?, '$KEPT_LOCAL', NULL)",
-                listOf(running.accountId, novelUrl),
+                "INSERT OR REPLACE INTO book_locker_files (account, novelId, state, deletedThrough) VALUES (?, ?, '$KEPT_LOCAL', NULL)",
+                listOf(running.accountId, novelId),
             )
             true
         }
         if (!reserved || !isStillCurrent(running.accountId, generation)) return false
         var deletion: DeletedBookFile? = null
+        var stale = false
         val outcome = transfer(upload = false, accountId = running.accountId, generation = generation) {
-            deletion = lockerFor(running).deleteFile(novelId)
+            val remote = lockerFor(running)
+            deletion = try {
+                if (source) remote.deleteFile(novelId, checkNotNull(displayed?.cloudHash)) else remote.deleteFile(novelId)
+            } catch (_: BookFileChangedException) {
+                stale = true
+                null
+            }
         }
         if (!isStillCurrent(running.accountId, generation)) return false
-        // Gone already is what was asked for.
+        if (stale) {
+            database.transaction { sql ->
+                sql.execute(
+                    "DELETE FROM book_locker_files WHERE account=? AND novelId=? AND deletedThrough IS NULL",
+                    listOf(running.accountId, novelId),
+                )
+            }
+            set(key, null)
+            changed()
+            return false
+        }
         val done = outcome == null || outcome.problem == BookFileProblem.NOT_FOUND
         if (done) {
             database.transaction { sql ->
-                // A 404 has no revision. Keep the reservation through the current snapshot.
                 sql.execute(
                     "UPDATE book_locker_files SET deletedThrough = COALESCE(?, (SELECT seq FROM sync_novels WHERE id = ?), 0) " +
-                        "WHERE account = ? AND url = ? AND state = '$KEPT_LOCAL'",
-                    listOf(deletion?.novel?.seq, novelId, running.accountId, novelUrl),
+                        "WHERE account = ? AND novelId = ? AND state = '$KEPT_LOCAL'",
+                    listOf(deletion?.novel?.seq, novelId, running.accountId, novelId),
                 )
             }
             storageFull = false
             deletion?.bookBytes?.let { bytes -> storageUsage?.let { updateUsage(bytes, it.limitBytes, running.accountId) } }
             changed()
         }
-        set(novelUrl, if (done) null else outcome)
+        set(key, if (done) null else outcome)
         return done
     }
 
-    /** Lets the file of the book at [novelUrl] go up in the next sync: after a failure, or after it left the cloud. */
-    suspend fun uploadAgain(novelUrl: String) {
-        storageFull = false
-        session()?.accountId?.let { account ->
-            cloudRemovalLock.withLock {
-                database.transaction { sql ->
-                    sql.execute(TABLE)
-                    sql.execute("DELETE FROM book_locker_files WHERE account = ? AND url = ?", listOf(account, novelUrl))
+    suspend fun uploadAgain(novelUrl: String, sourceId: Long = LOCAL_SOURCE_ID, displayed: BookFileView? = null) {
+        val account = session()?.accountId ?: return
+        val source = sourceId != LOCAL_SOURCE_ID
+        val id = if (source) SyncIds.novelId(sourceId, novelUrl) else LocalBooks.parse(novelUrl)?.novelId ?: return
+        if (source && (displayed?.account != account || !displayed.canUpload || !features(account).sourceBookFiles)) return
+        cloudRemovalLock.withLock {
+            database.transaction { sql ->
+                if (session()?.accountId != account) return@transaction
+                if (source) {
+                    val row = sourceRow(sql, sourceId, novelUrl) ?: return@transaction
+                    if (!row.favorite || row.hash == null || row.hash != displayed?.localHash || row.hidden && !unlocked()) return@transaction
+                    sql.execute(
+                        "UPDATE novel_files SET uploadAccount=? WHERE novelId=(SELECT id FROM novels WHERE sourceId=? AND url=?)",
+                        listOf(account, sourceId, novelUrl),
+                    )
                 }
+                sql.execute(LOCKER_FILES)
+                sql.execute("DELETE FROM book_locker_files WHERE account=? AND novelId=?", listOf(account, id))
             }
         }
-        set(novelUrl, null)
+        storageFull = false
+        set(if (source) id else novelUrl, null)
         changed()
     }
 
@@ -634,10 +959,15 @@ class BookLockerSync(
             BookFileProblem.NOT_FOUND
         } catch (_: BookFileMismatchException) {
             BookFileProblem.DAMAGED
+        } catch (failure: BookTransferException) {
+            if (upload && failure.status in setOf(403, 404, 503)) BookFileProblem.UNAVAILABLE else BookFileProblem.FAILED
         } catch (_: BookLockerException) {
             BookFileProblem.FAILED
-        } catch (_: SyncRemoteException) {
-            BookFileProblem.FAILED
+        } catch (failure: SyncRemoteException) {
+            when (failure.failure) {
+                RemoteFailure.INVALID, RemoteFailure.QUOTA_EXCEEDED, RemoteFailure.ACCOUNT_UNAVAILABLE -> BookFileProblem.UNAVAILABLE
+                else -> BookFileProblem.FAILED
+            }
         } catch (_: Exception) {
             BookFileProblem.FAILED
         }
@@ -655,18 +985,27 @@ class BookLockerSync(
             return LocalBooks.fileName("$name.${format.wire}")
         }
 
-        /**
-         * Per account, books whose file the Book Locker held ([IN_CLOUD]), and those whose file
-         * left it ([KEPT_LOCAL]). Not a table of Room's, nor of sync's: made when first needed.
-         */
-        private const val TABLE = "CREATE TABLE IF NOT EXISTS book_locker_files (account TEXT NOT NULL, url TEXT NOT NULL, " +
-            "state TEXT NOT NULL, deletedThrough INTEGER DEFAULT 0, PRIMARY KEY (account, url))"
+        private const val ROWS_OF_NOVEL = "SELECT n.id FROM novels n JOIN sync_novels s ON s.sourceId=n.sourceId AND s.url=n.url WHERE s.id=?"
 
-        private fun ensureDeletionRevision(sql: SyncSql) {
-            sql.execute(TABLE)
-            if ("deletedThrough" !in sql.query("PRAGMA table_info(book_locker_files)") { it.text(1) }) {
-                sql.execute("ALTER TABLE book_locker_files ADD COLUMN deletedThrough INTEGER DEFAULT 0")
+        private fun disarm(sql: SyncSql, account: String, id: String, hash: String) = sql.execute(
+            "UPDATE novel_files SET uploadAccount=NULL WHERE uploadAccount=? AND sha256=? AND novelId IN ($ROWS_OF_NOVEL)",
+            listOf(account, hash, id),
+        )
+
+        /**
+         * In the transaction that takes the answer: a missing object is sent once more, everything else waits for a
+         * person. The app can stop right after it, and must not begin to count again.
+         */
+        internal fun remember(sql: SyncSql, account: String, refusal: BookFileRefusal, features: SyncFeatures) {
+            if (!refusal.source || !features.sourceBookFiles && refusal.reason == BookFileRefusal.Reason.INVALID_FILE) return
+            if (refusal.reason == BookFileRefusal.Reason.FILE_MISSING) {
+                sql.execute(LOCKER_FILES)
+                sql.execute(
+                    "INSERT OR IGNORE INTO book_locker_files(account,novelId,state) VALUES(?,?,'retry')", listOf(account, refusal.novelId),
+                )
+                if (sql.query("SELECT changes()") { it.long(0) }.single() == 1L) return
             }
+            disarm(sql, account, refusal.novelId, refusal.file.sha256)
         }
 
         private const val IN_CLOUD = "cloud"

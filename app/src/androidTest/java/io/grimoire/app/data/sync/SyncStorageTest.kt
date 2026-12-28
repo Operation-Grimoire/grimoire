@@ -57,7 +57,7 @@ class SyncStorageTest {
 
     /** The app's database as the app builds it, with the migrations a version 36 file needs. */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43)
+        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44)
         .addCallback(DOWNLOAD_SCHEMA_CALLBACK)
         .addCallback(SYNC_SCHEMA_CALLBACK)
         .build()
@@ -129,7 +129,7 @@ class SyncStorageTest {
 
         db = open()
         assertEquals(library, db.library())
-        assertEquals(43, db.openHelper.readableDatabase.version)
+        assertEquals(44, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         for (table in TABLES) assertEquals(table, 0L, db.count(table))
         // Nothing notes a change until sync is set up.
@@ -159,7 +159,7 @@ class SyncStorageTest {
         }
 
         db = open()
-        assertEquals(43, db.openHelper.readableDatabase.version)
+        assertEquals(44, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         assertEquals(1L, db.count("sync_outbox"))
         assertEquals(1L, db.count("sync_chapter_states WHERE read = 1 AND firstReadAt = $T AND chapterTitle IS NULL AND chapterNumber IS NULL"))
@@ -180,7 +180,7 @@ class SyncStorageTest {
         }
 
         db = open()
-        assertEquals(43, db.openHelper.readableDatabase.version)
+        assertEquals(44, db.openHelper.readableDatabase.version)
         val issue = db.updateIssueDao().getAll(excludeHidden = false).first().single()
         assertEquals(
             UpdateIssueEntity(
@@ -356,16 +356,15 @@ class SyncStorageTest {
         const val NAME = "sync-storage-test.db"
         const val SOURCE = 17L
         const val T = 1_700_000_000_000L
-        val INDEXES = setOf(
-            "sync_outbox_record", "sync_outbox_sendable", "sync_extension_record", "sync_extension_batch",
-        )
+        val INDEXES = setOf("sync_outbox_record", "sync_outbox_sendable", "sync_extension_record", "sync_extension_batch")
         val TABLES = setOf(
             "sync_state", "sync_outbox", "sync_novels", "sync_categories", "sync_chapter_states", "sync_resumes",
             "sync_repos", "sync_sources", "sync_changes",
             "sync_category_rows", "sync_hidden_lock", "sync_hidden_lock_outbox",
-            "sync_extension_answers", "sync_extension_attempt", "sync_extension_outbox", "sync_extension_tombstones",
-            "sync_mark_action_chapters", "sync_mark_actions", "sync_pending_reconcile",
-            "sync_removed_places", "sync_removed_novels",
+            "sync_removed_novels", "sync_removed_places", "sync_pending_reconcile",
+            "sync_mark_actions", "sync_mark_action_chapters",
+            "sync_extension_answers", "sync_extension_attempt",
+            "sync_extension_outbox", "sync_extension_tombstones",
         )
     }
 }

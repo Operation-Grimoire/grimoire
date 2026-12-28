@@ -1,5 +1,7 @@
 package io.grimoire.reading.sync
 
+import kotlinx.coroutines.runBlocking
+
 /**
  * The SQLite database that holds sync, as [SqlSyncStore] sees it. Android wraps
  * its Room database, desktop a JDBC connection.
@@ -10,6 +12,12 @@ interface SyncSqlDatabase {
 
     /** Runs [block] in one write transaction. If it throws, nothing it wrote is kept. */
     suspend fun <T> transaction(block: suspend (SyncSql) -> T): T
+
+    /**
+     * As [transaction], but it blocks the thread instead of suspending: for a question asked right before a request
+     * leaves, when nothing may come between the answer and the request. Not for a thread that draws.
+     */
+    fun <T> transactionNow(block: (SyncSql) -> T): T = runBlocking { transaction { block(it) } }
 }
 
 /**

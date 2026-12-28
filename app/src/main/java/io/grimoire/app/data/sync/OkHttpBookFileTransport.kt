@@ -6,8 +6,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
@@ -23,6 +25,8 @@ import kotlin.coroutines.resumeWithException
  * Book Locker files over the app's HTTP client, to and from presigned URLs. It sends the
  * headers it is given and nothing of the account's: the client's interceptors are left
  * out, so no token or cookie of another request goes along. It follows no redirect.
+ *
+ * Each call is one request: whoever repeats one asks again first whether it may go.
  */
 class OkHttpBookFileTransport(client: OkHttpClient) : BookFileTransport {
     private val client = client.newBuilder()
@@ -30,7 +34,13 @@ class OkHttpBookFileTransport(client: OkHttpClient) : BookFileTransport {
         .cookieJar(okhttp3.CookieJar.NO_COOKIES)
         .followRedirects(false)
         .followSslRedirects(false)
+        // A connection left over from another request can be closed by now, and OkHttp finds out only by using it.
+        // Every file gets a new one.
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+        .protocols(listOf(Protocol.HTTP_1_1))
         .retryOnConnectionFailure(false)
+        // OkHttp repeats a request at once when an answer has "Retry-After: 0". It does not get to see that.
+        .addNetworkInterceptor { chain -> chain.proceed(chain.request()).newBuilder().removeHeader("Retry-After").build() }
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
@@ -40,6 +50,7 @@ class OkHttpBookFileTransport(client: OkHttpClient) : BookFileTransport {
         val content = object : RequestBody() {
             override fun contentType(): MediaType? = null
             override fun contentLength(): Long = length
+            override fun isOneShot(): Boolean = true
             override fun writeTo(sink: BufferedSink) {
                 body().source().use { sink.writeAll(it) }
             }

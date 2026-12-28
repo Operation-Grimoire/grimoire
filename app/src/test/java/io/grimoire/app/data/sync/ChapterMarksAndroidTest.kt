@@ -557,6 +557,7 @@ class ChapterMarksAndroidTest {
                     changeStartId = beforeChangeId + 1,
                     changeEndId = afterChangeId,
                     atMillis = actionAtMillis,
+                    clock = time,
                 )
             }
             database.sql.execute("COMMIT")
@@ -717,10 +718,11 @@ class ChapterMarksAndroidTest {
     }
 
     @Test fun pullNeededReconcilesStoredWinnersWithEmptyDeltaAndMixedChanges() = runBlocking {
+        val clock = TestClock()
         // When a pre-pull already brought B's winning marks (201 chapters), pushing A's older
         // unread list gets pullNeeded = true and the follow-up pull returns 0 changes. Android must still
         // show the winning stored marks (201 read), and also handle a mix of already-held + newly-pulled rows.
-        val account = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }
+        val account = FeatureAccount().apply { nowMillis = clock.now }
         val remote = object : SyncRemote by account {
             var forcePullNeeded = false
             override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse =
@@ -733,7 +735,7 @@ class ChapterMarksAndroidTest {
                 cursor: String?,
                 chapterMarks: ChapterMarks?,
             ): PushResponse {
-                account.nowMillis = System.currentTimeMillis()
+                account.nowMillis = clock.now
                 if (chapterMarks != null && forcePullNeeded) {
                     val base = account.push(deviceId, clientToken, edits, hiddenLock, cursor, chapterMarks)
                     val applied = (base.chapterMarks as ChapterMarksResult.Applied).applied
@@ -747,16 +749,16 @@ class ChapterMarksAndroidTest {
                 return account.push(deviceId, clientToken, edits, hiddenLock, cursor, chapterMarks)
             }
             override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
-                account.nowMillis = System.currentTimeMillis()
+                account.nowMillis = clock.now
                 return account.pull(deviceId, cursor, limit)
             }
             override suspend fun pull(deviceId: String, cursor: String?, limit: Int, blocks: Boolean): PullResponse {
-                account.nowMillis = System.currentTimeMillis()
+                account.nowMillis = clock.now
                 return account.pull(deviceId, cursor, limit, blocks)
             }
         }
-        val a = LibraryInstall(remote, Random(1), Random(2))
-        val b = LibraryInstall(remote, Random(3), Random(4))
+        val a = LibraryInstall(remote, Random(1), Random(2), clock = clock)
+        val b = LibraryInstall(remote, Random(3), Random(4), clock = clock)
         a.insertNovelWithChapters(205)
         b.insertNovelWithChapters(205)
         a.install(); b.install()
@@ -767,10 +769,10 @@ class ChapterMarksAndroidTest {
         assertEquals(205L, a.long("SELECT SUM(read) FROM chapters"))
 
         // A marks 1..205 unread offline while B later marks 1..205 read.
-        Thread.sleep(50)
+        clock.now += 50
         a.mark(false, 1..205, account.nowMillis + 1_000)
         a.mirror.seed(a.store)
-        Thread.sleep(50)
+        clock.now += 50
         b.mark(true, 1..205, account.nowMillis + 2_000)
         b.engine.sync()
 
@@ -782,7 +784,7 @@ class ChapterMarksAndroidTest {
 
         // Now B flips chapters 201..205 unread AFTER A's pre-fetch (so the post-pullNeeded delta has a mixture:
         // 1..200 unchanged in delta, 201..205 newly changed in delta!).
-        Thread.sleep(50)
+        clock.now += 50
         b.mark(false, 201..205, account.nowMillis + 3_000)
         b.engine.sync()
 
@@ -793,10 +795,10 @@ class ChapterMarksAndroidTest {
         assertEquals(0L, a.long("SELECT COUNT(*) FROM sync_outbox"))
 
         // Second round: pure empty delta after pullNeeded (0 changes returned by follow-up pull).
-        Thread.sleep(50)
+        clock.now += 50
         a.mark(true, 1..205, account.nowMillis + 4_000)
         a.mirror.seed(a.store)
-        Thread.sleep(50)
+        clock.now += 50
         b.mark(false, 1..205, account.nowMillis + 5_000)
         b.engine.sync()
         a.engine.fetch()
@@ -1415,15 +1417,16 @@ class ChapterMarksAndroidTest {
     }
 
     @Test fun noopMarkWithFeaturesOffNeverShiftsProgressAndBulkMarkKeepsProgressTimestampSeparate() = runBlocking {
+        val clock = TestClock()
         // (a) Features OFF: no-op unread mark on chapter 1 must not shift its earlier 45% progress timestamp.
-        val accountOff = FeatureAccount(SyncFeatures()).apply { nowMillis = System.currentTimeMillis() }
-        val a = LibraryInstall(accountOff, Random(1), Random(2))
+        val accountOff = FeatureAccount(SyncFeatures()).apply { nowMillis = clock.now }
+        val a = LibraryInstall(accountOff, Random(1), Random(2), clock = clock)
         a.insertNovelWithChapters(2)
         a.install()
         a.engine.sync()
         a.exec("UPDATE chapters SET readProgress = 0.45")
-        Thread.sleep(250)
-        a.mark(false, 1..1, System.currentTimeMillis())
+        clock.now += 250
+        a.mark(false, 1..1, clock.now)
         val places = a.queue().associateBy { (it.edit as SyncEdit.PutChapterState).chapterUrl }
         assertEquals(2, places.size)
         val before = places.getValue("/c/2").hlc.wallMillis
@@ -1446,8 +1449,8 @@ class ChapterMarksAndroidTest {
         }
 
         // (b) Features ON: later progress after bulk unread keeps its later timestamp and beats competing 55%.
-        val accountOn = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }
-        val b = LibraryInstall(accountOn, Random(1), Random(2))
+        val accountOn = FeatureAccount().apply { nowMillis = clock.now }
+        val b = LibraryInstall(accountOn, Random(1), Random(2), clock = clock)
         b.insertNovelWithChapters(15)
         b.install()
         b.engine.sync()
@@ -1466,12 +1469,12 @@ class ChapterMarksAndroidTest {
         assertEquals("Later progress (0.65 at +3.5s) must beat competing 0.55 at +1.5s", 0.65, held ?: -1.0, 1e-5)
 
         // (c) Features ON: earlier progress BEFORE bulk unread keeps its earlier timestamp (never pulled forward).
-        val accountPre = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }
-        val c = LibraryInstall(accountPre, Random(1), Random(2))
+        val accountPre = FeatureAccount().apply { nowMillis = clock.now }
+        val c = LibraryInstall(accountPre, Random(1), Random(2), clock = clock)
         c.insertNovelWithChapters(15)
         c.install()
         c.engine.sync()
-        val base = System.currentTimeMillis()
+        val base = clock.now
         c.exec("UPDATE chapters SET readProgress = 0.45 WHERE id = 15")
         c.exec("UPDATE sync_changes SET at = ? WHERE field = 'progress' AND localId = 15", base)
         c.mark(false, 1..15, accountPre.nowMillis, actionAtMillis = base + 3_500)

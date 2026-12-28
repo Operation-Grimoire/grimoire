@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -1335,6 +1336,82 @@ class LibraryMirrorTest {
             "SELECT sourcePackage, chapterUrl, openedAt FROM reading_history WHERE novelId = 1",
         ) { "${it.text(0)}|${it.text(1)}|${it.long(2)}" })
         assertEquals(resumeAt, a.long("SELECT lastReadAt FROM novels WHERE id = 1"))
+    }
+
+    /** Two devices with different files of one source EPUB: number 2 is "Two" here and "One" there. */
+    @Test fun aMarkOfAnotherEditionsChapterStaysThere() {
+        val a = Device()
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c))
+        for (c in 1..3) a.identify(c.toLong(), "Chapter $c", "Earlier $c")
+        a.sent()
+        fun row(c: Int) = a.database.sql.query("SELECT read, readProgress, firstReadAt FROM chapters WHERE id = ?", listOf(c)) { "${it.long(0)}|${it.double(1)}|${it.long(2)}" }.single()
+        val theirs = chapterRecord(1, 2, firstReadAt = T).copy(progress = ChapterProgress(0.8), chapterTitle = "Another chapter")
+        a.pull(theirs, SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, STAMP, "Another chapter", 2.0))
+        assertEquals("0|0.0|null", row(2))
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+        a.assertQuiet()
+
+        // By a title it had before, and without one, it is this chapter.
+        a.pull(chapterRecord(1, 3, firstReadAt = T).copy(chapterTitle = "Earlier 3"), chapterRecord(1, 1, firstReadAt = T).copy(chapterTitle = null))
+        assertEquals(listOf("1|0.0|$T", "1|0.0|$T"), listOf(row(1), row(3)))
+        a.sent()
+
+        // Reading here says all there is about this chapter, so that nothing of theirs stays under its title.
+        a.exec("UPDATE chapters SET readProgress = 0.25 WHERE id = 2")
+        assertEquals(listOf(state(1, 2).copy(read = ReadIntent(false, ReadCause.EXPLICIT), progress = ChapterProgress(0.25))), a.sent())
+        assertEquals("0|0.25", row(2).substringBeforeLast('|'))
+        a.assertQuiet()
+
+        // The same for a mark, when theirs came in between.
+        a.pull(theirs.copy(seq = ++seq))
+        assertEquals("0|0.25", row(2).substringBeforeLast('|'))
+        a.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id = 2", T + 5)
+        val mark = a.sent().single() as SyncEdit.PutChapterState
+        assertEquals(true to 0.25, mark.read?.read to mark.progress?.fraction)
+        assertEquals("Chapter 2", mark.chapterTitle)
+        assertEquals("1|0.25", row(2).substringBeforeLast('|'))
+    }
+
+    /** A chapter that comes with the file does not take what was read of another at its address. */
+    @Test fun aNewChapterTakesOnlyItsOwnMark() {
+        val a = Device()
+        a.pull(
+            novelRecord(1), chapterRecord(1, 1, firstReadAt = T), chapterRecord(1, 2, firstReadAt = T).copy(chapterTitle = "Another chapter"),
+            SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, STAMP, "Another chapter", 2.0),
+        )
+        for (c in 1..2) {
+            val id = a.save(chapter(1, c))
+            a.identify(id, "Chapter $c")
+        }
+        a.assertQuiet()
+        assertEquals(listOf(1L, 0L), a.database.sql.query("SELECT read FROM chapters ORDER BY id", emptyList()) { it.long(0)!! })
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+    }
+
+    @Test fun anOfflinePlaceMustNotTakeAnotherChaptersReadFlagOnPush() {
+        val a = Device()
+        a.pulledAll()
+        val novel = a.save(novel(1))
+        val url = "/n/1/0"
+        val id = SyncIds.chapterId(novelId(1), url)
+        val row = a.save(chapter(novel, 1).copy(url = url, name = "Forest", chapterNumber = 1f))
+        a.identify(row, "Forest")
+        a.sent()
+        a.exec("UPDATE chapters SET readProgress = 0.25 WHERE id = ?", row)
+        assertEquals("Forest", a.edits().filterIsInstance<SyncEdit.PutChapterState>().single().chapterTitle)
+        // The other device finishes a new preface before A can send the place it saved offline.
+        val preface = SyncRecord.ChapterState(id, novelId(1), url, true, T, ChapterProgress(1.0), ++seq, STAMP, "Preface", 1.0)
+        a.pull(preface)
+        a.sync { pulled() }
+        assertEquals(0L, a.long("SELECT read FROM chapters WHERE id=?", row))
+        a.sent()
+        val shown = service.getValue(preface.ref) as SyncRecord.ChapterState
+        assertEquals("Forest", shown.chapterTitle)
+        assertEquals(0.25, shown.progress?.fraction)
+        // The service keeps the first date it was given for an address.
+        assertFalse("Forest inherited the preface's read flag", shown.read)
     }
 
     @Test fun aFasterSecondResponseStillMovesContinue() = changedSample(1_500, 50)
@@ -2749,8 +2826,16 @@ class LibraryMirrorTest {
         assertNull(d.long("SELECT historyRowId FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", untouchedMissingExt))
     }
 
+    // Opening a chapter stamps the SQLite trigger at insertion, independently of history.openedAt.
+    // Wait on the opening device's estimate of service time so ties cannot reverse the fixture order.
+    private suspend fun Device.waitPastResume(stamp: Hlc) {
+        val sample = store.transaction { checkNotNull(state()) }
+        kotlinx.coroutines.withTimeout(5_000) {
+            while (sample.time(System.currentTimeMillis()) <= stamp.wallMillis) kotlinx.coroutines.delay(1)
+        }
+    }
+
     @Test fun reconcileResumesUsesOnlyTheLatestWaitingReadEditInBothDirections() = runBlocking {
-        // Use wall-clock timestamps ahead of SQLite's $NOW trigger time so relative order of resumes is exact.
         val now = System.currentTimeMillis() + 10_000L
 
         // Direction 1 (Case 2): Phone finishes Ch 8 offline, opens Ch 11, then marks Ch 8 UNREAD offline.
@@ -2768,10 +2853,13 @@ class LibraryMirrorTest {
         // Phone finishes Ch 8 -> opens Ch 11 -> collects into outbox without pushing -> marks Ch 8 unread.
         phone1.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'", now, p1)
         phone1.open(p1, "/c/11", now + 1_000)
-        phone1.store.transaction { }
+        val firstStamp = phone1.store.transaction {
+            queued(0, 100).single { it.edit is SyncEdit.PutResume }.hlc
+        }
         phone1.exec("UPDATE chapters SET read = 0 WHERE novelId = ? AND url = '/c/8'", p1)
 
         // Other device opens Ch 8 LATER and syncs first.
+        other1.waitPastResume(firstStamp)
         other1.open(o1, "/c/8", now + 50_000)
         other1.engine.sync()
         val other1Resume = service[RecordRef(RecordKind.RESUME, novelId(1))] as SyncRecord.Resume
@@ -2781,6 +2869,7 @@ class LibraryMirrorTest {
         val waitingAfterFetch = phone1.store.transaction { queued(0, 100) }
             .filter { it.edit is SyncEdit.PutResume }
             .single()
+        assertEquals(firstStamp, waitingAfterFetch.hlc)
         assertEquals(chapterId(1, 11), (waitingAfterFetch.edit as SyncEdit.PutResume).chapterId)
         assertTrue(
             "Case 2 must not re-stamp Ch 11 above newer Ch 8 when latest waiting read edit is unread",
@@ -2806,6 +2895,7 @@ class LibraryMirrorTest {
         other2.engine.sync()
 
         // Phone (offline, unaware of other2) opens Ch 8 later, marks unread -> collected -> marks read again.
+        phone2.waitPastResume(service.getValue(RecordRef(RecordKind.RESUME, novelId(2))).hlc)
         phone2.open(p2, "/c/8", now + 50_000)
         phone2.exec("UPDATE chapters SET read = 0 WHERE novelId = ? AND url = '/c/8'", p2)
         phone2.store.transaction { }
@@ -2839,6 +2929,7 @@ class LibraryMirrorTest {
         other.engine.sync()
 
         // Phone (offline, unaware) opens unread Ch 5 later and finishes it in the same offline session.
+        phone.waitPastResume(service.getValue(RecordRef(RecordKind.RESUME, novelId(1))).hlc)
         phone.open(pRow, "/c/5", now + 50_000)
         phone.exec("UPDATE chapters SET read = 1, readProgress = 1.0, firstReadAt = ? WHERE novelId = ? AND url = '/c/5'", now + 51_000, pRow)
 

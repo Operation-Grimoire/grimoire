@@ -144,6 +144,7 @@ internal enum class SettingEntry(
         words = R.string.search_words_github, needs = SettingNeed.GitHub,
     ),
 
+    SaveSourceBooks(SettingsPage.Account, R.string.source_book_auto, needs = SettingNeed.SignedIn),
     SyncExtensions(SettingsPage.Account, R.string.extsync_title, needs = SettingNeed.ExtensionSync),
     SyncNow(SettingsPage.Account, R.string.account_sync_now, needs = SettingNeed.SignedIn),
     SignOut(

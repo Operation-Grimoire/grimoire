@@ -1,5 +1,7 @@
 package io.grimoire.app.data.local.dao
 
+private const val LISTED = "c.id NOT IN ($UNLISTED_CHAPTERS)"
+
 /** One novel's [io.grimoire.app.data.local.entity.NovelChapterStats], from chapters named `c`. */
 private const val CHAPTER_STATS = """
     SELECT c.novelId AS novelId, COUNT(*) AS total, SUM(c.read) AS readCount,
@@ -9,12 +11,12 @@ private const val CHAPTER_STATS = """
     FROM chapters c
 """
 
-internal const val NOVEL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS WHERE c.novelId = :novelId GROUP BY c.novelId"
+internal const val NOVEL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS WHERE c.novelId = :novelId AND $LISTED GROUP BY c.novelId"
 
-internal const val ALL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS GROUP BY c.novelId"
+internal const val ALL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS WHERE $LISTED GROUP BY c.novelId"
 
 internal const val FAVORITE_CHAPTER_STATS_QUERY =
-    "$CHAPTER_STATS INNER JOIN novels n ON n.id = c.novelId WHERE n.favorite = 1 GROUP BY c.novelId"
+    "$CHAPTER_STATS INNER JOIN novels n ON n.id = c.novelId WHERE n.favorite = 1 AND $LISTED GROUP BY c.novelId"
 
 /** Also counts saved chapters: the caller names the statuses. */
 internal const val DOWNLOAD_COUNT_QUERY = """
@@ -92,7 +94,7 @@ internal const val READING_STATS_QUERY = """
       (SELECT COUNT(DISTINCT novelId) FROM opened) AS novelsStarted,
       (SELECT COUNT(*) FROM shown
          WHERE EXISTS (SELECT 1 FROM chapters WHERE novelId = shown.id)
-           AND NOT EXISTS (SELECT 1 FROM chapters WHERE novelId = shown.id AND firstReadAt IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.novelId = shown.id AND c.firstReadAt IS NULL AND $LISTED)
       ) AS novelsCompleted,
       (SELECT MIN(firstReadAt) FROM opened) AS firstReadAt,
       (SELECT MAX(firstReadAt) FROM opened) AS lastReadAt
@@ -105,10 +107,10 @@ internal const val LIBRARY_STATS_QUERY = """
     )
     SELECT
       (SELECT COUNT(*) FROM shown WHERE favorite = 1) AS favoriteNovels,
-      (SELECT COUNT(*) FROM chapters ch
-         JOIN shown ON ch.novelId = shown.id WHERE shown.favorite = 1) AS libraryChapters,
-      (SELECT COUNT(*) FROM chapters ch
-         JOIN shown ON ch.novelId = shown.id WHERE shown.favorite = 1 AND ch.read = 0) AS libraryUnreadChapters,
+      (SELECT COUNT(*) FROM chapters c
+         JOIN shown ON c.novelId = shown.id WHERE shown.favorite = 1 AND $LISTED) AS libraryChapters,
+      (SELECT COUNT(*) FROM chapters c
+         JOIN shown ON c.novelId = shown.id WHERE shown.favorite = 1 AND c.read = 0 AND $LISTED) AS libraryUnreadChapters,
       (SELECT COUNT(*) FROM chapters ch
          JOIN shown ON ch.novelId = shown.id WHERE ch.downloadStatus IN (3, 5, 6, 7)) AS downloadedChapters
 """
@@ -127,6 +129,9 @@ internal const val DELETE_OLDER_HISTORY = """
           AND o.novelUrl = reading_history.novelUrl AND o.chapterUrl = :than
     )
 """
+
+/** Without the chapters that the file here does not have, see [UNLISTED_CHAPTERS]. Continue does not go by them. */
+internal const val HISTORY_LISTED = "chapterUrl NOT GLOB 'absent:*'"
 
 internal const val MOVE_HISTORY = "UPDATE OR REPLACE reading_history SET chapterUrl = :to WHERE id = :id"
 

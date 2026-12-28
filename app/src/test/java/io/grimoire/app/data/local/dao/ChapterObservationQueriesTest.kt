@@ -27,8 +27,9 @@ class ChapterObservationQueriesTest {
     @Test fun statsAreScopedToOneNovelIncludingNonFavorites() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { sql ->
-                sql.execute("CREATE TABLE chapters (novelId INTEGER, read INTEGER, downloadStatus INTEGER, locked INTEGER)")
-                sql.execute("INSERT INTO chapters VALUES (1,1,3,0),(1,0,5,1),(2,1,6,1),(2,1,7,0)")
+                sql.execute("CREATE TABLE chapters (id INTEGER PRIMARY KEY, novelId INTEGER, read INTEGER, downloadStatus INTEGER, locked INTEGER)")
+                sql.execute("CREATE TABLE source_chapter_identities (chapterId INTEGER, listed INTEGER)")
+                sql.execute("INSERT INTO chapters (novelId, read, downloadStatus, locked) VALUES (1,1,3,0),(1,0,5,1),(2,1,6,1),(2,1,7,0)")
             }
             db.prepareStatement(NOVEL_CHAPTER_STATS_QUERY).use { query ->
                 query.setLong(1, 1)
@@ -47,18 +48,41 @@ class ChapterObservationQueriesTest {
         }
     }
 
+    /** A chapter of a source EPUB that the file here does not have keeps its mark, and no count or list has it. */
+    @Test fun aChapterTheFileDoesNotHaveIsNotCounted() {
+        val app = LibraryInstall(StandInRemote(), Random(1), Random(2))
+        val novel = app.save(NovelEntity(sourceId = 7, url = "/n1", title = "Novel", favorite = true))
+        val chapters = (0..2).map { app.save(ChapterEntity(novelId = novel, url = "/n1/$it", name = "Chapter", chapterNumber = it + 1f, read = it < 2, firstReadAt = if (it < 2) 5 else null)) }
+        fun counts() = app.database.sql.query(NOVEL_CHAPTER_STATS_QUERY.replace(":novelId", "$novel"), emptyList()) { it.long(1) to it.long(2) }.single()
+        fun library() = app.database.sql.query(LIBRARY_STATS_QUERY.replace(":excludeHidden", "0"), emptyList()) { it.long(1) to it.long(2) }.single()
+        fun finished() = app.database.sql.query(READING_STATS_QUERY.replace(":excludeHidden", "0"), emptyList()) { it.long(0) to it.long(3) }.single()
+        fun listed() = app.database.sql.query(CHAPTER_METADATA_IN_READING_ORDER_QUERY.replace(":novelId", "$novel"), emptyList()) { it.long(0)!! }
+        app.identify(chapters[0], "Chapter")
+        assertEquals(chapters, listed())
+        assertEquals(3L to 2L, counts())
+        app.identify(chapters[2], "Chapter", listed = false)
+        assertEquals(chapters.take(2), listed())
+        assertEquals(2L to 2L, counts())
+        assertEquals(2L to 0L, library())
+        assertEquals("What was read stays read", 2L to 1L, finished())
+        for (query in listOf(ALL_CHAPTER_STATS_QUERY, FAVORITE_CHAPTER_STATS_QUERY)) {
+            assertEquals(2L, app.database.sql.query(query, emptyList()) { it.long(1) }.single())
+        }
+    }
+
     @Test fun aReadLockedChapterDoesNotHideAnUnreadOne() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { sql ->
-                sql.execute("CREATE TABLE chapters (novelId INTEGER, read INTEGER, downloadStatus INTEGER, locked INTEGER)")
+                sql.execute("CREATE TABLE chapters (id INTEGER PRIMARY KEY, novelId INTEGER, read INTEGER, downloadStatus INTEGER, locked INTEGER)")
+                sql.execute("CREATE TABLE source_chapter_identities (chapterId INTEGER, listed INTEGER)")
                 sql.execute("CREATE TABLE novels (id INTEGER, favorite INTEGER)")
                 sql.execute("INSERT INTO novels VALUES (1,1),(2,0)")
                 // Ten chapters: three locked and read, one locked and unread, and four of the other six read.
-                repeat(3) { sql.execute("INSERT INTO chapters VALUES (1,1,0,1)") }
-                sql.execute("INSERT INTO chapters VALUES (1,0,0,1)")
-                repeat(4) { sql.execute("INSERT INTO chapters VALUES (1,1,0,0)") }
-                repeat(2) { sql.execute("INSERT INTO chapters VALUES (1,0,0,0)") }
-                sql.execute("INSERT INTO chapters VALUES (2,0,0,0)")
+                repeat(3) { sql.execute("INSERT INTO chapters (novelId, read, downloadStatus, locked) VALUES (1,1,0,1)") }
+                sql.execute("INSERT INTO chapters (novelId, read, downloadStatus, locked) VALUES (1,0,0,1)")
+                repeat(4) { sql.execute("INSERT INTO chapters (novelId, read, downloadStatus, locked) VALUES (1,1,0,0)") }
+                repeat(2) { sql.execute("INSERT INTO chapters (novelId, read, downloadStatus, locked) VALUES (1,0,0,0)") }
+                sql.execute("INSERT INTO chapters (novelId, read, downloadStatus, locked) VALUES (2,0,0,0)")
                 val novels = mapOf(
                     NOVEL_CHAPTER_STATS_QUERY.replace(":novelId", "1") to 1,
                     ALL_CHAPTER_STATS_QUERY to 2,
@@ -315,12 +339,13 @@ class ChapterObservationQueriesTest {
     @Test fun statisticsLeaveOutHiddenNovelsWhileTheyAreLocked() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { sql ->
-                sql.execute("CREATE TABLE chapters (novelId INTEGER, wordCount INTEGER, firstReadAt INTEGER, read INTEGER, downloadStatus INTEGER)")
+                sql.execute("CREATE TABLE chapters (id INTEGER PRIMARY KEY, novelId INTEGER, wordCount INTEGER, firstReadAt INTEGER, read INTEGER, downloadStatus INTEGER)")
+                sql.execute("CREATE TABLE source_chapter_identities (chapterId INTEGER, listed INTEGER)")
                 sql.execute("CREATE TABLE novels (id INTEGER, favorite INTEGER, categoryId INTEGER)")
                 sql.execute("CREATE TABLE categories (id INTEGER, isHidden INTEGER)")
                 sql.execute("INSERT INTO categories VALUES (10,1),(20,0)")
                 sql.execute("INSERT INTO novels VALUES (1,1,10),(2,1,20),(3,0,NULL)")
-                sql.execute("INSERT INTO chapters VALUES (1,100,5,1,3),(2,200,50,1,3),(2,0,NULL,0,0),(3,400,70,1,5)")
+                sql.execute("INSERT INTO chapters (novelId, wordCount, firstReadAt, read, downloadStatus) VALUES (1,100,5,1,3),(2,200,50,1,3),(2,0,NULL,0,0),(3,400,70,1,5)")
                 fun row(query: String, hidden: Int) = sql.executeQuery(query.replace(":excludeHidden", "$hidden")).use { rows ->
                     rows.next()
                     (1..rows.metaData.columnCount).associate { rows.metaData.getColumnLabel(it) to rows.getLong(it) }

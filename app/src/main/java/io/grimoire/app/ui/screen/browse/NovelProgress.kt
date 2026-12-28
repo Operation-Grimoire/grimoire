@@ -1,6 +1,7 @@
 package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.app.R
+import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
 import androidx.annotation.StringRes
@@ -44,5 +45,34 @@ internal fun readButtonLabel(chapter: ChapterEntity, continuing: Boolean, fromBo
         )
         name.isNotEmpty() -> ReadButtonLabel(if (continuing) R.string.novel_continue_named else R.string.novel_start_named, name)
         else -> ReadButtonLabel(if (continuing) R.string.novel_continue else R.string.novel_start)
+    }
+}
+
+
+/** Offline attempts retain the same action, with the error on the existing card.
+ * Without a copy or an installed source the header opens the missing-source dialog. */
+internal enum class SourceBookAction { READ, RESTORE, FETCH, DOWNLOAD, FIND_SOURCE }
+
+internal fun sourceBookAction(
+    readable: Boolean, file: BookFileView?, installed: Boolean, favorite: Boolean,
+): SourceBookAction = when {
+    readable -> SourceBookAction.READ
+    file?.local == true -> SourceBookAction.RESTORE
+    favorite && file?.cloudOnly == true && file.syncing -> SourceBookAction.FETCH
+    installed -> SourceBookAction.DOWNLOAD
+    else -> SourceBookAction.FIND_SOURCE
+}
+
+/** Before a first download the resume label can arrive ahead of all the chapters. */
+internal fun cloudReadLabel(view: BookFileView): ReadButtonLabel {
+    val number = view.resumeNumber?.takeIf { it > 0 }
+    return when {
+        number != null -> ReadButtonLabel(
+            R.string.novel_continue_chapter,
+            if (number % 1.0 == 0.0) number.toInt().toString() else number.toString(),
+        )
+        !view.resumeTitle.isNullOrBlank() -> ReadButtonLabel(R.string.novel_continue_named, view.resumeTitle)
+        view.hasResume -> ReadButtonLabel(R.string.novel_continue)
+        else -> ReadButtonLabel(R.string.novel_start)
     }
 }

@@ -463,6 +463,12 @@ class ReaderViewModel @Inject constructor(
             // (via getContent). Pulling every chapter's downloaded text here made
             // opening a heavily-downloaded novel slow.
             val allChapters = chapterDao.getChapterMetadataOnce(chapter.novelId)
+            // The book's file here can be an edition without this chapter. Never open another one for it.
+            if (allChapters.none { it.url == initialChapterUrl }) {
+                _error.value = ReaderLoadError.CHAPTER_MISSING
+                _isLoading.value = false
+                return@launch
+            }
             _chapters.value = allChapters
             _currentIndex.value = allChapters.indexOfFirst { it.url == initialChapterUrl }.coerceAtLeast(0)
             // A reader that Android closed and opens again still compares with what was known at first.

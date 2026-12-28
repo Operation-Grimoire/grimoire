@@ -1,5 +1,8 @@
 package io.grimoire.app.ui.screen.settings.account
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import io.grimoire.app.data.preferences.DataStorePreferenceStore
+import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
@@ -110,13 +113,16 @@ class AccountSettingsViewModelTest {
 
         // Instantiating AccountSettingsViewModel alone (as SettingsScreen does) fetches nothing, even online.
         network.set(NetworkState.USABLE)
-        val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network)
+        val preferences = LibraryPreferences(DataStorePreferenceStore(PreferenceDataStoreFactory.create(scope = backgroundScope) {
+            File(tempDir.root, "book-settings.preferences_pb")
+        }))
+        val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences)
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())
 
         // Open Account & sync while offline: must not make a guaranteed-to-fail status fetch.
         network.set(NetworkState.OFFLINE)
-        val vm = AccountSettingsViewModel(accountSync, bookLocker, network)
+        val vm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences)
         vm.onAccountScreenEntered()
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())

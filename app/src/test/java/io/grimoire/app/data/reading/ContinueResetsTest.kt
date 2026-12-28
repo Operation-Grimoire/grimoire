@@ -52,6 +52,52 @@ class ContinueResetsTest {
         assertNull(Json.decodeFromString<BackupNovel>("""{"sourceId":7,"url":"/book","title":"Reading"}""").markedUnreadAt)
     }
 
+    @Test fun aNewLabelWithoutAChangedMarkDoesNotResetTheBookAgain() {
+        phone.exec("INSERT INTO sync_state(id,account,deviceId,fullResync,generation) VALUES(1,'a','here',0,1)")
+        val prior = SyncRecord.ChapterState(SyncIds.chapterId(wire, "/1"), wire, "/1", read = false,
+            seq = 1, hlc = Hlc(1000, 0, "other"), chapterTitle = "Original")
+        phone.sync { put(prior, 1) }
+        assertEquals("/4", target(1500))
+        phone.sync { put(prior.copy(hlc = Hlc(2000, 0, "other"), seq = 2, chapterTitle = "New label"), 1) }
+        assertEquals("/4", target(1500))
+    }
+
+    @Test fun aMarkAfterALabelStillResetsAndLaterLabelsKeepItsServiceTime() {
+        phone.exec("INSERT INTO sync_state(id,account,deviceId,fullResync,generation,serverTime,wallAtServerTime) " +
+            "VALUES(1,'a','here',0,1,310000,10000)")
+        val read = SyncRecord.ChapterState(SyncIds.chapterId(wire, "/1"), wire, "/1", read = true,
+            firstReadAt = 300000, progress = ChapterProgress(1.0), seq = 1, hlc = Hlc(300000, 0, "other"))
+        val named = read.copy(chapterNumber = 1.5, seq = 2, hlc = Hlc(301000, 0, "other"))
+        val marked = named.copy(read = false, seq = 3, hlc = Hlc(302000, 0, "other"))
+        phone.sync { put(read, 1); put(named, 1); put(marked, 1) }
+        assertEquals("/2", target(1500))
+        assertEquals("/4", target(2500))
+
+        phone.exec("UPDATE sync_state SET wallAtServerTime=11000")
+        phone.sync { put(marked.copy(chapterNumber = 2.0, seq = 4, hlc = Hlc(304000, 0, "other")), 1) }
+        assertEquals("/2", target(2500))
+        assertEquals("/4", target(3500))
+        assertEquals("/2", target(301500, synced = true))
+        assertEquals("/4", target(302500, synced = true))
+    }
+
+    @Test fun aPartialPlacePreventsResetUntilThePlaceChangesWithTheLabel() {
+        phone.exec("INSERT INTO sync_state(id,account,deviceId,fullResync,generation) VALUES(1,'a','here',0,1)")
+        val partial = SyncRecord.ChapterState(SyncIds.chapterId(wire, "/1"), wire, "/1", read = false,
+            firstReadAt = 500, progress = ChapterProgress(0.4), seq = 1, hlc = Hlc(1000, 0, "other"))
+        phone.sync { put(partial, 1) }
+        val timing = ContinueResets.times(sql, id, 7, "/book")
+        val rows = chapters.map { if (it.url == "/1") it.copy(readProgress = 0.4f) else it }
+        val resume = resolveResume(7, "/book", rows, "/4", 800, null, timing = timing)
+        assertEquals("/4", selectContinueChapter(rows, resume)?.url)
+
+        val reset = partial.copy(progress = ChapterProgress(0.0), chapterTitle = "One", seq = 2, hlc = Hlc(2000, 0, "other"))
+        phone.sync { put(reset, 1) }
+        assertEquals("/2", target(1500))
+        phone.sync { put(reset.copy(chapterTitle = "First", seq = 3, hlc = Hlc(3000, 0, "other")), 1) }
+        assertEquals("/4", target(2500))
+    }
+
     @Test fun aCorrectedWallClockDoesNotLeaveAResetInTheFuture() {
         ContinueResets.remember(sql, id, 100_000)
         assertNull(ContinueResets.times(sql, id, 7, "/book", now = 90_000).markedAt)

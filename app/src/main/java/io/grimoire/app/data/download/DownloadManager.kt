@@ -143,7 +143,7 @@ class DownloadManager @Inject constructor(
 
     fun deleteAllDownloads(novelId: Long) {
         scope.launch {
-            if (!canManageDownloads(novelDao.getById(novelId)?.sourceId)) return@launch
+            if (!canManageDownloads(novelDao.getById(novelId)?.sourceId) || novelDao.original(novelId) != null) return@launch
             chapterDao.deleteAllDownloads(novelId)
             chapterImageStore.deleteNovel(novelId)
         }

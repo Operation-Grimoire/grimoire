@@ -46,13 +46,14 @@ class DownloadsViewModel @Inject constructor(
             .distinctUntilChanged(),
         runs.started,
         problems.byChapter.distinctUntilChanged(),
-        ::Triple,
-    )
+        novelDao.sourceBookIds().distinctUntilChanged(),
+    ) { chapters, started, reasons, books -> Triple(chapters, started, reasons) to books.toSet() }
         // A newer list cancels one that is still being made.
-        .mapLatest { (chapters, started, reasons) ->
+        .mapLatest { (snapshot, books) ->
+            val (chapters, started, reasons) = snapshot
             val novels = chapters.mapTo(mutableSetOf()) { it.novelId }.chunked(999)
                 .flatMap { novelDao.getByIds(it) }.associateBy { it.id }
-            downloadsByPart(chapters, novels, started, reasons)
+            downloadsByPart(chapters, novels, started, reasons, books)
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)

@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">Simpan buku secara otomatis</string>
+    <string name="source_book_choose">Pilih per buku</string>
+    <string name="source_book_new_only">Hanya unduhan baru</string>
+    <string name="source_book_delete_warning">Ini satu-satunya salinan buku. Posisi baca dan penanda Anda akan tetap tersimpan.</string>
+    <string name="source_book_delete_unknown">Tidak dapat memeriksa Book Locker Anda. Ini mungkin satu-satunya salinan buku. Posisi baca dan penanda Anda akan tetap tersimpan.</string>
+    <string name="source_book_delete_other_edition">Book Locker Anda berisi edisi lain dari buku ini. Posisi baca dan penanda Anda akan tetap tersimpan.</string>
+</resources>

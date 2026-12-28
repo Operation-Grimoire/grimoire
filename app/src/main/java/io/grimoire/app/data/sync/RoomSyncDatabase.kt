@@ -10,6 +10,7 @@ import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.SyncSqlRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Callable
 
 /**
  * Sync's view of the app's Room database. A sync transaction is a Room transaction,
@@ -25,6 +26,9 @@ class RoomSyncDatabase(private val database: AppDatabase) : SyncSqlDatabase {
         // Room keeps the transaction on one thread and one connection; so do these statements.
         block(SupportSyncSql(database.openHelper.writableDatabase))
     }
+
+    override fun <T> transactionNow(block: (SyncSql) -> T): T =
+        database.runInTransaction(Callable { block(SupportSyncSql(database.openHelper.writableDatabase)) })
 }
 
 /** Sync's statements on [connection], inside whatever transaction it is in. */

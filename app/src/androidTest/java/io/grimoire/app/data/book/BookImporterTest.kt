@@ -15,6 +15,7 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import io.grimoire.app.data.local.entity.decodeChapterContent
 import io.grimoire.app.data.local.entity.encodeChapterContent
+import io.grimoire.app.data.sync.BookLockerSync
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -22,6 +23,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +87,98 @@ class BookImporterTest {
     }
 
     private fun staged(): List<File> = File(root, "books/staging").listFiles().orEmpty().toList()
+
+    @Test fun deletingTheSourceDownloadKeepsItsChapterRowsMarksAndAnIdenticalImport() = runBlocking {
+        val source = 44L
+        val url = "/book"
+        val file = epub(twice = false)
+        val imported = import(file)
+        val book = importer.importEpubBytes(file.readBytes(), source, url, "owner").getOrThrow()
+        assertNotEquals(imported.id, book.novelId)
+        val key = database.novelDao().original(book.novelId)!!.storedAs
+        assertArrayEquals(file.readBytes(), files.original(key)!!.readBytes())
+        val before = database.chapterDao().getChaptersOnce(book.novelId)
+        assertEquals(2, before.size)
+        database.chapterDao().setRead(before.first().id, true)
+        database.chapterDao().setReadProgress(before.last().id, .4f)
+        importer.deleteSourceDownload(source, url, "b".repeat(64), confirmed = true)
+        assertEquals(BookLockerSync.DeleteWarning.UNKNOWN, importer.deleteSourceDownload(source, url, file.sha256()))
+        assertTrue(files.original(key) != null)
+        importer.deleteSourceDownload(source, url, file.sha256(), confirmed = true)
+        assertTrue(files.original(key) == null)
+        assertTrue(database.novelDao().original(book.novelId) == null)
+        assertArrayEquals(file.readBytes(), files.original(imported.url)!!.readBytes())
+        val after = database.chapterDao().getChaptersOnce(book.novelId)
+        assertEquals(before.map { it.id }, after.map { it.id })
+        assertTrue(after.first().read)
+        assertEquals(.4f, after.last().readProgress, .001f)
+        after.forEach { assertTrue(database.chapterDao().getContent(it.id) == null) }
+    }
+
+    /** The text of a source EPUB is deleted, and what comes next is another edition of it. */
+    @Test fun marksAndPlacesStayWithTheirChaptersWhenAnotherEditionComes() = runBlocking {
+        val source = 44L
+        val url = "/book"
+        fun bodies(vararg names: String) = epubEdition(*names.map { it.substringBefore('/') to "The text of $it.\nMore of $it." }.toTypedArray())
+        val first = bodies("One", "Two", "Notes/a", "Notes/b", "Five", "Six")
+        val chapters = database.chapterDao()
+        val sql = database.openHelper.writableDatabase
+        suspend fun fetch(bytes: ByteArray) = importer.importEpubBytes(bytes, source, url).getOrThrow().novelId
+        val novel = fetch(first)
+        suspend fun delete() = assertNull(importer.deleteSourceDownload(source, url, database.novelDao().original(novel)!!.sha256, confirmed = true))
+        suspend fun row(id: Long) = chapters.getChaptersOnce(novel).singleOrNull { it.id == id }
+        suspend fun text(id: Long): List<String?> = textOf(row(id)!!)
+        val rows = chapters.getChaptersOnce(novel)
+        val body = rows.associate { it.id to text(it.id) }
+        assertEquals(6, body.values.distinct().size)
+        // A mark or a place on every chapter, so that each of them can be missed.
+        for (index in listOf(0, 3, 5)) chapters.setRead(rows[index].id, true)
+        for (index in listOf(1, 2, 4)) chapters.setReadAnchor(rows[index].id, .1f * (index + 1), index, 7 * index)
+        suspend fun marks() = rows.associate { row ->
+            val now = row(row.id)!!
+            row.id to listOf(now.read, now.readProgress, now.readAnchorItemIndex, now.readAnchorItemOffset)
+        }
+        val marked = marks()
+
+        /** The list the reader and the novel page have, and that each chapter in it still has its own text. */
+        suspend fun check(vararg expected: String) {
+            assertEquals(marked, marks())
+            val listed = chapters.getChapterMetadataOnce(novel)
+            assertEquals(expected.toList(), listed.map { row -> rows.indexOfFirst { it.id == row.id }.let { if (it < 0) "new" else "$it" } })
+            assertEquals(expected.indices.map { it + 1f }, listed.map { it.chapterNumber })
+            assertEquals(expected.indices.map { "$url/$it" }, listed.map { it.url })
+            for (row in listed) body[row.id]?.let { assertEquals(it, text(row.id)) }
+            for (row in chapters.getChaptersOnce(novel)) if (row.id !in rows.map { it.id }) {
+                assertFalse(row.read)
+                assertEquals(0f, row.readProgress)
+            }
+            assertEquals(expected.size, chapters.getStatsForNovel(novel).first()!!.total)
+        }
+        check("0", "1", "2", "3", "4", "5")
+        delete()
+        assertEquals(marked, marks())
+        // One chapter before them, one between them, the equal titles the other way round, and the last one gone.
+        fetch(bodies("Preface", "One", "Two", "Notes/b", "Notes/a", "Between", "Five"))
+        check("new", "0", "1", "3", "2", "new", "4")
+        delete()
+        // Renamed as a whole, and another order.
+        fetch(epubEdition(*listOf("Five", "Two", "One", "Six").map { "Part of $it" to "The text of $it.\nMore of $it." }.toTypedArray()))
+        check("4", "1", "0", "5")
+        delete()
+        // An unlike book at the same address: nothing of the marks goes to it, and nothing is lost.
+        fetch(bodies("Notes/x", "Notes/y", "Else"))
+        check("new", "new", "new")
+        delete()
+        fetch(first)
+        check("0", "1", "2", "3", "4", "5")
+
+        // Rows of version 43 have no fingerprint. They get one before their text goes.
+        sql.execSQL("DELETE FROM source_chapter_identities")
+        delete()
+        assertEquals(6, database.sourceChapterDao().ofNovel(novel).count { it.text.isNotEmpty() && it.listed })
+        fetch(bodies("Preface", "One", "Notes/b", "Notes/a", "Two"))
+        check("new", "0", "3", "2", "1")
+    }
 
     @Test fun anEpubIsKeyedByItsFileAndTheFileStays() = runBlocking {
         val file = epub()

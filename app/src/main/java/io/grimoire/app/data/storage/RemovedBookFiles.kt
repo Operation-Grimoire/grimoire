@@ -6,6 +6,7 @@ import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.book.BookFileStore
 import io.grimoire.app.data.book.BookImporter
+import io.grimoire.reading.sync.SyncIds
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.library.LibraryRemoval
 import io.grimoire.app.data.local.AppDatabase
@@ -37,9 +38,12 @@ import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The confirmation applies to these removals only. A second removal of the same book has another serial. */
+/**
+ * The confirmation applies to these removals only, and to the files they had when they were measured. A second
+ * removal of the same book has another serial, and another file of it was not part of the question.
+ */
 class RemovedFiles internal constructor(
-    internal val serials: Set<Long> = emptySet(),
+    internal val books: Map<Long, Measured> = emptyMap(),
     val originals: Long = 0,
     val images: Long = 0,
     val text: Long = 0,
@@ -48,7 +52,16 @@ class RemovedFiles internal constructor(
     val bytes get() = originals + images + text + covers
 }
 
-private data class Removal(val serial: Long, val id: Long, val url: String, val cover: String?)
+/** The original a person was asked about. Without one here, [size] is 0. */
+internal data class Measured(val hash: String?, val size: Long)
+
+private data class Removal(
+    val serial: Long, val id: Long, val url: String, val cover: String?, val source: Long, val hash: String?, val storedAs: String?,
+) {
+    val fromSource get() = source != LOCAL_SOURCE_ID
+    val transfer get() = if (fromSource) SyncIds.novelId(source, url) else url
+    val original get() = if (fromSource) checkNotNull(storedAs) else url
+}
 
 /**
  * Membership is committed before any cleanup. A small local journal records both Room and sync changes,
@@ -63,6 +76,7 @@ class RemovedBookFiles internal constructor(
     private val busy: (Long, String, List<Long>) -> Boolean,
     private val repair: suspend (String) -> Boolean,
     private val signedInAs: (String) -> Boolean = { true },
+    private val repairSource: suspend (Long, String) -> Boolean = { _, _ -> false },
 ) {
     @Inject constructor(
         database: AppDatabase,
@@ -81,10 +95,13 @@ class RemovedBookFiles internal constructor(
                 tts.get().usesBook(id) || reader.bookIsOpen(url) || chapters.any(reader::isActive)
         },
         repair = { importer.importKept(it, null).isSuccess },
+        repairSource = { source, url -> importer.repairSource(source, url) },
         signedInAs = { subject -> (account.state.value.account as? AccountState.SignedIn)?.account?.subject == subject },
     )
 
     @Volatile private var installed = false
+
+    internal suspend fun reclaim() = files.reclaim(db)
 
     internal suspend fun install() {
         if (installed) return
@@ -103,6 +120,13 @@ class RemovedBookFiles internal constructor(
                     "INSERT INTO removed_book_files(novelId,url) VALUES(NEW.id,NEW.url); END",
             )
             sql.execute(
+                "CREATE TRIGGER IF NOT EXISTS source_book_left AFTER UPDATE OF favorite ON novels " +
+                    "WHEN OLD.favorite=1 AND NEW.favorite=0 AND EXISTS(SELECT 1 FROM novel_files WHERE novelId=NEW.id) BEGIN " +
+                    "DELETE FROM removed_book_files WHERE novelId=NEW.id; " +
+                    "INSERT INTO removed_book_files(novelId,url) VALUES(NEW.id,NEW.url); " +
+                    "UPDATE novel_files SET uploadAccount=NULL WHERE novelId=NEW.id; END",
+            )
+            sql.execute(
                 "CREATE TRIGGER IF NOT EXISTS book_returned AFTER UPDATE OF favorite ON novels " +
                     "WHEN NEW.favorite=1 BEGIN DELETE FROM removed_book_files WHERE novelId=NEW.id AND state IN ('waiting','kept'); END",
             )
@@ -116,10 +140,11 @@ class RemovedBookFiles internal constructor(
 
     private suspend fun rows(where: String): List<Removal> = db.transaction { sql ->
         sql.query(
-            "SELECT r.serial,n.id,n.url,n.thumbnailUrl FROM removed_book_files r " +
-                "JOIN novels n ON n.id=r.novelId AND n.url=r.url WHERE n.sourceId=$LOCAL_SOURCE_ID AND " +
+            "SELECT r.serial,n.id,n.url,n.thumbnailUrl,n.sourceId,f.sha256,f.storedAs FROM removed_book_files r " +
+                "JOIN novels n ON n.id=r.novelId AND n.url=r.url LEFT JOIN novel_files f ON f.novelId=n.id " +
+                "WHERE (n.sourceId=$LOCAL_SOURCE_ID OR f.novelId IS NOT NULL) AND " +
                 where,
-        ) { Removal(it.long(0)!!, it.long(1)!!, it.text(2)!!, it.text(3)) }
+        ) { Removal(it.long(0)!!, it.long(1)!!, it.text(2)!!, it.text(3), it.long(4)!!, it.text(5), it.text(6)) }
     }
 
     private suspend fun clearable() = rows("n.favorite=0 AND r.state!='cleared'")
@@ -141,21 +166,22 @@ class RemovedBookFiles internal constructor(
     private fun Removal.available(sql: SyncSql): Boolean {
         if (sql.query(
                 "SELECT 1 FROM removed_book_files r JOIN novels n ON n.id=r.novelId AND n.url=r.url " +
-                    "WHERE r.serial=? AND n.favorite=0 AND n.sourceId=$LOCAL_SOURCE_ID " +
-                    "AND NOT EXISTS (SELECT 1 FROM novels other WHERE other.id!=n.id AND other.url=n.url)",
-                listOf(serial),
+                    "WHERE r.serial=? AND n.favorite=0 AND n.sourceId=? AND " +
+                    "((n.sourceId=$LOCAL_SOURCE_ID AND NOT EXISTS (SELECT 1 FROM novels other WHERE other.id!=n.id AND other.url=n.url)) " +
+                    "OR EXISTS (SELECT 1 FROM novel_files WHERE novelId=n.id AND storedAs=?))",
+                listOf(serial, source, storedAs),
             ) { true }.isEmpty()) return false
         return !inUse(sql)
     }
 
     private fun Removal.inUse(sql: SyncSql): Boolean =
-        locker.transfers.value[url] == BookTransfer.Downloading || locker.transfers.value[url] == BookTransfer.Uploading ||
+        locker.transfers.value[transfer] == BookTransfer.Downloading || locker.transfers.value[transfer] == BookTransfer.Uploading ||
             busy(id, url, sql.query("SELECT id FROM chapters WHERE novelId=?", listOf(id)) { it.long(0)!! })
 
     suspend fun measure(): RemovedFiles {
         install()
         var total = RemovedFiles()
-        val serials = mutableSetOf<Long>()
+        val books = mutableMapOf<Long, Measured>()
         for (book in clearable()) {
             val sizes = db.transaction { sql ->
                 if (!book.available(sql)) return@transaction null
@@ -165,19 +191,23 @@ class RemovedBookFiles internal constructor(
                 ) { it.long(0)!! }.single()
                 text to (book.ownedCover(sql)?.length() ?: 0L)
             } ?: continue
-            val originals = files.original(book.url)?.length() ?: 0L
+            val originals = files.original(book.original)?.length() ?: 0L
             val images = book.images().walkTopDown().filter { it.isFile }.sumOf { it.length() }
             if (originals + images + sizes.first + sizes.second == 0L) continue
-            serials += book.serial
-            total = RemovedFiles(serials, total.originals + originals, total.images + images, total.text + sizes.first, total.covers + sizes.second)
+            books[book.serial] = Measured(book.hash, originals)
+            total = RemovedFiles(books, total.originals + originals, total.images + images, total.text + sizes.first, total.covers + sizes.second)
         }
         return total
     }
 
     suspend fun clear(confirmed: RemovedFiles) {
         install()
-        for (book in clearable()) if (book.serial in confirmed.serials) {
-            files.changes.withLock { discard(book) { true } }
+        for (book in clearable()) {
+            val asked = confirmed.books[book.serial] ?: continue
+            files.changes.withLock {
+                // Another file has come since: it stays, and the next question measures it.
+                if (Measured(book.hash, files.original(book.original)?.length() ?: 0L) == asked) discard(book) { true }
+            }
         }
     }
 
@@ -194,12 +224,13 @@ class RemovedBookFiles internal constructor(
                 if (db.transaction { book.inUse(it) }) deferred = true
                 continue
             }
-            val key = LocalBooks.parse(book.url)
-            val file = files.original(book.url)
+            val key = if (book.fromSource) null else LocalBooks.parse(book.url)
+            val hash = book.hash ?: key?.sha256
+            val file = files.original(book.original)
             val size = file?.length() ?: 0L
-            val check = if (key != null && file != null && size in 1..LocalBooks.MAX_FILE_SIZE && LocalBooks.sha256(file) == key.sha256) {
+            val check = if (hash != null && file != null && size in 1..LocalBooks.MAX_FILE_SIZE && LocalBooks.sha256(file) == hash) {
                 try {
-                    copies.confirm(book.url, size)
+                    copies.confirm(book.url, size, book.source, hash)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: BookNotFoundException) {
@@ -218,7 +249,7 @@ class RemovedBookFiles internal constructor(
                         "UPDATE removed_book_files SET state='kept' WHERE serial=? AND state='waiting' " +
                             "AND NOT EXISTS (SELECT 1 FROM sync_state WHERE fullResync!=0) " +
                             "AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE record=? AND rejection IS NULL)",
-                        listOf(book.serial, key?.novelId),
+                        listOf(book.serial, key?.novelId ?: book.transfer),
                     )
                 }
                 continue
@@ -226,7 +257,7 @@ class RemovedBookFiles internal constructor(
             files.changes.withLock {
                 // The network call ran outside the lock. A same-length replacement may have
                 // taken the original's place in the meantime.
-                if (key != null && file?.isFile == true && file.length() == size && LocalBooks.sha256(file) == key.sha256) {
+                if (hash != null && file?.isFile == true && file.length() == size && LocalBooks.sha256(file) == hash) {
                     discard(book, check)
                 }
             }
@@ -252,23 +283,26 @@ class RemovedBookFiles internal constructor(
             if (images.exists() && !images.deleteRecursively()) return@transaction
             val cover = book.ownedCover(sql)
             if (cover != null && !cover.delete()) return@transaction
-            val original = files.original(book.url)
+            val original = files.original(book.original)
             if (original != null && !original.delete()) return@transaction
-            sql.execute("UPDATE removed_book_files SET state='cleared' WHERE serial=?", listOf(book.serial))
+            if (book.fromSource) {
+                sql.execute("DELETE FROM novel_files WHERE novelId=? AND storedAs=?", listOf(book.id, book.storedAs))
+                sql.execute("DELETE FROM removed_book_files WHERE serial=?", listOf(book.serial))
+            } else sql.execute("UPDATE removed_book_files SET state='cleared' WHERE serial=?", listOf(book.serial))
         }
     }
 
     private suspend fun restore(book: Removal, readyForCloud: Boolean, afterSync: Boolean) {
-        val ready = if (files.original(book.url) != null) {
+        val ready = if (files.original(book.original) != null) {
             db.transaction { sql ->
                 sql.query("SELECT 1 FROM chapter_content cc JOIN chapters c ON c.id=cc.chapterId WHERE c.novelId=? LIMIT 1",
                     listOf(book.id)) { true }.isNotEmpty()
-            } || repair(book.url)
+            } || if (book.fromSource) repairSource(book.source, book.url) else repair(book.url)
         } else {
             if (!readyForCloud) return
-            val view = locker.view(book.url) ?: return
+            val view = locker.view(book.url, book.source) ?: return
             val retry = afterSync && view.transfer == BookTransfer.Failed(BookFileProblem.FAILED, upload = false)
-            view.inCloud && view.syncing && (view.transfer == null || retry) && locker.download(book.url)
+            view.inCloud && view.syncing && (view.transfer == null || retry) && locker.download(book.transfer)
         }
         if (ready) db.transaction { it.execute("DELETE FROM removed_book_files WHERE serial=?", listOf(book.serial)) }
     }
@@ -284,10 +318,17 @@ class RemovedBookObserver @Inject constructor(
     private val account: AccountSync,
 ) {
     suspend fun observe() = coroutineScope {
+        try {
+            files.reclaim()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Unreadable database: leave all originals in place and retry at the next startup.
+        }
         val retry = MutableStateFlow(0L)
         var lastSync = 0L
         val readiness = combine(
-            database.novelDao().getFavoriteUrlsBySource(LOCAL_SOURCE_ID).distinctUntilChanged(),
+            database.novelDao().getFavoriteKeys().distinctUntilChanged(),
             removal.removed, books.version, sync.live, account.state.map { it.account }.distinctUntilChanged(),
         ) { _, _, _, live, state ->
             state == AccountState.SignedOut || (state is AccountState.SignedIn && live?.session?.accountId == state.account.subject)

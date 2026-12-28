@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_what_syncs">Nội dung được đồng bộ</string>
     <string name="account_what_syncs_local">Chương bạn mở gần nhất trong mỗi truyện cùng thời gian mở cũng hiển thị trên các thiết bị khác. Phần lịch sử đọc còn lại, tiện ích và cài đặt ứng dụng chỉ lưu trên thiết bị này.</string>
-    <string name="account_what_syncs_books">Sách EPUB và TXT đã nhập</string>
+    <string name="account_what_syncs_books">Sách EPUB và TXT trong Book Locker của bạn</string>
     <string name="account_what_syncs_pin">Mã PIN của danh mục ẩn</string>
     <string name="account_what_syncs_reading">Chương đã đọc và vị trí đọc</string>
     <string name="account_what_syncs_private">Ở chế độ ẩn danh, nội dung bạn đọc không được lưu hay đồng bộ. Những chương bạn tự đánh dấu là đã đọc hoặc chưa đọc vẫn được đồng bộ.</string>
@@ -79,7 +79,7 @@
     <string name="cloud_intro_subtitle">Grimoire Cloud đồng bộ việc đọc trên mọi thiết bị của bạn.</string>
     <string name="cloud_intro_benefit_place">Vị trí đọc và các chương đã đọc luôn theo bạn</string>
     <string name="cloud_intro_benefit_library">Thư viện, danh mục và đánh giá luôn đồng bộ</string>
-    <string name="cloud_intro_benefit_locker">Lưu sách EPUB và TXT đã nhập trong Book Locker</string>
+    <string name="cloud_intro_benefit_locker">Lưu sách EPUB và TXT trong Book Locker của bạn</string>
     <string name="cloud_intro_not_now">Để sau</string>
     <string name="cloud_intro_find_later">Tìm lại bất cứ lúc nào tại %1$s › %2$s › %3$s</string>
 </resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">本を自動的に保存</string>
+    <string name="source_book_choose">本ごとに選択</string>
+    <string name="source_book_new_only">新しいダウンロードのみ</string>
+    <string name="source_book_delete_warning">この本のコピーはこれだけです。読んでいた位置と既読マークは保持されます。</string>
+    <string name="source_book_delete_unknown">Book Locker を確認できませんでした。この本のコピーはこれだけかもしれません。読んでいた位置と既読マークは保持されます。</string>
+    <string name="source_book_delete_other_edition">Book Locker にこの本の別の版があります。読んでいた位置と既読マークは保持されます。</string>
+</resources>

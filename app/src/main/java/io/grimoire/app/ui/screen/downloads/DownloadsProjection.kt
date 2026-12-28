@@ -28,6 +28,7 @@ internal data class DownloadedChapter(
     val chapter: ChapterEntity,
     val part: DownloadPart,
     private val cause: DownloadProblem? = null,
+    private val wholeBook: Boolean = false,
 ) : LogLine {
     override val ids: List<Long> = listOf(chapter.id)
     override val name: String get() = chapter.name
@@ -39,8 +40,8 @@ internal data class DownloadedChapter(
         else -> R.string.status_queued
     }
 
-    /** False for a chapter of an imported book, which no source can download again. */
-    val editable: Boolean get() = canManageDownloads(novel.sourceId)
+    /** Whole books are removed from the book page, never chapter by chapter. */
+    val editable: Boolean get() = !wholeBook && canManageDownloads(novel.sourceId)
 }
 
 @get:StringRes
@@ -70,11 +71,12 @@ internal fun downloadsByPart(
     novels: Map<Long, NovelEntity>,
     started: Map<Long, Set<Long>>,
     problems: Map<Long, DownloadProblem>,
+    wholeBooks: Set<Long> = emptySet(),
 ): DownloadsList {
     val byNovel = chapters.groupBy { it.novelId }.mapNotNull { (id, own) -> novels[id]?.let { it to own } }
     fun rows(part: DownloadPart, statuses: Set<Int>) = byNovel.mapNotNull { (novel, own) ->
         own.filter { it.downloadStatus in statuses }.takeIf { it.isNotEmpty() }?.let { inPart ->
-            downloadRow(part, novel, inPart, runProgress(own, started[novel.id].orEmpty(), inPart.size), problems)
+            downloadRow(part, novel, inPart, runProgress(own, started[novel.id].orEmpty(), inPart.size), problems, novel.id in wholeBooks)
         }
     }
     val byTitle = compareBy<LogRow<DownloadedChapter>> { it.title.lowercase() }
@@ -95,8 +97,9 @@ private fun downloadRow(
     chapters: List<ChapterEntity>,
     run: LogProgress,
     problems: Map<Long, DownloadProblem>,
+    wholeBook: Boolean,
 ): LogRow<DownloadedChapter> {
-    val lines = chapters.map { DownloadedChapter(novel, it, part, problems[it.id]) }
+    val lines = chapters.map { DownloadedChapter(novel, it, part, problems[it.id], wholeBook) }
     return LogRow(
         key = "${part.name}/${novel.id}",
         title = novel.title,

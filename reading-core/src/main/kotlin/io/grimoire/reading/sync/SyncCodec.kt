@@ -22,7 +22,7 @@ import kotlinx.serialization.json.putJsonArray
 
 private const val FORMAT = 1
 
-internal fun encodeHlc(hlc: Hlc): String = "${hlc.wallMillis}:${hlc.counter}:${hlc.deviceId}"
+fun encodeHlc(hlc: Hlc): String = "${hlc.wallMillis}:${hlc.counter}:${hlc.deviceId}"
 
 fun decodeHlc(text: String): Hlc {
     val parts = text.split(':', limit = 3)
@@ -46,6 +46,7 @@ internal fun encodeFeatures(features: SyncFeatures): String? = buildList {
     if (features.chapterMarks) add("chapterMarks")
     if (features.extensions) add("extensions")
     if (features.pushCursor) add("pushCursor")
+    if (features.sourceBookFiles) add("sourceBookFiles")
 }.takeIf { it.isNotEmpty() }?.joinToString(",")
 
 /** Decodes [encodeFeatures]; unknown feature names from a later version are ignored. */
@@ -58,6 +59,7 @@ internal fun decodeFeatures(text: String?): SyncFeatures {
         blocks = "blocks" in names,
         actions = "actions" in names,
         extensions = "extensions" in names,
+        sourceBookFiles = "sourceBookFiles" in names,
     )
 }
 

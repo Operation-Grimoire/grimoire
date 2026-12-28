@@ -148,6 +148,7 @@ object AccountModule {
         client: OkHttpClient,
         files: BookFileStore,
         importer: BookImporter,
+        hidden: Provider<HiddenCategoriesAuthManager>,
         runner: Provider<SyncRunner>,
     ): BookLockerSync {
         val transport = OkHttpSyncTransport(client)
@@ -158,6 +159,10 @@ object AccountModule {
             original = files::original,
             place = files::place,
             imported = { url, name -> importer.importKept(url, name) },
+            sourceImported = { sourceId, url, file, sha ->
+                importer.importSourceFile(sourceId, url, file, sha).onSuccess { runner.get().chaptersArrived() }
+            },
+            unlocked = { hidden.get().isUnlocked.value },
             session = { runner.get().connection?.session },
             changed = { runner.get().changed() },
         )

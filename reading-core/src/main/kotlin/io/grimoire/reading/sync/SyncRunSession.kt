@@ -158,12 +158,16 @@ internal class SyncRunSession(
     }
 
     /** All remote entry points, including registration, and the HTTP layer after every token lookup. */
-    suspend fun <T> request(expected: String, guard: (() -> Boolean)?, send: suspend () -> T): T = supervisorScope {
-        val dispatch = SyncDispatch(guard != null) {
+    suspend fun <T> request(
+        expected: String, guard: (() -> Boolean)?, beforeSend: (suspend () -> Unit)? = null, send: suspend () -> T,
+    ): T = supervisorScope {
+        val dispatch = SyncDispatch(guard != null, once = beforeSend != null) {
             if (ended || guard?.invoke() == false) throw SessionAbortedException()
             val matches = raw.matchesSession(account, expected)
             if (ended || guard?.invoke() == false) throw SessionAbortedException()
             if (!matches) throw ownerChanged()
+            beforeSend?.invoke()
+            if (ended) throw SessionAbortedException()
         }
         val job = async(dispatch + calling.asContextElement(dispatch), start = CoroutineStart.LAZY) {
             // HttpSyncRemote checks the owner immediately before each actual transport send,
@@ -187,6 +191,8 @@ internal class SyncRunSession(
 
 internal class SyncDispatch(
     val extension: Boolean,
+    /** Somebody was asked for this one request: see [SyncHttpRequest.once]. */
+    val once: Boolean = false,
     val check: suspend () -> Unit,
 ) : AbstractCoroutineContextElement(Key) {
     @Volatile var yielded = false

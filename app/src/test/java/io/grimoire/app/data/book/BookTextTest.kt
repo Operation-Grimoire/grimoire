@@ -6,6 +6,7 @@ import io.grimoire.app.data.epub.EpubParser
 import io.grimoire.app.data.library.StandInService
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.local.entity.SourceChapterEntity
 import io.grimoire.app.data.sync.LibraryInstall
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
@@ -85,30 +86,24 @@ class BookTextTest {
         assertEquals(listOf(1f, 2f, 7f, 4f), keyedChanges(url, known, parsed).map { it.number })
     }
 
-    /** A whole book from a source: its chapters are `<address>/<number>`, on every device. */
+    /** A book from a source that an earlier version stored: its chapters are `<address>/<number>`, on every device. */
     @Test fun aBookFromASourceKeepsItsListAsItIs() {
         val names = listOf("Part One", "My Book", "My Book", "Two")
         val before = listOf(texts("Part One"), stored, texts("Notes for the printer"), texts("Two", "Story.", "End."))
         val rows = names.mapIndexed { index, name -> ChapterEntity(id = index + 1L, novelId = 1, url = "book/$index", name = name, chapterNumber = index + 1f, read = index == 0) }
-        val held = rows.associate { it.id to before[(it.id - 1).toInt()] }
+        fun known(text: List<NovelPage>, id: Long) = id to SourceChapterEntity(id, textKeyOf(text, listOf(names[id.toInt() - 1])), "", names[id.toInt() - 1], listed = true)
+        val held = before.mapIndexed { index, text -> known(text, index + 1L) }.toMap()
 
-        fun changed(rows: List<ChapterEntity>, held: Map<Long, List<NovelPage>>) =
-            runBlocking { sourceChanges("book", rows, parsed) { held[it] } }.map { Triple(it.url, it.row?.id, it.chapter.title) }
-        // The picture page, which would push "Two" to another number, stays out.
-        assertEquals(listOf(Triple("book/0", 1L, "Part One"), Triple("book/1", 2L, "The Letter"), Triple("book/3", 4L, "Two")), changed(rows, held))
-        // Once more, with the new titles and texts, the same.
-        val now = runBlocking { sourceChanges("book", rows, parsed) { held[it] } }
-        val after = rows.map { row -> now.firstOrNull { it.row?.id == row.id }?.let { row.copy(name = it.chapter.title) } ?: row }
-        assertEquals(changed(rows, held), changed(after, held + now.associate { it.row!!.id to it.chapter.novelPages() }))
-        // Another edition: what is another chapter now is left alone, and nothing is added.
-        assertEquals(listOf(Triple("book/0", 1L, "Part One"), Triple("book/3", 4L, "Two")), changed(rows, held + (2L to texts("Another text"))))
-        assertEquals(listOf(Triple("book/0", 1L, "Part One")), changed(rows.take(3), held + (2L to texts("Another text")) - 4L))
-        // Rows that came by sync get their text, and the others are added at the same numbers on every device.
-        assertEquals(
-            listOf("book/0" to null, "book/1" to 2L, "book/2" to null, "book/3" to null),
-            changed(rows.subList(1, 2), emptyMap()).map { it.first to it.second },
-        )
-        assertEquals(listOf("book/0", "book/1", "book/2", "book/3"), changed(emptyList(), emptyMap()).map { it.first })
+        fun changed(rows: List<ChapterEntity>, held: Map<Long, SourceChapterEntity>) = matchEdition("book", rows, held, parsed).map { it.row?.id }
+        val all = matchEdition("book", rows, held, parsed)
+        // The page that shows nothing any more keeps its number, or "Two" would get another one.
+        assertEquals(listOf("book/0", "book/1", "book/2", "book/3"), all.map { it.url })
+        assertEquals(listOf("Part One", "The Letter", "My Book", "Two"), all.map { it.chapter.title })
+        assertEquals(listOf(1L, 2L, 3L, 4L), all.map { it.row?.id })
+        assertEquals("One text corrected", listOf(1L, 2L, 3L, 4L), changed(rows, held + known(texts("Another text"), 2)))
+        assertEquals("One is new", listOf(1L, 2L, 3L, null), changed(rows.take(3), held))
+        assertEquals("Only a row that came by sync", listOf(null, 2L, null, null), changed(rows.subList(1, 2), emptyMap()))
+        assertEquals("No text was kept", listOf(1L, 2L, 3L, 4L), changed(rows, emptyMap()))
     }
 
     @Test fun aBookImportedBeforeKeysIsStillKnownByWhatWasStoredThen() {

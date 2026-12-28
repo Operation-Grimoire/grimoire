@@ -35,8 +35,10 @@ class BookChapterWriter @Inject constructor(private val database: AppDatabase, p
 
     private suspend fun add(novel: NovelEntity, change: ChapterChange): Replaced? {
         val row = ChapterEntity(novelId = novel.id, url = change.url, name = change.chapter.title, chapterNumber = change.number)
-        store(novel, change, database.chapterDao().insertAll(listOf(row)).single())
-        return null
+        val id = database.chapterDao().insertAll(listOf(row)).single()
+        // The illustrations at a reused address stay until the transaction is through.
+        if (change.reused) withRevision(id)
+        return store(novel, change, id).takeIf { change.reused }
     }
 
     private suspend fun update(novel: NovelEntity, row: ChapterEntity, change: ChapterChange): Replaced? {
@@ -46,7 +48,7 @@ class BookChapterWriter @Inject constructor(private val database: AppDatabase, p
         }
         val now = change.chapter.novelPages()
         val stored = chapters.getContent(row.id)?.let(::decodeChapterContent)
-        if (stored == now && row.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS) {
+        if (stored == now && !change.reused && row.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS) {
             // The app may have been closed after this text was stored and before [clean].
             return Replaced(novel.id, change.url, database.chapterDownloadStateDao().find(row.id)?.cacheRevision)
         }
@@ -62,12 +64,18 @@ class BookChapterWriter @Inject constructor(private val database: AppDatabase, p
                 val anchor = state.anchor?.takeIf { it.key == key } ?: return@let
                 checkpoints.put(saved.copy(state = encodeReadingCheckpoint(state.copy(anchor = moved.anchor(key, anchor)))))
             }
-            // With a state, new content gets a revision of its own, and its illustrations a directory of
-            // their own: the old ones stay until the new text is in place.
-            val states = database.chapterDownloadStateDao()
-            if (states.find(row.id) == null) states.put(ChapterDownloadStateEntity(row.id, UUID.randomUUID().toString()))
         }
+        if (stored != null || change.reused) withRevision(row.id)
         return store(novel, change, row.id)
+    }
+
+    /**
+     * With a state, new content gets a revision of its own, and its illustrations a directory of their own: the
+     * old ones stay until the new text is in place.
+     */
+    private suspend fun withRevision(id: Long) {
+        val states = database.chapterDownloadStateDao()
+        if (states.find(id) == null) states.put(ChapterDownloadStateEntity(id, UUID.randomUUID().toString()))
     }
 
     private suspend fun store(novel: NovelEntity, change: ChapterChange, id: Long): Replaced {

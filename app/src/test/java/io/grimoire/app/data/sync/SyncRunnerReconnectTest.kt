@@ -94,6 +94,31 @@ class SyncRunnerReconnectTest {
 
     private fun count(table: String): Long = install.database.sql.query("SELECT COUNT(*) FROM $table") { it.long(0)!! }.single()
 
+    @Test fun signOutChangeEditionSignInKeepsThePrivatePlaceOnTheRightChapter() = runTest {
+        val novel = NovelEntity(sourceId = 17, url = "/tales", title = "Book", favorite = true).let { it.copy(id = install.save(it)) }
+        val a = io.grimoire.app.data.book.story("Forest")
+        val b = io.grimoire.app.data.book.story("River")
+        val runner = runner(FakeNetwork(NetworkState.USABLE))
+        runner.start(connection)
+        runCurrent()
+        install.download(novel, io.grimoire.app.data.book.bookOf(a, b))
+        runner.syncNow()
+        runCurrent()
+        runner.leave()
+        SyncIncognito.set(install.database.sql, true)
+        install.exec("UPDATE chapters SET readProgress=0.73 WHERE name='Forest'")
+        SyncIncognito.set(install.database.sql, false)
+        install.download(novel, io.grimoire.app.data.book.bookOf(b, a))
+        remote.sent.clear()
+        runner.start(connection)
+        runCurrent()
+        runner.syncNow()
+        runCurrent()
+        assertEquals(73L, install.long("SELECT round(readProgress*100) FROM chapters WHERE url='/tales/1' AND name='Forest'"))
+        assertFalse(remote.sent.any { (it.edit as? SyncEdit.PutChapterState)?.progress?.fraction == 0.73 })
+        runner.leave()
+    }
+
     @Test fun nineMinutesOfflineWithEditsSyncsWithinAFewSecondsOfReconnectWithoutGrowingBackoff() = runTest {
         val network = FakeNetwork(NetworkState.USABLE)
         val runner = synced(network)
@@ -682,6 +707,29 @@ class SyncRunnerReconnectTest {
             novelRow, LibraryMirror.ADOPTED_HISTORY_ROW_ID,
         )
         assertNull(runner.resumeTargetFor(17L, "/n/1"))
+    }
+
+    /** The other device has an edition without a preface, so its numbers are one lower than here. */
+    @Test fun continueFollowsAChapterOfAnotherEditionByItsNameOnly() = runTest {
+        val runner = synced(FakeNetwork(NetworkState.USABLE))
+        val novelRow = install.long("SELECT id FROM novels WHERE url = '/n/1'")!!
+        for ((index, title) in listOf("Preface", "Forest", "Chapter 3", "Harbor").withIndex()) {
+            install.identify(install.save(ChapterEntity(novelId = novelRow, url = "/n/1/$index", name = title, chapterNumber = index + 1f)), title)
+        }
+        val novelId = SyncIds.novelId(17L, "/n/1")
+        suspend fun opened(position: Int, title: String?): String? {
+            install.exec(
+                "INSERT OR REPLACE INTO sync_resumes (id, chapterId, chapterTitle, chapterNumber, seq, hlc, generation) VALUES (?, ?, ?, ?, 1, ?, 0)",
+                novelId, SyncIds.chapterId(novelId, "/n/1/$position"), title, position + 1.0, "1000:0:dev_other",
+            )
+            val target = runner.resumeTargetFor(17L, "/n/1")?.resume ?: return null
+            return (0..3).map { "/n/1/$it" }.singleOrNull { SyncIds.chapterId(novelId, it) == target.chapterId }
+        }
+        assertEquals("/n/1/3", opened(2, "Harbor"))
+        assertEquals("/n/1/3", opened(3, "Harbor"))
+        assertEquals("A number says nothing about another edition", null, opened(1, "Chapter 3"))
+        assertEquals("No such chapter here", null, opened(1, "Epilogue"))
+        assertEquals("Without a title the address counts", "/n/1/1", opened(1, null))
     }
 
     @Test fun adoptedFinishWithoutRemoteResumeAdvancesPastChapterInsteadOfRevertingToOwnOlderResume() = runTest {

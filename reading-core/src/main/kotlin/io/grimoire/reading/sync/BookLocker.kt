@@ -48,6 +48,8 @@ data class DeletedBookFile(val novel: SyncRecord.Novel, val bookBytes: Long)
  * The novel synced without it.
  */
 data class BookFileRefusal(val novelId: String, val file: NovelFile, val reason: Reason, val detail: String?) {
+    val source get() = novelId != SyncIds.novelId(LocalBooks.SOURCE_ID, file.novelUrl)
+
     enum class Reason {
         /** The novel, format, hash or size do not agree, or the file restates another size or format for its hash. */
         INVALID_FILE,
@@ -87,6 +89,29 @@ data class BookFileRefusal(val novelId: String, val file: NovelFile, val reason:
     }
 }
 
+/**
+ * Which novels of sources may have the details of their file sent. The answer comes from one look at all of them.
+ * [holds] is asked directly before the request leaves, and cannot wait for anything: a shelf can be locked, a book
+ * removed, its permission taken back or an account left while the look or an access token took its time. It answers
+ * for all of these.
+ */
+class SourceFileConsent(val novelIds: Set<String>, val holds: () -> Boolean = { true })
+
+/** The novels that may go. Nothing suspends between the last question and the return. */
+internal suspend fun standing(ask: suspend () -> SourceFileConsent): Set<String> {
+    repeat(CONSENT_ATTEMPTS) {
+        val answer = ask()
+        if (answer.holds()) return answer.novelIds
+    }
+    // It changes faster than it can be asked. The file waits for the next sync.
+    return emptySet()
+}
+
+private const val CONSENT_ATTEMPTS = 5
+
+/** A source edit lost its file stamp. Keep the local copy and use the pulled record for cloud actions. */
+data class BookFileConflict(val novelId: String, val requested: NovelFile, val held: NovelFile?)
+
 /** A Book Locker request the service, or the store it hands files to, refused. */
 open class BookLockerException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -106,6 +131,9 @@ class BookFileBlockedException(val novelId: String?, message: String) : BookLock
 /** The novel does not exist for this account, or has no file in the Book Locker (HTTP 404). */
 class BookNotFoundException(val novelId: String?, message: String) : BookLockerException(message)
 
+/** The edition changed while the removal prompt was open. Refresh before offering removal again. */
+class BookFileChangedException(message: String) : BookLockerException(message)
+
 /** The file is larger than the Book Locker takes ([LocalBooks.MAX_FILE_SIZE]). Nothing was sent. */
 class BookFileTooLargeException(val size: Long) :
     BookLockerException("A book file is at most ${LocalBooks.MAX_FILE_SIZE} bytes; this one is $size")
@@ -120,6 +148,9 @@ class BookTransferException(val status: Int?, message: String, cause: Throwable?
  * Carries a Book Locker file to or from a presigned URL. It sends no header the caller
  * did not give, and never the account's token. It follows no redirect.
  *
+ * One call is one request on the wire, always. Its caller asked directly before whether the file may go or come, so
+ * an HTTP client that connects again, follows a `Retry-After` or replays a body by itself has to be told not to.
+ *
  * Both calls throw [java.io.IOException] when no answer arrived.
  */
 interface BookFileTransport {
@@ -131,7 +162,7 @@ interface BookFileTransport {
 }
 
 /**
- * The Book Locker: the account's own copies of the books it imported. Files move only
+ * The Book Locker: the account's own copies of imports and source EPUBs. Files move only
  * through presigned URLs. Uploading a file does not keep it: a `putNovel` with the file
  * does, in a sync (see [SyncEdit.PutNovel.file]).
  *
@@ -151,6 +182,24 @@ interface BookLockerRemote {
      */
     suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean
 
+    /** Prepare an EPUB using the source identity and the latest features for this account. */
+    suspend fun prepareUpload(sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures): BookUpload =
+        throw UnsupportedOperationException("Source uploads are unavailable")
+
+    /** Upload an EPUB without changing the identity of its source novel. */
+    suspend fun upload(
+        sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures, open: () -> InputStream,
+    ): Boolean = throw UnsupportedOperationException("Source uploads are unavailable")
+
+    /**
+     * [consent] is asked before every request that says something of the file: after the access token is there, and
+     * again before the bytes. Null means that it was withdrawn. Do not queue a file then.
+     */
+    suspend fun uploadIfAllowed(
+        sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures,
+        consent: suspend () -> SourceFileConsent, open: () -> InputStream,
+    ): Boolean? = throw UnsupportedOperationException("Guarded source uploads are unavailable")
+
     /** `GET /v1/books/{novelId}/download`. */
     suspend fun prepareDownload(novelId: String): BookDownload
 
@@ -158,10 +207,14 @@ interface BookLockerRemote {
      * Downloads the file of [novelId] to [target]. The bytes go to a file next to it first,
      * and take its place only when their size and SHA-256 are the file's: [target] is
      * never left half written. [expected], when given, is the file the device asks for;
-     * the locker must hold that one. Returns the file.
+     * the locker must hold that one. Required for source novels. Returns the file.
      */
     suspend fun download(novelId: String, target: File, expected: NovelFile? = null): NovelFile
 
     /** `DELETE /v1/books/{novelId}/file`: deletes the cloud copy. The novel and every device's copy stay. */
     suspend fun deleteFile(novelId: String): DeletedBookFile
+
+    /** Remove only the displayed source edition. Throws [BookFileChangedException] if it changed. */
+    suspend fun deleteFile(novelId: String, expectedSha256: String): DeletedBookFile =
+        throw UnsupportedOperationException("Source removal is unavailable")
 }

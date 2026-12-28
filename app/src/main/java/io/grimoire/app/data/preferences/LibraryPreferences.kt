@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal const val AUTO_UPLOAD_SOURCE_BOOKS = "auto_upload_source_books"
+
 enum class LibraryDisplayMode { GRID, LIST }
 
 /** Sentinel [LibraryPreferences.selectedCategoryId] value for the "All" tab, which has no category. */
@@ -54,6 +56,7 @@ private const val FILTER_SET_MARKER = "!"
 
 @Singleton
 class LibraryPreferences @Inject constructor(store: PreferenceStore) {
+    val autoUploadSourceBooks = store.getBoolean(AUTO_UPLOAD_SOURCE_BOOKS, false)
     val displayMode = store.getEnum("library_display_mode", LibraryDisplayMode.GRID)
     val gridColumns = store.getInt("library_grid_columns", 3)
     val showAllTab = store.getBoolean("library_show_all_tab", true)

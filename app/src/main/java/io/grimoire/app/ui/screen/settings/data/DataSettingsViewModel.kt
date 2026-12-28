@@ -54,7 +54,7 @@ class DataSettingsViewModel @Inject constructor(
         try {
             storageManager.clearRemovedBooks(files)
             val fresh = storageManager.measure()
-            val failed = fresh.removed.serials.any { it in files.serials }
+            val failed = fresh.removed.books.any { (removal, measured) -> files.books[removal] == measured }
             _state.value = _state.value.copy(breakdown = fresh, busy = false, message = if (failed) DataSettingsMessage.ClearFailed else null)
         } catch (cancelled: CancellationException) {
             throw cancelled

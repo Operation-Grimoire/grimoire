@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Continue stays on the chapter you last opened when another device updates a chapter title or number."
+    }
+  ],
+  "desktop": []
+}

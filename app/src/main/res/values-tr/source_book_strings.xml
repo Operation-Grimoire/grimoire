@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">Kitapları otomatik kaydet</string>
+    <string name="source_book_choose">Her kitap için seç</string>
+    <string name="source_book_new_only">Yalnızca yeni indirmeler</string>
+    <string name="source_book_delete_warning">Bu, kitabın tek kopyası. Kaldığınız yer ve işaretleriniz korunacak.</string>
+    <string name="source_book_delete_unknown">Book Locker’ınız kontrol edilemedi. Bu, kitabın tek kopyası olabilir. Kaldığınız yer ve işaretleriniz korunacak.</string>
+    <string name="source_book_delete_other_edition">Book Locker’ınızda bu kitabın başka bir baskısı var. Kaldığınız yer ve işaretleriniz korunacak.</string>
+</resources>

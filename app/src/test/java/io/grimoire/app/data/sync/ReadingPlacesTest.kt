@@ -36,9 +36,20 @@ import java.util.Random
  * tables: whole installs with their engines, against one account where the newest edit of each field wins.
  */
 class ReadingPlacesTest {
-    // Two moments in a test are never the same one, also on a busy machine: each device judges the
-    // service's time by when an answer came.
-    private fun tick() = Thread.sleep(25)
+    /** The time of the service and of both devices. */
+    private val clock = TestClock()
+
+    // Two moments in a test are never the same one: each device judges the service's time by when an
+    // answer came, and answers are on their way for less than this.
+    private fun tick() { clock.now += 25 }
+
+    private var way = 0L
+
+    /** The service's time in an answer. Each answer is on its way for another time, as on a network. */
+    private fun answered(): Long = clock.now.also {
+        way = (way + 7) % 20
+        clock.now += way
+    }
 
     /** The service's rule for the fields these tests use. The time of a record is that of its latest change. */
     private inner class Account : SyncRemote {
@@ -100,7 +111,7 @@ class ReadingPlacesTest {
         override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
             if (offline) throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
             this.edits += edits.size
-            return PushResponse(edits.map { EditResult.Accepted(EditResult.Outcome.APPLIED, apply(it.edit, it.hlc)) }, System.currentTimeMillis())
+            return PushResponse(edits.map { EditResult.Accepted(EditResult.Outcome.APPLIED, apply(it.edit, it.hlc)) }, answered())
         }
 
         override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
@@ -110,7 +121,7 @@ class ReadingPlacesTest {
                 seq.toLong()
             }
             val news = records.values.filter { it.seq > (from ?: 0) }.sortedBy { it.seq }
-            return PullResponse(news, "c1.$epoch.$seq", true, System.currentTimeMillis())
+            return PullResponse(news, "c1.$epoch.$seq", true, answered())
         }
 
         /**
@@ -121,7 +132,7 @@ class ReadingPlacesTest {
             for (n in chapters) {
                 val old = chapter(n) ?: continue
                 if (old.read == read) continue
-                val at = Hlc(maxOf(System.currentTimeMillis(), old.hlc.wallMillis) + 1, 0, "restore")
+                val at = Hlc(maxOf(clock.now, old.hlc.wallMillis) + 1, 0, "restore")
                 for (field in listOf("read", "progress")) stamps[old.ref to field] = at
                 records[old.ref] =
                     if (read == null) SyncRecord.Deleted(old.ref, ++seq, at) else old.copy(read = read, seq = ++seq, hlc = at)
@@ -158,7 +169,7 @@ class ReadingPlacesTest {
         private val reader: ActiveReaderTracker = ActiveReaderTracker(),
         /** Chapters of a second novel, numbered on from the first one's. */
         more: Int = 0,
-    ) : LibraryInstall(account, Random(++seed), Random(++seed), deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive) {
+    ) : LibraryInstall(account, Random(++seed), Random(++seed), deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive, clock = clock) {
         private var current: Pair<SqlSyncStore, SyncEngine> = store to engine
         private var closing: LibraryMirror = mirror
 
@@ -188,9 +199,9 @@ class ReadingPlacesTest {
 
         /** The process ends and starts: only what the database holds is left. */
         fun restart() {
-            closing = LibraryMirror(Random(++seed), deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive)
+            closing = LibraryMirror(Random(++seed), clock, deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive)
             val store = SqlSyncStore(database, closing)
-            current = store to SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, account, random = Random(++seed))
+            current = store to SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, account, clock, Random(++seed))
             install()
         }
 
@@ -213,7 +224,7 @@ class ReadingPlacesTest {
 
         /** What [io.grimoire.app.data.local.RoomReadingStateDao] writes for a mark: every row, and that it was asked for. */
         fun mark(read: Boolean, chapters: Iterable<Int>) {
-            val at = System.currentTimeMillis()
+            val at = clock.now
             for (chapter in chapters) {
                 exec("UPDATE chapters SET read = ?, firstReadAt = CASE WHEN ? THEN COALESCE(firstReadAt, ?) ELSE firstReadAt END WHERE id = ?", read.flag(), read.flag(), at, chapter.toLong())
                 exec(REQUEST_READ.replace(Regex(":\\w+"), "?"), chapter.toLong(), read.flag(), at)
@@ -250,7 +261,7 @@ class ReadingPlacesTest {
 
         // The app writes a history row, and that is all: the chapter opened last is told, the place is not.
         phone.open()
-        phone.open(novel = 1, url = "/c/1", at = System.currentTimeMillis())
+        phone.open(novel = 1, url = "/c/1", at = clock.now)
         tick()
         phone.close()
         phone.sync()
@@ -259,7 +270,7 @@ class ReadingPlacesTest {
 
         // A place read elsewhere before that opening, and sent after it, is still the newest.
         desktop.read(0.44)
-        phone.open(novel = 1, url = "/c/1", at = System.currentTimeMillis())
+        phone.open(novel = 1, url = "/c/1", at = clock.now)
         phone.sync()
         desktop.sync()
         phone.sync()
@@ -272,7 +283,7 @@ class ReadingPlacesTest {
     @Test fun continuingOnADeviceThatIsBehindLeavesTheChapterOpenedElsewhere() {
         val phone = Device(chapters = 10)
         val desktop = Device(chapters = 10)
-        fun Device.opens(chapter: Int) = open(novel = 1, url = "/c/$chapter", at = System.currentTimeMillis()).also { tick() }
+        fun Device.opens(chapter: Int) = open(novel = 1, url = "/c/$chapter", at = clock.now).also { tick() }
         fun isLast(chapter: Int) = account.records.values.filterIsInstance<SyncRecord.Resume>().single()
             .let { it.chapterId == SyncIds.chapterId(it.novelId, "/c/$chapter") }
         phone.opens(5)
@@ -880,7 +891,7 @@ class ReadingPlacesTest {
         desktop.exec("UPDATE novels SET userRating = 8, categoryId = ?", fresh)
         desktop.finish(1)
         desktop.read(0.42, 2)
-        desktop.open(1, "/c/3", System.currentTimeMillis())
+        desktop.open(1, "/c/3", clock.now)
         desktop.sync()
         val putBack = account.saved()
         phone.exec("UPDATE novels SET favorite = 0")
@@ -1029,7 +1040,7 @@ class ReadingPlacesTest {
     }
 
     @Test fun withoutSyncNothingAskedForIsStored() {
-        val alone = LibraryInstall(account, Random(1), Random(2))
+        val alone = LibraryInstall(account, Random(1), Random(2), clock = clock)
         val novel = alone.save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel", favorite = true))
         alone.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1"))
         alone.exec(REQUEST_READ.replace(Regex(":\\w+"), "?"), 1L, 0L, 5L)

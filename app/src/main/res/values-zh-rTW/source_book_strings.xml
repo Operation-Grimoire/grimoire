@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">自動儲存書籍</string>
+    <string name="source_book_choose">逐本選擇</string>
+    <string name="source_book_new_only">僅限新下載的書籍</string>
+    <string name="source_book_delete_warning">這是本書唯一的副本。閱讀位置和標記將保留。</string>
+    <string name="source_book_delete_unknown">無法檢查你的 Book Locker。這可能是本書唯一的副本。閱讀位置和標記將保留。</string>
+    <string name="source_book_delete_other_edition">你的 Book Locker 中有這本書的其他版本。閱讀位置和標記將保留。</string>
+</resources>

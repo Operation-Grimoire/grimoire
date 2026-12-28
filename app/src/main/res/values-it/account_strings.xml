@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">La tua libreria resta su questo dispositivo. La sincronizzazione è sospesa mentre sei disconnesso. Alcune modifiche non sincronizzate potrebbero andare perse.</string>
     <string name="account_what_syncs">Cosa si sincronizza</string>
     <string name="account_what_syncs_local">L’ultimo capitolo aperto in ogni romanzo, con il suo orario, compare anche sugli altri tuoi dispositivi. Il resto della cronologia di lettura, le estensioni e le impostazioni dell’app restano su questo dispositivo.</string>
-    <string name="account_what_syncs_books">Libri EPUB e TXT importati</string>
+    <string name="account_what_syncs_books">Libri EPUB e TXT nel tuo Book Locker</string>
     <string name="account_what_syncs_pin">PIN delle categorie nascoste</string>
     <string name="account_what_syncs_reading">Capitoli letti e posizione di lettura</string>
     <string name="account_what_syncs_private">In incognito, nulla di ciò che leggi viene salvato o sincronizzato. I capitoli che contrassegni a mano come letti o non letti vengono comunque sincronizzati.</string>
@@ -79,7 +79,7 @@
     <string name="cloud_intro_subtitle">Grimoire Cloud mantiene sincronizzata la tua lettura su tutti i tuoi dispositivi.</string>
     <string name="cloud_intro_benefit_place">Il punto di lettura e i capitoli letti ti seguono ovunque</string>
     <string name="cloud_intro_benefit_library">Libreria, categorie e valutazioni restano sincronizzate</string>
-    <string name="cloud_intro_benefit_locker">Conserva i libri EPUB e TXT importati in Book Locker</string>
+    <string name="cloud_intro_benefit_locker">Conserva i libri EPUB e TXT nel tuo Book Locker</string>
     <string name="cloud_intro_not_now">Non ora</string>
     <string name="cloud_intro_find_later">Trovalo sempre in %1$s › %2$s › %3$s</string>
 </resources>

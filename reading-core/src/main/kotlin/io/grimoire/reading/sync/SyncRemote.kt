@@ -105,7 +105,7 @@ class SyncRemoteException(
      */
     val throttled: Boolean = false,
 ) : Exception(message ?: failure.name, cause) {
-    /** What [SyncEngine.sync] had done all the same, when it fails with an answer to a push: the pull has run then. */
+    /** Includes settled file answers even when a later push or pull failed. */
     var report: SyncReport? = null
         internal set
 }

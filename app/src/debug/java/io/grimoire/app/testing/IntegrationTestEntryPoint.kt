@@ -19,6 +19,7 @@ import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 interface IntegrationTestEntryPoint {
     fun extensionLane(): io.grimoire.app.data.sync.AndroidExtensionLane
     fun appPreferences(): io.grimoire.app.data.preferences.AppPreferences
+    fun uiPreferences(): io.grimoire.app.data.preferences.UiPreferences
     fun appLanguages(): io.grimoire.app.data.preferences.AppLanguagePreferences
     fun githubAuth(): io.grimoire.app.auth.github.GitHubAuthStore
     fun extensionTrust(): io.grimoire.app.extension.ExtensionTrust
@@ -26,6 +27,9 @@ interface IntegrationTestEntryPoint {
     fun accountSync(): io.grimoire.app.auth.account.AccountSync
     fun database(): AppDatabase
     fun bookImporter(): io.grimoire.app.data.book.BookImporter
+    fun bookLocker(): io.grimoire.app.data.sync.BookLockerSync
+    fun syncRunner(): io.grimoire.app.data.sync.SyncRunner
+    fun libraryPreferences(): io.grimoire.app.data.preferences.LibraryPreferences
     fun removedBookFiles(): io.grimoire.app.data.storage.RemovedBookFiles
     fun onboarding(): OnboardingPreferences
     fun reader(): ReaderPreferences

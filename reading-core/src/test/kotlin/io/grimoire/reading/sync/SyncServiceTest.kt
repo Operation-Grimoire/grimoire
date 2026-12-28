@@ -27,8 +27,7 @@ class SyncServiceTest {
         started?.close()
     }
 
-    private inner class Device(token: String = service.token) {
-        val store = SqliteSyncStore()
+    private inner class Device(token: String = service.token, val store: SqliteSyncStore = SqliteSyncStore()) {
         val wire = UrlTransport()
 
         /** How far this device's clock runs ahead. */
@@ -173,6 +172,83 @@ class SyncServiceTest {
         val b = Device()
         b.sync()
         assertEquals(a.records, b.records)
+    }
+
+    /** Only the unrelated EPUB changes between losing the receipt and replaying the library add. */
+    @Test fun losingAnAnswerDoesNotTurnAnOlderRemovalIntoANewerOne() = runBlocking {
+        suspend fun present(withdraw: Boolean): Boolean {
+            val a = Device()
+            val b = Device()
+            val ordinary = if (withdraw) 101 else 102
+            val epub = ordinary + 100
+            a.queue(a.membership(epub, true))
+            a.sync()
+            val url = "/n/$epub/0"
+            val chapter = SyncEdit.PutChapterState(SyncIds.chapterId(novel(epub).id, url), novel(epub).id, url,
+                ReadIntent(true, ReadCause.EXPLICIT), chapterTitle = "Forest")
+            a.queue(a.membership(ordinary, true), chapter)
+            a.wire.lose = { it.url.endsWith("/v1/sync/push") }
+            assertEquals(RemoteFailure.UNAVAILABLE, failure { a.sync() })
+            val frozen = a.store.outbox.values
+            assertEquals(2, frozen.size)
+            assertNotNull(frozen.map { it.batch }.distinct().single())
+            a.queue(a.membership(ordinary, false))
+            b.sync()
+            assertTrue((b.records[novel(ordinary)] as SyncRecord.Novel).inLibrary)
+            b.queue(b.membership(ordinary, false))
+            b.sync()
+            b.queue(b.membership(ordinary, true))
+            b.sync()
+            assertEquals(3L, (b.records[novel(ordinary)] as SyncRecord.Novel).membershipRevision)
+            if (withdraw) a.store.database.transaction { SyncRecords(it).withdraw(novel(epub).id, setOf(url)) { _, _ -> null } }
+            assertEquals(frozen.toList(), a.store.outbox.values.filter { it.batch != null })
+            repeat(2) { a.sync(); b.sync() }
+            assertTrue(a.store.outbox.isEmpty())
+            assertEquals(a.records[novel(ordinary)], b.records[novel(ordinary)])
+            val now = b.records[novel(ordinary)] as SyncRecord.Novel
+            assertEquals(3L, now.membershipRevision)
+            return now.inLibrary
+        }
+        assertTrue("The original token preserves the newer add", present(false))
+        assertTrue("Changing a different book removed the newer add", present(true))
+    }
+
+    /** The push is made and waits for the account token when the file changes. It goes out as it was made, with the title. */
+    @Test fun aFileChangeDuringTokenLookupLeavesThePushAsItWas() = runBlocking {
+        val db = SqliteSyncStore()
+        val wire = UrlTransport()
+        val id = novel(71).id
+        val url = "/n/71/0"
+        var armed = false
+        var withdrawn = false
+        val http = HttpSyncRemote(service.endpoint, {
+            if (armed && db.outbox.values.any { it.batch != null }) {
+                val frozen = db.outbox.values.toList()
+                armed = false
+                db.database.transaction { SyncRecords(it).withdraw(id, setOf(url)) { _, _ -> null } }
+                assertEquals(frozen, db.outbox.values.toList())
+                assertEquals(1, db.outbox.values.count { it.edit is SyncEdit.PutChapterState })
+                withdrawn = true
+            }
+            service.token
+        }, wire)
+        val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1"), db, http)
+        engine.sync()
+        engine.queue(SyncEdit.PutChapterState(SyncIds.chapterId(id, url), id, url,
+            ReadIntent(true, ReadCause.EXPLICIT), chapterTitle = "Forest"))
+        engine.queue(SyncEdit.PutCategory(SyncIds.newCategoryId(), "Ordinary", 1, false))
+        armed = true
+        repeat(2) { engine.sync() }
+        assertTrue(withdrawn)
+        val pushes = wire.requests.filter { it.url.endsWith("/v1/sync/push") }
+        assertTrue(pushes.any { "Ordinary" in it.body.orEmpty() })
+        val other = Device()
+        other.sync()
+        assertTrue(other.records.values.any { it is SyncRecord.Category && it.name == "Ordinary" })
+        val state = other.records[RecordRef(RecordKind.CHAPTER_STATE, SyncIds.chapterId(id, url))] as SyncRecord.ChapterState
+        assertEquals("Forest" to true, state.chapterTitle to state.read)
+        assertEquals(1, pushes.count { "Forest" in it.body.orEmpty() })
+        assertTrue(db.outbox.isEmpty())
     }
 
     @Test fun anExpiredCursorPullsEverythingAgain() = runBlocking {
@@ -416,6 +492,44 @@ class SyncServiceTest {
             exportSmallPages.copy(exportedAt = "2026-12-15T00:00:00Z").toJson(),
             exportSinglePage.copy(exportedAt = "2026-12-15T00:00:00Z").toJson(),
         )
+    }
+
+    @Test fun aLabelPreservesTheUnreadTimeOnPushPullAndFullPullAfterRestart() = runBlocking {
+        val a = Device()
+        val b = Device()
+        val ref = chapterRef(1, 1)
+        suspend fun Device.unreadAt() = store.database.transaction { SyncRecords(it).lastUnreadAt(novel(1).id) }
+
+        a.queue(a.membership(1, true), chapter(1, 1).copy(chapterTitle = "One"))
+        a.sync()
+        b.sync()
+        a.queue(chapter(1, 1, read = false).copy(chapterTitle = "Renamed"))
+        a.sync()
+        b.sync()
+        val marked = a.records.getValue(ref).hlc.wallMillis
+        assertEquals(marked, b.unreadAt())
+
+        a.ahead += 1000
+        a.queue(chapter(1, 1, read = null).copy(chapterNumber = 1.5))
+        a.sync()
+        b.sync()
+        val numbered = a.records.getValue(ref) as SyncRecord.ChapterState
+        assertEquals(1.5, numbered.chapterNumber)
+        assertTrue(numbered.hlc.wallMillis > marked)
+        assertEquals(numbered, b.records.getValue(ref))
+        assertEquals(marked, a.unreadAt())
+        assertEquals(marked, b.unreadAt())
+
+        val restarted = Device(store = SqliteSyncStore(b.store.database))
+        restarted.store.transaction {
+            val current = checkNotNull(state())
+            saveState(current.copy(cursor = null, fullResync = true, generation = current.generation + 1))
+        }
+        a.queue(chapter(1, 1, read = null).copy(chapterTitle = "Another title"))
+        a.sync()
+        assertTrue(restarted.sync().fullResync)
+        assertEquals("Another title", (restarted.records.getValue(ref) as SyncRecord.ChapterState).chapterTitle)
+        assertEquals(marked, restarted.unreadAt())
     }
 
     /** A service from before labels ignores them or refuses the push; this one has to keep them. */

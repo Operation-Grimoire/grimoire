@@ -159,7 +159,8 @@ object SyncSchema {
             hlc TEXT NOT NULL,
             generation INTEGER NOT NULL,
             chapterTitle TEXT,
-            chapterNumber REAL
+            chapterNumber REAL,
+            readingAt INTEGER
         )
         """,
         // One for each novel: `id` is the novel's.
@@ -243,6 +244,7 @@ object SyncSchema {
     private val ADDED = listOf(
         Triple("sync_chapter_states", "chapterTitle", "TEXT"),
         Triple("sync_chapter_states", "chapterNumber", "REAL"),
+        Triple("sync_chapter_states", "readingAt", "INTEGER"),
         // A Book Locker file: all five, or none.
         Triple("sync_novels", "fileSha256", "TEXT"),
         Triple("sync_novels", "fileSize", "INTEGER"),

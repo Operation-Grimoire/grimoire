@@ -15,6 +15,7 @@ import io.grimoire.app.data.sync.MIGRATION_37_38
 import io.grimoire.app.data.sync.MIGRATION_38_39
 import io.grimoire.app.data.sync.MIGRATION_39_40
 import io.grimoire.app.data.sync.MIGRATION_42_43
+import io.grimoire.app.data.sync.MIGRATION_43_44
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.ChapterLoader
 import io.grimoire.reading.ChapterOrigin
@@ -77,10 +78,10 @@ class ChapterCodecMigrationTest {
     }
 
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, name)
-        .addMigrations(MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43).build().also {
+        .addMigrations(MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44).build().also {
             database = it
             // Forces the real migration and Room's full schema/identity validation.
-            assertEquals(43, it.openHelper.writableDatabase.version)
+            assertEquals(44, it.openHelper.writableDatabase.version)
         }
 
     @Test fun legacyBytesAndAllReadingMetadataSurviveMigrationAndReopen() = runBlocking {

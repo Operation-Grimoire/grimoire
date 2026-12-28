@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">你的书库会保留在此设备上。退出登录期间会暂停同步。部分未同步的更改可能会丢失。</string>
     <string name="account_what_syncs">同步哪些内容</string>
     <string name="account_what_syncs_local">每本小说最后打开的章节及其时间也会显示在其他设备上。其余阅读历史、扩展和应用设置仅保留在此设备上。</string>
-    <string name="account_what_syncs_books">导入的 EPUB 和 TXT 图书</string>
+    <string name="account_what_syncs_books">你的 Book Locker 中的 EPUB 和 TXT 图书</string>
     <string name="account_what_syncs_pin">隐藏分类的 PIN</string>
     <string name="account_what_syncs_reading">已读章节和阅读位置</string>
     <string name="account_what_syncs_private">在无痕模式下，你阅读的内容不会被保存或同步。手动标记为已读或未读的章节仍会同步。</string>
@@ -79,7 +79,7 @@
     <string name="cloud_intro_subtitle">Grimoire Cloud 让你的阅读进度在所有设备上保持同步。</string>
     <string name="cloud_intro_benefit_place">阅读位置和已读章节随你跨设备同步</string>
     <string name="cloud_intro_benefit_library">书架、分类与评分保持一致</string>
-    <string name="cloud_intro_benefit_locker">将导入的 EPUB 和 TXT 书籍存放在 Book Locker 中</string>
+    <string name="cloud_intro_benefit_locker">将 EPUB 和 TXT 图书存放在你的 Book Locker 中</string>
     <string name="cloud_intro_not_now">暂不</string>
     <string name="cloud_intro_find_later">随时可在「%1$s › %2$s › %3$s」中找到</string>
 </resources>

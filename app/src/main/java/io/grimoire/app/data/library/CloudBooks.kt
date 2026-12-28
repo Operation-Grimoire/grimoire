@@ -1,6 +1,7 @@
 package io.grimoire.app.data.library
 
 import io.grimoire.app.data.book.BookFileStore
+import io.grimoire.reading.sync.SyncIds
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.LibraryFavorites
@@ -26,8 +27,12 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** An import URL or the sync id of a source book. Two sources can use the same address. */
+internal val NovelEntity.cloudKey: String
+    get() = if (sourceId == LOCAL_SOURCE_ID) url else SyncIds.novelId(sourceId, url)
+
 /**
- * The imported books in the library whose file is only in the Book Locker, so that they can be
+ * The books in the library whose file is only in the Book Locker, so that they can be
  * told apart from the ones that open, and downloaded several at a time.
  */
 @Singleton
@@ -36,7 +41,8 @@ class CloudBooks internal constructor(
     version: Flow<Long>,
     private val transfers: StateFlow<Map<String, BookTransfer>>,
     private val database: SyncSqlDatabase,
-    private val hasFile: (novelUrl: String) -> Boolean,
+    /** By the address of an import, or the name a source book's row stores. */
+    private val hasFile: (key: String) -> Boolean,
     /** Where the rest of the books go on when the page they were asked for on is left. */
     private val downloads: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val fetch: suspend (novelUrl: String) -> Boolean,
@@ -45,27 +51,42 @@ class CloudBooks internal constructor(
         favorites.favorites, books.version, books.transfers, RoomSyncDatabase(database), { files.original(it) != null }, fetch = books::download,
     )
 
-    /** The books that are not here, by novel URL. */
+    private data class Book(val source: Long, val url: String, val key: String)
+
     val states: Flow<Map<String, CloudBookState>> = combine(
-        favorites.map { novels -> novels.orEmpty().filter { it.sourceId == LOCAL_SOURCE_ID }.map { it.url } }.distinctUntilChanged(),
-        version,
-        transfers,
-    ) { urls, _, transfers -> urls to transfers }
+        favorites.map { novels -> novels.orEmpty().map { Book(it.sourceId, it.url, it.cloudKey) } }.distinctUntilChanged(),
+        version, transfers,
+    ) { books, _, transfers -> books to transfers }
         .conflate()
-        .map { (urls, transfers) -> states(urls, transfers) }
+        .map { (books, transfers) -> states(books, transfers) }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 
-    private suspend fun states(urls: List<String>, transfers: Map<String, BookTransfer>): Map<String, CloudBookState> {
-        // The file is in place before its chapters are, so a book stays marked until both are here.
-        val downloading = urls.filter { transfers[it] == BookTransfer.Downloading }
-        val missing = urls.filterNot(hasFile).mapNotNull { url -> LocalBooks.parse(url)?.let { url to it } }
-        if (missing.isEmpty()) return downloading.associateWith { CloudBookState.DOWNLOADING }
-        val stored = database.transaction { sql ->
-            sql.query("SELECT id, fileSha256 FROM sync_novels WHERE fileSha256 IS NOT NULL") { it.text(0) to it.text(1) }
-        }.toMap()
-        return missing.filter { (_, key) -> stored[key.novelId] == key.sha256 }
-            .associate { (url, _) -> url to CloudBookState.CLOUD_ONLY } + downloading.associateWith { CloudBookState.DOWNLOADING }
+    private suspend fun states(books: List<Book>, transfers: Map<String, BookTransfer>): Map<String, CloudBookState> {
+        val stored = database.read { sql ->
+            val ledger = sql.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_locker_files'") { true }.isNotEmpty()
+            val receipts = if (ledger) " AND NOT EXISTS (SELECT 1 FROM book_locker_files k JOIN sync_state a " +
+                "ON a.account=k.account WHERE k.novelId=s.id AND k.state='local' AND k.deletedThrough>=s.seq)" else ""
+            sql.query(
+                "SELECT s.id,s.fileSha256,f.storedAs FROM sync_novels s " +
+                    "LEFT JOIN novels n ON n.sourceId=s.sourceId AND n.url=s.url " +
+                    "LEFT JOIN novel_files f ON f.novelId=n.id WHERE s.fileSha256 IS NOT NULL AND s.inLibrary=1 " +
+                    "AND (s.sourceId=${LocalBooks.SOURCE_ID} OR (n.favorite=1 AND s.fileFormat='epub' $receipts))",
+            ) { it.text(0) to (it.text(1) to it.text(2)) }.toMap()
+        }
+        return buildMap {
+            for (book in books) {
+                if (transfers[book.key] == BookTransfer.Downloading) {
+                    put(book.key, CloudBookState.DOWNLOADING)
+                } else if (book.source == LOCAL_SOURCE_ID) {
+                    val parsed = LocalBooks.parse(book.url) ?: continue
+                    if (stored[parsed.novelId]?.first == parsed.sha256 && !hasFile(book.url)) put(book.key, CloudBookState.CLOUD_ONLY)
+                } else {
+                    val (_, local) = stored[book.key] ?: continue
+                    if (local == null || !hasFile(local)) put(book.key, CloudBookState.CLOUD_ONLY)
+                }
+            }
+        }
     }
 
     /** Downloads the books at [urls], one after another. Null, or why the first of them that failed did. */

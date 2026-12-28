@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.data.book.isAbsentChapter
 import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.LogHeading
 import io.grimoire.app.ui.component.LogSelection
@@ -126,7 +127,9 @@ fun HistoryScreen(
         ) { page, bottomSpace ->
             if (page == READING_TAB) {
                 val openChapter: (OpenedChapter) -> Unit = { (entry) ->
-                    onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId)
+                    // The book's file here can be an edition without this chapter.
+                    if (isAbsentChapter(entry.chapterUrl)) onOpenNovel(entry.sourcePackage, entry.novelUrl)
+                    else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId)
                 }
                 reading?.takeIf { !it.isEmpty }?.let { log ->
                     NovelLogList(

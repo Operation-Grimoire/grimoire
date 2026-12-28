@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">किताबें अपने आप सेव करें</string>
+    <string name="source_book_choose">हर किताब के लिए चुनें</string>
+    <string name="source_book_new_only">सिर्फ़ नए डाउनलोड</string>
+    <string name="source_book_delete_warning">यह किताब की एकमात्र कॉपी है। आप जहाँ तक पढ़ चुके हैं और आपके लगाए निशान सेव रहेंगे।</string>
+    <string name="source_book_delete_unknown">आपका Book Locker जाँचा नहीं जा सका। हो सकता है कि यह किताब की एकमात्र कॉपी हो। आप जहाँ तक पढ़ चुके हैं और आपके लगाए निशान सेव रहेंगे।</string>
+    <string name="source_book_delete_other_edition">आपके Book Locker में इस किताब का दूसरा संस्करण है। आप जहाँ तक पढ़ चुके हैं और आपके लगाए निशान सेव रहेंगे।</string>
+</resources>

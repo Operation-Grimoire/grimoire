@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.sync.AccountBookLocker
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.BookLockerUsage
@@ -72,8 +73,16 @@ class AccountSettingsViewModel @Inject constructor(
     private val sync: AccountSync,
     private val bookLocker: BookLockerSync,
     private val syncNetwork: SyncNetwork,
+    private val library: LibraryPreferences,
 ) : ViewModel() {
     val state: StateFlow<AccountSyncState> = sync.state
+
+    val autoUploadSourceBooks = library.autoUploadSourceBooks.changes()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setAutoUpload(value: Boolean) {
+        viewModelScope.launch { library.autoUploadSourceBooks.set(value) }
+    }
 
     val bookLockerUsage: StateFlow<BookLockerUsage?> = combine(
         sync.state,

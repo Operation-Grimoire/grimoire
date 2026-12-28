@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">책 자동 저장</string>
+    <string name="source_book_choose">책마다 선택</string>
+    <string name="source_book_new_only">새 다운로드만</string>
+    <string name="source_book_delete_warning">이 책의 유일한 사본입니다. 읽던 위치와 읽음 표시는 유지됩니다.</string>
+    <string name="source_book_delete_unknown">Book Locker를 확인할 수 없습니다. 이 책의 유일한 사본일 수 있습니다. 읽던 위치와 읽음 표시는 유지됩니다.</string>
+    <string name="source_book_delete_other_edition">Book Locker에 이 책의 다른 판이 있습니다. 읽던 위치와 읽음 표시는 유지됩니다.</string>
+</resources>

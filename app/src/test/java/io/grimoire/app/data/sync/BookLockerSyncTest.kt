@@ -1,12 +1,34 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.sync.BookLockerSync.DeleteWarning
+import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.reading.sync.BookFileChangedException
+import io.grimoire.reading.sync.BookFileConflict
+import io.grimoire.reading.sync.SyncFeatures
+import io.grimoire.reading.sync.SyncState
 import io.grimoire.app.data.book.BookFileStore
 import io.grimoire.app.data.storage.RemovedBookFiles
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.SyncRemoteException
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SyncEngine
+import io.grimoire.reading.sync.EditResult
+import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.BookFileTransport
+import io.grimoire.reading.sync.SyncHttpResponse
+import io.grimoire.reading.sync.SyncTransport
+import io.grimoire.reading.sync.HttpBookLocker
 import io.grimoire.reading.sync.BookDownload
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.ui.screen.browse.canUploadToBookLocker
+import io.grimoire.app.ui.screen.browse.bookLockerCardState
+import io.grimoire.app.ui.screen.browse.bookLockerCardVisible
 import io.grimoire.reading.sync.BookFileBlockedException
 import io.grimoire.reading.sync.BookFileMismatchException
 import io.grimoire.reading.sync.BookFileRefusal
@@ -20,6 +42,7 @@ import io.grimoire.reading.sync.DeletedBookFile
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.NovelFile
+import io.grimoire.reading.sync.SourceFileConsent
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
@@ -48,6 +71,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.InputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.Random
 
@@ -55,7 +79,10 @@ import java.util.Random
 class BookLockerSyncTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val install = LibraryInstall(StandInRemote(), Random(1), Random(2))
+    private val remote = StandInRemote()
+    private val install: LibraryInstall = LibraryInstall(
+        remote, Random(1), Random(2), sourceFileConsent = { sourceSync.sourceFileConsent("owner", it) },
+    )
     private val locker = Locker()
     private var session: SyncSession? = SyncSession("owner", "https://sync.test") { "token" }
     private val imported = ArrayList<Pair<String, String?>>()
@@ -708,6 +735,7 @@ class BookLockerSyncTest {
         install.exec("UPDATE novels SET favorite=1")
         removed.install()
         // Upgrading an existing installation must also protect the last local copy.
+        install.exec("DROP TABLE book_locker_files")
         install.exec("CREATE TABLE book_locker_files (account TEXT, url TEXT, state TEXT, PRIMARY KEY(account,url))")
         assertTrue(sync.removeFromCloud(url)) // The service confirms revision 9.
         record(file) // A delayed pre-deletion edit to another field, still carrying the file.
@@ -897,11 +925,12 @@ class BookLockerSyncTest {
         removed.sweep()
         locker.downloadFailure = null
         removed.sweep(afterSync = false)
-        assertEquals(1, locker.calls.count { it.startsWith("download ") })
+        // The broken connection was tried once more at once.
+        assertEquals(2, locker.calls.count { it.startsWith("download ") })
         assertFalse(place(url)!!.isFile)
         removed.sweep(afterSync = true)
         assertTrue(place(url)!!.isFile)
-        assertEquals(2, locker.calls.count { it.startsWith("download ") })
+        assertEquals(3, locker.calls.count { it.startsWith("download ") })
     }
 
     @Test fun incompletePullAndUncommittedUploadCannotSettleARemoval() = runBlocking {
@@ -951,6 +980,741 @@ class BookLockerSyncTest {
         assertEquals(38L, install.long("SELECT ROUND(readProgress * 100) FROM chapters"))
     }
 
+    private val source = 71L
+    private val address = "/lantern"
+    private val sourceKey = SyncIds.novelId(source, address)
+    private val originals by lazy { BookFileStore(books) }
+    private var unlocked = false
+    private var fetched: String? = null
+    private val sourceSync by lazy {
+        BookLockerSync(
+            install.database, { locker }, originals::original, originals::place,
+            { _, _ -> error("Not an import") }, { session }, { changes++ },
+            sourceImported = { id, url, temp, hash ->
+                check(id == source && url == address && temp.isFile)
+                fetched = hash
+                Result.success(Unit)
+            },
+            unlocked = { unlocked },
+        )
+    }
+
+    private fun setupSource(owner: String? = "owner", hidden: Boolean = false) {
+        val category = install.save(CategoryEntity(name = "Shelf", isHidden = hidden))
+        val row = install.save(NovelEntity(sourceId = source, url = address, title = "Book 1", favorite = true, categoryId = category))
+        originals.keep(originals.stage(bytes.inputStream()), sourceFileKey(source, address, sha))
+        install.exec(
+            "INSERT INTO novel_files(novelId,sha256,size,format,mediaType,fileName,autoUpload,uploadAccount,storedAs) " +
+                "VALUES (?,?,?,'epub','application/epub+zip',?,?,?,?)",
+            row, sha, file.size, file.fileName, if (owner == null) 0 else 1, owner, sourceFileKey(source, address, sha),
+        )
+        flags(true)
+        sourceRecord(null)
+        install.exec("UPDATE novels SET categoryId=? WHERE id=?", category, row)
+    }
+
+    private fun flags(enabled: Boolean, account: String = "owner") = install.sync {
+        saveState(SyncState(account, "device", fullResync = false, features = SyncFeatures(sourceBookFiles = enabled)))
+    }
+
+    private fun sourceRecord(held: NovelFile?) = install.sync {
+        put(SyncRecord.Novel(sourceKey, source, address, true, 1, seq = ++seq, hlc = Hlc(1, 0, "dev"), file = held), 1)
+    }
+
+    private suspend fun sendSource() = sourceSync.upload(session!!) {
+        assertEquals(SyncEdit.PutNovel(sourceKey, source, address, file = file), it)
+    }
+
+    @Test fun earlierDownloadsWaitForAnExplicitUploadByTheirOwner() = runBlocking {
+        setupSource(owner = null)
+        assertFalse(sendSource())
+        session = null
+        assertFalse(sourceSync.view(address, source)!!.canUpload)
+        session = SyncSession("owner", "https://sync.test") { "token" }
+        sourceSync.uploadAgain(address, source, sourceSync.view(address, source))
+        flags(false)
+        assertFalse(sendSource())
+        session = SyncSession("other", "https://sync.test") { "token" }
+        flags(true, "other")
+        assertFalse(sendSource())
+        session = SyncSession("owner", "https://sync.test") { "token" }
+        flags(true)
+        assertTrue(sendSource())
+        assertArrayEquals(bytes, locker.sent.single())
+        assertEquals(file.size, originals.usage())
+    }
+
+    @Test fun hiddenAndRemovedBooksNeverSendTheirOriginal() = runBlocking {
+        setupSource(hidden = true)
+        assertNull(sourceSync.view(address, source))
+        assertFalse(sendSource())
+        unlocked = true
+        install.exec("UPDATE novels SET favorite=0")
+        assertFalse(sendSource())
+        install.exec("UPDATE novels SET favorite=1")
+        assertTrue(sendSource())
+        assertEquals(1, locker.sent.size)
+    }
+
+    @Test fun twoMissingPushesExhaustTheOneRetryAcrossRestarts() = runBlocking {
+        setupSource()
+        val refusal = BookFileRefusal(sourceKey, file, BookFileRefusal.Reason.FILE_MISSING, null)
+        repeat(2) {
+            assertTrue(sendSource())
+            install.database.transaction { BookLockerSync.remember(it, "owner", refusal, SyncFeatures(sourceBookFiles = true)) }
+            sourceSync.synced(SyncReport(fileRefusals = listOf(refusal)))
+            sourceSync.reset()
+        }
+        assertFalse(sendSource())
+        assertEquals(2, locker.sent.size)
+        assertTrue(sourceSync.view(address, source)!!.local)
+    }
+
+    @Test fun aRefusalDoesNotDeleteOrAutomaticallyRetryTheOriginal() = runBlocking {
+        setupSource()
+        locker.uploadFailure = BookFileBlockedException(sourceKey, "blocked")
+        assertFalse(sendSource())
+        assertEquals(BookTransfer.Failed(BookFileProblem.BLOCKED, true), sourceSync.view(address, source)!!.transfer)
+        locker.uploadFailure = null
+        sourceSync.reset()
+        assertFalse(sendSource())
+        assertTrue(sourceSync.view(address, source)!!.local)
+    }
+
+    @Test fun theWinningEditionWaitsUntilTheReaderDeletesTheDownloadEvenWhenTheSwitchGoesOff() = runBlocking {
+        setupSource()
+        assertTrue(sendSource())
+        val winner = file.copy(sha256 = "b".repeat(64))
+        sourceRecord(winner)
+        sourceSync.synced(SyncReport(pushed = 1, fileConflicts = listOf(BookFileConflict(sourceKey, file, winner))))
+        val seen = sourceSync.view(address, source)!!
+        assertTrue(seen.local && seen.inCloud)
+        assertEquals(sha, seen.localHash)
+        assertEquals(winner.sha256, seen.cloudHash)
+        assertFalse(sourceSync.download(sourceKey))
+        sourceRecord(file)
+        flags(false)
+        locker.deleteFailure = BookFileChangedException("file_changed")
+        assertFalse(sourceSync.removeFromCloud(address, source, seen))
+        assertEquals(winner.sha256, locker.deletionHash)
+        assertEquals(1, changes)
+        sourceRecord(null)
+        flags(true)
+        assertFalse(sendSource())
+        assertTrue(originals.original(sourceFileKey(source, address, sha))!!.delete())
+        install.exec("DELETE FROM novel_files")
+        sourceRecord(winner)
+        flags(false)
+        assertTrue(sourceSync.download(sourceKey))
+        assertEquals(winner, locker.expected)
+        assertEquals(winner.sha256, fetched)
+    }
+
+    @Test fun removedSourceBooksKeepTheirOnlyEditionUntilExplicitlyCleared() = runBlocking {
+        setupSource()
+        removed.install()
+        sourceRecord(file.copy(sha256 = "a".repeat(64)))
+        install.exec("UPDATE novels SET favorite=0")
+        removed.sweep()
+        assertEquals(file.size, removed.measure().originals)
+        assertEquals(null, install.text("SELECT uploadAccount FROM novel_files"))
+        removed.clear(removed.measure())
+        assertEquals(0L, originals.usage())
+        assertEquals(0L, install.long("SELECT COUNT(*) FROM novel_files"))
+        assertEquals(1L, install.long("SELECT COUNT(*) FROM novels"))
+    }
+
+    @Test fun removedSourceBooksMayClearOnlyAfterTheExactEditionWasConfirmed() = runBlocking {
+        setupSource()
+        removed.install()
+        sourceRecord(file)
+        install.exec("UPDATE novels SET favorite=0")
+        removed.sweep()
+        assertEquals(1, locker.calls.count { it == "check" })
+        assertEquals(0L, originals.usage())
+    }
+
+    @Test fun reviewDeletionReceiptMustNotPermitSilentLossOfTheLastCopy() = runBlocking {
+        setupSource(owner = null)
+        sourceRecord(file)
+        val shown = sourceSync.view(address, source)!!
+        assertTrue(sourceSync.removeFromCloud(address, source, shown))
+        // Hold the next pull. This is the value NovelDetailScreen uses to skip confirmation.
+        val afterDelete = sourceSync.view(address, source)!!
+        assertTrue(afterDelete.local)
+        assertFalse("DELETE succeeded but Delete download would still skip the warning", afterDelete.inCloud)
+    }
+
+    @Test fun lastCopyProofExpiresOnRevisionChangeAndCloudRemoval() = runBlocking {
+        setupSource(owner = null)
+        sourceRecord(file)
+        val checks = sourceSync.copyChecks { it == "owner" }
+        suspend fun proof() = checks.confirm(address, file.size, source, sha, requireRemoved = false)
+        val first = checkNotNull(proof())
+        assertTrue(install.database.read(first))
+        sourceRecord(file.copy(sha256 = "f".repeat(64)))
+        assertFalse(install.database.read(first))
+        assertNull(proof())
+        sourceRecord(file)
+        val next = checkNotNull(proof())
+        assertTrue(sourceSync.removeFromCloud(address, source, sourceSync.view(address, source)))
+        assertFalse(install.database.read(next))
+        assertNull(proof())
+    }
+
+    @Test fun theDeleteWarningSaysOnlyWhatIsKnown() = runBlocking {
+        setupSource(owner = null)
+        suspend fun find(hash: String? = sha) = sourceSync.copyChecks { it == "owner" }.find(source, address, hash, file.size)
+        suspend fun warning(hash: String? = sha) = find(hash).also { assertNull(it.proof) }.warning
+        val other = file.copy(sha256 = "f".repeat(64))
+
+        // The service answers, and its answer counts, not what the last sync left here.
+        for (known in listOf(null, file, other)) {
+            sourceRecord(known)
+            locker.cloudFile = { null }
+            assertEquals(DeleteWarning.ONLY_COPY, warning())
+            locker.cloudFile = { other }
+            assertEquals(DeleteWarning.OTHER_EDITION, warning())
+        }
+        // The very file, of which sync has not heard yet: no proof, and no claim that it is the only copy.
+        sourceRecord(null)
+        locker.cloudFile = { file }
+        assertEquals(DeleteWarning.UNKNOWN, warning())
+        sourceRecord(file)
+        assertTrue(install.database.read(checkNotNull(find().proof)))
+        // What is here is not known, so nothing can be said of the edition there.
+        assertEquals(DeleteWarning.UNKNOWN, warning(hash = null))
+        locker.cloudFile = { null }
+        assertEquals(DeleteWarning.ONLY_COPY, warning(hash = null))
+        locker.cloudFile = { file }
+        locker.status = BookLockerStatus(false)
+        assertEquals(DeleteWarning.UNKNOWN, warning())
+        // Nobody answers: the caller says that it could not find out.
+        online = false
+        assertTrue(runCatching { find() }.isFailure)
+        // Another account than the one the page showed.
+        assertEquals(DeleteWarning.UNKNOWN, sourceSync.copyChecks { false }.find(source, address, sha, file.size).warning)
+    }
+
+    @Test fun withoutAnAccountTheDeleteWarningDependsOnWhetherOneHadTheBook() = runBlocking {
+        setupSource(owner = null)
+        session = null
+        suspend fun warning() = sourceSync.copyChecks { false }.find(source, address, sha, file.size).warning
+        // An account is set up, and its session is not there yet.
+        assertEquals(DeleteWarning.UNKNOWN, warning())
+        install.exec("DELETE FROM sync_state")
+        assertEquals(DeleteWarning.ONLY_COPY, warning())
+        install.exec("INSERT INTO book_locker_files(account,novelId,state) VALUES('owner',?,'cloud')", sourceKey)
+        assertEquals("Uploaded before the sign-out", DeleteWarning.UNKNOWN, warning())
+        install.exec("UPDATE book_locker_files SET state='local'")
+        assertEquals("Removed from the Book Locker again", DeleteWarning.ONLY_COPY, warning())
+        install.exec("UPDATE novel_files SET uploadAccount='owner'")
+        assertEquals("It may have gone up", DeleteWarning.UNKNOWN, warning())
+        assertEquals(emptyList<String>(), locker.calls)
+    }
+
+    @Test fun reviewMissingCloudFileMustReleaseTheSourceDownloadAction() = runBlocking {
+        setupSource(owner = null)
+        sourceRecord(file)
+        originals.original(sourceFileKey(source, address, sha))!!.delete()
+        install.exec("DELETE FROM novel_files")
+        locker.downloadFailure = io.grimoire.reading.sync.BookNotFoundException(sourceKey, "gone")
+        assertFalse(sourceSync.download(sourceKey))
+        sourceRecord(null)
+        sourceSync.synced(SyncReport(pulled = 1, completedPull = true))
+        val view = sourceSync.view(address, source)
+        assertFalse("No copies left, but card hides Download EPUB: ${view?.let(::bookLockerCardState)}",
+            view?.let(::bookLockerCardVisible) == true)
+    }
+
+    @Test fun reviewRemovedBookMustNotOfferADeadContinueButton() = runBlocking {
+        setupSource(owner = null)
+        removed.install()
+        sourceRecord(file)
+        install.exec("UPDATE novels SET favorite=0")
+        removed.sweep()
+        assertEquals(0L, originals.usage())
+        val view = sourceSync.view(address, source)
+        assertFalse("Cloud-only Continue offered, but fetch rejected with no message",
+            view?.cloudOnly == true && !sourceSync.download(sourceKey) && sourceSync.view(address, source)?.transfer == null)
+    }
+
+    @Test fun reviewLockBetweenPreparationAndPutMustKeepBytesHere() = runBlocking {
+        setupSource(hidden = true)
+        unlocked = true
+        val sent = mutableListOf<ByteArray>()
+        val store = object : BookFileTransport {
+            override suspend fun put(url: String, headers: Map<String, String>, length: Long, body: () -> InputStream): Int {
+                check(!unlocked)
+                sent += body().use { it.readBytes() }
+                return 200
+            }
+            override suspend fun <T> get(url: String, read: suspend (Int, Long?, InputStream) -> T): T = error("GET")
+        }
+        val wire = SyncTransport { request ->
+            check(request.url.endsWith("/v1/books/upload") && unlocked)
+            unlocked = false
+            SyncHttpResponse(200,
+                """{"exists":false,"uploadUrl":"https://store.example/p","requiredHeaders":{}}""")
+        }
+        val remote = object : BookLockerRemote by HttpBookLocker(session!!, wire, store) {
+            override suspend fun status() = locker.status
+        }
+        val client = BookLockerSync(install.database, { remote }, originals::original, originals::place,
+            { _, _ -> error("import") }, { session }, unlocked = { unlocked })
+        assertFalse(client.upload(session!!) { error("queued while locked") })
+        assertFalse(unlocked)
+        assertEquals("Bytes delivered after lock", 0, sent.sumOf { it.size })
+    }
+
+    @Test fun sourceIdMigrationKeepsOriginalThroughStartupReclaim() = runBlocking {
+        val old = NovelEntity(id = 1, sourceId = source, url = "https://books.example/lantern", title = "Book", favorite = true)
+        install.save(old)
+        val key = sourceFileKey(source, old.url, sha)
+        originals.keep(originals.stage(bytes.inputStream()), key)
+        install.exec("INSERT INTO novel_files(novelId,sha256,size,format,mediaType,autoUpload,storedAs) VALUES(1,?,?,'epub','application/epub+zip',0,?)", sha, file.size, key)
+        // An unresolved legacy novel keeps this startup migration pending across launches.
+        val unresolved = NovelEntity(id = 2, sourceId = 99, url = "/old", title = "Legacy")
+        val previous = io.grimoire.app.data.local.InstalledSourceIdentity(source, "https://books.example")
+        val next = previous.copy(id = source + 1)
+        assertFalse(io.grimoire.app.data.local.planSourceIdMigration(listOf(old, unresolved), listOf(previous)).complete)
+        val change = io.grimoire.app.data.local.planSourceIdMigration(listOf(old, unresolved), listOf(next)).changes.single()
+        // SourceIdMigrator.migrateIfNeeded calls this exact NovelDao statement.
+        install.exec("UPDATE novels SET sourceId=? WHERE id=?", change.sourceId, change.novelId)
+        val restart = BookFileStore(books)
+        assertTrue(restart.original(key)!!.isFile)
+        restart.reclaim(install.database)
+        assertEquals(sha, install.text("SELECT sha256 FROM novel_files WHERE novelId=1"))
+        assertEquals("Originals still on disk after source id changed", file.size, restart.usage())
+    }
+
+    @Test fun removedFilesConfirmationMustNotApplyToAnUnseenReplacement() = runBlocking {
+        setupSource(owner = null)
+        removed.install()
+        install.exec("UPDATE novels SET favorite=0")
+        val question = removed.measure()
+        assertEquals(file.size, question.originals)
+        // Delete download, then fetch again outside the library, without changing membership.
+        install.exec("DELETE FROM novel_files")
+        originals.original(sourceFileKey(source, address, sha))!!.delete()
+        val replacement = originals.stage("Replacement edition".byteInputStream())
+        val key = sourceFileKey(source, address, replacement.sha256)
+        originals.keep(replacement, key)
+        val copy = originals.original(key)!!
+        install.exec("INSERT INTO novel_files(novelId,sha256,size,format,mediaType,autoUpload,storedAs) VALUES(1,?,?,'epub','application/epub+zip',0,?)",
+            replacement.sha256, copy.length(), key)
+        removed.clear(question)
+        assertTrue("An old storage prompt deleted a different edition", copy.isFile)
+    }
+
+    @Test fun lockDuringTokenLookupMustNotSendTheHiddenBooksDetails() = runBlocking {
+        setupSource(hidden = true)
+        unlocked = true
+        session = SyncSession("owner", "https://sync.test") { unlocked = false; "test" }
+        val bodies = mutableListOf<String>()
+        val wire = SyncTransport { request ->
+            check(!unlocked)
+            check(request.url.endsWith("/v1/books/upload"))
+            bodies += request.body.orEmpty()
+            SyncHttpResponse(200, """{"exists":true}""")
+        }
+        val remote = object : BookLockerRemote by HttpBookLocker(session!!, wire, object : GetOnly() {
+            override suspend fun <T> get(url: String, read: suspend (Int, Long?, InputStream) -> T): T = error("GET")
+        }) {
+            override suspend fun status() = locker.status
+        }
+        val client = BookLockerSync(install.database, { remote }, originals::original, originals::place,
+            { _, _ -> error("import") }, { session }, unlocked = { unlocked })
+        assertFalse(client.upload(session!!) { error("queued while locked") })
+        assertFalse(unlocked)
+        assertTrue("Book address, filename and hash sent after lock: $bodies", bodies.none { address in it || sha in it })
+    }
+
+    @Test fun restartAfterRefusalButBeforePullMustStillSpendTheRetry() = runBlocking {
+        setupSource()
+        install.exec("UPDATE sync_state SET cursor='c1.1.1'")
+        val features = SyncFeatures(sourceBookFiles = true)
+        var reject = false
+        var interrupted = false
+        val service = object : SyncRemote {
+            override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+                check((edits.single().edit as SyncEdit.PutNovel).file == file)
+                reject = true
+                return PushResponse(listOf(EditResult.Rejected(Rejection.ID_MISMATCH, detail = "file_missing")),
+                    System.currentTimeMillis(), features = features)
+            }
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+                if (reject && !interrupted) {
+                    interrupted = true
+                    throw CancellationException("App stopped after the refusal was committed")
+                }
+                return PullResponse(emptyList(), "c1.1.1", true, System.currentTimeMillis(), features = features)
+            }
+        }
+        repeat(3) { attempt ->
+            val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1"), install.store, service,
+                sourceFileConsent = { sourceSync.sourceFileConsent("owner", it) })
+            sourceSync.synced(engine.sync())
+            if (sourceSync.upload(session!!) { engine.queue(it) }) {
+                try {
+                    sourceSync.synced(engine.sync())
+                } catch (_: CancellationException) {
+                    assertEquals(0, attempt)
+                    assertTrue(interrupted)
+                    assertEquals(0L, install.long("SELECT COUNT(*) FROM sync_outbox"))
+                    sourceSync.reset()
+                }
+            }
+        }
+        assertTrue(interrupted)
+        assertEquals("Only the first pull was interrupted", 2, locker.sent.size)
+    }
+
+    @Test fun removalBetweenTheConsentReadAndDispatchStopsTheAttachment() =
+        withdrawnBeforeDispatch("UPDATE novels SET favorite=0")
+
+    @Test fun takingBackThePermissionOfOneBookBeforeDispatchStopsTheAttachment() =
+        withdrawnBeforeDispatch("UPDATE novel_files SET uploadAccount=NULL")
+
+    private fun withdrawnBeforeDispatch(change: String) = runBlocking {
+        setupSource()
+        removed.install()
+        val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1"), install.store, remote,
+            sourceFileConsent = { edits ->
+                val answer = sourceSync.sourceFileConsent("owner", edits)
+                // The transaction has returned. A writer commits before the suspended caller resumes.
+                install.exec(change)
+                assertNull(install.text("SELECT uploadAccount FROM novel_files"))
+                answer
+            })
+        assertTrue(sourceSync.upload(session!!) { engine.queue(it) })
+        engine.sync()
+        val sent = remote.sent.mapNotNull { (it.edit as? SyncEdit.PutNovel)?.file }
+        assertTrue("$change committed before the push, sent $sent", sent.isEmpty())
+    }
+
+    @Test fun theFirstOfTwoFilesMustStillBeAllowedAtDispatch() = runBlocking {
+        setupSource(hidden = true)
+        unlocked = true
+        val second = "/public"
+        locker.otherSource = second
+        val id = SyncIds.novelId(source, second)
+        val row = install.save(NovelEntity(sourceId = source, url = second, title = "Second", favorite = true))
+        originals.keep(originals.stage(bytes.inputStream()), sourceFileKey(source, second, sha))
+        install.exec("INSERT INTO novel_files SELECT ?,sha256,size,format,mediaType,fileName,autoUpload,uploadAccount,? FROM novel_files",
+            row, sourceFileKey(source, second, sha))
+        install.sync { put(SyncRecord.Novel(id, source, second, true, 1, seq = ++seq, hlc = Hlc(1, 0, "dev")), 1) }
+        val checks = mutableListOf<List<String>>()
+        val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), install.store, remote,
+            sourceFileConsent = { edits ->
+                checks += edits.map { it.novelUrl }
+                val answer = sourceSync.sourceFileConsent("owner", edits)
+                // Lock after the first look at the hidden one, before its push leaves.
+                if (edits.any { it.novelUrl == address }) unlocked = false
+                answer
+            })
+        assertTrue(sourceSync.upload(session!!) { engine.queue(it) })
+        engine.sync()
+        assertEquals(2, locker.sent.size)
+        assertEquals("Each goes alone, and the hidden one is looked at again once the lock is seen",
+            mapOf(listOf(address) to 2, listOf(second) to 1), checks.groupingBy { it }.eachCount())
+        assertFalse(unlocked)
+        assertEquals("Sent after lock. Push calls " + remote.calls, listOf(second),
+            remote.sent.mapNotNull { (it.edit as? SyncEdit.PutNovel)?.takeIf { it.file != null }?.novelUrl })
+    }
+
+    @Test fun signOutAfterQueuingDoesNotDispatchTheAttachment() = runBlocking {
+        setupSource()
+        assertTrue(sourceSync.upload(session!!) { install.engine.queue(it) })
+        session = null
+        install.engine.sync()
+        assertFalse(remote.sent.any { (it.edit as? SyncEdit.PutNovel)?.file != null })
+    }
+
+    @Test fun reviewLockAfterQueueMustPreventFirstAttachmentPush() = runBlocking {
+        setupSource(hidden = true)
+        unlocked = true
+        assertTrue(sourceSync.upload(session!!) { install.engine.queue(it) })
+        unlocked = false
+        assertNull(sourceSync.view(address, source))
+        install.engine.sync()
+        assertFalse("Attached a hidden book while locked",
+            remote.sent.any { (it.edit as? SyncEdit.PutNovel)?.file != null })
+    }
+
+    @Test fun aWithdrawalWhileQueuedStripsOnlyTheAttachmentAndUnlockingCanOfferItAgain() = runBlocking {
+        setupSource(hidden = true)
+        unlocked = true
+        assertTrue(sourceSync.upload(session!!) { install.engine.queue(it) })
+        unlocked = false
+        install.engine.sync()
+        assertFalse(remote.sent.any { (it.edit as? SyncEdit.PutNovel)?.file != null })
+        unlocked = true
+        flags(true)
+        sourceRecord(null)
+        assertTrue(sourceSync.upload(session!!) { install.engine.queue(it) })
+        install.exec("UPDATE novel_files SET uploadAccount=NULL")
+        install.engine.sync()
+        assertFalse(remote.sent.any { (it.edit as? SyncEdit.PutNovel)?.file != null })
+        assertTrue(originals.original(sourceFileKey(source, address, sha))!!.isFile)
+    }
+
+    @Test fun reviewRemovalAfterQueueMustPreventFirstAttachmentPush() = runBlocking {
+        setupSource()
+        removed.install()
+        install.install()
+        assertTrue(sourceSync.upload(session!!) { install.engine.queue(it) })
+        install.exec("UPDATE novels SET favorite=0")
+        assertNull(install.text("SELECT uploadAccount FROM novel_files"))
+        install.mirror.seed(install.store)
+        install.engine.sync()
+        assertFalse("Attached a book after removal", remote.sent.any { (it.edit as? SyncEdit.PutNovel)?.file != null })
+    }
+
+    @Test fun reviewPartialReadSurvivesRemovalCleanupAndTheNextBrowsePrune() = runBlocking {
+        setupSource(owner = null)
+        removed.install()
+        session = null
+        install.exec("DELETE FROM sync_state")
+        install.exec("DELETE FROM sync_novels")
+        val id = install.long("SELECT id FROM novels")!!
+        install.save(ChapterEntity(novelId = id, url = "$address/0", name = "One", readProgress = 0.4f, downloadStatus = 3))
+        install.open(id, "$address/0", 1000)
+        install.exec("UPDATE novels SET favorite=0, lastAccessedAt=1000")
+        removed.sweep()
+        assertEquals(file.size, removed.measure().originals)
+        removed.clear(removed.measure())
+        assertEquals(0L, originals.usage())
+        assertEquals(40L, install.long("SELECT ROUND(100*readProgress) FROM chapters"))
+        // Use the actual Room statement, including its novel_files guard.
+        val dao = File("src/main/java/io/grimoire/app/data/local/dao/NovelDao.kt").readText()
+        val query = dao.substringBefore("suspend fun pruneTransient").substringAfterLast("@Query(\"\"\"").substringBefore("\"\"\"")
+        install.exec(query.replace(":cutoff", "?"), 1001L)
+        assertEquals(40L, install.long("SELECT ROUND(100*readProgress) FROM chapters"))
+    }
+
+    @Test fun reviewInterruptedLockerDownloadLeavesNoUnclaimedBytesOnRestart() = runBlocking {
+        val destination = originals.place(sourceFileKey(source, address, sha))!!
+        // Files present at process death inside HttpBookLocker.copyChecked.
+        val target = File.createTempFile("source-", ".part", destination.parentFile)
+        File(target.parentFile, ".${target.name}.${java.util.UUID.randomUUID()}.part").writeBytes(bytes)
+        val restart = BookFileStore(books)
+        restart.reclaim(install.database)
+        restart.discard(restart.stage(bytes.inputStream()))
+        assertEquals("Abandoned bytes still counted as books", 0L, restart.usage())
+    }
+
+    @Test fun reviewFinishedResumeLabelAgreesWithContinueAfterDownload() = runBlocking {
+        setupSource(owner = null)
+        sourceRecord(file)
+        originals.original(sourceFileKey(source, address, sha))!!.delete()
+        install.exec("DELETE FROM novel_files")
+        val chapterId = SyncIds.chapterId(sourceKey, "$address/14")
+        val resume = SyncRecord.Resume(sourceKey, chapterId, seq = ++seq, hlc = Hlc(1000, 0, "device"), chapterNumber = 15.0)
+        install.sync {
+            put(resume, 1)
+            put(SyncRecord.ChapterState(chapterId, sourceKey, "$address/14", true, firstReadAt = 2000,
+                seq = ++seq, hlc = Hlc(2000, 0, "device"), chapterNumber = 15.0), 1)
+        }
+        val view = sourceSync.view(address, source)!!
+        check(view.cloudOnly)
+        val label = io.grimoire.app.ui.screen.browse.cloudReadLabel(view)
+        val rows = (1..16).map { number ->
+            ChapterEntity(novelId = 1L, url = "$address/${number - 1}", name = "Chapter $number",
+                chapterNumber = number.toFloat(), read = number == 15, firstReadAt = if (number == 15) 2000L else null)
+        }
+        val target = io.grimoire.app.data.reading.resolveResume(source, address, rows, null, null, resume)
+        val next = io.grimoire.app.data.reading.selectContinueChapter(rows, target)!!
+        assertEquals(16f, next.chapterNumber)
+        // Before parsing we cannot know that 16 exists. Continue must not name 15.
+        assertEquals(io.grimoire.app.R.string.novel_continue, label.text)
+        assertNull(label.chapter)
+    }
+
+    @Test fun reviewMissingObjectStillHasOneRetryWhenFollowUpPullFails() = runBlocking {
+        setupSource()
+        install.exec("UPDATE sync_state SET cursor='c1.1.1'")
+        val features = SyncFeatures(sourceBookFiles = true)
+        var failNextPull = false
+        val service = object : SyncRemote {
+            override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+            override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+                check((edits.single().edit as SyncEdit.PutNovel).file == file)
+                failNextPull = true
+                return PushResponse(listOf(EditResult.Rejected(Rejection.ID_MISMATCH, detail = "file_missing")),
+                    System.currentTimeMillis(), features = features)
+            }
+            override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+                if (failNextPull) {
+                    failNextPull = false
+                    throw SyncRemoteException(RemoteFailure.UNAVAILABLE)
+                }
+                return PullResponse(emptyList(), "c1.1.1", true, System.currentTimeMillis(), features = features)
+            }
+        }
+        val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1"), install.store, service)
+        repeat(3) {
+            // The two calls and partial report handling in SyncRunner.Session.sync.
+            sourceSync.synced(engine.sync())
+            if (sourceSync.upload(session!!) { engine.queue(it) }) {
+                try {
+                    sourceSync.synced(engine.sync())
+                } catch (e: SyncRemoteException) {
+                    assertEquals(RemoteFailure.UNAVAILABLE, e.failure)
+                    e.report?.let { sourceSync.synced(it) }
+                }
+            }
+        }
+        assertEquals("A lost follow-up pull must not reset the missing-file retry budget", 2, locker.sent.size)
+    }
+
+    @Test fun reviewFreshAutomaticDownloadAfterCloudRemovalWaitsForExplicitConsent() = runBlocking {
+        setupSource(owner = null)
+        sourceRecord(file)
+        assertTrue(sourceSync.removeFromCloud(address, source, sourceSync.view(address, source)))
+        sourceRecord(null)
+        sourceSync.synced(SyncReport(pulled = 1, completedPull = true))
+        assertFalse(sendSource())
+        // Delete download. Now enable automatic saving and download a new edition.
+        originals.original(sourceFileKey(source, address, sha))!!.delete()
+        val edition = originals.stage("New edition".byteInputStream())
+        originals.keep(edition, sourceFileKey(source, address, edition.sha256))
+        install.exec("UPDATE novel_files SET sha256=?,size=?,autoUpload=1,uploadAccount='owner',storedAs=?",
+            edition.sha256, 11L, sourceFileKey(source, address, edition.sha256))
+        sourceSync.localChanged(source, address)
+        val local = sourceSync.view(address, source)!!
+        assertTrue(local.keptLocal)
+        assertFalse(local.uploadPending)
+        assertFalse(sourceSync.upload(session!!) {})
+        sourceSync.uploadAgain(address, source, local)
+        assertTrue(sourceSync.upload(session!!) {})
+    }
+
+    @Test fun reviewIndependentBytesForTwoSourcesAndAnImport() {
+        val first = sourceFileKey(source, address, sha)
+        val second = sourceFileKey(source + 1, address, sha)
+        for (key in listOf(first, second, url)) originals.keep(originals.stage(bytes.inputStream()), key)
+        assertEquals(3 * file.size, originals.usage())
+        assertTrue(originals.original(first)!!.delete())
+        assertArrayEquals(bytes, originals.original(second)!!.readBytes())
+        assertArrayEquals(bytes, originals.original(url)!!.readBytes())
+    }
+
+    @Test fun reviewImportStillAsksForExistingBytesAtZeroCapacity() {
+        row(); record(); keep()
+        locker.status = BookLockerStatus(true, 0, 0)
+        locker.held += sha
+        upload()
+        assertEquals(listOf("status", "upload $sha"), locker.calls)
+        assertTrue(locker.sent.isEmpty())
+    }
+
+    @Test fun reviewImportStillWaitsAfterAMissingObjectRefusal() = runBlocking {
+        row(); record(); keep()
+        assertEquals(1, upload().size)
+        sync.synced(SyncReport(fileRefusals = listOf(BookFileRefusal(novelId, file, BookFileRefusal.Reason.FILE_MISSING, "file_missing"))))
+        upload()
+        assertEquals("The same import was sent twice without Try again", 1, locker.sent.size)
+    }
+
+    @Test fun reviewCrashAfterRenameBeforeRoomDoesNotLeakAnEditionOnRetry() = runBlocking {
+        val abandoned = originals.stage(bytes.inputStream())
+        originals.keep(abandoned, sourceFileKey(source, address, sha))
+        // Process dies before the Room commit. A retry receives a different edition.
+        val restart = BookFileStore(books)
+        restart.reclaim(install.database)
+        val next = restart.stage("Next".byteInputStream())
+        restart.keep(next, sourceFileKey(source, address, next.sha256))
+        assertEquals("The old edition has no Room owner", 4L, restart.usage())
+    }
+
+    @Test fun startupKeepsOwnedRemovedAndActivelyReservedEditionsEvenWhenTheDatabaseCannotBeRead() = runBlocking {
+        setupSource()
+        removed.install()
+        install.exec("UPDATE novels SET favorite=0")
+        val owned = originals.original(sourceFileKey(source, address, sha))!!
+        val loose = File(books, "source-interrupted.part").apply { writeBytes(bytes) }
+        val active = originals.place(sourceFileKey(source + 1, address, sha))!!.apply { writeBytes(bytes) }
+        val restart = BookFileStore(books)
+        restart.place(active.name)
+        val staged = restart.stage(bytes.inputStream())
+        install.exec("ALTER TABLE novel_files RENAME TO unavailable")
+        assertTrue(runCatching { restart.reclaim(install.database) }.isFailure)
+        assertTrue(owned.isFile && loose.isFile && active.isFile && staged.file.isFile)
+        install.exec("ALTER TABLE unavailable RENAME TO novel_files")
+        restart.reclaim(install.database)
+        assertTrue(owned.isFile && active.isFile && staged.file.isFile)
+        assertFalse(loose.exists())
+    }
+
+    private fun downloadReply(expected: NovelFile) = SyncHttpResponse(200,
+        """{"downloadUrl":"https://store.example/private-object?sig=sample","expiresAt":"2026-12-01T12:15:00Z","file":{"sha256":"${expected.sha256}","size":${expected.size},"format":"epub","mediaType":"application/epub+zip","fileName":"Book 1.epub"}}""")
+
+    private abstract class GetOnly : BookFileTransport {
+        override suspend fun put(url: String, headers: Map<String, String>, length: Long, body: () -> InputStream): Int =
+            error("Unexpected PUT")
+    }
+
+    @Test fun reviewSourceFailuresDoNotIncludeTheSignedPathOrQuery() = runBlocking {
+        val store = object : GetOnly() {
+            override suspend fun <T> get(url: String, read: suspend (Int, Long?, InputStream) -> T): T =
+                throw IOException("GET $url interrupted")
+        }
+        val wire = SyncTransport { request ->
+            if (request.method == "GET") downloadReply(file)
+            else SyncHttpResponse(409, """{"reason":"file_changed","message":"https://source.example/private-book?edition=2"}""")
+        }
+        val client = HttpBookLocker(session!!, wire, store)
+        val interrupted = runCatching { client.download(sourceKey, folder.newFile(), file) }.exceptionOrNull()
+        val changed = runCatching { client.deleteFile(sourceKey, sha) }.exceptionOrNull()
+        check(interrupted is BookTransferException && changed is BookFileChangedException)
+        assertEquals(emptyList<String>(), listOfNotNull(interrupted.message, changed.message).filter { "/private-" in it })
+    }
+
+    @Test fun reviewSourceAtTheLimitStreamsAndChecksEveryByte() = runBlocking {
+        fun stream() = object : InputStream() {
+            var left = LocalBooks.MAX_FILE_SIZE
+            override fun read(): Int = error("Expected buffered reads")
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                check(buffer.size <= 65536)
+                if (left == 0L) return -1
+                val n = minOf(left, length.toLong()).toInt()
+                buffer.fill(42, offset, offset + n)
+                left -= n
+                return n
+            }
+        }
+        val expected = file.copy(sha256 = LocalBooks.sha256(stream()), size = LocalBooks.MAX_FILE_SIZE)
+        val store = object : GetOnly() {
+            override suspend fun <T> get(url: String, read: suspend (Int, Long?, InputStream) -> T): T =
+                read(200, null, stream())
+        }
+        val client = HttpBookLocker(session!!, SyncTransport { downloadReply(expected) }, store)
+        val target = folder.newFile()
+        assertEquals(expected, client.download(sourceKey, target, expected))
+        assertEquals(100_000_000L, target.length())
+        assertEquals(expected.sha256, LocalBooks.sha256(target))
+    }
+
+    @Test fun reviewImportRequestBodyStillMatchesAndNoSourceHashIsSentOnDelete() = runBlocking {
+        val requests = mutableListOf<io.grimoire.reading.sync.SyncHttpRequest>()
+        val wire = SyncTransport { request ->
+            requests.add(request)
+            if (request.method == "POST") SyncHttpResponse(200, """{"exists":true}""")
+            else SyncHttpResponse(404, "{}")
+        }
+        val store = object : GetOnly() {
+            override suspend fun <T> get(url: String, read: suspend (Int, Long?, InputStream) -> T): T = error("Unexpected GET")
+        }
+        val client = HttpBookLocker(session!!, wire, store)
+        assertEquals(BookUpload.Exists, client.prepareUpload(file))
+        assertEquals("""{"novelId":"$novelId","sha256":"$sha","size":${file.size},"format":"epub","mediaType":"application/epub+zip","fileName":"Book 1.epub"}""",
+            requests.single().body)
+        runCatching { client.deleteFile(novelId) }
+        assertEquals("https://sync.test/v1/books/$novelId/file", requests.last().url)
+    }
+
     private inner class Locker : BookLockerRemote {
         var status = BookLockerStatus(true, 0, 1_000_000)
         var statusFailure: Exception? = null
@@ -965,10 +1729,14 @@ class BookLockerSyncTest {
         val failFor = HashMap<String, Exception>()
         /** Hashes the account's locker holds already. */
         val held = HashSet<String>()
+        var otherSource: String? = null
         val calls = ArrayList<String>()
         val uploads = ArrayList<NovelFile>()
         val sent = ArrayList<ByteArray>()
         var expected: NovelFile? = null
+
+        /** What the service has of the book now, whatever sync knows of it. */
+        var cloudFile: () -> NovelFile? = { file }
 
         override suspend fun status(): BookLockerStatus {
             calls += "status"
@@ -978,6 +1746,23 @@ class BookLockerSyncTest {
         }
 
         override suspend fun prepareUpload(file: NovelFile): BookUpload = error("Not asked")
+
+        var deletionHash: String? = null
+
+        override suspend fun deleteFile(novelId: String, expectedSha256: String): DeletedBookFile {
+            deletionHash = expectedSha256
+            return deleteFile(novelId)
+        }
+
+        override suspend fun uploadIfAllowed(
+            sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures,
+            consent: suspend () -> SourceFileConsent, open: () -> InputStream,
+        ): Boolean? {
+            val answer = consent()
+            if (SyncIds.novelId(sourceId, novelUrl) !in answer.novelIds || !answer.holds()) return null
+            check(sourceId == source && (novelUrl == address || novelUrl == otherSource) && features.sourceBookFiles)
+            return upload(file, open)
+        }
 
         override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean {
             calls += "upload ${file.sha256}"
@@ -999,7 +1784,7 @@ class BookLockerSyncTest {
             calls += "check"
             check(online)
             afterConfirmation()
-            return BookDownload("https://example.org/book", "", file)
+            return BookDownload("https://example.org/book", "", cloudFile() ?: throw io.grimoire.reading.sync.BookNotFoundException(novelId, "None"))
         }
 
         override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile {
@@ -1007,14 +1792,21 @@ class BookLockerSyncTest {
             this.expected = expected
             downloadFailure?.let { throw it }
             target.writeBytes(bytes)
-            return file
+            return if (novelId == sourceKey) checkNotNull(expected) else file
         }
 
         override suspend fun deleteFile(novelId: String): DeletedBookFile {
             calls += "delete $novelId"
             onDelete()
             deleteFailure?.let { throw it }
+            if (novelId == sourceKey) {
+                return DeletedBookFile(SyncRecord.Novel(novelId, source, address, true, 1, seq = ++seq, hlc = Hlc(1, 0, "server")), deleteBookBytes)
+            }
             return DeletedBookFile(SyncRecord.Novel(novelId, -1, url, true, 1, seq = 9, hlc = Hlc(1, 0, "server")), deleteBookBytes)
         }
     }
 }
+
+/** A name of the form [BookFileStore] gives a file, the same one for the same edition. */
+private fun sourceFileKey(sourceId: Long, url: String, sha256: String) =
+    "source-${java.util.UUID.nameUUIDFromBytes("$sourceId $url $sha256".toByteArray())}.epub"

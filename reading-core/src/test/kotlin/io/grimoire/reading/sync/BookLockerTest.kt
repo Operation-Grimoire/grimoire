@@ -192,6 +192,24 @@ class BookLockerTest {
 
     // ---- Upload ----
 
+    @Test fun importsKeepTheExactRequestAndSourceBooksRequireBothFieldsAndTheFlag() = runBlocking {
+        val wire = Wire()
+        val locker = HttpBookLocker("https://sync.example", { "tok" }, wire, NoFiles)
+        val fields = """"sha256":"$sha","size":${file.size},"format":"epub","mediaType":"application/epub+zip","fileName":"My Book.epub"}"""
+        wire.answer("""{"exists":true}""")
+        locker.prepareUpload(file)
+        assertEquals("""{"novelId":"$novelId",$fields""", wire.requests.single().body)
+        failure<BookLockerUnavailableException> { locker.prepareUpload(42, "/book", file, SyncFeatures()) }
+        assertEquals(1, wire.requests.size)
+        val source = SyncIds.novelId(42, "/book")
+        wire.answer("""{"exists":true}""")
+        assertFalse(locker.upload(42, "/book", file, SyncFeatures(sourceBookFiles = true)) { error("exists") })
+        assertEquals("""{"novelId":"$source","sourceId":"42","novelUrl":"/book",$fields""", wire.requests.last().body)
+        wire.answer("""{"reason":"file_changed"}""", 409)
+        failure<BookFileChangedException> { locker.deleteFile(source, sha) }
+        assertEquals("https://sync.example/v1/books/$source/file?expectedSha256=$sha", wire.requests.last().url)
+    }
+
     @Test fun aFileTheLockerHoldsIsNotUploadedAgain() = runBlocking {
         val wire = Wire()
         val files = Files()

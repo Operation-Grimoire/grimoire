@@ -1,10 +1,12 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.app.data.book.syncedChapterUrl
 import io.grimoire.app.data.reading.DeferredChapterRelease
 import io.grimoire.reading.sync.HiddenLock
 import io.grimoire.reading.sync.HiddenLockView
 import io.grimoire.reading.sync.RecordKind
 import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SourceFileConsent
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncClock
@@ -20,6 +22,7 @@ import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSchema
 import io.grimoire.reading.sync.SyncSession
+import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSessionProvider
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.cursorSeq as seqOf
@@ -377,6 +380,8 @@ class SyncRunner(
             }
         }
 
+        suspend fun applyChapterNotes() = mirror.seed(store)
+
         private var offered = false
         private val pendingDeferredLock = Any()
         private val pendingDeferred = LinkedHashMap<Long, Boolean>()
@@ -447,32 +452,40 @@ class SyncRunner(
                 reconcilePendingDeferred()
                 val files = books ?: return report
                 files.synced(report)
-                // A file failing never fails the library's sync.
-                val queued = try {
-                    files.upload(connection.session) { engine.queue(it) }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
+                var total = report
+                // A missing object can be re-uploaded once. BookLockerSync remembers the attempt
+                // across restarts, and the bounded second pass settles it immediately.
+                repeat(2) {
+                    val queued = try {
+                        files.upload(connection.session) { engine.queue(it) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!queued) return total
+                    val kept = try {
+                        engine.sync()
+                    } catch (failure: SyncRemoteException) {
+                        failure.report?.let { files.synced(it) }
+                        throw failure
+                    }
+                    files.synced(kept)
+                    total = kept.copy(
+                        pushed = total.pushed + kept.pushed,
+                        pulled = total.pulled + kept.pulled,
+                        completedPull = total.completedPull || kept.completedPull,
+                        rejected = total.rejected + kept.rejected,
+                        fullResync = total.fullResync || kept.fullResync,
+                        hiddenLock = kept.hiddenLock ?: total.hiddenLock,
+                        fileRefusals = total.fileRefusals + kept.fileRefusals,
+                        fileConflicts = total.fileConflicts + kept.fileConflicts,
+                        extensionLimitRefusals = total.extensionLimitRefusals + kept.extensionLimitRefusals,
+                        extensionRejected = total.extensionRejected + kept.extensionRejected,
+                    )
+                    if (kept.fileRefusals.none { it.source && it.reason == io.grimoire.reading.sync.BookFileRefusal.Reason.FILE_MISSING }) return total
                 }
-                if (!queued) return report
-                // The service keeps the uploaded files now, not at the next sync.
-                val kept = engine.sync()
-                files.synced(kept)
-                SyncReport(
-                    pushed = report.pushed + kept.pushed,
-                    pulled = report.pulled + kept.pulled,
-                    completedPull = report.completedPull || kept.completedPull,
-                    rejected = report.rejected + kept.rejected,
-                    fullResync = report.fullResync || kept.fullResync,
-                    hiddenLock = kept.hiddenLock ?: report.hiddenLock,
-                    fileRefusals = report.fileRefusals + kept.fileRefusals,
-                    unsent = kept.unsent,
-                    extensionLimitRefusals = report.extensionLimitRefusals + kept.extensionLimitRefusals,
-                    extensionRejected = report.extensionRejected + kept.extensionRejected,
-                    extensionFailure = kept.extensionFailure,
-                    extensionRetryAtMillis = kept.extensionRetryAtMillis,
-                )
+                total
             } finally {
                 anchors.save(engine.monotonicAnchor)
             }
@@ -555,7 +568,10 @@ class SyncRunner(
             anchor = { engine.monotonicAnchor },
         )
         val store = SqlSyncStore(database, mirror)
-        engine = SyncEngine(connection.account, device, store, remote, clock, random, anchors.load(), extensionsEnabled)
+        engine = SyncEngine(
+            connection.account, device, store, remote, clock, random, anchors.load(), extensionsEnabled,
+            sourceFileConsent = { books?.sourceFileConsent(connection.account, it) ?: SourceFileConsent(emptySet()) },
+        )
         val first = database.transaction { sql ->
             // The account checks come first, so a device of another account installs nothing.
             val account = sql.query("SELECT account FROM sync_state") { it.text(0)!! }.firstOrNull()
@@ -907,8 +923,8 @@ class SyncRunner(
                     listOf(sourceId, novelUrl),
                 ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
             } else null
-            val stored = SyncRecords(sql).resume(novelId)
-            val adoptedChapterId = adopted?.first?.let(SyncLimits::url)?.let { SyncIds.chapterId(novelId, it) }
+            val stored = SyncRecords(sql).resume(novelId)?.let { forContinue(sql, novelRow(sql, sourceId, novelUrl), it) }
+            val adoptedChapterId = adopted?.first?.let(::syncedChapterUrl)?.let { SyncIds.chapterId(novelId, it) }
             when {
                 // Prefer a remote stored resume over newer local history when it matches the
                 // adopted marker, or is at least as new as the marker (for instance when the
@@ -953,8 +969,28 @@ class SyncRunner(
         if (SyncLimits.url(novelUrl) == null) return null
         return database.transaction { sql ->
             val here = sql.query("SELECT deviceId FROM sync_state") { it.text(0) }.firstOrNull()
-            SyncRecords(sql).resume(SyncIds.novelId(wireSource, novelUrl))?.takeIf { it.hlc.deviceId != here }
+            SyncRecords(sql).resume(SyncIds.novelId(wireSource, novelUrl))
+                ?.takeIf { it.hlc.deviceId != here && !isOfAnother(sql, novelRow(sql, sourceId, novelUrl), it) }
         }
+    }
+
+    /** Whether [resume] is about a chapter of another edition of a source EPUB. See [SourceChapters]. */
+    private fun isOfAnother(sql: SyncSql, novel: Long?, resume: SyncRecord.Resume): Boolean =
+        novel != null && SourceChapters(sql).isOfAnother(novel, resume.novelId, resume.chapterId, resume.chapterTitle, resume.hlc)
+
+    /** What Continue makes of such a [resume]: the one chapter here that has its title, if there is one. */
+    private fun forContinue(sql: SyncSql, novel: Long?, resume: SyncRecord.Resume): SyncRecord.Resume? {
+        if (novel == null || !isOfAnother(sql, novel, resume)) return resume
+        val named = SourceChapters(sql).named(novel, resume.chapterTitle) ?: return null
+        return resume.copy(chapterId = SyncIds.chapterId(resume.novelId, named), anchor = null, chapterNumber = null)
+    }
+
+    private fun novelRow(sql: SyncSql, sourceId: Long, novelUrl: String): Long? =
+        sql.query("SELECT id FROM novels WHERE sourceId = ? AND url = ?", listOf(sourceId, novelUrl)) { it.long(0)!! }.firstOrNull()
+
+    /** Reconcile a newly parsed chapter list with stored marks before opening the reader, even offline. */
+    internal suspend fun chaptersArrived() {
+        session?.applyChapterNotes()
     }
 
     /** Waits until what is being written of other devices' changes, if anything, is in the library. */

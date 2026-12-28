@@ -47,6 +47,197 @@ open class SyncEngineTest {
         return SyncEdit.PutNovel(SyncIds.novelId(-1, url), -1, url, file = NovelFile(sha, 1000L + n, "epub", "application/epub+zip", "Book $n.epub"))
     }
 
+    @Test fun aSourceFileNeedsTheLatestFlagButOtherFieldsAndImportsAlwaysGo() = runBlocking {
+        val a = Device()
+        val source = a.membership(1, true).copy(file = book(1).file)
+        a.queue(source)
+        a.queue(book(2))
+        assertTrue(a.sync().fileRefusals.isEmpty())
+        assertTrue(inLibrary(1))
+        assertNull((service.record(source.target) as SyncRecord.Novel).file)
+        assertEquals(book(2).file, (service.record(book(2).target) as SyncRecord.Novel).file)
+        service.features = SyncFeatures(sourceBookFiles = true)
+        a.sync()
+        assertTrue(a.state.features.sourceBookFiles)
+        a.queue(source.copy(membership = null, rating = Choice.Set(5)))
+        service.features = SyncFeatures()
+        a.engine.fetch()
+        assertTrue(a.sync().fileRefusals.isEmpty())
+        assertEquals(5, (service.record(source.target) as SyncRecord.Novel).rating)
+        assertNull((service.record(source.target) as SyncRecord.Novel).file)
+        assertTrue(a.store.outbox.isEmpty())
+    }
+
+    @Test fun aRevokedSourceEditIsStrippedOnFirstDispatchAndOnReplayOnlyForItsBook() = runBlocking {
+        service.features = SyncFeatures(sourceBookFiles = true)
+        val device = Device()
+        device.sync()
+        val allowed = mutableSetOf(novel(1).id, novel(2).id)
+        val guarded = SyncEngine(
+            "owner", SyncDevice(SyncDevice.Platform.DESKTOP_LINUX, "1"), device.store, service.remote,
+            SyncClock.wallOnly { START }, Random(7), sourceFileConsent = { SourceFileConsent(allowed.toSet()) },
+        )
+        val first = device.membership(1, true).copy(file = book(1).file, rating = Choice.Set(8))
+        val second = device.membership(2, true).copy(file = book(2).file)
+        guarded.queue(first)
+        guarded.queue(second)
+        guarded.queue(book(3))
+        service.failPushes.add(RemoteFailure.UNAVAILABLE)
+        assertTrue(runCatching { guarded.sync() }.exceptionOrNull() is SyncRemoteException)
+        allowed.remove(first.novelId)
+        guarded.sync()
+        assertEquals(8, (service.record(first.target) as SyncRecord.Novel).rating)
+        assertNull((service.record(first.target) as SyncRecord.Novel).file)
+        assertEquals(second.file, (service.record(second.target) as SyncRecord.Novel).file)
+        assertEquals(book(3).file, (service.record(book(3).target) as SyncRecord.Novel).file)
+        guarded.queue(first.copy(membership = null, rating = Choice.Set(9)))
+        guarded.sync()
+        assertEquals(9, (service.record(first.target) as SyncRecord.Novel).rating)
+        assertNull((service.record(first.target) as SyncRecord.Novel).file)
+        assertTrue(device.store.outbox.isEmpty())
+    }
+
+    /**
+     * The details of a file go in a push of their own, whichever push loses its answer. Taking them back
+     * before the repetition releases no other edit: an add sent again would lift the removal after it.
+     */
+    @Test fun takingBackAFileCannotPromoteAnOldRemovalOfAnotherBook() = runBlocking {
+        service.features = SyncFeatures(sourceBookFiles = true)
+        suspend fun checkChoice(ordinary: Int, changeFile: Boolean, loseFile: Boolean) {
+            val what = "Changed file = $changeFile, lost the push with the file = $loseFile"
+            val epub = ordinary + 1
+            val store = SqliteSyncStore()
+            val a = Device(store)
+            val b = Device()
+            val file = checkNotNull(book(epub).file)
+            var currentHash = file.sha256
+            var lose = loseFile
+            val guarded = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1"), store, service.remote,
+                SyncClock.wallOnly { START }, Random(++seed), sourceFileConsent = { edits ->
+                    if (lose) service.loseNextPushAnswer = true
+                    lose = false
+                    SourceFileConsent(edits.filter { it.file?.sha256 == currentHash }.mapTo(HashSet()) { it.novelId })
+                })
+            guarded.queue(a.membership(epub, true))
+            guarded.sync()
+            val start = service.pushes.size
+            val add = a.membership(ordinary, true)
+            val attachment = SyncEdit.PutNovel(novel(epub).id, SOURCE, "/n/$epub", file = file)
+            val before = listOf(add, chapter(epub, 1, true).copy(chapterTitle = "Forest"))
+            val after = chapter(epub, 2, true).copy(chapterTitle = "River")
+            (before + attachment + after).forEach { guarded.queue(it) }
+            if (!loseFile) service.loseNextPushAnswer = true
+            assertTrue(what, runCatching { guarded.sync() }.exceptionOrNull() is SyncRemoteException)
+            val frozen = store.outbox.values.filter { it.batch != null }
+            assertEquals(what, if (loseFile) listOf(attachment) else before, frozen.map { it.edit })
+            assertEquals(what, listOf(before, listOf(attachment)).take(if (loseFile) 2 else 1), service.pushes.drop(start).map { push -> push.edits.map { it.edit } })
+            assertEquals(what, file.takeIf { loseFile }, (service.record(novel(epub)) as SyncRecord.Novel).file)
+            val sent = service.pushes.size
+            guarded.queue(a.membership(ordinary, false))
+            b.sync()
+            assertTrue(what, inLibrary(ordinary))
+            b.queue(b.membership(ordinary, false))
+            b.sync()
+            b.queue(b.membership(ordinary, true))
+            b.sync()
+            assertEquals(what, 3L, (service.record(novel(ordinary)) as SyncRecord.Novel).membershipRevision)
+            if (changeFile) {
+                currentHash = "f".repeat(64)
+                store.database.transaction { SyncRecords(it).withdraw(novel(epub).id, setOf("/c/1")) { _, _ -> null } }
+            }
+            assertEquals(what, frozen, store.outbox.values.filter { it.batch != null })
+            repeat(2) { guarded.sync(); b.sync() }
+            val withFile = service.pushes.drop(sent).filter { push -> push.edits.any { it.edit == attachment } }
+            assertEquals(what, if (changeFile) 0 else 1, withFile.size)
+            assertTrue(what, withFile.all { it.edits.size == 1 })
+            assertTrue(what, store.outbox.isEmpty())
+            val now = service.record(novel(ordinary)) as SyncRecord.Novel
+            assertEquals(what, now, store.records[novel(ordinary)])
+            assertEquals(what, now, b.store.records[novel(ordinary)])
+            assertEquals(what, true to 3L, now.inLibrary to now.membershipRevision)
+        }
+        checkChoice(1, changeFile = false, loseFile = false)
+        checkChoice(3, changeFile = true, loseFile = false)
+        checkChoice(5, changeFile = false, loseFile = true)
+        checkChoice(7, changeFile = true, loseFile = true)
+    }
+
+    /** The service asks for a new sign-in token, and until it is there the book is moved to a hidden shelf. */
+    @Test fun aFileWithdrawnWhileTheTokenIsRenewedDoesNotGoWithTheSecondRequest() = runBlocking {
+        val common = """"features":{"sourceBookFiles":true},"serverTime":"2026-12-25T00:00:00Z""""
+        val posts = ArrayList<String>()
+        val once = ArrayList<Boolean>()
+        var allowed = true
+        val remote = HttpSyncRemote.withRefresh("https://sync.example.org", { forced ->
+            if (forced) allowed = false
+            "token"
+        }, SyncTransport { request ->
+            when (request.method) {
+                "PUT" -> SyncHttpResponse(200, "{}")
+                "POST" -> {
+                    posts += checkNotNull(request.body)
+                    once += request.once
+                    SyncHttpResponse(if (posts.size == 1) 401 else 503, "{}")
+                }
+                else -> SyncHttpResponse(200, """{"changes":[],"cursor":"c1.1.0","upToDate":true,$common}""")
+            }
+        })
+        val device = Device()
+        val engine = SyncEngine(
+            "owner", SyncDevice(SyncDevice.Platform.DESKTOP_LINUX, "1"), device.store, remote,
+            SyncClock.wallOnly { START }, Random(7), sourceFileConsent = { edits -> SourceFileConsent(if (allowed) edits.mapTo(HashSet()) { it.novelId } else emptySet()) },
+        )
+        engine.sync()
+        val file = checkNotNull(book(1).file)
+        engine.queue(device.membership(1, true).copy(file = file, rating = Choice.Set(8)))
+        assertTrue(runCatching { engine.sync() }.exceptionOrNull() is SyncRemoteException)
+        assertEquals(listOf(true, false), posts.take(2).map { file.sha256 in it })
+        // The HTTP client may repeat what says nothing of a file.
+        assertEquals(listOf(true, false), once.take(2))
+        assertTrue(posts.drop(1).none { file.sha256 in it })
+        assertTrue(posts.drop(1).all { "Novel 1" in it })
+        val waiting = device.store.outbox.values.single().edit as SyncEdit.PutNovel
+        assertNull(waiting.file)
+        assertEquals(Choice.Set(8), waiting.rating)
+    }
+
+    @Test fun theSameBytesWithAnotherNameAreNotAnEditionConflict() = runBlocking {
+        service.features = SyncFeatures(sourceBookFiles = true)
+        val a = Device()
+        val b = Device()
+        a.sync()
+        b.sync()
+        val first = a.membership(1, true).copy(file = book(1).file)
+        b.queue(first.copy(file = first.file!!.copy(fileName = "Different.epub"), membership = null))
+        a.clock.now += 1000
+        a.queue(first)
+        a.sync()
+        assertTrue(b.sync().fileConflicts.isEmpty())
+        assertEquals(first.file, (b.store.records.getValue(first.target) as SyncRecord.Novel).file)
+        assertTrue(b.store.outbox.isEmpty())
+    }
+
+    @Test fun winningOnlyTheRatingStillReportsTheWinningEditionAndPullsIt() = runBlocking {
+        service.features = SyncFeatures(sourceBookFiles = true, pushCursor = true)
+        val a = Device()
+        val b = Device()
+        a.sync()
+        b.sync()
+        val first = a.membership(1, true).copy(file = book(1).file)
+        val other = first.copy(membership = null, snapshot = null, rating = Choice.Set(6), file = book(2).file)
+        b.queue(other)
+        a.clock.now += 1000
+        a.queue(first)
+        a.sync()
+        val report = b.sync()
+        assertEquals(listOf(BookFileConflict(first.novelId, other.file!!, first.file)), report.fileConflicts)
+        assertTrue(report.completedPull)
+        val held = b.store.records.getValue(first.target) as SyncRecord.Novel
+        assertEquals(6, held.rating)
+        assertEquals(first.file, held.file)
+        assertTrue(b.store.outbox.isEmpty())
+    }
+
     @Test fun aFileTheServiceKeepsReachesAnotherDevice() = runBlocking {
         val a = Device()
         val b = Device()

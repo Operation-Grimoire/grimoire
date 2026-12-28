@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.data.library.cloudKey
 import io.grimoire.app.ui.component.ScrollToTopButton
 import io.grimoire.app.ui.component.showScrollToTop
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +35,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
-import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.LibraryDisplayMode
@@ -85,7 +85,7 @@ internal fun LibraryNovels(
                         stats = chapterStats[novel.id],
                         badges = badges,
                         isEpub = novel.isEpubType(epubSourceIds),
-                        cloud = if (novel.sourceId == LOCAL_SOURCE_ID) cloudBooks[novel.url] else null,
+                        cloud = cloudBooks[novel.cloudKey],
                         selected = novel.id in selectedIds,
                         onClick = { onClick(novel) },
                         onLongClick = { onToggleSelection(novel.id) },
@@ -114,7 +114,7 @@ internal fun LibraryNovels(
                         stats = chapterStats[novel.id],
                         badges = badges,
                         isEpub = novel.isEpubType(epubSourceIds),
-                        cloud = if (novel.sourceId == LOCAL_SOURCE_ID) cloudBooks[novel.url] else null,
+                        cloud = cloudBooks[novel.cloudKey],
                         selected = novel.id in selectedIds,
                         onClick = { onClick(novel) },
                         onLongClick = { onToggleSelection(novel.id) },

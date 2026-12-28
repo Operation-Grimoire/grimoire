@@ -283,6 +283,7 @@ private fun readFeatures(json: JsonObject?): SyncFeatures = if (json == null) Sy
     blocks = json.optionalFlag("blocks") ?: false,
     actions = json.optionalFlag("actions") ?: false,
     extensions = json.optionalFlag("extensions") ?: false,
+    sourceBookFiles = json.optionalFlag("sourceBookFiles") ?: false,
 )
 
 private fun readHlc(json: JsonObject): Hlc = Hlc(

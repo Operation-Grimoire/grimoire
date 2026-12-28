@@ -41,7 +41,7 @@ data/
   tts/                 13 files — DeviceTts + ElevenLabs + PlaybackManager / Service / Notification
   novelupdates/        NU.com scraper (Client / Parser / Matcher / Endpoints / Models)
   update/              In-app GitHub release updater + Changelog parser
-  book/                BookImporter / neutral parsed model, Local source, BookFileStore (original EPUBs, keyed by SHA-256)
+  book/                BookImporter / neutral parsed model, Local source, BookFileStore (original EPUBs: an import by its SHA-256, a source EPUB by the name in `novel_files.storedAs`)
   epub/                EpubParser / Exporter
   txt/                 TxtParser / encoding detection
   cache/               CoverPreloader
@@ -189,13 +189,15 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Chapters read per week | `data/reading/ReadingWeeks.kt`, `ui/screen/more/statistics/WeeklyChart.kt` |
 | More tab dot and More's update counts (unread chapters found since Updates was last open) | `ui/screen/updates/UnseenUpdatesViewModel.kt`, `ui/screen/more/MoreViewModel.kt`, `LibraryPreferences.updatesLastSeenAt` |
 | Selection bar (three labeled actions + overflow) | `SelectionActionBar` in `shared-ui`'s `component/SelectionBars.kt` |
-| Room schema (version 43; exported to `app/schemas`) | `data/local/AppDatabase.kt`, `data/local/entity/*` |
+| Room schema (version 44; exported to `app/schemas`) | `data/local/AppDatabase.kt`, `data/local/entity/*` |
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |
 | Replacing a novel's chapter list (every refresh goes through it; what follows a chapter to a new address, when a list is refused) | `data/libraryupdate/ChapterListRefresher.kt` |
 | Which fetched chapter is which saved one (pure) | `data/libraryupdate/ChapterMerge.kt`, `ChapterNumberMatch.kt` + `ChapterListReplacedTest`, `ChapterListMatchTest`, `ChapterListNewsTest` |
 | Backup format | `data/backup/BackupModels.kt` |
 | The text of an EPUB chapter: what counts, paragraphs, title (one rule for Android and Desktop, `docs/epub-text.md`) | `reading-core`'s `io.grimoire.reading.epub` + `EpubDocumentTest`; reading the file is `data/epub/EpubParser.kt` |
+| Which chapter of another edition of a source EPUB is which saved one (pure) | `data/book/SourceChapterMatch.kt` + `SourceEditionTest` ([`docs/sync.md`](docs/sync.md)) |
+| What a source EPUB does to the rows when it comes in another edition, and which records are about a chapter here | `data/book/SourceEdition.kt`, `data/sync/SourceChapters.kt`, `source_chapter_identities` + `SourceEditionDevicesTest` |
 | Storing a parsed book (rows stay, the saved place moves), and new text for books already in the library | `data/book/BookChapterWriter.kt`, `BookText.kt` + `BookTextTest`, `BookTextUpdater.kt` |
 | The name to show for a category ("Uncategorized" for the built-in one until the user names it; never show `CategoryEntity.name`) | `ui/component/CategoryName.kt` + `CategoryNameTest` |
 | Which imported books are in the Book Locker only | `data/library/CloudBooks.kt` |

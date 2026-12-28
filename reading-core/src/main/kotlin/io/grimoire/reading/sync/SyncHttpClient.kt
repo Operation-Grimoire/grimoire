@@ -30,19 +30,21 @@ internal class SyncHttpClient(
         method: String,
         path: String,
         body: JsonObject? = null,
+        /** Runs when the token is there and nothing but the request itself is left, for each request sent. */
+        beforeSend: (suspend () -> Unit)? = null,
         /** An error of the operation's own, read before the ones every request shares; null passes. */
         special: ((SyncHttpResponse) -> Exception?)? = null,
     ): String {
         val bearer = fetchToken(forceRefresh = false)
             ?: throw SyncRemoteException(RemoteFailure.SIGNED_OUT, "Nobody is signed in")
-        val first = sendOnce(method, path, body, bearer)
+        val first = sendOnce(method, path, body, bearer, beforeSend)
         if (first.status in 200..299) return first.body
         special?.invoke(first)?.let { throw it }
         val failure = refusal(first)
         if (failure.failure != RemoteFailure.SIGNED_OUT || !canRefresh) throw failure
 
         val refreshed = fetchToken(forceRefresh = true) ?: throw failure
-        val second = sendOnce(method, path, body, refreshed)
+        val second = sendOnce(method, path, body, refreshed, beforeSend)
         if (second.status in 200..299) return second.body
         special?.invoke(second)?.let { throw it }
         throw refusal(second)
@@ -54,15 +56,21 @@ internal class SyncHttpClient(
         throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "Sync transport unavailable")
     }
 
-    private suspend fun sendOnce(method: String, path: String, body: JsonObject?, bearer: String): SyncHttpResponse = try {
+    private suspend fun sendOnce(
+        method: String, path: String, body: JsonObject?, bearer: String, beforeSend: (suspend () -> Unit)?,
+    ): SyncHttpResponse = try {
         val headers = buildMap {
             put("authorization", "Bearer $bearer")
             put("crucible-version", API_VERSION)
             put("accept", JSON)
             if (body != null) put("content-type", JSON)
         }
-        val request = SyncHttpRequest(method, endpoint + path, headers, body?.toString())
-        currentCoroutineContext()[SyncDispatch]?.check?.invoke()
+        val dispatch = currentCoroutineContext()[SyncDispatch]
+        val request = SyncHttpRequest(
+            method, endpoint + path, headers, body?.toString(), once = beforeSend != null || dispatch?.once == true,
+        )
+        dispatch?.check?.invoke()
+        beforeSend?.invoke()
         transport.send(request)
     } catch (failure: IOException) {
         throw SyncRemoteException(RemoteFailure.UNAVAILABLE, "Sync transport unavailable")

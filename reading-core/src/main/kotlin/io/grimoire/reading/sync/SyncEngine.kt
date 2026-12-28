@@ -50,6 +50,9 @@ data class SyncReport(
 
     /** This call reached an up-to-date pull page, even if it contained no records. */
     val completedPull: Boolean = false,
+
+    /** Source attachments for which the returned novel held another edition or no file. */
+    val fileConflicts: List<BookFileConflict> = emptyList(),
 )
 
 /** Result of [SyncEngine.seedExtensionsAfterPull]. */
@@ -117,6 +120,13 @@ class SyncEngine(
      * pulling continue unaffected.
      */
     extensionsEnabled: () -> Boolean = { false },
+    /**
+     * Whether an edit may carry its source file, asked at each transport dispatch, including replay and
+     * token refresh. Such an edit goes alone, and must have nothing else in it. See [SourceFileConsent].
+     */
+    private val sourceFileConsent: suspend (List<SyncEdit.PutNovel>) -> SourceFileConsent = { edits ->
+        SourceFileConsent(edits.mapTo(HashSet()) { it.novelId })
+    },
 ) {
     constructor(
         account: String,
@@ -358,7 +368,10 @@ class SyncEngine(
                 var extYielded = false
                 if (refused == null) {
                     val looked = look(deviceId, report, coverage)
-                    val pushed = if (looked.refused != null) looked else push(deviceId, looked.report, looked.mustPull, looked.pushCeiling)
+                    report = looked.report
+                    val pushed = if (looked.refused != null) looked else push(
+                        deviceId, report, looked.mustPull, looked.pushCeiling,
+                    ) { report = it }
                     report = pushed.report
                     refused = pushed.refused
                     var anyPushed = pushed.pushedAny
@@ -398,6 +411,9 @@ class SyncEngine(
                 // waits for the next sync: the service answered it with nothing.
                 if (store.transaction { sessionState(deviceId); !hasNextRoundWork() }) break
             }
+        } catch (failure: SyncRemoteException) {
+            report.keepFileAnswers(failure)
+            throw failure
         } catch (_: SessionAbortedException) {
             return@withLock report
         }
@@ -500,6 +516,7 @@ class SyncEngine(
     internal suspend fun <T> call(
         deviceId: String,
         guard: (() -> Boolean)? = null,
+        beforeSend: (suspend () -> Unit)? = null,
         request: suspend () -> T,
     ): T {
         suspend fun register() {
@@ -508,11 +525,11 @@ class SyncEngine(
         }
         if (!registered) register()
         return try {
-            session.request(deviceId, guard, request)
+            session.request(deviceId, guard, beforeSend, request)
         } catch (failure: SyncRemoteException) {
             if (failure.failure != RemoteFailure.DEVICE_NOT_REGISTERED) throw failure
             register()
-            session.request(deviceId, guard, request)
+            session.request(deviceId, guard, beforeSend, request)
         }
     }
 
@@ -553,15 +570,27 @@ class SyncEngine(
     /** Highest outbox position present before the last completed pull began. */
     private class PullCoverage(var through: Long = 0L)
 
-    private class Waiting(val unanswered: List<QueuedEdit>, val place: Boolean, val requests: Boolean)
+    private class Waiting(
+        val unanswered: List<QueuedEdit>, val place: Boolean, val requests: Boolean,
+        /** Some edit asked for the pull itself, see [SyncMirror.looksFirst]: also when nothing was pulled yet. */
+        val looks: Boolean,
+    )
 
     private suspend fun waiting(through: Long = 0L, ceiling: Long = Long.MAX_VALUE): Waiting {
         val unanswered = ArrayList<QueuedEdit>()
         var place = false
         var requests = false
+        var looks = false
         var after = 0L
         while (true) {
-            val page = store.transaction { queued(after, SCAN_PAGE) }
+            val page = store.transaction {
+                queued(after, SCAN_PAGE).also { entries ->
+                    // Asked only until one is found.
+                    looks = looks || entries.any {
+                        it.rejection == null && it.batch == null && it.position > through && it.position <= ceiling && looksFirst(it.edit)
+                    }
+                }
+            }
             for (entry in page) {
                 if (entry.rejection != null) continue
                 if (entry.batch != null) unanswered += entry
@@ -572,7 +601,7 @@ class SyncEngine(
                     (entry.edit is SyncEdit.PutResume || (entry.edit as? SyncEdit.PutChapterState)?.progress != null)
                 ) place = true
             }
-            if (page.size < SCAN_PAGE) return Waiting(unanswered, place, requests)
+            if (page.size < SCAN_PAGE) return Waiting(unanswered, place, requests, looks)
             after = page.last().position
         }
     }
@@ -622,7 +651,7 @@ class SyncEngine(
         }
         val waiting = waiting(coverage.through, ceiling)
         val required = current.pullFirst || waiting.requests
-        if (!required && (!waiting.place || current.cursor == null || current.fullResync)) {
+        if (!required && !waiting.looks && (!waiting.place || current.cursor == null || current.fullResync)) {
             return Pushed(start, pushCeiling = ceiling)
         }
         // A failed send and a lost answer leave the same frozen batch. Pull
@@ -641,7 +670,10 @@ class SyncEngine(
         return try {
             Pushed(pull(deviceId, settled.report, coverage), pulledUpToDate = true, pushCeiling = ceiling)
         } catch (failure: SyncRemoteException) {
-            if (required || (failure.failure != RemoteFailure.INVALID && failure.failure != RemoteFailure.CURSOR_EXPIRED)) throw failure
+            if (required || (failure.failure != RemoteFailure.INVALID && failure.failure != RemoteFailure.CURSOR_EXPIRED)) {
+                settled.report.keepFileAnswers(failure)
+                throw failure
+            }
             Pushed(settled.report, mustPull = true, pushCeiling = ceiling)
         }
     }
@@ -659,6 +691,8 @@ class SyncEngine(
             is NextSend.Singles -> {
                 val response = try {
                     sendSingles(deviceId, send.entries, sentCursor)
+                } catch (_: AttachmentWithdrawn) {
+                    return Pushed(start, mustPull = true)
                 } catch (failure: SyncRemoteException) {
                     if (!failure.throttled && failure.failure != RemoteFailure.TOKEN_MISMATCH && failure.failure != RemoteFailure.INVALID) throw failure
                     store.transaction { send.entries.forEach { replace(it.copy(batch = null)) } }
@@ -714,10 +748,17 @@ class SyncEngine(
         }
     }
 
+    // The attachment edit has already left the outbox. Its answer must survive a later
+    // transport failure so the caller can spend the retry once or disarm a losing edition.
+    private fun SyncReport.keepFileAnswers(failure: SyncRemoteException) {
+        if (failure.report == null && (fileRefusals.isNotEmpty() || fileConflicts.isNotEmpty())) failure.report = this
+    }
+
     private fun SyncReport.plus(settled: Settled) = copy(
         pushed = pushed + settled.answered,
         rejected = rejected + settled.parked,
         fileRefusals = fileRefusals + settled.fileRefusals,
+        fileConflicts = fileConflicts + settled.fileConflicts,
     )
 
     /**
@@ -743,6 +784,25 @@ class SyncEngine(
         largerWaits = null
     }
 
+    private fun QueuedEdit.sourceAttachment() = (edit as? SyncEdit.PutNovel)?.takeIf {
+        it.sourceId != LocalBooks.SOURCE_ID && it.file != null
+    }
+
+    private class AttachmentWithdrawn : Exception()
+
+    // Consent can change while looking up an access token. The file then leaves its edit, which
+    // loses its token. No other edit does: this one is in a push of its own (see [nextBatch]).
+    private suspend fun checkAttachment(deviceId: String, entry: QueuedEdit, edit: SyncEdit.PutNovel) {
+        val enabled = store.transaction { sessionState(deviceId).features.sourceBookFiles }
+        // Nothing may wait from here to the send.
+        if (enabled && edit.novelId in standing { sourceFileConsent(listOf(edit)) }) return
+        store.transaction {
+            sessionState(deviceId)
+            stripFile(entry, edit)
+        }
+        throw AttachmentWithdrawn()
+    }
+
     /** Sends [batch] of single edits under the token its edits carry. */
     internal suspend fun sendSingles(
         deviceId: String,
@@ -752,7 +812,12 @@ class SyncEngine(
     ): PushResponse {
         val token = checkNotNull(batch.first().batch)
         val stamped = batch.map { StampedEdit(it.edit, it.hlc) }
-        val answer = call(deviceId, guard) {
+        val only = batch.singleOrNull()
+        val attached = only?.sourceAttachment()
+        val check: (suspend () -> Unit)? = if (only != null && attached != null) {
+            { checkAttachment(deviceId, only, attached) }
+        } else null
+        val answer = call(deviceId, guard, check) {
             if (cursor == null) remote.push(deviceId, token, stamped)
             else remote.push(deviceId, token, stamped, hiddenLock = null, cursor = cursor, chapterMarks = null)
         }
@@ -871,6 +936,7 @@ class SyncEngine(
         start: SyncReport,
         hadRepeatOrRefusal: Boolean = false,
         pushCeiling: Long = Long.MAX_VALUE,
+        onSettled: (SyncReport) -> Unit,
     ): Pushed {
         var report = start
         var restamps = 0
@@ -923,6 +989,9 @@ class SyncEngine(
                     val batch = next.entries
                     val response = try {
                         sendSingles(deviceId, batch, sentCursor)
+                    } catch (_: AttachmentWithdrawn) {
+                        mustPull = true
+                        continue
                     } catch (failure: SyncRemoteException) {
                         mustPull = true
                         lastCursorOk = false
@@ -970,6 +1039,7 @@ class SyncEngine(
                     if (settled.hadRefusal) mustPull = true
                     lastCursorOk = settled.cursorOk && !next.repeated && !settled.hadRefusal
                     report = report.plus(settled)
+                    onSettled(report)
                     if (found != null) {
                         for (entry in batch) {
                             val choice = (entry.edit as? SyncEdit.PutNovel)?.membership
@@ -1091,6 +1161,7 @@ class SyncEngine(
                     if (settled.hadRefusal) mustPull = true
                     lastCursorOk = settled.cursorOk && !next.repeated && !settled.hadRefusal
                     report = report.plus(settled)
+                    onSettled(report)
                     if (found != null && found.overChapters(entry.position, sliceUrls, wasRead = true)) close(found)?.let { return it }
                 }
             }
@@ -1170,6 +1241,10 @@ class SyncEngine(
      * novel, so each later choice is sent knowing how the one before it went.
      * A waiting push goes whole, whatever [limit] is.
      *
+     * The details of a source's file go alone. They can still be taken back before a push is
+     * repeated, and the other edits of that push would lose their token with them: one the
+     * service took already would count as a new one, and lift an old choice made after it.
+     *
      * A whole-list [SyncEdit.PutChapterMarks] goes alone when [chapterMarksSupported] and not
      * in fallback mode; otherwise its chapters go as single edits in its place in the queue.
      *
@@ -1230,6 +1305,7 @@ class SyncEngine(
             val entry = order[i]
             val edit = entry.edit
             if (entry.batch != null || batch.size == limit || edit is SyncEdit.PutChapterMarks) break
+            if (batch.isNotEmpty() && (entry.sourceAttachment() != null || batch.last().sourceAttachment() != null)) break
             if (edit is SyncEdit.PutNovel && edit.membership != null && !members.add(edit.novelId)) break
             batch += entry.copy(batch = token)
         }
@@ -1275,6 +1351,7 @@ class SyncEngine(
         val fileRefusals: List<BookFileRefusal>,
         val hadRefusal: Boolean = false,
         val cursorOk: Boolean = false,
+        val fileConflicts: List<BookFileConflict> = emptyList(),
     )
 
     private suspend fun SyncTransaction.keepResponseMetadata(response: PushResponse): MonotonicAnchor? {
@@ -1300,6 +1377,7 @@ class SyncEngine(
         var parked = 0
         val done = ArrayList<Long>()
         val refusals = ArrayList<BookFileRefusal>()
+        val conflicts = ArrayList<BookFileConflict>()
         var stripped = 0
         var anyRejected = false
         for ((entry, result) in batch.zip(response.results)) {
@@ -1312,11 +1390,17 @@ class SyncEngine(
                     dequeue(listOf(entry.position))
                     keepAnswer(result.record, current)
                     membershipTaken(entry, result.record)
+                    // Even APPLIED can mean only the rating or membership won.
+                    val edit = entry.edit as? SyncEdit.PutNovel
+                    if (edit?.file != null && edit.sourceId != LocalBooks.SOURCE_ID) {
+                        val held = (result.record as? SyncRecord.Novel)?.file
+                        if (!edit.file.sameEdition(held)) conflicts += BookFileConflict(edit.novelId, edit.file, held)
+                    }
                     done += entry.position
                 }
                 is EditResult.Rejected -> {
                     anyRejected = true
-                    if (result.reason != Rejection.CLOCK_AHEAD && fileRefused(entry, result)?.also { refusals += it } != null) {
+                    if (result.reason != Rejection.CLOCK_AHEAD && fileRefused(entry, result, response.features)?.also { refusals += it } != null) {
                         // The rest of the edit goes as it was, in a push of its own.
                         stripped++
                     } else if (result.reason == Rejection.CLOCK_AHEAD && !park) {
@@ -1350,7 +1434,8 @@ class SyncEngine(
         val nextAnchor = monoAt?.let { MonotonicAnchor(response.serverTime, wallAt, it, genAt) }
         return Settled(
             done.size + parked + stripped, parked, ahead != null, done, nextAnchor, refusals,
-            hadRefusal = anyRejected, cursorOk = cursorOk && !anyRejected,
+            hadRefusal = anyRejected || conflicts.isNotEmpty(), cursorOk = cursorOk && !anyRejected,
+            fileConflicts = conflicts,
         )
     }
 
@@ -1667,14 +1752,25 @@ class SyncEngine(
      * leaves the edit, which goes again without it: the novel's other fields are not held
      * back by a file. Null for any other refusal.
      */
-    private suspend fun SyncTransaction.fileRefused(entry: QueuedEdit, result: EditResult.Rejected): BookFileRefusal? {
+    private suspend fun SyncTransaction.fileRefused(
+        entry: QueuedEdit, result: EditResult.Rejected, features: SyncFeatures,
+    ): BookFileRefusal? {
         val edit = entry.edit as? SyncEdit.PutNovel ?: return null
         val file = edit.file ?: return null
-        val refusal = BookFileRefusal.of(edit.novelId, file, result) ?: return null
+        val refusal = BookFileRefusal.of(edit.novelId, file, result)
+            ?: if (edit.sourceId != LocalBooks.SOURCE_ID) {
+                BookFileRefusal(edit.novelId, file, BookFileRefusal.Reason.OTHER, null)
+            } else return null
+        stripFile(entry, edit)
+        // Here and not after the sync: the edit has left the queue, and nothing else would remember the answer.
+        fileRefused(refusal, features)
+        return refusal
+    }
+
+    private suspend fun SyncTransaction.stripFile(entry: QueuedEdit, edit: SyncEdit.PutNovel) {
         val rest = edit.copy(file = null)
         if (rest == SyncEdit.PutNovel(rest.novelId, rest.sourceId, rest.novelUrl)) dequeue(listOf(entry.position))
         else replace(entry.copy(edit = rest, batch = null, rejection = null))
-        return refusal
     }
 
     /**
