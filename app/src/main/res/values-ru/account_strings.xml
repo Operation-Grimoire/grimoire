@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Повторите попытку или забудьте их и войдите заново. Это выполнит выход: библиотека останется на этом устройстве, но несинхронизированные изменения могут быть потеряны.</string>
     <string name="account_restore_retry">Повторить</string>
     <string name="account_restore_forget">Забыть сохранённый вход</string>
-    <string name="sync_status_device_limit">Достигнут лимит устройств</string>
-    <string name="sync_status_device_limit_body">Удалите старое устройство или повысьте тариф, затем синхронизируйте снова.</string>
+    <string name="sync_status_paused">Синхронизация приостановлена</string>
+    <string name="sync_status_paused_body">Пробный период или тариф закончился. Выберите тариф, чтобы возобновить синхронизацию.</string>
+    <string name="sync_status_device_off">Это устройство не синхронизируется</string>
+    <string name="sync_status_device_off_body">Выберите в аккаунте устройства для синхронизации.</string>
     <string name="sync_status_book_storage_limit">Хранилище Book Locker заполнено</string>
     <string name="sync_status_book_storage_limit_body">Удалите часть книг или повысьте тариф, затем синхронизируйте снова.</string>
     <string name="book_locker_title">Book Locker</string>

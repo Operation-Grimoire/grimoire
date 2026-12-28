@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Try again, or forget it and sign in from the start. Forgetting it signs you out: your library stays on this device, but unsynced changes may be lost.</string>
     <string name="account_restore_retry">Try again</string>
     <string name="account_restore_forget">Forget saved sign-in</string>
-    <string name="sync_status_device_limit">Device limit reached</string>
-    <string name="sync_status_device_limit_body">Remove an older device or upgrade, then sync again.</string>
+    <string name="sync_status_paused">Sync is paused</string>
+    <string name="sync_status_paused_body">Your trial or plan has ended. Choose a plan to sync again.</string>
+    <string name="sync_status_device_off">This device isn\'t syncing</string>
+    <string name="sync_status_device_off_body">Choose which devices sync in your account.</string>
     <string name="sync_status_book_storage_limit">Book Locker storage full</string>
     <string name="sync_status_book_storage_limit_body">Remove some books or upgrade, then sync again.</string>
     <string name="book_locker_title">Book Locker</string>

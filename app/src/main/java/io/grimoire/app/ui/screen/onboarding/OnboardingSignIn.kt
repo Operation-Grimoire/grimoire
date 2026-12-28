@@ -43,7 +43,6 @@ import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.ui.screen.settings.account.AccountScreenMode
 import io.grimoire.app.ui.screen.settings.account.SyncLine
 import io.grimoire.app.ui.screen.settings.account.mode
-import io.grimoire.app.ui.screen.settings.account.quotaHeadline
 import io.grimoire.app.ui.screen.settings.account.syncLineOf
 import io.grimoire.ui.icon.AccountCircle
 import io.grimoire.ui.icon.AppIcons
@@ -579,7 +578,7 @@ private fun SignedInSummary(
         line is SyncLine.Waiting -> stringResource(R.string.sync_status_waiting)
         line is SyncLine.Retrying -> stringResource(R.string.sync_status_retrying, time(line.next))
         line is SyncLine.Rejected -> stringResource(R.string.sync_status_rejected, line.count)
-        line is SyncLine.Quota -> stringResource(quotaHeadline(line.code))
+        line is SyncLine.Quota -> stringResource(line.headline)
         line == SyncLine.NotProvisioned -> stringResource(R.string.sync_status_not_provisioned)
         line == SyncLine.Deleting -> stringResource(R.string.sync_status_deleting)
         line == SyncLine.AccountUnavailable -> stringResource(R.string.sync_status_account_unavailable)
@@ -591,10 +590,8 @@ private fun SignedInSummary(
     val detailText = when {
         presentation.problemMessageRes != null || presentation.kind == SignedInStatusKind.OFF -> null
         line is SyncLine.Waiting -> line.next?.let { stringResource(R.string.sync_status_waiting_body, time(it)) }
-        line !is SyncLine.Quota -> null
-        line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
-        line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)
-        else -> stringResource(R.string.sync_status_quota_body)
+        line is SyncLine.Quota -> line.detail?.let { stringResource(it) }
+        else -> null
     }
 
     Row(

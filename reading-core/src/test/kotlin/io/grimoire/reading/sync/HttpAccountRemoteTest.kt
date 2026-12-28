@@ -30,6 +30,23 @@ class HttpAccountRemoteTest {
         failure
     }
 
+    @Test fun existingAccountConstructorsAndCopyKeepTheirJvmSignatures() {
+        val usage = AccountUsage(1, 2, 3, 4, 5)
+        val short = AccountSummary(AccountStatus.ACTIVE, "now", usage)
+        val full = AccountSummary(AccountStatus.ACTIVE, "now", usage, true, 10L, 20L)
+        assertNull(short.entitledDevices)
+        assertNull(full.entitledDevices)
+        val type = AccountSummary::class.java
+        val old = arrayOf(AccountStatus::class.java, String::class.java, AccountUsage::class.java,
+            Boolean::class.javaObjectType, Long::class.javaObjectType, Long::class.javaObjectType)
+        assertEquals(full, type.getConstructor(*old).newInstance(AccountStatus.ACTIVE, "now", usage, true, 10L, 20L))
+        val defaults = type.constructors.single { it.parameterCount == 8 && it.isSynthetic }
+        assertEquals(short, defaults.newInstance(AccountStatus.ACTIVE, "now", usage, null, null, null, 56, null))
+        val paused = full.copy(entitledDevices = 0L)
+        val oldCopy = type.declaredMethods.single { it.name == "copy\$default" && it.parameterCount == 9 }
+        assertEquals(paused, oldCopy.invoke(null, paused, null, null, null, null, null, null, 63, null))
+    }
+
     @Test fun getAccountParsesActiveDeletingAndUnknownStatuses() = runBlocking {
         val wire = Wire()
         val remote = HttpAccountRemote("https://sync.example/", { "id-tok" }, wire)

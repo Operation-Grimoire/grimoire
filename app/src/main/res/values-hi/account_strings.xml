@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">फिर से कोशिश करें, या इसे भूलकर शुरू से साइन इन करें। भूलने पर आप साइन आउट हो जाते हैं: आपकी लाइब्रेरी इस डिवाइस पर रहती है, लेकिन जो बदलाव सिंक नहीं हुए हैं वे खो सकते हैं।</string>
     <string name="account_restore_retry">फिर से कोशिश करें</string>
     <string name="account_restore_forget">सहेजा गया साइन इन भूलें</string>
-    <string name="sync_status_device_limit">डिवाइस सीमा पूरी हो गई</string>
-    <string name="sync_status_device_limit_body">कोई पुराना डिवाइस हटाएँ या अपग्रेड करें, फिर दोबारा सिंक करें।</string>
+    <string name="sync_status_paused">सिंक रुका हुआ है</string>
+    <string name="sync_status_paused_body">आपका ट्रायल या प्लान खत्म हो गया है। फिर से सिंक करने के लिए कोई प्लान चुनें।</string>
+    <string name="sync_status_device_off">यह डिवाइस सिंक नहीं हो रहा है</string>
+    <string name="sync_status_device_off_body">अपने खाते में चुनें कि कौन से डिवाइस सिंक हों।</string>
     <string name="sync_status_book_storage_limit">Book Locker स्टोरेज भर गया है</string>
     <string name="sync_status_book_storage_limit_body">कुछ किताबें हटाएँ या अपग्रेड करें, फिर दोबारा सिंक करें।</string>
     <string name="book_locker_title">Book Locker</string>

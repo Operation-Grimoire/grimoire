@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">請重試，或忘記它並重新登入。忘記後會登出：你的書櫃會保留在此裝置上，但未同步的變更可能會遺失。</string>
     <string name="account_restore_retry">重試</string>
     <string name="account_restore_forget">忘記已儲存的登入資訊</string>
-    <string name="sync_status_device_limit">已達裝置數量上限</string>
-    <string name="sync_status_device_limit_body">移除舊裝置或升級方案，然後重新同步。</string>
+    <string name="sync_status_paused">同步已暫停</string>
+    <string name="sync_status_paused_body">試用期或方案已到期。請選擇方案以恢復同步。</string>
+    <string name="sync_status_device_off">這部裝置未同步</string>
+    <string name="sync_status_device_off_body">請在帳戶中選擇要同步的裝置。</string>
     <string name="sync_status_book_storage_limit">Book Locker 儲存空間已滿</string>
     <string name="sync_status_book_storage_limit_body">移除部分書籍或升級方案，然後重新同步。</string>
     <string name="book_locker_title">Book Locker</string>

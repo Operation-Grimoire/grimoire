@@ -293,6 +293,12 @@ class BookLockerTest {
         val quotaFull = failure<BookStorageExceededException> { locker.prepareUpload(file) }
         assertEquals(98_000_000L, quotaFull.bookBytes)
         assertEquals(100_000_000L, quotaFull.bookStorageLimitBytes)
+        assertNull(quotaFull.pause)
+        wire.answer("""{"quotaCode":"book_storage","bookStorageLimitBytes":0}""", 402)
+        assertEquals(SyncPause.PLAN_ENDED, failure<BookStorageExceededException> { locker.prepareUpload(file) }.pause)
+        wire.answer("""{"quotaCode":"devices"}""", 402)
+        wire.answer("{}", 503)
+        assertEquals(SyncPause.UNKNOWN, failure<SyncRemoteException> { locker.prepareUpload(file) }.pause)
         // PlanLimitException(device_limit) on upload is not storage-full: it falls through to SyncRemoteException(QUOTA_EXCEEDED).
         wire.answer("""{"__type":"PlanLimitException","reason":"device_limit","message":"Device limit"}""", 402)
         val deviceLimit = failure<SyncRemoteException> { locker.prepareUpload(file) }

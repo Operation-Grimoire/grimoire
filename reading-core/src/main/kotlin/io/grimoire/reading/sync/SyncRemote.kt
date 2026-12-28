@@ -105,6 +105,10 @@ class SyncRemoteException(
      */
     val throttled: Boolean = false,
 ) : Exception(message ?: failure.name, cause) {
+    /** Explanation of this refusal only. Do not persist it across syncs. */
+    var pause: SyncPause? = SyncPause.forQuota(quotaCode)
+        internal set
+
     /** Includes settled file answers even when a later push or pull failed. */
     var report: SyncReport? = null
         internal set

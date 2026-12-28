@@ -245,6 +245,7 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     settingsPage(route = TopLevelDestination.More.route) {
         key(scrollToTopSignal()) {
             MoreScreen(
+                onNavigateToAccount = { navController.navigate(ROUTE_SETTINGS_ACCOUNT) },
                 onNavigateToUpdates = { navController.navigate(ROUTE_UPDATES) },
                 onNavigateToHistory = { navController.navigate(ROUTE_HISTORY) },
                 onNavigateToDownloads = { navController.navigate(ROUTE_DOWNLOADS) },

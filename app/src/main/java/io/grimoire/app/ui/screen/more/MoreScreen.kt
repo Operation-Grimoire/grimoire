@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.grimoire.app.R
 import io.grimoire.app.ui.settings.SettingEntry
 import io.grimoire.app.ui.settings.SettingsNavRow
+import io.grimoire.app.ui.settings.SettingsNoticeRow
 import io.grimoire.app.ui.settings.SettingsSearchButton
 import io.grimoire.app.ui.settings.SettingsSwitchRow
 import io.grimoire.app.ui.settings.settingAnchor
@@ -57,10 +58,12 @@ fun MoreScreen(
     onNavigateToHistory: () -> Unit,
     onNavigateToDownloads: () -> Unit,
     onNavigateToStatistics: () -> Unit,
+    onNavigateToAccount: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onSearch: () -> Unit,
 ) {
+    val pause by viewModel.pause.collectAsStateWithLifecycle()
     val tiles by viewModel.tiles.collectAsStateWithLifecycle()
     val incognito by viewModel.incognito.collectAsStateWithLifecycle()
 
@@ -97,6 +100,14 @@ fun MoreScreen(
                     icon = AppIcons.VisibilityOff,
                 )
                 Spacer(Modifier.height(24.dp))
+                pause?.let {
+                    SettingsNoticeRow(
+                        entry = SettingEntry.Account,
+                        notice = stringResource(it),
+                        icon = AppIcons.PauseCircle,
+                        onClick = onNavigateToAccount,
+                    )
+                }
                 SettingsNavRow(SettingEntry.Settings, onNavigateToSettings, icon = AppIcons.Settings)
                 SettingsNavRow(SettingEntry.About, onNavigateToAbout, icon = AppIcons.Info)
                 Spacer(Modifier.height(settingsSearchButtonSpace()))

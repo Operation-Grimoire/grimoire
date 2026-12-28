@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">もう一度試すか、ログイン情報を削除して最初からログインしてください。削除するとログアウトされます。ライブラリはこのデバイスに残りますが、未同期の変更が失われる可能性があります。</string>
     <string name="account_restore_retry">再試行</string>
     <string name="account_restore_forget">保存されたログイン情報を削除</string>
-    <string name="sync_status_device_limit">デバイス数の上限に達しました</string>
-    <string name="sync_status_device_limit_body">古いデバイスを削除するかアップグレードしてから、もう一度同期してください。</string>
+    <string name="sync_status_paused">同期は一時停止中です</string>
+    <string name="sync_status_paused_body">試用期間またはプランが終了しました。同期を再開するにはプランを選択してください。</string>
+    <string name="sync_status_device_off">このデバイスは同期していません</string>
+    <string name="sync_status_device_off_body">アカウントで同期するデバイスを選択してください。</string>
     <string name="sync_status_book_storage_limit">Book Locker の容量がいっぱいです</string>
     <string name="sync_status_book_storage_limit_body">本を減らすかアップグレードしてから、もう一度同期してください。</string>
     <string name="book_locker_title">Book Locker</string>

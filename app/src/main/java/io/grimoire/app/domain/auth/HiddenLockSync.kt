@@ -1,6 +1,7 @@
 package io.grimoire.app.domain.auth
 
 import io.grimoire.app.data.sync.SyncRunner
+import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.HiddenLock
 import io.grimoire.reading.sync.HiddenLockView
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +33,7 @@ class RunnerHiddenLockSync(private val runner: SyncRunner) : HiddenLockSync {
     override suspend fun discardSetAside() = runner.discardSetAsideHiddenLock()
 
     override fun requestSync() {
-        runner.syncNow()
+        if ((runner.status.value as? SyncStatus.Failed)?.pause == null) runner.syncNow()
     }
 
     override val synced: Flow<Unit> get() = runner.synced

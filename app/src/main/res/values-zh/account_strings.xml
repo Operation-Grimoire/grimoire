@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">请重试，或忘记它并重新登录。忘记后会退出登录：你的书库会保留在此设备上，但未同步的更改可能会丢失。</string>
     <string name="account_restore_retry">重试</string>
     <string name="account_restore_forget">忘记已保存的登录信息</string>
-    <string name="sync_status_device_limit">已达设备数量上限</string>
-    <string name="sync_status_device_limit_body">移除旧设备或升级套餐，然后重新同步。</string>
+    <string name="sync_status_paused">同步已暂停</string>
+    <string name="sync_status_paused_body">试用期或套餐已到期。请选择套餐以恢复同步。</string>
+    <string name="sync_status_device_off">此设备未同步</string>
+    <string name="sync_status_device_off_body">请在账号中选择要同步的设备。</string>
     <string name="sync_status_book_storage_limit">Book Locker 存储空间已满</string>
     <string name="sync_status_book_storage_limit_body">移除部分图书或升级套餐，然后重新同步。</string>
     <string name="book_locker_title">Book Locker</string>

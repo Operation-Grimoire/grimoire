@@ -430,11 +430,24 @@ class LibraryViewModel @Inject constructor(
         _cloudProblem.value = null
     }
 
+    private val _queuedDownloads = MutableStateFlow<Int?>(null)
+
+    /** How many novels the last bulk download took, until it was said. */
+    val queuedDownloads: StateFlow<Int?> = _queuedDownloads.asStateFlow()
+
+    fun consumeQueuedDownloads() {
+        _queuedDownloads.value = null
+    }
+
     fun downloadNovels(ids: Set<Long>) = viewModelScope.launch {
         val inCloud = novels.value.orEmpty().filter { it.id in ids && it.cloudKey in cloudBooks.value }
+        val cloudIds = inCloud.map { it.id }.toSet()
+        val queued = bulkDownloads(ids, cloudIds) { id ->
+            novelDao.original(id) != null || novelDao.getById(id)?.sourceId in epubSourceIds.value
+        }
+        if (queued.isNotEmpty()) _queuedDownloads.value = queued.size
         if (inCloud.isNotEmpty()) launch { cloud.download(inCloud.map { it.cloudKey })?.let { _cloudProblem.value = it } }
-        (ids - inCloud.map { it.id }.toSet()).forEach { id ->
-            if (novelDao.original(id) != null || novelDao.getById(id)?.sourceId in epubSourceIds.value) return@forEach
+        (queued - cloudIds).forEach { id ->
             val chapters = chapterDao.getChaptersOnce(id).filter { !it.locked }
             if (chapters.isNotEmpty()) downloadManager.enqueue(chapters)
         }
@@ -557,3 +570,7 @@ class LibraryViewModel @Inject constructor(
         authManager.unlock()
     }
 }
+
+/** Which of [ids] a bulk download takes: those in the Book Locker, and those with chapters. A whole [book] from a source is left out. */
+internal suspend fun bulkDownloads(ids: Set<Long>, inCloud: Set<Long>, book: suspend (Long) -> Boolean): Set<Long> =
+    ids.filterTo(mutableSetOf()) { it in inCloud || !book(it) }

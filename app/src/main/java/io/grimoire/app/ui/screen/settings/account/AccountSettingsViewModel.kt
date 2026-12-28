@@ -13,12 +13,15 @@ import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.data.sync.SyncStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -57,12 +60,26 @@ internal fun bookLockerStorageLine(
     locker: AccountBookLocker?,
 ): BookLockerUsage? {
     val signedIn = state.account as? AccountState.SignedIn ?: return null
+    if ((state.sync as? SyncStatus.Failed)?.pause != null) return null
     val current = locker?.takeIf { it.account == signedIn.account.subject } ?: return null
     if (!current.enabled) return null
     val usage = current.usage ?: return null
     if (usage.usedBytes < 0 || usage.limitBytes <= 0) return null
     return usage
 }
+
+/** "Save books automatically" is shown when the service takes such files, and always while it is on. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun showSaveSourceBooks(
+    state: Flow<AccountSyncState>, locker: BookLockerSync, autoUpload: Flow<Boolean>,
+): Flow<Boolean> = combine(
+    state.map { (it.account as? AccountState.SignedIn)?.account?.subject }.distinctUntilChanged(), locker.version, autoUpload,
+) { account, _, on -> account to on }
+    .mapLatest { (account, on) -> account != null && (on || locker.takesSourceBooks(account)) }
+
+/** Turning it off needs nothing. Turning it on needs a Book Locker and a library that syncs. */
+internal fun canSwitchSaveSourceBooks(on: Boolean, usage: BookLockerUsage?, state: AccountSyncState): Boolean =
+    on || usage != null && !state.libraryChoice
 
 /**
  * The account screen and the settings row that leads to it. Sign-in and sign-out finish
@@ -79,6 +96,10 @@ class AccountSettingsViewModel @Inject constructor(
 
     val autoUploadSourceBooks = library.autoUploadSourceBooks.changes()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val showSaveSourceBooks: StateFlow<Boolean> =
+        showSaveSourceBooks(sync.state, bookLocker, library.autoUploadSourceBooks.changes())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     fun setAutoUpload(value: Boolean) {
         viewModelScope.launch { library.autoUploadSourceBooks.set(value) }
@@ -104,7 +125,11 @@ class AccountSettingsViewModel @Inject constructor(
         storageWatchJob = viewModelScope.launch {
             combine(
                 sync.state
-                    .map { (it.account as? AccountState.SignedIn)?.account?.subject to (it.sync != SyncStatus.Off) }
+                    .map {
+                        val paused = (it.sync as? SyncStatus.Failed)?.pause != null
+                        val subject = (it.account as? AccountState.SignedIn)?.account?.subject
+                        subject.takeUnless { paused } to (it.sync != SyncStatus.Off && it.sync != SyncStatus.Syncing)
+                    }
                     .distinctUntilChanged(),
                 syncNetwork.snapshot
                     .map { it.state == NetworkState.USABLE }
@@ -134,8 +159,9 @@ class AccountSettingsViewModel @Inject constructor(
     }
 
     fun syncNow() {
+        val paused = (state.value.sync as? SyncStatus.Failed)?.pause != null
         sync.syncNow()
-        if (syncNetwork.current == NetworkState.USABLE && bookLockerUsage.value == null) {
+        if (!paused && syncNetwork.current == NetworkState.USABLE && bookLockerUsage.value == null) {
             refreshBookLocker()
         }
     }

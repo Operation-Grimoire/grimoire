@@ -123,7 +123,9 @@ class BookStorageExceededException(
     val bookBytes: Long?,
     val bookStorageLimitBytes: Long?,
     message: String,
-) : BookLockerException(message)
+) : BookLockerException(message) {
+    val pause: SyncPause? get() = SyncPause.forQuota("book_storage", bookStorageLimitBytes = bookStorageLimitBytes)
+}
 
 /** The file was removed under a takedown notice and cannot be stored again for this novel (HTTP 403). */
 class BookFileBlockedException(val novelId: String?, message: String) : BookLockerException(message)

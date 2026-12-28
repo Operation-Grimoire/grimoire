@@ -63,6 +63,17 @@ internal fun sourceBookAction(
     else -> SourceBookAction.FIND_SOURCE
 }
 
+/** Whether the overflow menu offers to get the book again: its source is [installed] and its file is here. */
+internal fun canRedownloadBook(file: BookFileView?, installed: Boolean): Boolean = installed && file?.local == true
+
+/** Whether the page has the download of the book itself. For a file that is here the menu starts
+ * it, and the page shows only how it goes. */
+internal fun showEpubDownload(
+    action: SourceBookAction?, file: BookFileView?, installed: Boolean, showBookLocker: Boolean, state: BookDownloadState,
+): Boolean = action == SourceBookAction.DOWNLOAD ||
+    installed && action == SourceBookAction.READ && !showBookLocker ||
+    canRedownloadBook(file, installed) && (state is BookDownloadState.Downloading || state is BookDownloadState.Error)
+
 /** Before a first download the resume label can arrive ahead of all the chapters. */
 internal fun cloudReadLabel(view: BookFileView): ReadButtonLabel {
     val number = view.resumeNumber?.takeIf { it > 0 }

@@ -32,7 +32,47 @@ data class AccountSummary(
     val bookBytes: Long? = null,
     /** The account's Book Locker limit, in bytes. */
     val bookStorageLimitBytes: Long? = null,
-)
+    /** Devices the plan allows, distinct from the number registered in [usage]. */
+    val entitledDevices: Long?,
+) {
+    // Keep the six-argument constructor and its Kotlin default-argument entry point for Desktop.
+    constructor(
+        status: AccountStatus,
+        createdAt: String,
+        usage: AccountUsage,
+        bookLockerEnabled: Boolean? = null,
+        bookBytes: Long? = null,
+        bookStorageLimitBytes: Long? = null,
+    ) : this(status, createdAt, usage, bookLockerEnabled, bookBytes, bookStorageLimitBytes, null)
+
+    @Deprecated("Binary compatibility for existing clients", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        status: AccountStatus = this.status,
+        createdAt: String = this.createdAt,
+        usage: AccountUsage = this.usage,
+        bookLockerEnabled: Boolean? = this.bookLockerEnabled,
+        bookBytes: Long? = this.bookBytes,
+        bookStorageLimitBytes: Long? = this.bookStorageLimitBytes,
+    ) = AccountSummary(status, createdAt, usage, bookLockerEnabled, bookBytes, bookStorageLimitBytes, entitledDevices)
+}
+
+/** What a device refusal tells us. Only a fresh account answer can explain it. */
+enum class SyncPause {
+    PLAN_ENDED, DEVICE, UNKNOWN;
+
+    companion object {
+        fun forQuota(code: String?, entitledDevices: Long? = null, bookStorageLimitBytes: Long? = null): SyncPause? =
+            when (code) {
+                "devices", "device_limit" -> when (entitledDevices) {
+                    null -> UNKNOWN
+                    0L -> PLAN_ENDED
+                    else -> DEVICE
+                }
+                "book_storage" -> if (bookStorageLimitBytes == 0L) PLAN_ENDED else null
+                else -> null
+            }
+    }
+}
 
 /** One registered device returned by `GET /v1/devices`. */
 data class RegisteredDevice(

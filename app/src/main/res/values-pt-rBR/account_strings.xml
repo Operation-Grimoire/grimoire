@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Tente novamente ou esqueça-a e entre do zero. Esquecê-la desconecta você: sua biblioteca continua neste dispositivo, mas alterações não sincronizadas podem ser perdidas.</string>
     <string name="account_restore_retry">Tentar novamente</string>
     <string name="account_restore_forget">Esquecer sessão salva</string>
-    <string name="sync_status_device_limit">Limite de dispositivos atingido</string>
-    <string name="sync_status_device_limit_body">Remova um dispositivo antigo ou faça upgrade e sincronize de novo.</string>
+    <string name="sync_status_paused">Sincronização pausada</string>
+    <string name="sync_status_paused_body">Seu período de teste ou plano terminou. Escolha um plano para voltar a sincronizar.</string>
+    <string name="sync_status_device_off">Este dispositivo não está sincronizando</string>
+    <string name="sync_status_device_off_body">Escolha na sua conta quais dispositivos sincronizar.</string>
     <string name="sync_status_book_storage_limit">Armazenamento do Book Locker cheio</string>
     <string name="sync_status_book_storage_limit_body">Remova alguns livros ou faça upgrade e sincronize de novo.</string>
     <string name="book_locker_title">Book Locker</string>

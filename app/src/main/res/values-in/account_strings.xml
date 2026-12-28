@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Coba lagi, atau lupakan sesi ini dan masuk dari awal. Melupakannya akan membuat Anda keluar: pustaka Anda tetap ada di perangkat ini, tetapi perubahan yang belum disinkronkan mungkin hilang.</string>
     <string name="account_restore_retry">Coba lagi</string>
     <string name="account_restore_forget">Lupakan sesi tersimpan</string>
-    <string name="sync_status_device_limit">Batas perangkat tercapai</string>
-    <string name="sync_status_device_limit_body">Hapus perangkat lama atau tingkatkan paket, lalu sinkronkan lagi.</string>
+    <string name="sync_status_paused">Sinkronisasi dijeda</string>
+    <string name="sync_status_paused_body">Masa uji coba atau paket Anda telah berakhir. Pilih paket untuk menyinkronkan lagi.</string>
+    <string name="sync_status_device_off">Perangkat ini tidak disinkronkan</string>
+    <string name="sync_status_device_off_body">Pilih perangkat yang akan disinkronkan di akun Anda.</string>
     <string name="sync_status_book_storage_limit">Penyimpanan Book Locker penuh</string>
     <string name="sync_status_book_storage_limit_body">Hapus beberapa buku atau tingkatkan paket, lalu sinkronkan lagi.</string>
     <string name="book_locker_title">Book Locker</string>

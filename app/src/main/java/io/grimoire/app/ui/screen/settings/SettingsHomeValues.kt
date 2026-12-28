@@ -13,7 +13,6 @@ import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.ui.screen.settings.account.AccountRowLine
 import io.grimoire.app.ui.screen.settings.account.SyncLine
 import io.grimoire.app.ui.screen.settings.account.accountRowLine
-import io.grimoire.app.ui.screen.settings.account.quotaHeadline
 import io.grimoire.app.ui.screen.settings.account.syncLineOf
 import io.grimoire.app.util.AppLocale
 import io.grimoire.ui.component.localizedDisplayName
@@ -72,7 +71,10 @@ internal fun accountValue(state: AccountSyncState): HomeValue? = when (accountRo
         HomeValue(text(R.string.settings_value_signed_out), spoken = text(R.string.settings_account_expired), isError = true)
     AccountRowLine.RESTORE_FAILED -> needsAttention(text(R.string.account_restore_failed_title))
     AccountRowLine.LIBRARY_CHOICE -> needsAttention(text(R.string.account_library_choice_title))
-    AccountRowLine.LIMIT -> needsAttention(text(quotaHeadline((syncLineOf(state.sync) as? SyncLine.Quota)?.code)))
+    AccountRowLine.LIMIT -> (syncLineOf(state.sync) as SyncLine.Quota).let { line ->
+        if (line.pause != null) HomeValue(text(line.headline), isError = true)
+        else needsAttention(text(line.headline))
+    }
     AccountRowLine.REJECTED ->
         needsAttention(text(R.string.sync_status_rejected, (syncLineOf(state.sync) as? SyncLine.Rejected)?.count ?: 0))
     AccountRowLine.SYNC_FAILED -> HomeValue(text(R.string.settings_value_sync_failed), isError = true)

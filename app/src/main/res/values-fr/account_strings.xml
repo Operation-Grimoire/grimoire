@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Réessayez, ou oubliez-la et reconnectez-vous depuis le début. L’oublier vous déconnecte : votre bibliothèque reste sur cet appareil, mais des modifications non synchronisées risquent d’être perdues.</string>
     <string name="account_restore_retry">Réessayer</string>
     <string name="account_restore_forget">Oublier la session enregistrée</string>
-    <string name="sync_status_device_limit">Limite d\'appareils atteinte</string>
-    <string name="sync_status_device_limit_body">Retirez un ancien appareil ou changez de forfait, puis synchronisez à nouveau.</string>
+    <string name="sync_status_paused">Synchronisation en pause</string>
+    <string name="sync_status_paused_body">Votre essai ou votre forfait a pris fin. Choisissez un forfait pour reprendre la synchronisation.</string>
+    <string name="sync_status_device_off">Cet appareil ne se synchronise pas</string>
+    <string name="sync_status_device_off_body">Choisissez les appareils à synchroniser dans votre compte.</string>
     <string name="sync_status_book_storage_limit">Stockage Book Locker plein</string>
     <string name="sync_status_book_storage_limit_body">Supprimez des livres ou changez de forfait, puis synchronisez à nouveau.</string>
     <string name="book_locker_title">Book Locker</string>

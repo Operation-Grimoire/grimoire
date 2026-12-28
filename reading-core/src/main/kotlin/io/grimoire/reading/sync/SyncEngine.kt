@@ -1750,7 +1750,8 @@ class SyncEngine(
     /**
      * The service refused the Book Locker file of a [PutNovel][SyncEdit.PutNovel]. The file
      * leaves the edit, which goes again without it: the novel's other fields are not held
-     * back by a file. Null for any other refusal.
+     * back by a file. For an import null when the refusal is about something else than the file. The file of a
+     * source book goes with any refusal, as [BookFileRefusal.Reason.OTHER].
      */
     private suspend fun SyncTransaction.fileRefused(
         entry: QueuedEdit, result: EditResult.Rejected, features: SyncFeatures,

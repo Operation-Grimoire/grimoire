@@ -44,6 +44,10 @@ class SettingsHomeValuesTest {
         )
         assertEquals(HomeValue(text(R.string.settings_value_sync_failed), isError = true), failed(null))
         assertEquals(
+            HomeValue(text(R.string.sync_status_paused), isError = true),
+            failed(RemoteFailure.QUOTA_EXCEEDED, quota = "devices"),
+        )
+        assertEquals(
             HomeValue(attention, text(R.string.sync_quota_novels), isError = true),
             failed(RemoteFailure.QUOTA_EXCEEDED, quota = "novels"),
         )

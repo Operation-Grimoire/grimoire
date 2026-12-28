@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">حاول مجددًا، أو انسَها وسجّل الدخول من البداية. نسيانها يسجّل خروجك: تبقى مكتبتك على هذا الجهاز، لكن قد تفقد التغييرات التي لم تتم مزامنتها.</string>
     <string name="account_restore_retry">حاول مجددًا</string>
     <string name="account_restore_forget">نسيان بيانات الدخول المحفوظة</string>
-    <string name="sync_status_device_limit">تم بلوغ حد الأجهزة</string>
-    <string name="sync_status_device_limit_body">أزل جهازًا قديمًا أو قم بالترقية، ثم زامن مجددًا.</string>
+    <string name="sync_status_paused">المزامنة متوقفة مؤقتًا</string>
+    <string name="sync_status_paused_body">انتهت الفترة التجريبية أو الخطة. اختر خطة لاستئناف المزامنة.</string>
+    <string name="sync_status_device_off">هذا الجهاز لا يزامن البيانات</string>
+    <string name="sync_status_device_off_body">اختر في حسابك الأجهزة التي تريد مزامنتها.</string>
     <string name="sync_status_book_storage_limit">مساحة تخزين Book Locker ممتلئة</string>
     <string name="sync_status_book_storage_limit_body">أزل بعض الكتب أو قم بالترقية، ثم زامن مجددًا.</string>
     <string name="book_locker_title">Book Locker</string>

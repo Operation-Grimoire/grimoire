@@ -55,6 +55,18 @@ internal fun SettingsNavRow(
     }
 }
 
+/** A link with a notice that needs to wrap below the title, even on a narrow screen. */
+@Composable
+internal fun SettingsNoticeRow(entry: SettingEntry, notice: String, icon: ImageVector, onClick: () -> Unit) {
+    ListItem(
+        leadingContent = { Icon(icon, contentDescription = null) },
+        headlineContent = { Text(entry.titleText) },
+        supportingContent = { Text(notice) },
+        trailingContent = { Icon(AppIcons.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.settingAnchor(entry).clickable(onClick = onClick),
+    )
+}
+
 /** A setting changed in a dialog, or one that only shows its [value]. */
 @Composable
 internal fun SettingsValueRow(

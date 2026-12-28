@@ -57,6 +57,9 @@ internal enum class SettingNeed {
     SignedIn,
     ExtensionSync,
 
+    /** The service takes the files of source books, or the setting is on. */
+    SourceBooks,
+
     /** No PIN for hidden categories yet. */
     NoPin,
 
@@ -144,7 +147,7 @@ internal enum class SettingEntry(
         words = R.string.search_words_github, needs = SettingNeed.GitHub,
     ),
 
-    SaveSourceBooks(SettingsPage.Account, R.string.source_book_auto, needs = SettingNeed.SignedIn),
+    SaveSourceBooks(SettingsPage.Account, R.string.source_book_auto, needs = SettingNeed.SourceBooks),
     SyncExtensions(SettingsPage.Account, R.string.extsync_title, needs = SettingNeed.ExtensionSync),
     SyncNow(SettingsPage.Account, R.string.account_sync_now, needs = SettingNeed.SignedIn),
     SignOut(

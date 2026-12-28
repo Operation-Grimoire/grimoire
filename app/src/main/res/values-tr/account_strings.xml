@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Yeniden dene ya da onu unutup baştan oturum aç. Unutmak oturumunu kapatır: kitaplığın bu cihazda kalır ama eşitlenmemiş değişiklikler kaybolabilir.</string>
     <string name="account_restore_retry">Yeniden dene</string>
     <string name="account_restore_forget">Kayıtlı oturumu unut</string>
-    <string name="sync_status_device_limit">Cihaz sınırına ulaşıldı</string>
-    <string name="sync_status_device_limit_body">Eski bir cihazı kaldırın veya planınızı yükseltin, sonra yeniden eşitleyin.</string>
+    <string name="sync_status_paused">Eşitleme duraklatıldı</string>
+    <string name="sync_status_paused_body">Deneme süreniz veya planınız sona erdi. Yeniden eşitlemek için bir plan seçin.</string>
+    <string name="sync_status_device_off">Bu cihaz eşitlenmiyor</string>
+    <string name="sync_status_device_off_body">Hangi cihazların eşitleneceğini hesabınızdan seçin.</string>
     <string name="sync_status_book_storage_limit">Book Locker depolama alanı dolu</string>
     <string name="sync_status_book_storage_limit_body">Bazı kitapları kaldırın veya planınızı yükseltin, sonra yeniden eşitleyin.</string>
     <string name="book_locker_title">Book Locker</string>

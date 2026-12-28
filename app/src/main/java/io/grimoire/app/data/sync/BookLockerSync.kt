@@ -18,6 +18,7 @@ import io.grimoire.reading.sync.BookLockerRemote
 import io.grimoire.reading.sync.BookLockerUnavailableException
 import io.grimoire.reading.sync.BookNotFoundException
 import io.grimoire.reading.sync.BookStorageExceededException
+import io.grimoire.reading.sync.SyncPause
 import io.grimoire.reading.sync.DeletedBookFile
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.NovelFile
@@ -49,7 +50,11 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
 /** Why a book's file is not in the Book Locker, or could not come from it. */
-enum class BookFileProblem {
+enum class BookFileProblem(val pause: SyncPause? = null) {
+    PLAN_ENDED(SyncPause.PLAN_ENDED),
+    DEVICE(SyncPause.DEVICE),
+    PAUSED(SyncPause.UNKNOWN),
+
     /** Larger than the Book Locker takes (100 MB). */
     TOO_LARGE,
 
@@ -69,7 +74,11 @@ enum class BookFileProblem {
     DAMAGED,
 
     /** The network or the service failed: it is tried again later. */
-    FAILED,
+    FAILED;
+
+    companion object {
+        fun paused(reason: SyncPause) = entries.first { it.pause == reason }
+    }
 }
 
 /** What one book's file is doing on this device. */
@@ -312,6 +321,9 @@ class BookLockerSync(
         touched()
     }
 
+    /** Whether the service takes the files of source books of [account]. It may say so with any sync, see [version]. */
+    internal suspend fun takesSourceBooks(account: String): Boolean = features(account).sourceBookFiles
+
     private suspend fun features(account: String?): SyncFeatures = SqlSyncStore(database).transaction {
         state()?.takeIf { it.account == account }?.features ?: SyncFeatures()
     }
@@ -356,6 +368,16 @@ class BookLockerSync(
             val hash = local?.hash ?: key?.sha256
             val here = hash != null && original(if (source) checkNotNull(local?.file) else novelUrl) != null
             val kept = source || reserved != null && (removed || record != null)
+            // A local import can be waiting even before its first push reaches the service.
+            // A download also needs this account's explicit upload choice.
+            val uploadPending = when {
+                account == null || !here || record?.file != null || removed || reserved?.first == IN_CLOUD -> false
+                source -> local?.favorite == true && local.owner == account && flags.sourceBookFiles
+                else -> sql.query(
+                    "SELECT 1 FROM novels WHERE sourceId=? AND url=? AND favorite=1",
+                    listOf(LOCAL_SOURCE_ID, novelUrl),
+                ) { true }.isNotEmpty()
+            }
             val resume = if (source && cloud != null && !here) records.resume(id) else null
             val chapter = resume?.let { records.chapterState(it.chapterId) }
             // No complete chapter list yet. A finished opening may advance or wrap,
@@ -375,8 +397,7 @@ class BookLockerSync(
                 hasResume = resume != null,
                 resumeNumber = (resume?.chapterNumber ?: chapter?.chapterNumber).takeIf { known },
                 resumeTitle = (resume?.chapterTitle ?: chapter?.chapterTitle).takeIf { known },
-                uploadPending = source && account != null && local?.favorite == true && local.owner == account &&
-                    cloud == null && here && !removed && reserved?.first != IN_CLOUD && flags.sourceBookFiles,
+                uploadPending = uploadPending,
             )
         }
     }
@@ -502,7 +523,12 @@ class BookLockerSync(
     override suspend fun synced(report: SyncReport) {
         val account = session()?.accountId ?: return
         val features = features(account)
-        if (report.completedPull) touched()
+        if (report.completedPull) {
+            _transfers.update { transfers ->
+                transfers.filterValues { it !is BookTransfer.Failed || it.problem.pause == null }
+            }
+            touched()
+        }
         for (conflict in report.fileConflicts) {
             disarm(account, conflict.novelId, conflict.requested.sha256)
             set(conflict.novelId, null)
@@ -635,24 +661,28 @@ class BookLockerSync(
             locker.status()
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (failure: SyncRemoteException) {
+            if (failure.pause != null) throw failure
+            return false
         } catch (_: Exception) {
             return false
         }
         if (!isStillCurrent(session.accountId, generation)) return false
         lastAccount = session.accountId
         recordStatus(session.accountId, status)
-        // The account's locker is off: nothing goes, and nothing is wrong with the books.
-        if (!status.enabled || status.bookStorageLimitBytes == 0L) {
+        // A zero allowance is temporary. Keep source upload choices for the next sync.
+        // An enabled locker may still have an import's bytes, so check those hashes first.
+        val paused = status.bookStorageLimitBytes == 0L
+        if (paused && !status.enabled) throw BookStorageExceededException(status.bookBytes, 0L, "Book Locker paused")
+        if (!status.enabled) {
             for (book in candidates.filter { it.source }) {
                 disarm(session.accountId, book.id, checkNotNull(book.hash))
                 set(book.key, BookTransfer.Failed(BookFileProblem.UNAVAILABLE, upload = true))
             }
-            if (!status.enabled) return false
+            return false
         }
-        // Imports still prepare their hash when capacity is zero: it may already be stored.
-        val waiting = if (status.bookStorageLimitBytes == 0L) candidates.filterNot { it.source } else candidates
-        if (waiting.isEmpty()) return false
-        if (storageFull) {
+        val waiting = if (paused) candidates.filterNot { it.source } else candidates
+        if (storageFull && !paused) {
             val knownUsage = status.bookBytes != null && status.bookStorageLimitBytes != null
             val hasRoom = knownUsage && waiting.any { book ->
                 val size = original(book.path)?.length() ?: 0L
@@ -678,7 +708,7 @@ class BookLockerSync(
             }
             set(book.key, BookTransfer.Uploading)
             var prepared = !book.source
-            val outcome = transfer(upload = true, accountId = session.accountId, generation = generation) {
+            val outcome = transfer(session.accountId, generation, uploadKey = book.key) {
                 // The name is the hash: a file that changed here is not the book's any more, and is not sent.
                 if (LocalBooks.sha256(file) != novelFile.sha256) throw BookFileMismatchException("The original here changed")
                 // Ask the locker directly: if it already holds these bytes, prepareUpload returns exists even at quota;
@@ -716,6 +746,9 @@ class BookLockerSync(
                     if (outcome.problem in STOPPING) break
                 }
             }
+        }
+        if (paused && waiting.size < candidates.size && isStillCurrent(session.accountId, generation)) {
+            throw BookStorageExceededException(status.bookBytes, 0L, "Book Locker paused")
         }
         if (queued) refreshAfterSync = true
         return queued
@@ -803,7 +836,7 @@ class BookLockerSync(
         var outcome: BookTransfer.Failed? = null
         var success = false
         try {
-            outcome = transfer(upload = false, accountId = account, generation = generation) {
+            outcome = transfer(account, generation) {
                 // A source may be replaced on this device during the GET. Only commit under the importer lock.
                 val temp = if (source) File.createTempFile("source-", ".part", destination.parentFile) else destination
                 target = temp
@@ -868,7 +901,7 @@ class BookLockerSync(
         if (!reserved || !isStillCurrent(running.accountId, generation)) return false
         var deletion: DeletedBookFile? = null
         var stale = false
-        val outcome = transfer(upload = false, accountId = running.accountId, generation = generation) {
+        val outcome = transfer(running.accountId, generation) {
             val remote = lockerFor(running)
             deletion = try {
                 if (source) remote.deleteFile(novelId, checkNotNull(displayed?.cloudHash)) else remote.deleteFile(novelId)
@@ -933,11 +966,12 @@ class BookLockerSync(
 
     /** Runs [block], and says what went wrong in it, or null when nothing did. */
     private suspend fun transfer(
-        upload: Boolean,
         accountId: String,
         generation: Long,
+        uploadKey: String? = null,
         block: suspend () -> Unit,
     ): BookTransfer.Failed? {
+        val upload = uploadKey != null
         val problem = try {
             block()
             return null
@@ -946,11 +980,15 @@ class BookLockerSync(
         } catch (_: BookFileTooLargeException) {
             BookFileProblem.TOO_LARGE
         } catch (full: BookStorageExceededException) {
+            if (full.pause != null && uploadKey != null) {
+                if (isStillCurrent(accountId, generation)) set(uploadKey, null)
+                throw full
+            }
             if (isStillCurrent(accountId, generation)) {
                 lastAccount = accountId
                 updateUsage(full.bookBytes, full.bookStorageLimitBytes, accountId)
             }
-            BookFileProblem.STORAGE_FULL
+            full.pause?.let { BookFileProblem.paused(it) } ?: BookFileProblem.STORAGE_FULL
         } catch (_: BookFileBlockedException) {
             BookFileProblem.BLOCKED
         } catch (_: BookLockerUnavailableException) {
@@ -959,12 +997,14 @@ class BookLockerSync(
             BookFileProblem.NOT_FOUND
         } catch (_: BookFileMismatchException) {
             BookFileProblem.DAMAGED
-        } catch (failure: BookTransferException) {
-            if (upload && failure.status in setOf(403, 404, 503)) BookFileProblem.UNAVAILABLE else BookFileProblem.FAILED
         } catch (_: BookLockerException) {
             BookFileProblem.FAILED
         } catch (failure: SyncRemoteException) {
-            when (failure.failure) {
+            if (failure.pause != null && uploadKey != null) {
+                if (isStillCurrent(accountId, generation)) set(uploadKey, null)
+                throw failure
+            }
+            failure.pause?.let { BookFileProblem.paused(it) } ?: when (failure.failure) {
                 RemoteFailure.INVALID, RemoteFailure.QUOTA_EXCEEDED, RemoteFailure.ACCOUNT_UNAVAILABLE -> BookFileProblem.UNAVAILABLE
                 else -> BookFileProblem.FAILED
             }

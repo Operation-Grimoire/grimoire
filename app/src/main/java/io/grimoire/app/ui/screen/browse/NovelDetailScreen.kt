@@ -269,8 +269,7 @@ fun NovelDetailScreen(
         hasGenres = novel.genres.isNotEmpty() || overrides.genres != null,
         hasDescription = !novel.description.isNullOrBlank(),
         showBookLocker = showBookLocker,
-        showEpubDownload = action == SourceBookAction.DOWNLOAD ||
-            (action == SourceBookAction.READ && viewModel.isEpubSource && !showBookLocker),
+        showEpubDownload = showEpubDownload(action, bookFile, viewModel.isEpubSource, showBookLocker, bookDownload),
         showNovelUpdates = nuState !is NuInfoState.Idle && nuState !is NuInfoState.Disabled,
         // The chapters of an EPUB are in its file. Without them there is nothing to count.
         showChapterControls = !sourceBook || chapters.isNotEmpty(),
@@ -609,6 +608,16 @@ fun NovelDetailScreen(
                                         },
                                     )
                                 }
+                                if (canRedownloadBook(bookFile, viewModel.isEpubSource)) {
+                                    val moving = bookFile?.transfer == BookTransfer.Uploading || bookFile?.transfer == BookTransfer.Downloading
+                                    add(
+                                        MenuAction(
+                                            stringResource(R.string.novel_redownload_epub),
+                                            !moving && bookDownload !is BookDownloadState.Downloading,
+                                            viewModel::downloadBook,
+                                        ),
+                                    )
+                                }
                                 if (sourceBook && (savedChapters || bookFile?.local == true) && bookFile?.transfer !is BookTransfer.Uploading) {
                                     add(MenuAction(stringResource(R.string.downloads_delete_download)) {
                                         val shown = bookFile
@@ -805,7 +814,7 @@ fun NovelDetailScreen(
 
                                 DetailItem.EPUB_DOWNLOAD -> EpubDownloadItem(
                                     state = bookDownload,
-                                    hasBook = savedChapters,
+                                    hasBook = savedChapters || bookFile?.local == true,
                                     onDownload = viewModel::downloadBook,
                                     modifier = Modifier.animateItem(),
                                 )

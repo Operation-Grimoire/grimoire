@@ -4,9 +4,12 @@ import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookTransfer
+import io.grimoire.app.data.sync.LOCKER_FILES
 import io.grimoire.app.data.sync.LibraryInstall
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncState
 import io.grimoire.ui.library.CloudBookState.CLOUD_ONLY
 import io.grimoire.ui.library.CloudBookState.DOWNLOADING
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +68,35 @@ class CloudBooksTest {
         assertEquals(mapOf(books[0] to DOWNLOADING), states())
         transfers.value = emptyMap()
         assertEquals(emptyMap<String, Any>(), states())
+    }
+
+    @Test fun `a source EPUB is marked while only the Book Locker has it`() {
+        val id = SyncIds.novelId(7, "/n1")
+        val sha = "a".repeat(64)
+        install.save(NovelEntity(sourceId = 7, url = "/n1", title = "Novel", favorite = true))
+        install.exec(
+            "INSERT INTO sync_novels (id, sourceId, url, inLibrary, membershipRevision, overrides, seq, hlc, generation, fileSha256, fileFormat) " +
+                "VALUES (?, 7, '/n1', 1, 1, 0, 5, '1', 1, ?, 'epub')",
+            id, sha,
+        )
+        assertEquals(mapOf(id to CLOUD_ONLY), states())
+
+        // It is here: the row names the file, and the file is there.
+        install.exec("INSERT INTO novel_files(novelId,sha256,size,format,mediaType,autoUpload,storedAs) SELECT id,?,9,'epub','application/epub+zip',0,'source-1.epub' FROM novels WHERE url='/n1'", sha)
+        assertEquals(mapOf(id to CLOUD_ONLY), states())
+        files += "source-1.epub"
+        assertEquals(emptyMap<String, Any>(), states())
+        install.exec("DELETE FROM novel_files")
+        assertEquals(mapOf(id to CLOUD_ONLY), states())
+
+        // Removed from the Book Locker, and the sync that says so has not come yet.
+        install.sync { saveState(SyncState("owner", "device")) }
+        install.exec(LOCKER_FILES)
+        install.exec("INSERT INTO book_locker_files(account,novelId,state,deletedThrough) VALUES('owner',?,'local',5)", id)
+        assertEquals(emptyMap<String, Any>(), states())
+        // A file that another device sent after that counts again.
+        install.exec("UPDATE sync_novels SET seq=6 WHERE id=?", id)
+        assertEquals(mapOf(id to CLOUD_ONLY), states())
     }
 
     @Test fun `several books are downloaded and the first problem is told`() = runBlocking {

@@ -429,6 +429,8 @@ internal fun readAccountSummary(json: JsonObject): AccountSummary {
     }
     val usage = account.required("usage").obj()
     return AccountSummary(
+        entitledDevices = ((account["entitlements"] as? JsonObject)?.get("devices") as? JsonPrimitive)
+            ?.takeUnless { it.isString }?.longOrNull,
         bookLockerEnabled = account.optional("bookLockerEnabled")?.plain()?.booleanOrNull,
         bookBytes = account.optional("bookBytes")?.long(),
         bookStorageLimitBytes = account.optional("bookStorageLimitBytes")?.long(),

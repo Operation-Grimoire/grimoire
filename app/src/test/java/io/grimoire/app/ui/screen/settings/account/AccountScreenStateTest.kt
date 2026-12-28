@@ -1,6 +1,7 @@
 package io.grimoire.app.ui.screen.settings.account
 
 import io.grimoire.app.R
+import io.grimoire.reading.sync.SyncPause
 import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
@@ -24,6 +25,17 @@ class AccountScreenStateTest {
         val opened = mutableListOf<String>()
         manageAccount { opened.add(it) }
         assertEquals(listOf("https://cloud.grimoireapp.org"), opened)
+    }
+
+    @Test fun savingBooksAutomaticallyCanAlwaysBeTurnedOff() {
+        val signedIn = AccountSyncState(AccountState.SignedIn(AccountInfo("sub", "a@example.com", null)))
+        val usage = BookLockerUsage(1, 10)
+        for (state in listOf(signedIn, signedIn.copy(libraryChoice = true), signedIn.copy(sync = SyncStatus.Offline()), AccountSyncState(AccountState.Expired))) {
+            for (known in listOf(usage, null)) assertTrue(canSwitchSaveSourceBooks(true, known, state))
+        }
+        assertTrue(canSwitchSaveSourceBooks(false, usage, signedIn))
+        assertFalse(canSwitchSaveSourceBooks(false, null, signedIn))
+        assertFalse(canSwitchSaveSourceBooks(false, usage, signedIn.copy(libraryChoice = true)))
     }
 
     private fun failed(failure: RemoteFailure?, next: Long? = null, quotaCode: String? = null) =
@@ -82,21 +94,29 @@ class AccountScreenStateTest {
         assertEquals(SyncLine.Quota(null, null), syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = " ")))
         assertTrue(SyncLine.Quota(null, null).isProblem)
         assertTrue(SyncLine.Quota(null, null).showManageAccount)
-        val deviceLimit = syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "device_limit")) as SyncLine.Quota
-        assertTrue(deviceLimit.isDeviceLimit)
-        assertFalse(deviceLimit.isBookStorageLimit)
-        assertTrue(deviceLimit.isProblem)
-        assertTrue(deviceLimit.showManageAccount)
-        val devicesQuota = syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "devices")) as SyncLine.Quota
-        assertTrue(devicesQuota.isDeviceLimit)
-        assertFalse(devicesQuota.isBookStorageLimit)
-        assertTrue(devicesQuota.isProblem)
-        assertTrue(devicesQuota.showManageAccount)
         val bookStorage = syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "book_storage")) as SyncLine.Quota
-        assertTrue(bookStorage.isBookStorageLimit)
-        assertFalse(bookStorage.isDeviceLimit)
+        assertEquals(R.string.sync_status_book_storage_limit, bookStorage.headline)
+        assertEquals(R.string.sync_status_book_storage_limit_body, bookStorage.detail)
         assertTrue(bookStorage.showManageAccount)
         assertFalse(SyncLine.Synced(1).showManageAccount)
+    }
+
+    @Test fun aDeviceRefusalShowsOnlyWhatTheAccountConfirmed() {
+        fun line(pause: SyncPause?, code: String = "devices") =
+            syncLineOf(failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = code).copy(pause = pause)) as SyncLine.Quota
+        for (unknown in listOf(line(null), line(SyncPause.UNKNOWN), line(null, "device_limit"))) {
+            assertEquals(R.string.sync_status_paused, unknown.headline)
+            assertNull(unknown.detail)
+            assertTrue(unknown.showManageAccount)
+        }
+        val device = line(SyncPause.DEVICE)
+        assertEquals(R.string.sync_status_device_off, device.headline)
+        assertEquals(R.string.sync_status_device_off_body, device.detail)
+        for (ended in listOf(line(SyncPause.PLAN_ENDED), line(SyncPause.PLAN_ENDED, "book_storage"))) {
+            assertEquals(R.string.sync_status_paused, ended.headline)
+            assertEquals(R.string.sync_status_paused_body, ended.detail)
+            assertTrue(ended.showManageAccount)
+        }
     }
 
     @Test fun anyOtherFailureSaysWhenItRunsAgain() {
@@ -117,6 +137,16 @@ class AccountScreenStateTest {
     }
 
     private val signedIn = AccountState.SignedIn(AccountInfo("sub", "a@example.com", null))
+
+    @Test fun moreLinksToTheCurrentPauseOnly() {
+        val paused = failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "devices")
+        val state = AccountSyncState(signedIn, paused)
+        assertEquals(R.string.sync_status_paused, pauseHeadline(state))
+        assertEquals(R.string.sync_status_device_off, pauseHeadline(state.copy(sync = paused.copy(pause = SyncPause.DEVICE))))
+        assertNull(pauseHeadline(state.copy(account = AccountState.SignedOut)))
+        assertNull(pauseHeadline(state.copy(libraryChoice = true)))
+        assertNull(pauseHeadline(state.copy(sync = SyncStatus.Synced(SyncReport(), 1, 2))))
+    }
 
     @Test fun theSettingsRowTellsAnEndedSignInFromNeverSignedIn() {
         assertEquals(AccountRowLine.LOADING, accountRowLine(AccountSyncState()))
@@ -150,6 +180,8 @@ class AccountScreenStateTest {
     @Test fun bookLockerStorageShowsOnlyWhenSignedInAndEnabledWithKnownUsage() {
         val usage = BookLockerUsage(389_000L, 500_000_000L)
         val locker = AccountBookLocker("sub", enabled = true, usage = usage)
+        val paused = failed(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "devices")
+        assertNull(bookLockerStorageLine(AccountSyncState(signedIn, paused), locker))
 
         // Signed in + enabled + matching account -> shown
         assertEquals(usage, bookLockerStorageLine(AccountSyncState(signedIn), locker))

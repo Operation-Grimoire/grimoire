@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">ลองอีกครั้ง หรือลืมข้อมูลนี้แล้วลงชื่อเข้าใช้ใหม่ตั้งแต่ต้น การลืมจะทำให้คุณออกจากระบบ คลังหนังสือยังอยู่ในอุปกรณ์นี้ แต่การเปลี่ยนแปลงที่ยังไม่ได้ซิงค์อาจสูญหาย</string>
     <string name="account_restore_retry">ลองอีกครั้ง</string>
     <string name="account_restore_forget">ลืมการลงชื่อเข้าใช้ที่บันทึกไว้</string>
-    <string name="sync_status_device_limit">ครบจำนวนอุปกรณ์สูงสุดแล้ว</string>
-    <string name="sync_status_device_limit_body">ลบอุปกรณ์เก่าหรืออัปเกรด แล้วซิงค์อีกครั้ง</string>
+    <string name="sync_status_paused">หยุดซิงค์ชั่วคราว</string>
+    <string name="sync_status_paused_body">ช่วงทดลองใช้หรือแพ็กเกจของคุณสิ้นสุดแล้ว เลือกแพ็กเกจเพื่อซิงค์อีกครั้ง</string>
+    <string name="sync_status_device_off">อุปกรณ์นี้ไม่ได้ซิงค์</string>
+    <string name="sync_status_device_off_body">เลือกอุปกรณ์ที่จะซิงค์ในบัญชีของคุณ</string>
     <string name="sync_status_book_storage_limit">พื้นที่จัดเก็บ Book Locker เต็มแล้ว</string>
     <string name="sync_status_book_storage_limit_body">ลบหนังสือบางเล่มหรืออัปเกรด แล้วซิงค์อีกครั้ง</string>
     <string name="book_locker_title">Book Locker</string>

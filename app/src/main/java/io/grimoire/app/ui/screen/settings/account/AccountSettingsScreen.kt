@@ -90,6 +90,7 @@ fun AccountSettingsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val bookLockerUsage by viewModel.bookLockerUsage.collectAsState()
+    val showSaveSourceBooks by viewModel.showSaveSourceBooks.collectAsState()
     val autoUpload by viewModel.autoUploadSourceBooks.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
@@ -100,6 +101,7 @@ fun AccountSettingsScreen(
     AccountSettingsContent(
         state = state,
         bookLockerUsage = bookLockerUsage,
+        showSaveSourceBooks = showSaveSourceBooks,
         autoUpload = autoUpload,
         onAutoUpload = viewModel::setAutoUpload,
         onNavigateBack = onNavigateBack,
@@ -144,6 +146,7 @@ internal fun AccountSettingsContent(
     onForgetSavedSignIn: () -> Unit,
     onDismissProblem: () -> Unit,
     modifier: Modifier = Modifier,
+    showSaveSourceBooks: Boolean = false,
     autoUpload: Boolean = false,
     onAutoUpload: (Boolean) -> Unit = {},
 ) {
@@ -182,6 +185,7 @@ internal fun AccountSettingsContent(
                     state = state,
                     account = (state.account as AccountState.SignedIn).account,
                     bookLockerUsage = bookLockerUsage,
+                    showSaveSourceBooks = showSaveSourceBooks,
                     autoUpload = autoUpload,
                     onAutoUpload = onAutoUpload,
                     onSyncNow = onSyncNow,
@@ -254,6 +258,7 @@ private fun SignedInBody(
     state: AccountSyncState,
     account: AccountInfo,
     bookLockerUsage: BookLockerUsage?,
+    showSaveSourceBooks: Boolean,
     autoUpload: Boolean,
     onAutoUpload: (Boolean) -> Unit,
     onSyncNow: () -> Unit,
@@ -319,14 +324,16 @@ private fun SignedInBody(
     ) {
         Text(stringResource(R.string.book_locker_manage_files))
     }
-    SettingsSwitchRow(
-        entry = SettingEntry.SaveSourceBooks,
-        checked = autoUpload,
-        onCheckedChange = onAutoUpload,
-        subtitle = stringResource(if (autoUpload) R.string.source_book_new_only else R.string.source_book_choose),
-        icon = AppIcons.CloudUpload,
-        enabled = bookLockerUsage != null && !state.libraryChoice,
-    )
+    if (showSaveSourceBooks) {
+        SettingsSwitchRow(
+            entry = SettingEntry.SaveSourceBooks,
+            checked = autoUpload,
+            onCheckedChange = onAutoUpload,
+            subtitle = stringResource(if (autoUpload) R.string.source_book_new_only else R.string.source_book_choose),
+            icon = AppIcons.CloudUpload,
+            enabled = canSwitchSaveSourceBooks(autoUpload, bookLockerUsage, state),
+        )
+    }
     if (extensionSync != null && choices != null) {
         SettingsSwitchRow(
             entry = SettingEntry.SyncExtensions,
@@ -433,7 +440,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
         SyncLine.NotProvisioned -> AppIcons.Schedule to stringResource(R.string.sync_status_not_provisioned)
         SyncLine.Deleting -> AppIcons.WarningAmber to stringResource(R.string.sync_status_deleting)
         SyncLine.AccountUnavailable -> AppIcons.ErrorOutline to stringResource(R.string.sync_status_account_unavailable)
-        is SyncLine.Quota -> AppIcons.WarningAmber to stringResource(quotaHeadline(line.code))
+        is SyncLine.Quota -> AppIcons.WarningAmber to stringResource(line.headline)
         is SyncLine.Failed -> AppIcons.ErrorOutline to (
             line.next?.let { stringResource(R.string.sync_status_failed_retrying, time(it)) }
                 ?: stringResource(R.string.sync_status_failed)
@@ -441,10 +448,8 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
     }
     val detail = when {
         line is SyncLine.Waiting -> line.next?.let { stringResource(R.string.sync_status_waiting_body, time(it)) }
-        line !is SyncLine.Quota -> null
-        line.isDeviceLimit -> stringResource(R.string.sync_status_device_limit_body)
-        line.isBookStorageLimit -> stringResource(R.string.sync_status_book_storage_limit_body)
-        else -> stringResource(R.string.sync_status_quota_body)
+        line is SyncLine.Quota -> line.detail?.let { stringResource(it) }
+        else -> null
     }
     val tint = if (line.isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Column {

@@ -171,7 +171,7 @@ class SourceBookJourneyTest {
                         AccountSettingsContent(
                             AccountSyncState(AccountState.SignedIn(AccountInfo("sample-reader", "Reader", null)), runner.status.value),
                             locker.accountStorage.value?.usage, {}, {}, {}, {}, {}, {}, {}, {},
-                            autoUpload = enabled, onAutoUpload = { scope.launch { pref.set(it) } },
+                            showSaveSourceBooks = true, autoUpload = enabled, onAutoUpload = { scope.launch { pref.set(it) } },
                         )
                     }
                 }
@@ -217,7 +217,10 @@ class SourceBookJourneyTest {
             override val name = "Books"
             override val lang = Language.EN
             override suspend fun getNovelDetails(novel: Novel) = novel
-            override suspend fun getEpub(novel: Novel) = book.readBytes()
+            override suspend fun getEpub(novel: Novel): ByteArray {
+                while (File(root, "slow").exists()) delay(50)
+                return book.readBytes()
+            }
         }
         val ext = LoadedExtension(ExtensionInfo(pkg, source.name, "1", 1, source.javaClass.name, ""), source)
         for (field in listOf("_extensions", "_installedExtensions")) {
@@ -495,6 +498,94 @@ class SourceBookJourneyTest {
         assertEquals(now - "Harbor", marks(novel) - "Harbor")
     }
 
+    /** The source has another file of a book that is here and in the Book Locker, with automatic saving on. */
+    private suspend fun redownload() {
+        val again = "Download EPUB again"
+        val slow = File(root, "slow")
+        fun menu() {
+            compose.onNodeWithContentDescription("More actions").performClick()
+            waitFor("Delete download")
+        }
+        val novel = db.novelDao().upsert(NovelEntity(sourceId = id, url = url, title = "The Lantern Keeper", author = "Nora Bell", favorite = true,
+            thumbnailUrl = cover("lantern")))
+        sync()
+        pref.set(true)
+        book.writeBytes(edition(*earlier))
+        detail(true).use {
+            delay(1000)
+            extension()
+            waitFor("Download EPUB")
+            compose.onNodeWithContentDescription("More actions").performClick()
+            waitFor("Edit details")
+            compose.onNodeWithText(again).assertDoesNotExist()
+            api.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            tap("Download EPUB")
+            until("saved by itself") { locker.view(url, id)?.inCloud == true }
+            waitFor("Saved in your Book Locker")
+            compose.onNodeWithText(again).assertDoesNotExist()
+        }
+        val rows = db.chapterDao().getChaptersOnce(novel)
+        for (index in listOf(0, 3)) db.chapterDao().setRead(rows[index].id, true)
+        db.chapterDao().setReadAnchor(rows[4].id, .3f, 1, 5)
+        sync()
+        val file = checkNotNull(db.novelDao().original(novel))
+        val cloud = checkNotNull(locker.view(url, id)?.cloudHash)
+        val marks = marks(novel)
+        assertEquals(file.sha256, cloud)
+        suspend fun unchanged() {
+            assertEquals(file, db.novelDao().original(novel))
+            assertEquals(cloud, LocalBooks.sha256(File(context.filesDir, "books/${file.storedAs}")))
+            assertEquals(marks, marks(novel))
+            assertEquals(rows.map { it.id }, db.chapterDao().getChapterMetadataOnce(novel).map { it.id })
+        }
+
+        // The page is left while the new file is on its way.
+        book.writeBytes(edition(*winner))
+        slow.createNewFile()
+        detail(true).use {
+            delay(1000)
+            extension()
+            waitFor("Saved in your Book Locker")
+            menu()
+            pictures("17-menu")
+            tap(again)
+            waitFor("Downloading")
+        }
+        slow.delete()
+        delay(1000)
+        unchanged()
+
+        detail(true).use {
+            delay(1000)
+            extension()
+            waitFor("Saved in your Book Locker")
+            // What comes is no book.
+            book.writeText("no book")
+            menu()
+            tap(again)
+            waitFor("Try again.")
+            unchanged()
+            waitFor("Saved in your Book Locker")
+
+            // Then it is another edition of this one.
+            book.writeBytes(edition(*winner))
+            tap(again)
+            until("another edition") { db.novelDao().original(novel)?.sha256 == LocalBooks.sha256(book) }
+            assertFalse(File(context.filesDir, "books/${file.storedAs}").exists())
+            assertEquals(marks, marks(novel))
+            assertEquals(listOf(null, rows[0].id, rows[1].id, rows[3].id, rows[2].id, rows[4].id),
+                db.chapterDao().getChapterMetadataOnce(novel).map { row -> row.id.takeIf { rows.any { old -> old.id == row.id } } })
+            compose.onNodeWithText(again).assertDoesNotExist()
+
+            // The Book Locker keeps its file until the reader takes it out.
+            sync()
+            assertEquals(cloud, locker.view(url, id)?.cloudHash)
+            waitFor("Saved in your Book Locker")
+            compose.onNodeWithText("Remove from Book Locker").assertIsDisplayed()
+            compose.onNodeWithText("Upload to Book Locker").assertDoesNotExist()
+        }
+    }
+
     /** The two halves of a short film: this one saves the book, the other opens it with one tap. */
     private suspend fun filmFirst() {
         val category = db.categoryDao().upsert(CategoryEntity(name = "Fiction"))
@@ -540,7 +631,7 @@ class SourceBookJourneyTest {
 
     @Test fun sourceBooks() = runBlocking {
         val role = args.getString("bookDevice")
-        assumeTrue(role in listOf("first", "second", "away", "legacy", "after416", "earlier", "winner", "changed", "agreed", "film-first", "film-second"))
+        assumeTrue(role in listOf("first", "second", "away", "legacy", "after416", "earlier", "winner", "changed", "agreed", "again", "film-first", "film-second"))
         check(Build.HARDWARE in setOf("goldfish", "ranchu"))
         bindings.onboarding().done.set(true)
         bindings.appPreferences().defaultReposSeeded.set(true)
@@ -566,6 +657,7 @@ class SourceBookJourneyTest {
             else if (role == "winner") winningEdition()
             else if (role == "changed") changedEdition()
             else if (role == "agreed") agreedEdition()
+            else if (role == "again") redownload()
             else if (role == "film-first") filmFirst()
             else if (role == "film-second") filmSecond()
             else {

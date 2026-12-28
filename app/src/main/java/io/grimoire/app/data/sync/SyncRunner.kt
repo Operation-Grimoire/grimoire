@@ -2,6 +2,8 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.syncedChapterUrl
 import io.grimoire.app.data.reading.DeferredChapterRelease
+import io.grimoire.reading.sync.BookStorageExceededException
+import io.grimoire.reading.sync.SyncPause
 import io.grimoire.reading.sync.HiddenLock
 import io.grimoire.reading.sync.HiddenLockView
 import io.grimoire.reading.sync.RecordKind
@@ -134,6 +136,7 @@ sealed interface SyncStatus {
         val at: Long,
         val next: Long?,
         val quotaCode: String? = null,
+        val pause: SyncPause? = SyncPause.forQuota(quotaCode),
     ) : SyncStatus
 }
 
@@ -460,6 +463,12 @@ class SyncRunner(
                         files.upload(connection.session) { engine.queue(it) }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
+                    } catch (full: BookStorageExceededException) {
+                        if (full.pause != null) throw full
+                        false
+                    } catch (failure: SyncRemoteException) {
+                        if (failure.pause != null) throw failure
+                        false
                     } catch (_: Exception) {
                         false
                     }
@@ -782,7 +791,7 @@ class SyncRunner(
      */
     suspend fun sendNow(): Boolean {
         val running = session ?: return false
-        if (!running.waits()) return false
+        if (running.halted || !running.waits()) return false
         if (running.ready && running.full == null) running.request(send = true)
         return true
     }
@@ -805,6 +814,7 @@ class SyncRunner(
      */
     suspend fun sendWaiting(): Sending {
         val running = session ?: return Sending.STOPPED
+        if (running.halted) return Sending.STOPPED
         if (isOffline()) return Sending.LATER
         if (running.busy) {
             val current = running.began
@@ -1215,10 +1225,11 @@ class SyncRunner(
             }
             val failure = outcome.exceptionOrNull()!!
             val refusal = failure as? SyncRemoteException
-            val remote = refusal?.failure
+            val lockerPause = (failure as? BookStorageExceededException)?.pause
+            val remote = if (lockerPause != null) RemoteFailure.QUOTA_EXCEEDED else refusal?.failure
             // A failure caused by going offline or switching networks does not grow backoff.
             val lostOrSwitched = session.offlineDuringCall || isOffline() || network.snapshot.value.generation != callStartGen
-            if (remote == RemoteFailure.UNAVAILABLE && refusal.retryAfterSeconds == null && lostOrSwitched) {
+            if (remote == RemoteFailure.UNAVAILABLE && refusal?.retryAfterSeconds == null && lostOrSwitched) {
                 backingOff = false
                 lastBackoffFailure = null
                 session.needsReconnectSync = true
@@ -1258,7 +1269,9 @@ class SyncRunner(
                 else -> interval
             }
             val failedStatus = SyncStatus.Failed(
-                remote, failure.syncDiagnostic(), now, wait?.let { now + it }, refusal?.quotaCode,
+                remote, failure.syncDiagnostic(), now, wait?.let { now + it },
+                quotaCode = if (lockerPause != null) "book_storage" else refusal?.quotaCode,
+                pause = lockerPause ?: refusal?.pause,
             )
             if (held > 0) heldFailure = failedStatus
             if (backingOff) lastBackoffFailure = failedStatus
@@ -1406,7 +1419,7 @@ class SyncRunner(
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
                 onDeferredReconcileFailure(failure)
-                if (this@SyncRunner.session === session && _status.value != SyncStatus.Syncing) {
+                if (this@SyncRunner.session === session && !session.halted && _status.value != SyncStatus.Syncing) {
                     val now = clock.wallMillis()
                     _status.value = SyncStatus.Failed(
                         failure = null,

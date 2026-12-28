@@ -160,6 +160,15 @@ class SettingsSearchTest {
         assertEquals(setOf(SettingNeed.NoPin), met(hasPin = false, unlocked = true))
     }
 
+    @Test fun savingBooksAutomaticallyIsFoundOnlyWhereItsRowIs() {
+        fun canFind(signedIn: Boolean, shown: Boolean) = SettingEntry.SaveSourceBooks in search(
+            "Save books automatically", met = metNeeds(false, false, signedIn, false, false, sourceBooks = shown),
+        )
+        assertFalse(canFind(false, true))
+        assertFalse(canFind(true, false))
+        assertTrue(canFind(true, true))
+    }
+
     @Test fun extensionSwitchRequiresBothASessionAndAnAdapter() {
         fun canFind(signedIn: Boolean, available: Boolean): Boolean {
             val needs = metNeeds(false, false, signedIn, false, false, extensionSyncAvailable = available)

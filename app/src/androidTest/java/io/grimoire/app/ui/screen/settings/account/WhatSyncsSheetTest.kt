@@ -10,6 +10,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import io.grimoire.app.data.sync.BookLockerUsage
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.ViewCompat
@@ -57,6 +64,25 @@ class WhatSyncsSheetTest {
         compose.onNodeWithText(compose.activity.getString(R.string.book_locker_manage_files))
             .performScrollTo().assertHasClickAction().performClick()
         org.junit.Assert.assertEquals(listOf("https://cloud.grimoireapp.org/account"), opened)
+    }
+
+    @Test fun savingBooksAutomaticallyCanBeTurnedOffWithoutUsageAndIsHiddenWithoutSupport() {
+        val account = AccountSyncState(AccountState.SignedIn(AccountInfo("reader", "reader@example.org", null)), libraryChoice = true)
+        val row = compose.activity.getString(R.string.source_book_auto)
+        var supported by mutableStateOf(false)
+        var on by mutableStateOf(false)
+        compose.setContent {
+            AccountSettingsContent(
+                account, null, {}, {}, {}, {}, {}, {}, {}, {},
+                showSaveSourceBooks = supported || on, autoUpload = on, onAutoUpload = { on = it },
+            )
+        }
+        compose.onNodeWithText(row).assertDoesNotExist()
+        supported = true
+        compose.onNodeWithText(row).performScrollTo().assertIsOff().assertIsNotEnabled()
+        on = true
+        compose.onNodeWithText(row).performScrollTo().assertIsOn().assertIsEnabled().performClick()
+        compose.onNodeWithText(row).assertIsOff().assertIsNotEnabled()
     }
 
     @Test fun lastLineCanBeReadAboveNavigation() {

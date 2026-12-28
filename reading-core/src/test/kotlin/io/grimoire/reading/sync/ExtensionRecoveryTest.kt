@@ -1203,6 +1203,7 @@ class ExtensionRecoveryTest {
             when (request.method) {
                 "PUT" -> SyncHttpResponse(200, "{}")
                 "GET" -> {
+                    if (request.url.endsWith("/v1/account")) return@SyncTransport SyncHttpResponse(402, """{"quotaCode":"devices"}""")
                     pulls++
                     val changes = if (paused) "" else row
                     val seq = if (paused) 0 else 1
@@ -1229,6 +1230,7 @@ class ExtensionRecoveryTest {
         val failure = runCatching { initial.sync() }.exceptionOrNull() as SyncRemoteException
         assertEquals(RemoteFailure.QUOTA_EXCEEDED, failure.failure)
         assertEquals("devices", failure.quotaCode)
+        assertEquals(SyncPause.UNKNOWN, failure.pause)
         assertEquals(1, posts.size)
         assertEquals(before, pulls)
         val frozen = db.outbox.values.single()

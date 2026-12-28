@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.ui.screen.settings.account.detail
+import io.grimoire.app.ui.screen.settings.account.headline
 import io.grimoire.app.auth.account.AccountConfig
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
@@ -43,9 +45,10 @@ import io.grimoire.ui.icon.Smartphone
 import io.grimoire.ui.icon.WarningAmber
 
 /**
- * Whether Novel Detail has something to say about this imported book's file: it has to be
- * downloaded, or it is moving or failed to. A book that is simply here, uploaded or not,
- * needs no card; its actions are in the overflow menu.
+ * Whether Novel Detail has something to say about this book's file. The file of a source book has its
+ * state and its actions on the card, wherever the file is. An imported book has the card when its file has to be
+ * downloaded, or is moving or failed to. One that is simply here, uploaded or not, needs
+ * no card; its actions are in the overflow menu.
  */
 internal fun bookLockerCardVisible(view: BookFileView): Boolean =
     if (view.source) view.local || view.inCloud else view.cloudOnly || view.transfer != null
@@ -81,6 +84,9 @@ internal data class BookLockerCardState(
 internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
     val transfer = view.transfer
     val failed = transfer as? BookTransfer.Failed
+    if (failed?.upload == true && failed.problem.pause != null) {
+        return BookLockerCardState(BookLockerLine.NOT_UPLOADED, failed.problem, showManageAccount = true)
+    }
     val state = when {
         view.source && view.cloudOnly -> BookLockerCardState(BookLockerLine.CLOUD_ONLY, failed?.problem)
         transfer == BookTransfer.Downloading -> BookLockerCardState(BookLockerLine.DOWNLOADING)
@@ -114,10 +120,10 @@ internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
         )
         else -> BookLockerCardState(BookLockerLine.WAITING, failed?.problem)
     }
-    return if (state.problem == BookFileProblem.STORAGE_FULL) {
-        state.copy(showManageAccount = true, storageUsage = view.storageUsage)
-    } else {
-        state
+    return when {
+        state.problem == BookFileProblem.STORAGE_FULL -> state.copy(showManageAccount = true, storageUsage = view.storageUsage)
+        state.problem?.pause != null && view.syncing -> state.copy(showManageAccount = true)
+        else -> state
     }
 }
 
@@ -148,7 +154,7 @@ internal fun BookLockerCard(
             val state = bookLockerCardState(view)
             Line(
                 stringResource(
-                    when (state.line) {
+                    state.problem?.pause?.headline ?: when (state.line) {
                         BookLockerLine.DOWNLOADING -> R.string.book_locker_downloading
                         BookLockerLine.UPLOADING -> R.string.book_locker_uploading
                         BookLockerLine.CLOUD_ONLY -> R.string.book_locker_cloud_only
@@ -169,7 +175,12 @@ internal fun BookLockerCard(
             if (view.transfer == BookTransfer.Downloading || view.transfer == BookTransfer.Uploading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            state.problem?.let { Problem(it, state.storageUsage) }
+            val pause = state.problem?.pause
+            if (pause != null) {
+                pause.detail?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+            } else {
+                state.problem?.let { Problem(it, state.storageUsage) }
+            }
             if (state.showManageAccount) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -253,6 +264,7 @@ private fun Line(text: String, icon: ImageVector, iconTint: Color) {
 @get:StringRes
 internal val BookFileProblem.messageRes: Int
     get() = when (this) {
+        BookFileProblem.PAUSED, BookFileProblem.DEVICE, BookFileProblem.PLAN_ENDED -> checkNotNull(pause).headline
         BookFileProblem.TOO_LARGE -> R.string.book_locker_error_too_large
         BookFileProblem.STORAGE_FULL -> R.string.book_locker_error_full
         BookFileProblem.BLOCKED -> R.string.book_locker_error_blocked

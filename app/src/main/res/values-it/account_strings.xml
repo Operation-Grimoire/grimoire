@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Riprova, oppure dimenticala e accedi da capo. Dimenticarla ti disconnette: la libreria resta su questo dispositivo, ma le modifiche non sincronizzate potrebbero andare perse.</string>
     <string name="account_restore_retry">Riprova</string>
     <string name="account_restore_forget">Dimentica sessione salvata</string>
-    <string name="sync_status_device_limit">Limite di dispositivi raggiunto</string>
-    <string name="sync_status_device_limit_body">Rimuovi un vecchio dispositivo o passa a un piano superiore, poi sincronizza di nuovo.</string>
+    <string name="sync_status_paused">Sincronizzazione in pausa</string>
+    <string name="sync_status_paused_body">La prova o il piano è terminato. Scegli un piano per riprendere la sincronizzazione.</string>
+    <string name="sync_status_device_off">Questo dispositivo non si sincronizza</string>
+    <string name="sync_status_device_off_body">Scegli nel tuo account quali dispositivi sincronizzare.</string>
     <string name="sync_status_book_storage_limit">Spazio Book Locker pieno</string>
     <string name="sync_status_book_storage_limit_body">Rimuovi alcuni libri o passa a un piano superiore, poi sincronizza di nuovo.</string>
     <string name="book_locker_title">Book Locker</string>

@@ -7,6 +7,8 @@ import io.grimoire.reading.sync.ChapterProgress
 import io.grimoire.reading.sync.ExtensionPlatform
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.SyncPause
+import io.grimoire.reading.sync.BookStorageExceededException
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncClock
@@ -78,6 +80,28 @@ class SyncRunnerTest {
         override suspend fun synced(report: SyncReport) { reports += report }
         override suspend fun upload(session: SyncSession, queue: suspend (SyncEdit) -> Unit): Boolean = upload.invoke(queue)
         override fun reset() { resets++ }
+    }
+
+    @Test fun aZeroLockerLimitPausesOnceAndRetriesWithTheSameSession() = runTest {
+        var attempts = 0
+        val books = Books {
+            if (++attempts == 1) throw BookStorageExceededException(100, 0, "Paused")
+            false
+        }
+        val runner = runner(books = books)
+        runner.start(connection)
+        runCurrent()
+        assertEquals(SyncPause.PLAN_ENDED, (runner.status.value as SyncStatus.Failed).pause)
+        assertNull(runner.live.value)
+        runner.changed()
+        advanceTimeBy(INTERVAL * 3)
+        assertEquals(1, attempts)
+        runner.syncNow()
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(2, attempts)
+        assertEquals(0, books.resets)
+        assertEquals(connection, runner.connection)
     }
 
     @Test fun aBookFileThatFailsNeverFailsTheSync() = runTest {

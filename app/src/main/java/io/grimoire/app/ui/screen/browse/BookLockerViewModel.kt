@@ -66,6 +66,11 @@ class BookLockerViewModel @Inject constructor(
 /** An account-wide refusal can stop a sync before the locker gets an answer for this book. */
 internal fun BookFileView.withSyncStatus(status: SyncStatus): BookFileView {
     if (!uploadPending || transfer != null) return this
+    val pause = (status as? SyncStatus.Failed)?.pause
+    if (pause != null) {
+        return copy(transfer = BookTransfer.Failed(BookFileProblem.paused(pause), upload = true), canUpload = false)
+    }
+    if (!source) return this
     val failure = when (status) {
         SyncStatus.Syncing -> return copy(transfer = BookTransfer.Uploading)
         is SyncStatus.Offline -> BookFileProblem.FAILED

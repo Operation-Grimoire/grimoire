@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Versuche es erneut oder vergiss sie und melde dich neu an. Dabei wirst du abgemeldet: Deine Bibliothek bleibt auf diesem Gerät, aber noch nicht synchronisierte Änderungen können verloren gehen.</string>
     <string name="account_restore_retry">Erneut versuchen</string>
     <string name="account_restore_forget">Gespeicherte Anmeldung vergessen</string>
-    <string name="sync_status_device_limit">Gerätelimit erreicht</string>
-    <string name="sync_status_device_limit_body">Entferne ein älteres Gerät oder führe ein Upgrade durch und synchronisiere dann erneut.</string>
+    <string name="sync_status_paused">Synchronisierung pausiert</string>
+    <string name="sync_status_paused_body">Dein Testzeitraum oder Abo ist abgelaufen. Wähle einen Tarif, um wieder zu synchronisieren.</string>
+    <string name="sync_status_device_off">Dieses Gerät synchronisiert nicht</string>
+    <string name="sync_status_device_off_body">Wähle in deinem Konto, welche Geräte synchronisieren.</string>
     <string name="sync_status_book_storage_limit">Book-Locker-Speicher voll</string>
     <string name="sync_status_book_storage_limit_body">Entferne Bücher oder führe ein Upgrade durch und synchronisiere dann erneut.</string>
     <string name="book_locker_title">Book Locker</string>

@@ -675,7 +675,9 @@ name (`storedAs`): a source can change its id or a book its address, and the fil
 it is. The clean-up deletes only names of this form that no row stores. The row also records
 the edition and the automatic save choice at download time.
 The switch defaults to off on each device. Changing it leaves earlier downloads
-alone. Signed-out downloads stay local. Pending uploads belong to one account.
+alone. Its row, and its place in the settings search, exist once the service sent
+`features.sourceBookFiles`, and always while it is on (`showSaveSourceBooks`). Turning it on needs a
+known usage and a library that syncs; turning it off needs nothing. Signed-out downloads stay local. Pending uploads belong to one account.
 A locked hidden shelf and books outside the library are skipped. The Android
 adapter checks account, per-book permission, shelf, membership, local edition,
 removal receipt and feature at preparation, immediately before PUT and again
@@ -722,6 +724,13 @@ another size or format for a hash (the service refuses that as `invalid_file`).
    local build).
 4. A `putNovel` with `file` is queued and pushed in the same sync.
 
+A refused upload with `bookStorageLimitBytes = 0` pauses sync. The file stays here
+and the upload choice stays with its account. Only books waiting for upload
+show the pause on their card. A book kept on this device by choice keeps its
+usual actions. A positive limit still gives the usual storage-full message.
+A pause does not block reading local books, downloading existing files or
+removing them from the locker.
+
 **Competing editions.** Even an applied edit may have won only on other fields.
 Compare the returned hash, size and format. For a different edition the engine
 reports a `BookFileConflict` and refreshes the mirror. Keep the local edition and
@@ -729,7 +738,8 @@ stop uploading it. Only after the reader deletes this download can Continue fetc
 the cloud edition, as described under "Another edition".
 
 **Refusals.** Retry a missing source object once across restarts. A refusal leaves the device
-copy intact. An import still waits for a manual retry or restart. Even with no
+copy intact. An answer of the store that is no success, whichever it is, takes back no choice: a
+source file goes again with the next sync, and nothing repeats the request before that. An import still waits for a manual retry or restart. Even with no
 remaining capacity an enabled locker may already have an import’s bytes.
 `SyncRemoteException.report` carries settled file answers when the subsequent
 pull fails. Consume these just as on a successful sync. Transfer errors identify
@@ -776,6 +786,12 @@ a second check of the account, revision and local edition at commit time.
 **Another edition.** A chapter of a source EPUB has the address `<novel>/<index>`, its position in
 the file from 0, on every device, for a first download and for every later edition. Another file of
 the book can have another chapter there, so the address alone never says which chapter is meant.
+
+A reader gets the file of the source again with "Download EPUB again" in the menu of the book page,
+offered while the source is installed and the original is here. The old file goes only once the new one
+is stored with its chapters: a download that fails or is left changes nothing. The Book Locker keeps the
+file it has, also with automatic saving on. The card then offers to remove that one, and after it to
+upload this one.
 
 *When a device takes another file*, what was read moves once, in the transaction of the import, to
 the positions of the same chapters (`matchEdition`, `SourceEdition`). A chapter is the same one
@@ -899,7 +915,7 @@ thrown without looping.
 | Register | `PUT /v1/devices/{deviceId}` with the platform, app version and name |
 | Push | `POST /v1/sync/push` with the client token, the device id, optional `cursor`, and edits, `hiddenLock`, or `chapterMarks` |
 | Pull | `GET /v1/sync/changes` with `deviceId`, `cursor`, `maxResults`, and optional `blocks=true` |
-| Account summary | `GET /v1/account` -> `AccountSummary(status, createdAt, usage)` (including optional `usage.repos`) |
+| Account summary | `GET /v1/account` -> `AccountSummary` (including optional `usage.repos`, Book Locker storage and `entitlements.devices`) |
 | List extensions | `GET /v1/extensions` with optional `nextToken` and `maxResults` across both kinds -> `AccountExtensions(repos, sources, hasHiddenContent, nextToken)` |
 | List devices | `GET /v1/devices` with `maxResults` (1..100) and optional `nextToken` -> `DeviceListPage` |
 | Delete device | `DELETE /v1/devices/{deviceId}` (204, idempotent) |
@@ -1384,8 +1400,28 @@ from earlier attempts, in place of the success checkmark.
 The screen reads the runner's `SyncStatus`: syncing, the time of the last sync, an
 outage with the time of the next try, and its own line for `SIGNED_OUT`,
 `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE` and
-`QUOTA_EXCEEDED` (with dedicated device-limit and Book Locker storage messaging, the limit's translated name, and a direct Manage account link). "Sync now" also turns sync back on when it
-is off for a signed-in account.
+`QUOTA_EXCEEDED`. A limit offers "Manage account". "Sync now" also turns sync back
+on when it is off for a signed-in account.
+
+**When sync pauses.** HTTP 402 with `quotaCode: devices` can mean the plan ended
+or this device cannot sync. The shared HTTP client reads `GET /v1/account` once
+with the same token. It keeps the original refusal even if that read fails.
+`AccountSummary.entitledDevices` comes from `account.entitlements.devices`.
+The registered count in `usage.devices` cannot explain the refusal.
+
+| Entitled devices | `SyncRemoteException.pause` | What the reader sees |
+| --- | --- | --- |
+| Zero | `PLAN_ENDED` | Sync is paused. Choose a plan to sync again. |
+| Any other number | `DEVICE` | This device isn't syncing. Choose devices in the account. |
+| Missing or unreadable | `UNKNOWN` | Sync is paused, with only the Manage account button. |
+
+The explanation belongs to this answer. Android shows it in Account & sync,
+during setup and on the Book Locker card. More and Settings show the headline.
+The runner closes the live connection and stops automatic attempts, including
+send-on-leave work. The account stays signed in. The mirror keeps recording
+changes, including reading progress, and pending extension pushes keep their
+tokens. After renewal, tap "Sync now" or reopen the app in a new process.
+A successful sync replaces the failure. No reason is saved across restarts.
 
 If Android ends the app while the person is in the browser, Cardea starts the app with
 the answer, and `MainActivity` finishes the sign-in with it. Nothing logs an

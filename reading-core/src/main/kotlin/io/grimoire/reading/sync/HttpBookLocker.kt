@@ -232,8 +232,8 @@ class HttpBookLocker private constructor(
             val said = "Book Locker request to $host failed (HTTP ${response.status})"
             val storageExceeded = type == "BookStorageExceededException" ||
                 (type == "PlanLimitException" && reason == "book_storage") ||
-                (type == "ServiceQuotaExceededException" && quotaCode == "book_storage") ||
-                (upload && type == null && response.status == 402)
+                (quotaCode == "book_storage" && (type == "ServiceQuotaExceededException" || response.status == 402)) ||
+                (upload && type == null && response.status == 402 && quotaCode == null && reason == null)
             return when {
                 response.status == 409 && reason == "file_changed" -> BookFileChangedException(said)
                 storageExceeded ->

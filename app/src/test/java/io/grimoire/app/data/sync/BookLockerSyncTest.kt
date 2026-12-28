@@ -16,6 +16,7 @@ import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.PushResponse
 import io.grimoire.reading.sync.PullResponse
 import io.grimoire.reading.sync.SyncRemoteException
+import io.grimoire.reading.sync.SyncPause
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncEngine
 import io.grimoire.reading.sync.EditResult
@@ -205,6 +206,7 @@ class BookLockerSyncTest {
             BookFileBlockedException(novelId, "Taken down") to BookFileProblem.BLOCKED,
             BookLockerUnavailableException("Off") to BookFileProblem.UNAVAILABLE,
             BookTransferException(500, "Store") to BookFileProblem.FAILED,
+            BookTransferException(503, "Store") to BookFileProblem.FAILED,
         )) {
             runBlocking { sync.uploadAgain(url) }
             locker.uploadFailure = failure
@@ -242,6 +244,19 @@ class BookLockerSyncTest {
         assertEquals(BookTransfer.Failed(BookFileProblem.DAMAGED, upload = true), sync.transfers.value[url])
     }
 
+    @Test fun importsWaitOnlyWhileInTheLibraryWithAnOriginalAndNoCloudCopy() {
+        row(favorite = false)
+        keep()
+        assertFalse(view().uploadPending)
+        install.exec("UPDATE novels SET favorite = 1")
+        assertTrue(view().uploadPending)
+        record(file)
+        assertFalse(view().uploadPending)
+        record(null)
+        place(url)!!.delete()
+        assertFalse(view().uploadPending)
+    }
+
     @Test fun aFileThatLeftTheCloudIsNotUploadedAgainUntilAPersonAsks() {
         row(); keep()
         record(file)
@@ -250,6 +265,7 @@ class BookLockerSyncTest {
         record(null)
         assertEquals(emptyList<SyncEdit>(), upload())
         assertTrue(view().keptLocal)
+        assertFalse(view().uploadPending)
         assertTrue(view().local)
         assertFalse(view().inCloud)
         assertTrue(locker.uploads.isEmpty())
@@ -288,6 +304,7 @@ class BookLockerSyncTest {
         assertEquals(emptyList<SyncEdit>(), upload())
         assertArrayEquals(bytes, place(url)!!.readBytes())
         assertTrue(view().keptLocal)
+        assertFalse(view().uploadPending)
         // Gone already is as good.
         locker.deleteFailure = io.grimoire.reading.sync.BookNotFoundException(novelId, "None")
         assertTrue(sync.removeFromCloud(url))
@@ -1027,6 +1044,7 @@ class BookLockerSyncTest {
 
     @Test fun earlierDownloadsWaitForAnExplicitUploadByTheirOwner() = runBlocking {
         setupSource(owner = null)
+        assertFalse(sourceSync.view(address, source)!!.uploadPending)
         assertFalse(sendSource())
         session = null
         assertFalse(sourceSync.view(address, source)!!.canUpload)
@@ -1042,6 +1060,20 @@ class BookLockerSyncTest {
         assertTrue(sendSource())
         assertArrayEquals(bytes, locker.sent.single())
         assertEquals(file.size, originals.usage())
+    }
+
+    @Test fun aStoreThatIsAwayKeepsTheChoiceForTheNextSync() = runBlocking {
+        setupSource()
+        for (status in listOf(403, 404, 503, 500, null)) {
+            locker.uploadFailure = BookTransferException(status, "Store")
+            assertFalse(sendSource())
+            assertEquals(BookTransfer.Failed(BookFileProblem.FAILED, upload = true), sourceSync.view(address, source)!!.transfer)
+            assertEquals("After $status", "owner", install.text("SELECT uploadAccount FROM novel_files"))
+        }
+        assertEquals("Each sync asks once", 5, locker.calls.count { it.startsWith("upload") })
+        locker.uploadFailure = null
+        assertTrue(sendSource())
+        assertNull(sourceSync.view(address, source)!!.transfer)
     }
 
     @Test fun hiddenAndRemovedBooksNeverSendTheirOriginal() = runBlocking {
@@ -1599,6 +1631,64 @@ class BookLockerSyncTest {
         assertTrue(originals.original(first)!!.delete())
         assertArrayEquals(bytes, originals.original(second)!!.readBytes())
         assertArrayEquals(bytes, originals.original(url)!!.readBytes())
+    }
+
+    @Test fun zeroCapacityDoesNotDisarmASourceOrLatchStorageFull() = runBlocking {
+        setupSource()
+        locker.status = BookLockerStatus(true, 0, 0)
+        val stopped = runCatching { sendSource() }.exceptionOrNull() as BookStorageExceededException
+        assertEquals(SyncPause.PLAN_ENDED, stopped.pause)
+        assertTrue(sourceSync.view(address, source)!!.uploadPending)
+        assertTrue(locker.sent.isEmpty())
+        locker.status = BookLockerStatus(true, 0, 1000000)
+        assertTrue(sendSource())
+        assertArrayEquals(bytes, locker.sent.single())
+    }
+
+    @Test fun aChosenUploadSurvivesAPauseASignOutAndAnotherAccount() = runBlocking {
+        setupSource()
+        locker.status = BookLockerStatus(true, 0, 0)
+        assertTrue(runCatching { sendSource() }.exceptionOrNull() is BookStorageExceededException)
+        sourceSync.reset()
+        session = null
+        assertFalse(sourceSync.view(address, source)!!.uploadPending)
+        // Another reader with a plan: the choice was not theirs.
+        session = SyncSession("other", "https://sync.test") { "token" }
+        flags(true, "other")
+        locker.status = BookLockerStatus(true, 0, 1_000_000)
+        assertFalse(sourceSync.view(address, source)!!.uploadPending)
+        assertFalse(sendSource())
+        assertTrue(locker.sent.isEmpty())
+        sourceSync.reset()
+        session = SyncSession("owner", "https://sync.test") { "token" }
+        flags(true)
+        assertTrue(sourceSync.view(address, source)!!.uploadPending)
+        assertTrue(sendSource())
+        assertArrayEquals(bytes, locker.sent.single())
+    }
+
+    @Test fun aRefusedDeviceStopsUploadsWithoutLosingTheChoice() = runBlocking {
+        setupSource()
+        for (at in listOf("status", "upload")) {
+            val refusal = SyncRemoteException(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "devices")
+            if (at == "status") locker.statusFailure = refusal else locker.uploadFailure = refusal
+            assertEquals(at, refusal, runCatching { sendSource() }.exceptionOrNull())
+            assertNull(at, sourceSync.view(address, source)!!.transfer)
+            assertTrue(at, sourceSync.view(address, source)!!.uploadPending)
+            locker.statusFailure = null
+            locker.uploadFailure = null
+        }
+        assertTrue(sendSource())
+    }
+
+    @Test fun aZeroLimitOnUploadLeavesTheImportReadyForRenewal() {
+        row(); record(); keep()
+        locker.uploadFailure = BookStorageExceededException(200, 0, "Paused")
+        val stopped = runCatching { upload() }.exceptionOrNull() as BookStorageExceededException
+        assertEquals(SyncPause.PLAN_ENDED, stopped.pause)
+        assertNull(view().transfer)
+        locker.uploadFailure = null
+        assertEquals(1, upload().size)
     }
 
     @Test fun reviewImportStillAsksForExistingBytesAtZeroCapacity() {

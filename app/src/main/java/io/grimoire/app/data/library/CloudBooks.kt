@@ -98,6 +98,7 @@ class CloudBooks internal constructor(
             if (transfers.value[url] == BookTransfer.Downloading || fetch(url)) continue
             // Without a reason nobody is signed in, and the Book Locker is out of reach.
             val problem = (transfers.value[url] as? BookTransfer.Failed)?.problem ?: BookFileProblem.FAILED
+            if (problem.pause != null) return problem
             if (first == null) first = problem
             // The rest would only wait for the same.
             if (problem == BookFileProblem.FAILED || problem == BookFileProblem.UNAVAILABLE) break
