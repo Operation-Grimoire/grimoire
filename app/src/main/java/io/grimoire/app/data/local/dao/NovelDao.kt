@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Query
 import androidx.room.Upsert
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.local.entity.NovelFileEntity
 import kotlinx.coroutines.flow.Flow
 
 data class FavoriteKey(val sourceId: Long, val url: String)
@@ -16,6 +17,18 @@ internal const val RETURN_TO_LIBRARY = "UPDATE novels SET favorite = 1 WHERE id 
 
 @Dao
 interface NovelDao {
+    @Upsert
+    suspend fun keepOriginal(file: NovelFileEntity)
+
+    @Query("SELECT * FROM novel_files WHERE novelId = :id")
+    suspend fun original(id: Long): NovelFileEntity?
+
+    @Query("SELECT novelId FROM novel_files")
+    fun sourceBookIds(): Flow<List<Long>>
+
+    @Query("DELETE FROM novel_files WHERE novelId = :id")
+    suspend fun forgetOriginal(id: Long)
+
     @Query("SELECT * FROM novels WHERE favorite = 1 ORDER BY title ASC")
     fun getFavorites(): Flow<List<NovelEntity>>
 
@@ -37,19 +50,23 @@ interface NovelDao {
 
     /**
      * Delete transient web browse rows: not in the library, no fully-read chapter,
-     * no download state, and untouched since [cutoff]. A partial read percentage
-     * does not protect a row — only `read = 1`. Chapters cascade-delete.
+     * no reading place or download state, and untouched since [cutoff].
+     * Chapters cascade-delete, so an unfinished chapter also protects the book.
      * Imported books keep their reading state even after their local files are cleared.
      * Returns the number of novels removed.
      */
     @Query("""
         DELETE FROM novels
         WHERE favorite = 0 AND sourceId != 0
+          AND id NOT IN (SELECT novelId FROM novel_files)
           AND lastAccessedAt < :cutoff
           AND id NOT IN (
               SELECT DISTINCT novelId FROM chapters
-              WHERE read = 1 OR downloadStatus != 0
+              WHERE read = 1 OR readProgress > 0 OR readAnchorItemIndex != 0 OR readAnchorItemOffset != 0
+                 OR downloadStatus != 0 OR id IN (SELECT chapterId FROM reading_checkpoints)
+                 OR id IN (SELECT chapterId FROM reading_states) OR id IN (SELECT chapterId FROM kept_places)
           )
+          AND id NOT IN (SELECT novelId FROM reading_history WHERE novelId IS NOT NULL)
     """)
     suspend fun pruneTransient(cutoff: Long): Int
 
@@ -64,16 +81,20 @@ interface NovelDao {
 
     /**
      * Non-favorite browse rows that a "clear browse data" would remove right now:
-     * no fully-read chapter and no download (matches [pruneTransient]'s protection,
+     * no saved reading place and no download (matches [pruneTransient]'s protection,
      * minus the age filter, since a manual clear ignores the grace window).
      */
     @Query("""
         SELECT COUNT(*) FROM novels
         WHERE favorite = 0 AND sourceId != 0
+          AND id NOT IN (SELECT novelId FROM novel_files)
           AND id NOT IN (
               SELECT DISTINCT novelId FROM chapters
-              WHERE read = 1 OR downloadStatus != 0
+              WHERE read = 1 OR readProgress > 0 OR readAnchorItemIndex != 0 OR readAnchorItemOffset != 0
+                 OR downloadStatus != 0 OR id IN (SELECT chapterId FROM reading_checkpoints)
+                 OR id IN (SELECT chapterId FROM reading_states) OR id IN (SELECT chapterId FROM kept_places)
           )
+          AND id NOT IN (SELECT novelId FROM reading_history WHERE novelId IS NOT NULL)
     """)
     suspend fun countClearableBrowse(): Int
 

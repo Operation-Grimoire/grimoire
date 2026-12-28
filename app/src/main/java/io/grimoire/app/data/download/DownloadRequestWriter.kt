@@ -10,9 +10,11 @@ internal class DownloadRequestWriter(
     private val novelDao: NovelDao,
     private val onAccepted: suspend () -> Unit,
 ) {
+    private suspend fun chapterSource(id: Long) = novelDao.getById(id)?.sourceId?.takeIf { novelDao.original(id) == null }
+
     suspend fun editableChapters(chapters: List<ChapterEntity>): List<ChapterEntity> {
         val sources = chapters.map { it.novelId }.distinct()
-            .associateWith { novelDao.getById(it)?.sourceId }
+            .associateWith { chapterSource(it) }
         return chaptersForDownloadChanges(chapters, sources)
     }
 
@@ -46,13 +48,13 @@ internal class DownloadRequestWriter(
     }
 
     suspend fun retryChapter(chapter: ChapterEntity) {
-        if (canManageDownloads(novelDao.getById(chapter.novelId)?.sourceId) &&
+        if (canManageDownloads(chapterSource(chapter.novelId)) &&
             chapterDao.retryDownload(chapter.id) > 0
         ) onAccepted()
     }
 
     suspend fun retryAll(novelId: Long) {
-        if (canManageDownloads(novelDao.getById(novelId)?.sourceId) && chapterDao.retryAllFailed(novelId) > 0) {
+        if (canManageDownloads(chapterSource(novelId)) && chapterDao.retryAllFailed(novelId) > 0) {
             onAccepted()
         }
     }

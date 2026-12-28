@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">บันทึกหนังสืออัตโนมัติ</string>
+    <string name="source_book_choose">เลือกเป็นรายเล่ม</string>
+    <string name="source_book_new_only">เฉพาะที่ดาวน์โหลดใหม่</string>
+    <string name="source_book_delete_warning">นี่เป็นสำเนาเดียวของหนังสือเล่มนี้ ตำแหน่งที่อ่านและเครื่องหมายจะยังคงอยู่</string>
+    <string name="source_book_delete_unknown">ตรวจสอบ Book Locker ของคุณไม่ได้ นี่อาจเป็นสำเนาเดียวของหนังสือเล่มนี้ ตำแหน่งที่อ่านและเครื่องหมายจะยังคงอยู่</string>
+    <string name="source_book_delete_other_edition">Book Locker ของคุณมีหนังสือเล่มนี้ฉบับอื่น ตำแหน่งที่อ่านและเครื่องหมายจะยังคงอยู่</string>
+</resources>

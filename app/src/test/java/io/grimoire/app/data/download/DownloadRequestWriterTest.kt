@@ -119,6 +119,7 @@ class DownloadRequestWriterTest {
             }
         }
         private val novelDao = dao<NovelDao> { method, args ->
+            if (method == "original") return@dao null
             check(method == "getById") { "Unexpected novel DAO call: $method" }
             val id = args[0] as Long
             NovelEntity(id = id, sourceId = if (id == 2L) LOCAL_SOURCE_ID else 100L, url = "novel-$id", title = "Novel $id")

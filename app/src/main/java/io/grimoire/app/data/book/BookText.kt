@@ -95,8 +95,13 @@ internal class MovedText(private val stored: List<NovelPage>, private val now: L
     }
 }
 
-/** [row] gets the text and the title of [chapter], or a new row does when it is null. */
-internal data class ChapterChange(val row: ChapterEntity?, val url: String, val number: Float, val chapter: BookChapter)
+/**
+ * [row] gets the text and the title of [chapter], or a new row does when it is null. With [reused], another chapter
+ * had the address [url] before, or this one had another address.
+ */
+internal data class ChapterChange(
+    val row: ChapterEntity?, val url: String, val number: Float, val chapter: BookChapter, val reused: Boolean = false,
+)
 
 /**
  * What a book that is keyed by its file does to the [rows] it has. A chapter is known by where the file holds
@@ -112,35 +117,4 @@ internal fun keyedChanges(novelUrl: String, rows: List<ChapterEntity>, parsed: P
         val row = byUrl[urls[index]]
         ChapterChange(row, urls[index], if (row == null || renumber) index + 1f else row.chapterNumber, chapter)
     }
-}
-
-/**
- * What a whole book from a source does to the [rows] it has. Its chapters are known by their number alone, on
- * every device, so another list would hand a read mark to another chapter. The list therefore stays the one
- * earlier versions made: an entry for each document they read, a document the file lists twice there twice.
- *
- * A row gets another text only when it is the same chapter: [stored] is what an earlier version made
- * of the document, or the only chapter with that title. Chapters are added only when all others are the same.
- *
- * [stored] is asked for one row at a time, so that the old text is never in memory as a whole.
- */
-internal suspend fun sourceChanges(novelUrl: String, rows: List<ChapterEntity>, parsed: ParsedBook, stored: suspend (Long) -> List<NovelPage>?): List<ChapterChange> {
-    val byUrl = rows.associateBy { it.url }
-    val order = parsed.readingOrder()
-    fun titles(entry: ListedChapter) = setOfNotNull(entry.title, entry.chapter?.let { parsed.chapters[it].title })
-    val changes = ArrayList<ChapterChange>()
-    val urls = order.indices.map { "$novelUrl/$it" }.toSet()
-    var allSame = rows.all { it.url in urls || stored(it.id) == null }
-    order.forEachIndexed { index, entry ->
-        val url = "$novelUrl/$index"
-        val row = byUrl[url]
-        // A document that shows nothing any more was a chapter, and its number is taken.
-        val chapter = entry.chapter?.let(parsed.chapters::get) ?: BookChapter(entry.title, listOf(BookPage.Text(entry.title)))
-        val text = row?.let { stored(it.id) }
-        val same = text == null || text == chapter.novelPages() || chapter.earlier?.made(text) == true ||
-            rows.count { it.name == row.name } == 1 && order.filter { row.name in titles(it) } == listOf(entry)
-        if (!same) allSame = false
-        else if (text == null || entry.chapter != null) changes += ChapterChange(row, url, index + 1f, chapter)
-    }
-    return if (allSame) changes else changes.filter { it.row != null }
 }

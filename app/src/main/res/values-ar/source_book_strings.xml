@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">حفظ الكتب تلقائيًا</string>
+    <string name="source_book_choose">اختيار لكل كتاب</string>
+    <string name="source_book_new_only">التنزيلات الجديدة فقط</string>
+    <string name="source_book_delete_warning">هذه هي النسخة الوحيدة من الكتاب. سيُحفظ موضع القراءة وعلاماتك.</string>
+    <string name="source_book_delete_unknown">تعذّر التحقق من Book Locker الخاص بك. قد تكون هذه هي النسخة الوحيدة من الكتاب. سيُحفظ موضع القراءة وعلاماتك.</string>
+    <string name="source_book_delete_other_edition">يحتوي Book Locker الخاص بك على طبعة أخرى من هذا الكتاب. سيُحفظ موضع القراءة وعلاماتك.</string>
+</resources>

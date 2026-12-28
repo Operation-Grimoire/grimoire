@@ -183,6 +183,30 @@ class SyncNudgesTest {
         assertTrue(runner.status.value is SyncStatus.Synced)
     }
 
+    @Test fun aDevicePauseStopsTheSocketAndFallbackFetchUntilASuccessfulSync() = runTest {
+        val (runner, nudges) = setUp()
+        nudges.foreground()
+        runner.start(SyncConnection(session(), INTERVAL))
+        runCurrent()
+        assertEquals(1, open().size)
+        remote.refusal = SyncRemoteException(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "devices")
+        runner.nudge()
+        runCurrent()
+        assertNull(runner.live.value)
+        assertEquals(0, open().size)
+        val pulls = remote.pulls()
+        nudges.background()
+        runCurrent()
+        nudges.foreground()
+        advanceTimeBy(5 * 60_000L)
+        assertEquals(pulls, remote.pulls())
+        assertEquals(1, tickets.size)
+        runner.syncNow()
+        runCurrent()
+        assertEquals(1, open().size)
+        assertEquals(2, tickets.size)
+    }
+
     @Test fun aHaltOrStopClosesTheSocket() = runTest {
         val (runner, nudges) = setUp()
         nudges.foreground()

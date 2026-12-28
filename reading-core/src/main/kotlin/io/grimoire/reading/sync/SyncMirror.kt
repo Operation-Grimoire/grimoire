@@ -80,6 +80,18 @@ interface SyncMirror {
         stored(sql, sync, record, previous = record)
 
     /**
+     * Whether the device pulls before [edit] is sent, as it always does for a place. For a chapter whose address
+     * can belong to another one on another device: what the edit has to say depends on what is there.
+     */
+    suspend fun looksFirst(sql: SyncSql, sync: SyncTransaction, edit: SyncEdit): Boolean = false
+
+    /**
+     * The service refused the Book Locker file of a novel, and the file left the queue in this transaction. What
+     * the device has to remember of that is written here: the app can stop before it reads the report of the sync.
+     */
+    suspend fun fileRefused(sql: SyncSql, sync: SyncTransaction, refusal: BookFileRefusal, features: SyncFeatures) {}
+
+    /**
      * The service put the account's data back to an earlier state, and every record of it
      * follows in [stored]. What the user asked for before that must not win over those
      * records, though it can be later than they are. By default nothing: for a mirror

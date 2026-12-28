@@ -3,6 +3,7 @@ package io.grimoire.app.ui.screen.settings.account
 import io.grimoire.app.auth.account.AccountSyncState
 import androidx.annotation.StringRes
 import io.grimoire.app.R
+import io.grimoire.reading.sync.SyncPause
 import io.grimoire.app.data.sync.SyncStatus
 import io.grimoire.reading.sync.RemoteFailure
 
@@ -35,9 +36,13 @@ internal sealed interface SyncLine {
     data object AccountUnavailable : SyncLine
 
     /** The account is at a limit ([code] names it when the service did). */
-    data class Quota(val code: String?, val next: Long?) : SyncLine {
-        val isDeviceLimit: Boolean get() = code == "device_limit" || code == "devices"
-        val isBookStorageLimit: Boolean get() = code == "book_storage"
+    data class Quota(val code: String?, val next: Long?, val pause: SyncPause? = SyncPause.forQuota(code)) : SyncLine {
+        @get:StringRes val headline: Int get() = pause?.headline ?: quotaHeadline(code)
+        @get:StringRes val detail: Int? get() = when {
+            pause != null -> pause.detail
+            code == "book_storage" -> R.string.sync_status_book_storage_limit_body
+            else -> R.string.sync_status_quota_body
+        }
     }
 
     /** Anything else, also a failure on the device: again at [next], or on "Sync now" when null. */
@@ -71,9 +76,25 @@ internal fun syncLineOf(status: SyncStatus): SyncLine = when (status) {
         RemoteFailure.ACCOUNT_NOT_PROVISIONED -> SyncLine.NotProvisioned
         RemoteFailure.ACCOUNT_DELETING -> SyncLine.Deleting
         RemoteFailure.ACCOUNT_UNAVAILABLE -> SyncLine.AccountUnavailable
-        RemoteFailure.QUOTA_EXCEEDED -> SyncLine.Quota(status.quotaCode?.takeIf { it.isNotBlank() }, status.next)
+        RemoteFailure.QUOTA_EXCEEDED -> SyncLine.Quota(
+            status.quotaCode?.takeIf { it.isNotBlank() }, status.next,
+            status.pause ?: SyncPause.forQuota(status.quotaCode),
+        )
         else -> SyncLine.Failed(status.next)
     }
+}
+
+@get:StringRes
+internal val SyncPause.headline: Int get() = when (this) {
+    SyncPause.DEVICE -> R.string.sync_status_device_off
+    SyncPause.PLAN_ENDED, SyncPause.UNKNOWN -> R.string.sync_status_paused
+}
+
+@get:StringRes
+internal val SyncPause.detail: Int? get() = when (this) {
+    SyncPause.DEVICE -> R.string.sync_status_device_off_body
+    SyncPause.PLAN_ENDED -> R.string.sync_status_paused_body
+    SyncPause.UNKNOWN -> null
 }
 
 /** The headline for the limit the service calls [code]. One this version does not know gets the general one. */
@@ -83,9 +104,16 @@ internal fun quotaHeadline(code: String?): Int = when (code) {
     "chapter_states" -> R.string.sync_quota_chapter_states
     "categories" -> R.string.sync_quota_categories
     "sources" -> R.string.sync_quota_sources
-    "devices", "device_limit" -> R.string.sync_status_device_limit
+    "devices", "device_limit" -> R.string.sync_status_paused
     "book_storage" -> R.string.sync_status_book_storage_limit
     else -> R.string.sync_status_quota
+}
+
+/** More links directly to the account only while the signed-in reader can resolve a pause. */
+@StringRes
+internal fun pauseHeadline(state: AccountSyncState): Int? {
+    if (state.mode() != AccountScreenMode.SIGNED_IN || state.libraryChoice || state.signOutPending) return null
+    return (state.sync as? SyncStatus.Failed)?.pause?.headline
 }
 
 /** What the account row of the settings menu says about the account. */

@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
     <string name="account_what_syncs">Co jest synchronizowane</string>
     <string name="account_what_syncs_local">Ostatnio otwarty rozdział w każdej powieści wraz z jego godziną pojawia się też na innych urządzeniach. Reszta historii czytania, rozszerzenia i ustawienia aplikacji zostają na tym urządzeniu.</string>
-    <string name="account_what_syncs_books">Zaimportowane książki EPUB i TXT</string>
+    <string name="account_what_syncs_books">Książki EPUB i TXT w Twoim Book Locker</string>
     <string name="account_what_syncs_pin">PIN ukrytych kategorii</string>
     <string name="account_what_syncs_reading">Przeczytane rozdziały i miejsce czytania</string>
     <string name="account_what_syncs_private">W trybie incognito nic, co czytasz, nie jest zapisywane ani synchronizowane. Ręczne oznaczenia rozdziałów jako przeczytanych lub nieprzeczytanych nadal się synchronizują.</string>
@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Spróbuj ponownie albo zapomnij ją i zaloguj się od nowa. Zapomnienie jej wylogowuje: biblioteka zostaje na tym urządzeniu, ale niezsynchronizowane zmiany mogą zostać utracone.</string>
     <string name="account_restore_retry">Spróbuj ponownie</string>
     <string name="account_restore_forget">Zapomnij zapisaną sesję</string>
-    <string name="sync_status_device_limit">Osiągnięto limit urządzeń</string>
-    <string name="sync_status_device_limit_body">Usuń starsze urządzenie lub zmień plan na wyższy, a potem zsynchronizuj ponownie.</string>
+    <string name="sync_status_paused">Synchronizacja wstrzymana</string>
+    <string name="sync_status_paused_body">Okres próbny lub plan dobiegł końca. Wybierz plan, aby wznowić synchronizację.</string>
+    <string name="sync_status_device_off">To urządzenie się nie synchronizuje</string>
+    <string name="sync_status_device_off_body">Wybierz na koncie urządzenia do synchronizacji.</string>
     <string name="sync_status_book_storage_limit">Pamięć Book Locker jest pełna</string>
     <string name="sync_status_book_storage_limit_body">Usuń część książek lub zmień plan na wyższy, a potem zsynchronizuj ponownie.</string>
     <string name="book_locker_title">Book Locker</string>
@@ -79,7 +81,7 @@
     <string name="cloud_intro_subtitle">Grimoire Cloud synchronizuje Twoje czytanie na wszystkich urządzeniach.</string>
     <string name="cloud_intro_benefit_place">Miejsce czytania i przeczytane rozdziały podążają za Tobą</string>
     <string name="cloud_intro_benefit_library">Biblioteka, kategorie i oceny pozostają zsynchronizowane</string>
-    <string name="cloud_intro_benefit_locker">Przechowuj zaimportowane książki EPUB i TXT w Book Locker</string>
+    <string name="cloud_intro_benefit_locker">Przechowuj książki EPUB i TXT w swoim Book Locker</string>
     <string name="cloud_intro_not_now">Nie teraz</string>
     <string name="cloud_intro_find_later">Znajdziesz to zawsze w: %1$s › %2$s › %3$s</string>
 </resources>

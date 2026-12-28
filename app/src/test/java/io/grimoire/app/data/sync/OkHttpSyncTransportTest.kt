@@ -151,6 +151,15 @@ class OkHttpSyncTransportTest {
         assertEquals("req-1", answer.headers["x-request-id"])
     }
 
+    /** A request that somebody was asked for goes out once, however soon the service wants it again. */
+    @Test fun aRequestThatGoesOnceIsNotRepeated() {
+        for (status in listOf(408, 503)) {
+            val server = server { said(status, "Later", mapOf("Retry-After" to "0")) }
+            assertEquals(status, send(SyncHttpRequest("POST", server.url, emptyMap(), "{}", once = true)).status)
+            assertEquals(1, server.asked.size)
+        }
+    }
+
     @Test fun aRedirectIsAnAnswerAndIsNotFollowed() {
         val elsewhere = server { said(200, "{}") }
         for (status in listOf(301, 302, 307, 308)) {

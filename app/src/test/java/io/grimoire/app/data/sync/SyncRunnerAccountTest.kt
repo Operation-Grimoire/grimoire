@@ -9,6 +9,7 @@ import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.MonotonicAnchor
+import io.grimoire.reading.sync.SyncPause
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.StampedEdit
 import io.grimoire.reading.sync.SyncClock
@@ -346,6 +347,48 @@ class SyncRunnerAccountTest {
         assertEquals(0L, SyncRunner.heldFor(-1))
         assertEquals(7_000L, SyncRunner.heldFor(7))
         assertEquals(SyncRunner.MAX_HELD, SyncRunner.heldFor(Long.MAX_VALUE))
+    }
+
+    @Test fun eachRefusalGetsItsOwnReasonAcrossRestartAndRenewal() = runTest {
+        var allowance: Long? = 0
+        var paused = true
+        var answers = 0
+        val transport = SyncTransport { request ->
+            when {
+                request.method == "PUT" -> SyncHttpResponse(200, "{}")
+                request.url.endsWith("/v1/account") -> {
+                    answers++
+                    SyncHttpResponse(200, """{"account":{"status":"active","createdAt":"now","entitlements":{"devices":$allowance},
+                        "usage":{"novels":0,"chapterStates":0,"categories":0,"sources":0,"devices":1}}}""")
+                }
+                paused -> SyncHttpResponse(402, """{"quotaCode":"devices"}""")
+                else -> SyncHttpResponse(200, """{"changes":[],"cursor":"c","upToDate":true,"serverTime":"2026-01-01T00:00:00Z"}""")
+            }
+        }
+        fun newRunner() = runner { HttpSyncRemote.withRefresh(it.endpoint, it::idToken, transport) }
+        val first = newRunner()
+        first.start(connection)
+        runCurrent()
+        assertEquals(SyncPause.PLAN_ENDED, (first.status.value as SyncStatus.Failed).pause)
+        val device = install.text("SELECT deviceId FROM sync_state")
+        first.stop()
+
+        allowance = null
+        val restarted = newRunner()
+        assertEquals(SyncStatus.Off, restarted.status.value)
+        restarted.start(connection)
+        runCurrent()
+        assertEquals(SyncPause.UNKNOWN, (restarted.status.value as SyncStatus.Failed).pause)
+        allowance = 4
+        restarted.syncNow()
+        runCurrent()
+        assertEquals(SyncPause.DEVICE, (restarted.status.value as SyncStatus.Failed).pause)
+        paused = false
+        restarted.syncNow()
+        runCurrent()
+        assertTrue(restarted.status.value is SyncStatus.Synced)
+        assertEquals(device, restarted.live.value?.deviceId)
+        assertEquals(3, answers)
     }
 
     @Test fun theStatusNamesTheLimitTheAccountIsAt() = runTest {

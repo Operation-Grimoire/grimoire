@@ -9,6 +9,7 @@ import io.grimoire.api.source.web.CursorPaginatedSource
 import io.grimoire.api.source.web.PaginatedSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,19 +45,19 @@ class ChapterListFetcherTest {
     }
 
     @Test
-    fun fetchAllChapters_paginatedSource_runsPagesInParallel() = runBlocking {
+    fun fetchAllChapters_paginatedSource_runsPagesInParallel() = runTest {
         val src = FakePaginatedSource(totalNonEmptyPages = 8, perPageDelayMs = 100)
         val novel = Novel(url = "n", title = "", language = Language.UNKNOWN)
 
-        val start = System.currentTimeMillis()
+        val start = testScheduler.currentTime
         val result = fetchAllChapters(src, novel, window = 4, retryDelayMs = 0)
-        val elapsed = System.currentTimeMillis() - start
+        val elapsed = testScheduler.currentTime - start
 
         assertEquals(8 * 3, result.size)
         // Sequential would be 8 * 100ms = 800ms. With window=4 we run two windows of 4
-        // plus one window that detects the empty page, so ~300ms. Generous 600ms bound
-        // tolerates CI jitter while still catching a regression to sequential behavior.
-        assertTrue("expected parallel speedup, took ${elapsed}ms", elapsed < 600)
+        // plus one window that detects the empty page, so 300ms. The time is
+        // the scheduler's, so a slow machine changes nothing.
+        assertTrue("expected parallel speedup, took ${elapsed}ms", elapsed in 1 until 600)
     }
 
     @Test

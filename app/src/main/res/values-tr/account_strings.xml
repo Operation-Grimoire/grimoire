@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">Kitaplığın bu cihazda kalır. Oturum kapalıyken eşitleme duraklatılır. Henüz eşitlenmemiş bazı değişiklikler kaybolabilir.</string>
     <string name="account_what_syncs">Neler eşitlenir</string>
     <string name="account_what_syncs_local">Her romanda en son açtığınız bölüm ve zamanı diğer cihazlarınızda da görünür. Okuma geçmişinin geri kalanı, uzantılar ve uygulama ayarları bu cihazda kalır.</string>
-    <string name="account_what_syncs_books">İçe aktarılan EPUB ve TXT kitaplar</string>
+    <string name="account_what_syncs_books">Book Locker’ınızdaki EPUB ve TXT kitapları</string>
     <string name="account_what_syncs_pin">Gizli kategorilerin PIN’i</string>
     <string name="account_what_syncs_reading">Okunan bölümler ve okuma konumu</string>
     <string name="account_what_syncs_private">Gizli modda okuduklarınız kaydedilmez veya eşitlenmez. Elle okundu ya da okunmadı olarak işaretlediğiniz bölümler eşitlenmeye devam eder.</string>
@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Yeniden dene ya da onu unutup baştan oturum aç. Unutmak oturumunu kapatır: kitaplığın bu cihazda kalır ama eşitlenmemiş değişiklikler kaybolabilir.</string>
     <string name="account_restore_retry">Yeniden dene</string>
     <string name="account_restore_forget">Kayıtlı oturumu unut</string>
-    <string name="sync_status_device_limit">Cihaz sınırına ulaşıldı</string>
-    <string name="sync_status_device_limit_body">Eski bir cihazı kaldırın veya planınızı yükseltin, sonra yeniden eşitleyin.</string>
+    <string name="sync_status_paused">Eşitleme duraklatıldı</string>
+    <string name="sync_status_paused_body">Deneme süreniz veya planınız sona erdi. Yeniden eşitlemek için bir plan seçin.</string>
+    <string name="sync_status_device_off">Bu cihaz eşitlenmiyor</string>
+    <string name="sync_status_device_off_body">Hangi cihazların eşitleneceğini hesabınızdan seçin.</string>
     <string name="sync_status_book_storage_limit">Book Locker depolama alanı dolu</string>
     <string name="sync_status_book_storage_limit_body">Bazı kitapları kaldırın veya planınızı yükseltin, sonra yeniden eşitleyin.</string>
     <string name="book_locker_title">Book Locker</string>
@@ -79,7 +81,7 @@
     <string name="cloud_intro_subtitle">Grimoire Cloud okumanı tüm cihazlarında eşitler.</string>
     <string name="cloud_intro_benefit_place">Okuma yerin ve okuduğun bölümler seninle birlikte gelir</string>
     <string name="cloud_intro_benefit_library">Kitaplığın, kategorilerin ve puanların eşit kalır</string>
-    <string name="cloud_intro_benefit_locker">İçe aktarılan EPUB ve TXT kitaplarını Book Locker’da sakla</string>
+    <string name="cloud_intro_benefit_locker">EPUB ve TXT kitaplarını Book Locker’ınızda saklayın</string>
     <string name="cloud_intro_not_now">Şimdi değil</string>
     <string name="cloud_intro_find_later">İstediğin zaman %1$s › %2$s › %3$s bölümünde bulabilirsin</string>
 </resources>

@@ -18,6 +18,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.sqlite.Function
 import java.io.File
 import java.lang.reflect.Proxy
 import java.sql.Connection
@@ -34,8 +35,14 @@ import java.sql.Types
 internal class LibraryDatabase(
     /** Its tables as this earlier version of the app made them, from the schema Room exported then. */
     version: Int? = null,
+    /** The time its triggers write. Null is the machine's. */
+    now: (() -> Long)? = null,
 ) : SyncSqlDatabase {
-    private val connection: Connection = DriverManager.getConnection("jdbc:sqlite::memory:")
+    private val connection: Connection = DriverManager.getConnection("jdbc:sqlite::memory:").also { connection ->
+        if (now != null) Function.create(connection, "julianday", object : Function() {
+            override fun xFunc() = result(now() / 86_400_000.0 + 2_440_587.5)
+        })
+    }
     private val lock = Mutex()
     private val room = room()
 

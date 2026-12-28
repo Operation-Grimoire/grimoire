@@ -26,6 +26,7 @@ import io.grimoire.api.source.feature.WebViewLoginSource
 import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.cover.CustomCoverStore
 import io.grimoire.app.data.source.fetchAllChapters
+import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.libraryupdate.ChapterListRefresher
@@ -128,11 +129,12 @@ class NovelDetailViewModel @Inject constructor(
     private val novelUpdatesRepository: NovelUpdatesInfoRepository,
     private val migrator: NovelMigrator,
     private val coverStore: CustomCoverStore,
-    libraryPreferences: LibraryPreferences,
+    private val libraryPreferences: LibraryPreferences,
+    private val locker: io.grimoire.app.data.sync.BookLockerSync,
     private val authManager: HiddenCategoriesAuthManager,
     private val analytics: io.grimoire.app.data.analytics.Analytics,
-    syncRunner: io.grimoire.app.data.sync.SyncRunner,
-    resets: io.grimoire.app.data.reading.ContinueResets,
+    private val syncRunner: io.grimoire.app.data.sync.SyncRunner,
+    private val resets: io.grimoire.app.data.reading.ContinueResets,
 ) : ViewModel() {
 
     /** Resources in the in-app UI language, for error text surfaced to the screen. */
@@ -511,7 +513,7 @@ class NovelDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observe(id) else flowOf(null) }
                 // A book's download brings its cover and description while the page is open.
-                .collect { row -> if (row != null) show(row, details = isLocal || isEpubSource) }
+                .collect { row -> if (row != null) show(row, details = isLocal || isEpubSource || source == null) }
         }
         // If the user installs the missing extension inline, clear the missing state and reload.
         viewModelScope.launch {
@@ -851,7 +853,7 @@ class NovelDetailViewModel @Inject constructor(
 
         if (!forceRefresh) {
             val existing = novelDao.getBySourceUrl(canonicalSourceId, novelUrl)
-            if (existing != null && existing.lastUpdated > 0L) {
+            if (existing != null && (existing.lastUpdated > 0L || src is EpubSource && existing.favorite)) {
                 val age = System.currentTimeMillis() - existing.lastUpdated
                 val fresh = existing.favorite || age < BROWSE_TTL_MS
                 if (fresh) {
@@ -1061,11 +1063,13 @@ class NovelDetailViewModel @Inject constructor(
         if (_bookDownload.value is BookDownloadState.Downloading) return
         _bookDownload.value = BookDownloadState.Downloading
         viewModelScope.launch {
+            val owner = locker.uploadOwner()?.takeIf { libraryPreferences.autoUploadSourceBooks.changes().first() }
             runCatching { src.getEpub(_novel.value) }
-                .mapCatching { bytes -> bookImporter.importEpubBytes(bytes, canonicalSourceId, novelUrl).getOrThrow() }
+                .mapCatching { bytes -> bookImporter.importEpubBytes(bytes, canonicalSourceId, novelUrl, owner).getOrThrow() }
                 .onSuccess { result ->
                     cachedNovelId = result.novelId
                     _liveNovelId.value = result.novelId
+                    locker.localChanged(canonicalSourceId, novelUrl)
                     _bookDownload.value = BookDownloadState.Done
                 }
                 .onFailure { e ->
@@ -1074,6 +1078,44 @@ class NovelDetailViewModel @Inject constructor(
                     _bookDownload.value = BookDownloadState.Error(localizedContext.loadErrorMessage(e))
                 }
         }
+    }
+
+    /** Null when the file is gone, else what to ask first. */
+    internal suspend fun deleteSourceDownload(
+        hash: String?, account: String?, confirmed: Boolean = false,
+    ): BookLockerSync.DeleteWarning? {
+        val warning = bookImporter.deleteSourceDownload(
+            canonicalSourceId, novelUrl, hash, confirmed, locker.copyChecks { it == account },
+        )
+        if (warning == null) {
+            locker.localChanged(canonicalSourceId, novelUrl)
+            _bookDownload.value = BookDownloadState.Idle
+        }
+        return warning
+    }
+
+    internal suspend fun restoreOriginal(): ChapterEntity? {
+        if (bookImporter.repairSource(canonicalSourceId, novelUrl, requireFavorite = false)) {
+            return afterDownload(requireFavorite = false)
+        }
+        _exportEvent.value = ExportEvent.Error(localizedContext.getString(R.string.book_locker_error_damaged))
+        return null
+    }
+
+    /** Resolve from committed rows, without waiting for the debounced chapter list to catch up. */
+    internal suspend fun afterDownload(requireFavorite: Boolean = true): ChapterEntity? {
+        val novel = novelDao.getBySourceUrl(canonicalSourceId, novelUrl) ?: return null
+        if ((requireFavorite && !novel.favorite) || locker.view(novelUrl, canonicalSourceId)?.local != true) return null
+        val list = chapterDao.getChaptersOnce(novel.id).filter { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
+        val target = syncRunner.resumeTargetFor(canonicalSourceId, novelUrl)
+        val history = readingHistoryDao.latestForNovel(novel.id).first()
+        val resume = resolveResume(
+            canonicalSourceId, novelUrl, list, history?.chapterUrl, history?.openedAt, target?.resume,
+            preferSyncedResume = target?.preferOverHistory == true,
+            fallbackSyncedChapterUrl = target?.fallbackChapterUrl, fallbackSyncedOpenedAt = target?.fallbackOpenedAt,
+            timing = resets.times(canonicalSourceId, novelUrl, list),
+        )
+        return selectContinueChapter(list, resume)
     }
 
     /** One-shot result of an [exportEpub] run; the screen shows it as a snackbar then consumes it. */

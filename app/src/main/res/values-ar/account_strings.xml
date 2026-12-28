@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">تبقى مكتبتك على هذا الجهاز. تتوقف المزامنة ما دمت خارج الحساب. قد تفقد بعض التغييرات التي لم تتم مزامنتها.</string>
     <string name="account_what_syncs">ما الذي تتم مزامنته</string>
     <string name="account_what_syncs_local">يظهر الفصل الأخير الذي فتحته في كل رواية مع وقته على أجهزتك الأخرى أيضًا. أما بقية سجل القراءة والإضافات وإعدادات التطبيق فتبقى على هذا الجهاز.</string>
-    <string name="account_what_syncs_books">كتب EPUB وTXT المستوردة</string>
+    <string name="account_what_syncs_books">كتب EPUB وTXT في Book Locker الخاص بك</string>
     <string name="account_what_syncs_pin">رمز PIN للفئات المخفية</string>
     <string name="account_what_syncs_reading">الفصول المقروءة وموضع القراءة</string>
     <string name="account_what_syncs_private">في التصفّح المتخفي، لا يتم حفظ ما تقرؤه أو مزامنته. تستمر مزامنة الفصول التي تضع عليها علامة مقروء أو غير مقروء يدويًا.</string>
@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">حاول مجددًا، أو انسَها وسجّل الدخول من البداية. نسيانها يسجّل خروجك: تبقى مكتبتك على هذا الجهاز، لكن قد تفقد التغييرات التي لم تتم مزامنتها.</string>
     <string name="account_restore_retry">حاول مجددًا</string>
     <string name="account_restore_forget">نسيان بيانات الدخول المحفوظة</string>
-    <string name="sync_status_device_limit">تم بلوغ حد الأجهزة</string>
-    <string name="sync_status_device_limit_body">أزل جهازًا قديمًا أو قم بالترقية، ثم زامن مجددًا.</string>
+    <string name="sync_status_paused">المزامنة متوقفة مؤقتًا</string>
+    <string name="sync_status_paused_body">انتهت الفترة التجريبية أو الخطة. اختر خطة لاستئناف المزامنة.</string>
+    <string name="sync_status_device_off">هذا الجهاز لا يزامن البيانات</string>
+    <string name="sync_status_device_off_body">اختر في حسابك الأجهزة التي تريد مزامنتها.</string>
     <string name="sync_status_book_storage_limit">مساحة تخزين Book Locker ممتلئة</string>
     <string name="sync_status_book_storage_limit_body">أزل بعض الكتب أو قم بالترقية، ثم زامن مجددًا.</string>
     <string name="book_locker_title">Book Locker</string>
@@ -79,7 +81,7 @@
     <string name="cloud_intro_subtitle">يحافظ Grimoire Cloud على مزامنة قراءتك على جميع أجهزتك.</string>
     <string name="cloud_intro_benefit_place">يتبعك موضع قراءتك والفصول المقروءة أينما قرأت</string>
     <string name="cloud_intro_benefit_library">تبقى مكتبتك وفئاتك وتقييماتك متزامنة</string>
-    <string name="cloud_intro_benefit_locker">احفظ كتب EPUB وTXT المستوردة في Book Locker</string>
+    <string name="cloud_intro_benefit_locker">احفظ كتب EPUB وTXT في Book Locker الخاص بك</string>
     <string name="cloud_intro_not_now">ليس الآن</string>
     <string name="cloud_intro_find_later">يمكنك إيجاد ذلك في أي وقت ضمن %1$s › %2$s › %3$s</string>
 </resources>

@@ -158,18 +158,22 @@ internal class SyncRunSession(
     }
 
     /** All remote entry points, including registration, and the HTTP layer after every token lookup. */
-    suspend fun <T> request(expected: String, guard: (() -> Boolean)?, send: suspend () -> T): T = supervisorScope {
-        val dispatch = SyncDispatch(guard != null) {
+    suspend fun <T> request(
+        expected: String, guard: (() -> Boolean)?, beforeSend: (suspend () -> Unit)? = null, send: suspend () -> T,
+    ): T = supervisorScope {
+        val dispatch = SyncDispatch(guard != null, once = beforeSend != null) { prepare ->
             if (ended || guard?.invoke() == false) throw SessionAbortedException()
             val matches = raw.matchesSession(account, expected)
             if (ended || guard?.invoke() == false) throw SessionAbortedException()
             if (!matches) throw ownerChanged()
+            if (prepare) beforeSend?.invoke()
+            if (ended) throw SessionAbortedException()
         }
         val job = async(dispatch + calling.asContextElement(dispatch), start = CoroutineStart.LAZY) {
             // HttpSyncRemote checks the owner immediately before each actual transport send,
             // including forced refresh. Other remotes have only this dispatch boundary.
             if (ended || guard?.invoke() == false) throw SessionAbortedException()
-            if (!checksAtTransport) dispatch.check()
+            if (!checksAtTransport) dispatch.check(true)
             send()
         }
         synchronized(lock) { active = dispatch to job }
@@ -187,7 +191,10 @@ internal class SyncRunSession(
 
 internal class SyncDispatch(
     val extension: Boolean,
-    val check: suspend () -> Unit,
+    /** Somebody was asked for this one request: see [SyncHttpRequest.once]. */
+    val once: Boolean = false,
+    /** The follow-up account read checks ownership without preparing the original push again. */
+    val check: suspend (prepare: Boolean) -> Unit,
 ) : AbstractCoroutineContextElement(Key) {
     @Volatile var yielded = false
     companion object Key : CoroutineContext.Key<SyncDispatch>

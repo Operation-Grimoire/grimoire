@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -118,6 +117,7 @@ fun LibraryScreen(
     val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
     val importMessage by viewModel.importMessage.collectAsStateWithLifecycle()
     val cloudBooks by viewModel.cloudBooks.collectAsStateWithLifecycle()
+    val queuedDownloads by viewModel.queuedDownloads.collectAsStateWithLifecycle()
     val cloudProblem by viewModel.cloudProblem.collectAsStateWithLifecycle()
     val completionSaving by viewModel.bulkCompletion.saving.collectAsStateWithLifecycle()
     val completionNotice by viewModel.bulkCompletion.notice.collectAsStateWithLifecycle()
@@ -140,11 +140,6 @@ fun LibraryScreen(
     val selectionMode = selectedIds.isNotEmpty()
     var showBulkMove by remember { mutableStateOf(false) }
     val libraryUpdateMessage = stringResource(R.string.library_update_running)
-    val queuedDownloadsMessage = pluralStringResource(
-        R.plurals.library_downloads_queued,
-        selectedIds.size,
-        selectedIds.size,
-    )
     val localSourceLabel = stringResource(R.string.library_local_source)
     val librarySources = librarySourceOptions.map { source ->
         source.id to when {
@@ -217,6 +212,16 @@ fun LibraryScreen(
                 viewModel.consumeImportMessage()
             }
             null -> Unit
+        }
+    }
+
+    LaunchedEffect(queuedDownloads) {
+        val count = queuedDownloads ?: return@LaunchedEffect
+        snackbarHostState.currentSnackbarData?.dismiss()
+        try {
+            snackbarHostState.showSnackbar(resources.getQuantityString(R.plurals.library_downloads_queued, count, count))
+        } finally {
+            viewModel.consumeQueuedDownloads()
         }
     }
 
@@ -359,7 +364,6 @@ fun LibraryScreen(
                         icon = AppIcons.Download,
                         onClick = {
                             viewModel.downloadNovels(selectedIds)
-                            showMessage(queuedDownloadsMessage)
                             clearSelection()
                         },
                     ),

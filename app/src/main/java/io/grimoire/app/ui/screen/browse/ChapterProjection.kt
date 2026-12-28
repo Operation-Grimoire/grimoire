@@ -64,6 +64,7 @@ internal fun detailItems(
     showBookLocker: Boolean,
     showEpubDownload: Boolean,
     showNovelUpdates: Boolean,
+    showChapterControls: Boolean,
     hasChaptersError: Boolean,
     showLockedBanner: Boolean,
 ): List<DetailItem> = buildList {
@@ -76,7 +77,7 @@ internal fun detailItems(
     if (showBookLocker) add(DetailItem.BOOK_LOCKER)
     if (showEpubDownload) add(DetailItem.EPUB_DOWNLOAD)
     if (showNovelUpdates) add(DetailItem.NOVEL_UPDATES)
-    add(DetailItem.CHAPTER_CONTROLS)
+    if (showChapterControls) add(DetailItem.CHAPTER_CONTROLS)
     if (hasChaptersError) add(DetailItem.CHAPTERS_ERROR)
     if (showLockedBanner) add(DetailItem.LOCKED_BANNER)
 }

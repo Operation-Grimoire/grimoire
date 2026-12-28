@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.data.library.cloudKey
 import io.grimoire.app.extension.packageNameFor
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -259,15 +260,21 @@ class LibraryViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /**
-     * Source ids whose installed extension delivers whole-book EPUBs (e.g.
-     * Z-Library, libgen). Used with local EPUB identities in [NovelEntity.isEpubType]
-     * so the EPUB badge and Type filter recognize both extension-backed and local
-     * EPUBs. Empty until the extension scan completes.
-     */
-    val epubSourceIds: StateFlow<Set<Long>> = extensionManager.extensions
-        .map { exts -> exts.filter { it.source is EpubSource }.map { it.id }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    /** Cloud-only books by source sync id or import URL. */
+    val cloudBooks: StateFlow<Map<String, CloudBookState>> = cloud.states
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Keep the EPUB type after the source extension is removed. */
+    val epubSourceIds: StateFlow<Set<Long>> = combine(
+        extensionManager.extensions, novelDao.sourceBookIds(), novels, cloudBooks,
+    ) { installed, originals, library, cloud ->
+        val local = originals.toSet()
+        installed.filter { it.source is EpubSource }.mapTo(mutableSetOf()) { it.id }.apply {
+            for (novel in library.orEmpty()) {
+                if (novel.sourceId != LOCAL_SOURCE_ID && (novel.id in local || novel.cloudKey in cloud)) add(novel.sourceId)
+            }
+        }.toSet()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /**
      * Source ids whose installed extension declares adult content — the 18+
@@ -414,10 +421,6 @@ class LibraryViewModel @Inject constructor(
         return novels.value.orEmpty().any { it.id in ids && it.categoryId in hidden }
     }
 
-    /** Imported books whose file is only in the Book Locker, by novel URL. */
-    val cloudBooks: StateFlow<Map<String, CloudBookState>> = cloud.states
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
-
     private val _cloudProblem = MutableStateFlow<BookFileProblem?>(null)
 
     /** Why a book could not be downloaded from the Book Locker, until it was said. */
@@ -427,10 +430,24 @@ class LibraryViewModel @Inject constructor(
         _cloudProblem.value = null
     }
 
+    private val _queuedDownloads = MutableStateFlow<Int?>(null)
+
+    /** How many novels the last bulk download took, until it was said. */
+    val queuedDownloads: StateFlow<Int?> = _queuedDownloads.asStateFlow()
+
+    fun consumeQueuedDownloads() {
+        _queuedDownloads.value = null
+    }
+
     fun downloadNovels(ids: Set<Long>) = viewModelScope.launch {
-        val inCloud = novels.value.orEmpty().filter { it.id in ids && it.sourceId == LOCAL_SOURCE_ID && it.url in cloudBooks.value }
-        if (inCloud.isNotEmpty()) launch { cloud.download(inCloud.map { it.url })?.let { _cloudProblem.value = it } }
-        (ids - inCloud.map { it.id }.toSet()).forEach { id ->
+        val inCloud = novels.value.orEmpty().filter { it.id in ids && it.cloudKey in cloudBooks.value }
+        val cloudIds = inCloud.map { it.id }.toSet()
+        val queued = bulkDownloads(ids, cloudIds) { id ->
+            novelDao.original(id) != null || novelDao.getById(id)?.sourceId in epubSourceIds.value
+        }
+        if (queued.isNotEmpty()) _queuedDownloads.value = queued.size
+        if (inCloud.isNotEmpty()) launch { cloud.download(inCloud.map { it.cloudKey })?.let { _cloudProblem.value = it } }
+        (queued - cloudIds).forEach { id ->
             val chapters = chapterDao.getChaptersOnce(id).filter { !it.locked }
             if (chapters.isNotEmpty()) downloadManager.enqueue(chapters)
         }
@@ -553,3 +570,7 @@ class LibraryViewModel @Inject constructor(
         authManager.unlock()
     }
 }
+
+/** Which of [ids] a bulk download takes: those in the Book Locker, and those with chapters. A whole [book] from a source is left out. */
+internal suspend fun bulkDownloads(ids: Set<Long>, inCloud: Set<Long>, book: suspend (Long) -> Boolean): Set<Long> =
+    ids.filterTo(mutableSetOf()) { it in inCloud || !book(it) }

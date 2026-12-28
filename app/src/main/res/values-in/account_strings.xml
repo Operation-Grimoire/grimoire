@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">Pustaka Anda tetap ada di perangkat ini. Sinkronisasi dijeda selama Anda keluar. Sebagian perubahan yang belum disinkronkan mungkin hilang.</string>
     <string name="account_what_syncs">Yang disinkronkan</string>
     <string name="account_what_syncs_local">Bab terakhir yang Anda buka di setiap novel beserta waktunya juga tampil di perangkat lain. Sisa riwayat baca, ekstensi, dan setelan aplikasi tetap di perangkat ini.</string>
-    <string name="account_what_syncs_books">Buku EPUB dan TXT yang diimpor</string>
+    <string name="account_what_syncs_books">Buku EPUB dan TXT di Book Locker Anda</string>
     <string name="account_what_syncs_pin">PIN kategori tersembunyi</string>
     <string name="account_what_syncs_reading">Bab yang sudah dibaca dan posisi baca</string>
     <string name="account_what_syncs_private">Dalam mode Penyamaran, yang Anda baca tidak disimpan atau disinkronkan. Bab yang Anda tandai sendiri sebagai sudah atau belum dibaca tetap disinkronkan.</string>
@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Coba lagi, atau lupakan sesi ini dan masuk dari awal. Melupakannya akan membuat Anda keluar: pustaka Anda tetap ada di perangkat ini, tetapi perubahan yang belum disinkronkan mungkin hilang.</string>
     <string name="account_restore_retry">Coba lagi</string>
     <string name="account_restore_forget">Lupakan sesi tersimpan</string>
-    <string name="sync_status_device_limit">Batas perangkat tercapai</string>
-    <string name="sync_status_device_limit_body">Hapus perangkat lama atau tingkatkan paket, lalu sinkronkan lagi.</string>
+    <string name="sync_status_paused">Sinkronisasi dijeda</string>
+    <string name="sync_status_paused_body">Masa uji coba atau paket Anda telah berakhir. Pilih paket untuk menyinkronkan lagi.</string>
+    <string name="sync_status_device_off">Perangkat ini tidak disinkronkan</string>
+    <string name="sync_status_device_off_body">Pilih perangkat yang akan disinkronkan di akun Anda.</string>
     <string name="sync_status_book_storage_limit">Penyimpanan Book Locker penuh</string>
     <string name="sync_status_book_storage_limit_body">Hapus beberapa buku atau tingkatkan paket, lalu sinkronkan lagi.</string>
     <string name="book_locker_title">Book Locker</string>
@@ -79,7 +81,7 @@
     <string name="cloud_intro_subtitle">Grimoire Cloud menjaga bacaan Anda tetap sinkron di semua perangkat.</string>
     <string name="cloud_intro_benefit_place">Posisi baca dan bab yang sudah dibaca mengikuti Anda</string>
     <string name="cloud_intro_benefit_library">Perpustakaan, kategori, dan penilaian tetap tersinkron</string>
-    <string name="cloud_intro_benefit_locker">Simpan buku EPUB dan TXT impor di Book Locker</string>
+    <string name="cloud_intro_benefit_locker">Simpan buku EPUB dan TXT di Book Locker Anda</string>
     <string name="cloud_intro_not_now">Nanti saja</string>
     <string name="cloud_intro_find_later">Temukan kapan saja di %1$s › %2$s › %3$s</string>
 </resources>

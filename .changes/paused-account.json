@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Show when sync is paused because a trial or plan ended, and when to check which devices sync"
+    }
+  ],
+  "desktop": []
+}

@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">Enregistrer les livres automatiquement</string>
+    <string name="source_book_choose">Choisir pour chaque livre</string>
+    <string name="source_book_new_only">Nouveaux téléchargements uniquement</string>
+    <string name="source_book_delete_warning">Il s’agit du seul exemplaire du livre. Votre position de lecture et vos marques seront conservées.</string>
+    <string name="source_book_delete_unknown">Impossible de vérifier votre Book Locker. Il s’agit peut-être du seul exemplaire du livre. Votre position de lecture et vos marques seront conservées.</string>
+    <string name="source_book_delete_other_edition">Votre Book Locker contient une autre édition de ce livre. Votre position de lecture et vos marques seront conservées.</string>
+</resources>

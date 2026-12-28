@@ -15,6 +15,21 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import io.grimoire.app.data.local.entity.decodeChapterContent
 import io.grimoire.app.data.local.entity.encodeChapterContent
+import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SYNC_SCHEMA_CALLBACK
+import io.grimoire.reading.sync.BookDownload
+import io.grimoire.reading.sync.BookLockerRemote
+import io.grimoire.reading.sync.BookLockerStatus
+import io.grimoire.reading.sync.BookUpload
+import io.grimoire.reading.sync.DeletedBookFile
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.NovelFile
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncSession
+import io.grimoire.reading.sync.SyncState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -22,10 +37,13 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -85,6 +103,98 @@ class BookImporterTest {
     }
 
     private fun staged(): List<File> = File(root, "books/staging").listFiles().orEmpty().toList()
+
+    @Test fun deletingTheSourceDownloadKeepsItsChapterRowsMarksAndAnIdenticalImport() = runBlocking {
+        val source = 44L
+        val url = "/book"
+        val file = epub(twice = false)
+        val imported = import(file)
+        val book = importer.importEpubBytes(file.readBytes(), source, url, "owner").getOrThrow()
+        assertNotEquals(imported.id, book.novelId)
+        val key = database.novelDao().original(book.novelId)!!.storedAs
+        assertArrayEquals(file.readBytes(), files.original(key)!!.readBytes())
+        val before = database.chapterDao().getChaptersOnce(book.novelId)
+        assertEquals(2, before.size)
+        database.chapterDao().setRead(before.first().id, true)
+        database.chapterDao().setReadProgress(before.last().id, .4f)
+        importer.deleteSourceDownload(source, url, "b".repeat(64), confirmed = true)
+        assertEquals(BookLockerSync.DeleteWarning.UNKNOWN, importer.deleteSourceDownload(source, url, file.sha256()))
+        assertTrue(files.original(key) != null)
+        importer.deleteSourceDownload(source, url, file.sha256(), confirmed = true)
+        assertTrue(files.original(key) == null)
+        assertTrue(database.novelDao().original(book.novelId) == null)
+        assertArrayEquals(file.readBytes(), files.original(imported.url)!!.readBytes())
+        val after = database.chapterDao().getChaptersOnce(book.novelId)
+        assertEquals(before.map { it.id }, after.map { it.id })
+        assertTrue(after.first().read)
+        assertEquals(.4f, after.last().readProgress, .001f)
+        after.forEach { assertTrue(database.chapterDao().getContent(it.id) == null) }
+    }
+
+    /** The text of a source EPUB is deleted, and what comes next is another edition of it. */
+    @Test fun marksAndPlacesStayWithTheirChaptersWhenAnotherEditionComes() = runBlocking {
+        val source = 44L
+        val url = "/book"
+        fun bodies(vararg names: String) = epubEdition(*names.map { it.substringBefore('/') to "The text of $it.\nMore of $it." }.toTypedArray())
+        val first = bodies("One", "Two", "Notes/a", "Notes/b", "Five", "Six")
+        val chapters = database.chapterDao()
+        val sql = database.openHelper.writableDatabase
+        suspend fun fetch(bytes: ByteArray) = importer.importEpubBytes(bytes, source, url).getOrThrow().novelId
+        val novel = fetch(first)
+        suspend fun delete() = assertNull(importer.deleteSourceDownload(source, url, database.novelDao().original(novel)!!.sha256, confirmed = true))
+        suspend fun row(id: Long) = chapters.getChaptersOnce(novel).singleOrNull { it.id == id }
+        suspend fun text(id: Long): List<String?> = textOf(row(id)!!)
+        val rows = chapters.getChaptersOnce(novel)
+        val body = rows.associate { it.id to text(it.id) }
+        assertEquals(6, body.values.distinct().size)
+        // A mark or a place on every chapter, so that each of them can be missed.
+        for (index in listOf(0, 3, 5)) chapters.setRead(rows[index].id, true)
+        for (index in listOf(1, 2, 4)) chapters.setReadAnchor(rows[index].id, .1f * (index + 1), index, 7 * index)
+        suspend fun marks() = rows.associate { row ->
+            val now = row(row.id)!!
+            row.id to listOf(now.read, now.readProgress, now.readAnchorItemIndex, now.readAnchorItemOffset)
+        }
+        val marked = marks()
+
+        /** The list the reader and the novel page have, and that each chapter in it still has its own text. */
+        suspend fun check(vararg expected: String) {
+            assertEquals(marked, marks())
+            val listed = chapters.getChapterMetadataOnce(novel)
+            assertEquals(expected.toList(), listed.map { row -> rows.indexOfFirst { it.id == row.id }.let { if (it < 0) "new" else "$it" } })
+            assertEquals(expected.indices.map { it + 1f }, listed.map { it.chapterNumber })
+            assertEquals(expected.indices.map { "$url/$it" }, listed.map { it.url })
+            for (row in listed) body[row.id]?.let { assertEquals(it, text(row.id)) }
+            for (row in chapters.getChaptersOnce(novel)) if (row.id !in rows.map { it.id }) {
+                assertFalse(row.read)
+                assertEquals(0f, row.readProgress)
+            }
+            assertEquals(expected.size, chapters.getStatsForNovel(novel).first()!!.total)
+        }
+        check("0", "1", "2", "3", "4", "5")
+        delete()
+        assertEquals(marked, marks())
+        // One chapter before them, one between them, the equal titles the other way round, and the last one gone.
+        fetch(bodies("Preface", "One", "Two", "Notes/b", "Notes/a", "Between", "Five"))
+        check("new", "0", "1", "3", "2", "new", "4")
+        delete()
+        // Renamed as a whole, and another order.
+        fetch(epubEdition(*listOf("Five", "Two", "One", "Six").map { "Part of $it" to "The text of $it.\nMore of $it." }.toTypedArray()))
+        check("4", "1", "0", "5")
+        delete()
+        // An unlike book at the same address: nothing of the marks goes to it, and nothing is lost.
+        fetch(bodies("Notes/x", "Notes/y", "Else"))
+        check("new", "new", "new")
+        delete()
+        fetch(first)
+        check("0", "1", "2", "3", "4", "5")
+
+        // Rows of version 43 have no fingerprint. They get one before their text goes.
+        sql.execSQL("DELETE FROM source_chapter_identities")
+        delete()
+        assertEquals(6, database.sourceChapterDao().ofNovel(novel).count { it.text.isNotEmpty() && it.listed })
+        fetch(bodies("Preface", "One", "Notes/b", "Notes/a", "Two"))
+        check("new", "0", "3", "2", "1")
+    }
 
     @Test fun anEpubIsKeyedByItsFileAndTheFileStays() = runBlocking {
         val file = epub()
@@ -257,6 +367,83 @@ class BookImporterTest {
         assertArrayEquals(file.readBytes(), files.original(novel.url)?.readBytes())
         assertEquals(emptyList<File>(), staged())
         assertEquals(2, database.chapterDao().getChaptersOnce(novel.id).size)
+    }
+
+    /** The Book Locker holds the same file, so nothing is asked, unless that changes before the file goes. */
+    @Test fun aSourceDownloadGoesWithoutAQuestionOnlyWhileTheCloudKeepsTheSameFile() = runBlocking {
+        val sql = database.openHelper.writableDatabase
+        SYNC_SCHEMA_CALLBACK.onCreate(sql)
+        val bytes = epubEdition("One" to "The first text.")
+        val novel = importer.importEpubBytes(bytes, 44, "/book").getOrThrow().novelId
+        database.novelDao().upsert(database.novelDao().getById(novel)!!.copy(favorite = true))
+        val original = database.novelDao().original(novel)!!
+        val held = NovelFile(original.sha256, original.size, "epub", "application/epub+zip", null)
+        val key = SyncIds.novelId(44, "/book")
+        val sync = RoomSyncDatabase(database)
+        var seq = 0L
+        suspend fun cloud(file: NovelFile?) = SqlSyncStore(sync).transaction {
+            put(SyncRecord.Novel(key, 44, "/book", true, 1, seq = ++seq, hlc = Hlc(1, 0, "dev"), file = file), 1)
+        }
+        SqlSyncStore(sync).transaction { saveState(SyncState("owner", "device", fullResync = false)) }
+        var meanwhile: suspend () -> Unit = {}
+        val remote = object : BookLockerRemote {
+            override suspend fun status() = BookLockerStatus(true).also { meanwhile() }
+            override suspend fun prepareDownload(novelId: String) = BookDownload("https://store.test", "", held)
+            override suspend fun prepareUpload(file: NovelFile): BookUpload = error("unused")
+            override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean = error("unused")
+            override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile = error("unused")
+            override suspend fun deleteFile(novelId: String): DeletedBookFile = error("unused")
+        }
+        val session = SyncSession("owner", "https://sync.test") { "token" }
+        val locker = BookLockerSync(sync, { remote }, files::original, files::place, { _, _ -> error("unused") }, { session })
+        suspend fun delete() = importer.deleteSourceDownload(44, "/book", original.sha256, copies = locker.copyChecks { it == "owner" })
+
+        cloud(held)
+        for ((name, change) in listOf<Pair<String, suspend () -> Unit>>(
+            "another edition came" to { cloud(held.copy(sha256 = "f".repeat(64))) },
+            "removed from the Book Locker" to { cloud(null) },
+            "the record changed" to { cloud(held) },
+            "the file here changed" to { files.original(original.storedAs)!!.appendText("x") },
+        )) {
+            meanwhile = change
+            assertEquals(name, BookLockerSync.DeleteWarning.UNKNOWN, delete())
+            assertEquals(name, original, database.novelDao().original(novel))
+            assertTrue(name, files.original(original.storedAs) != null)
+            files.original(original.storedAs)!!.writeBytes(bytes)
+            cloud(held)
+        }
+        meanwhile = {}
+        assertNull(delete())
+        assertNull(files.original(original.storedAs))
+        assertNull(database.novelDao().original(novel))
+        assertEquals(1, database.chapterDao().getChaptersOnce(novel).size)
+    }
+
+    @Test fun aRedownloadThatCannotBeStoredLeavesTheOldFileAndItsMarks() = runBlocking {
+        val sql = database.openHelper.writableDatabase
+        val first = epubEdition("One" to "The first text.", "Two" to "The second text.")
+        val novel = importer.importEpubBytes(first, 44, "/book", "owner").getOrThrow().novelId
+        database.chapterDao().setRead(database.chapterDao().getChaptersOnce(novel).last().id, true)
+        val original = database.novelDao().original(novel)!!
+        val rows = database.chapterDao().getChaptersOnce(novel)
+        val texts = rows.map { textOf(it) }
+        fun kept() = File(root, "books").walk().filter { it.isFile }.toList()
+        val before = kept()
+
+        val next = epubEdition("Preface" to "Something new.", "One" to "The first text.", "Two" to "The second text.")
+        for (fault in listOf("INSERT ON chapters", "UPDATE ON novels", "UPDATE ON novel_files")) {
+            sql.execSQL("CREATE TRIGGER fault BEFORE $fault BEGIN SELECT RAISE(ABORT, 'fault'); END")
+            val stored = importer.importEpubBytes(next, 44, "/book", "owner")
+            sql.execSQL("DROP TRIGGER fault")
+            if (stored.isSuccess) fail("$fault did not happen")
+            assertEquals(original, database.novelDao().original(novel))
+            assertEquals(before, kept())
+            assertArrayEquals(first, files.original(original.storedAs)!!.readBytes())
+            assertEquals(rows, database.chapterDao().getChaptersOnce(novel))
+            assertEquals(texts, database.chapterDao().getChaptersOnce(novel).map { textOf(it) })
+        }
+        assertEquals(novel, importer.importEpubBytes(next, 44, "/book", "owner").getOrThrow().novelId)
+        assertEquals(listOf("Two"), database.chapterDao().getChaptersOnce(novel).filter { it.read }.map { it.name })
     }
 
     @Test fun aTextFileIsKeyedByItsFileAndTheFileStays() = runBlocking {

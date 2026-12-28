@@ -30,30 +30,36 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.app.ui.screen.settings.account.detail
+import io.grimoire.app.ui.screen.settings.account.headline
 import io.grimoire.app.auth.account.AccountConfig
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
+import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.BookTransfer
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.CloudDownload
 import io.grimoire.ui.icon.CloudUpload
+import io.grimoire.ui.icon.Smartphone
 import io.grimoire.ui.icon.WarningAmber
 
 /**
- * Whether Novel Detail has something to say about this imported book's file: it has to be
- * downloaded, or it is moving or failed to. A book that is simply here, uploaded or not,
- * needs no card; its actions are in the overflow menu.
+ * Whether Novel Detail has something to say about this book's file. The file of a source book has its
+ * state and its actions on the card, wherever the file is. An imported book has the card when its file has to be
+ * downloaded, or is moving or failed to. One that is simply here, uploaded or not, needs
+ * no card; its actions are in the overflow menu.
  */
-internal fun bookLockerCardVisible(view: BookFileView): Boolean = view.cloudOnly || view.transfer != null
+internal fun bookLockerCardVisible(view: BookFileView): Boolean =
+    if (view.source) view.local || view.inCloud else view.cloudOnly || view.transfer != null
 
 /** Whether the overflow menu offers to upload a book kept on this device only. */
 internal fun canUploadToBookLocker(view: BookFileView): Boolean =
-    view.syncing && view.local && view.keptLocal && !view.inCloud && view.transfer == null
+    !view.source && view.syncing && view.local && view.keptLocal && !view.inCloud && view.transfer == null
 
 /** Whether the overflow menu offers to delete the Book Locker's copy. */
 internal fun canRemoveFromBookLocker(view: BookFileView): Boolean =
-    view.syncing && view.local && view.inCloud && view.transfer == null
+    !view.source && view.syncing && view.local && view.inCloud && view.transfer == null
 
 /** What the Book Locker card says first about a book's file. */
 internal enum class BookLockerLine { DOWNLOADING, UPLOADING, CLOUD_ONLY, NOT_UPLOADED, SAVED, KEPT_LOCAL, WAITING }
@@ -78,7 +84,11 @@ internal data class BookLockerCardState(
 internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
     val transfer = view.transfer
     val failed = transfer as? BookTransfer.Failed
+    if (failed?.upload == true && failed.problem.pause != null) {
+        return BookLockerCardState(BookLockerLine.NOT_UPLOADED, failed.problem, showManageAccount = true)
+    }
     val state = when {
+        view.source && view.cloudOnly -> BookLockerCardState(BookLockerLine.CLOUD_ONLY, failed?.problem)
         transfer == BookTransfer.Downloading -> BookLockerCardState(BookLockerLine.DOWNLOADING)
         transfer == BookTransfer.Uploading -> BookLockerCardState(BookLockerLine.UPLOADING)
         view.cloudOnly -> BookLockerCardState(
@@ -95,7 +105,7 @@ internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
             failed.problem,
             // A file the locker can never take is not offered again.
             BookLockerAction.RETRY_UPLOAD.takeIf {
-                view.syncing && failed.problem != BookFileProblem.TOO_LARGE && failed.problem != BookFileProblem.BLOCKED
+                view.syncing && view.canUpload && failed.problem != BookFileProblem.TOO_LARGE && failed.problem != BookFileProblem.BLOCKED
             },
         )
         view.inCloud -> BookLockerCardState(
@@ -106,14 +116,14 @@ internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
         view.keptLocal -> BookLockerCardState(
             BookLockerLine.KEPT_LOCAL,
             failed?.problem,
-            BookLockerAction.UPLOAD.takeIf { view.syncing },
+            BookLockerAction.UPLOAD.takeIf { view.syncing && view.canUpload },
         )
         else -> BookLockerCardState(BookLockerLine.WAITING, failed?.problem)
     }
-    return if (state.problem == BookFileProblem.STORAGE_FULL) {
-        state.copy(showManageAccount = true, storageUsage = view.storageUsage)
-    } else {
-        state
+    return when {
+        state.problem == BookFileProblem.STORAGE_FULL -> state.copy(showManageAccount = true, storageUsage = view.storageUsage)
+        state.problem?.pause != null && view.syncing -> state.copy(showManageAccount = true)
+        else -> state
     }
 }
 
@@ -144,7 +154,7 @@ internal fun BookLockerCard(
             val state = bookLockerCardState(view)
             Line(
                 stringResource(
-                    when (state.line) {
+                    state.problem?.pause?.headline ?: when (state.line) {
                         BookLockerLine.DOWNLOADING -> R.string.book_locker_downloading
                         BookLockerLine.UPLOADING -> R.string.book_locker_uploading
                         BookLockerLine.CLOUD_ONLY -> R.string.book_locker_cloud_only
@@ -156,15 +166,21 @@ internal fun BookLockerCard(
                 ),
                 icon = when {
                     state.problem != null -> AppIcons.WarningAmber
+                    state.line == BookLockerLine.KEPT_LOCAL -> AppIcons.Smartphone
                     state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.CLOUD_ONLY -> AppIcons.CloudDownload
                     else -> AppIcons.CloudUpload
                 },
                 iconTint = if (state.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
-            if (state.line == BookLockerLine.DOWNLOADING || state.line == BookLockerLine.UPLOADING) {
+            if (view.transfer == BookTransfer.Downloading || view.transfer == BookTransfer.Uploading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            state.problem?.let { Problem(it, state.storageUsage) }
+            val pause = state.problem?.pause
+            if (pause != null) {
+                pause.detail?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+            } else {
+                state.problem?.let { Problem(it, state.storageUsage) }
+            }
             if (state.showManageAccount) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -248,6 +264,7 @@ private fun Line(text: String, icon: ImageVector, iconTint: Color) {
 @get:StringRes
 internal val BookFileProblem.messageRes: Int
     get() = when (this) {
+        BookFileProblem.PAUSED, BookFileProblem.DEVICE, BookFileProblem.PLAN_ENDED -> checkNotNull(pause).headline
         BookFileProblem.TOO_LARGE -> R.string.book_locker_error_too_large
         BookFileProblem.STORAGE_FULL -> R.string.book_locker_error_full
         BookFileProblem.BLOCKED -> R.string.book_locker_error_blocked
@@ -273,5 +290,31 @@ private fun Problem(problem: BookFileProblem, storageUsage: BookLockerUsage? = n
         text,
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+/** Asks before the EPUB of a source leaves this device without proof of a copy in the Book Locker. */
+@Composable
+internal fun DeleteSourceDownloadDialog(warning: BookLockerSync.DeleteWarning, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.downloads_delete_download)) },
+        text = {
+            Text(
+                stringResource(
+                    when (warning) {
+                        BookLockerSync.DeleteWarning.ONLY_COPY -> R.string.source_book_delete_warning
+                        BookLockerSync.DeleteWarning.OTHER_EDITION -> R.string.source_book_delete_other_edition
+                        BookLockerSync.DeleteWarning.UNKNOWN -> R.string.source_book_delete_unknown
+                    },
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.downloads_delete_download)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
     )
 }

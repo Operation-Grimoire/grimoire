@@ -114,6 +114,393 @@ class LibrarySyncServiceTest {
         Thread.sleep((earlier + 3 - here).coerceAtLeast(0))
     }
 
+    /**
+     * The push is made and waits for the account token when the file changes. It goes out as it was: the mark may
+     * arrive at the old address with its title, and shows on no other chapter, also not on a fresh phone.
+     */
+    @Test fun aMarkInAPushThatWaitsForATokenShowsOnNoOtherChapter() {
+        val local = checkNotNull(service)
+        val clientTransport = OkHttpSyncTransport(client)
+        lateinit var a: LibraryInstall
+        var ready = false
+        var changed = false
+        val river = io.grimoire.app.data.book.story("River")
+        val observed = ArrayList<String>()
+        val remote = HttpSyncRemote(local.endpoint, {
+            if (ready && a.long("SELECT count(*) FROM sync_outbox WHERE batch IS NOT NULL")!! > 0L) {
+                val frozen = a.database.rows("sync_outbox WHERE batch IS NOT NULL")
+                ready = false
+                a.download(novel(1).copy(id = a.novelRow(1)), io.grimoire.app.data.book.bookOf(river))
+                assertEquals(frozen, a.database.rows("sync_outbox WHERE batch IS NOT NULL"))
+                assertEquals(1L, a.long("SELECT count(*) FROM chapters WHERE read=1 AND url LIKE 'absent:%'"))
+                assertEquals(1L, a.long("SELECT count(*) FROM sync_outbox WHERE edit LIKE '%Forest%' AND batch IS NOT NULL"))
+                changed = true
+            }
+            local.token
+        }, io.grimoire.reading.sync.SyncTransport { request ->
+            if (changed && request.url.endsWith("/v1/sync/push")) observed += request.body.orEmpty()
+            clientTransport.send(request)
+        })
+        a = LibraryInstall(remote, Random(++seed), Random(++seed))
+        a.install()
+        val row = a.save(novel(1))
+        a.download(novel(1).copy(id = row), io.grimoire.app.data.book.bookOf(io.grimoire.app.data.book.story("Forest"), river))
+        a.synced()
+        a.exec("UPDATE chapters SET read=1,firstReadAt=? WHERE name='Forest'", System.currentTimeMillis() - 5000)
+        a.save(novel(2))
+        assertTrue(a.edits().any { it is SyncEdit.PutChapterState && it.chapterTitle == "Forest" })
+        repeat(2) {
+            if (it == 0) ready = true
+            a.synced()
+        }
+        assertTrue(changed)
+        val fresh = install()
+        fresh.install()
+        fresh.synced()
+        assertEquals(1L, fresh.long("SELECT favorite FROM novels WHERE url='/n/2'"))
+        assertEquals("Sent once", 1, observed.count { "Forest" in it })
+        assertEquals("/n/1/0", fresh.text("SELECT chapterUrl FROM sync_chapter_states WHERE chapterTitle='Forest' AND read=1"))
+        val book = novel(1).copy(id = fresh.novelRow(1))
+        fresh.download(book, io.grimoire.app.data.book.bookOf(river))
+        repeat(2) { fresh.synced(); a.synced() }
+        for (phone in listOf(a, fresh)) {
+            assertEquals(0L, phone.long("SELECT read FROM chapters WHERE name='River' AND url='/n/1/0'"))
+            assertEquals(0L, phone.long("SELECT count(*) FROM chapters WHERE name='River' AND (read=1 OR readProgress>0)"))
+            phone.assertQuiet()
+        }
+        assertEquals("The phone that read it still has it", 1L, a.long("SELECT read FROM chapters WHERE name='Forest'"))
+        // With the file that has it, the mark is on it.
+        fresh.download(book, io.grimoire.app.data.book.bookOf(io.grimoire.app.data.book.story("Forest"), river))
+        repeat(2) { fresh.synced(); a.synced() }
+        assertEquals(1L, fresh.long("SELECT read FROM chapters WHERE name='Forest'"))
+        assertEquals(0L, fresh.long("SELECT read FROM chapters WHERE name='River'"))
+    }
+
+    /** Same two phones, same choices on a web novel, with or without an unrelated EPUB change. */
+    @Test fun anEditionChangeCannotRemoveAnOrdinaryBookAnotherDeviceAddedBack() = checkLibraryChoices(null, loseFile = false)
+
+    /** Same choices, with the details of a source file among the edits and the real look at its consent before the repetition. */
+    @Test fun aSourceFileCannotRemoveABookAnotherDeviceAddedBack() {
+        service?.close()
+        service = null
+        val root = kotlin.io.path.createTempDirectory().toFile()
+        try {
+            io.grimoire.reading.sync.LoopbackBookStore().use { books ->
+                service = LocalSyncService.start("sourceBookFiles,pushCursor", books = books)
+                for (loseFile in listOf(false, true)) checkLibraryChoices(BookFileStore(root.resolve("books")), loseFile)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /** Loses the answer to the push with the add, or with [loseFile] to the one after it, which has the file. */
+    private fun checkLibraryChoices(files: BookFileStore?, loseFile: Boolean) {
+        fun present(withdraw: Boolean): Long? {
+            val local = checkNotNull(service)
+            val clientTransport = OkHttpSyncTransport(client)
+            var drop: String? = null
+            val remote = HttpSyncRemote(local.endpoint, { local.token }, io.grimoire.reading.sync.SyncTransport { request ->
+                val response = clientTransport.send(request)
+                if (request.url.endsWith("/v1/sync/push") && drop?.let { it in request.body.orEmpty() } == true) {
+                    drop = null
+                    assertEquals(200, response.status)
+                    throw java.io.IOException("Lost answer")
+                }
+                response
+            })
+            lateinit var locker: BookLockerSync
+            val a = if (files == null) LibraryInstall(remote, Random(++seed), Random(++seed))
+                else LibraryInstall(remote, Random(++seed), Random(++seed),
+                    sourceFileConsent = { locker.sourceFileConsent("owner", it) })
+            val b = install()
+            val ordinary = (if (withdraw) 11 else 12) + (if (loseFile) 2 else 0)
+            val epub = ordinary + 100
+            a.install()
+            b.install()
+            val book = novel(epub).let { it.copy(id = a.save(it)) }
+            val forest = io.grimoire.app.data.book.story("Forest")
+            val river = io.grimoire.app.data.book.story("River")
+            fun keep(bytes: String) {
+                val originals = checkNotNull(files)
+                val staged = originals.stage(bytes.byteInputStream())
+                val key = io.grimoire.app.data.book.newSourceFile()
+                originals.keep(staged, key)
+                a.exec("INSERT OR REPLACE INTO novel_files(novelId,sha256,size,format,mediaType,fileName,autoUpload,uploadAccount,storedAs) " +
+                    "VALUES (?,?,?,'epub','application/epub+zip','Book.epub',1,'owner',?)",
+                    book.id, staged.sha256, checkNotNull(originals.original(key)).length(), key)
+            }
+            val session = SyncSession("owner", local.endpoint) { local.token }
+            if (files != null) {
+                val http = HttpBookLocker(session, clientTransport, OkHttpBookFileTransport(client))
+                locker = BookLockerSync(a.database, { http }, files::original, files::place, { _, _ -> error("Import") }, { session })
+                keep("Forest and River $epub")
+            }
+            a.download(book, io.grimoire.app.data.book.bookOf(forest, river))
+            a.synced()
+            a.save(novel(ordinary))
+            a.exec("UPDATE chapters SET read=1,firstReadAt=? WHERE name='Forest'", System.currentTimeMillis() - 5000)
+            // The reader made those two edits while the file was uploading.
+            if (files != null) runBlocking { assertTrue(locker.upload(session) { a.engine.queue(it) }) }
+            drop = if (loseFile) "\"sha256\"" else "/n/$ordinary\""
+            assertTrue(runCatching { a.synced() }.exceptionOrNull() is io.grimoire.reading.sync.SyncRemoteException)
+            assertNull("The answer that was to be lost", drop)
+            val waiting = a.queue()
+            assertEquals(files != null, waiting.any { (it.edit as? SyncEdit.PutNovel)?.file != null })
+            val frozen = waiting.filter { it.batch != null }
+            assertEquals(1, frozen.map { it.batch }.distinct().size)
+            val sentFile = frozen.mapNotNull { (it.edit as? SyncEdit.PutNovel)?.file }.singleOrNull()
+            assertEquals(loseFile, sentFile != null)
+            if (loseFile) assertEquals("The file goes alone", 1, frozen.size)
+            else {
+                assertTrue(frozen.any { (it.edit as? SyncEdit.PutNovel)?.membership?.inLibrary == true })
+                assertTrue(frozen.any { it.edit is SyncEdit.PutChapterState })
+            }
+            a.exec("UPDATE novels SET favorite=0 WHERE id=?", a.novelRow(ordinary))
+            assertTrue(a.edits().any { (it as? SyncEdit.PutNovel)?.membership?.inLibrary == false })
+            b.synced()
+            if (sentFile != null) assertEquals(sentFile.sha256, b.text("SELECT fileSha256 FROM sync_novels WHERE url=?", book.url))
+            val id = b.novelRow(ordinary)
+            b.exec("UPDATE novels SET favorite=0 WHERE id=?", id)
+            b.synced()
+            b.exec("UPDATE novels SET favorite=1 WHERE id=?", id)
+            b.synced()
+            assertEquals(3L, b.long("SELECT membershipRevision FROM sync_novels WHERE url=?", "/n/$ordinary"))
+            if (withdraw) {
+                if (files != null) keep("River without Forest $epub")
+                a.download(book, io.grimoire.app.data.book.bookOf(river))
+            }
+            assertEquals(frozen, a.queue().filter { it.batch != null })
+            repeat(3) { a.synced(); b.synced() }
+            a.assertQuiet()
+            b.assertQuiet()
+            val first = a.long("SELECT favorite FROM novels WHERE id=?", a.novelRow(ordinary))
+            val second = b.long("SELECT favorite FROM novels WHERE id=?", id)
+            assertEquals(first, second)
+            assertEquals("Favorite = $second, replaced = $withdraw, with a file = ${files != null}, lost with it = $loseFile",
+                3L, b.long("SELECT membershipRevision FROM sync_novels WHERE url=?", "/n/$ordinary"))
+            return second
+        }
+        assertEquals("Original receipt", 1L, present(false))
+        assertEquals("Unrelated EPUB replaced", 1L, present(true))
+    }
+
+    @Test fun continueFollowsTwoMovesAfterALostAnswer() = twoMoves(lost = true, rename = false)
+
+    @Test fun anUnsentOpeningFollowsTwoMovesAndANewTitle() = twoMoves(lost = false, rename = true)
+
+    @Test fun continueFollowsTwoMovesAndANewTitleAfterALostAnswer() = twoMoves(lost = true, rename = true)
+
+    /** The first copy knows Forest at 0. The other phone has only ever seen the last copy, with that text at 2. */
+    private fun twoMoves(lost: Boolean, rename: Boolean) {
+        val local = checkNotNull(service)
+        val transport = OkHttpSyncTransport(client)
+        var lose = false
+        val remote = HttpSyncRemote(local.endpoint, { local.token }, io.grimoire.reading.sync.SyncTransport { request ->
+            val answer = transport.send(request)
+            if (lose && request.url.endsWith("/v1/sync/push")) {
+                lose = false
+                assertEquals(200, answer.status)
+                throw java.io.IOException("Lost resume answer")
+            }
+            answer
+        })
+        val a = LibraryInstall(remote, Random(++seed), Random(++seed))
+        a.install()
+        val book = novel(1).let { it.copy(id = a.save(it)) }
+        val forest = io.grimoire.app.data.book.story("Forest")
+        val river = io.grimoire.app.data.book.story("River")
+        val preface = io.grimoire.app.data.book.story("Preface")
+        val title = if (rename) "Pines" else "Forest"
+        val last = io.grimoire.app.data.book.bookOf(preface, river, io.grimoire.app.data.book.story(title, "Story of Forest"))
+        val key = SyncIds.novelId(SOURCE, book.url)
+        fun chapter(index: Int) = SyncIds.chapterId(key, "/n/1/$index")
+        a.download(book, io.grimoire.app.data.book.bookOf(forest, river))
+        a.synced()
+        val row = checkNotNull(a.long("SELECT id FROM chapters WHERE name='Forest'"))
+        a.open(book.id, "/n/1/0", System.currentTimeMillis())
+        if (lost) {
+            lose = true
+            assertTrue(runCatching { a.synced() }.exceptionOrNull() is io.grimoire.reading.sync.SyncRemoteException)
+        }
+        val start = a.queue().single { it.edit is SyncEdit.PutResume }
+        assertEquals(lost, start.batch != null)
+        assertEquals(chapter(0), (start.edit as SyncEdit.PutResume).chapterId)
+        a.download(book, io.grimoire.app.data.book.bookOf(preface, forest, river))
+        val first = a.queue().filter { it.edit is SyncEdit.PutResume }
+        if (lost) assertEquals(start, first.single { it.batch != null })
+        assertEquals(chapter(1), (first.last().edit as SyncEdit.PutResume).chapterId)
+        a.download(book, last)
+        assertEquals(row, a.long("SELECT id FROM chapters WHERE url='/n/1/2' AND name=?", title))
+        assertEquals("/n/1/2", a.text("SELECT chapterUrl FROM reading_history WHERE novelId=?", book.id))
+        if (lost) assertEquals(start, a.queue().single { it.batch != null && it.edit is SyncEdit.PutResume })
+        repeat(2) { a.synced() }
+
+        val fresh = install()
+        fresh.install()
+        fresh.synced()
+        fresh.download(book.copy(id = fresh.novelRow(1)), last)
+        repeat(2) { fresh.synced(); a.synced() }
+        fresh.assertQuiet()
+        a.assertQuiet()
+        val stored = checkNotNull(SyncRecords(fresh.database.sql).resume(key))
+        if (lost) assertTrue("The new opening follows the frozen one", stored.hlc > start.hlc)
+        val target = runBlocking {
+            val runner = SyncRunner(fresh.database, this, SyncDevice(SyncDevice.Platform.ANDROID, "1"), { remote })
+            runner.resumeTargetFor(SOURCE, book.url)?.resume
+        }
+        assertEquals("Continue on the fresh phone, stored $stored", chapter(2), target?.chapterId)
+        assertEquals("/n/1/2", fresh.text("SELECT chapterUrl FROM reading_history WHERE novelId=?", fresh.novelRow(1)))
+        assertEquals(chapter(2), stored.chapterId)
+        assertEquals(title, stored.chapterTitle)
+    }
+
+    /** Use the released mirror's reader of chapter state, with the same SQL store and transport as the other device. */
+    @Test fun oldMirrorBesideTheNewOneKeepsAddressCompatibility() = runBlocking {
+        val path = System.getenv("REVIEW_417_CLASSES")
+        assumeTrue("Supply the classes directory of the beta 417 mirror", !path.isNullOrEmpty())
+        val old = install()
+        val current = install()
+        val mirrorName = LibraryMirror::class.java.name
+        val loader = object : java.net.URLClassLoader(arrayOf(File(path!!).toURI().toURL()), javaClass.classLoader) {
+            override fun loadClass(name: String, resolve: Boolean): Class<*> {
+                if (name != mirrorName && !name.startsWith(mirrorName + "$")) return super.loadClass(name, resolve)
+                return synchronized(this) {
+                    (findLoadedClass(name) ?: findClass(name)).also { if (resolve) resolveClass(it) }
+                }
+            }
+        }
+        loader.use {
+            val type = loader.loadClass(mirrorName)
+            check(type.classLoader === loader)
+            val released = type.getConstructor().newInstance() as io.grimoire.reading.sync.SyncMirror
+            val mirror = object : io.grimoire.reading.sync.SyncMirror by released {
+                override suspend fun looksFirst(sql: io.grimoire.reading.sync.SyncSql, sync: io.grimoire.reading.sync.SyncTransaction, edit: SyncEdit) = false
+            }
+            val running = checkNotNull(service)
+            val oldEngine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "417"),
+                SqlSyncStore(old.database, mirror), HttpSyncRemote(running.endpoint, { running.token }, OkHttpSyncTransport(client)))
+            val before = old.save(novel(1))
+            listOf("Forest", "River", "Epilogue").forEachIndexed { i, name ->
+                old.save(chapter(before, 1).copy(url = "/n/1/$i", name = name, chapterNumber = i + 1f))
+            }
+            type.getMethod("install", io.grimoire.reading.sync.SyncSql::class.java).invoke(released, old.database.sql)
+            assertEquals(0, oldEngine.sync().rejected)
+            current.install()
+            current.synced()
+            val after = current.novelRow(1)
+            listOf("Preface", "Forest", "Epilogue").forEachIndexed { i, name ->
+                val id = current.save(chapter(after, 1).copy(url = "/n/1/$i", name = name, chapterNumber = i + 1f))
+                current.identify(id, name)
+            }
+            current.exec("UPDATE chapters SET read=1, readProgress=1, firstReadAt=? WHERE name IN ('Preface','Epilogue')",
+                System.currentTimeMillis() - 20_000)
+            current.synced()
+            assertEquals(0, oldEngine.sync().rejected)
+            assertTrue("Unchanged chapter should sync", old.chapterRow(before, "/n/1/2").read)
+            // The released client still uses position alone. Verify the new client ignores a conflicting title in return.
+            assertTrue("417 still uses position", old.chapterRow(before, "/n/1/0").read)
+            old.exec("UPDATE chapters SET read=0 WHERE name='Forest'")
+            assertEquals(0, oldEngine.sync().rejected)
+            current.synced()
+            assertTrue("417 unread on Forest transferred to Preface", current.chapterRow(after, "/n/1/0").read)
+        }
+    }
+
+    @Test fun aFileChangeCannotReverseTheLastManualUnreadThroughTheService() {
+        val a = install()
+        val b = install()
+        val forest = io.grimoire.app.data.book.story("Forest")
+        val river = io.grimoire.app.data.book.story("River")
+        val before = io.grimoire.app.data.book.bookOf(forest, river)
+        val after = io.grimoire.app.data.book.bookOf(io.grimoire.app.data.book.story("Preface"), forest, river)
+        fun LibraryInstall.take(book: io.grimoire.app.data.book.ParsedBook) = download(novel(1).copy(id = novelRow(1)), book)
+        fun LibraryInstall.forest() = long("SELECT read FROM chapters WHERE name='Forest' AND url NOT LIKE 'absent:%'")
+        for (phone in listOf(a, b)) {
+            phone.save(novel(1))
+            phone.install()
+            phone.take(before)
+            phone.synced()
+        }
+        a.exec("UPDATE chapters SET read=1,firstReadAt=? WHERE name='Forest'", System.currentTimeMillis() - 5000)
+        a.synced()
+        b.synced()
+        assertEquals(1L, b.forest())
+        val id = b.long("SELECT id FROM chapters WHERE name='Forest'")!!
+        val at = System.currentTimeMillis()
+        val previous = LibraryMirror.maxChangeId(b.database.sql)
+        b.exec("UPDATE chapters SET read=0 WHERE id=?", id)
+        b.exec(io.grimoire.app.data.local.dao.REQUEST_READ.replace(Regex(":\\w+"), "?"), id, 0L, at)
+        LibraryMirror.recordMarkAction(b.database.sql, b.novelRow(1), false, listOf(id to true), previous + 1,
+            LibraryMirror.maxChangeId(b.database.sql), atMillis = at, clock = b.time)
+        b.synced()
+        assertEquals(0L, b.forest())
+        // A changes files before its next pull. B changes after it has heard from A.
+        a.take(after)
+        a.synced()
+        b.synced()
+        b.take(after)
+        repeat(3) { b.synced(); a.synced() }
+        a.assertQuiet()
+        b.assertQuiet()
+        assertEquals("No one read Forest again", listOf(0L, 0L), listOf(a.forest(), b.forest()))
+    }
+
+    /** Two editions were obtained independently, before a single mark existed for either. */
+    @Test fun aPlaceQueuedOfflineMustNotBringAnotherChaptersFinishBack() {
+        val a = install()
+        val b = install()
+        val url = "/n/1/0"
+        fun LibraryInstall.edition(name: String) {
+            val row = save(novel(1))
+            val id = save(chapter(row, 1).copy(url = url, name = name, chapterNumber = 1f))
+            identify(id, name)
+            install()
+            synced()
+        }
+        a.edition("Forest")
+        b.edition("Preface")
+        a.synced()
+        b.exec("UPDATE chapters SET read=1, firstReadAt=?, readProgress=1", System.currentTimeMillis() - 10_000)
+        a.waitForLaterEditThan(b)
+        a.exec("UPDATE chapters SET readProgress=0.25")
+        val edit = a.edits().filterIsInstance<SyncEdit.PutChapterState>().single()
+        assertEquals("Forest", edit.chapterTitle)
+        assertNull(edit.read)
+        b.synced()
+        a.synced()
+        b.synced()
+        val forest = a.chapterRow(1, url)
+        val preface = b.chapterRow(1, url)
+        // Its first-read date can be that of the preface: the service keeps the first one it was given for an address.
+        assertTrue("Forest after the push: $forest. Preface: $preface", !forest.read && forest.readProgress == .25f && preface.read)
+    }
+
+    @Test fun aProgressEditMadeAfterSeeingTheOtherEditionMustNotAdoptItsReadMark() {
+        val a = install()
+        val b = install()
+        val url = "/n/1/0"
+        fun LibraryInstall.edition(name: String) {
+            val row = save(novel(1))
+            val id = save(chapter(row, 1).copy(url = url, name = name, chapterNumber = 1f))
+            identify(id, name)
+            install()
+            synced()
+        }
+        a.edition("Forest")
+        b.edition("Preface")
+        b.exec("UPDATE chapters SET read=1, firstReadAt=?, readProgress=1", System.currentTimeMillis() - 10_000)
+        b.synced()
+        a.synced()
+        assertNull(a.chapterRow(1, url).firstReadAt)
+        a.exec("UPDATE chapters SET readProgress=0.25")
+        val edit = a.edits().filterIsInstance<SyncEdit.PutChapterState>().single()
+        assertEquals(false, edit.read?.read)
+        a.synced()
+        assertEquals(.25f, a.chapterRow(1, url).readProgress)
+        assertFalse("Forest inherited the read mark of Preface", a.chapterRow(1, url).read)
+    }
+
     @Test fun offlineTxtPlaceSurvivesRestartAndIsOfferedOnContinue() {
         val file = File.createTempFile("book", ".txt")
         val book = try {

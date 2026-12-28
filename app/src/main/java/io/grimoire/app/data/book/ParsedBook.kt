@@ -11,7 +11,11 @@ sealed interface BookPage {
     data class Text(val text: String) : BookPage
     /** Read from the book's file only when it is stored: all illustrations of a book may not fit in memory. */
     class Image(private val read: () -> ByteArray) : BookPage {
-        val bytes: ByteArray get() = read()
+        @Volatile private var known: String? = null
+        val bytes: ByteArray get() = read().also { if (known == null) known = sha256(it) }
+
+        /** SHA-256 of [bytes]. Reads them only when nobody has yet. */
+        val hash: String get() = known ?: bytes.let { checkNotNull(known) }
     }
     data object Separator : BookPage
 }

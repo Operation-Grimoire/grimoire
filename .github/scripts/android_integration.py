@@ -80,6 +80,10 @@ BOOK_TESTS = (
     "aBookInTheLibraryGetsTheTextItLacked",
     "aFileThatCannotBeReadLeavesTheTextThatWasThere",
     "aBookThatFailsAtEveryStartIsLeftAsItIs",
+    "deletingTheSourceDownloadKeepsItsChapterRowsMarksAndAnIdenticalImport",
+    "marksAndPlacesStayWithTheirChaptersWhenAnotherEditionComes",
+    "aSourceDownloadGoesWithoutAQuestionOnlyWhileTheCloudKeepsTheSameFile",
+    "aRedownloadThatCannotBeStoredLeavesTheOldFileAndItsMarks",
 )
 CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"

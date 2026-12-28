@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.auth.account.AccountSync
+import io.grimoire.app.ui.screen.settings.account.pauseHeadline
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.libraryupdate.UpdateProblems
 import io.grimoire.app.data.local.dao.ChapterDao
@@ -74,6 +76,7 @@ private fun count(@PluralsRes text: Int, count: Int, @PluralsRes spoken: Int? = 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MoreViewModel @Inject constructor(
+    account: AccountSync,
     chapterDao: ChapterDao,
     libraryUpdateDao: LibraryUpdateDao,
     readingHistoryDao: ReadingHistoryDao,
@@ -83,6 +86,9 @@ class MoreViewModel @Inject constructor(
     libraryPreferences: LibraryPreferences,
     private val incognitoManager: IncognitoManager,
 ) : ViewModel() {
+
+    internal val pause = account.state.map(::pauseHeadline)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val excludeHidden = authManager.isUnlocked.map { !it }.distinctUntilChanged()
 

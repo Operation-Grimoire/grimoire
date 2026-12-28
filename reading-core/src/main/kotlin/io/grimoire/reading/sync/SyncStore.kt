@@ -242,6 +242,12 @@ interface SyncTransaction : ExtensionOutbox {
         }
     }
 
+    /** Asks a mirror, see [SyncMirror.looksFirst]. */
+    suspend fun looksFirst(edit: SyncEdit): Boolean = false
+
+    /** Tells a mirror of a refused file, see [SyncMirror.fileRefused]. */
+    suspend fun fileRefused(refusal: BookFileRefusal, features: SyncFeatures) {}
+
     /** Drop old unchanged requests. Repeat the exact frozen push only if it contains an edit we must keep. */
     suspend fun dropPreResetRequests(newEpoch: String?) {
         fun QueuedEdit.expired() = requestEpoch != null && requestEpoch != newEpoch && unchangedIndices != null
@@ -564,6 +570,13 @@ suspend fun SyncTransaction.queueWithRequestOrigin(
     if (state.lastQueued == null || stamp > state.lastQueued) saveState(state.copy(lastQueued = stamp))
     val bound = Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor)
     return enqueue(edit.notAfter(stamp), stamp, bound, wallNow, requestEpoch, unchangedIndices)
+}
+
+/** Queues [edit] with exactly this [stamp]: it says again what was done then, and is no new decision. */
+suspend fun SyncTransaction.queueAt(edit: SyncEdit, stamp: Hlc, wallNow: Long): QueuedEdit? {
+    val state = state() ?: return null
+    if (state.lastQueued == null || stamp > state.lastQueued) saveState(state.copy(lastQueued = stamp))
+    return enqueue(edit.notAfter(stamp), stamp, Hlc.newest(state.serverTime?.let { Hlc(it, 0, "") }, state.floor), wallNow)
 }
 
 /** Encodes a set of 0-based unchanged-request chapter indices into `"*"` or compact `"0-4,7"` form. */

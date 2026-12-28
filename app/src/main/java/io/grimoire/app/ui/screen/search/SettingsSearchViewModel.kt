@@ -10,6 +10,9 @@ import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.ui.screen.extensions.extensionSubject
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.AccountSyncState
+import io.grimoire.app.data.preferences.LibraryPreferences
+import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.ui.screen.settings.account.showSaveSourceBooks
 import io.grimoire.app.auth.github.GitHubAuthRepository
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.ui.settings.SettingEntry
@@ -32,6 +35,8 @@ internal class SettingsSearchViewModel @Inject constructor(
     accountSync: AccountSync,
     gitHub: GitHubAuthRepository,
     hiddenCategories: HiddenCategoriesAuthManager,
+    bookLocker: BookLockerSync,
+    library: LibraryPreferences,
 ) : ViewModel() {
     /** Kept while the user looks at a result, and when the system ends the app. */
     val query: StateFlow<String> = saved.getStateFlow(QUERY, "")
@@ -46,13 +51,15 @@ internal class SettingsSearchViewModel @Inject constructor(
 
     private val met = combine(
         accountSync.state, hiddenCategories.hasPin, hiddenCategories.isUnlocked, extensionAccount,
-    ) { sync, hasPin, unlocked, account ->
+        showSaveSourceBooks(accountSync.state, bookLocker, library.autoUploadSourceBooks.changes()),
+    ) { sync, hasPin, unlocked, account, sourceBooks ->
         val signedIn = sync.account as? AccountState.SignedIn
         metNeeds(
             dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
             gitHub = gitHub.isClientConfigured(),
             signedIn = signedIn != null,
             extensionSyncAvailable = extensionSearchAvailable(account, sync),
+            sourceBooks = sourceBooks,
             hasPin = hasPin,
             unlocked = unlocked,
         )

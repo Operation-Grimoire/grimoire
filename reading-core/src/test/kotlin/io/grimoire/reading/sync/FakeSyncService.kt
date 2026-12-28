@@ -652,7 +652,9 @@ class FakeSyncService(private val clock: () -> Long) {
                     ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = stamp)
                 edit.file?.let { file ->
                     val held = novel.file
-                    val detail = refuseFile(file)
+                    val detail = if (edit.sourceId != LocalBooks.SOURCE_ID && !features.sourceBookFiles) {
+                        "invalid_file"
+                    } else refuseFile(file)
                         ?: "invalid_file".takeIf { held != null && held.sha256 == file.sha256 && (held.size != file.size || held.format != file.format) }
                     if (detail != null) {
                         val reason = if (detail == "book_storage") Rejection.QUOTA_EXCEEDED else Rejection.ID_MISMATCH

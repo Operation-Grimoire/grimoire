@@ -29,6 +29,7 @@ import io.grimoire.reading.sync.SyncEngine
 import io.grimoire.reading.sync.SyncFeatures
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRecords
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncSchema
 import kotlinx.coroutines.runBlocking
@@ -49,6 +50,75 @@ class SyncV43MigrationTest {
         }
         LibraryMirror().install(db.sql)
         db.sql.execute("DELETE FROM sync_changes")
+    }
+
+    @Test fun existingImportAndNewStoredNamesSurviveUpgradeAndCleanup() = runBlocking {
+        for (version in listOf(42, 43)) {
+            val db = if (version == 42) createV42Database() else LibraryDatabase(43).also {
+                SYNC_SCHEMA_CALLBACK.onCreate(it.support)
+                it.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN readingAt")
+            }
+            val root = java.nio.file.Files.createTempDirectory("editions").toFile()
+            try {
+                val store = io.grimoire.app.data.book.BookFileStore(root)
+                val bytes = "Identical EPUB content".toByteArray()
+                val imported = store.stage(bytes.inputStream())
+                store.keep(imported)
+                fun add(id: Long, source: Long, url: String) = db.sql.execute(
+                    "INSERT INTO novels (id, sourceId, url, title, genres, status, favorite, lastUpdated, chapterSortOrder, " +
+                        "lastReadAt, lastAccessedAt, readerTextAlign, notifyOnNewChapters, notifyOnNewLockedChapters, autoDownloadNewChapters) " +
+                        "VALUES (?, ?, ?, 'Book', '', 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)", listOf(id,source,url))
+                add(1, 0, imported.novelUrl)
+                if (version == 42) MIGRATION_42_43.migrate(db.support)
+                MIGRATION_43_44.migrate(db.support)
+                assertNull(db.roomAccepts())
+                val names = (2L..3L).map { id ->
+                    add(id, 17, "/book/$id")
+                    val name = io.grimoire.app.data.book.newSourceFile()
+                    store.keep(store.stage(bytes.inputStream()), name)
+                    db.sql.execute("INSERT INTO novel_files(novelId,sha256,size,format,mediaType,autoUpload,storedAs) VALUES(?,?,?,'epub','application/epub+zip',0,?)",
+                        listOf(id, imported.sha256, bytes.size.toLong(), name))
+                    name
+                }
+                val orphan = io.grimoire.app.data.book.newSourceFile()
+                store.keep(store.stage(bytes.inputStream()), orphan)
+                val restart = io.grimoire.app.data.book.BookFileStore(root)
+                restart.reclaim(db)
+                assertNull(restart.original(orphan))
+                assertEquals(2, names.distinct().size)
+                for (key in names + imported.novelUrl) assertArrayEquals(bytes, restart.original(key)!!.readBytes())
+            } finally { root.deleteRecursively() }
+        }
+    }
+
+    @Test fun upgradingFrom42Or43KeepsTheUnreadTimeThroughTheNextLabel() = runBlocking {
+        for (version in listOf(42, 43)) {
+            val db = if (version == 42) settledV42().also {
+                it.sql.execute("UPDATE sync_chapter_states SET read=0")
+            } else LibraryDatabase(43).also {
+                SYNC_SCHEMA_CALLBACK.onCreate(it.support)
+                it.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN readingAt")
+                it.sql.execute("INSERT INTO sync_state(id,account,deviceId,cursor,fullResync,generation) " +
+                    "VALUES(1,'owner','here','c1.1.50',0,2)")
+                it.sql.execute("INSERT INTO sync_chapter_states VALUES (?, ?, '/c/1', 0, NULL, NULL, NULL, 12, " +
+                    "'1700000000000:2:$deviceId', 2, 'Ch 1', 1.0)", listOf(chapter1Id, novelId))
+            }
+            db.transaction {
+                if (version == 42) MIGRATION_42_43.migrate(db.support)
+                MIGRATION_43_44.migrate(db.support)
+            }
+            val records = SyncRecords(db.sql)
+            assertEquals(stamp.wallMillis, records.lastUnreadAt(novelId))
+            val chapter = checkNotNull(records.chapterState(chapter1Id))
+            SqlSyncStore(db).transaction {
+                val current = checkNotNull(state())
+                if (version == 43) assertEquals("c1.1.50", current.cursor)
+                put(chapter.copy(chapterNumber = 1.5, hlc = Hlc(stamp.wallMillis + 1000, 0, "other"), seq = 51),
+                    current.generation)
+            }
+            assertEquals(stamp.wallMillis, records.lastUnreadAt(novelId))
+            assertNull(db.roomAccepts())
+        }
     }
 
     @Test fun upgradeRecognizesOfflineRemovalAndABaselineWithoutACursor() = runBlocking {
@@ -390,6 +460,7 @@ class SyncV43MigrationTest {
             MIGRATION_42_43.migrate(db.support)
 
             // Room schema validation passes and all app/places/Incognito rows remain bit-for-bit identical.
+            MIGRATION_43_44.migrate(db.support)
             assertNull(db.roomAccepts())
             for ((table, expected) in libraryBefore) {
                 val upgraded = if (table == "read_requests") expected.map { "$it|null" } else expected
@@ -504,6 +575,7 @@ class SyncV43MigrationTest {
         assertTrue(SyncSchema.columns(db.sql, "sync_sources").isNotEmpty())
         for (table in newTables) assertTrue(table, SyncSchema.columns(db.sql, table).isNotEmpty())
         assertTrue(SyncSchema.columns(db.sql, "sync_state").containsAll(listOf("extensionsActive", "pullFirst")))
+        MIGRATION_43_44.migrate(db.support)
         assertNull(db.roomAccepts())
 
         // Old queued edits push cleanly AND an interrupted full pull repeats safely to completion!
@@ -553,6 +625,38 @@ class SyncV43MigrationTest {
         assertEquals(Rejection.QUOTA_EXCEEDED, remaining.single().rejection)
     }
 
+    @Test fun downloadFrom416StillBelongsToForestAfterAnUpgradeAndPull() = runBlocking {
+        val db = createV42Database()
+        db.sql.execute(
+            "INSERT INTO novels (id, sourceId, url, title, genres, status, favorite, lastUpdated, chapterSortOrder, " +
+                "lastReadAt, lastAccessedAt, readerTextAlign, notifyOnNewChapters, notifyOnNewLockedChapters, autoDownloadNewChapters) " +
+                "VALUES (1, 17, '/n/1', 'Book', '', 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)",
+        )
+        db.sql.execute(
+            "INSERT INTO chapters (id, novelId, url, name, uploadDate, chapterNumber, read, readProgress, readAnchorItemIndex, " +
+                "readAnchorItemOffset, downloadStatus, queueOrder, firstReadAt, wordCount, locked) " +
+                "VALUES (1, 1, '/n/1/0', 'Forest', 0, 1.0, 0, 0.25, 1, 8, 3, 0, NULL, 2, 0)",
+        )
+        db.sql.execute("INSERT INTO chapter_content(chapterId,content,contentVersion) VALUES(1,'Forest story',1)")
+        MIGRATION_42_43.migrate(db.support)
+        MIGRATION_43_44.migrate(db.support)
+        assertNull(db.roomAccepts())
+        val mirror = LibraryMirror()
+        mirror.install(db.sql)
+        val store = SqlSyncStore(db, mirror)
+        store.transaction {
+            saveState(io.grimoire.reading.sync.SyncState("owner", deviceId, cursor = "c1.1.1", fullResync = false))
+            put(SyncRecord.Novel(novelId, 17, "/n/1", true, 1, seq = 1L, hlc = stamp), 1)
+        }
+        store.transaction {
+            put(SyncRecord.ChapterState(SyncIds.chapterId(novelId, "/n/1/0"), novelId, "/n/1/0", true,
+                progress = ChapterProgress(1.0), seq = 2L, hlc = stamp, chapterTitle = "Preface", chapterNumber = 1.0), 1)
+        }
+        assertEquals("Forest story", db.sql.query("SELECT content FROM chapter_content") { it.text(0) }.single())
+        assertEquals("A different chapter displaced the old place", 0L to 0.25,
+            db.sql.query("SELECT read, readProgress FROM chapters WHERE id=1") { it.long(0) to it.double(1) }.single())
+    }
+
     @Test fun signedOutV42DatabaseUpgradesWithoutCreatingSyncStateAndKeepsPrivateMarks() {
         val db = createV42Database()
         db.sql.execute(
@@ -575,6 +679,7 @@ class SyncV43MigrationTest {
 
         MIGRATION_42_43.migrate(db.support)
 
+        MIGRATION_43_44.migrate(db.support)
         assertNull(db.roomAccepts())
         assertEquals(emptyList<String>(), db.rows("sync_state"))
         assertEquals(listOf("1|1|0|2|null"), db.rows("read_requests"))

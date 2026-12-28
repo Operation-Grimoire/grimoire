@@ -53,18 +53,34 @@ class HttpBookLocker private constructor(
             readAccountSummary(json).bookLocker.copy(trial = billing?.content == "trialing")
         }
 
-    override suspend fun prepareUpload(file: NovelFile): BookUpload {
+    override suspend fun prepareUpload(file: NovelFile): BookUpload =
+        prepareUpload(LocalBooks.SOURCE_ID, file.novelUrl, file, SyncFeatures())
+
+    override suspend fun prepareUpload(
+        sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures,
+    ): BookUpload = prepare(sourceId, novelUrl, file, features, beforeSend = null)
+
+    private suspend fun prepare(
+        sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures, beforeSend: (suspend () -> Unit)?,
+    ): BookUpload {
         if (file.size > LocalBooks.MAX_FILE_SIZE) throw BookFileTooLargeException(file.size)
-        val novelId = SyncIds.novelId(LocalBooks.SOURCE_ID, file.novelUrl)
+        val novelId = SyncIds.novelId(sourceId, novelUrl)
+        val source = sourceId != LocalBooks.SOURCE_ID
+        if (source && !features.sourceBookFiles) throw BookLockerUnavailableException("Source uploads are disabled")
+        SyncEdit.PutNovel(novelId, sourceId, novelUrl, file = file) // Validate before asking for a signed URL.
         val body = buildJsonObject {
             put("novelId", novelId)
+            if (source) {
+                put("sourceId", sourceId.toString())
+                put("novelUrl", novelUrl)
+            }
             put("sha256", file.sha256)
             put("size", file.size)
             put("format", file.format)
             put("mediaType", file.mediaType)
             file.fileName?.let { put("fileName", it) }
         }
-        return http.read(http.call("POST", "/v1/books/upload", body) { bookError(it, upload = true) }) { json ->
+        return http.read(http.call("POST", "/v1/books/upload", body, beforeSend) { bookError(it, upload = true) }) { json ->
             val answer = readBookUpload(json)
             if (answer is BookUpload.Required && !SyncUrls.isPresignedUrl(answer.uploadUrl, loopbackService)) {
                 throw IllegalArgumentException("An upload address that is not HTTPS")
@@ -73,8 +89,32 @@ class HttpBookLocker private constructor(
         }
     }
 
-    override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean {
-        val upload = prepareUpload(file) as? BookUpload.Required ?: return false
+    override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean =
+        upload(LocalBooks.SOURCE_ID, file.novelUrl, file, SyncFeatures(), open)
+
+    override suspend fun upload(
+        sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures, open: () -> InputStream,
+    ): Boolean = send(sourceId, novelUrl, file, features, beforeSend = null, open)
+
+    override suspend fun uploadIfAllowed(
+        sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures,
+        consent: suspend () -> SourceFileConsent, open: () -> InputStream,
+    ): Boolean? {
+        val novelId = SyncIds.novelId(sourceId, novelUrl)
+        return try {
+            send(sourceId, novelUrl, file, features, { if (novelId !in standing(consent)) throw ConsentWithdrawn() }, open)
+        } catch (_: ConsentWithdrawn) {
+            null
+        }
+    }
+
+    private class ConsentWithdrawn : Exception()
+
+    private suspend fun send(
+        sourceId: Long, novelUrl: String, file: NovelFile, features: SyncFeatures,
+        beforeSend: (suspend () -> Unit)?, open: () -> InputStream,
+    ): Boolean {
+        val upload = prepare(sourceId, novelUrl, file, features, beforeSend) as? BookUpload.Required ?: return false
         // Exactly what the store signed. The token never goes to it.
         val headers = upload.requiredHeaders.ifEmpty {
             mapOf(
@@ -84,9 +124,10 @@ class HttpBookLocker private constructor(
             )
         }
         val status = try {
+            beforeSend?.invoke()
             files.put(upload.uploadUrl, headers, file.size, open)
-        } catch (failure: IOException) {
-            throw BookTransferException(null, "The upload did not arrive: ${failure.message}", failure)
+        } catch (_: IOException) {
+            throw BookTransferException(null, "Upload failed at ${URI(upload.uploadUrl).host}")
         }
         if (status !in 200..299) throw BookTransferException(status, "The store refused the upload (HTTP $status)")
         return true
@@ -104,10 +145,12 @@ class HttpBookLocker private constructor(
     override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile {
         val download = prepareDownload(novelId)
         val file = download.file
-        if (SyncIds.novelId(LocalBooks.SOURCE_ID, file.novelUrl) != novelId) {
+        if (SyncIds.novelId(LocalBooks.SOURCE_ID, file.novelUrl) != novelId &&
+            (expected == null || file.format != LocalBookFormat.EPUB.wire)
+        ) {
             throw BookFileMismatchException("The locker named a file of another novel")
         }
-        if (expected != null && (expected.sha256 != file.sha256 || expected.size != file.size)) {
+        if (expected != null && !expected.sameEdition(file)) {
             throw BookFileMismatchException("The locker holds another file than the one asked for")
         }
         val folder = target.absoluteFile.parentFile ?: throw IOException("No folder for $target")
@@ -123,8 +166,8 @@ class HttpBookLocker private constructor(
                         }
                         copyChecked(body, temp, file.size)
                     }
-                } catch (failure: IOException) {
-                    throw BookTransferException(null, "The download did not arrive: ${failure.message}", failure)
+                } catch (_: IOException) {
+                    throw BookTransferException(null, "Download failed at ${URI(download.downloadUrl).host}")
                 }
                 if (size != file.size) throw BookFileMismatchException("The store sent $size bytes for a file of ${file.size}")
                 if (sha256 != file.sha256) throw BookFileMismatchException("The bytes are not the file: another SHA-256")
@@ -138,6 +181,15 @@ class HttpBookLocker private constructor(
 
     override suspend fun deleteFile(novelId: String): DeletedBookFile =
         http.read(http.call("DELETE", "/v1/books/${SyncHttpClient.percent(novelId)}/file", special = { bookError(it, upload = false) }), ::readDeletedBookFile)
+
+    override suspend fun deleteFile(novelId: String, expectedSha256: String): DeletedBookFile {
+        require(LocalBooks.isSha256(expectedSha256))
+        val path = "/v1/books/${SyncHttpClient.percent(novelId)}/file?expectedSha256=$expectedSha256"
+        return http.read(http.call("DELETE", path, special = { bookError(it, upload = false) }), ::readDeletedBookFile)
+    }
+
+    private fun bookError(response: SyncHttpResponse, upload: Boolean): Exception? =
+        bookError(response, upload, URI(http.endpoint).host)
 
     private companion object {
         /** Copies at most [limit] bytes to [target], and hashes them. More than [limit] is no copy of the file. */
@@ -168,7 +220,7 @@ class HttpBookLocker private constructor(
         }
 
         /** The Book Locker's own errors. A bare status says as much only where no other error has it. */
-        fun bookError(response: SyncHttpResponse, upload: Boolean): Exception? {
+        fun bookError(response: SyncHttpResponse, upload: Boolean, host: String): Exception? {
             val error = try {
                 Json.parseToJsonElement(response.body) as? JsonObject
             } catch (_: IllegalArgumentException) {
@@ -177,12 +229,13 @@ class HttpBookLocker private constructor(
             val type = error?.text("__type")?.substringAfterLast('#')
             val reason = error?.text("reason")
             val quotaCode = error?.text("quotaCode")
-            val said = "${error?.text("message") ?: "No message"} (HTTP ${response.status})"
+            val said = "Book Locker request to $host failed (HTTP ${response.status})"
             val storageExceeded = type == "BookStorageExceededException" ||
                 (type == "PlanLimitException" && reason == "book_storage") ||
-                (type == "ServiceQuotaExceededException" && quotaCode == "book_storage") ||
-                (upload && type == null && response.status == 402)
+                (quotaCode == "book_storage" && (type == "ServiceQuotaExceededException" || response.status == 402)) ||
+                (upload && type == null && response.status == 402 && quotaCode == null && reason == null)
             return when {
+                response.status == 409 && reason == "file_changed" -> BookFileChangedException(said)
                 storageExceeded ->
                     BookStorageExceededException(error?.number("bookBytes"), error?.number("bookStorageLimitBytes"), said)
                 type == "BookFileBlockedException" -> BookFileBlockedException(error.text("novelId"), said)

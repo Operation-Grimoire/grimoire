@@ -247,11 +247,16 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             )
             is SyncRecord.ChapterState -> sql.execute(
                 "INSERT OR REPLACE INTO sync_chapter_states (id, novelId, chapterUrl, read, firstReadAt, progress, anchor, " +
-                    "seq, hlc, generation, chapterTitle, chapterNumber) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "seq, hlc, generation, chapterTitle, chapterNumber, readingAt) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " +
+                    // Keep the previous reading time across label changes and full pulls. IS distinguishes
+                    // a missing place from an explicit zero. A changed mark or place uses the new HLC.
+                    "(SELECT ${SyncRecords.READING_AT} FROM sync_chapter_states WHERE id=? AND read=? AND progress IS ?))",
                 listOf(
                     record.chapterId, record.novelId, record.chapterUrl, record.read.flag(), record.firstReadAt,
                     record.progress?.fraction, record.progress?.anchor, record.seq, encodeHlc(record.hlc), generation,
                     record.chapterTitle, record.chapterNumber,
+                    record.chapterId, record.read.flag(), record.progress?.fraction,
                 ),
             )
             is SyncRecord.Resume -> sql.execute(
@@ -309,6 +314,12 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
 
         override suspend fun chapterAbsent(novelId: String, chapterId: String, chapterUrl: String) {
             mirror?.chapterAbsent(sql, this, novelId, chapterId, chapterUrl)
+        }
+
+        override suspend fun looksFirst(edit: SyncEdit): Boolean = mirror?.looksFirst(sql, this, edit) == true
+
+        override suspend fun fileRefused(refusal: BookFileRefusal, features: SyncFeatures) {
+            mirror?.fileRefused(sql, this, refusal, features)
         }
 
         override suspend fun reconcileChapter(record: SyncRecord.ChapterState, generation: Long) {

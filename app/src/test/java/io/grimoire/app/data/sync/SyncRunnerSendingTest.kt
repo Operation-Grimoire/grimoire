@@ -92,6 +92,37 @@ class SyncRunnerSendingTest {
         assertEquals(emptyList<String>(), remote.calls)
     }
 
+    @Test fun aPauseKeepsReadingChangesWithoutWakingTheWorker() = runTest {
+        val runner = synced()
+        scrollTo(0.25)
+        remote.refusal = SyncRemoteException(RemoteFailure.QUOTA_EXCEEDED, quotaCode = "devices")
+        runner.syncNow()
+        runCurrent()
+        assertNull(runner.live.value)
+        assertTrue(waiting() > 0)
+        remote.calls.clear()
+        remote.sent.clear()
+        advanceTimeBy(1_000)
+        scrollTo(0.75)
+        leaving(runner).left()
+        runner.returned()
+        runner.nudge()
+        runner.refresh()
+        assertFalse(runner.latest())
+        assertEquals(SyncRunner.Sending.STOPPED, sendAfterLeaving(runner) { false })
+        advanceTimeBy(INTERVAL * 3)
+        assertEquals(0, enqueued)
+        assertTrue(remote.calls.isEmpty())
+        assertEquals(1L, count("chapters WHERE readProgress = 0.75"))
+        assertTrue(waiting() > 0)
+
+        assertTrue(runner.syncNow())
+        runCurrent()
+        assertTrue(runner.status.value is SyncStatus.Synced)
+        assertTrue(runner.live.value != null)
+        assertTrue(remote.sent.any { (it.edit as? SyncEdit.PutChapterState)?.progress?.fraction == 0.75 })
+    }
+
     @Test fun leavingWithNothingToSendAsksForNothing() = runTest {
         val runner = synced()
         advanceTimeBy(SyncRunner.SPACING * 2)

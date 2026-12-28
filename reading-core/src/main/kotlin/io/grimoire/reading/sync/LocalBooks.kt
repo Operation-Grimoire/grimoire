@@ -6,8 +6,8 @@ import java.security.MessageDigest
 import java.util.Base64
 
 /**
- * The file the Book Locker holds for an imported book. Its hash is part of the novel's
- * identity: the novel is `<format>:sha256:<sha256>` under [LocalBooks.SOURCE_ID].
+ * The file the Book Locker holds for a novel. Only an imported book uses the hash
+ * in its identity. A source EPUB keeps its source id and original address.
  *
  * [format] and [mediaType] are kept as the service sends them, so a format a later
  * version adds still reads. [LocalBooks.file] makes one for a format this version imports.
@@ -34,7 +34,11 @@ data class NovelFile(
         }
     }
 
-    /** The URL of the novel this file belongs to. */
+    /** Display names and MIME spelling are not edition identifiers. */
+    internal fun sameEdition(other: NovelFile?): Boolean =
+        other != null && sha256 == other.sha256 && size == other.size && format == other.format
+
+    /** The URL this file would have as a separate import. */
     val novelUrl: String get() = LocalBooks.novelUrl(format, sha256)
 
     private companion object {

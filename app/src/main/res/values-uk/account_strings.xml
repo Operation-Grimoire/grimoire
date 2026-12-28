@@ -20,7 +20,7 @@
     <string name="account_sign_out_confirm_body">Бібліотека залишиться на цьому пристрої. Поки ви не ввійдете знову, синхронізацію призупинено. Частину несинхронізованих змін може бути втрачено.</string>
     <string name="account_what_syncs">Що синхронізується</string>
     <string name="account_what_syncs_local">Останній відкритий розділ кожної новели та час його відкриття також показуються на інших ваших пристроях. Решта історії читання, розширення й налаштування застосунку залишаються на цьому пристрої.</string>
-    <string name="account_what_syncs_books">Імпортовані книжки EPUB і TXT</string>
+    <string name="account_what_syncs_books">Книжки EPUB і TXT у вашому Book Locker</string>
     <string name="account_what_syncs_pin">PIN-код прихованих категорій</string>
     <string name="account_what_syncs_reading">Прочитані розділи й місце читання</string>
     <string name="account_what_syncs_private">У режимі інкогніто те, що ви читаєте, не зберігається й не синхронізується. Якщо вручну позначити розділ як прочитаний або непрочитаний, позначка синхронізується.</string>
@@ -66,8 +66,10 @@
     <string name="account_restore_failed_body">Спробуйте ще раз або забудьте їх і увійдіть заново. Це виконає вихід: бібліотека залишиться на цьому пристрої, але несинхронізовані зміни може бути втрачено.</string>
     <string name="account_restore_retry">Спробувати ще раз</string>
     <string name="account_restore_forget">Забути збережений вхід</string>
-    <string name="sync_status_device_limit">Досягнуто ліміту пристроїв</string>
-    <string name="sync_status_device_limit_body">Видаліть старий пристрій або підвищте тариф, а тоді синхронізуйте знову.</string>
+    <string name="sync_status_paused">Синхронізацію призупинено</string>
+    <string name="sync_status_paused_body">Пробний період або тариф закінчився. Виберіть тариф, щоб відновити синхронізацію.</string>
+    <string name="sync_status_device_off">Цей пристрій не синхронізується</string>
+    <string name="sync_status_device_off_body">Виберіть в обліковому записі пристрої для синхронізації.</string>
     <string name="sync_status_book_storage_limit">Сховище Book Locker заповнене</string>
     <string name="sync_status_book_storage_limit_body">Видаліть частину книжок або підвищте тариф, а тоді синхронізуйте знову.</string>
     <string name="book_locker_title">Book Locker</string>
@@ -79,7 +81,7 @@
     <string name="cloud_intro_subtitle">Grimoire Cloud синхронізує ваше читання на всіх пристроях.</string>
     <string name="cloud_intro_benefit_place">Місце читання та прочитані розділи слідують за вами</string>
     <string name="cloud_intro_benefit_library">Бібліотека, категорії та оцінки залишаються синхронізованими</string>
-    <string name="cloud_intro_benefit_locker">Зберігайте імпортовані книги EPUB і TXT у Book Locker</string>
+    <string name="cloud_intro_benefit_locker">Зберігайте книжки EPUB і TXT у своєму Book Locker</string>
     <string name="cloud_intro_not_now">Не зараз</string>
     <string name="cloud_intro_find_later">Завжди доступно у «%1$s › %2$s › %3$s»</string>
 </resources>

@@ -2,12 +2,20 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.ParsedBook
+import io.grimoire.app.data.book.SourceEdition
+import io.grimoire.app.data.book.joinTitles
+import io.grimoire.app.data.book.novelPages
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.local.entity.SourceChapterEntity
+import io.grimoire.app.data.local.entity.encodeChapterContent
 import io.grimoire.reading.sync.QueuedEdit
 import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SourceFileConsent
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncEngine
 import io.grimoire.reading.sync.SyncRemote
@@ -15,6 +23,13 @@ import io.grimoire.reading.sync.SyncTransaction
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import java.util.Random
+
+/** Time that passes only when a test says so, so that no test depends on how fast the machine is. */
+internal class TestClock(var now: Long = 1_767_225_600_000L) : SyncClock {
+    private val boot = now - 1_000_000
+    override fun wallMillis() = now
+    override fun monotonicMillis() = now - boot
+}
 
 /**
  * One install of the app as sync sees it: the app's database with the sync tables,
@@ -31,10 +46,15 @@ internal open class LibraryInstall(
     isChapterOpen: (Long) -> Boolean = { false },
     /** The app's version of the database it starts with. */
     version: Int? = null,
+    sourceFileConsent: suspend (List<SyncEdit.PutNovel>) -> SourceFileConsent = { edits -> SourceFileConsent(edits.mapTo(HashSet()) { it.novelId }) },
+    /** One clock for the triggers, the mirror and the engine. Null is the machine's. */
+    clock: TestClock? = null,
 ) {
-    val database = LibraryDatabase(version).also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
+    val time: SyncClock = clock ?: SyncClock.SYSTEM
+    val database = LibraryDatabase(version, clock?.let { it::wallMillis }).also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
     val mirror = LibraryMirror(
         random = mirrorRandom,
+        clock = time,
         sourcePackageFor = sourcePackageFor,
         sourceNameFor = sourceNameFor,
         deferIfChapterActive = deferIfChapterActive,
@@ -42,7 +62,7 @@ internal open class LibraryInstall(
         fallbackChapterName = fallbackChapterName,
     )
     val store = SqlSyncStore(database, mirror)
-    val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote, random = engineRandom)
+    val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote, time, engineRandom, sourceFileConsent = sourceFileConsent)
 
     fun install() = runBlocking { database.transaction { mirror.install(it) } }
     fun uninstall() = runBlocking { database.transaction { mirror.uninstall(it) } }
@@ -93,6 +113,35 @@ internal open class LibraryInstall(
         "categories", category.id, listOf("name", "order", "isDefault", "isHidden"),
         listOf(category.name, category.order.toLong(), category.isDefault.flag(), category.isHidden.flag()),
     )
+
+    /** Notes what a chapter of a source EPUB is known by, as storing the file does. */
+    fun identify(chapter: Long, vararg titles: String, listed: Boolean = true) = exec(
+        "INSERT OR REPLACE INTO source_chapter_identities (chapterId, text, pictures, titles, listed, others) VALUES (?, ?, '', ?, ?, '')",
+        chapter, "text of ${titles.first()}", joinTitles(titles.toList()), listed.flag(),
+    )
+
+    /** Stores [book] as the file of a source EPUB, the way `BookImporter` does with Room. */
+    fun download(novel: NovelEntity, book: ParsedBook): SourceEdition = runBlocking {
+        database.transaction { sql ->
+            val rows = sql.query("SELECT id, url, name, chapterNumber FROM chapters WHERE novelId = ?", listOf(novel.id)) {
+                ChapterEntity(id = it.long(0)!!, novelId = novel.id, url = it.text(1)!!, name = it.text(2)!!, chapterNumber = it.double(3)!!.toFloat())
+            }
+            val known = sql.query(
+                "SELECT k.chapterId, k.text, k.pictures, k.titles, k.listed, k.others FROM source_chapter_identities k JOIN chapters c ON c.id = k.chapterId " +
+                    "WHERE c.novelId = ?", listOf(novel.id),
+            ) { SourceChapterEntity(it.long(0)!!, it.text(1)!!, it.text(2)!!, it.text(3)!!, it.long(4) == 1L, it.text(5)!!) }.associateBy { it.chapterId }
+            SourceEdition.take(sql, novel, rows, known, book).also { edition ->
+                for (change in edition.changes) {
+                    val id = change.row?.id ?: save(ChapterEntity(novelId = novel.id, url = change.url, name = change.chapter.title, chapterNumber = change.number))
+                    exec("UPDATE chapters SET url = ?, name = ?, chapterNumber = ? WHERE id = ?", change.url, change.chapter.title, change.number.toDouble(), id)
+                    val content = encodeChapterContent(change.chapter.novelPages())
+                    exec("INSERT OR REPLACE INTO chapter_content (chapterId, content, contentVersion) VALUES (?, ?, ?)", id, content.content, content.version)
+                    exec("UPDATE chapters SET downloadStatus = 3 WHERE id = ?", id)
+                }
+                edition.note(sql)
+            }
+        }
+    }
 
     /** The reader opens a chapter: the app's history takes it. */
     fun open(novel: Long, url: String, at: Long) = exec(

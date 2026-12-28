@@ -8,8 +8,10 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSink
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -26,7 +28,7 @@ class OkHttpSyncTransport(client: OkHttpClient) : SyncTransport {
 
     override suspend fun send(request: SyncHttpRequest): SyncHttpResponse {
         // With no media type of its own, the body goes out under the header the request names.
-        val body = request.body?.toByteArray(Charsets.UTF_8)?.toRequestBody(null)
+        val body = request.body?.toByteArray(Charsets.UTF_8)?.toRequestBody(null)?.let { if (request.once) OneShot(it) else it }
         val call = client.newCall(
             Request.Builder().url(request.url)
                 .apply { request.headers.forEach { (name, value) -> header(name, value) } }
@@ -64,6 +66,14 @@ class OkHttpSyncTransport(client: OkHttpClient) : SyncTransport {
         // More than any answer of the service's: this is something else, and not worth the memory.
         if (body.source().request(MAX_ANSWER + 1)) throw IOException("The answer is longer than $MAX_ANSWER bytes")
         return body.string()
+    }
+
+    /** OkHttp sends such a body no second time. */
+    private class OneShot(private val body: RequestBody) : RequestBody() {
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun isOneShot() = true
+        override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
     }
 
     private companion object {

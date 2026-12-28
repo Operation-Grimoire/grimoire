@@ -38,6 +38,49 @@ class HttpSyncRemoteTest {
     private val stamp = Hlc(1_700_000_000_000, 3, DEVICE)
     private fun hlc(counter: Int = 3) = """{"wallMillis":1700000000000,"counter":$counter,"deviceId":"$DEVICE"}"""
 
+    @Test fun aDeviceRefusalUsesTheAllowanceAndNeverTheCountOrMessage() {
+        fun account(fields: String) = """{"account":{"status":"active","createdAt":"now",
+            "usage":{"novels":1,"chapterStates":0,"categories":0,"sources":0,"devices":4}$fields}}"""
+        val refusal = """{"quotaCode":"devices","message":"Limit reached"}"""
+        for ((answer, expected) in listOf(
+            account(""","entitlements":{"devices":0}""") to SyncPause.PLAN_ENDED,
+            account(""","entitlements":{"devices":2}""") to SyncPause.DEVICE,
+            account(""","entitlements":{"devices":8}""") to SyncPause.DEVICE,
+            account("") to SyncPause.UNKNOWN,
+            account(""","entitlements":{}""") to SyncPause.UNKNOWN,
+            account(""","entitlements":{"devices":"0"}""") to SyncPause.UNKNOWN,
+            "not json" to SyncPause.UNKNOWN,
+        )) {
+            val wire = Wire()
+            wire.answer(refusal, 402)
+            wire.answer(answer)
+            val error = failure { wire.remote.pull(DEVICE, null, 200) }
+            assertEquals(RemoteFailure.QUOTA_EXCEEDED, error.failure)
+            assertEquals("devices", error.quotaCode)
+            assertEquals(expected, error.pause)
+            assertEquals(2, wire.requests.size)
+            assertEquals("GET", wire.requests.last().method)
+            assertEquals("https://sync.example/v1/account", wire.requests.last().url)
+        }
+    }
+
+    @Test fun accountLookupCannotRecurseRefreshOrReplaceTheOriginalRefusal() {
+        for (status in listOf(401, 402, 503, null)) {
+            val wire = Wire()
+            val tokens = mutableListOf<Boolean>()
+            val remote = HttpSyncRemote.withRefresh("https://sync.example", { tokens += it; "token" }, wire)
+            val refusal = """{"quotaCode":"devices"}"""
+            wire.answer(refusal, 402)
+            if (status == null) wire.fail(IOException("offline")) else wire.answer(refusal, status)
+            val error = failure { remote.register(DEVICE, SyncDevice(SyncDevice.Platform.ANDROID, "1")) }
+            assertEquals(RemoteFailure.QUOTA_EXCEEDED, error.failure)
+            assertEquals("devices", error.quotaCode)
+            assertEquals(SyncPause.UNKNOWN, error.pause)
+            assertEquals(listOf(false), tokens)
+            assertEquals(2, wire.requests.size)
+        }
+    }
+
     @Test fun aDeviceRegistersWithItsPlatformVersionAndName() = runBlocking {
         val wire = Wire()
         wire.answer("""{"device":{"id":"$DEVICE","platform":"android","appVersion":"1.2.3","createdAt":"2026-12-15T01:27:46.573Z"}}""")
@@ -416,6 +459,7 @@ class HttpSyncRemoteTest {
                 """{"message":"Limit reached.","requestId":"r-2","quotaCode":"$code","__type":"ServiceQuotaExceededException"}""",
                 status = 402,
             )
+            if (code == "devices") quota.answer("{}", 503)
             val err = failure { quota.remote.push(DEVICE, "push-1", listOf(StampedEdit(SyncEdit.DeleteCategory(CATEGORY), stamp))) }
             assertEquals(RemoteFailure.QUOTA_EXCEEDED, err.failure)
             assertEquals(code, err.quotaCode)

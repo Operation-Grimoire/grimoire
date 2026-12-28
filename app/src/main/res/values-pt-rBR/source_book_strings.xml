@@ -1,0 +1,8 @@
+<resources>
+    <string name="source_book_auto">Salvar livros automaticamente</string>
+    <string name="source_book_choose">Escolher por livro</string>
+    <string name="source_book_new_only">Apenas novos downloads</string>
+    <string name="source_book_delete_warning">Esta é a única cópia do livro. Sua posição de leitura e suas marcações serão mantidas.</string>
+    <string name="source_book_delete_unknown">Não foi possível verificar seu Book Locker. Esta pode ser a única cópia do livro. Sua posição de leitura e suas marcações serão mantidas.</string>
+    <string name="source_book_delete_other_edition">Seu Book Locker tem outra edição deste livro. Sua posição de leitura e suas marcações serão mantidas.</string>
+</resources>

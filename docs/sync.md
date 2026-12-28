@@ -217,6 +217,13 @@ local reset time in `continue_resets` and includes it in backups. It compares th
 local or accepted unread time with the chosen opening on the same clock. A reset never
 deletes a history entry or changes the last opened record.
 
+A chapter title or number can advance the record stamp without changing the read
+flag or progress fraction. When both stay the same, the store keeps their previous
+service time in the local `sync_chapter_states.readingAt` column, including on a full
+pull. A null value uses the wall time of the stored record. This gives existing rows
+a baseline without rewriting them. The first snapshot of a chapter has only one
+stamp, so a device cannot recover the times of earlier edits it never saw.
+
 | Case | What happens |
 | --- | --- |
 | The second device opens the chapter before its fetch ended | It waits up to 1.5 s and opens at the newer place, and says so. If the answer comes later the page stays, and a clearly further place is offered. |
@@ -564,6 +571,11 @@ restore before the upgrade still triggers `accountReset` and marking previously 
 devices `pullFirst` so waiting places or resumes look before pushing after any unanswered
 request settles. It is safe to run again after an interrupted migration or interrupted full pull.
 
+Desktop must run `SyncSchema.upgrade(sql)` in a transaction on each existing sync
+database before using the updated store, including databases already using the
+0.9.0 schema. New files use `SyncSchema.statements`. Adding `readingAt` alone does
+not schedule a full pull. Android runs the upgrade in Room migration 43 to 44.
+
 **No downgrade compatibility:** once upgraded to Android database version 43 (or the
 corresponding Desktop schema using `reading-core` 0.9.0), older versions of the apps cannot
 open the upgraded database.
@@ -648,14 +660,48 @@ Shared deterministic test vectors (using `localSourceId = -1` and
 
 ## Book Locker
 
-The Book Locker keeps the original file of an imported book with the account, so another
+The Book Locker can keep the original file of an import or a source EPUB so another
 device can download it. `LocalBooks`, `BookLocker.kt` and `HttpBookLocker` in
 `reading-core` hold the rules; the Android app drives them from `BookLockerSync`.
 
 **Identity.** A local book is synced under source id `-1` (Android stores it under 0
 and maps it). Its URL is `<format>:sha256:<64 lowercase hex>`, with format `epub` or
-`txt`, and its novel id is `SyncIds.novelId(-1, url)`. Only a book keyed this way is
-synced; a book with an older key stays on the device.
+`txt`, and its novel id is `SyncIds.novelId(-1, url)`. An import with an older key stays on the device.
+
+A source EPUB keeps its positive source id, source URL and existing chapter URLs.
+An identical import remains a separate novel. Android stores the original under a
+random name, `files/books/source-<uuid>.epub`, and only its row in `novel_files` knows the
+name (`storedAs`): a source can change its id or a book its address, and the file stays where
+it is. The clean-up deletes only names of this form that no row stores. The row also records
+the edition and the automatic save choice at download time.
+The switch defaults to off on each device. Changing it leaves earlier downloads
+alone. Its row, and its place in the settings search, exist once the service sent
+`features.sourceBookFiles`, and always while it is on (`showSaveSourceBooks`). Turning it on needs a
+known usage and a library that syncs; turning it off needs nothing. Signed-out downloads stay local. Pending uploads belong to one account.
+A locked hidden shelf and books outside the library are skipped. The Android
+adapter checks account, per-book permission, shelf, membership, local edition,
+removal receipt and feature at preparation, immediately before PUT and again
+before queuing and dispatching the edit. Use `BookLockerRemote.uploadIfAllowed`:
+it asks before the preparation request, which already names the book, and again before
+the bytes. A null result means stop without queuing an edit.
+The details of a file go in a push of their own, because taking them back releases the token of that push.
+Another edit in it could have arrived already, and sent again it would lift an old choice made after it. An
+app must queue them as an edit with nothing else in it.
+The optional `SyncEngine.sourceFileConsent` constructor argument answers for the file of
+a push, also on replay and after token refresh. Its answer, a `SourceFileConsent`,
+has a check that does not suspend (`holds`), which runs directly before the request leaves: when
+the shelf was locked, the book removed, its permission taken back or the account left since the look,
+the app is asked again. On Android the same look, in a transaction that blocks (`SyncSqlDatabase.transactionNow`),
+answers for all of these. One permission is good for one request: `SyncHttpRequest.once` tells the
+transport that the HTTP client may not repeat it. After five changes the file waits for the next sync. A refusal strips only the
+file and releases its batch token. Other fields of the edit remain queued. An eligible book can
+be offered again after the shelf is unlocked. Download and removal requests name only what the
+cloud has already, so they need no consent.
+
+The latest sync response must include `features.sourceBookFiles = true` to start
+a source upload or send its attachment. A missing flag turns off both. Existing
+files can still be downloaded and removed. An older download without its original
+stays readable and can be exported or downloaded again from its source.
 
 **The file on the record.** A novel record may carry `file`: `sha256`, `size`
 (1..100,000,000 bytes), `format`, `mediaType` and an optional `fileName` (folders,
@@ -665,10 +711,11 @@ file. `LibraryMirror` never sends `file`. Only the uploader does, after the file
 stored, and it reads size and hash from the bytes again, so a device never restates
 another size or format for a hash (the service refuses that as `invalid_file`).
 
-**Upload.** For each favorite local book whose record has no file:
+**Upload.** For each eligible import or chosen source EPUB in the library whose record has no file:
 
 1. `GET /v1/account` says whether the locker is on.
 2. `POST /v1/books/upload` with the novel id, hash, size, format, media type and name.
+   Only source uploads also send `sourceId` and `novelUrl` together.
    The answer is `exists` (the account already has these bytes, even if the locker is at
    its limit), `402` if the file would exceed storage, or an upload address with the
    headers it requires.
@@ -677,11 +724,32 @@ another size or format for a hash (the service refuses that as `invalid_file`).
    local build).
 4. A `putNovel` with `file` is queued and pushed in the same sync.
 
-**Refusals.** The service refuses a file on its own: `rejected` with reason
+A refused upload with `bookStorageLimitBytes = 0` pauses sync. The file stays here
+and the upload choice stays with its account. Only books waiting for upload
+show the pause on their card. A book kept on this device by choice keeps its
+usual actions. A positive limit still gives the usual storage-full message.
+A pause does not block reading local books, downloading existing files or
+removing them from the locker.
+
+**Competing editions.** Even an applied edit may have won only on other fields.
+Compare the returned hash, size and format. For a different edition the engine
+reports a `BookFileConflict` and refreshes the mirror. Keep the local edition and
+stop uploading it. Only after the reader deletes this download can Continue fetch
+the cloud edition, as described under "Another edition".
+
+**Refusals.** Retry a missing source object once across restarts. A refusal leaves the device
+copy intact. An answer of the store that is no success, whichever it is, takes back no choice: a
+source file goes again with the next sync, and nothing repeats the request before that. An import still waits for a manual retry or restart. Even with no
+remaining capacity an enabled locker may already have an import’s bytes.
+`SyncRemoteException.report` carries settled file answers when the subsequent
+pull fails. Consume these just as on a successful sync. Transfer errors identify
+only the host and never echo the signed address or a response message.
+The service refuses a file on its own: `rejected` with reason
 `id_mismatch` and detail `invalid_file`, `file_missing`, `file_blocked` or
 `book_locker_unavailable`, or `quota_exceeded` with detail `book_storage`. The engine
 then drops `file` from the edit and sends the rest again, so a refused file holds back
-nothing else, and reports it in `SyncReport.fileRefusals`. Typed errors of the upload
+nothing else, and reports it in `SyncReport.fileRefusals`. The same transaction calls
+`SyncMirror.fileRefused`, where Android remembers the answer: the app can be closed before the report arrives. Typed errors of the upload
 and download calls: `402` storage exceeded (`BookStorageExceededException`, `PlanLimitException` with `reason: book_storage`, `ServiceQuotaExceededException` with `quotaCode: book_storage`, or bare `402` on upload only), `403` blocked, `404` not found, `503`
 locker unavailable.
 
@@ -690,6 +758,11 @@ the file. The bytes stream to a temporary file beside the target; the length mus
 pass the stated size, and size and hash must match before the file is moved into place.
 The book is then imported from it as if the user had opened the file, keeping its
 title and reading state.
+
+**One call is one request.** A `BookFileTransport` sends exactly one request for each call, whatever
+the store answers: no connecting again, no following of `Retry-After`, no body sent twice. An upload
+is not repeated before the next sync. A download is asked for once more after a connection fault only,
+and only when everything that was checked before the first request still holds.
 
 **Remove from cloud.** `DELETE /v1/books/{novelId}/file` removes the stored file and
 clears `file` on the record. The book and its copy on each device stay. `book_locker_files`
@@ -701,7 +774,120 @@ device that never observed the prior cloud copy — such as a new install or an 
 that never synced while the file was in the cloud — cannot distinguish a removed file from
 one that was never uploaded, and uploads its copy.
 
-**On screen.** The novel page of a synced local book shows whether its file is in the
+Source removal includes `expectedSha256` from the displayed edition. On HTTP 409
+`file_changed`, dismiss the question and refresh. Deleting a download keeps the
+chapter rows, read marks, history and any cloud copy. After cloud removal,
+a new download stays local even with automatic saving enabled until a manual
+upload. A deletion receipt supersedes an older mirror for both the library
+badge and the book page. A device download can be deleted without the last-copy
+warning only after a fresh download authorization for the identical edition and
+a second check of the account, revision and local edition at commit time.
+
+**Another edition.** A chapter of a source EPUB has the address `<novel>/<index>`, its position in
+the file from 0, on every device, for a first download and for every later edition. Another file of
+the book can have another chapter there, so the address alone never says which chapter is meant.
+
+A reader gets the file of the source again with "Download EPUB again" in the menu of the book page,
+offered while the source is installed and the original is here. The old file goes only once the new one
+is stored with its chapters: a download that fails or is left changes nothing. The Book Locker keeps the
+file it has, also with automatic saving on. The card then offers to remove that one, and after it to
+upload this one.
+
+*When a device takes another file*, what was read moves once, in the transaction of the import, to
+the positions of the same chapters (`matchEdition`, `SourceEdition`). A chapter is the same one
+
+1. with the same text: its letters and digits, without case, spaces and punctuation, and where these
+   do not tell, its pictures by their bytes;
+2. or with a title, in full length, that only it has on both sides. A title that only counts
+   ("Chapter 7", "7", "VII") proves nothing, and neither do two titles that disagree. The same text
+   outweighs a title;
+3. or where it was, when no chapter was found at another position and every title still stands where it
+   stood. The file is the same list then, perhaps corrected and longer at the end. When a title is gone,
+   this holds only for the chapters before one that was found where it was.
+
+A chapter in doubt, or gone from the file, keeps its row, mark and place on this device only: its
+address becomes `absent:<uuid>`, it has `listed = 0`, no list, count, "next chapter" or Continue has
+it, and it is never sent. Its history entry opens the book page. It comes back when a later file has the
+chapter. One that nobody read is deleted. `source_chapter_identities` holds what a chapter is known by,
+also once its text is deleted.
+
+What moved is sent once, as complete records (read mark, place, title, number). Addresses that now
+belong to another chapter get no reset. Edits that wait under the old address of such a chapter and belong to no
+push yet are taken back in the same transaction (`LibraryMirror.withdraw`): a chapter that is still listed goes
+out under its new address, one that is not stays here. An opening that waits takes the new address, title and number
+of its chapter. A push that was made already stays as it is, with its token
+and all of its edits, and is repeated like that, because it may have arrived. A mark in it arrives at the old
+address with the title of its chapter, and devices with another chapter there leave it alone. What counts now
+follows, at the new address. A long list that goes out in parts is one edit: once a part of it was sent, the rest
+goes out as it was too, also for a chapter the file does not have any more.
+
+*The last thing a reader did counts*, whichever edition it was done in. That a mark moved is no decision, so
+a moved mark keeps the time of the reader's own action (the `decided` line in `source_chapter_identities`)
+and is sent with it (`SyncTransaction.queueAt`). Before that, the pull that comes first also looks at the
+record at the old address: a later decision there about this chapter is taken. The same goes for a later one
+at the new address. One from here that is later stays and is sent. "Unread" is a decision only where somebody
+once read the chapter.
+
+*Receiving.* Records carry the chapter's title. Android does not apply a chapter mark, place or resume
+whose title is not one of the chapter at that address, and it does not count for Continue. Titles are
+compared cut as sync cuts them, with both names the file gives (the one from the contents and the one
+of the present rule); for a download from an earlier version also with the headings in its stored text.
+What was stored of an address before another chapter took it is known by its stamp and does not count
+either, even with the same title. A record without a title counts by its address, as before. Continue
+alone may still follow such a resume: when exactly one chapter here has its title, and the title is more
+than a number, it opens that chapter, and the button says the number the chapter has here.
+
+*Sending.* Before an edit of such a chapter goes out, the engine pulls (`SyncMirror.looksFirst`), also
+when nothing was pulled yet. When the record at the address is of another chapter, the edit states read
+mark, place, title and number together, with a stamp after that record, so nothing of the other chapter
+stays under its title. With the same title it says what changed, as for any other chapter: a complete edit
+would take back what another device finished in between.
+
+Nothing is sent only because another device has another edition. But its record can have replaced one
+from here. Once that chapter has a newer record at the address it has in the file here, the old record says
+nothing any more, and what was read here at its address is sent again: once for a chapter and edition, so
+devices never answer each other for ever. A device that takes a file does the same for a chapter that stays
+where it is.
+
+*Backup.* A mark from a backup goes onto a downloaded chapter by the same comparison, or onto the only
+listed one with its title when that is more than a number: one row, with the later mark and the further
+place. What does not fit is kept beside the list.
+
+Known limits: two editions with the same title at the same number cannot be told apart by a record; a
+mark that a device with another edition overwrote in the cloud stays only on the device that made it while
+that device keeps its edition, and for good when the chapter that replaced it is not in the new file or its
+title only counts; a chapter whose title and text both changed is a new one, unless the device saw them
+change one after the other; between the pull and the push another device can still get in between. A push that
+got lost on its way is repeated later without another look. When a device with another edition wrote something at
+the same address meanwhile, the record can then have the title of one chapter and a place or mark of both.
+
+Where the records cannot tell which decision was the last (`SourceEditionDevicesTest` leaves out exactly these):
+
+- A mark that goes to an address with a later record of another chapter needs a time after that record. It can
+  then look newer than a decision another device made before that time.
+- A record has one time for mark and place together. When somebody read on in a chapter after it was marked,
+  the mark counts from then once it moves. The same when the mark is said again with a new place, at an address
+  that had a record of another chapter.
+- The service keeps the earliest first read date of an address, whichever chapter that was of. "Unread" there
+  can look like a decision although nobody read the chapter that is there now.
+
+Where a book is resumed is found by address and title. When a chapter whose opening was sent already gets another
+address and another title in one new file, that opening keeps the old ones. A device that has only the new file then
+offers no Continue from it until a chapter is opened again.
+
+A device that goes back to an earlier file, in which a chapter has both another title and another text, lists
+the row it kept of that one again, with the mark it had then.
+
+Clearing files does not make a
+partially read novel eligible for browse pruning. Startup discards abandoned
+transfers and unowned originals only after reading the database successfully,
+excluding destinations already reserved in this run.
+
+**On screen.** A source EPUB in the locker opens with Start or Continue. The page
+can be left during a download without opening the reader later. If the opening
+was already finished and the next chapter is unknown, the button says Continue
+until the book arrives. A missing cloud copy releases the source download action.
+The novel page of a synced local book shows whether its file is in the
 cloud, on this device, waiting or failing, and offers Download, Upload, Remove from cloud and
 Try again.
 
@@ -729,7 +915,7 @@ thrown without looping.
 | Register | `PUT /v1/devices/{deviceId}` with the platform, app version and name |
 | Push | `POST /v1/sync/push` with the client token, the device id, optional `cursor`, and edits, `hiddenLock`, or `chapterMarks` |
 | Pull | `GET /v1/sync/changes` with `deviceId`, `cursor`, `maxResults`, and optional `blocks=true` |
-| Account summary | `GET /v1/account` -> `AccountSummary(status, createdAt, usage)` (including optional `usage.repos`) |
+| Account summary | `GET /v1/account` -> `AccountSummary` (including optional `usage.repos`, Book Locker storage and `entitlements.devices`) |
 | List extensions | `GET /v1/extensions` with optional `nextToken` and `maxResults` across both kinds -> `AccountExtensions(repos, sources, hasHiddenContent, nextToken)` |
 | List devices | `GET /v1/devices` with `maxResults` (1..100) and optional `nextToken` -> `DeviceListPage` |
 | Delete device | `DELETE /v1/devices/{deviceId}` (204, idempotent) |
@@ -881,7 +1067,9 @@ store's tables and two more (`LibrarySyncSchema`), and versions 38 (labels and r
 (whole-list chapter marks, service features, and extension repository/source sync tables
 `sync_repos` and `sync_sources`) run `SyncSchema.upgrade`. These tables are outside
 Room's entities. Version 43 also renews installed capture triggers in the migration
-transaction. Older versions of the app cannot open a version 43 database.
+transaction. Version 44 adds the Room entity `novel_files` and changes
+`book_locker_files` to use (account, novelId), deriving each sync id from the
+old import URL even when signed out. Older versions cannot open a version 44 database.
 
 | Table | Holds |
 | --- | --- |
@@ -1212,8 +1400,28 @@ from earlier attempts, in place of the success checkmark.
 The screen reads the runner's `SyncStatus`: syncing, the time of the last sync, an
 outage with the time of the next try, and its own line for `SIGNED_OUT`,
 `ACCOUNT_NOT_PROVISIONED`, `ACCOUNT_DELETING`, `ACCOUNT_UNAVAILABLE` and
-`QUOTA_EXCEEDED` (with dedicated device-limit and Book Locker storage messaging, the limit's translated name, and a direct Manage account link). "Sync now" also turns sync back on when it
-is off for a signed-in account.
+`QUOTA_EXCEEDED`. A limit offers "Manage account". "Sync now" also turns sync back
+on when it is off for a signed-in account.
+
+**When sync pauses.** HTTP 402 with `quotaCode: devices` can mean the plan ended
+or this device cannot sync. The shared HTTP client reads `GET /v1/account` once
+with the same token. It keeps the original refusal even if that read fails.
+`AccountSummary.entitledDevices` comes from `account.entitlements.devices`.
+The registered count in `usage.devices` cannot explain the refusal.
+
+| Entitled devices | `SyncRemoteException.pause` | What the reader sees |
+| --- | --- | --- |
+| Zero | `PLAN_ENDED` | Sync is paused. Choose a plan to sync again. |
+| Any other number | `DEVICE` | This device isn't syncing. Choose devices in the account. |
+| Missing or unreadable | `UNKNOWN` | Sync is paused, with only the Manage account button. |
+
+The explanation belongs to this answer. Android shows it in Account & sync,
+during setup and on the Book Locker card. More and Settings show the headline.
+The runner closes the live connection and stops automatic attempts, including
+send-on-leave work. The account stays signed in. The mirror keeps recording
+changes, including reading progress, and pending extension pushes keep their
+tokens. After renewal, tap "Sync now" or reopen the app in a new process.
+A successful sync replaces the failure. No reason is saved across restarts.
 
 If Android ends the app while the person is in the browser, Cardea starts the app with
 the answer, and `MainActivity` finishes the sign-in with it. Nothing logs an

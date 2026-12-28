@@ -1,0 +1,13 @@
+{
+  "android": [
+    {
+      "category": "feature",
+      "text": "Keep the original EPUB when you download a book from a source. Save it to your Book Locker by choice or turn on Save books automatically for new downloads on this device."
+    },
+    {
+      "category": "feature",
+      "text": "Tap Continue on another device to get a saved EPUB from your Book Locker and open it at your place, even without the source installed."
+    }
+  ],
+  "desktop": []
+}

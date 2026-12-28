@@ -24,6 +24,7 @@ class ChapterOrderQueriesTest {
                             firstReadAt INTEGER, wordCount INTEGER DEFAULT 0, locked INTEGER DEFAULT 0
                         )
                     """)
+                    sql.execute("CREATE TABLE source_chapter_identities (chapterId INTEGER PRIMARY KEY, listed INTEGER)")
                     sql.execute("CREATE INDEX index_chapters_novelId ON chapters(novelId)")
                     sql.execute("CREATE INDEX index_chapters_downloadStatus ON chapters(downloadStatus)")
                 }

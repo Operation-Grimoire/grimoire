@@ -60,7 +60,7 @@ class SyncModelFuzzTest {
      * `chapterMarks` with `pullNeeded` + idempotent token receipts, `blocks`, `pushCursor`,
      * feature toggling, and account restores (epoch bumps with older snapshot stamps).
      */
-    private class ModelService(
+    internal class ModelService(
         var nowMillis: Long,
         var features: SyncFeatures = SyncFeatures(chapterMarks = true, pushCursor = true, blocks = true),
         var maxReturnedRecords: Int = 8,
@@ -70,10 +70,15 @@ class SyncModelFuzzTest {
         var seq: Long = 0L
         val records = LinkedHashMap<RecordRef, SyncRecord>()
         private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
+        private val addedFrom = HashMap<RecordRef, Long>()
         private val receipts = HashMap<String, PushResponse>()
 
         private fun newer(ref: RecordRef, field: String, hlc: Hlc): Boolean =
             (stamps[ref to field]?.let { it < hlc } != false).also { if (it) stamps[ref to field] = hlc }
+
+        /** The title and number go together, by their own stamp, and not with an edit that lost everything else. */
+        private fun label(old: SyncRecord.ChapterState?, ref: RecordRef, title: String?, number: Double?, hlc: Hlc, lost: Boolean): Pair<String?, Double?> =
+            if ((title != null || number != null) && !lost && newer(ref, "label", hlc)) title to number else old?.chapterTitle to old?.chapterNumber
 
         fun restoreSnapshot(
             novelId: String,
@@ -140,8 +145,10 @@ class SyncModelFuzzTest {
                     val readWon = newer(ref, "read", chapterMarks.hlc)
                     val nextRead = if (readWon) chapterMarks.read else old!!.read
                     val nextFirst = listOfNotNull(old?.firstReadAt, chapterMarks.firstReadAt).minOrNull()
-                    val nextTitle = mark.chapterTitle ?: old?.chapterTitle
-                    val nextNumber = mark.chapterNumber ?: old?.chapterNumber
+                    val (nextTitle, nextNumber) = label(
+                        old, ref, mark.chapterTitle, mark.chapterNumber, chapterMarks.hlc,
+                        lost = old != null && !readWon && old.read != chapterMarks.read && nextFirst == old.firstReadAt,
+                    )
                     val changedOnServer = old == null || readWon || nextFirst != old.firstReadAt ||
                         nextTitle != old.chapterTitle || nextNumber != old.chapterNumber
                     val latestHlc = if (changedOnServer) checkNotNull(Hlc.newest(old?.hlc, chapterMarks.hlc)) else old!!.hlc
@@ -186,10 +193,16 @@ class SyncModelFuzzTest {
                     val rec: SyncRecord = when (val e = stamped.edit) {
                         is SyncEdit.PutNovel -> {
                             val old = records[e.target] as? SyncRecord.Novel
-                            val rev = if (e.membership != null) (old?.membershipRevision ?: 0L) + 1 else (old?.membershipRevision ?: 0L)
+                            // As on the service: a choice counts when it was made knowing the last one, and a removal
+                            // also when it was made knowing what the last add knew.
+                            val choice = e.membership?.takeIf { it.inLibrary != (old?.inLibrary ?: false) }?.takeIf {
+                                it.baseRevision >= (old?.membershipRevision ?: 0L) || !it.inLibrary && it.baseRevision >= (addedFrom[e.target] ?: 0L)
+                            }
+                            if (choice?.inLibrary == true) addedFrom[e.target] = choice.baseRevision
+                            val rev = (old?.membershipRevision ?: 0L) + if (choice != null) 1 else 0
                             SyncRecord.Novel(
                                 e.novelId, e.sourceId, e.novelUrl,
-                                e.membership?.inLibrary ?: old?.inLibrary ?: true, rev,
+                                choice?.inLibrary ?: old?.inLibrary ?: false, rev,
                                 e.snapshot ?: old?.snapshot, e.overrides ?: old?.overrides,
                                 old?.categoryId, old?.rating, ++seq, checkNotNull(Hlc.newest(old?.hlc, stamped.hlc)),
                             )
@@ -200,16 +213,25 @@ class SyncModelFuzzTest {
                         is SyncEdit.DeleteCategory -> SyncRecord.Deleted(e.target, ++seq, stamped.hlc)
                         is SyncEdit.PutChapterState -> {
                             val old = records[e.target] as? SyncRecord.ChapterState
-                            val nextRead = if (e.read != null && newer(e.target, "read", stamped.hlc)) e.read!!.read else (old?.read ?: false)
-                            val nextProg = if (e.progress != null && newer(e.target, "progress", stamped.hlc)) e.progress else old?.progress
+                            val readWon = e.read != null && newer(e.target, "read", stamped.hlc)
+                            val progressWon = e.progress != null && newer(e.target, "progress", stamped.hlc)
+                            val nextRead = if (readWon) e.read!!.read else (old?.read ?: false)
+                            val nextProg = if (progressWon) e.progress else old?.progress
                             val nextFirst = listOfNotNull(old?.firstReadAt, e.firstReadAt).minOrNull()
+                            val (title, number) = label(
+                                old, e.target, e.chapterTitle, e.chapterNumber, stamped.hlc,
+                                lost = old != null && !readWon && !progressWon && nextFirst == old.firstReadAt &&
+                                    (e.read != null && e.read!!.read != old.read || e.progress != null && e.progress != old.progress),
+                            )
                             SyncRecord.ChapterState(
                                 e.chapterId, e.novelId, e.chapterUrl, nextRead, nextFirst, nextProg,
                                 ++seq, checkNotNull(Hlc.newest(old?.hlc, stamped.hlc)),
-                                e.chapterTitle ?: old?.chapterTitle, e.chapterNumber ?: old?.chapterNumber,
+                                title, number,
                             )
                         }
-                        is SyncEdit.PutResume -> SyncRecord.Resume(e.novelId, e.chapterId, e.anchor, ++seq, stamped.hlc, e.chapterTitle, e.chapterNumber)
+                        is SyncEdit.PutResume ->
+                            if (newer(e.target, "resume", stamped.hlc)) SyncRecord.Resume(e.novelId, e.chapterId, e.anchor, ++seq, stamped.hlc, e.chapterTitle, e.chapterNumber)
+                            else records.getValue(e.target)
                         else -> error("Unexpected edit $e")
                     }
                     records[rec.ref] = rec

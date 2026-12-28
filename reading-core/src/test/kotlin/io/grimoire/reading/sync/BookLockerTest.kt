@@ -192,6 +192,24 @@ class BookLockerTest {
 
     // ---- Upload ----
 
+    @Test fun importsKeepTheExactRequestAndSourceBooksRequireBothFieldsAndTheFlag() = runBlocking {
+        val wire = Wire()
+        val locker = HttpBookLocker("https://sync.example", { "tok" }, wire, NoFiles)
+        val fields = """"sha256":"$sha","size":${file.size},"format":"epub","mediaType":"application/epub+zip","fileName":"My Book.epub"}"""
+        wire.answer("""{"exists":true}""")
+        locker.prepareUpload(file)
+        assertEquals("""{"novelId":"$novelId",$fields""", wire.requests.single().body)
+        failure<BookLockerUnavailableException> { locker.prepareUpload(42, "/book", file, SyncFeatures()) }
+        assertEquals(1, wire.requests.size)
+        val source = SyncIds.novelId(42, "/book")
+        wire.answer("""{"exists":true}""")
+        assertFalse(locker.upload(42, "/book", file, SyncFeatures(sourceBookFiles = true)) { error("exists") })
+        assertEquals("""{"novelId":"$source","sourceId":"42","novelUrl":"/book",$fields""", wire.requests.last().body)
+        wire.answer("""{"reason":"file_changed"}""", 409)
+        failure<BookFileChangedException> { locker.deleteFile(source, sha) }
+        assertEquals("https://sync.example/v1/books/$source/file?expectedSha256=$sha", wire.requests.last().url)
+    }
+
     @Test fun aFileTheLockerHoldsIsNotUploadedAgain() = runBlocking {
         val wire = Wire()
         val files = Files()
@@ -275,6 +293,12 @@ class BookLockerTest {
         val quotaFull = failure<BookStorageExceededException> { locker.prepareUpload(file) }
         assertEquals(98_000_000L, quotaFull.bookBytes)
         assertEquals(100_000_000L, quotaFull.bookStorageLimitBytes)
+        assertNull(quotaFull.pause)
+        wire.answer("""{"quotaCode":"book_storage","bookStorageLimitBytes":0}""", 402)
+        assertEquals(SyncPause.PLAN_ENDED, failure<BookStorageExceededException> { locker.prepareUpload(file) }.pause)
+        wire.answer("""{"quotaCode":"devices"}""", 402)
+        wire.answer("{}", 503)
+        assertEquals(SyncPause.UNKNOWN, failure<SyncRemoteException> { locker.prepareUpload(file) }.pause)
         // PlanLimitException(device_limit) on upload is not storage-full: it falls through to SyncRemoteException(QUOTA_EXCEEDED).
         wire.answer("""{"__type":"PlanLimitException","reason":"device_limit","message":"Device limit"}""", 402)
         val deviceLimit = failure<SyncRemoteException> { locker.prepareUpload(file) }

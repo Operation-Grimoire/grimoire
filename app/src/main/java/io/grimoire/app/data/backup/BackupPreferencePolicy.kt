@@ -1,6 +1,7 @@
 package io.grimoire.app.data.backup
 
 import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY_PREFIX
+import io.grimoire.app.data.preferences.AUTO_UPLOAD_SOURCE_BOOKS
 import io.grimoire.app.data.preferences.CLOUD_INTRO_SEEN_KEY
 import io.grimoire.app.data.preferences.DOWNLOAD_PROBLEMS_KEY
 import io.grimoire.app.data.preferences.READING_HISTORY_CLEARED_AT_KEY
@@ -21,6 +22,7 @@ private val deviceOnlyPreferences = localExtensionPreferences + setOf(
     "hidden_biometric_enabled",
     DOWNLOAD_PROBLEMS_KEY,
     READING_HISTORY_CLEARED_AT_KEY,
+    AUTO_UPLOAD_SOURCE_BOOKS,
     CLOUD_INTRO_SEEN_KEY,
 )
 

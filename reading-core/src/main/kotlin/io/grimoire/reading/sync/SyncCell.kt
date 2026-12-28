@@ -94,7 +94,7 @@ class HttpCellRemote(
                 "The service gave no WebSocket ticket (${failure.failure})",
                 retryAfterSeconds = failure.retryAfterSeconds,
                 quotaCode = failure.quotaCode,
-            )
+            ).also { it.pause = failure.pause }
         }
     }
 

@@ -4,6 +4,7 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.LibraryInstall
 import io.grimoire.app.data.sync.MIGRATION_42_43
+import io.grimoire.app.data.sync.MIGRATION_43_44
 import io.grimoire.app.data.sync.StandInRemote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -54,6 +55,7 @@ class ReadingPlaceMigrationTest {
         assertEquals("Triggers and indexes stay", schema, database.schema().filterKeys { it.removePrefix("table ") !in added })
 
         MIGRATION_42_43.migrate(database.support)
+        MIGRATION_43_44.migrate(database.support)
         assertNull(database.roomAccepts())
 
         // The first start after it puts the new triggers in place, and notes only what was read and what changed.

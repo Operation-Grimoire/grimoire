@@ -1,9 +1,11 @@
 package io.grimoire.app.data.reading
 
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.dao.UNLISTED_CHAPTERS
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SourceChapters
 import io.grimoire.reading.place.effectivePlace
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncLimits
@@ -38,7 +40,9 @@ class ContinueResets @Inject constructor(private val database: AppDatabase) {
             sql.execute(
                 "INSERT OR REPLACE INTO continue_resets(novelId,markedAt) SELECT ?,? " +
                     "WHERE NOT EXISTS (SELECT 1 FROM continue_resets WHERE novelId=? AND markedAt BETWEEN ? AND ?) " +
-                    "AND NOT EXISTS (SELECT 1 FROM chapters WHERE novelId=? AND (read=1 OR (readProgress>0 AND readProgress<1)))",
+                    "AND NOT EXISTS (SELECT 1 FROM chapters WHERE novelId=? AND (read=1 OR (readProgress>0 AND readProgress<1)) " +
+                    // What another edition left here is not in the list the reader marked unread.
+                    "AND id NOT IN ($UNLISTED_CHAPTERS))",
                 listOf(novelId, at, novelId, at, System.currentTimeMillis(), novelId),
             )
         }
@@ -57,7 +61,10 @@ class ContinueResets @Inject constructor(private val database: AppDatabase) {
                 listOf(novelId, now)) { it.long(0) }.firstOrNull()
             val wire = LibraryMirror.wireSource(source, url)
             val remote = if (state != null && wire != null && SyncLimits.url(url) != null) {
-                SyncRecords(sql).lastUnreadAt(SyncIds.novelId(wire, url))
+                val id = SyncIds.novelId(wire, url)
+                val chapters = SourceChapters(sql)
+                if (!chapters.hasNovel(url)) SyncRecords(sql).lastUnreadAt(id)
+                else SyncRecords(sql).lastUnreadAt(id) { !chapters.isOfAnother(novelId, id, it.chapterId, it.chapterTitle, it.hlc) }
             } else null
             return ContinueTiming(listOfNotNull(local, remote?.minus(shift)).maxOrNull(), shift)
         }

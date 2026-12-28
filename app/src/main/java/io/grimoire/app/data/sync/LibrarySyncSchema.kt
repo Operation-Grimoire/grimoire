@@ -180,5 +180,8 @@ internal fun healStrayLocalBooks(sql: SyncSql) {
 
 /** A new install creates the same tables; Room runs no migration then. */
 internal val SYNC_SCHEMA_CALLBACK = object : RoomDatabase.Callback() {
-    override fun onCreate(db: SupportSQLiteDatabase) = LibrarySyncSchema.statements.forEach(db::execSQL)
+    override fun onCreate(db: SupportSQLiteDatabase) {
+        LibrarySyncSchema.statements.forEach(db::execSQL)
+        db.execSQL(LOCKER_FILES)
+    }
 }

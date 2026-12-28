@@ -4,6 +4,10 @@ import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.BookTransfer
+import io.grimoire.app.data.sync.SyncStatus
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SyncPause
+import io.grimoire.reading.sync.SyncReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +31,120 @@ class BookLockerCardTest {
         lockerEnabled = lockerEnabled,
         storageUsage = storageUsage,
     )
+
+    @Test fun everySourceCombinationKeepsOneWorkingPrimaryAction() {
+        val both = listOf(false, true)
+        for (local in both) for (cloud in both) for (installed in both) for (member in both) for (online in both) {
+            val failed = if (online) null else BookTransfer.Failed(BookFileProblem.FAILED, upload = false)
+            val file = view(local, cloud, transfer = failed).copy(source = true)
+            val expected = when {
+                local -> SourceBookAction.READ
+                cloud && member -> SourceBookAction.FETCH
+                installed -> SourceBookAction.DOWNLOAD
+                else -> SourceBookAction.FIND_SOURCE
+            }
+            val description = "local=$local cloud=$cloud installed=$installed member=$member online=$online"
+            assertEquals(description, expected, sourceBookAction(local, file, installed, member))
+            if (local) assertEquals(SourceBookAction.RESTORE, sourceBookAction(false, file, installed, member))
+            if (!local && !cloud) assertFalse(bookLockerCardVisible(file))
+            if (expected == SourceBookAction.FETCH) assertEquals(null, bookLockerCardState(file).action)
+        }
+    }
+
+    @Test fun aBookThatIsHereCanBeDownloadedAgainFromTheMenu() {
+        val both = listOf(false, true)
+        val failed = BookDownloadState.Error("no")
+        for (cloud in both) for (local in both) for (installed in both) for (readable in both) {
+            val file = view(local, cloud).copy(source = true)
+            val offered = canRedownloadBook(file, installed)
+            assertEquals(local && installed, offered)
+            val card = bookLockerCardVisible(file)
+            val action = sourceBookAction(readable, file, installed, true)
+            fun page(state: BookDownloadState) = showEpubDownload(action, file, installed, card, state)
+            // Without a file here or in the cloud the page itself offers the download.
+            val button = !local && !cloud && installed
+            assertEquals(button, page(BookDownloadState.Idle))
+            assertEquals(button, page(BookDownloadState.Done))
+            // What the menu started shows on the page while it runs, and when it failed.
+            assertEquals(button || offered, page(BookDownloadState.Downloading))
+            assertEquals(button || offered, page(failed))
+        }
+        assertFalse(canRedownloadBook(null, true))
+    }
+
+    @Test fun afterAnotherEditionTheCardSpeaksOfTheFileInTheCloud() {
+        val other = view(inCloud = true).copy(source = true, localHash = "new", cloudHash = "old", keptLocal = true, canUpload = true)
+        assertEquals(BookLockerCardState(BookLockerLine.SAVED, action = BookLockerAction.REMOVE), bookLockerCardState(other))
+        val removed = other.copy(inCloud = false, cloudHash = null)
+        assertEquals(BookLockerCardState(BookLockerLine.KEPT_LOCAL, action = BookLockerAction.UPLOAD), bookLockerCardState(removed))
+    }
+
+    @Test fun aPauseExplainsPendingUploadsWithoutBlockingReadingOrDownloads() {
+        for (source in listOf(false, true)) {
+            val here = view(keptLocal = source).copy(source = source, uploadPending = true)
+            val cloud = view(local = false, inCloud = true).copy(source = source)
+            for (reason in SyncPause.entries) {
+                val failure = SyncStatus.Failed(RemoteFailure.QUOTA_EXCEEDED, "", 0, null, "devices", reason)
+                val paused = here.withSyncStatus(failure)
+                assertTrue(bookLockerCardVisible(paused))
+                val state = bookLockerCardState(paused)
+                assertTrue(state.showManageAccount)
+                assertEquals(reason, state.problem?.pause)
+                assertEquals(null, state.action)
+                assertEquals(cloud, cloud.withSyncStatus(failure))
+                assertEquals(here, here.withSyncStatus(SyncStatus.Synced(SyncReport(), 1, 2)))
+            }
+        }
+    }
+
+    @Test fun aPausedDownloadKeepsItsReasonAndRetryButton() {
+        for (reason in SyncPause.entries) {
+            val refused = BookTransfer.Failed(BookFileProblem.paused(reason), upload = false)
+            val state = bookLockerCardState(view(local = false, inCloud = true, transfer = refused))
+            assertEquals(BookLockerLine.CLOUD_ONLY, state.line)
+            assertEquals(reason, state.problem?.pause)
+            assertTrue(state.showManageAccount)
+            assertEquals(BookLockerAction.RETRY_DOWNLOAD, state.action)
+        }
+    }
+
+    @Test fun aPauseLeavesBooksKeptOnThisDeviceAlone() {
+        val paused = SyncStatus.Failed(RemoteFailure.QUOTA_EXCEEDED, "", 0, null, "devices", SyncPause.PLAN_ENDED)
+        val chosen = view(keptLocal = true).copy(source = true)
+        val keptImport = view(keptLocal = true)
+        for (book in listOf(chosen, keptImport, view(), view(inCloud = true))) {
+            assertEquals(book, book.withSyncStatus(paused))
+        }
+        assertEquals(BookLockerLine.KEPT_LOCAL, bookLockerCardState(chosen.withSyncStatus(paused)).line)
+        assertTrue(canUploadToBookLocker(keptImport.withSyncStatus(paused)))
+    }
+
+    @Test fun accountWideRefusalsAffectOnlyPendingSourceUploads() {
+        val local = view(keptLocal = true).copy(source = true)
+        val full = SyncStatus.Failed(RemoteFailure.QUOTA_EXCEEDED, "", 0, null, "book_storage")
+        val ended = full.copy(quotaCode = null)
+        assertEquals(local, local.withSyncStatus(full))
+        val pending = local.copy(uploadPending = true)
+        assertEquals(BookFileProblem.UNAVAILABLE, bookLockerCardState(pending.withSyncStatus(ended)).problem)
+        assertTrue(bookLockerCardState(pending.withSyncStatus(full)).showManageAccount)
+        assertEquals(BookFileProblem.FAILED, bookLockerCardState(pending.withSyncStatus(SyncStatus.Offline())).problem)
+    }
+
+    @Test fun continueOwnsTheOnlyDownloadActionForASourceEvenAfterFailure() {
+        val remote = view(local = false, inCloud = true).copy(source = true, resumeNumber = 15.0)
+        assertEquals("15", cloudReadLabel(remote).chapter)
+        for (transfer in listOf(null, BookTransfer.Downloading, BookTransfer.Failed(BookFileProblem.FAILED, false))) {
+            val state = bookLockerCardState(remote.copy(transfer = transfer))
+            assertEquals(BookLockerLine.CLOUD_ONLY, state.line)
+            assertEquals(null, state.action)
+            assertEquals((transfer as? BookTransfer.Failed)?.problem, state.problem)
+        }
+        val local = view(keptLocal = true).copy(source = true)
+        assertTrue(bookLockerCardVisible(local))
+        assertEquals(BookLockerAction.UPLOAD, bookLockerCardState(local).action)
+        assertEquals(null, bookLockerCardState(local.copy(canUpload = false)).action)
+        assertEquals(BookLockerAction.REMOVE, bookLockerCardState(local.copy(inCloud = true, canUpload = false)).action)
+    }
 
     @Test fun theCardShowsOnlyForACloudOnlyBookATransferOrAProblem() {
         // Signed out or in, with or without a locker, a cloud-only book can only be read after a download.

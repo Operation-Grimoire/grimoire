@@ -78,11 +78,99 @@ class SyncRecords(private val sql: SyncSql) {
 
     /** An unread state without a place, or a previously finished chapter now marked unread.
      * A mere progress report at zero on a new chapter is no evidence of a reset. */
-    fun lastUnreadAt(novelId: String): Long? = sql.query(
-        "SELECT hlc FROM sync_chapter_states WHERE novelId=? AND read=0 " +
-            "AND (progress IS NULL OR firstReadAt IS NOT NULL OR progress>=1)",
-        listOf(novelId),
-    ) { decodeHlc(it.text(0)!!).wallMillis }.maxOrNull()
+    fun lastUnreadAt(novelId: String): Long? = sql.query("SELECT MAX($READING_AT) $UNREAD", listOf(novelId)) { it.long(0) }.single()
+
+    /** The same, of the chapters that [counts]. */
+    fun lastUnreadAt(novelId: String, counts: (SyncRecord.ChapterState) -> Boolean): Long? =
+        sql.query("SELECT id, $READING_AT $UNREAD ORDER BY 2 DESC", listOf(novelId)) { it.text(0)!! to it.long(1) }
+            .firstOrNull { (id, _) -> chapterState(id)?.let(counts) == true }?.second
+
+    /**
+     * The stamps, as [encodeHlc] writes them, of all that is stored or still queued for the chapters at [urls],
+     * and of where the novel is resumed when that is at one of them. For an app that is about to give these
+     * addresses to other chapters: what has one of these stamps is not about those. Only what [isOf] says, by
+     * address and title, is about the chapter there now: another device can be ahead.
+     */
+    fun chapterStamps(novelId: String, urls: Collection<String>, isOf: (String, String?) -> Boolean): Map<String, Set<String>> {
+        val stamps = urls.associateWith { HashSet<String>() }
+        val urlOf = urls.associateBy { SyncIds.chapterId(novelId, it) }
+        fun add(url: String?, title: String?, hlc: String) {
+            if (url != null && url in stamps && isOf(url, title)) stamps.getValue(url) += hlc
+        }
+        for (record in chapterStatesByIds(urlOf.keys).values) add(record.chapterUrl, record.chapterTitle, encodeHlc(record.hlc))
+        resume(novelId)?.let { add(urlOf[it.chapterId], it.chapterTitle, encodeHlc(it.hlc)) }
+        // Edits of single chapters are kept under the chapter, the others under the novel.
+        for (ids in urlOf.keys.chunked(MOST_ARGUMENTS)) {
+            sql.query("SELECT edit, hlc FROM sync_outbox WHERE kind = ? AND record IN (${ids.joinToString { "?" }})",
+                listOf(RecordKind.CHAPTER_STATE.name) + ids) { it.text(0)!! to it.text(1)!! }.forEach { (text, hlc) ->
+                (decodeEdit(text) as? SyncEdit.PutChapterState)?.let { add(it.chapterUrl, it.chapterTitle, hlc) }
+            }
+        }
+        sql.query("SELECT edit, hlc FROM sync_outbox WHERE record = ?", listOf(novelId)) { it.text(0)!! to it.text(1)!! }.forEach { (text, hlc) ->
+            when (val edit = decodeEdit(text)) {
+                is SyncEdit.PutChapterMarks -> edit.chapters.forEach { add(it.chapterUrl, it.chapterTitle, hlc) }
+                is SyncEdit.PutResume -> add(urlOf[edit.chapterId], edit.chapterTitle, hlc)
+                else -> Unit
+            }
+        }
+        return stamps
+    }
+
+    /**
+     * Takes back what waits to be sent of the chapters at [urls] and belongs to no push yet, for an app that is about to
+     * give these addresses to other chapters, or to none. The app says again what counts, at the address where the
+     * chapter is now. Where to resume goes along to what [now] gives for an address and the title it was opened by, with
+     * the title and number from there, and stays unsent without one.
+     *
+     * A push has to be repeated as it was, because it may have arrived. So its edits stay, with the old address. Their
+     * title says which chapter they are of.
+     */
+    fun withdraw(novelId: String, urls: Set<String>, now: (String, String?) -> ChapterMark?) {
+        val urlOf = urls.associateBy { SyncIds.chapterId(novelId, it) }
+        fun waiting(where: String, args: List<Any?>) =
+            sql.query("SELECT position, edit, unchangedIndices FROM sync_outbox WHERE batch IS NULL AND $where", args) {
+                Triple(it.long(0)!!, decodeEdit(it.text(1)!!), it.text(2))
+            }
+        fun delete(position: Long) = sql.execute("DELETE FROM sync_outbox WHERE position = ?", listOf(position))
+        for (ids in urlOf.keys.chunked(MOST_ARGUMENTS)) {
+            waiting("kind = ? AND record IN (${ids.joinToString { "?" }})", listOf(RecordKind.CHAPTER_STATE.name) + ids).forEach { delete(it.first) }
+        }
+        for ((position, edit, unchanged) in waiting("record = ?", listOf(novelId))) when (edit) {
+            is SyncEdit.PutChapterMarks -> {
+                val gone = edit.chapters.indices.filterTo(HashSet()) { edit.chapters[it].chapterUrl in urls }
+                if (gone.size == edit.chapters.size) delete(position)
+                else if (gone.isNotEmpty()) {
+                    val mask = remapUnchangedMaskAfterRemoval(unchanged, edit.chapters.size, gone)
+                    sql.execute(
+                        "UPDATE sync_outbox SET edit = ?, requestEpoch = CASE WHEN ? IS NULL THEN NULL ELSE requestEpoch END, unchangedIndices = ? WHERE position = ?",
+                        listOf(encodeEdit(edit.copy(chapters = edit.chapters.filterIndexed { index, _ -> index !in gone })), mask, mask, position),
+                    )
+                }
+            }
+            is SyncEdit.PutResume -> urlOf[edit.chapterId]?.let { url ->
+                val next = now(url, edit.chapterTitle)
+                if (next == null) delete(position)
+                else {
+                    val moved = edit.copy(chapterId = SyncIds.chapterId(novelId, next.chapterUrl), chapterTitle = next.chapterTitle, chapterNumber = next.chapterNumber)
+                    sql.execute("UPDATE sync_outbox SET edit = ? WHERE position = ?", listOf(encodeEdit(moved), position))
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    /** What waits to be sent of the chapters at [urls], each with its stamp. */
+    fun queuedChapters(novelId: String, urls: Set<String>): List<Pair<SyncEdit.PutChapterState, Hlc>> {
+        fun edits(where: String, args: List<Any?>) =
+            sql.query("SELECT edit, hlc FROM sync_outbox WHERE $where", args) { decodeEdit(it.text(0)!!) to decodeHlc(it.text(1)!!) }
+        val singles = urls.map { SyncIds.chapterId(novelId, it) }.chunked(MOST_ARGUMENTS).flatMap { ids ->
+            edits("kind = ? AND record IN (${ids.joinToString { "?" }})", listOf(RecordKind.CHAPTER_STATE.name) + ids)
+        }
+        return singles.mapNotNull { (edit, hlc) -> (edit as? SyncEdit.PutChapterState)?.let { it to hlc } } +
+            edits("kind = ? AND record = ?", listOf("CHAPTER_MARKS", novelId)).flatMap { (edit, hlc) ->
+                (edit as SyncEdit.PutChapterMarks).chapters.filter { it.chapterUrl in urls }.map { mark -> edit.asSingle(mark) to hlc }
+            }
+    }
 
     /** Where to resume the novel with this id. */
     fun resume(novelId: String): SyncRecord.Resume? = resumes("WHERE id = ?", listOf(novelId)).firstOrNull()
@@ -205,6 +293,14 @@ class SyncRecords(private val sql: SyncSql) {
 
     internal companion object {
         private const val MAX_ARGS = 500
+
+        // NULL on a new mark or place and on older databases. The first part of encodeHlc
+        // is service wall time. Save it separately only when replacing an unchanged place.
+        private const val UNREAD = "FROM sync_chapter_states WHERE novelId=? AND read=0 " +
+            "AND (progress IS NULL OR firstReadAt IS NOT NULL OR progress>=1)"
+        private const val MOST_ARGUMENTS = 900
+
+        const val READING_AT = "COALESCE(readingAt, CAST(hlc AS INTEGER))"
 
         /** The tables of the kinds this version keeps. */
         val TABLES = RecordKind.entries.mapNotNull(::table) + "sync_extension_tombstones"

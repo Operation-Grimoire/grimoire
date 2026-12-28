@@ -59,6 +59,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.grimoire.app.R
 import io.grimoire.app.ui.screen.extensions.LocalInstallDialogOpen
 import io.grimoire.app.data.book.LOCAL_PKG
+import io.grimoire.app.data.sync.BookFileView
+import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.BookTransfer
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.novelupdates.NuInfoState
@@ -189,7 +195,12 @@ fun NovelDetailScreen(
     var showJumpDialog by remember { mutableStateOf(false) }
     var showDownloadsSheet by remember { mutableStateOf(false) }
     var showDeleteDownloads by remember { mutableStateOf(false) }
-    var showRemoveFromLocker by remember { mutableStateOf(false) }
+    var removeEdition by remember { mutableStateOf<BookFileView?>(null) }
+    var deleteLocal by remember { mutableStateOf<Pair<BookLockerSync.DeleteWarning, () -> Unit>?>(null) }
+    var openJob by remember { mutableStateOf<Job?>(null) }
+    LifecycleResumeEffect(bookLocker) {
+        onPauseOrDispose { openJob?.cancel() }
+    }
     var showLinkNovelUpdates by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
     var showRateDialog by remember { mutableStateOf(false) }
@@ -239,6 +250,18 @@ fun NovelDetailScreen(
 
     val displayedChapters by viewModel.displayedChapters.collectAsState()
 
+    val sourceBook = viewModel.isEpubSource || bookFile?.source == true
+    val savedChapters = chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
+    val action = if (sourceBook) sourceBookAction(
+        continueChapter?.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS,
+        bookFile, viewModel.isEpubSource, isFavorite,
+    ) else null
+    val cloudBook = bookFile?.takeIf { action == SourceBookAction.FETCH }
+    val canRead = when (action) {
+        null -> continueChapter != null && (!sourceMissing || savedChapters || viewModel.isLocal)
+        SourceBookAction.READ, SourceBookAction.RESTORE, SourceBookAction.FETCH -> true
+        else -> false
+    }
     val hasNovel = novel.title.isNotBlank() || (!isLoadingNovel && novelError == null)
     val detailItems = detailItems(
         hasNovel = hasNovel,
@@ -246,8 +269,10 @@ fun NovelDetailScreen(
         hasGenres = novel.genres.isNotEmpty() || overrides.genres != null,
         hasDescription = !novel.description.isNullOrBlank(),
         showBookLocker = showBookLocker,
-        showEpubDownload = viewModel.isEpubSource,
+        showEpubDownload = showEpubDownload(action, bookFile, viewModel.isEpubSource, showBookLocker, bookDownload),
         showNovelUpdates = nuState !is NuInfoState.Idle && nuState !is NuInfoState.Disabled,
+        // The chapters of an EPUB are in its file. Without them there is nothing to count.
+        showChapterControls = !sourceBook || chapters.isNotEmpty(),
         hasChaptersError = chaptersError != null,
         showLockedBanner = showLoginBanner,
     )
@@ -377,10 +402,17 @@ fun NovelDetailScreen(
         )
     }
 
-    if (showRemoveFromLocker) {
+    deleteLocal?.let { (warning, confirmed) ->
+        DeleteSourceDownloadDialog(
+            warning = warning,
+            onConfirm = confirmed,
+            onDismiss = { deleteLocal = null },
+        )
+    }
+    removeEdition?.let { shown ->
         RemoveFromBookLockerDialog(
-            onConfirm = bookLocker::removeFromCloud,
-            onDismiss = { showRemoveFromLocker = false },
+            onConfirm = { bookLocker.removeFromCloud(shown) },
+            onDismiss = { removeEdition = null },
         )
     }
 
@@ -478,10 +510,25 @@ fun NovelDetailScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             val chapter = continueChapter
-            if (chapter != null && !viewModel.isMigrationTarget && !selectionMode) {
-                val label = readButtonLabel(chapter, continuing = showContinueLabel, fromBook = viewModel.isLocal)
+            if (canRead && !viewModel.isMigrationTarget && !selectionMode) {
+                val label = when {
+                    cloudBook != null && (cloudBook.hasResume || chapter == null) -> cloudReadLabel(cloudBook)
+                    chapter != null -> readButtonLabel(chapter, showContinueLabel, viewModel.isLocal)
+                    else -> ReadButtonLabel(R.string.novel_continue)
+                }
                 ExtendedFloatingActionButton(
-                    onClick = { onContinue(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
+                    onClick = {
+                        if (openJob?.isActive != true && cloudBook?.transfer != BookTransfer.Downloading) {
+                            openJob = coroutineScope.launch(Dispatchers.Main.immediate) {
+                                val next = when (action) {
+                                    SourceBookAction.RESTORE -> viewModel.restoreOriginal()
+                                    SourceBookAction.FETCH -> if (bookLocker.fetchToRead()) viewModel.afterDownload() else null
+                                    else -> chapter
+                                }
+                                if (next != null) onContinue(viewModel.pkg, viewModel.novelUrl, next.url, next.novelId)
+                            }
+                        }
+                    },
                     // The same margin on both sides, however long the chapter's name is.
                     modifier = Modifier.padding(start = 32.dp).tourTarget(TourKey.NovelRead),
                 ) {
@@ -519,10 +566,8 @@ fun NovelDetailScreen(
                     showTitle = showBarTitle,
                     onNavigateBack = onNavigateBack,
                 ) {
-                    // EPUB novels (local imports and EPUB-source extensions like
-                    // Z-Library) have no scraped chapter list, so "notify / auto-download
-                    // new chapters" can never fire — hide it for both.
-                    val newChapters = isFavorite && novelId > 0L && !viewModel.isLocal && !viewModel.isEpubSource && !sourceMissing
+                    // A whole book has no new chapters to fetch.
+                    val newChapters = isFavorite && novelId > 0L && !viewModel.isLocal && !sourceBook && !sourceMissing
                     val newChaptersLabel = newChaptersLabel(
                         notificationsOn = notifyOnNewChapters || notifyOnNewLockedChapters,
                         autoDownloadOn = autoDownloadNewChapters,
@@ -563,12 +608,36 @@ fun NovelDetailScreen(
                                         },
                                     )
                                 }
+                                if (canRedownloadBook(bookFile, viewModel.isEpubSource)) {
+                                    val moving = bookFile?.transfer == BookTransfer.Uploading || bookFile?.transfer == BookTransfer.Downloading
+                                    add(
+                                        MenuAction(
+                                            stringResource(R.string.novel_redownload_epub),
+                                            !moving && bookDownload !is BookDownloadState.Downloading,
+                                            viewModel::downloadBook,
+                                        ),
+                                    )
+                                }
+                                if (sourceBook && (savedChapters || bookFile?.local == true) && bookFile?.transfer !is BookTransfer.Uploading) {
+                                    add(MenuAction(stringResource(R.string.downloads_delete_download)) {
+                                        val shown = bookFile
+                                        coroutineScope.launch {
+                                            val hash = shown?.localHash
+                                            val account = shown?.account
+                                            viewModel.deleteSourceDownload(hash, account)?.let { warning ->
+                                                deleteLocal = warning to {
+                                                    coroutineScope.launch { viewModel.deleteSourceDownload(hash, account, confirmed = true) }
+                                                }
+                                            }
+                                        }
+                                    })
+                                }
                                 bookFile?.let { file ->
                                     if (canUploadToBookLocker(file)) {
                                         add(MenuAction(stringResource(R.string.book_locker_upload), onClick = bookLocker::uploadAgain))
                                     }
                                     if (canRemoveFromBookLocker(file)) {
-                                        add(MenuAction(stringResource(R.string.book_locker_remove)) { showRemoveFromLocker = true })
+                                        add(MenuAction(stringResource(R.string.book_locker_remove)) { removeEdition = file })
                                     }
                                 }
                                 if (viewModel.hasSourceSettings) {
@@ -609,7 +678,7 @@ fun NovelDetailScreen(
                 }
                 ChapterSelectionBar(
                     visible = selectionMode,
-                    actions = chapterActions(selectedChapters, canDownload = !viewModel.isLocal),
+                    actions = chapterActions(selectedChapters, canDownload = !viewModel.isLocal && !sourceBook),
                     markEnabled = !bulkSaving,
                     onAction = { action ->
                         val index = displayedChapters.indexOfFirst { it.id in selectedIds }
@@ -631,7 +700,7 @@ fun NovelDetailScreen(
             }
         },
     ) { padding ->
-        val fabPadding = if (continueChapter != null && !selectionMode) 88.dp else 0.dp
+        val fabPadding = if (canRead && !selectionMode) 88.dp else 0.dp
         val detailBody = @Composable {
             val showToTop by listState.showScrollToTop()
             Box(Modifier.fillMaxSize()) {
@@ -736,7 +805,7 @@ fun NovelDetailScreen(
                                     BookLockerCard(
                                         view = file,
                                         onDownload = bookLocker::download,
-                                        onRemove = { showRemoveFromLocker = true },
+                                        onRemove = { removeEdition = file },
                                         onUploadAgain = bookLocker::uploadAgain,
                                         onSignIn = onOpenAccount,
                                         modifier = Modifier.animateItem(),
@@ -745,7 +814,7 @@ fun NovelDetailScreen(
 
                                 DetailItem.EPUB_DOWNLOAD -> EpubDownloadItem(
                                     state = bookDownload,
-                                    hasBook = chapters.isNotEmpty(),
+                                    hasBook = savedChapters || bookFile?.local == true,
                                     onDownload = viewModel::downloadBook,
                                     modifier = Modifier.animateItem(),
                                 )
@@ -786,10 +855,11 @@ fun NovelDetailScreen(
                                         },
                                         readFraction = if (total > 0 && !countsPages && searchQuery.isBlank()) read.toFloat() / total else null,
                                         // An imported book is on the device as a whole.
-                                        downloads = if (viewModel.isLocal || chapters.isEmpty()) null
+                                        downloads = if (viewModel.isLocal || sourceBook || chapters.isEmpty()) null
                                         else remember(chapters) { downloadSummary(chapters) },
-                                        onDownloads = if (sourceMissing) null else ({ showDownloadsSheet = true }),
-                                        showTools = chapters.isNotEmpty() || isLoadingChapters,
+                                        onDownloads = if (sourceMissing || sourceBook) null else ({ showDownloadsSheet = true }),
+                                        // Without its file the chapters of an EPUB are counted, and not listed.
+                                        showTools = (chapters.isNotEmpty() || isLoadingChapters) && (!sourceBook || savedChapters),
                                         toolsEnabled = chapters.isNotEmpty(),
                                         sort = chapterSort,
                                         hasUploadDates = hasUploadDates,
@@ -832,10 +902,10 @@ fun NovelDetailScreen(
                         // chapters that share a URL (e.g. paid Madara rows all
                         // serve href="#"), and Compose crashes the screen with
                         // IllegalArgumentException once a duplicate key composes.
-                        if (hasNovel) items(displayedChapters, key = { it.id }) { chapter ->
+                        if (hasNovel && (!sourceBook || savedChapters)) items(displayedChapters, key = { it.id }) { chapter ->
                             ChapterItem(
                                 chapter = chapter,
-                                allowDownloadChanges = !viewModel.isLocal,
+                                allowDownloadChanges = !viewModel.isLocal && !sourceBook,
                                 selected = chapter.id in selectedIds,
                                 selectionMode = selectionMode,
                                 onClick = { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
