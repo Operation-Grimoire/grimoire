@@ -37,4 +37,6 @@
     <string name="extsync_dismissed">已忽略的建议</string>
     <string name="extsync_show_again">重新显示</string>
     <string name="extsync_locked">解锁隐藏分类后会显示建议。</string>
+    <string name="extsync_repository">仓库</string>
+    <string name="extsync_extension">扩展</string>
 </resources>

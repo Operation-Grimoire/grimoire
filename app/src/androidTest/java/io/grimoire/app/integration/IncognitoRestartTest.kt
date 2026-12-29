@@ -75,6 +75,9 @@ class IncognitoRestartTest {
         found.toString(1)
     }
 
+    /** Ordered behind every accepted open, even one still resolving its chapter. */
+    private fun awaitHistory() = io { bindings.openedHistory().delete(listOf(-1L))!!.await().getOrThrow() }
+
     private fun queued() = io { SqlSyncStore(RoomSyncDatabase(db), LibraryMirror()).let { store -> store.transaction { queued(0, 100) } } }
 
     @Test fun incognitoIsTurnedOnAndTheProcessKilled() {
@@ -107,7 +110,6 @@ class IncognitoRestartTest {
         // As a tap does it. The switch is saved right after.
         io { bindings.incognito().toggle().join() }
         Process.killProcess(Process.myPid())
-        Thread.sleep(10_000)
         fail("The process is still running")
     }
 
@@ -117,7 +119,7 @@ class IncognitoRestartTest {
         bindings.openedHistory().open(LOCAL_PKG, bindings.incognito().enabled.value, System.currentTimeMillis()) { db.chapterDao().getByUrl(1, "/restart/3") }
         val period = bindings.incognito().period.value
         if (period.canRecordIn(bindings.incognito().period.value)) io { db.novelDao().updateLastReadAt(1, System.currentTimeMillis()) }
-        Thread.sleep(1_500)
+        awaitHistory()
         assertEquals(before.readText(), rows())
         // Were a place written after all, the database would keep it off the account.
         val chapter = io { requireNotNull(db.chapterDao().getByUrl(1, "/restart/3")) }
@@ -131,7 +133,7 @@ class IncognitoRestartTest {
 
     @Test fun aChapterReadAfterTheRestartLeavesNothingButTheMark() {
         val route = "novel?pkg=$LOCAL_PKG&url=${Uri.encode(url)}&sourceId=$LOCAL_SOURCE_ID"
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route)).use {
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route)).use { activity ->
             waitText("Restart chapter 3")
             val banner = compose.onAllNodesWithText(context.getString(R.string.incognito_banner)).fetchSemanticsNodes().size
             // On a small screen the row is not there yet, and then it is under the main button.
@@ -147,8 +149,12 @@ class IncognitoRestartTest {
                 compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.2f, durationMillis = 600) }
             }
             compose.waitForIdle()
-            Thread.sleep(1_500)
+            awaitHistory()
             assertEquals(before.readText(), rows())
+            // Back waits for progress, completions and checkpoints before returning to the book.
+            activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            waitText("Restart book")
+            awaitHistory()
             assertEquals("The page says that Incognito is on", 1, banner)
         }
         assertEquals(before.readText(), rows())

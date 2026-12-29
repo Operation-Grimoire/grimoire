@@ -85,6 +85,8 @@ class HiddenRelock internal constructor(
         }
     }
 
+    // Home can precede both the installer answer and a late stop. Keep the first sign
+    // even if the gesture might have been cancelled, so time asleep still counts.
     private fun turnedAway() {
         if (leftAt == null) turnedAwayAt = now()
         ended()

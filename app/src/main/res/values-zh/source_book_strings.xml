@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">这是此书唯一的副本。阅读位置和标记将保留。</string>
     <string name="source_book_delete_unknown">无法检查你的 Book Locker。这可能是此书唯一的副本。阅读位置和标记将保留。</string>
     <string name="source_book_delete_other_edition">你的 Book Locker 中有此书的其他版本。阅读位置和标记将保留。</string>
+    <string name="source_book_missing">找不到这本书的文件</string>
+    <string name="source_book_no_space">请腾出设备存储空间后重试。</string>
 </resources>

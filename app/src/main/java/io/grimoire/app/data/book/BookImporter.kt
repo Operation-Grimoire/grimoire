@@ -233,17 +233,28 @@ class BookImporter @Inject constructor(
         }
     }
 
-    /** A removal was interrupted after clearing the extracted text and the reader re-added the book. */
-    internal suspend fun repairSource(sourceId: Long, url: String, requireFavorite: Boolean = true): Boolean = withContext(Dispatchers.IO) {
+    /** Restores the chapters from the kept file. Null on success. */
+    internal suspend fun repairSource(
+        sourceId: Long, url: String, requireFavorite: Boolean = true,
+    ): BookImportFailure? = withContext(Dispatchers.IO) {
         files.changes.withLock {
-            val novel = novelDao.getBySourceUrl(sourceId, url)?.takeIf { !requireFavorite || it.favorite } ?: return@withLock false
-            val original = novelDao.original(novel.id) ?: return@withLock false
-            val saved = files.original(original.storedAs) ?: return@withLock false
-            if (saved.length() != original.size || LocalBooks.sha256(saved) != original.sha256) return@withLock false
-            importing(BookImportFailure.ADD_FAILED) {
+            try {
+                val novel = novelDao.getBySourceUrl(sourceId, url)?.takeIf { !requireFavorite || it.favorite }
+                    ?: return@withLock BookImportFailure.MISSING_ORIGINAL
+                val original = novelDao.original(novel.id) ?: return@withLock BookImportFailure.MISSING_ORIGINAL
+                val saved = files.original(original.storedAs) ?: return@withLock BookImportFailure.MISSING_ORIGINAL
+                if (saved.length() != original.size || LocalBooks.sha256(saved) != original.sha256) {
+                    return@withLock BookImportFailure.DIFFERENT_ORIGINAL
+                }
                 persist(EpubParser.parse(saved, originalName = original.fileName), sourceId, url,
                     favorite = false, markRead = false, fromLocker = requireFavorite)
-            }.isSuccess
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (cause: Exception) {
+                Log.w("BookImporter", "Could not restore chapters", cause)
+                repairFailure(cause)
+            }
         }
     }
 

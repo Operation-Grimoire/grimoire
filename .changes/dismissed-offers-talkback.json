@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "In Dismissed offers, TalkBack tells you whether each item is a repository or an extension and reads its name once."}
+  ],
+  "desktop": []
+}

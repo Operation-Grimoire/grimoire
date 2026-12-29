@@ -95,7 +95,7 @@ class RemovedBookFiles internal constructor(
                 tts.get().usesBook(id) || reader.bookIsOpen(url) || chapters.any(reader::isActive)
         },
         repair = { importer.importKept(it, null).isSuccess },
-        repairSource = { source, url -> importer.repairSource(source, url) },
+        repairSource = { source, url -> importer.repairSource(source, url) == null },
         signedInAs = { subject -> (account.state.value.account as? AccountState.SignedIn)?.account?.subject == subject },
     )
 

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.extension.TofuConfirmationRequest
 import io.grimoire.app.extension.repo.RemoteExtension
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -301,25 +302,34 @@ class ExtensionSyncUiTest {
         }
         compose.onNodeWithText(row).performScrollTo().performClick()
         val again = label(R.string.extsync_show_again)
-        compose.onNodeWithContentDescription("$again, ${tales.name}").performClick()
+        val extension = "${label(R.string.extsync_extension)}, Tales, example.org, ${io.grimoire.app.util.languageLabel("en")}"
+        val repository = "${label(R.string.extsync_repository)}, ${repo.name}"
+        for (spoken in listOf(extension, repository)) {
+            val node = compose.onNodeWithContentDescription(spoken).assertHasClickAction()
+            assertEquals(again, node.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        }
         compose.onNodeWithText(tales.name).assertDoesNotExist()
-        compose.onNodeWithContentDescription("$again, ${repo.name}").performClick()
+        compose.onNodeWithText(again).assertDoesNotExist()
+        compose.onNodeWithContentDescription(extension).performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithContentDescription(extension).assertDoesNotExist()
+        compose.onNodeWithContentDescription(repository).performSemanticsAction(SemanticsActions.OnClick) { it() }
         compose.onNodeWithText(row).assertDoesNotExist()
         compose.runOnIdle { assertTrue(fake.state.value.choices.dismissed.isEmpty()) }
     }
 
     @Test fun lockingClosesTheDismissedOffersAndUnlockingDoesNotOpenThemAgain() {
+        val repository = "${label(R.string.extsync_repository)}, ${repo.name}"
         fake.dismiss(repo)
         val row = label(R.string.extsync_dismissed)
         compose.setContent { AccountPage() }
         compose.onNodeWithText(row).performScrollTo().performClick()
-        compose.onNodeWithText(repo.name).assertExists()
+        compose.onNodeWithContentDescription(repository).assertExists()
         compose.runOnIdle { privacy.value = OfferPrivacy("a", true, 1) }
         compose.onNodeWithText(row).assertDoesNotExist()
-        compose.onNodeWithText(repo.name).assertDoesNotExist()
+        compose.onNodeWithContentDescription(repository).assertDoesNotExist()
         compose.runOnIdle { privacy.value = OfferPrivacy("a", false, 2) }
         compose.onNodeWithText(row).assertExists()
-        compose.onNodeWithText(repo.name).assertDoesNotExist()
+        compose.onNodeWithContentDescription(repository).assertDoesNotExist()
     }
 
     @Test fun theLockIsExplainedUnderTheSwitchWhetherOrNotAnOfferWaits() {

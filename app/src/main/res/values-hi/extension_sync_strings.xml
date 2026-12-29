@@ -40,4 +40,6 @@
     <string name="extsync_dismissed">खारिज किए गए प्रस्ताव</string>
     <string name="extsync_show_again">फिर से दिखाएँ</string>
     <string name="extsync_locked">छिपी श्रेणियाँ अनलॉक करने के बाद प्रस्ताव दिखते हैं।</string>
+    <string name="extsync_repository">रिपॉज़िटरी</string>
+    <string name="extsync_extension">एक्सटेंशन</string>
 </resources>

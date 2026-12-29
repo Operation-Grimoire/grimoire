@@ -46,4 +46,6 @@
     <string name="extsync_dismissed">Відхилені пропозиції</string>
     <string name="extsync_show_again">Показати знову</string>
     <string name="extsync_locked">Пропозиції з’являться після розблокування прихованих категорій.</string>
+    <string name="extsync_repository">Репозиторій</string>
+    <string name="extsync_extension">Розширення</string>
 </resources>

@@ -78,7 +78,7 @@ class ChapterImageStore @Inject constructor(
         val indexed = images.toMap()
         withContext(Dispatchers.IO) {
             maintenance.prepare()
-            updateImageFiles(chapterDir(novelId, chapterUrl, revision), indexed.keys) { index, destination ->
+            updateImageFiles(chapterDir(novelId, chapterUrl, revision), indexed.keys, required = true) { index, destination ->
                 val bytes = indexed.getValue(index)()
                 writeImageAtomically(destination, bytes.size.toLong()) { it.write(bytes) }
             }

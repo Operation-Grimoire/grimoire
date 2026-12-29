@@ -1,7 +1,11 @@
 package io.grimoire.app.data.book
 
+import android.database.sqlite.SQLiteFullException
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.annotation.StringRes
 import io.grimoire.app.R
+import java.io.IOException
 import java.util.zip.ZipException
 
 /** Why a book was not added, in words for the reader. The technical cause goes to the log. */
@@ -11,6 +15,10 @@ enum class BookImportFailure(@StringRes val message: Int) {
     UNSUPPORTED_FILE(R.string.book_import_unsupported),
     CANT_OPEN(R.string.book_import_cant_open),
     ADD_FAILED(R.string.book_import_add_failed),
+    MISSING_ORIGINAL(R.string.source_book_missing),
+    DIFFERENT_ORIGINAL(R.string.book_locker_error_damaged),
+    NO_SPACE(R.string.source_book_no_space),
+    RESTORE_FAILED(R.string.load_error_generic),
 }
 
 /** A file that is not a book the app can read. [detail] is for the log only. */
@@ -25,4 +33,14 @@ internal fun bookImportFailure(cause: Throwable, fallback: BookImportFailure): B
     is UnreadableBookException -> cause.failure
     is ZipException -> BookImportFailure.INVALID_EPUB
     else -> fallback
+}
+
+/** A full device can fail either a database transaction or a file write. */
+internal fun repairFailure(cause: Throwable): BookImportFailure {
+    val full = generateSequence(cause) { it.cause }.take(32).any {
+        it is SQLiteFullException || it is ErrnoException && it.errno == OsConstants.ENOSPC ||
+            it is IOException && it.message?.contains("ENOSPC") == true
+    }
+    if (full) return BookImportFailure.NO_SPACE
+    return bookImportFailure(cause, BookImportFailure.RESTORE_FAILED)
 }

@@ -1,5 +1,6 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.newSourceFile
 import io.grimoire.reading.sync.BookFileChangedException
@@ -98,6 +99,7 @@ data class AccountBookLocker(
     val account: String,
     val enabled: Boolean,
     val usage: BookLockerUsage?,
+    val paused: Boolean = false,
 )
 
 /** One book's file as this device sees it: here, in the Book Locker, or both. */
@@ -183,6 +185,7 @@ class BookLockerSync(
     private val downloads: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val sourceImported: suspend (Long, String, File, String) -> Result<*> = { _, _, _, _ -> error("No importer") },
     private val unlocked: () -> Boolean = { false },
+    private val signedInAccount: () -> String? = { session()?.accountId },
 ) : SyncedBookFiles {
     private val _transfers = MutableStateFlow<Map<String, BookTransfer>>(emptyMap())
 
@@ -246,6 +249,16 @@ class BookLockerSync(
     private fun recordStatus(account: String, status: io.grimoire.reading.sync.BookLockerStatus) {
         val used = status.bookBytes
         val limit = status.bookStorageLimitBytes
+        // A refusal belongs to the old allowance. Even a full new plan can link bytes it already holds.
+        val previous = storageUsage
+        val renewed = _accountStorage.value?.paused == true && limit != null && limit > 0
+        val changed = previous != null && (previous.trial != status.trial || limit != null && previous.limitBytes != limit)
+        if (limit == 0L || renewed || changed) {
+            storageFull = false
+            _transfers.update { transfers ->
+                transfers.filterValues { it !is BookTransfer.Failed || it.problem != BookFileProblem.STORAGE_FULL }
+            }
+        }
         val usage = if (status.enabled && used != null && limit != null && used >= 0 && limit > 0) {
             BookLockerUsage(used, limit)
         } else {
@@ -262,7 +275,7 @@ class BookLockerSync(
                 storageUsage = null
                 touched()
             }
-            val next = AccountBookLocker(account, status.enabled && limit != 0L, null)
+            val next = AccountBookLocker(account, status.enabled && limit != 0L, null, paused = limit == 0L)
             if (_accountStorage.value != next) _accountStorage.value = next
         }
     }
@@ -334,8 +347,18 @@ class BookLockerSync(
         changed()
     }
 
+    /** A missing file changes the card without changing any rows or needing a sync. */
+    internal fun repairFailed(failure: BookImportFailure) {
+        if (failure == BookImportFailure.MISSING_ORIGINAL) touched()
+    }
+
     /** Snapshot the choice when the extension download starts. Do not enroll a signed-out device. */
-    fun uploadOwner(): String? = session()?.accountId?.takeUnless { it == lastAccount && enabled == false }
+    fun uploadOwner(): String? {
+        val account = signedInAccount() ?: return null
+        val locker = accountStorage.value
+        // A zero allowance pauses transfers, not the choice made for this download.
+        return account.takeUnless { locker?.account == account && !locker.enabled && !locker.paused }
+    }
 
     suspend fun view(novelUrl: String, sourceId: Long = LOCAL_SOURCE_ID): BookFileView? {
         val source = sourceId != LOCAL_SOURCE_ID

@@ -23,10 +23,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -62,11 +65,15 @@ import io.grimoire.ui.component.SwipeTabRow
 import io.grimoire.ui.component.SwipeTabStyle
 import io.grimoire.app.ui.component.rememberDelayedVisibility
 import io.grimoire.app.ui.screen.browse.messageRes
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.grimoire.ui.component.SelectionAction
 import io.grimoire.ui.component.SelectionActionBar
@@ -117,7 +124,7 @@ fun LibraryScreen(
     val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
     val importMessage by viewModel.importMessage.collectAsStateWithLifecycle()
     val cloudBooks by viewModel.cloudBooks.collectAsStateWithLifecycle()
-    val queuedDownloads by viewModel.queuedDownloads.collectAsStateWithLifecycle()
+    val queuedDownloads by viewModel.downloads.pending.collectAsStateWithLifecycle()
     val cloudProblem by viewModel.cloudProblem.collectAsStateWithLifecycle()
     val completionSaving by viewModel.bulkCompletion.saving.collectAsStateWithLifecycle()
     val completionNotice by viewModel.bulkCompletion.notice.collectAsStateWithLifecycle()
@@ -215,20 +222,17 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(queuedDownloads) {
-        val count = queuedDownloads ?: return@LaunchedEffect
-        snackbarHostState.currentSnackbarData?.dismiss()
-        try {
-            snackbarHostState.showSnackbar(resources.getQuantityString(R.plurals.library_downloads_queued, count, count))
-        } finally {
-            viewModel.consumeQueuedDownloads()
-        }
+    val batch = queuedDownloads.firstOrNull()
+    LaunchedEffect(batch) {
+        if (batch == null) return@LaunchedEffect
+        showBatch(snackbarHostState, viewModel.downloads, batch,
+            resources.getQuantityString(R.plurals.library_downloads_queued, batch.count, batch.count))
     }
 
     LaunchedEffect(cloudProblem) {
         val problem = cloudProblem ?: return@LaunchedEffect
         // "Queued downloads" is still up when the first book fails at once.
-        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.currentSnackbarData?.takeIf { it.visuals.actionLabel == null }?.dismiss()
         snackbarHostState.showSnackbar(resources.getString(problem.messageRes))
         viewModel.consumeCloudProblem()
     }
@@ -293,7 +297,7 @@ fun LibraryScreen(
     val showMessage: (String) -> Unit = { message ->
         scope.launch {
             // The latest action is the one worth reading; don't queue behind older notices.
-            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.currentSnackbarData?.takeIf { it.visuals.actionLabel == null }?.dismiss()
             snackbarHostState.showSnackbar(message)
         }
     }
@@ -307,7 +311,12 @@ fun LibraryScreen(
         // don't double-apply them here - that's what caused the dark gap
         // between the last row and the app nav.
         contentWindowInsets = WindowInsets(0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                val confirmation = data.visuals as? DownloadSnackbar
+                Snackbar(data, Modifier.onPlaced { confirmation?.shown = true })
+            }
+        },
         topBar = {
             if (selectionMode) {
                 SelectionTopBar(
@@ -535,5 +544,41 @@ fun LibraryScreen(
                 )
             } else null,
         )
+    }
+}
+
+internal class DownloadSnackbar(override val message: String) : SnackbarVisuals {
+    override val actionLabel: String? = null
+    override val withDismissAction = false
+    override val duration = SnackbarDuration.Short
+    var shown = false
+}
+
+/** Wait in the host's queue. A rotation can cancel us before this message reaches the screen. */
+internal suspend fun showBatch(
+    snackbarHostState: SnackbarHostState,
+    downloads: DownloadConfirmations,
+    batch: DownloadConfirmations.Batch,
+    message: String,
+) {
+    val snackbar = DownloadSnackbar(message)
+    try {
+        coroutineScope {
+            val remaining = downloads.remainingMillis(batch)
+            if (remaining <= 0) return@coroutineScope
+            val display = launch(start = CoroutineStart.UNDISPATCHED) {
+                // Undo can interrupt a message even before its first frame.
+                while (!snackbar.shown) {
+                    snapshotFlow { snackbarHostState.currentSnackbarData }.first { it == null }
+                    // Elapsed time includes deep sleep, whereas the posted timeout does not.
+                    if (downloads.remainingMillis(batch) <= 0) break
+                    snackbarHostState.showSnackbar(snackbar)
+                }
+            }
+            // Only expire messages that are still waiting. Let visible messages finish normally.
+            if (withTimeoutOrNull(remaining) { display.join() } == null && !snackbar.shown) display.cancel()
+        }
+    } finally {
+        if (snackbar.shown || downloads.remainingMillis(batch) <= 0) downloads.finish(batch)
     }
 }

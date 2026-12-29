@@ -102,6 +102,15 @@ class ExtensionsProjectionTest {
         assertTrue(projectExtensions(all, "none", emptySet(), AdultFilter.ALL).hasAny)
     }
 
+    @Test
+    fun aRefreshWithoutRepositoriesKeepsTheEmptyPageVisible() {
+        val empty = ExtensionsUi()
+        assertFalse(empty.showLoadingRows(fetching = false, hasRepositories = false))
+        assertFalse(empty.showLoadingRows(fetching = true, hasRepositories = false))
+        assertTrue(empty.showLoadingRows(fetching = true, hasRepositories = true))
+        assertFalse(ExtensionsUi(hasAny = true).showLoadingRows(fetching = true, hasRepositories = true))
+    }
+
     private fun reason(
         hasAny: Boolean = true,
         narrowed: Boolean = false,

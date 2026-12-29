@@ -6,6 +6,7 @@ import io.grimoire.app.di.GitHubAuthModule
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.ui.cloud.CloudIntroViewModel
 import io.grimoire.app.ui.component.LibraryRemovalViewModel
+import io.grimoire.app.ui.screen.extensions.ExtensionsViewModel
 import io.grimoire.app.ui.screen.library.LibraryViewModel
 import io.grimoire.app.ui.screen.more.MoreViewModel
 import io.grimoire.app.ui.screen.onboarding.OnboardingViewModel
@@ -59,6 +60,10 @@ class GrimoireAppStartTest {
         assertEquals(emptyList<Any>(), first.mapNotNull { way(it, mutableSetOf()) })
         val seen = mutableSetOf<Class<*>>().also { way(MoreViewModel::class.java, it) }
         assertTrue("More asks for the client, so the way through it was looked at", OkHttpClient::class.java in seen)
+    }
+
+    @Test fun constructingTheExtensionsPageDoesNotOpenTheEncryptedStore() {
+        assertNull(way(ExtensionsViewModel::class.java, mutableSetOf()))
     }
 
     @Test fun theWayIsFoundThroughAConstructor() =

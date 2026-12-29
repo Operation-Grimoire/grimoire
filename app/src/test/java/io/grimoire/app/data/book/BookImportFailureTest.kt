@@ -38,11 +38,32 @@ class BookImportFailureTest {
         assertEquals(BookImportFailure.UNSUPPORTED_FILE, failure { detectBookFormat("image/png", "cover.png") })
     }
 
+    @Test fun restoringABookDistinguishesDeviceSpaceFromDamageAndOtherFailures() {
+        assertEquals(BookImportFailure.NO_SPACE, repairFailure(java.io.IOException("write failed: ENOSPC")))
+        assertEquals(BookImportFailure.INVALID_EPUB, repairFailure(ZipException()))
+        assertEquals(BookImportFailure.RESTORE_FAILED, repairFailure(java.io.IOException()))
+    }
+
     @Test fun `an unexpected failure means what the step it came from means`() {
         assertEquals(BookImportFailure.CANT_OPEN, bookImportFailure(FileNotFoundException(), BookImportFailure.CANT_OPEN))
         assertEquals(BookImportFailure.ADD_FAILED, bookImportFailure(IllegalStateException(), BookImportFailure.ADD_FAILED))
         assertEquals(BookImportFailure.INVALID_EPUB, bookImportFailure(ZipException(), BookImportFailure.ADD_FAILED))
         val known = BookImportException(BookImportFailure.NO_TEXT, "text", ZipException())
         assertEquals(BookImportFailure.NO_TEXT, bookImportFailure(known, BookImportFailure.ADD_FAILED))
+    }
+
+    @Test fun aFullDeviceWhileRestoringAnIllustrationStillCallsForSpace() {
+        val directory = temporary.newFolder()
+        val failure = runCatching {
+            // ChapterImageStore.saveLocalImages uses these two helpers.
+            io.grimoire.app.data.download.updateImageFiles(directory, setOf(0), required = true) { _, destination ->
+                io.grimoire.app.data.download.writeImageAtomically(destination) {
+                    throw java.io.IOException("write failed: ENOSPC (No space left on device)")
+                }
+            }
+            // BookChapterWriter.store checks the resulting file before committing.
+            if (!directory.resolve("0").isFile) throw java.io.IOException("The illustrations of a chapter could not be stored")
+        }.exceptionOrNull()
+        assertEquals(BookImportFailure.NO_SPACE, repairFailure(requireNotNull(failure)))
     }
 }

@@ -1338,7 +1338,8 @@ class ReaderIntegrationTest {
             assertTrue(io { history.entries(excludeHidden = false).first().isEmpty() })
             back()
         } finally {
-            incognito.set(false)
+            io { incognito.set(false).join() }
+            assertFalse(incognito.enabled.value)
         }
 
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))

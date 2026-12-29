@@ -174,6 +174,7 @@ class AccountSyncTest {
         assertTrue(queued > 0)
 
         identity.expire()
+        assertNull(sync.downloadAccount())
         runCurrent()
         assertEquals(SyncStatus.Off, runner.status.value)
         assertEquals(queued, count("sync_outbox"))
@@ -315,11 +316,23 @@ class AccountSyncTest {
         runCurrent()
         val failed = runner.status.value as SyncStatus.Failed
         assertEquals(RemoteFailure.SIGNED_OUT, failed.failure)
+        assertNull(sync.downloadAccount())
         assertNull(failed.next)
 
         sync.syncNow()
         runCurrent()
         assertTrue(runner.status.value is SyncStatus.Synced)
+        assertEquals(reader.subject, sync.downloadAccount())
+    }
+
+    @Test fun anAccountBeingDeletedCannotOwnNewDownloads() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        remote.failures.add(RemoteFailure.ACCOUNT_DELETING)
+        sync.start()
+        runCurrent()
+        assertEquals(RemoteFailure.ACCOUNT_DELETING, (runner.status.value as SyncStatus.Failed).failure)
+        assertNull(sync.downloadAccount())
     }
 
     @Test fun decisionsFollowTheSignInNotItsLaggingCopy() = runTest {
@@ -456,6 +469,7 @@ class AccountSyncTest {
         assertEquals(AccountProblem.CLEAR_FAILED, sync.state.value.problem)
         assertEquals(AccountState.SignedIn(reader), sync.state.value.account)
         assertTrue(sync.state.value.signOutPending)
+        assertNull(sync.downloadAccount())
         remotesFor.clear()
         sync.syncNow()
         runCurrent()
@@ -498,6 +512,7 @@ class AccountSyncTest {
         assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
         assertEquals(AccountState.SignedIn(reader), sync.state.value.account)
         assertFalse("signOut" in identity.calls)
+        assertNull(sync.downloadAccount())
         sync.syncNow()
         sync.dismissProblem()
         runCurrent()
@@ -576,6 +591,8 @@ class AccountSyncTest {
         assertEquals(reader.subject, runner.connection?.account)
         assertFalse("signOut" in identity.calls)
         assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
+        assertFalse(sync.state.value.signOutPending)
+        assertEquals(reader.subject, sync.downloadAccount())
     }
 
     @Test fun interruptedSignOutBlocksRedirectAndUndeletableMarkerBlocksNewAttempt() = runTest {

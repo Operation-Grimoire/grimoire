@@ -646,6 +646,10 @@ class SourceBookJourneyTest {
         val token = File(root, "session").readText().trim()
         // Airplane mode prevents all external traffic. Only adb reverse reaches this test account.
         runner.javaClass.getDeclaredField("network").apply { isAccessible = true }.set(runner, SyncNetwork.AlwaysUsable)
+        // The fixture supplies the local account as well as its connection, without a browser sign-in.
+        val owner = locker.javaClass.getDeclaredField("signedInAccount").apply { isAccessible = true }
+        val previous = owner.get(locker)
+        owner.set(locker, { "sample-reader" })
         try {
             runner.start(SyncConnection(SyncSession("sample-reader", "http://127.0.0.1:18946") { token }))
             until("first sync") { runner.status.value is SyncStatus.Synced }
@@ -668,6 +672,7 @@ class SourceBookJourneyTest {
             capture("failure")
             throw failure
         } finally {
+            owner.set(locker, previous)
             runner.stop()
         }
     }

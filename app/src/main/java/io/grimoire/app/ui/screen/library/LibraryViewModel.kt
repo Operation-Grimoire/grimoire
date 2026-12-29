@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -430,14 +431,7 @@ class LibraryViewModel @Inject constructor(
         _cloudProblem.value = null
     }
 
-    private val _queuedDownloads = MutableStateFlow<Int?>(null)
-
-    /** How many novels the last bulk download took, until it was said. */
-    val queuedDownloads: StateFlow<Int?> = _queuedDownloads.asStateFlow()
-
-    fun consumeQueuedDownloads() {
-        _queuedDownloads.value = null
-    }
+    internal val downloads = DownloadConfirmations(android.os.SystemClock::elapsedRealtime)
 
     fun downloadNovels(ids: Set<Long>) = viewModelScope.launch {
         val inCloud = novels.value.orEmpty().filter { it.id in ids && it.cloudKey in cloudBooks.value }
@@ -445,7 +439,7 @@ class LibraryViewModel @Inject constructor(
         val queued = bulkDownloads(ids, cloudIds) { id ->
             novelDao.original(id) != null || novelDao.getById(id)?.sourceId in epubSourceIds.value
         }
-        if (queued.isNotEmpty()) _queuedDownloads.value = queued.size
+        if (queued.isNotEmpty()) downloads.add(queued.size)
         if (inCloud.isNotEmpty()) launch { cloud.download(inCloud.map { it.cloudKey })?.let { _cloudProblem.value = it } }
         (queued - cloudIds).forEach { id ->
             val chapters = chapterDao.getChaptersOnce(id).filter { !it.locked }
@@ -568,6 +562,22 @@ class LibraryViewModel @Inject constructor(
 
     fun unlockFromBiometric() {
         authManager.unlock()
+    }
+}
+
+/** Each action has its own identity, even when two batches have the same size. */
+internal class DownloadConfirmations(private val now: () -> Long) {
+    class Batch(val count: Int, val expiresAt: Long)
+
+    private val queue = MutableStateFlow<List<Batch>>(emptyList())
+    val pending = queue.asStateFlow()
+
+    fun add(count: Int) = queue.update { it + Batch(count, now() + 30_000) }
+
+    fun remainingMillis(batch: Batch) = batch.expiresAt - now()
+
+    fun finish(batch: Batch) = queue.update { batches ->
+        if (batches.firstOrNull() === batch) batches.drop(1).dropWhile { remainingMillis(it) <= 0 } else batches
     }
 }
 

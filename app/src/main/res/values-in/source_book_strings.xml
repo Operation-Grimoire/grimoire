@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">Ini satu-satunya salinan buku. Posisi baca dan penanda Anda akan tetap tersimpan.</string>
     <string name="source_book_delete_unknown">Tidak dapat memeriksa Book Locker Anda. Ini mungkin satu-satunya salinan buku. Posisi baca dan penanda Anda akan tetap tersimpan.</string>
     <string name="source_book_delete_other_edition">Book Locker Anda berisi edisi lain dari buku ini. Posisi baca dan penanda Anda akan tetap tersimpan.</string>
+    <string name="source_book_missing">File buku ini tidak ditemukan</string>
+    <string name="source_book_no_space">Kosongkan sebagian ruang di perangkat ini lalu coba lagi.</string>
 </resources>

@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">यह किताब की एकमात्र कॉपी है। आप जहाँ तक पढ़ चुके हैं और आपके लगाए निशान सेव रहेंगे।</string>
     <string name="source_book_delete_unknown">आपका Book Locker जाँचा नहीं जा सका। हो सकता है कि यह किताब की एकमात्र कॉपी हो। आप जहाँ तक पढ़ चुके हैं और आपके लगाए निशान सेव रहेंगे।</string>
     <string name="source_book_delete_other_edition">आपके Book Locker में इस किताब का दूसरा संस्करण है। आप जहाँ तक पढ़ चुके हैं और आपके लगाए निशान सेव रहेंगे।</string>
+    <string name="source_book_missing">इस किताब की फ़ाइल नहीं मिली</string>
+    <string name="source_book_no_space">इस डिवाइस पर जगह खाली करें और फिर से कोशिश करें।</string>
 </resources>

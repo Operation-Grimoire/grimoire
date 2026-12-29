@@ -40,4 +40,6 @@
     <string name="extsync_dismissed">Dismissed offers</string>
     <string name="extsync_show_again">Show again</string>
     <string name="extsync_locked">Offers show after you unlock hidden categories.</string>
+    <string name="extsync_repository">Repository</string>
+    <string name="extsync_extension">Extension</string>
 </resources>

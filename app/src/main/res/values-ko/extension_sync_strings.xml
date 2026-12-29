@@ -37,4 +37,6 @@
     <string name="extsync_dismissed">거절한 제안</string>
     <string name="extsync_show_again">다시 표시</string>
     <string name="extsync_locked">숨긴 카테고리의 잠금을 해제하면 제안이 표시됩니다.</string>
+    <string name="extsync_repository">저장소</string>
+    <string name="extsync_extension">확장 기능</string>
 </resources>

@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">นี่เป็นสำเนาเดียวของหนังสือเล่มนี้ ตำแหน่งที่อ่านและเครื่องหมายจะยังคงอยู่</string>
     <string name="source_book_delete_unknown">ตรวจสอบ Book Locker ของคุณไม่ได้ นี่อาจเป็นสำเนาเดียวของหนังสือเล่มนี้ ตำแหน่งที่อ่านและเครื่องหมายจะยังคงอยู่</string>
     <string name="source_book_delete_other_edition">Book Locker ของคุณมีหนังสือเล่มนี้ฉบับอื่น ตำแหน่งที่อ่านและเครื่องหมายจะยังคงอยู่</string>
+    <string name="source_book_missing">ไม่พบไฟล์ของหนังสือเล่มนี้</string>
+    <string name="source_book_no_space">เพิ่มพื้นที่ว่างในอุปกรณ์นี้แล้วลองอีกครั้ง</string>
 </resources>

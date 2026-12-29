@@ -1,10 +1,19 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.sync.BookLockerSync.DeleteWarning
 import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.app.auth.account.AccountCells
+import io.grimoire.app.auth.account.AccountInfo
+import io.grimoire.app.auth.account.AccountState
+import io.grimoire.app.auth.account.AccountSync
+import io.grimoire.app.auth.account.CellStore
+import io.grimoire.app.auth.account.FakeIdentity
 import io.grimoire.reading.sync.BookFileChangedException
 import io.grimoire.reading.sync.BookFileConflict
+import io.grimoire.reading.sync.SyncBootstrap
+import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncFeatures
 import io.grimoire.reading.sync.SyncState
 import io.grimoire.app.data.book.BookFileStore
@@ -57,10 +66,13 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -1016,7 +1028,7 @@ class BookLockerSyncTest {
         )
     }
 
-    private fun setupSource(owner: String? = "owner", hidden: Boolean = false) {
+    private fun setupSource(owner: String? = "owner", hidden: Boolean = false, localOnly: Boolean = false) {
         val category = install.save(CategoryEntity(name = "Shelf", isHidden = hidden))
         val row = install.save(NovelEntity(sourceId = source, url = address, title = "Book 1", favorite = true, categoryId = category))
         originals.keep(originals.stage(bytes.inputStream()), sourceFileKey(source, address, sha))
@@ -1025,6 +1037,7 @@ class BookLockerSyncTest {
                 "VALUES (?,?,?,'epub','application/epub+zip',?,?,?,?)",
             row, sha, file.size, file.fileName, if (owner == null) 0 else 1, owner, sourceFileKey(source, address, sha),
         )
+        if (localOnly) return
         flags(true)
         sourceRecord(null)
         install.exec("UPDATE novels SET categoryId=? WHERE id=?", category, row)
@@ -1040,6 +1053,25 @@ class BookLockerSyncTest {
 
     private suspend fun sendSource() = sourceSync.upload(session!!) {
         assertEquals(SyncEdit.PutNovel(sourceKey, source, address, file = file), it)
+    }
+
+    @Test fun aMissingOriginalRefreshesTheCardAndOffersAnyLockerCopyWithoutSyncing() = runBlocking {
+        setupSource(owner = null)
+        val key = sourceFileKey(source, address, sha)
+        for (held in listOf(null, file)) {
+            sourceRecord(held)
+            assertTrue(sourceSync.view(address, source)!!.local)
+            val before = sourceSync.version.value
+            assertTrue(originals.original(key)!!.delete())
+            sourceSync.repairFailed(BookImportFailure.MISSING_ORIGINAL)
+            assertTrue(sourceSync.version.value > before)
+            val card = sourceSync.view(address, source)!!
+            assertFalse(card.local)
+            assertEquals(held != null, card.cloudOnly)
+            if (held == null) originals.keep(originals.stage(bytes.inputStream()), key)
+        }
+        assertEquals(0, changes)
+        assertTrue(locker.calls.isEmpty())
     }
 
     @Test fun earlierDownloadsWaitForAnExplicitUploadByTheirOwner() = runBlocking {
@@ -1633,6 +1665,37 @@ class BookLockerSyncTest {
         assertArrayEquals(bytes, originals.original(url)!!.readBytes())
     }
 
+    @Test fun aNewDownloadDuringAPauseWaitsForItsOwnersRenewal() = runBlocking {
+        locker.status = BookLockerStatus(true, 0, 0)
+        assertTrue(sourceSync.refreshStatus())
+        setupSource(owner = sourceSync.uploadOwner())
+        assertTrue(sourceSync.view(address, source)!!.uploadPending)
+        val stopped = runCatching { sendSource() }.exceptionOrNull() as BookStorageExceededException
+        assertEquals(SyncPause.PLAN_ENDED, stopped.pause)
+        assertEquals(listOf("status", "status"), locker.calls)
+        assertNull(sourceSync.view(address, source)!!.transfer)
+
+        locker.status = BookLockerStatus(true, 0, 1_000_000)
+        session = SyncSession("other", "https://sync.test") { "token" }
+        flags(true, "other")
+        assertFalse(sendSource())
+        session = SyncSession("owner", "https://sync.test") { "token" }
+        flags(true)
+        assertTrue(sendSource())
+        assertArrayEquals(bytes, locker.sent.single())
+    }
+
+    @Test fun onlyAPauseAllowsNewChoicesWhileTheLockerIsOff() = runBlocking {
+        locker.status = BookLockerStatus(false, null, null)
+        assertTrue(sourceSync.refreshStatus())
+        assertNull(sourceSync.uploadOwner())
+        locker.status = BookLockerStatus(false, 0, 0)
+        assertTrue(sourceSync.refreshStatus())
+        assertEquals("owner", sourceSync.uploadOwner())
+        session = null
+        assertNull(sourceSync.uploadOwner())
+    }
+
     @Test fun zeroCapacityDoesNotDisarmASourceOrLatchStorageFull() = runBlocking {
         setupSource()
         locker.status = BookLockerStatus(true, 0, 0)
@@ -1819,6 +1882,7 @@ class BookLockerSyncTest {
         val failFor = HashMap<String, Exception>()
         /** Hashes the account's locker holds already. */
         val held = HashSet<String>()
+        val moreSources = mutableSetOf<String>()
         var otherSource: String? = null
         val calls = ArrayList<String>()
         val uploads = ArrayList<NovelFile>()
@@ -1850,7 +1914,7 @@ class BookLockerSyncTest {
         ): Boolean? {
             val answer = consent()
             if (SyncIds.novelId(sourceId, novelUrl) !in answer.novelIds || !answer.holds()) return null
-            check(sourceId == source && (novelUrl == address || novelUrl == otherSource) && features.sourceBookFiles)
+            check(sourceId == source && (novelUrl == address || novelUrl == otherSource || novelUrl in moreSources) && features.sourceBookFiles)
             return upload(file, open)
         }
 
@@ -1894,6 +1958,164 @@ class BookLockerSyncTest {
             }
             return DeletedBookFile(SyncRecord.Novel(novelId, -1, url, true, 1, seq = 9, hlc = Hlc(1, 0, "server")), deleteBookBytes)
         }
+    }
+
+    @Test fun automaticSaveSurvivesExpiryDuringDownloadAndRestartWithAManualRequest() = runBlocking {
+        val owner = sourceSync.uploadOwner()
+        locker.status = BookLockerStatus(false, 0, 0)
+        assertTrue(sourceSync.refreshStatus())
+        setupSource(owner)
+        assertTrue(runCatching { sendSource() }.exceptionOrNull() is BookStorageExceededException)
+        sourceSync.reset()
+        locker.status = BookLockerStatus(true, 0, 1_000_000)
+        sourceSync.uploadAgain(address, source, sourceSync.view(address, source))
+        assertTrue(sourceSync.upload(session!!) { install.engine.queue(it) })
+        assertFalse(sendSource())
+        assertArrayEquals(bytes, locker.sent.single())
+    }
+
+    @Test fun automaticSaveDuringPauseDoesNotSurviveDeletion() = runBlocking {
+        locker.status = BookLockerStatus(false, 0, 0)
+        assertTrue(sourceSync.refreshStatus())
+        setupSource(sourceSync.uploadOwner())
+        assertTrue(sourceSync.view(address, source)!!.uploadPending)
+        install.exec("DELETE FROM novel_files")
+        sourceSync.reset()
+        locker.status = BookLockerStatus(true, 0, 1_000_000)
+        assertFalse(sendSource())
+        assertEquals(listOf("status"), locker.calls)
+    }
+
+    @Test fun aPriorFullLockerDoesNotStrandAPausedDownloadOfBytesAlreadyHeldAfterRenewal() = runBlocking {
+        // A different book was refused before expiry, and this process has not restarted.
+        val other = requireNotNull(LocalBooks.file(url2, bytes2.size.toLong()))
+        val refusal = BookFileRefusal(SyncIds.novelId(-1, url2), other, BookFileRefusal.Reason.STORAGE_EXCEEDED, "book_storage")
+        sourceSync.synced(SyncReport(fileRefusals = listOf(refusal)))
+        locker.status = BookLockerStatus(false, 0, 0)
+        assertTrue(sourceSync.refreshStatus())
+        setupSource(sourceSync.uploadOwner())
+        assertTrue(sourceSync.view(address, source)!!.uploadPending)
+        assertTrue(runCatching { sendSource() }.exceptionOrNull() is BookStorageExceededException)
+        assertNull(sourceSync.transfers.value[url2])
+        // A late answer to an earlier push can arrive during the pause.
+        sourceSync.synced(SyncReport(fileRefusals = listOf(refusal)))
+        // On renewal there is no unused space, but linking an existing object costs nothing.
+        locker.status = BookLockerStatus(true, 100, 100)
+        locker.held += sha
+        assertTrue(sendSource())
+        assertNull(sourceSync.transfers.value[url2])
+        assertEquals(listOf("status", "status", "status", "upload $sha"), locker.calls)
+        assertTrue(locker.sent.isEmpty())
+    }
+
+    @Test fun aDifferentAllowanceOrPlanGetsOneFreshAttemptEvenWhenFull() = runBlocking {
+        setupSource()
+        val other = requireNotNull(LocalBooks.file(url2, bytes2.size.toLong()))
+        val refusal = BookFileRefusal(SyncIds.novelId(-1, url2), other, BookFileRefusal.Reason.STORAGE_EXCEEDED, "book_storage")
+        locker.status = BookLockerStatus(true, 100, 100, trial = true)
+        assertTrue(sourceSync.refreshStatus())
+        locker.held += sha
+        for (next in listOf(BookLockerStatus(true, 100, 100), BookLockerStatus(true, 200, 200))) {
+            sourceSync.synced(SyncReport(fileRefusals = listOf(refusal)))
+            locker.calls.clear()
+            assertFalse(sendSource())
+            assertEquals(listOf("status"), locker.calls)
+            locker.status = next
+            assertTrue(sendSource())
+            assertEquals(listOf("status", "status", "upload $sha"), locker.calls)
+            assertTrue(locker.sent.isEmpty())
+        }
+    }
+
+    @Test fun aLongPauseWithManyBooksAndARestartSendsEachChoiceOnce() = runBlocking {
+        locker.status = BookLockerStatus(false, 0, 0)
+        assertTrue(sourceSync.refreshStatus())
+        setupSource(sourceSync.uploadOwner())
+        repeat(64) { index ->
+            val url = "/waiting/$index"
+            locker.moreSources += url
+            val row = install.save(NovelEntity(sourceId = source, url = url, title = "Book $index", favorite = true))
+            val key = sourceFileKey(source, url, sha)
+            originals.keep(originals.stage(bytes.inputStream()), key)
+            originals.original(key)!!.setLastModified(1L)
+            install.exec("INSERT INTO novel_files SELECT ?,sha256,size,format,mediaType,fileName,autoUpload,?,? FROM novel_files LIMIT 1",
+                row, sourceSync.uploadOwner(), key)
+            install.sync { put(SyncRecord.Novel(SyncIds.novelId(source, url), source, url, true, 1, seq = ++seq, hlc = Hlc(1, 0, "dev")), 1) }
+        }
+        assertTrue(runCatching { sendSource() }.exceptionOrNull() is BookStorageExceededException)
+        sourceSync.reset()
+        locker.status = BookLockerStatus(true, 0, 1_000_000)
+        val queued = mutableListOf<String>()
+        suspend fun uploadAll() = sourceSync.upload(session!!) {
+            queued += (it as SyncEdit.PutNovel).novelUrl
+            install.engine.queue(it)
+        }
+        assertTrue(uploadAll())
+        assertFalse(uploadAll())
+        assertEquals(locker.moreSources + address, queued.toSet())
+        assertEquals(65, queued.size)
+    }
+
+    @Test fun aRefusedSourceCanStillBeSentByHandAfterTheAllowanceChanges() = runBlocking {
+        setupSource()
+        locker.status = BookLockerStatus(true, 100, 100)
+        assertFalse(sendSource())
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, true), sourceSync.view(address, source)!!.transfer)
+        locker.status = BookLockerStatus(true, 100, 10_000)
+        assertTrue(sourceSync.refreshStatus())
+        val view = sourceSync.view(address, source)!!
+        assertNull(view.transfer)
+        assertFalse(view.uploadPending)
+        assertTrue(view.canUpload)
+        sourceSync.uploadAgain(address, source, view)
+        assertTrue(sendSource())
+        assertArrayEquals(bytes, locker.sent.single())
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun aDownloadStartedAfterConfirmingSignOutDuringBootstrapStaysLocal() = runTest {
+        val reader = AccountInfo("owner", "reader@example.org", "Reader")
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val discovery = CompletableDeferred<SyncBootstrap>()
+        val endpoint = "https://sync.test"
+        val cells = AccountCells(CellStore.Memory(), endpoint) { discovery.await() }
+        val runner = SyncRunner(
+            install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            remoteFor = { remote }, changes = emptyFlow(),
+            clock = SyncClock.wallOnly { testScheduler.currentTime }, random = Random(3),
+        )
+        val account = AccountSync(identity, runner, endpoint, backgroundScope, folder.root.resolve("logout"), cells = cells)
+        val saves = BookLockerSync(
+            install.database, { locker }, originals::original, originals::place,
+            { _, _ -> error("Not an import") }, { runner.connection?.session },
+            signedInAccount = account::downloadAccount,
+        )
+        account.start()
+        runCurrent()
+        assertNull(runner.connection)
+        assertEquals(reader.subject, saves.uploadOwner())
+        // AccountSettings dismisses the confirmation immediately and calls signOutAsync.
+        val signOut = account.signOutAsync()
+        assertNull(saves.uploadOwner())
+        runCurrent()
+        testScheduler.advanceTimeBy(3_000)
+        val owner = saves.uploadOwner()
+        discovery.complete(SyncBootstrap("eu-central-1", endpoint, "wss://sync.test"))
+        runCurrent()
+        assertTrue(signOut.isCompleted)
+        assertEquals(AccountState.SignedOut, identity.current())
+        assertNull(saves.uploadOwner())
+        // The EPUB finishes while signed out. Persist only the local book and its sampled choice.
+        setupSource(owner, localOnly = true)
+        assertNull(runner.connection)
+        identity.signIn(reader)
+        runCurrent()
+        assertEquals(reader.subject, runner.connection?.account)
+        // Model a successful sync with support for source books and no attachment.
+        flags(true)
+        sourceRecord(null)
+        val queued = saves.upload(runner.connection!!.session) { assertEquals(sourceKey, (it as SyncEdit.PutNovel).novelId) }
+        assertFalse("Owner=$owner, queued=$queued, sent=${locker.sent.size}", queued || locker.sent.isNotEmpty())
     }
 }
 

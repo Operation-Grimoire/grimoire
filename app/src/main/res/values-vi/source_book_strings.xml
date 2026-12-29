@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">Đây là bản duy nhất của cuốn sách. Vị trí đọc và các dấu của bạn sẽ được giữ lại.</string>
     <string name="source_book_delete_unknown">Không thể kiểm tra Book Locker của bạn. Đây có thể là bản duy nhất của cuốn sách. Vị trí đọc và các dấu của bạn sẽ được giữ lại.</string>
     <string name="source_book_delete_other_edition">Book Locker của bạn có một ấn bản khác của cuốn sách này. Vị trí đọc và các dấu của bạn sẽ được giữ lại.</string>
+    <string name="source_book_missing">Không tìm thấy tệp của sách này</string>
+    <string name="source_book_no_space">Hãy giải phóng dung lượng trên thiết bị này rồi thử lại.</string>
 </resources>

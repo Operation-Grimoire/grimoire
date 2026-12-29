@@ -13,6 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 
 class IncognitoManagerTest {
@@ -149,6 +151,34 @@ class IncognitoManagerTest {
         runBlocking { manager.saveAgain().join() }
         assertEquals(2, failures)
         assertOn(true, IncognitoManager(IncognitoFile(marker)))
+    }
+
+    @Test fun turningOffWaitsForASlowFileDeleteBeforeReadingCanBeRecorded() {
+        val deleting = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val marker = object : File(folder.newFile("private").path) {
+            var block = false
+            override fun toPath(): java.nio.file.Path {
+                if (block) {
+                    deleting.countDown()
+                    release.await()
+                }
+                return super.toPath()
+            }
+        }
+        val manager = IncognitoManager(IncognitoFile(marker))
+        marker.block = true
+        val saving = manager.set(false)
+        try {
+            assertTrue(deleting.await(10, TimeUnit.SECONDS))
+            assertFalse(saving.isCompleted)
+            assertOn(true, manager)
+        } finally {
+            release.countDown()
+        }
+        runBlocking { saving.join() }
+        assertOn(false, manager)
+        assertFalse(marker.exists())
     }
 
     @Test fun itStaysOnWhenTurningItOffCannotBeSaved() {

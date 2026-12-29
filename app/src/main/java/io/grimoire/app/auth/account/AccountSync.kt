@@ -5,6 +5,7 @@ import io.grimoire.app.data.sync.LibraryOwnerException
 import io.grimoire.app.data.sync.SyncConnection
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.sync.SyncStatus
+import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncAccountException
 import io.grimoire.reading.sync.SyncSessionProvider
 import java.io.File
@@ -205,14 +206,13 @@ class AccountSync(
                 Command.SyncNow -> if (!logoutMarker.exists() && !heldElsewhere() && !runner.syncNow()) connect(null)
                 is Command.SignOut -> {
                     if (command.replay && !logoutMarker.exists()) {
+                        signOutPending.value = false
                         command.result.complete(Unit)
                         return
                     }
                     // No start can run between leaving and clearing the session.
                     try {
                         problem.value = null
-                        check(logoutMarker.createNewFile() || logoutMarker.isFile)
-                        signOutPending.value = true
                         libraryChoice.value = null
                         cells.forget()
                         if (!heldElsewhere()) runner.leave()
@@ -251,6 +251,19 @@ class AccountSync(
         }
     }
 
+    /** The account is known before cell discovery finishes. Never rely on a lagging UI snapshot. */
+    internal fun downloadAccount(): String? {
+        if (signOutPending.value || libraryChoice.value != null) return null
+        val subject = (identity.current() as? AccountState.SignedIn)?.account?.subject ?: return null
+        if (runner.connection?.account == subject) {
+            when ((runner.status.value as? SyncStatus.Failed)?.failure) {
+                RemoteFailure.ACCOUNT_DELETING, RemoteFailure.SIGNED_OUT -> return null
+                else -> Unit
+            }
+        }
+        return subject
+    }
+
     private suspend fun connect(consentFor: String?, refreshCell: Boolean = false) {
         val account = (identity.current() as? AccountState.SignedIn)?.account ?: return
         val subject = account.subject
@@ -262,6 +275,7 @@ class AccountSync(
         // After sign-in, or for a session saved before cells were kept. Offline, sync goes to
         // the default API meanwhile, and the cell is asked for again later (see recell).
         if (refreshCell || cells.stored(subject) == null) cells.refresh(sessions.atDefault(account))
+        if (signOutPending.value) return
         // Recheck inside start, including the retry after clearing an expired session.
         val bound = SyncSessionProvider { sessions.current()?.takeIf { it.accountId == subject } }
         libraryChoice.value = null
@@ -367,14 +381,31 @@ class AccountSync(
     /** [finishSignIn] in the app's scope, so leaving the screen does not cut the token exchange short. */
     fun completeSignIn(result: BrowserResult): Job = scope.launch { finishSignIn(result) }
 
-    fun signOutAsync(replay: Boolean = false): Job = scope.launch {
-        try {
-            signOut(replay)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // The command loop reports the failure to the screen.
+    /** Stop assigning downloads immediately, even if discovery still holds the runner lock. */
+    fun signOutAsync(replay: Boolean = false): Job {
+        val result = requestSignOut(replay)
+        return scope.launch { result.join() }
+    }
+
+    private fun requestSignOut(replay: Boolean): CompletableDeferred<Unit> {
+        signOutPending.value = true
+        val result = CompletableDeferred<Unit>()
+        scope.launch {
+            // Persist the request on the account's IO scope before waiting behind other commands.
+            if (!replay) {
+                try {
+                    check(logoutMarker.createNewFile() || logoutMarker.isFile)
+                } catch (_: Exception) {
+                    // Without a marker no part of sign-out started. The existing session still owns downloads.
+                    signOutPending.value = logoutMarker.isFile
+                    problem.value = AccountProblem.SYNC_NOT_STOPPED
+                    result.complete(Unit)
+                    return@launch
+                }
+            }
+            commands.send(Command.SignOut(result, replay))
         }
+        return result
     }
 
     private fun clearLogout(): Boolean {
@@ -386,11 +417,7 @@ class AccountSync(
         return true
     }
 
-    suspend fun signOut(replay: Boolean = false) {
-        val result = CompletableDeferred<Unit>()
-        commands.send(Command.SignOut(result, replay))
-        return result.await()
-    }
+    suspend fun signOut(replay: Boolean = false) = requestSignOut(replay).await()
 
     /** Syncs now, also after a failure that halted the syncs; starts sync again when it is off. */
     fun syncNow() {

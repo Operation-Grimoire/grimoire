@@ -40,4 +40,6 @@
     <string name="extsync_dismissed">Reddedilen öneriler</string>
     <string name="extsync_show_again">Yeniden göster</string>
     <string name="extsync_locked">Öneriler, gizli kategorilerin kilidini açtıktan sonra gösterilir.</string>
+    <string name="extsync_repository">Depo</string>
+    <string name="extsync_extension">Uzantı</string>
 </resources>
