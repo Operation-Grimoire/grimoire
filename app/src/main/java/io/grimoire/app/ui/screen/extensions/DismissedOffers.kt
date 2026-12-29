@@ -24,11 +24,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.ui.component.LangBadge
+import io.grimoire.app.util.languageLabel
 import io.grimoire.ui.component.sheet.SheetTitle
 import io.grimoire.ui.component.sheet.sheetListItemColors
 import io.grimoire.ui.icon.AppIcons
@@ -68,7 +72,15 @@ private fun DismissedOffersSheet(
             LazyColumn {
                 items(offers, key = { it.token }) { offer ->
                     val label = stringResource(R.string.extsync_show_again)
+                    val kind = stringResource(if (offer.lang == null) R.string.extsync_repository else R.string.extsync_extension)
+                    val spoken = listOfNotNull(kind, offer.name, offer.from, offer.lang?.let(::languageLabel))
+                        .filter { it.isNotBlank() }.distinct().joinToString(", ")
                     ListItem(
+                        modifier = Modifier.clearAndSetSemantics {
+                            contentDescription = spoken
+                            role = Role.Button
+                            onClick(label) { onShowAgain(offer); true }
+                        },
                         colors = sheetListItemColors(),
                         leadingContent = {
                             if (offer.lang != null) LangBadge(offer.lang)
@@ -79,10 +91,7 @@ private fun DismissedOffersSheet(
                         headlineContent = { Text(offer.name) },
                         supportingContent = { Text(offer.from) },
                         trailingContent = {
-                            TextButton(
-                                onClick = { onShowAgain(offer) },
-                                modifier = Modifier.semantics { contentDescription = "$label, ${offer.name}" },
-                            ) { Text(label) }
+                            TextButton(onClick = { onShowAgain(offer) }) { Text(label) }
                         },
                     )
                 }

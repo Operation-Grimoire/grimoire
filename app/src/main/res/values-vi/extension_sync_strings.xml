@@ -37,4 +37,6 @@
     <string name="extsync_dismissed">Đề xuất đã bỏ qua</string>
     <string name="extsync_show_again">Hiện lại</string>
     <string name="extsync_locked">Đề xuất sẽ hiện sau khi bạn mở khóa danh mục ẩn.</string>
+    <string name="extsync_repository">Kho</string>
+    <string name="extsync_extension">Tiện ích mở rộng</string>
 </resources>

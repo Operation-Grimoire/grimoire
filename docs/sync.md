@@ -707,6 +707,10 @@ The switch defaults to off on each device. Changing it leaves earlier downloads
 alone. Its row, and its place in the settings search, exist once the service sent
 `features.sourceBookFiles`, and always while it is on (`showSaveSourceBooks`). Turning it on needs a
 known usage and a library that syncs; turning it off needs nothing. Signed-out downloads stay local. Pending uploads belong to one account.
+The download uses the locally signed-in account even while sync is finding its server.
+Once the reader confirms sign-out, new downloads stay local, including while sign-out
+waits for discovery or needs to finish on restart. If the sign-out marker cannot be
+created and the session stays active, future downloads can use that account again.
 A locked hidden shelf and books outside the library are skipped. The Android
 adapter checks account, per-book permission, shelf, membership, local edition,
 removal receipt and feature at preparation, immediately before PUT and again
@@ -754,9 +758,12 @@ another size or format for a hash (the service refuses that as `invalid_file`).
 4. A `putNovel` with `file` is queued and pushed in the same sync.
 
 A refused upload with `bookStorageLimitBytes = 0` pauses sync. The file stays here
-and the upload choice stays with its account. Only books waiting for upload
+and the upload choice stays with its account. If automatic saving is on, new downloads
+during the pause also wait for that account's next successful sync after renewal.
+Only books waiting for upload
 show the pause on their card. A book kept on this device by choice keeps its
 usual actions. A positive limit still gives the usual storage-full message.
+An old storage refusal stops blocking attempts when the plan or allowance changes.
 A pause does not block reading local books, downloading existing files or
 removing them from the locker.
 

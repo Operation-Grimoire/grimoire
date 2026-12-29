@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 internal fun updateImageFiles(
     directory: File,
     indices: Set<Int>,
+    required: Boolean = false,
     save: (Int, File) -> Unit,
 ) {
     directory.mkdirs()
@@ -16,7 +17,9 @@ internal fun updateImageFiles(
             save(index, File(directory, index.toString()))
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            // A local book needs every illustration. A remote chapter can stream a missing one.
+            if (required) throw failure
             complete = false
         }
     }

@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">Dies ist die einzige Kopie des Buchs. Deine Leseposition und Markierungen bleiben erhalten.</string>
     <string name="source_book_delete_unknown">Dein Book Locker konnte nicht geprüft werden. Dies ist möglicherweise die einzige Kopie des Buchs. Deine Leseposition und Markierungen bleiben erhalten.</string>
     <string name="source_book_delete_other_edition">In deinem Book Locker ist eine andere Ausgabe dieses Buchs. Deine Leseposition und Markierungen bleiben erhalten.</string>
+    <string name="source_book_missing">Die Datei für dieses Buch fehlt</string>
+    <string name="source_book_no_space">Gib auf diesem Gerät Speicherplatz frei und versuche es erneut.</string>
 </resources>

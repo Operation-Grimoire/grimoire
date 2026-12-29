@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">Bu, kitabın tek kopyası. Kaldığınız yer ve işaretleriniz korunacak.</string>
     <string name="source_book_delete_unknown">Book Locker’ınız kontrol edilemedi. Bu, kitabın tek kopyası olabilir. Kaldığınız yer ve işaretleriniz korunacak.</string>
     <string name="source_book_delete_other_edition">Book Locker’ınızda bu kitabın başka bir baskısı var. Kaldığınız yer ve işaretleriniz korunacak.</string>
+    <string name="source_book_missing">Bu kitabın dosyası bulunamadı</string>
+    <string name="source_book_no_space">Bu cihazda yer açıp tekrar deneyin.</string>
 </resources>

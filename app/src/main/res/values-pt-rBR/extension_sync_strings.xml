@@ -43,4 +43,6 @@
     <string name="extsync_dismissed">Ofertas dispensadas</string>
     <string name="extsync_show_again">Mostrar novamente</string>
     <string name="extsync_locked">As ofertas aparecem depois que você desbloqueia as categorias ocultas.</string>
+    <string name="extsync_repository">Repositório</string>
+    <string name="extsync_extension">Extensão</string>
 </resources>

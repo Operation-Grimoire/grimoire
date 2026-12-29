@@ -83,7 +83,7 @@ fun ExtensionsScreen(
     val failedRepos by viewModel.failedRepos.collectAsState()
     val installStates by viewModel.installStates.collectAsState()
     val authRequiredRepos by viewModel.authRequiredRepos.collectAsState()
-    val githubLogin by viewModel.githubLogin.collectAsState()
+    val githubConnected = viewModel.githubConnected.collectAsState().value
     val rateLimitPrompt by viewModel.rateLimitPrompt.collectAsState()
     val nameFilter by viewModel.nameFilter.collectAsState()
     val languageFilter by viewModel.languageFilter.collectAsState()
@@ -185,7 +185,7 @@ fun ExtensionsScreen(
                     actions = {
                         // Repos + Search + Filter live in the floating bottom toolbar;
                         // Update-all stays here since it's contextual.
-                        if ((ui?.updateCount ?: 0) > 0) {
+                        if (githubConnected != null && (ui?.updateCount ?: 0) > 0) {
                             TextButton(onClick = viewModel::updateAll) { Text(stringResource(R.string.extensions_update_all)) }
                         }
                     },
@@ -224,7 +224,7 @@ fun ExtensionsScreen(
     ) { padding ->
         val loadedUi = ui
         val loadedRepos = repos
-        if (loadedUi == null || loadedRepos == null) {
+        if (loadedUi == null || loadedRepos == null || githubConnected == null) {
             SourceListSkeleton(Modifier.padding(padding))
             return@Scaffold
         }
@@ -239,7 +239,7 @@ fun ExtensionsScreen(
                     item(key = "__auth__") {
                         AuthRequiredBanner(
                             repoNames = authRequiredRepos.map { it.name },
-                            signedIn = githubLogin != null,
+                            signedIn = githubConnected,
                             onConnect = onConnectGitHub,
                         )
                     }
@@ -260,7 +260,7 @@ fun ExtensionsScreen(
                 }
 
                 // The first index is still downloading: rows may yet arrive.
-                if (list.isEmpty() && isFetching && !loadedUi.hasAny) {
+                if (loadedUi.showLoadingRows(isFetching, loadedRepos.isNotEmpty())) {
                     item(key = "__loading__") { SourceListSkeleton() }
                 } else if (list.isEmpty() && (loadedUi.hasAny || authRequiredRepos.isEmpty())) {
                     item(key = "__empty__") {
@@ -344,6 +344,8 @@ fun ExtensionsScreen(
         }
     }
 
+    if (githubConnected == null) return
+
     if (showFilters) {
         ExtensionFilterSheet(
             section = section,
@@ -386,7 +388,7 @@ fun ExtensionsScreen(
     }
 
     if (rateLimitPrompt) {
-        val notConnected = githubLogin == null
+        val notConnected = !githubConnected
         AlertDialog(
             onDismissRequest = viewModel::dismissRateLimitPrompt,
             title = { Text(stringResource(R.string.extensions_rate_limit_title)) },

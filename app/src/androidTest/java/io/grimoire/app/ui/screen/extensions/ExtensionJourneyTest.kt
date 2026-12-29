@@ -168,7 +168,7 @@ class ExtensionJourneyTest {
             runner.start(session)
             until("Initial pull") { runner.status.value is SyncStatus.Synced && sync.state.value != null }
             assertTrue(sync.state.value!!.choices.enabled)
-            val vm = ExtensionsViewModel(repo, coordinator, manager, bindings.appLanguages(), bindings.githubAuth(), privacy)
+            val vm = ExtensionsViewModel(repo, coordinator, manager, bindings.appLanguages(), { bindings.githubAuth() }, privacy)
             ActivityScenario.launch(MainActivity::class.java).use { activity ->
                 activity.onActivity { host ->
                     host.setContent {

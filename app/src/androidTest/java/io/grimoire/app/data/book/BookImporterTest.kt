@@ -104,6 +104,27 @@ class BookImporterTest {
 
     private fun staged(): List<File> = File(root, "books/staging").listFiles().orEmpty().toList()
 
+    @Test fun restoringChaptersDistinguishesMissingChangedAndUnreadableFiles() = runBlocking {
+        val source = 44L
+        val url = "/book"
+        suspend fun restore() = importer.repairSource(source, url, requireFavorite = false)
+        val book = importer.importEpubBytes(epub().readBytes(), source, url).getOrThrow()
+        val file = files.original(database.novelDao().original(book.novelId)!!.storedAs)!!
+        assertNull(restore())
+        file.writeBytes(ByteArray(file.length().toInt()))
+        assertEquals(BookImportFailure.DIFFERENT_ORIGINAL, restore())
+        database.openHelper.writableDatabase.execSQL("UPDATE novel_files SET sha256=?", arrayOf(file.sha256()))
+        assertEquals(BookImportFailure.INVALID_EPUB, restore())
+        assertTrue(file.delete())
+        assertEquals(BookImportFailure.MISSING_ORIGINAL, restore())
+    }
+
+    @Test fun aFullDatabaseOrFileSystemCallsForSpaceOnThisDevice() {
+        assertEquals(BookImportFailure.NO_SPACE, repairFailure(android.database.sqlite.SQLiteFullException()))
+        val full = android.system.ErrnoException("write", android.system.OsConstants.ENOSPC)
+        assertEquals(BookImportFailure.NO_SPACE, repairFailure(java.io.IOException(full)))
+    }
+
     @Test fun deletingTheSourceDownloadKeepsItsChapterRowsMarksAndAnIdenticalImport() = runBlocking {
         val source = 44L
         val url = "/book"

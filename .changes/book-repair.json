@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "If a saved book won’t open, the book page now tells you when to download it again or free up space on your device. If the file is missing, the page offers your Book Locker copy when you have one."}
+  ],
+  "desktop": []
+}

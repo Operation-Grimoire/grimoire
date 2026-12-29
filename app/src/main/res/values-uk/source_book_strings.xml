@@ -5,4 +5,6 @@
     <string name="source_book_delete_warning">Це єдина копія книги. Місце читання й позначки збережуться.</string>
     <string name="source_book_delete_unknown">Не вдалося перевірити ваш Book Locker. Можливо, це єдина копія книги. Місце читання й позначки збережуться.</string>
     <string name="source_book_delete_other_edition">У вашому Book Locker є інше видання цієї книги. Місце читання й позначки збережуться.</string>
+    <string name="source_book_missing">Файл цієї книги не знайдено</string>
+    <string name="source_book_no_space">Звільніть місце на цьому пристрої та спробуйте ще раз.</string>
 </resources>

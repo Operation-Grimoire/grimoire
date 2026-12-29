@@ -1,6 +1,7 @@
 package io.grimoire.app.auth.account
 
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.LibraryInstall
 import io.grimoire.app.data.sync.StandInRemote
 import io.grimoire.app.data.sync.SyncRunner
@@ -14,6 +15,9 @@ import io.grimoire.reading.sync.SyncHttpRequest
 import io.grimoire.reading.sync.SyncHttpResponse
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncTransport
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -56,15 +60,19 @@ class AccountCellsTest {
         cell
     }
 
-    private fun TestScope.accountSync(identity: FakeIdentity): Pair<AccountSync, SyncRunner> {
+    private fun TestScope.accountSync(
+        identity: FakeIdentity,
+        cells: AccountCells = this@AccountCellsTest.cells,
+        scope: CoroutineScope = backgroundScope,
+    ): Pair<AccountSync, SyncRunner> {
         val runner = SyncRunner(
-            install.database, backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
+            install.database, scope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
             remoteFor = { session -> remotes += session; remote },
             changes = emptyFlow(),
             clock = SyncClock.wallOnly { testScheduler.currentTime },
             random = Random(3),
         )
-        return AccountSync(identity, runner, DEFAULT, backgroundScope, marker, 600_000L, cells = cells) to runner
+        return AccountSync(identity, runner, DEFAULT, scope, marker, 600_000L, cells = cells) to runner
     }
 
     @Test fun anUpgradedSessionAsksForItsCellOnceAndSyncsThere() = runTest {
@@ -234,5 +242,81 @@ class AccountCellsTest {
 
     private companion object {
         const val DEFAULT = "https://api.grimoireapp.org"
+    }
+
+    @Test fun restoringASignedInReaderWithSlowCellDiscoveryKeepsTheAutomaticChoice() = runTest {
+        val discovery = CompletableDeferred<SyncBootstrap>()
+        val readerCells = AccountCells(store, DEFAULT) { discovery.await() }
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (account, runner) = accountSync(identity, readerCells)
+        val locker = BookLockerSync(
+            install.database, { error("no network before discovery") }, { null }, { null },
+            { _, _ -> error("no import") }, { runner.connection?.session },
+            signedInAccount = account::downloadAccount,
+        )
+        account.start()
+        runCurrent()
+        assertEquals(AccountState.SignedIn(reader), account.state.value.account)
+        // NovelDetailViewModel samples this once, before fetching bytes from the source.
+        assertNull(runner.connection)
+        val downloadOwner = locker.uploadOwner()
+        discovery.complete(cell)
+        runCurrent()
+        assertEquals(reader.subject, runner.connection?.account)
+        assertEquals(reader.subject, downloadOwner)
+        // The UI and connection can still name the previous account after sign-out.
+        identity.lagging = true
+        identity.signOut()
+        assertEquals(reader.subject, runner.connection?.account)
+        assertNull(locker.uploadOwner())
+        identity.signIn(reader.copy(subject = "other"))
+        assertEquals("other", locker.uploadOwner())
+    }
+
+    @Test fun noNewDownloadOwnerWhileASignOutIsClearingTheIdentity() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (account, runner) = accountSync(identity)
+        account.start()
+        runCurrent()
+        assertEquals(reader.subject, account.downloadAccount())
+        val clearing = CompletableDeferred<Unit>()
+        identity.beforeSignOut = { clearing.await() }
+        account.signOutAsync()
+        assertNull(account.downloadAccount())
+        runCurrent()
+        assertNull(runner.connection)
+        assertEquals(AccountState.SignedIn(reader), identity.current())
+        assertNull(account.downloadAccount())
+        clearing.complete(Unit)
+        runCurrent()
+        assertNull(account.downloadAccount())
+    }
+
+    @Test fun interruptedSignOutDuringDiscoveryIsReplayedBeforeNewDownloadsCanBeAssigned() = runTest {
+        val process = Job()
+        val scope = CoroutineScope(backgroundScope.coroutineContext + process)
+        val discovery = CompletableDeferred<SyncBootstrap>()
+        val (account, _) = accountSync(FakeIdentity(AccountState.SignedIn(reader)),
+            AccountCells(store, DEFAULT) { discovery.await() }, scope)
+        account.start()
+        runCurrent()
+        assertEquals(reader.subject, account.downloadAccount())
+        val leaving = account.signOutAsync()
+        assertNull(account.downloadAccount())
+        runCurrent()
+        assertTrue(marker.isFile)
+        process.cancel()
+        runCurrent()
+        assertTrue(leaving.isCancelled)
+        assertNull(account.downloadAccount())
+
+        val restored = FakeIdentity(AccountState.SignedIn(reader))
+        val (restart, runner) = accountSync(restored)
+        restored.beforeSignOut = { assertNull(restart.downloadAccount()) }
+        restart.start()
+        runCurrent()
+        assertEquals(AccountState.SignedOut, restored.current())
+        assertNull(runner.connection)
+        assertTrue(remotes.isEmpty())
     }
 }

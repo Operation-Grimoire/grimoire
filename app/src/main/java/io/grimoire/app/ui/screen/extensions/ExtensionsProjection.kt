@@ -16,6 +16,9 @@ data class ExtensionsUi(
     /** How many available extensions only the languages leave out. */
     val hiddenByLanguage: Int = 0,
 ) {
+    /** A refresh can only bring new index rows when there is a repository to ask. */
+    internal fun showLoadingRows(fetching: Boolean, hasRepositories: Boolean) = fetching && hasRepositories && !hasAny
+
     fun inSection(section: ExtensionSection): List<ExtensionItem> = when (section) {
         ExtensionSection.ALL -> installed + available
         ExtensionSection.INSTALLED -> installed

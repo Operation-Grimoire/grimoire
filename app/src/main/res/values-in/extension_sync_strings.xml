@@ -37,4 +37,6 @@
     <string name="extsync_dismissed">Tawaran yang ditolak</string>
     <string name="extsync_show_again">Tampilkan lagi</string>
     <string name="extsync_locked">Tawaran muncul setelah kunci kategori tersembunyi dibuka.</string>
+    <string name="extsync_repository">Repositori</string>
+    <string name="extsync_extension">Ekstensi</string>
 </resources>

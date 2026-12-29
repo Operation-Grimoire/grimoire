@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "When you start several downloads in a row, the library shows each confirmation in turn, even if you rotate your phone. You still have time to undo a removal."}
+  ],
+  "desktop": []
+}

@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "With automatic saving on, Book Locker remembers downloads you start as the app opens. If your plan ends, new downloads wait until you renew and sync again."}
+  ],
+  "desktop": []
+}

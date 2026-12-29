@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "The Extensions page stays responsive while it checks whether you’re connected to GitHub. If you have no repositories, the page no longer flashes loading rows."}
+  ],
+  "desktop": []
+}

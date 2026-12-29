@@ -56,6 +56,7 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
 import io.grimoire.app.data.local.entity.UpdateIssueSeverity
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.DownloadManager
+import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.epub.EpubExporter
 import io.grimoire.app.data.book.LOCAL_PKG
@@ -1095,10 +1096,15 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     internal suspend fun restoreOriginal(): ChapterEntity? {
-        if (bookImporter.repairSource(canonicalSourceId, novelUrl, requireFavorite = false)) {
-            return afterDownload(requireFavorite = false)
+        val failure = bookImporter.repairSource(canonicalSourceId, novelUrl, requireFavorite = false)
+            ?: return afterDownload(requireFavorite = false)
+        locker.repairFailed(failure)
+        val message = localizedContext.getString(failure.message)
+        val advice = when (failure) {
+            BookImportFailure.NO_SPACE, BookImportFailure.RESTORE_FAILED -> ""
+            else -> "\n" + localizedContext.getString(R.string.downloads_redownload)
         }
-        _exportEvent.value = ExportEvent.Error(localizedContext.getString(R.string.book_locker_error_damaged))
+        _exportEvent.value = ExportEvent.Error(message + advice)
         return null
     }
 

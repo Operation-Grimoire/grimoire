@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.extensions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.auth.github.GitHubAuthStore
 import io.grimoire.app.data.local.entity.RepoEntity
@@ -12,6 +13,7 @@ import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.UninstallPlan
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -33,13 +38,18 @@ enum class ExtensionSection { ALL, INSTALLED, AVAILABLE, UPDATES }
 /** Adult-content (18+) filter on the Extensions screen. */
 enum class AdultFilter { ALL, HIDE, ONLY }
 
+/** Opening the encrypted store can take time. Null until the first read, then follow sign-in changes. */
+internal fun CoroutineScope.githubConnection(store: Lazy<GitHubAuthStore>): StateFlow<Boolean?> = flow {
+    emitAll(store.get().account.map { it != null })
+}.flowOn(Dispatchers.IO).stateIn(this, SharingStarted.Eagerly, null)
+
 @HiltViewModel
 class ExtensionsViewModel @Inject constructor(
     private val repository: ExtensionRepository,
     private val coordinator: ExtensionInstallCoordinator,
     private val extensionManager: ExtensionManager,
     appLanguages: AppLanguagePreferences,
-    githubAuthStore: GitHubAuthStore,
+    githubAuthStore: Lazy<GitHubAuthStore>,
     privacy: ExtensionOfferPrivacy,
 ) : ViewModel() {
 
@@ -50,14 +60,7 @@ class ExtensionsViewModel @Inject constructor(
     val failedRepos: StateFlow<List<RepoEntity>> = repository.failedRepos
     val authRequiredRepos: StateFlow<List<RepoEntity>> = repository.authRequiredRepos
 
-    /** Login of the currently-connected GitHub account, or null if disconnected. */
-    val githubLogin: StateFlow<String?> = githubAuthStore.account
-        .map { it?.login }
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            githubAuthStore.account.value?.login,
-        )
+    val githubConnected = viewModelScope.githubConnection(githubAuthStore)
 
     /** Null until the saved repositories have been read. */
     val repos: StateFlow<List<RepoEntity>?> = repository.reposFlow
@@ -150,7 +153,10 @@ class ExtensionsViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { repository.refresh() }
+        viewModelScope.launch {
+            githubConnected.first { it != null }
+            repository.refresh()
+        }
     }
 
     fun installOrUpdate(item: ExtensionItem) {

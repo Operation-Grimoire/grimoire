@@ -150,6 +150,7 @@ object AccountModule {
         importer: BookImporter,
         hidden: Provider<HiddenCategoriesAuthManager>,
         runner: Provider<SyncRunner>,
+        account: Provider<AccountSync>,
     ): BookLockerSync {
         val transport = OkHttpSyncTransport(client)
         val fileTransport = OkHttpBookFileTransport(client)
@@ -164,6 +165,7 @@ object AccountModule {
             },
             unlocked = { hidden.get().isUnlocked.value },
             session = { runner.get().connection?.session },
+            signedInAccount = { account.get().downloadAccount() },
             changed = { runner.get().changed() },
         )
     }

@@ -43,4 +43,6 @@
     <string name="extsync_dismissed">Propositions écartées</string>
     <string name="extsync_show_again">Afficher à nouveau</string>
     <string name="extsync_locked">Les propositions s’affichent après le déverrouillage des catégories masquées.</string>
+    <string name="extsync_repository">Dépôt</string>
+    <string name="extsync_extension">Extension</string>
 </resources>
