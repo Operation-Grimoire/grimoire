@@ -34,4 +34,7 @@
     <string name="extsync_stays">이 기기에만 저장</string>
     <string name="extsync_review">검토</string>
     <string name="extsync_bad_address">이 휴대전화에서는 저장소 주소를 그대로 사용할 수 없습니다. 변경된 사항이 없습니다.</string>
+    <string name="extsync_dismissed">거절한 제안</string>
+    <string name="extsync_show_again">다시 표시</string>
+    <string name="extsync_locked">숨긴 카테고리의 잠금을 해제하면 제안이 표시됩니다.</string>
 </resources>

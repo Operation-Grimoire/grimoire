@@ -89,6 +89,10 @@ CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"
 REOPEN = "verifyCheckpointAfterRestart"
 COMPETE = "competingProcessCannotReplaceNewerCheckpoint"
+# Incognito over the end of the process: turned on and killed at once, then two new processes, in this order.
+INCOGNITO_CLASS = "io.grimoire.app.integration.IncognitoRestartTest"
+INCOGNITO_ON = "incognitoIsTurnedOnAndTheProcessKilled"
+INCOGNITO_TESTS = ("workWithoutAScreenLeavesNothing", "aChapterReadAfterTheRestartLeavesNothingButTheMark")
 CHECKPOINT_BOUNDARIES = {
     "during-debounce": ("pending", 1),
     "before-commit": ("uncommitted", 1),
@@ -144,16 +148,16 @@ def parse_instrumentation(output, class_name=CLASS, tests=TESTS):
     return sorted(name for _, name in succeeded)
 
 
-def validate_checkpoint_exit(output):
+def validate_checkpoint_exit(output, class_name=CHECKPOINT_CLASS, test=INTERRUPT):
     events = list(instrumentation_events(output))
     lines = output.splitlines()
     starts = [(bundle.get("class"), bundle.get("test"), bundle.get("numtests"), code) for bundle, code in events]
-    if (starts != [(CHECKPOINT_CLASS, INTERRUPT, "1", 1)]
+    if (starts != [(class_name, test, "1", 1)]
             or [line for line in lines if line.startswith("INSTRUMENTATION_RESULT: shortMsg=")]
             != ["INSTRUMENTATION_RESULT: shortMsg=Process crashed."]
             or [line for line in lines if line.startswith("INSTRUMENTATION_CODE: ")] != ["INSTRUMENTATION_CODE: 0"]
             or re.search(r"FAILURES|INSTRUMENTATION_(FAILED|ABORTED)", output)):
-        raise ValueError("Expected one interrupted checkpoint test with an intentional process exit")
+        raise ValueError(f"Expected {test} to end with an intentional process exit")
 
 
 def validate_checkpoint_evidence(marker, sha, boundary, fixture, **expected):
@@ -195,6 +199,19 @@ def run_checkpoint_interruptions(adb, root, sha):
             raise ValueError(f"Checkpoint verification reused the old process at {boundary}")
         results[boundary] = {"interrupted": interrupted, "reopened": reopened}
     return results
+
+
+def run_incognito_restart(adb):
+    def run(method, required=True):
+        adb("shell", "am", "force-stop", PACKAGE)
+        return adb("shell", "am", "instrument", "-w", "-r", "-e", "class", f"{INCOGNITO_CLASS}#{method}",
+                   "-e", "integrationFixtures", "true", PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner",
+                   timeout=90, required=required, log_name=f"incognito-{method}.log")
+
+    validate_checkpoint_exit(run(INCOGNITO_ON, required=False), INCOGNITO_CLASS, INCOGNITO_ON)
+    for method in INCOGNITO_TESTS:
+        parse_instrumentation(run(method), INCOGNITO_CLASS, (method,))
+    return list(INCOGNITO_TESTS)
 
 
 def run_cold_launch_smoke(adb, root, settle_seconds=3):
@@ -322,6 +339,7 @@ def main():
         report["coldLaunch"] = run_cold_launch_smoke(adb, root)
         report["checkpointInterruptions"] = run_checkpoint_interruptions(adb, root, sha)
         report["checkpointCompetition"] = run_checkpoint_competition(adb, root, sha)
+        report["incognitoRestart"] = run_incognito_restart(adb)
         report["syncStorage"] = run_sync_storage(adb)
         report["bookImport"] = run_book_import(adb)
         report["result"] = "PASS"
@@ -350,7 +368,7 @@ def main():
                         (root / name).write_bytes(adb("exec-out", "run-as", PACKAGE, "cat", "files/integration-evidence/" + name, binary=True))
             except Exception as failure:
                 report["screenshots"] = str(failure)
-        count = len(TESTS) + len(CHECKPOINT_BOUNDARIES) + 2 + len(SYNC_TESTS) + len(BOOK_TESTS) if report["result"] == "PASS" else 1
+        count = len(TESTS) + len(CHECKPOINT_BOUNDARIES) + 2 + len(INCOGNITO_TESTS) + len(SYNC_TESTS) + len(BOOK_TESTS) if report["result"] == "PASS" else 1
         suite = ET.Element("testsuite", name=CLASS, tests=str(count), failures="0", errors="0" if report["result"] == "PASS" else "1", skipped="0")
         if report["result"] == "PASS":
             for name in TESTS:
@@ -359,6 +377,8 @@ def main():
             for boundary in report["checkpointInterruptions"]:
                 ET.SubElement(suite, "testcase", classname=CHECKPOINT_CLASS, name=boundary)
             ET.SubElement(suite, "testcase", classname=CHECKPOINT_CLASS, name=COMPETE)
+            for name in report["incognitoRestart"]:
+                ET.SubElement(suite, "testcase", classname=INCOGNITO_CLASS, name=name)
             for name in report["syncStorage"]:
                 ET.SubElement(suite, "testcase", classname=SYNC_CLASS, name=name)
             for name in report["bookImport"]:

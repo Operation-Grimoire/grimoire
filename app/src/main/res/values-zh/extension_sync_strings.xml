@@ -34,4 +34,7 @@
     <string name="extsync_stays">保留在本设备上</string>
     <string name="extsync_review">查看</string>
     <string name="extsync_bad_address">这部手机无法原样使用此仓库地址。未做任何更改。</string>
+    <string name="extsync_dismissed">已忽略的建议</string>
+    <string name="extsync_show_again">重新显示</string>
+    <string name="extsync_locked">解锁隐藏分类后会显示建议。</string>
 </resources>

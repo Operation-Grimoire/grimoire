@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "feature", "text": "Incognito stays on until you turn it off, also after the app was closed or updated or the phone restarted."}
+  ],
+  "desktop": []
+}

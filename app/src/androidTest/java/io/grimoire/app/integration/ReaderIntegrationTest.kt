@@ -536,7 +536,7 @@ class ReaderIntegrationTest {
                 activity?.close()
                 activity = null
             } finally {
-                privacy.set(false)
+                io { privacy.set(false).join() }
             }
             Thread.sleep(1000)
         }
@@ -584,7 +584,7 @@ class ReaderIntegrationTest {
             back()
             compose.waitForIdle()
         } finally {
-            privacy.set(false)
+            io { privacy.set(false).join() }
         }
         Thread.sleep(800)
         assertEquals(before, readingRows())
@@ -599,7 +599,7 @@ class ReaderIntegrationTest {
             swipe()
             compose.waitForIdle()
         } finally {
-            privacy.set(false)
+            io { privacy.set(false).join() }
         }
         Thread.sleep(800)
         assertEquals(before, readingRows())
@@ -618,7 +618,7 @@ class ReaderIntegrationTest {
             // The banner and switch have the same description. Wait for More itself.
             waitText(context.getString(R.string.settings_title))
         } finally {
-            privacy.set(false)
+            io { privacy.set(false).join() }
         }
         compose.waitForIdle()
         compose.onNodeWithText(context.getString(R.string.nav_library))
@@ -640,7 +640,7 @@ class ReaderIntegrationTest {
             waitText("Integration paragraph", true)
             assertEquals(before, readingRows())
         } finally {
-            privacy.set(false)
+            io { privacy.set(false).join() }
         }
     }
 
@@ -655,7 +655,7 @@ class ReaderIntegrationTest {
                 db.chapterDao().upsertContent(ChapterContentEntity(1, updated))
             }
         } finally {
-            privacy.set(false)
+            io { privacy.set(false).join() }
         }
         swipe()
         val reload = context.getString(R.string.reader_reload_chapter)
@@ -676,7 +676,7 @@ class ReaderIntegrationTest {
             assertFalse(first().read)
             assertEquals(0, first().wordCount)
         } finally {
-            privacy.set(false)
+            io { privacy.set(false).join() }
         }
         compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 150) }
         compose.waitUntil(10_000) { first().read && first().wordCount > 0 && checkpoint() != null }
@@ -716,7 +716,7 @@ class ReaderIntegrationTest {
             Thread.sleep(800)
             assertEquals(before, first())
         } finally {
-            privacy.set(false)
+            io { privacy.set(false).join() }
         }
         val public = first()
         Thread.sleep(800)

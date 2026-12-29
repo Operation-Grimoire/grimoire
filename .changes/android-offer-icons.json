@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "Extensions from your other devices show their icon when they come from the official repository."}
+  ],
+  "desktop": []
+}

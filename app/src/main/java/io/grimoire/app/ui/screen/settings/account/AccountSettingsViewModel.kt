@@ -13,6 +13,7 @@ import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.data.sync.SyncStatus
+import io.grimoire.app.ui.screen.extensions.ExtensionOfferPrivacy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -91,7 +92,9 @@ class AccountSettingsViewModel @Inject constructor(
     private val bookLocker: BookLockerSync,
     private val syncNetwork: SyncNetwork,
     private val library: LibraryPreferences,
+    offers: ExtensionOfferPrivacy,
 ) : ViewModel() {
+    internal val offerPrivacy = offers.state
     val state: StateFlow<AccountSyncState> = sync.state
 
     val autoUploadSourceBooks = library.autoUploadSourceBooks.changes()

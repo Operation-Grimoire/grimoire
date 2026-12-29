@@ -40,4 +40,7 @@
     <string name="extsync_stays">Resta su questo dispositivo</string>
     <string name="extsync_review">Esamina</string>
     <string name="extsync_bad_address">Questo telefono non può usare l’indirizzo del repository così com’è. Non è stato modificato nulla.</string>
+    <string name="extsync_dismissed">Proposte scartate</string>
+    <string name="extsync_show_again">Mostra di nuovo</string>
+    <string name="extsync_locked">Le proposte compaiono dopo aver sbloccato le categorie nascoste.</string>
 </resources>

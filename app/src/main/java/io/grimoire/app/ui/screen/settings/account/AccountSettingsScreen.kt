@@ -3,7 +3,9 @@ package io.grimoire.app.ui.screen.settings.account
 import android.text.BidiFormatter
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import io.grimoire.app.ui.screen.extensions.DismissedOffersRow
 import io.grimoire.app.ui.screen.extensions.LocalExtensionSync
+import io.grimoire.app.ui.screen.extensions.OfferPrivacy
 import io.grimoire.app.ui.settings.SettingsSwitchRow
 import io.grimoire.ui.icon.Extension
 import android.text.format.Formatter
@@ -92,6 +94,7 @@ fun AccountSettingsScreen(
     val bookLockerUsage by viewModel.bookLockerUsage.collectAsState()
     val showSaveSourceBooks by viewModel.showSaveSourceBooks.collectAsState()
     val autoUpload by viewModel.autoUploadSourceBooks.collectAsState()
+    val offerPrivacy by viewModel.offerPrivacy.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -104,6 +107,7 @@ fun AccountSettingsScreen(
         showSaveSourceBooks = showSaveSourceBooks,
         autoUpload = autoUpload,
         onAutoUpload = viewModel::setAutoUpload,
+        offerPrivacy = offerPrivacy,
         onNavigateBack = onNavigateBack,
         onSignIn = viewModel::signIn,
         onSignOut = { confirmSignOut = true },
@@ -149,6 +153,7 @@ internal fun AccountSettingsContent(
     showSaveSourceBooks: Boolean = false,
     autoUpload: Boolean = false,
     onAutoUpload: (Boolean) -> Unit = {},
+    offerPrivacy: OfferPrivacy? = null,
 ) {
     SettingsPageScaffold(stringResource(R.string.settings_account_title), onNavigateBack, modifier) {
         Column(Modifier.padding(vertical = 8.dp)) {
@@ -188,6 +193,7 @@ internal fun AccountSettingsContent(
                     showSaveSourceBooks = showSaveSourceBooks,
                     autoUpload = autoUpload,
                     onAutoUpload = onAutoUpload,
+                    offerPrivacy = offerPrivacy,
                     onSyncNow = onSyncNow,
                     onTakeLibrary = onTakeLibrary,
                     onSignOut = onSignOut,
@@ -261,6 +267,7 @@ private fun SignedInBody(
     showSaveSourceBooks: Boolean,
     autoUpload: Boolean,
     onAutoUpload: (Boolean) -> Unit,
+    offerPrivacy: OfferPrivacy?,
     onSyncNow: () -> Unit,
     onTakeLibrary: (String) -> Unit,
     onSignOut: () -> Unit,
@@ -314,7 +321,8 @@ private fun SignedInBody(
         }
     }
     val extensionSync = LocalExtensionSync.current
-    val choices = extensionSync?.state?.collectAsState()?.value?.takeIf { it.account == state.extensionSubject() }?.choices
+    val extensions = extensionSync?.state?.collectAsState()?.value?.takeIf { it.account == state.extensionSubject() }
+    val choices = extensions?.choices
     if (bookLockerUsage != null) {
         BookLockerStorageItem(bookLockerUsage)
     }
@@ -342,7 +350,16 @@ private fun SignedInBody(
             subtitle = stringResource(R.string.extsync_subtitle),
             icon = AppIcons.Extension,
         )
+        if (extensions.offersLocked(offerPrivacy)) {
+            Text(
+                stringResource(R.string.extsync_locked),
+                Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         RepositoryAddressNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+        DismissedOffersRow(extensions.visibleDismissed(offerPrivacy), extensionSync::restore)
     }
     ListItem(
         leadingContent = { Icon(AppIcons.Info, contentDescription = null) },

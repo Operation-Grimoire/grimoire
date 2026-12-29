@@ -1,6 +1,7 @@
 package io.grimoire.app.extension
 
 import io.grimoire.app.R
+import io.grimoire.app.domain.auth.OfferInstallTrip
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.preferences.ExtensionInstallerMode
 import io.grimoire.app.extension.repo.ExtensionItem
@@ -125,7 +126,34 @@ class ExtensionInstallCoordinatorTest {
         onSystemInstallFinished = { returns.incrementAndGet() },
         errorMapper = { it.toString() to false },
         lock = { sourceLock },
+        offerTrip = object : OfferInstallTrip {
+            override fun started() { trips += "started" }
+            override fun ended() { trips += "ended" }
+        },
     )
+
+    private val trips = CopyOnWriteArrayList<String>()
+
+    @Test fun onlyAnInstallerOpenedForAnOfferIsATripTheAppMadeItself() = runBlocking {
+        val c = coordinator(true)
+        suspend fun next() = withTimeout(5000) { c.pendingSystemInstall.first { it != null }!! }
+        c.install(remote(1), officialRepo)
+        assertTrue(c.handOff(next()) { })
+        assertEquals(emptyList<String>(), trips.filter { it == "started" })
+        c.onSystemInstallResult(false)
+        trips.clear()
+
+        c.installBatch(listOf(remote(3)), officialRepo, session = ExtensionInstallSession())
+        assertTrue(c.handOff(next()) { assertEquals(listOf("started"), trips) })
+        assertEquals(listOf("started"), trips)
+        c.onSystemInstallResult(false)
+        assertEquals(listOf("started", "ended"), trips)
+        trips.clear()
+
+        c.installBatch(listOf(remote(4)), officialRepo, session = ExtensionInstallSession())
+        assertFalse(c.handOff(next()) { error("installer not found") })
+        assertEquals(listOf("started", "ended"), trips)
+    }
 
     @Test fun changedAuthorizationCannotStartDownloadOrApprovePendingPrompt() = runBlocking {
         val c = coordinator()

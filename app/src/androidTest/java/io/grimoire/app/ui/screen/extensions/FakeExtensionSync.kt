@@ -18,8 +18,15 @@ internal class FakeExtensionSync(initial: ExtensionSyncState) : ExtensionSync {
         state.update {
             it.copy(
                 offers = it.offers - offer,
+                dismissed = it.dismissed + DismissedOffer(offer.id, offer.name, offer.name),
                 choices = it.choices.copy(dismissed = it.choices.dismissed + offer.id),
             )
+        }
+    }
+
+    override fun restore(offer: DismissedOffer) {
+        state.update {
+            it.copy(dismissed = it.dismissed - offer, choices = it.choices.copy(dismissed = it.choices.dismissed - offer.token))
         }
     }
 

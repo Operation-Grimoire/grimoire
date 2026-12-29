@@ -9,6 +9,7 @@ import io.grimoire.app.data.preferences.ExtensionSyncPreferences
 import io.grimoire.app.extension.InstallSelection
 import io.grimoire.app.extension.StagedExtension
 import io.grimoire.app.extension.repo.RemoteExtension
+import io.grimoire.app.ui.screen.extensions.DismissedOffer
 import io.grimoire.app.ui.screen.extensions.ExtensionOfferPrivacy
 import io.grimoire.app.ui.screen.extensions.ExtensionSyncState
 import io.grimoire.app.ui.screen.extensions.OfferPrivacy
@@ -37,11 +38,12 @@ class AndroidExtensionLaneTest {
     private val repo = RepoEntity(1, "Books", url)
     private val id = (SyncRepoUrls.classify(url) as SyncRepoUrl.Eligible).repoId
     private val pkg = "io.grimoire.extension.en.sample"
-    private val prefs = ExtensionSyncPreferences(object : DataStore<Preferences> {
+    private val saved = object : DataStore<Preferences> {
         override val data = MutableStateFlow(emptyPreferences())
         override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
             transform(data.value).also { data.value = it }
-    })
+    }
+    private val prefs = ExtensionSyncPreferences(saved)
     private val inventory = object : ExtensionInventory {
         override suspend fun repositories() = listOf(repo)
         override suspend fun installed() = listOf(LocalInstalledExtension(pkg, url))
@@ -72,6 +74,60 @@ class AndroidExtensionLaneTest {
         val entry = RemoteExtension("Books", pkg, "en", "https://books.example.org", version, "$version",
             "books.apk", "https://books.example.org/books.apk")
         return StagedExtension(InstallSelection(entry, origin, false, true), java.io.File("unused"), "", "key")
+    }
+
+    @Test fun showAgainDoesNotTakeBackARemovalThatCameInBetween() = runBlocking {
+        lane.open("owner", engine(), false) {}
+        val owner = lane.state.value!!.owner
+        lane.dismiss(owner, setOf(source))
+        val old = dismissedOffers(listOf(repo)).dismissed.single()
+        // Between the list on the screen and the tap.
+        lane.removed(lane.capture(), pkg)
+        lane.restore(owner, setOf(old.token))
+        assertTrue(source in prefs.choices.first().dismissed)
+        assertTrue(dismissedOffers(listOf(repo)).offers.isEmpty())
+    }
+
+    @Test fun aDismissedOfferIsListedOnlyWhileShowAgainWouldShowIt() = runBlocking {
+        lane.open("owner", engine(), false) {}
+        val owner = lane.state.value!!.owner
+        lane.dismiss(owner, setOf(source))
+        fun project(catalog: List<RemoteExtension>?) = projectOffers(
+            lane.state.value!!.copy(cloud = ExtensionCloud(listOf(books), listOf(reader))),
+            listOf(repo), emptySet(), OfferPrivacy("owner", false), emptyMap(),
+        ) { catalog }
+        // Without the catalogue of the repository there is no offer to show.
+        assertTrue(project(null).dismissed.isEmpty())
+        assertTrue(project(emptyList()).dismissed.isEmpty())
+        assertEquals(setOf(source), prefs.choices.first().turnedDown)
+        val listing = listOf(RemoteExtension("Reader", pkg, "en", "https://books.example.org", 1, "1", "a.apk", "https://books.example.org/a.apk"))
+        assertEquals(listOf(source), project(listing).dismissed.map { it.token })
+        lane.restore(owner, setOf(source))
+        assertEquals(listOf(pkg), project(listing).offers.single().extensions.map { it.pkg })
+    }
+
+    @Test fun anExtensionWaitsUntilItsDismissedRepositoryIsWantedAgain() = runBlocking {
+        lane.open("owner", engine(), false) {}
+        val owner = lane.state.value!!.owner
+        lane.dismiss(owner, setOf(source))
+        lane.dismiss(owner, setOf(id))
+        // The extension alone would bring nothing: its repository is not offered.
+        assertEquals(listOf(id), dismissedOffers().dismissed.map { it.token })
+        lane.restore(owner, setOf(id))
+        assertEquals(listOf(source), dismissedOffers().dismissed.map { it.token })
+    }
+
+    @Test fun showAgainFromTheListOfAnEarlierSessionDoesNothing() = runBlocking {
+        val engine = engine()
+        lane.open("owner", engine, false) {}
+        lane.dismiss(lane.state.value!!.owner, setOf(id))
+        val old = dismissedOffers().dismissed.single()
+        assertSame(lane.state.value!!.owner, old.owner)
+        lane.close(engine)
+        lane.open("owner", engine(), false) {}
+        assertNotSame(old.owner, lane.state.value!!.owner)
+        lane.restore(old.owner!!, setOf(old.token))
+        assertEquals(setOf(id), prefs.choices.first().turnedDown)
     }
 
     @Test fun reconnectKeepsAnOpenInstallerAndUsesTheReplacementEngineOnReturn() = runTest {
@@ -145,7 +201,7 @@ class AndroidExtensionLaneTest {
         lane.repository(lane.capture(), null, repo) { true }
         lane.dismiss(lane.state.value!!.owner, setOf(id))
         val before = prefs.choices.first()
-        assertEquals(ExtensionChoices(true, true, setOf(id)), before)
+        assertEquals(ExtensionChoices(true, true, setOf(id), turnedDown = setOf(id)), before)
         install.exec("INSERT INTO extension_pending VALUES(?, 'owner', ?, 'key', 1, 0, 'pending')", pkg, url)
         install.exec("CREATE TRIGGER fail_leave BEFORE DELETE ON sync_state BEGIN SELECT RAISE(ABORT, 'busy'); END")
         assertTrue(runCatching { runner.leave() }.isFailure)
@@ -504,5 +560,109 @@ class AndroidExtensionLaneTest {
         assertEquals(id, edits.first().repoId)
         assertNotEquals(edits.first().repoId, edits.last().repoId)
         assertEquals(setOf(id), lane.state.value!!.choices.dismissed)
+    }
+
+    private val source = SyncRepoUrls.sourceIdForPackage(pkg)!!
+    private val stamp = Hlc(100, 0, "dev_" + "a".repeat(26))
+    private val books = SyncRecord.Repo(id, true, "Books", AndroidRepoTarget(url), seq = 1, hlc = stamp)
+    private val reader = SyncRecord.Source(source, pkg, true, 2, stamp, id, name = "Reader")
+
+    private suspend fun dismissedOffers(
+        repos: List<RepoEntity> = emptyList(), access: OfferPrivacy? = OfferPrivacy("owner", false), installed: Set<String> = emptySet(),
+    ) = projectOffers(
+        lane.state.value!!.copy(cloud = ExtensionCloud(listOf(books), listOf(reader))), repos, installed, access, emptyMap(),
+    ) { listOf(RemoteExtension("Reader", pkg, "en", "https://books.example.org", 1, "1", "a.apk", "https://books.example.org/a.apk")) }
+
+    @Test fun aDismissedRepositoryIsListedByItsHostUntilTheReaderWantsItAgain() = runBlocking {
+        lane.open("owner", engine(), false) {}
+        val owner = lane.state.value!!.owner
+        assertTrue(dismissedOffers().dismissed.isEmpty())
+        lane.dismiss(owner, setOf(id))
+        val state = dismissedOffers()
+        assertTrue(state.offers.isEmpty())
+        assertEquals(listOf(DismissedOffer(id, "Books", "books.example.org", owner = owner)), state.dismissed)
+        lane.restore(owner, setOf(id))
+        assertEquals(ExtensionChoices(true, true), prefs.choices.first())
+        assertEquals("Books", dismissedOffers().offers.single().name)
+        assertTrue(dismissedOffers().dismissed.isEmpty())
+    }
+
+    @Test fun aDismissedExtensionIsListedWithItsRepositoryAndNotOnceItIsHere() = runBlocking {
+        lane.open("owner", engine(), false) {}
+        lane.dismiss(lane.state.value!!.owner, setOf(source))
+        assertEquals(listOf(DismissedOffer(source, "Reader", "Books", "en", lane.state.value!!.owner)), dismissedOffers(listOf(repo)).dismissed.map { it.copy(lang = "en") })
+        assertTrue(dismissedOffers(listOf(repo), installed = setOf(pkg)).dismissed.isEmpty())
+        assertTrue(dismissedOffers(listOf(repo.copy(enabled = false))).dismissed.isEmpty())
+    }
+
+    @Test fun dismissedOffersFollowTheRuleOfTheOffers() = runBlocking {
+        lane.open("owner", engine(), false) {}
+        val owner = lane.state.value!!.owner
+        lane.dismiss(owner, setOf(id))
+        for (access in listOf(null, OfferPrivacy("owner", true), OfferPrivacy("other", false))) {
+            assertTrue(dismissedOffers(access = access).dismissed.isEmpty())
+            assertTrue(dismissedOffers().visibleDismissed(access).isEmpty())
+        }
+        assertEquals(1, dismissedOffers().visibleDismissed(OfferPrivacy("owner", false)).size)
+        lane.answer(owner, false)
+        assertTrue(dismissedOffers().dismissed.isEmpty())
+    }
+
+    @Test fun whatTheReaderRemovedHereIsNoDismissedOfferEvenIfAnotherDeviceHasIt() = runBlocking {
+        lane.open("owner", engine(), false) {}
+        val owner = lane.state.value!!.owner
+        lane.dismiss(owner, setOf(source))
+        lane.removed(lane.capture(), pkg)
+        lane.repository(lane.capture(), repo, null) { true }
+        val state = dismissedOffers()
+        assertEquals(setOf(id, source), state.choices.dismissed)
+        assertTrue(state.offers.isEmpty())
+        assertTrue(state.dismissed.isEmpty())
+        assertTrue(dismissedOffers(listOf(repo)).dismissed.isEmpty())
+        // Dismissing an offer later is the reader's newer word.
+        lane.dismiss(owner, setOf(id))
+        assertEquals(listOf(id), dismissedOffers().dismissed.map { it.token })
+    }
+
+    private suspend fun storedBefore(vararg tokens: String) {
+        val key = androidx.datastore.preferences.core.stringSetPreferencesKey("local_extension_dismissals")
+        saved.updateData { it.toMutablePreferences().apply { this[key] = tokens.toSet() } }
+    }
+
+    @Test fun entriesFromBeforeAreSortedOnceByACompletePullOfAnEnabledAccount() = runBlocking {
+        val gone = "src_gone"
+        prefs.bind("owner", false)
+        storedBefore(id, source, gone)
+        val engine = engine(true)
+        lane.open("owner", engine, true) {}
+        assertEquals(setOf(id, source, gone), lane.state.value!!.choices.unsorted)
+        assertTrue(dismissedOffers().dismissed.isEmpty())
+        val before = prefs.choices.first()
+
+        // Nothing is known of the account while the switch is off.
+        lane.answer(lane.state.value!!.owner, false)
+        lane.afterSync(engine, engine.sync())
+        assertEquals(before.unsorted, prefs.choices.first().unsorted)
+        lane.answer(lane.state.value!!.owner, true)
+
+        val pull = engine.sync()
+        // A sync that only sent something says nothing about the whole account.
+        lane.afterSync(engine, pull.copy(completedPull = false))
+        assertEquals(before.unsorted, prefs.choices.first().unsorted)
+
+        // The account has the repository. The extension's removal is still waiting to be sent.
+        store.transaction { put(books, 1); put(reader, 1) }
+        lane.removed(lane.capture(), "other.pkg")
+        store.transaction { queueSourceUninstall(pkg) }
+        lane.afterSync(engine, pull)
+        val sorted = prefs.choices.first()
+        assertEquals(setOf(id), sorted.turnedDown)
+        assertTrue(sorted.unsorted.isEmpty())
+        assertTrue(sorted.dismissed.containsAll(setOf(id, source, gone)))
+
+        // Later news of the account changes nothing any more.
+        store.transaction { dequeueExtensions(queuedExtensions(0, 10).map { it.position }) }
+        lane.afterSync(engine, pull)
+        assertEquals(setOf(id), prefs.choices.first().turnedDown)
     }
 }

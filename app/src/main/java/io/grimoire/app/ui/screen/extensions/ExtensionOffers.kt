@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
-import io.grimoire.app.ui.component.LangBadge
+import io.grimoire.app.ui.component.ExtensionIcon
 import io.grimoire.app.util.languageLabel
 import io.grimoire.ui.component.sheet.SheetTitle
 import io.grimoire.ui.component.sheet.sheetListItemColors
@@ -164,7 +164,7 @@ private fun DirectOffer(request: OfferRequest) {
     }
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { LangBadge(lang = item.lang) },
+        leadingContent = { OfferIcon(item, repo.iconUrl(item)) },
         headlineContent = { Text(item.name) },
         supportingContent = { Text(repo.name) },
     )
@@ -258,7 +258,7 @@ internal fun ExtensionReview(request: OfferRequest, systemInstaller: Boolean, ac
                     review == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
                     else -> {
                         review.available.forEach { item ->
-                            OfferItem(item, item in selected) { checked ->
+                            OfferItem(item, offer.iconUrl(item), item in selected) { checked ->
                                 unchecked = ArrayList(if (checked) unchecked - item.pkg else unchecked + item.pkg)
                             }
                         }
@@ -268,7 +268,7 @@ internal fun ExtensionReview(request: OfferRequest, systemInstaller: Boolean, ac
                                 stringResource(R.string.extsync_unavailable),
                                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge,
                             )
-                            review.missing.forEach { OfferItem(it, false, null) }
+                            review.missing.forEach { OfferItem(it, offer.iconUrl(it), false, null) }
                         }
                     }
                 }
@@ -303,10 +303,10 @@ internal fun ExtensionReview(request: OfferRequest, systemInstaller: Boolean, ac
 }
 
 @Composable
-private fun OfferItem(item: OfferedExtension, checked: Boolean, toggle: ((Boolean) -> Unit)?) {
+private fun OfferItem(item: OfferedExtension, iconUrl: String?, checked: Boolean, toggle: ((Boolean) -> Unit)?) {
     ListItem(
         colors = sheetListItemColors(),
-        leadingContent = { LangBadge(lang = item.lang) },
+        leadingContent = { OfferIcon(item, iconUrl) },
         headlineContent = { Text(item.name) },
         supportingContent = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -321,6 +321,10 @@ private fun OfferItem(item: OfferedExtension, checked: Boolean, toggle: ((Boolea
     )
 }
 
+/** Loads one picture at most, the same file the list of available extensions shows, and only for an offer on screen. */
+@Composable
+private fun OfferIcon(item: OfferedExtension, iconUrl: String?) =
+    ExtensionIcon(item.pkg, item.lang, iconUrl, badgeWhileLoading = true)
 
 @Composable
 internal fun ExtensionInfoNote(label: Int, modifier: Modifier = Modifier) {

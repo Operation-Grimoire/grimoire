@@ -40,4 +40,7 @@
     <string name="extsync_stays">Reste sur cet appareil</string>
     <string name="extsync_review">Examiner</string>
     <string name="extsync_bad_address">Ce téléphone ne peut pas utiliser cette adresse de dépôt telle quelle. Rien n’a été modifié.</string>
+    <string name="extsync_dismissed">Propositions écartées</string>
+    <string name="extsync_show_again">Afficher à nouveau</string>
+    <string name="extsync_locked">Les propositions s’affichent après le déverrouillage des catégories masquées.</string>
 </resources>

@@ -1,5 +1,6 @@
 package io.grimoire.app.auth.github
 
+import dagger.Lazy
 import okhttp3.Interceptor
 import okhttp3.Response
 import javax.inject.Inject
@@ -16,7 +17,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class GitHubAuthInterceptor @Inject constructor(
-    private val store: GitHubAuthStore,
+    /** Opened by the first request to GitHub, on its thread: view models of the start ask for the client. */
+    private val account: Lazy<GitHubAuthStore>,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
@@ -24,7 +26,7 @@ class GitHubAuthInterceptor @Inject constructor(
         if (host !in GITHUB_HOSTS) return chain.proceed(original)
 
         val token = if (original.header("Authorization") == null) {
-            store.currentToken()
+            account.get().currentToken()
         } else {
             null
         }
@@ -51,7 +53,7 @@ class GitHubAuthInterceptor @Inject constructor(
 
         val response = chain.proceed(builder.build())
         if (token != null && response.code == 401 && !isBrowserAssetFetch) {
-            store.clear()
+            account.get().clear()
         }
         return response
     }

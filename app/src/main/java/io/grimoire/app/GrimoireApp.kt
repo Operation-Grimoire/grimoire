@@ -25,8 +25,9 @@ import io.grimoire.app.data.libraryupdate.ChapterListRefresher
 import io.grimoire.app.data.libraryupdate.LibraryUpdateScheduler
 import io.grimoire.app.data.local.SourceIdMigrator
 import io.grimoire.app.data.local.TransientNovelPruner
+import io.grimoire.app.data.preferences.IncognitoManager
 import io.grimoire.app.data.schedule.ScheduleMigrator
-import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.HiddenRelock
 import io.grimoire.app.di.AppStartHook
 import io.grimoire.app.di.GitHubAuthorized
 import io.grimoire.app.extension.ExtensionManager
@@ -35,9 +36,7 @@ import io.grimoire.app.ui.component.ExtensionIconFetcher
 import io.grimoire.app.ui.component.ExtensionIconKeyer
 import io.grimoire.api.network.NetworkContext
 import io.grimoire.app.util.AppLocale
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -46,7 +45,8 @@ import javax.inject.Inject
 @HiltAndroidApp
 class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
 
-    @Inject lateinit var hiddenAuthManager: HiddenCategoriesAuthManager
+    @Inject lateinit var hiddenRelock: HiddenRelock
+    @Inject lateinit var incognito: IncognitoManager
     @Inject lateinit var removedBooks: Lazy<io.grimoire.app.data.storage.RemovedBookObserver>
     @Inject lateinit var coverPreloader: Lazy<CoverPreloader>
     @Inject lateinit var workerFactory: HiltWorkerFactory
@@ -63,10 +63,10 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject lateinit var crashReporter: AptabaseCrashReporter
     @Inject lateinit var analytics: io.grimoire.app.data.analytics.Analytics
     @Inject lateinit var analyticsPreferences: io.grimoire.app.data.preferences.AnalyticsPreferences
-    @Inject @GitHubAuthorized lateinit var imageHttpClient: OkHttpClient
+    /** Lazy: the start does not need it. The GitHub account's store, which is slow to open, waits for a request to GitHub. */
+    @Inject @GitHubAuthorized lateinit var imageHttpClient: Lazy<OkHttpClient>
     @Inject lateinit var startHooks: Set<@JvmSuppressWildcards AppStartHook>
 
-    private var relockJob: Job? = null
     private var launchWorkStarted = false
 
     override fun attachBaseContext(base: Context) {
@@ -99,7 +99,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
             // Referer. Add the image's own origin as Referer when none is set —
             // harmless for hosts that ignore it, and it makes protected covers
             // load without coupling the loader to any one source.
-            imageHttpClient.newBuilder()
+            imageHttpClient.get().newBuilder()
                 .addInterceptor { chain ->
                     val request = chain.request()
                     if (request.header("Referer") != null) {
@@ -163,8 +163,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
                         extensionRepository.get().checkForUpdatesOnLaunch()
                     }
                 }
-                relockJob?.cancel()
-                relockJob = null
+                hiddenRelock.returned()
                 // Await the usage preference (and lazily init the SDK) before tracking, so the
                 // first cold-start open isn't dropped by the enable-collect racing onStart.
                 ProcessLifecycleOwner.get().lifecycleScope.launch {
@@ -174,22 +173,15 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
                 }
             }
 
+            override fun onResume(owner: LifecycleOwner) = hiddenRelock.resumed()
+
             override fun onStop(owner: LifecycleOwner) {
-                // Relock after a grace window instead of immediately: onStop also fires
-                // for app-driven excursions (the SAF picker the book import opens, share
-                // sheets, the in-app browser), and an instant lock would relock hidden
-                // categories in the middle of the user's own flow. A real exit longer
-                // than the window still locks. In-memory only on purpose — process death
-                // always restarts locked.
+                hiddenRelock.left()
+                incognito.saveAgain()
                 // Fires for real backgrounding *and* app-driven excursions (SAF picker,
-                // share sheet, in-app browser) — same as the relock below. Dropped unless
+                // share sheet, in-app browser) — as for the relock. Dropped unless
                 // usage analytics is enabled; onStart already initialised the SDK.
                 analytics.track(io.grimoire.app.data.analytics.AnalyticsEvent.APP_BACKGROUNDED)
-                relockJob?.cancel()
-                relockJob = ProcessLifecycleOwner.get().lifecycleScope.launch {
-                    delay(RELOCK_GRACE_MS)
-                    hiddenAuthManager.lock()
-                }
                 // Drop stale browse rows that aged past the grace window this session.
                 ProcessLifecycleOwner.get().lifecycleScope.launch {
                     runCatching { transientNovelPruner.prune() }
@@ -260,8 +252,6 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     }
 
     companion object {
-        private const val RELOCK_GRACE_MS = 30_000L
-
         const val DOWNLOAD_CHANNEL_ID = "downloads"
         const val BACKUP_CHANNEL_ID = "backups"
         const val APP_UPDATE_CHANNEL_ID = "app_updates"

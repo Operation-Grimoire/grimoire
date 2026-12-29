@@ -51,7 +51,7 @@ class PublicReleaseDownloadTest {
         requests: MutableList<String>,
         store: GitHubAuthStore? = null,
     ) = OkHttpClient.Builder().apply {
-        if (store != null) addInterceptor(GitHubAuthInterceptor(store))
+        if (store != null) addInterceptor(GitHubAuthInterceptor { store })
     }.addInterceptor { chain ->
         val request = chain.request()
         val url = request.url.toString()

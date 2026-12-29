@@ -11,10 +11,11 @@ import kotlinx.coroutines.flow.collectLatest
 /**
  * Tells the mirror's triggers whether incognito is on. While it is, the reader's progress,
  * the marks and the chapters it opens stay on the device, also when incognito is over and
- * when somebody signs in later (see [LibraryMirror.watchPrivately]). Incognito lasts as long as
- * the process. [IncognitoWrites] does it at the beginning of every transaction, and nothing else
- * does; [follow] is there for the row to be right soon, also when nothing is written. A device
- * that never synced gets no table for it until incognito is first turned on.
+ * when somebody signs in later (see [LibraryMirror.watchPrivately]). Incognito lasts until the
+ * reader turns it off, also over a restart of the process. [IncognitoWrites] does it at the
+ * beginning of every transaction, and nothing else does; [follow] is there for the row to be right
+ * soon, also when nothing is written. A device that never synced gets no table for it until
+ * incognito is first turned on.
  */
 internal class SyncIncognito(private val database: SyncSqlDatabase) {
     /**

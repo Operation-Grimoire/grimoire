@@ -34,4 +34,7 @@
     <string name="extsync_stays">Tetap di perangkat ini</string>
     <string name="extsync_review">Tinjau</string>
     <string name="extsync_bad_address">Ponsel ini tidak dapat memakai alamat repositori ini persis seperti yang tertera. Tidak ada yang berubah.</string>
+    <string name="extsync_dismissed">Tawaran yang ditolak</string>
+    <string name="extsync_show_again">Tampilkan lagi</string>
+    <string name="extsync_locked">Tawaran muncul setelah kunci kategori tersembunyi dibuka.</string>
 </resources>

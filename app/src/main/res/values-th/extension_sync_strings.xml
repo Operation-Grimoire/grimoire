@@ -34,4 +34,7 @@
     <string name="extsync_stays">อยู่ในอุปกรณ์นี้</string>
     <string name="extsync_review">ตรวจสอบ</string>
     <string name="extsync_bad_address">โทรศัพท์เครื่องนี้ใช้ที่อยู่รีโพสิทอรีตามที่ระบุไว้ไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ</string>
+    <string name="extsync_dismissed">ข้อเสนอที่ปิดไป</string>
+    <string name="extsync_show_again">แสดงอีกครั้ง</string>
+    <string name="extsync_locked">ข้อเสนอจะแสดงหลังจากคุณปลดล็อกหมวดหมู่ที่ซ่อน</string>
 </resources>

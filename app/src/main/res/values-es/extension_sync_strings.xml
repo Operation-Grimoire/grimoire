@@ -40,4 +40,7 @@
     <string name="extsync_stays">Se queda en este dispositivo</string>
     <string name="extsync_review">Revisar</string>
     <string name="extsync_bad_address">Este teléfono no puede usar la dirección del repositorio tal como está. No se ha cambiado nada.</string>
+    <string name="extsync_dismissed">Ofertas descartadas</string>
+    <string name="extsync_show_again">Mostrar de nuevo</string>
+    <string name="extsync_locked">Las ofertas se muestran después de desbloquear las categorías ocultas.</string>
 </resources>

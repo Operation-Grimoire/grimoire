@@ -63,6 +63,60 @@ import java.util.Random
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChapterMarksAndroidTest {
+    @Test fun aRestartInIncognitoKeepsWhatWaitsAndWhatIsMarkedByHandAndTakesInAnotherDevice() = runBlocking {
+        val account = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }
+        val phone = LibraryInstall(account, Random(1), Random(2))
+        val tablet = LibraryInstall(account, Random(3), Random(4))
+        for (device in listOf(phone, tablet)) {
+            device.install()
+            device.insertNovelWithChapters(40)
+            device.engine.sync()
+        }
+        val marker = File.createTempFile("incognito", ".marker")
+        try {
+            assertTrue(marker.delete())
+            fun manager() = io.grimoire.app.data.preferences.IncognitoManager(
+                io.grimoire.app.data.preferences.IncognitoFile(marker),
+            )
+            account.nowMillis += 5000
+            phone.mark(true, 1..12, account.nowMillis)
+            phone.mirror.seed(phone.store)
+            assertTrue(phone.store.transaction { queued(0, 100).any { it.edit is SyncEdit.PutChapterMarks } })
+            val first = manager().also { it.set(true).join() }
+            IncognitoSwitch(phone.database).set(first.enabled.value)
+            account.nowMillis += 5000
+            tablet.mark(true, 25..36, account.nowMillis)
+            tablet.engine.sync()
+
+            val restarted = manager()
+            assertNotSame(first.period.value, restarted.period.value)
+            assertTrue(restarted.period.value.incognito)
+            val writes = IncognitoWrites(phone.database.support) { restarted.enabled.value }
+            writes.beginTransaction()
+            try {
+                assertTrue(SyncIncognito.isOn(writes))
+                writes.execSQL("UPDATE chapters SET readProgress = 0.65 WHERE id = 40")
+                writes.setTransactionSuccessful()
+            } finally {
+                writes.endTransaction()
+            }
+            account.nowMillis += 5000
+            phone.mark(true, 13..24, account.nowMillis)
+            val store = SqlSyncStore(phone.database, LibraryMirror())
+            val engine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, account)
+            engine.sync()
+            tablet.engine.sync()
+            for (device in listOf(phone, tablet)) {
+                assertEquals(36L, device.long("SELECT COUNT(*) FROM chapters WHERE read=1"))
+            }
+            assertEquals(0L, tablet.long("SELECT COUNT(*) FROM chapters WHERE readProgress > 0 AND id=40"))
+            assertTrue(SyncIncognito.isOn(writes))
+        } finally {
+            marker.delete()
+        }
+        Unit
+    }
+
     @Test fun restoringAReadSupersedesJustThatMarkAndKeepsPrivateDatesPrivate() = runBlocking {
         for (private in listOf(true, false)) for (alreadyRead in listOf(true, false)) {
             val account = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }

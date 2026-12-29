@@ -19,6 +19,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncIncognitoTest {
+    @Test fun anUpdateFromAVersionWithoutTheSavedSwitchStartsWithItOffWhateverTheDatabaseSays() {
+        val database = LibraryDatabase()
+        on = true
+        // Version 418 wrote the row but kept no switch, and the row can be from long ago.
+        assertTrue(start(database).write())
+        val dir = java.nio.file.Files.createTempDirectory("update").toFile()
+        try {
+            val manager = io.grimoire.app.data.preferences.IncognitoManager(
+                io.grimoire.app.data.preferences.IncognitoFile(java.io.File(dir, "incognito")),
+            )
+            assertFalse(IncognitoWrites(database.support) { manager.enabled.value }.write())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun acceptedPublicProgressAndCompletionRemainPublicAfterTheSwitch() = runBlocking {
         val phone = LibraryInstall(StandInRemote(), Random(1), Random(2))
         val book = phone.save(NovelEntity(sourceId = 8, url = "/book", title = "Title", favorite = true))

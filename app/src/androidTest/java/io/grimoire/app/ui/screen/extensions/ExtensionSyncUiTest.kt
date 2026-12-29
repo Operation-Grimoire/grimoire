@@ -1,6 +1,7 @@
 package io.grimoire.app.ui.screen.extensions
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -124,7 +125,7 @@ class ExtensionSyncUiTest {
         notice.assertIsDisplayed()
         switch.assertIsOn().performClick()
         switch.assertIsOff()
-        compose.onNodeWithText(label(R.string.account_what_syncs)).performClick()
+        compose.onNodeWithText(label(R.string.account_what_syncs)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.extsync_detail)).assertExists()
     }
 
@@ -233,7 +234,7 @@ class ExtensionSyncUiTest {
             }
         }
         compose.onNodeWithText(label(R.string.extsync_title)).assertDoesNotExist()
-        compose.onNodeWithText(label(R.string.account_what_syncs)).performClick()
+        compose.onNodeWithText(label(R.string.account_what_syncs)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.extsync_detail)).assertExists()
     }
 
@@ -274,6 +275,126 @@ class ExtensionSyncUiTest {
             compose.onNodeWithText(label(R.string.extension_trust_host, endpoint.host)).assertExists()
             compose.onNodeWithText(label(R.string.extensions_tofu_details)).performClick()
             compose.onNodeWithText(endpoint.url).assertExists()
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun AccountPage() {
+        CompositionLocalProvider(LocalExtensionSync provides fake) {
+            AccountSettingsContent(
+                state = AccountSyncState(AccountState.SignedIn(AccountInfo("a", null, null))),
+                bookLockerUsage = null, onNavigateBack = {}, onSignIn = {}, onSignOut = {},
+                onSyncNow = {}, onTakeLibrary = {}, onRetryRestore = {}, onForgetSavedSignIn = {},
+                onDismissProblem = {}, offerPrivacy = privacy.collectAsState().value,
+            )
+        }
+    }
+
+    @Test fun dismissedOffersCanBeBroughtBackOneByOneAndTheRowGoesWithTheLast() {
+        val row = label(R.string.extsync_dismissed)
+        compose.setContent { AccountPage() }
+        compose.onNodeWithText(row).assertDoesNotExist()
+        val tales = DismissedOffer("two", "Tales", "example.org", "en")
+        compose.runOnIdle {
+            fake.dismiss(repo)
+            fake.state.value = fake.state.value.copy(dismissed = fake.state.value.dismissed + tales)
+        }
+        compose.onNodeWithText(row).performScrollTo().performClick()
+        val again = label(R.string.extsync_show_again)
+        compose.onNodeWithContentDescription("$again, ${tales.name}").performClick()
+        compose.onNodeWithText(tales.name).assertDoesNotExist()
+        compose.onNodeWithContentDescription("$again, ${repo.name}").performClick()
+        compose.onNodeWithText(row).assertDoesNotExist()
+        compose.runOnIdle { assertTrue(fake.state.value.choices.dismissed.isEmpty()) }
+    }
+
+    @Test fun lockingClosesTheDismissedOffersAndUnlockingDoesNotOpenThemAgain() {
+        fake.dismiss(repo)
+        val row = label(R.string.extsync_dismissed)
+        compose.setContent { AccountPage() }
+        compose.onNodeWithText(row).performScrollTo().performClick()
+        compose.onNodeWithText(repo.name).assertExists()
+        compose.runOnIdle { privacy.value = OfferPrivacy("a", true, 1) }
+        compose.onNodeWithText(row).assertDoesNotExist()
+        compose.onNodeWithText(repo.name).assertDoesNotExist()
+        compose.runOnIdle { privacy.value = OfferPrivacy("a", false, 2) }
+        compose.onNodeWithText(row).assertExists()
+        compose.onNodeWithText(repo.name).assertDoesNotExist()
+    }
+
+    @Test fun theLockIsExplainedUnderTheSwitchWhetherOrNotAnOfferWaits() {
+        val text = label(R.string.extsync_locked)
+        compose.setContent { AccountPage() }
+        compose.onNodeWithText(text).assertDoesNotExist()
+        compose.runOnIdle { privacy.value = OfferPrivacy("a", true, 1) }
+        compose.onNodeWithText(text).assertExists()
+        compose.runOnIdle { fake.state.value = fake.state.value.copy(offers = emptyList()) }
+        compose.onNodeWithText(text).assertExists()
+        compose.runOnIdle { fake.answer(false) }
+        compose.onNodeWithText(text).assertDoesNotExist()
+    }
+
+    @Test fun theExtensionsPageSaysNothingAboutTheLock() {
+        privacy.value = OfferPrivacy("a", true)
+        compose.setContent { ExtensionCatalog(fake, privacy) {} }
+        compose.onNodeWithText(label(R.string.extsync_locked)).assertDoesNotExist()
+        compose.onNodeWithText(repo.name).assertDoesNotExist()
+    }
+
+    private val iconUrl = "https://example.org/books.png"
+    private val withIcon = books.copy(remote = RemoteExtension(
+        books.name, books.pkg, "en", "", 1, "1", "books.apk", "https://example.org/books.apk", iconUrl = iconUrl,
+    ))
+    private val official = repo.copy(
+        endpoint = OfferEndpoint.Official, localUrl = OfferEndpoint.Official.url, localEnabled = true, extensions = listOf(withIcon),
+    )
+
+    /** Every picture asked for while [check] runs, answered by [answer]. No network. */
+    private fun withPictures(answer: suspend () -> coil.request.ImageResult?, check: (List<Any>) -> Unit) {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Any>()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val loader = coil.ImageLoader.Builder(context).components {
+            add(coil.intercept.Interceptor { chain ->
+                asked += chain.request.data
+                answer() ?: coil.request.ErrorResult(null, chain.request, IllegalStateException("offline"))
+            })
+        }.build()
+        val before = coil.Coil.imageLoader(context)
+        coil.Coil.setImageLoader(loader)
+        try { check(asked) } finally { coil.Coil.setImageLoader(before) }
+    }
+
+    @Test fun anOfficialOfferKeepsItsPlaceholderAndHeightUntilThePictureIsThere() {
+        val answer = CompletableDeferred<coil.request.ImageResult?>()
+        fake.state.value = fake.state.value.copy(offers = listOf(official))
+        withPictures({ answer.await() }) { asked ->
+            compose.setContent { ExtensionCatalog(fake, privacy) {} }
+            compose.waitUntil(5000) { asked.isNotEmpty() }
+            compose.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
+            val button = compose.onNodeWithText(label(R.string.action_install)).getUnclippedBoundsInRoot()
+            answer.complete(null) // It fails.
+            compose.waitForIdle()
+            compose.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
+            assertEquals(button, compose.onNodeWithText(label(R.string.action_install)).getUnclippedBoundsInRoot())
+            assertEquals(listOf<Any>(iconUrl), asked)
+        }
+    }
+
+    @Test fun aHiddenOfferOrACustomRepositoryLoadsNoPicture() {
+        privacy.value = OfferPrivacy("a", true)
+        fake.state.value = fake.state.value.copy(offers = listOf(official))
+        withPictures({ null }) { asked ->
+            compose.setContent { ExtensionCatalog(fake, privacy) {} }
+            compose.waitForIdle()
+            assertTrue(asked.isEmpty())
+            compose.runOnIdle {
+                privacy.value = OfferPrivacy("a", false, 1)
+                fake.state.value = fake.state.value.copy(
+                    offers = listOf(official.copy(endpoint = endpoint, localUrl = endpoint.url)),
+                )
+            }
+            compose.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
+            assertTrue(asked.isEmpty())
         }
     }
 }

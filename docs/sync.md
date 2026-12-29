@@ -309,10 +309,21 @@ this device:
   A legacy private place stays on the device until normal reading changes that place.
   A pull can update the stored public place meanwhile without moving the reader.
 - One row, in `sync_incognito`, tells the database triggers whether Incognito is on, and only
-  `IncognitoWrites` sets it as the first statement of every transaction. After a process restart
-  Incognito is off, even if the previous process ended with it on.
+  `IncognitoWrites` sets it as the first statement of every transaction.
 
-`PrivateMarksTest`, `SyncIncognitoTest`, `BackupRestoreMergeTest` and `ReadingStateTest` cover these.
+Incognito stays on until the reader turns it off, also when the app is closed, killed, updated or
+crashes and when the phone restarts. The switch is a file in `noBackupFilesDir` (`IncognitoFile`):
+on while it is there. `IncognitoManager` reads it while it is constructed, so everything that asks,
+with or without a screen, gets the saved answer from the first moment; it never starts as "off" and
+is corrected later. A file that cannot be looked at counts as on. Turning Incognito on takes effect
+at once and is saved right after; if that fails it stays on for this process and is saved again
+whenever the app is left. Turning it off is saved first and takes effect then; if that fails it
+stays on. The file is written in the background only, and the last tap wins. The switch is in no
+backup, does not sync, and signing out leaves it. Versions up to 418 ended Incognito at every
+restart, so an update from one of them starts with it off. A screen that was open in Incognito lives
+in the process only (`PrivateScreenMemory`), so a restart begins at the Library.
+
+`IncognitoManagerTest`, `IncognitoRestartTest` (over a killed process), `PrivateMarksTest`, `SyncIncognitoTest`, `BackupRestoreMergeTest` and `ReadingStateTest` cover these.
 
 ## The hidden-categories lock
 
@@ -538,6 +549,24 @@ installed, or removed on any device without explicit user action.
   for Official. A null snapshot or failed check ends the flow. Use `displayLabel()`
   for fallback names and `desktopKeyFingerprint(key)` for display. Always verify the
   signature with the full key and obtain local trust before installation.
+- **Dismissed offers (Android).** `ExtensionSyncPreferences` keeps what the reader turned down
+  with "Not on this device" (`local_extension_turned_down`) apart from what they removed on this
+  device (`local_extension_removed`). Neither is offered again by itself. Account & sync lists only
+  the first, with "Show again" for each one (`DismissedOffers.kt`), and under the same conditions as
+  the offers. An entry is in the list only while "Show again" would bring an offer on the screen, so
+  not while the catalogue of its repository is missing or the repository itself is dismissed; it stays
+  stored and comes back to the list. "Show again" takes back that one dismissal, for the session it was
+  shown in, and never a removal made since. Versions up to 418 kept both in one set: `AndroidExtensionLane.sortDismissals` sorts it
+  once, after a complete pull with the switch on. What is still in the account was turned down, the
+  rest was removed. Something removed here while the switch was off, or added again by another device
+  before the update, is therefore listed as well.
+- **On the way to Android's "Install unknown apps" (Android).** `HiddenRelock` locks hidden
+  categories 30 s after the app was left. If Android does not let the app install yet, installing from
+  an offer has up to 120 s from the moment the app opens the installer, so the offer is still there
+  when the reader comes back. That time ends early when the app is on screen again, the installer
+  answers, the screen turns off, or the reader goes to the home screen or the recent apps. The 30 s
+  count from the first sign of leaving: a device that falls asleep before Android says that the app was
+  left locks too. Leaving at second 105 still has the usual 30 s.
 
 ## Storage
 

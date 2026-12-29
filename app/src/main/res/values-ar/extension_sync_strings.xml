@@ -49,4 +49,7 @@
     <string name="extsync_stays">يبقى على هذا الجهاز</string>
     <string name="extsync_review">مراجعة</string>
     <string name="extsync_bad_address">يتعذّر على هذا الهاتف استخدام عنوان المستودع هذا كما هو. لم يتغير شيء.</string>
+    <string name="extsync_dismissed">العروض المستبعدة</string>
+    <string name="extsync_show_again">إظهار مجددًا</string>
+    <string name="extsync_locked">تظهر العروض بعد فتح قفل الفئات المخفية.</string>
 </resources>
