@@ -29,7 +29,8 @@ class BackupPreferencePolicyTest {
         val seeded = androidx.datastore.preferences.core.booleanPreferencesKey("default_repos_seeded")
         val prefs = mutablePreferencesOf(seeded to true)
         val keys = listOf("extension_tofu_trusted_signers", "sync_extensions_enabled",
-            "extension_sync_owner", "sync_extensions_answered", "local_extension_dismissals")
+            "extension_sync_owner", "sync_extensions_answered", "local_extension_dismissals",
+            "local_extension_turned_down", "local_extension_removed")
         restoreBackupPreferences(prefs, keys.map { BackupPreference(it, "s", "injected") } +
             BackupPreference(seeded.name, "b", "false"))
         assertEquals(true, prefs[seeded])

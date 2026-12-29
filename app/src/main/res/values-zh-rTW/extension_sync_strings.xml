@@ -34,4 +34,7 @@
     <string name="extsync_stays">留在此裝置</string>
     <string name="extsync_review">檢視</string>
     <string name="extsync_bad_address">這部手機無法原樣使用此存放庫網址。未變更任何內容。</string>
+    <string name="extsync_dismissed">已略過的建議</string>
+    <string name="extsync_show_again">重新顯示</string>
+    <string name="extsync_locked">解鎖隱藏分類後會顯示建議。</string>
 </resources>

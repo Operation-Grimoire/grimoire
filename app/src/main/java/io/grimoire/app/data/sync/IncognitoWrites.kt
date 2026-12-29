@@ -7,9 +7,9 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 /**
  * What is private is decided in one place: the row of [LibraryMirror.INCOGNITO], which the triggers
  * look at. Every transaction that writes begins by setting it to what the switch in the app says
- * then, and nothing else passes the switch on. The switch moves at once and lasts as long as the
- * process, while the row is on the disk. So whatever is written after the switch moved, or after a
- * start that follows one with incognito on, is written with the database knowing it, however busy
+ * then, and nothing else passes the switch on. The switch moves at once and is known from the
+ * start of a process, while the row changes with a transaction. So whatever is written after the switch
+ * moved, or first in a new process, is written with the database knowing it, however busy
  * that is. Room makes each of its writes in a transaction.
  *
  * Nothing is remembered of the row: it is read each time, so it cannot differ from what is thought of it.

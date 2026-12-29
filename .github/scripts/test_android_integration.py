@@ -90,6 +90,7 @@ class IntegrationResultTest(unittest.TestCase):
                           patch.object(runner, "run_cold_launch_smoke", return_value={"pid": 123}),
                           patch.object(runner, "run_checkpoint_interruptions", return_value={}),
                           patch.object(runner, "run_checkpoint_competition", return_value={}),
+                          patch.object(runner, "run_incognito_restart", return_value=list(runner.INCOGNITO_TESTS)),
                           patch.object(runner, "run_sync_storage", return_value=list(runner.SYNC_TESTS)),
                           patch.object(runner, "run_book_import", return_value=list(runner.BOOK_TESTS)),
                           contextlib.redirect_stdout(io.StringIO())):
@@ -187,6 +188,31 @@ class IntegrationResultTest(unittest.TestCase):
                     self.assertEqual(["during-debounce", "before-commit", "before-ack"], list(result))
                     self.assertEqual([1, 1, 3], [case["reopened"]["ordinal"] for case in result.values()])
                     self.assertEqual(6, len(list(root.glob("*.json"))))
+
+    def test_incognito_restart_needs_the_kill_and_both_new_processes(self):
+        killed = INTERRUPTED.replace(runner.CHECKPOINT_CLASS, runner.INCOGNITO_CLASS).replace(runner.INTERRUPT, runner.INCOGNITO_ON)
+        calls = []
+
+        def adb(fault=None):
+            def run(*args, **kwargs):
+                calls.append(args)
+                if "instrument" not in args:
+                    return ""
+                method = args[args.index("class") + 1].split("#")[1]
+                output = killed if method == runner.INCOGNITO_ON else events(runner.INCOGNITO_CLASS, (method,))
+                return fault(method, output) if fault else output
+            return run
+
+        self.assertEqual(list(runner.INCOGNITO_TESTS), runner.run_incognito_restart(adb()))
+        # Each of the three in a process of its own.
+        self.assertEqual(["force-stop", "instrument"] * 3, [call[2] for call in calls])
+        for fault in (
+            lambda method, output: events(runner.INCOGNITO_CLASS, (method,)),
+            lambda method, output: output.replace("OK (", "FAILURES!!! ("),
+            lambda method, output: "" if method == runner.INCOGNITO_TESTS[1] else output,
+        ):
+            with self.assertRaises(ValueError):
+                runner.run_incognito_restart(adb(fault))
 
     def test_sync_storage_requires_every_named_test_of_its_class(self):
         calls = []

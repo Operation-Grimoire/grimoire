@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "While hidden categories are locked, Account & sync says that repositories and extensions from your other devices show after you unlock them."}
+  ],
+  "desktop": []
+}

@@ -104,6 +104,8 @@ fun ExtensionIcon(
     iconUrl: String? = null,
     modifier: Modifier = Modifier,
     installedVersionCode: Long? = null,
+    /** Shows the [LangBadge] until the picture is there, instead of an empty space. */
+    badgeWhileLoading: Boolean = false,
 ) {
     val model: Any? = remember(packageName, iconUrl, installedVersionCode) {
         if (installedVersionCode != null) {
@@ -121,6 +123,7 @@ fun ExtensionIcon(
         model = model,
         contentDescription = null,
         modifier = modifier.size(40.dp),
+        loading = if (badgeWhileLoading) ({ LangBadge(lang = lang) }) else null,
         error = {
             if (model is ExtensionIconRequest && !iconUrl.isNullOrBlank()) {
                 SubcomposeAsyncImage(

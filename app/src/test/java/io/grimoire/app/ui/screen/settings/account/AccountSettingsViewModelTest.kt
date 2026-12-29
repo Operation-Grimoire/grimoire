@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
+import io.grimoire.app.ui.screen.extensions.ExtensionOfferPrivacy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -103,13 +104,14 @@ class AccountSettingsViewModelTest {
         val preferences = LibraryPreferences(DataStorePreferenceStore(PreferenceDataStoreFactory.create(scope = backgroundScope) {
             File(tempDir.root, "book-settings.preferences_pb")
         }))
-        val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences)
+        val noOffers = ExtensionOfferPrivacy(backgroundScope, emptyFlow())
+        val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences, noOffers)
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())
 
         // Open Account & sync while offline: must not make a guaranteed-to-fail status fetch.
         network.set(NetworkState.OFFLINE)
-        val vm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences)
+        val vm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences, noOffers)
         vm.onAccountScreenEntered()
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())

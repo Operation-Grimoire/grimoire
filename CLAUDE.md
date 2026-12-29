@@ -173,6 +173,8 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Library projection (pure) | `ui/screen/library/LibraryFilter.kt` + `LibraryFilterTest` |
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
 | The current day (anything that says "today" or counts from it; a page left open moves on at midnight) | `util/CurrentDay.kt` |
+| Incognito (stays on over a restart; read before anything can record) | `data/preferences/IncognitoManager.kt`, `data/sync/IncognitoWrites.kt` ([`docs/sync.md`](docs/sync.md)) |
+| When hidden categories lock after the app was left | `domain/auth/HiddenRelock.kt` + `HiddenRelockTest` |
 | Which history entries are left out while hidden categories are locked (History, More) | `HISTORY_SHOWN` in `data/local/dao/ChapterObservationQueries.kt` |
 | The one list of Updates, History and Downloads | `ui/component/NovelLog.kt` (grouping, chapter wording, what is open; pure, + `NovelLogTest`), `NovelLogRow.kt`, `NovelLogList.kt`. Each page only makes its rows (`UpdateGroups.kt`, `HistoryGroups.kt`, `DownloadsProjection.kt`) off the main thread and gives the end of a row its action |
 | Day names ("Today", "Friday", "Dec 19") | `ui/component/DateBuckets.kt` (+ `DayNameTest`) |

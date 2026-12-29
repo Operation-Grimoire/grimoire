@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "Allowing Grimoire to install apps while you add an extension from another device no longer locks hidden categories and loses the extension on the way."}
+  ],
+  "desktop": []
+}

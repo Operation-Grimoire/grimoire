@@ -37,6 +37,9 @@ The maintained reader UI suite covers these behaviors.
   changes with the page open and an entry selected. Clear stays available and erases them too.
 - Library updates count how often in a row a novel failed and drop the problems of finished
   novels. Trying one novel again by hand does not count.
+- Incognito is still on in a process started after the one it was turned on in was killed.
+  Work without a screen and a chapter read to its end leave the reading tables and the
+  sync queue as they were; edits from before stay queued and a mark by hand is added.
 
 Fixture setup uses a debug-only Hilt entry point to existing bindings. It does not
 replace providers or add a production test switch. The interface is in

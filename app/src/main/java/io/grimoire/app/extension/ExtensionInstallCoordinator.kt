@@ -7,6 +7,8 @@ import io.grimoire.app.R
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.preferences.AppPreferences
 import io.grimoire.app.data.preferences.ExtensionInstallerMode
+import io.grimoire.app.domain.auth.HiddenRelock
+import io.grimoire.app.domain.auth.OfferInstallTrip
 import io.grimoire.app.extension.privateext.PrivateExtensionInstaller
 import io.grimoire.app.extension.repo.ApkTooLargeException
 import io.grimoire.app.extension.repo.ExtensionItem
@@ -82,6 +84,7 @@ class ExtensionInstallCoordinator internal constructor(
     private val guardFor: suspend (RepoEntity, InstallGuard) -> InstallGuard = { _, guard -> guard },
     lock: () -> Mutex = { Mutex() },
     private val lane: io.grimoire.app.data.sync.AndroidExtensionLane? = null,
+    private val offerTrip: OfferInstallTrip? = null,
 ) {
     // The activity hosts results even when no extension screen is visible. Attaching
     // its launcher must not construct the repository, installer or settings.
@@ -93,6 +96,7 @@ class ExtensionInstallCoordinator internal constructor(
         repository: dagger.Lazy<ExtensionRepository>,
         trust: dagger.Lazy<ExtensionTrust>,
         lane: io.grimoire.app.data.sync.AndroidExtensionLane,
+        relock: HiddenRelock,
     ) : this(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         modeProvider = { appPreferences.get().extensionInstaller.changes().first() },
@@ -101,6 +105,7 @@ class ExtensionInstallCoordinator internal constructor(
         guardFor = { repo, guard -> repository.get().access.guard(repo, guard) },
         lock = { repository.get().access.lock },
         lane = lane,
+        offerTrip = relock,
         stage = { selection, progress -> installer.get().stage(selection, progress) },
         recheck = { installer.get().recheck(it) },
         trusted = { address, key -> trust.get().trustsKey(address, key) },
@@ -367,12 +372,15 @@ class ExtensionInstallCoordinator internal constructor(
             withContext(Dispatchers.IO) { recheck(head) }
             return sourceLock.withLock {
                 var sent = false
+                var trip: OfferInstallTrip? = null
                 try {
                     optional { head.selection.mutation?.let { lane?.prepare(it, head) } }
                     currentCoroutineContext().ensureActive()
                     synchronized(this@ExtensionInstallCoordinator) {
                         if (active != null || systemInstallQueue.firstOrNull() !== head) return false
                         head.selection.requireCurrent()
+                        // Only an offer has a session. Any other install leaves the lock as it is.
+                        if (head.selection.session != null) trip = offerTrip?.also { it.started() }
                         launch(file)
                         sent = true
                         active = systemInstallQueue.removeFirst()
@@ -381,7 +389,10 @@ class ExtensionInstallCoordinator internal constructor(
                     }
                     true
                 } finally {
-                    if (!sent) discardAttempt(head)
+                    if (!sent) {
+                        trip?.ended()
+                        discardAttempt(head)
+                    }
                 }
             }
         } catch (cancel: CancellationException) {
@@ -410,6 +421,7 @@ class ExtensionInstallCoordinator internal constructor(
         val finished = synchronized(this@ExtensionInstallCoordinator) {
             val apk = active ?: return
             active = null
+            offerTrip?.ended()
             // Android has read the file. Keep ownership of a successful result until
             // recording and approval finish, including the wait for the repository lock.
             if (installed) apk.file.delete() else release(apk)

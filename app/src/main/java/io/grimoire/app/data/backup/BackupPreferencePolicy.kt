@@ -13,6 +13,8 @@ internal val localExtensionPreferences = setOf(
     "sync_extensions_enabled",
     "sync_extensions_answered",
     "local_extension_dismissals",
+    "local_extension_turned_down",
+    "local_extension_removed",
 )
 
 private val deviceOnlyPreferences = localExtensionPreferences + setOf(

@@ -34,4 +34,7 @@
     <string name="extsync_stays">Chỉ lưu trên thiết bị này</string>
     <string name="extsync_review">Xem xét</string>
     <string name="extsync_bad_address">Điện thoại này không thể dùng nguyên văn địa chỉ kho này. Chưa có gì thay đổi.</string>
+    <string name="extsync_dismissed">Đề xuất đã bỏ qua</string>
+    <string name="extsync_show_again">Hiện lại</string>
+    <string name="extsync_locked">Đề xuất sẽ hiện sau khi bạn mở khóa danh mục ẩn.</string>
 </resources>

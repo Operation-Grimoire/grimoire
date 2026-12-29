@@ -135,7 +135,8 @@ class ExtensionJourneyTest {
         val fetcher = ExtensionIndexFetcher(context, local)
         val repo = ExtensionRepository(db.repoDao(), bindings.repositoryAccess(), fetcher, manager, prefs)
         val installer = PrivateExtensionInstaller(context, ExtensionInstaller(context, local), store, parser, trust, manager)
-        val coordinator = ExtensionInstallCoordinator(context, { prefs }, { installer }, { parser }, { repo }, { trust }, lane)
+        val coordinator = ExtensionInstallCoordinator(context, { prefs }, { installer }, { parser }, { repo }, { trust }, lane,
+            io.grimoire.app.domain.auth.HiddenRelock(context) { bindings.hiddenCategories() })
         val runner = SyncRunner(
             RoomSyncDatabase(db), scope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0", "Phone $role"),
             { HttpSyncRemote(endpoint, { secret }, OkHttpSyncTransport(http)) },

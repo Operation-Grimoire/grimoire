@@ -88,17 +88,17 @@ internal fun projectOffers(
     if (enabled.any { localAddresses.target(it.indexUrl) == OFFICIAL } && OFFICIAL !in catalogs) return result
     val available = catalogs.entries.groupBy { localAddresses.identity(it.key)!! }
         .mapValues { (_, lists) -> lists.flatMapTo(hashSetOf()) { it.value.keys } }
-    val plan = ExtensionSyncReconciler.plan(
+    fun planned(without: Set<String>) = ExtensionSyncReconciler.plan(
         ANDROID, choices.enabled, access.locked, cloud.repos, cloud.sources,
         repos.map { ReconcilerLocalRepo(it.indexUrl, it.enabled, it.name) }, installed,
-        dismissedRepoIds = choices.dismissed, dismissedSourceIds = choices.dismissed,
+        dismissedRepoIds = without, dismissedSourceIds = without,
         availablePackagesByRepoId = available,
     )
-    return result.copy(offers = plan.rows.mapNotNull { row ->
+    fun offer(row: ExtensionOfferRow): RepoOffer? {
         val direct = row as? ExtensionOfferRow.Direct
         val review = row as? ExtensionOfferRow.Review
         val official = direct?.isOfficial == true
-        val url = if (official) OFFICIAL else direct?.targetUrl ?: review?.targetUrl ?: return@mapNotNull null
+        val url = if (official) OFFICIAL else direct?.targetUrl ?: review?.targetUrl ?: return null
         val local = if (direct != null) enabled.firstOrNull { localAddresses.target(it.indexUrl) == url } else null
         val usable = url.toHttpUrlOrNull()?.toString() == url && review?.requiresTrustResolution != true &&
             (review == null || !localAddresses.duplicate(repos, url))
@@ -106,8 +106,8 @@ internal fun projectOffers(
             url, SyncRepoUrls.safeHostForLog(url), usable = usable,
         )
         val entries = if (direct != null) {
-            val listing = catalogs[url] ?: return@mapNotNull null
-            row.extensions.map { source -> listing[source.packageName] ?: return@mapNotNull null }
+            val listing = catalogs[url] ?: return null
+            row.extensions.map { source -> listing[source.packageName] ?: return null }
         } else row.extensions.map { OfferedExtension(it.packageName, it.displayLabel(), it.lang.orEmpty()) }
         val parentIds = row.extensions.mapNotNull { it.repoId }.toSet() + row.repoId
         val parents = cloud.repos.filter { it.repoId in parentIds }.associate { it.repoId to it.android?.indexUrl }
@@ -115,9 +115,27 @@ internal fun projectOffers(
         val binding = OfferBinding(owner, row, local, parents, revision)
         val id = bindingToken(listOf(row.repoId, url, local?.id?.toString(), revision.toString()) +
             row.extensions.map { it.seq.toString() }, entries)
-        RepoOffer(id, row.displayLabel(ExtensionRepository.DEFAULT_REPO_NAME), entries, endpoint,
+        return RepoOffer(id, row.displayLabel(ExtensionRepository.DEFAULT_REPO_NAME), entries, endpoint,
             localUrl = local?.let { url }, localEnabled = local != null, binding = binding)
-    })
+    }
+    // One by one, as "Show again" works: listed only if that alone brings an offer on the screen.
+    val dismissed = choices.turnedDown.mapNotNull { token ->
+        val row = planned(choices.dismissed - token).rows.firstOrNull { row ->
+            (row is ExtensionOfferRow.Review && row.repoId == token) || row.extensions.any { it.sourceId == token }
+        } ?: return@mapNotNull null
+        if (offer(row)?.shows != true) return@mapNotNull null
+        val source = row.extensions.find { it.sourceId == token }
+        when {
+            source != null -> DismissedOffer(
+                token, source.displayLabel(), row.displayLabel(ExtensionRepository.DEFAULT_REPO_NAME), source.lang.orEmpty(), owner,
+            )
+            // Its extensions come back with it.
+            row is ExtensionOfferRow.Review ->
+                DismissedOffer(token, row.displayLabel(), SyncRepoUrls.safeHostForLog(row.targetUrl), owner = owner)
+            else -> null
+        }
+    }.sortedWith(compareBy({ it.from }, { it.name }, { it.token }))
+    return result.copy(dismissed = dismissed, offers = planned(choices.dismissed).rows.mapNotNull(::offer))
 }
 
 /** Constructed on the first enabled session, never just for the account switch. */
@@ -185,6 +203,13 @@ internal class AndroidExtensionSync @Inject constructor(
             if (binding.current(lane.state.value) && privacy.state.value?.allows(binding.owner.account) == true) {
                 lane.dismiss(binding.owner, tokens)
             }
+        }
+    }
+
+    override fun restore(offer: DismissedOffer) {
+        val owner = offer.owner ?: return
+        scope.launch {
+            if (privacy.state.value?.allows(owner.account) == true) lane.restore(owner, setOf(offer.token))
         }
     }
 

@@ -37,6 +37,7 @@ class ExtensionOffersTest {
     private var duringInstall: suspend () -> Unit = {}
     private var duringReview: () -> Unit = {}
     private val sync = object : ExtensionSync {
+        override fun restore(offer: DismissedOffer) = Unit
         override val state = MutableStateFlow<ExtensionSyncState?>(this@ExtensionOffersTest.state)
         override suspend fun review(request: OfferRequest): List<OfferedExtension> {
             requests++
@@ -280,5 +281,30 @@ class ExtensionOffersTest {
         } finally {
             coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.cancel() }
         }
+    }
+
+    @Test fun theLockIsNamedOnlyWhenThereIsSomethingToUnlockAndNeverDependsOnAnOffer() {
+        for (offers in listOf(emptyList(), listOf(custom))) for (hidden in listOf(false, true)) for (pin in listOf(false, true)) {
+            val page = state.copy(offers = offers)
+            assertEquals(hidden || pin, page.offersLocked(OfferPrivacy("a", offersLocked(false, pin, hidden))))
+            assertFalse(page.offersLocked(OfferPrivacy("a", offersLocked(true, pin, hidden))))
+        }
+        assertFalse(state.offersLocked(null))
+        assertFalse(state.offersLocked(OfferPrivacy(null, true)))
+        assertFalse(state.copy(choices = ExtensionChoices(false, true)).offersLocked(OfferPrivacy("a", true)))
+    }
+
+    @Test fun onlyAnOfferOfTheEnabledOfficialRepositoryHasAPicture() {
+        val listed = item.copy(remote = io.grimoire.app.extension.repo.RemoteExtension(
+            "Book", "one", "en", "", 1, "1", "one.apk", "https://example.org/one.apk", iconUrl = "https://example.org/one.png",
+        ))
+        val official = RepoOffer("official", "Library", listOf(listed), OfferEndpoint.Official,
+            localUrl = OfferEndpoint.Official.url, localEnabled = true)
+        assertEquals("https://example.org/one.png", official.iconUrl(listed))
+        assertNull(official.iconUrl(item))
+        assertNull(official.copy(localEnabled = false).iconUrl(listed))
+        assertNull(official.copy(localUrl = null).iconUrl(listed))
+        assertNull(custom.copy(extensions = listOf(listed)).iconUrl(listed))
+        assertNull(custom.copy(extensions = listOf(listed), localUrl = endpoint.url, localEnabled = true).iconUrl(listed))
     }
 }

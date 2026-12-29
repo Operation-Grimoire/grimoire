@@ -43,4 +43,7 @@
     <string name="extsync_stays">Zostaje na tym urządzeniu</string>
     <string name="extsync_review">Sprawdź</string>
     <string name="extsync_bad_address">Ten telefon nie może użyć adresu repozytorium w tej postaci. Nic się nie zmieniło.</string>
+    <string name="extsync_dismissed">Odrzucone propozycje</string>
+    <string name="extsync_show_again">Pokaż ponownie</string>
+    <string name="extsync_locked">Propozycje pojawią się po odblokowaniu ukrytych kategorii.</string>
 </resources>

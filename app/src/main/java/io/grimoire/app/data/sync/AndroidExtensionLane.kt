@@ -140,6 +140,32 @@ class AndroidExtensionLane internal constructor(
         current.value = session.copy(choices = prefs.choices.first())
     }
 
+    /** The reader wants offers they turned down again. */
+    internal suspend fun restore(owner: ExtensionOwner, tokens: Set<String>) = mutex.withLock {
+        val session = current.value?.takeIf { it.owner === owner } ?: return@withLock
+        prefs.restore(tokens)
+        current.value = session.copy(choices = prefs.choices.first())
+    }
+
+    /** Caller holds mutex, after a pull of the whole account ended. A removal still waiting to be sent counts as made. */
+    private suspend fun sortDismissals() {
+        val session = current.value?.takeIf { it.choices.enabled && it.choices.unsorted.isNotEmpty() } ?: return
+        val live = store.transaction {
+            val saved = state()
+            if (saved?.account != session.owner.account || saved.fullResync || saved.cursor == null) return@transaction null
+            val here = storedRepos().filter { it.added }.mapTo(hashSetOf()) { it.repoId }
+            storedSources().filter { it.installed }.mapTo(here) { it.sourceId }
+            for (waiting in queuedExtensions(0, Int.MAX_VALUE)) when (val edit = waiting.edit) {
+                is SyncEdit.PutRepo -> if (edit.added == false) here -= edit.repoId
+                is SyncEdit.PutSource -> if (edit.installed == false) SyncRepoUrls.sourceIdForPackage(edit.packageName)?.let { here -= it }
+                else -> Unit
+            }
+            here
+        } ?: return
+        prefs.sort(live)
+        current.value = session.copy(choices = prefs.choices.first())
+    }
+
     /** Caller holds mutex. Read one completed account snapshot, never half of a full scan. */
     private suspend fun refresh() {
         val active = current.value ?: return
@@ -176,6 +202,7 @@ class AndroidExtensionLane internal constructor(
                     val installed = items.filter { it.repoIndexUrl?.let(localAddresses::identity) !in limited }
                     engine.seedExtensionsAfterPull(repos, installed, pushNow = false)
                     engine.fillMissingPlatformSlots(repos)
+                    if (report.extensionFailure == null) sortDismissals()
                 }
                 if (report.extensionFailure == null && report.extensionRetryAtMillis == null &&
                     store.transaction { hasActionableExtensionEdits() }
@@ -208,7 +235,7 @@ class AndroidExtensionLane internal constructor(
         ticket: ExtensionMutation,
         local: suspend (SyncSql) -> Boolean,
         writes: List<suspend SyncTransaction.() -> QueuedEdit?>,
-        dismiss: String? = null,
+        removed: String? = null,
         enrolled: String? = null,
     ): Boolean = mutex.withLock {
         val active = current.value?.takeIf { it.owner === ticket.owner }
@@ -236,7 +263,7 @@ class AndroidExtensionLane internal constructor(
         if (saved && active != null) {
             if (queue) active.wake()
             try {
-                dismiss?.let { prefs.dismiss(setOf(it)) }
+                removed?.let { prefs.removed(it) }
                 enrolled?.let { prefs.enrolled(it) }
                 refresh()
             } catch (e: CancellationException) {
@@ -333,7 +360,7 @@ class AndroidExtensionLane internal constructor(
             true
         }, listOf({
             if (id == null) null else removeKnownPackage(pkg, RecordRef(RecordKind.SOURCE, id))
-        }), dismiss = id)
+        }), removed = id)
     }
 
     /** Check the account in the same transaction even if journaling the intent failed.

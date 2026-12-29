@@ -43,4 +43,7 @@
     <string name="extsync_stays">Остаётся на этом устройстве</string>
     <string name="extsync_review">Проверить</string>
     <string name="extsync_bad_address">Этот телефон не может использовать адрес репозитория в точности как указано. Ничего не изменилось.</string>
+    <string name="extsync_dismissed">Отклонённые предложения</string>
+    <string name="extsync_show_again">Показать снова</string>
+    <string name="extsync_locked">Предложения появятся после разблокировки скрытых категорий.</string>
 </resources>

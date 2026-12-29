@@ -2,12 +2,20 @@ package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.api.model.lang.Language
 import io.grimoire.api.model.novel.Novel
+import io.grimoire.app.data.preferences.IncognitoFile
+import io.grimoire.app.data.preferences.IncognitoManager
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class NovelRefreshMetadataTest {
+    @get:Rule val folder = TemporaryFolder()
+
     @Test fun aPrivateOrDelayedRefreshKeepsTheLastPublicAccessTime() {
-        val privacy = io.grimoire.app.data.preferences.IncognitoManager()
+        val privacy = IncognitoManager(IncognitoFile(File(folder.root, "incognito")))
         val public = privacy.period.value
         assertTrue(public.accessTime(public, null) > 0)
         privacy.set(true)
@@ -16,7 +24,7 @@ class NovelRefreshMetadataTest {
         val novel = Novel(url = "book", title = "New source title", language = Language.UNKNOWN)
         val row = novel.toEntity(7, 42, false, lastAccessedAt = private.accessTime(private, 120L))
         assertEquals(120L, row.lastAccessedAt)
-        privacy.set(false)
+        runBlocking { privacy.set(false).join() }
         assertEquals(120L, private.accessTime(privacy.period.value, 120L))
         assertEquals(120L, public.accessTime(privacy.period.value, 120L))
     }

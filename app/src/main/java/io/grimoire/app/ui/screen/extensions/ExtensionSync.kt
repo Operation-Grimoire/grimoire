@@ -5,6 +5,7 @@ import io.grimoire.app.BuildConfig
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.preferences.ExtensionChoices
+import io.grimoire.app.data.sync.ExtensionOwner
 import io.grimoire.app.extension.InstallGuard
 import io.grimoire.app.extension.repo.ExtensionRepository
 import kotlinx.coroutines.flow.map
@@ -17,6 +18,7 @@ internal interface ExtensionSync {
     val state: StateFlow<ExtensionSyncState?>
     fun answer(enabled: Boolean)
     fun dismiss(offer: RepoOffer)
+    fun restore(offer: DismissedOffer)
 
     // Use the supplied snapshot. Recheck request.requireCurrent() after suspension and
     // immediately before each request or local write. Carry installGuard through staging.
@@ -30,17 +32,41 @@ internal data class ExtensionSyncState(
     val account: String,
     val choices: ExtensionChoices,
     val offers: List<RepoOffer> = emptyList(),
+    val dismissed: List<DismissedOffer> = emptyList(),
     val localOnlyUrls: Set<String> = emptySet(),
     val excessUrls: Set<String> = emptySet(),
     val extensionLimit: Boolean = false,
     val systemInstaller: Boolean = false,
 ) {
     fun visibleOffers(privacy: OfferPrivacy?) = if (privacy?.allows(account) == true && choices.enabled) {
-        offers.filter { it.newRepo || it.enrolled }
+        offers.filter { it.shows }
     } else {
         emptyList()
     }
+
+    /**
+     * Whether locked hidden categories keep offers from showing. True no matter if there is an offer, so
+     * saying it tells nobody that one is waiting. False while the switch is off, or before the lock is known.
+     */
+    fun offersLocked(privacy: OfferPrivacy?) =
+        choices.enabled && privacy?.account == account && privacy.locked
+
+    /** Under the same rule as the offers themselves. */
+    fun visibleDismissed(privacy: OfferPrivacy?) =
+        if (privacy?.allows(account) == true && choices.enabled) dismissed else emptyList()
 }
+
+/** An offer the reader turned down that shows again as soon as they want it back. */
+internal data class DismissedOffer(
+    val token: String,
+    val name: String,
+    /** The host of a repository, or the repository an extension is from. Never a whole address. */
+    val from: String,
+    /** Null for a repository. */
+    val lang: String? = null,
+    /** The session it was shown in. Null in screen tests only. */
+    val owner: ExtensionOwner? = null,
+)
 
 /** The shared adapter decodes the platform key. Copy its bytes into immutable, canonical hex. */
 @JvmInline
@@ -83,8 +109,13 @@ internal data class RepoOffer(
     val official get() = endpoint === OfferEndpoint.Official
     val enrolled get() = localEnabled && localUrl == endpoint.url
     val newRepo get() = !official && localUrl == null
+    /** An offer of a repository that is off here does not show. */
+    val shows get() = newRepo || enrolled
     val usable get() = (endpoint as? OfferEndpoint.Custom)?.usable != false
     val direct get() = usable && enrolled && extensions.size == 1
+
+    /** From the official repository's own catalogue, which only an offer of that repository carries. */
+    fun iconUrl(extension: OfferedExtension) = extension.remote?.iconUrl?.takeIf { official && enrolled }
 }
 
 internal data class OfferedExtension(

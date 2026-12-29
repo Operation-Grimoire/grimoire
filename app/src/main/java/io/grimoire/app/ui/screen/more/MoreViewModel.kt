@@ -92,10 +92,12 @@ class MoreViewModel @Inject constructor(
 
     private val excludeHidden = authManager.isUnlocked.map { !it }.distinctUntilChanged()
 
-    /** Session-scoped incognito state; while on, no reading/browsing history is recorded. */
+    /** On until the reader turns it off, also after a restart. While on, no reading/browsing history is recorded. */
     val incognito: StateFlow<Boolean> = incognitoManager.enabled
 
-    fun toggleIncognito() = incognitoManager.toggle()
+    fun toggleIncognito() {
+        incognitoManager.toggle()
+    }
 
     val activeDownloadCount = excludeHidden
         .flatMapLatest {
