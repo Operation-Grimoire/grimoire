@@ -1,5 +1,6 @@
 package io.grimoire.app.data.download
 
+import io.grimoire.app.data.local.entity.ChapterEntity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
@@ -9,6 +10,68 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DownloadDrainTest {
+    private fun row(id: Long, book: Long = 1, status: ChapterDownloadStatus = ChapterDownloadStatus.NONE) =
+        ChapterEntity(id = id, novelId = book, url = "/$id", name = "Chapter $id", downloadStatus = status.ordinal)
+
+    @Test fun cancellingWhileFullTrimsOnlyEarlierRequests() = runBlocking {
+        val writes = DownloadQueueWrites(this)
+        val saved = mutableListOf<Long>()
+        var full = true
+        fun ask(vararg chapters: ChapterEntity) = writes.request(chapters.toList()) { remaining ->
+            if (full) throw java.io.IOException("ENOSPC")
+            saved.addAll(remaining.map { it.id })
+        }
+        ask(row(1), row(2), row(3, 2), row(4, 3))
+        ask(row(1))
+        writes.cancel({ listOf(row(1)) }) { throw java.io.IOException("ENOSPC") }
+        writes.cancelAll(2) {}
+        writes.cancelAll(3, visible = { false }) { fail("A relocked book cannot be edited") }
+        // A new request after the cancellation must still be honored.
+        ask(row(1)).join()
+        full = false
+        writes.resume {}.join()
+        writes.resume {}.join()
+        assertEquals(listOf(2L, 4L, 1L), saved)
+    }
+
+    @Test fun cancelAllDuringASecondPauseDropsBothRequestsAndRetries() = runBlocking {
+        val writes = DownloadQueueWrites(this)
+        var attempts = 0
+        fun full(): Nothing {
+            attempts++
+            throw java.io.IOException("ENOSPC")
+        }
+        writes.request(listOf(row(1))) { full() }
+        writes.retryBook(1) { full() }
+        writes.resume { fail("Still full") }.join()
+        assertEquals(3, attempts)
+        writes.cancelAll {}
+        var resumed = false
+        writes.resume { resumed = true }.join()
+        assertTrue(resumed)
+        assertEquals(3, attempts)
+    }
+
+    @Test fun cancellingFailuresKeepsFreshRequestsAndFiltersBookRetries() = runBlocking {
+        val writes = DownloadQueueWrites(this)
+        var full = true
+        val saved = mutableListOf<Long>()
+        writes.request(listOf(row(1), row(2, status = ChapterDownloadStatus.REDOWNLOAD_ERROR))) { remaining ->
+            if (full) throw java.io.IOException("ENOSPC")
+            saved.addAll(remaining.map { it.id })
+        }
+        for (book in 1L..3L) writes.retryBook(book) { excluded ->
+            if (full) throw java.io.IOException("ENOSPC")
+            saved.addAll(listOf(10 * book, 10 * book + 1).filterNot { it in excluded })
+        }
+        writes.cancelAll(1, failedOnly = true) {}
+        writes.cancel({ listOf(row(20, 2)) }) {}
+        writes.cancelAll(3) {}.join()
+        full = false
+        writes.resume {}.join()
+        assertEquals(listOf(1L, 21L), saved)
+    }
+
     @Test
     fun noSpaceDuringCleanupDoesNotLoseCancellationOrLoop() = runBlocking {
         var pauses = 0
@@ -32,7 +95,7 @@ class DownloadDrainTest {
         var pauses = 0
         var calls = 0
         val writes = DownloadQueueWrites(this) { pauses++ }
-        writes.submit(retryAfterSpace = true) {
+        writes.request(listOf(row(1))) {
             if (++calls == 1) throw java.io.IOException("ENOSPC")
         }.join()
         writes.await()

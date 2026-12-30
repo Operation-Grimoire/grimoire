@@ -127,10 +127,10 @@ class DownloadManager @Inject constructor(
     }
 
     fun enqueue(chapters: List<ChapterEntity>, force: Boolean = false) {
-        queueWrites.submit(retryAfterSpace = true) {
+        queueWrites.request(chapters) { pending ->
             forgetFinishedRuns()
             downloadQueue.writeRequest {
-                requestWriter.enqueue(chapters, force, startService = true)
+                requestWriter.enqueue(pending, force, startService = true)
             }
         }
         // Reserve the foreground slot now; the service awaits eligibility and writes.
@@ -158,18 +158,18 @@ class DownloadManager @Inject constructor(
     fun cancel(chapter: ChapterEntity) = cancelDownloads(listOf(chapter))
 
     fun cancelDownloads(chapters: List<ChapterEntity>) {
-        queueWrites.submit {
-            requestWriter.editableChapters(chapters).map { it.id }.chunked(999).forEach { chapterDao.cancelDownloads(it) }
+        queueWrites.cancel({ requestWriter.editableChapters(chapters) }) { editable ->
+            editable.map { it.id }.chunked(999).forEach { chapterDao.cancelDownloads(it) }
         }
     }
 
     fun cancelAll(novelId: Long) {
-        queueWrites.submit { if (requestWriter.visible(novelId)) chapterDao.cancelAllQueued(novelId) }
+        queueWrites.cancelAll(novelId, visible = requestWriter::visible) { chapterDao.cancelAllQueued(novelId) }
     }
 
     /** Cancels queued and active rows; an active response is discarded when it returns. */
     fun cancelAll() {
-        queueWrites.submit { chapterDao.cancelAllQueuedDownloads() }
+        queueWrites.cancelAll { chapterDao.cancelAllQueuedDownloads() }
     }
 
     fun moveToTopOfQueue(novelId: Long) {
@@ -187,8 +187,8 @@ class DownloadManager @Inject constructor(
     fun deleteDownload(chapter: ChapterEntity) = deleteDownloads(listOf(chapter))
 
     fun deleteDownloads(chapters: List<ChapterEntity>) {
-        queueWrites.submit {
-            requestWriter.editableChapters(chapters).forEach { chapter ->
+        queueWrites.cancel({ requestWriter.editableChapters(chapters) }) { editable ->
+            editable.forEach { chapter ->
                 chapterDao.deleteDownload(chapter.id)
                 chapterImageStore.deleteChapter(chapter.novelId, chapter.url)
             }
@@ -196,12 +196,18 @@ class DownloadManager @Inject constructor(
     }
 
     fun retryChapter(chapter: ChapterEntity) {
-        queueWrites.submit(retryAfterSpace = true) { forgetFinishedRuns(); requestWriter.retryChapter(chapter) }
+        queueWrites.request(listOf(chapter)) { pending ->
+            forgetFinishedRuns()
+            requestWriter.retryChapter(pending.single())
+        }
         requestServiceStart()
     }
 
     fun retryAll(novelId: Long) {
-        queueWrites.submit(retryAfterSpace = true) { forgetFinishedRuns(); requestWriter.retryAll(novelId) }
+        queueWrites.retryBook(novelId) { excluded ->
+            forgetFinishedRuns()
+            downloadQueue.writeRequest { requestWriter.retryAll(novelId, excluded) }
+        }
         requestServiceStart()
     }
 
@@ -220,7 +226,9 @@ class DownloadManager @Inject constructor(
     }
 
     fun cancelAllFailed(novelId: Long) {
-        queueWrites.submit { chapterDao.cancelAllFailed(novelId, authManager.isUnlocked.value) }
+        queueWrites.cancelAll(novelId, failedOnly = true, visible = requestWriter::visible) {
+            chapterDao.cancelAllFailed(novelId, authManager.isUnlocked.value)
+        }
     }
 
     internal suspend fun processServiceQueue(

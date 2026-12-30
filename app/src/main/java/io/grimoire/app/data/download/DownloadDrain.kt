@@ -3,6 +3,7 @@ package io.grimoire.app.data.download
 import android.database.sqlite.SQLiteFullException
 import android.system.ErrnoException
 import android.system.OsConstants
+import io.grimoire.app.data.local.entity.ChapterEntity
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -69,24 +70,93 @@ internal class DownloadQueueWrites(
     private val onFull: suspend () -> Unit = {},
 ) {
     private val mutex = Mutex()
-    // A first write may fail before even one request is durable. Replay only on explicit Resume.
-    private val deferred = ArrayDeque<suspend () -> Unit>()
 
-    fun submit(retryAfterSpace: Boolean = false, block: suspend () -> Unit) =
+    // These requests never reached Room. Change them under the same lock as the
+    // corresponding database cancellation, before a later Resume can replay them.
+    private sealed interface Pending {
+        suspend fun write()
+
+        class Chapters(var rows: List<ChapterEntity>, val save: suspend (List<ChapterEntity>) -> Unit) : Pending {
+            override suspend fun write() = save(rows)
+
+            fun remove(matches: (ChapterEntity) -> Boolean): Boolean {
+                rows = rows.filterNot(matches)
+                return rows.isEmpty()
+            }
+        }
+
+        class RetryBook(val id: Long, val save: suspend (Set<Long>) -> Unit) : Pending {
+            val excluded = mutableSetOf<Long>()
+            override suspend fun write() = save(excluded)
+        }
+    }
+
+    private val deferred = ArrayDeque<Pending>()
+
+    fun submit(block: suspend () -> Unit) = submit(null, block)
+
+    private fun submit(request: Pending?, block: suspend () -> Unit) =
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
                 withContext(Dispatchers.IO) {
                     withDownloadSpace({
-                        if (retryAfterSpace) deferred.addLast(block)
+                        if (request != null) deferred.addLast(request)
                         onFull()
                     }, block)
                 }
             }
         }
 
+    fun request(chapters: List<ChapterEntity>, write: suspend (List<ChapterEntity>) -> Unit) =
+        request(Pending.Chapters(chapters, write))
+
+    fun retryBook(novelId: Long, write: suspend (Set<Long>) -> Unit) =
+        request(Pending.RetryBook(novelId, write))
+
+    private fun request(pending: Pending) = submit(pending, pending::write)
+
+    fun cancel(
+        editable: suspend () -> List<ChapterEntity>,
+        persist: suspend (List<ChapterEntity>) -> Unit,
+    ) = submit {
+        val chapters = editable()
+        if (deferred.isNotEmpty()) {
+            val ids = chapters.mapTo(mutableSetOf()) { it.id }
+            val books = chapters.groupBy { it.novelId }
+            deferred.removeAll { request ->
+                when (request) {
+                    is Pending.Chapters -> request.remove { it.id in ids }
+                    is Pending.RetryBook -> {
+                        books[request.id]?.mapTo(request.excluded) { it.id }
+                        false
+                    }
+                }
+            }
+        }
+        persist(chapters)
+    }
+
+    fun cancelAll(
+        novelId: Long? = null,
+        failedOnly: Boolean = false,
+        visible: suspend (Long) -> Boolean = { true },
+        persist: suspend () -> Unit,
+    ) = submit {
+        if (novelId != null && !visible(novelId)) return@submit
+        if (novelId == null) deferred.clear() else deferred.removeAll { request ->
+            when (request) {
+                is Pending.Chapters -> request.remove {
+                    it.novelId == novelId && (!failedOnly || it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS)
+                }
+                is Pending.RetryBook -> request.id == novelId
+            }
+        }
+        persist()
+    }
+
     fun resume(afterWrites: suspend () -> Unit) = submit {
         while (deferred.isNotEmpty()) {
-            deferred.first().invoke()
+            deferred.first().write()
             deferred.removeFirst()
         }
         afterWrites()

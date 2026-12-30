@@ -63,9 +63,16 @@ internal class DownloadRequestWriter(
         ) onAccepted()
     }
 
-    suspend fun retryAll(novelId: Long) {
-        if (canManageDownloads(chapterSource(novelId)) && chapterDao.retryAllFailed(novelId, unlocked()) > 0) {
-            onAccepted()
+    suspend fun retryAll(novelId: Long, excluded: Set<Long> = emptySet()) {
+        if (!canManageDownloads(chapterSource(novelId))) return
+        if (excluded.isEmpty()) {
+            if (chapterDao.retryAllFailed(novelId, unlocked()) > 0) onAccepted()
+            return
         }
+        // A partial cancellation while paused must survive a deferred whole-book retry.
+        val remaining = chapterDao.getChapterMetadataOnce(novelId).filter {
+            it.id !in excluded && it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS
+        }
+        enqueue(remaining, force = true, startService = true)
     }
 }

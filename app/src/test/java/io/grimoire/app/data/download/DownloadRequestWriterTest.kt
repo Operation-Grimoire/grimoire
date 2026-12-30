@@ -12,6 +12,17 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 
 class DownloadRequestWriterTest {
+    @Test fun aPartialBookRetryLeavesCancelledErrorsAndSavedTextAlone() = runBlocking {
+        val fixture = Fixture()
+        fixture.rows[3] = chapter(3, ChapterDownloadStatus.ERROR)
+        fixture.rows[4] = chapter(4, ChapterDownloadStatus.REDOWNLOAD_ERROR).copy(novelId = 3)
+        fixture.rows[5] = chapter(5, ChapterDownloadStatus.DOWNLOADED).copy(novelId = 3)
+        fixture.writer.retryAll(3, excluded = setOf(3L))
+        assertEquals(ChapterDownloadStatus.ERROR.ordinal, fixture.rows.getValue(3).downloadStatus)
+        assertEquals(ChapterDownloadStatus.REDOWNLOAD_QUEUED.ordinal, fixture.rows.getValue(4).downloadStatus)
+        assertEquals(ChapterDownloadStatus.DOWNLOADED.ordinal, fixture.rows.getValue(5).downloadStatus)
+    }
+
     @Test
     fun relockingAShelfBlocksStaleActionsButAllowsAutomaticDownloads() = runBlocking {
         val fixture = Fixture(hidden = true)
@@ -167,6 +178,7 @@ class DownloadRequestWriterTest {
                     val ids = args[0] as List<Long>
                     ids.count { id -> rows[id]?.let { !it.locked && it.downloadStatus in ChapterDownloadStatus.QUEUED_ORDINALS } == true }
                 }
+                "getChapterMetadataOnce" -> rows.values.filter { it.novelId == args[0] }
                 "retryDownload" -> retry(args[0] as Long)
                 "retryAllFailed" -> rows.values.filter { it.novelId == args[0] }.sumOf { retry(it.id) }
                 else -> error("Unexpected DAO call: $method")

@@ -92,10 +92,14 @@ UNIT_TESTS = {
     "io.grimoire.app.data.download.DownloadDrainTest": (
         "noSpaceDuringCleanupDoesNotLoseCancellationOrLoop",
         "aFullDiskDoesNotEscapeTheQueueWriter",
+        "cancellingWhileFullTrimsOnlyEarlierRequests",
+        "cancelAllDuringASecondPauseDropsBothRequestsAndRetries",
+        "cancellingFailuresKeepsFreshRequestsAndFiltersBookRetries",
     ),
     "io.grimoire.app.data.download.DownloadRequestWriterTest": (
         "relockingAShelfBlocksStaleActionsButAllowsAutomaticDownloads",
         "automaticRequestsWakeOnlyAnUnpausedForegroundQueue",
+        "aPartialBookRetryLeavesCancelledErrorsAndSavedTextAlone",
         "relockedRefreshCannotBeRetriedFromAStaleSelectionOrByBook",
         "retryAfterAChapterRelocksCannotResumeAnUnrelatedPausedQueue",
     ),
