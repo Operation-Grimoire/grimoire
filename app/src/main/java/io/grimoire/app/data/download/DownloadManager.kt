@@ -187,7 +187,7 @@ class DownloadManager @Inject constructor(
     fun deleteDownload(chapter: ChapterEntity) = deleteDownloads(listOf(chapter))
 
     fun deleteDownloads(chapters: List<ChapterEntity>) {
-        queueWrites.cancel({ requestWriter.editableChapters(chapters) }) { editable ->
+        queueWrites.cancel({ requestWriter.editableChapters(chapters) }, retryOnFull = false) { editable ->
             editable.forEach { chapter ->
                 chapterDao.deleteDownload(chapter.id)
                 chapterImageStore.deleteChapter(chapter.novelId, chapter.url)

@@ -92,6 +92,7 @@ internal class DownloadQueueWrites(
     }
 
     private val deferred = ArrayDeque<Pending>()
+    private val cancellations = ArrayDeque<suspend (Set<Long>) -> Unit>()
 
     fun submit(block: suspend () -> Unit) = submit(null, block)
 
@@ -99,6 +100,7 @@ internal class DownloadQueueWrites(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
                 withContext(Dispatchers.IO) {
+                    if (request != null && cancellations.isNotEmpty()) return@withContext deferred.addLast(request)
                     withDownloadSpace({
                         if (request != null) deferred.addLast(request)
                         onFull()
@@ -117,6 +119,7 @@ internal class DownloadQueueWrites(
 
     fun cancel(
         editable: suspend () -> List<ChapterEntity>,
+        retryOnFull: Boolean = true,
         persist: suspend (List<ChapterEntity>) -> Unit,
     ) = submit {
         val chapters = editable()
@@ -133,7 +136,13 @@ internal class DownloadQueueWrites(
                 }
             }
         }
-        persist(chapters)
+        withDownloadSpace({
+            val ids = chapters.mapTo(mutableSetOf()) { it.id }
+            if (retryOnFull) cancellations.addLast { newer ->
+                if (!newer.containsAll(ids)) persist(editable().filter { it.id in ids && it.id !in newer })
+            }
+            onFull()
+        }) { persist(chapters) }
     }
 
     fun cancelAll(
@@ -151,10 +160,18 @@ internal class DownloadQueueWrites(
                 is Pending.RetryBook -> request.id == novelId
             }
         }
-        persist()
+        withDownloadSpace({
+            cancellations.addLast { if (novelId == null || visible(novelId)) persist() }
+            onFull()
+        }, persist)
     }
 
     fun resume(afterWrites: suspend () -> Unit) = submit {
+        val newer = deferred.filterIsInstance<Pending.Chapters>().flatMap { it.rows }.mapTo(mutableSetOf()) { it.id }
+        while (cancellations.isNotEmpty()) {
+            cancellations.first().invoke(newer)
+            cancellations.removeFirst()
+        }
         while (deferred.isNotEmpty()) {
             deferred.first().write()
             deferred.removeFirst()

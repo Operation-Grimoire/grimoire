@@ -92,6 +92,9 @@ UNIT_TESTS = {
     "io.grimoire.app.data.download.DownloadDrainTest": (
         "noSpaceDuringCleanupDoesNotLoseCancellationOrLoop",
         "aFullDiskDoesNotEscapeTheQueueWriter",
+        "cancellationAfterPartialReplaySurvivesAnotherFullDisk",
+        "cancellationReplayRechecksAccessAndNeverRepeatsADeletion",
+        "aLaterRequestWinsAfterCancellationAndResumeBothRunOutOfSpace",
         "cancellingWhileFullTrimsOnlyEarlierRequests",
         "cancelAllDuringASecondPauseDropsBothRequestsAndRetries",
         "cancellingFailuresKeepsFreshRequestsAndFiltersBookRetries",

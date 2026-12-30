@@ -10,6 +10,67 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DownloadDrainTest {
+    @Test fun cancellationAfterPartialReplaySurvivesAnotherFullDisk() = runBlocking {
+        val writes = DownloadQueueWrites(this)
+        val queued = mutableSetOf<Long>()
+        var roomFor = 0L
+        for (id in 1L..2L) writes.request(listOf(row(id))) {
+            if (id > roomFor) throw java.io.IOException("ENOSPC")
+            queued.add(id)
+        }.join()
+        roomFor = 1
+        writes.resume { fail("Second write should still be out of space") }.join()
+        assertEquals(setOf(1L), queued)
+        writes.cancel({ listOf(row(1, status = ChapterDownloadStatus.QUEUED)) }) { selected ->
+            if (roomFor == 1L) throw java.io.IOException("ENOSPC")
+            queued.removeAll(selected.map { it.id }.toSet())
+        }.join()
+        roomFor = 2
+        var started = emptySet<Long>()
+        writes.resume { started = queued.toSet() }.join()
+        assertEquals(setOf(2L), started)
+    }
+
+    @Test fun aLaterRequestWinsAfterCancellationAndResumeBothRunOutOfSpace() = runBlocking {
+        val writes = DownloadQueueWrites(this)
+        val queued = mutableSetOf(1L, 2L)
+        var full = true
+        writes.cancel({ listOf(row(1), row(2)) }) { selected ->
+            if (full) throw java.io.IOException("ENOSPC")
+            queued.removeAll(selected.map { it.id }.toSet())
+        }.join()
+        writes.resume { fail("Cancellation still needs space") }.join()
+        full = false
+        writes.request(listOf(row(1, status = ChapterDownloadStatus.QUEUED))) {
+            // The request still sees a queued row, so the writer need not insert it again.
+            assertTrue(1L in queued)
+        }.join()
+        var started = emptySet<Long>()
+        writes.resume { started = queued.toSet() }.join()
+        assertEquals(setOf(1L), started)
+    }
+
+    @Test fun cancellationReplayRechecksAccessAndNeverRepeatsADeletion() = runBlocking {
+        val writes = DownloadQueueWrites(this)
+        var full = true
+        val cancelled = mutableListOf<Long>()
+        writes.cancel({ if (full) listOf(row(1), row(2)) else listOf(row(2), row(3)) }) { chapters ->
+            if (full) throw java.io.IOException("ENOSPC")
+            cancelled.addAll(chapters.map { it.id })
+        }
+        writes.cancelAll(4, visible = { full }) {
+            if (full) throw java.io.IOException("ENOSPC")
+            fail("A relocked book is no longer editable")
+        }
+        writes.cancel({ listOf(row(5)) }, retryOnFull = false) {
+            if (full) throw java.io.IOException("ENOSPC")
+            fail("Deletion must never be replayed")
+        }.join()
+        full = false
+        writes.resume {}.join()
+        assertEquals(listOf(2L), cancelled)
+    }
+
     private fun row(id: Long, book: Long = 1, status: ChapterDownloadStatus = ChapterDownloadStatus.NONE) =
         ChapterEntity(id = id, novelId = book, url = "/$id", name = "Chapter $id", downloadStatus = status.ordinal)
 
