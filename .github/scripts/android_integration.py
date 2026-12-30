@@ -72,6 +72,7 @@ UNIT_TESTS = {
         "notifyOnlyOnceForEachTerminalFailureUntilRecovery",
     ),
     "io.grimoire.app.data.backup.LibraryRestoreTest": (
+        "privateMarksFollowTheExistingBookWithoutExposingItsShelf",
         "anOlderCompleteLockCanInitializeAnUnconfiguredDeviceOnce",
         "anOldLockNeverReplacesTheLocalLockOrEnablesBiometrics",
         "anIncompleteLegacyLockLeavesPinSetupAvailable",
@@ -149,6 +150,8 @@ UNIT_TESTS = {
     ),
     "io.grimoire.app.data.local.SourceIdMappingTest": (
         "restoreKeepsEachDistinctSourceOnACombinedCollision",
+        "restoreMergesOneLegacyCopyIntoTheMigratedBook",
+        "restoreMatchesOnlyOneToOneAcrossBothLibraries",
     ),
     "io.grimoire.app.data.local.dao.ChapterReadQueriesTest": (
         "downloadLookupDetectsASecondRowOnlyWithinTheRequestedBook",

@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.app.data.libraryupdate.isEligibleForLibrarySync
+import io.grimoire.app.data.local.InstalledSourceIdentity
+import io.grimoire.app.data.local.restoreSourceIds
 import io.grimoire.app.data.local.entity.NovelEntity
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -13,6 +15,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryRestoreTest {
+
+    @Test fun privateMarksFollowTheExistingBookWithoutExposingItsShelf() {
+        val url = "https://source.test/book"
+        val sources = listOf(InstalledSourceIdentity(100, "https://source.test"))
+        val categories = RestoredCategories(emptyList(), setOf(42L))
+        val mark = BackupChapter("/1", "One", read = true, readProgress = 0.5f, privateMark = 2, privatePlace = true)
+        for (here in listOf(7L, 100L)) for (saved in listOf(7L, 8L, 100L)) {
+            val device = NovelEntity(id = 41, sourceId = here, url = url, title = "Here", categoryId = 42)
+            val key = saved to url
+            val target = restoreSourceIds(listOf(key), sources, setOf(here to url)).getValue(key)
+            val existing = device.takeIf { it.sourceId == target }
+            val backup = BackupNovel(target, url, "Book", chapters = listOf(mark))
+            val book = requireNotNull(mergeBackupNovel(backup, existing, categories.target(backup, existing?.categoryId)))
+            assertEquals(device.id, book.id)
+            assertEquals(device.categoryId, book.categoryId)
+            val public = mergeBackupChapter(mark.withoutPrivate(isHere = false), null, book.id)
+            assertTrue(!public.read && public.readProgress == 0f)
+            val restored = mergePrivate(mark, public, isNew = true)
+            assertEquals(device.id, restored.novelId)
+            assertTrue(restored.read && restored.readProgress == 0.5f)
+        }
+    }
 
     @Test fun aBackupWithOnlyTheFirstReadChapterCannotFinalizeAnOngoingWebNovel() {
         val here = NovelEntity(id = 1, sourceId = 7, url = "/book", title = "Book", favorite = true,

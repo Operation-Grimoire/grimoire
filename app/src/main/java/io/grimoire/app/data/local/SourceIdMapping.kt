@@ -19,16 +19,24 @@ internal fun resolveSourceId(sourceId: Long, novelUrl: String, sources: List<Ins
     return sources.singleOrNull { it.baseUrl?.toHttpUrlOrNull()?.host == host }?.id
 }
 
-/** Count a book present on both sides once. A collision must keep both original identities. */
+/** Match a unique book across libraries. If either side has siblings, only exact IDs are safe. */
 internal fun restoreSourceIds(
     keys: List<Pair<Long, String>>,
     sources: List<InstalledSourceIdentity>,
     existing: Set<Pair<Long, String>> = emptySet(),
 ): Map<Pair<Long, String>, Long> {
-    val resolved = (existing + keys).associateWith { (id, url) -> resolveSourceId(id, url, sources) ?: id }
-    val counts = resolved.entries.groupingBy { (key, target) -> target to key.second }.eachCount()
-    return resolved.mapValues { (key, target) ->
-        if (key !in existing && counts[target to key.second] == 1) target else key.first
+    fun resolved(key: Pair<Long, String>) = (resolveSourceId(key.first, key.second, sources) ?: key.first) to key.second
+
+    val saved = keys.associateWith(::resolved)
+    val counts = saved.values.groupingBy { it }.eachCount()
+    val local = existing.groupBy(::resolved)
+    return saved.mapValues { (key, target) ->
+        val matches = local[target].orEmpty()
+        when {
+            counts.getValue(target) > 1 || matches.size > 1 -> key.first
+            // A device may still have a legacy ID. Only the migration changes it.
+            else -> matches.singleOrNull()?.first ?: target.first
+        }
     }
 }
 
