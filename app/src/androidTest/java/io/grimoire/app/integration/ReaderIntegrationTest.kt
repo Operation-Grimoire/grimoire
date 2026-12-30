@@ -860,6 +860,9 @@ class ReaderIntegrationTest {
             compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
             waitText("Integration book")
         } finally {
+            // The Undo message survives its Activity and can cover the next test's chapter row.
+            val removal = bindings.libraryRemoval()
+            removal.removed.value?.let(removal::messageShown)
             hidden.lock()
         }
     }

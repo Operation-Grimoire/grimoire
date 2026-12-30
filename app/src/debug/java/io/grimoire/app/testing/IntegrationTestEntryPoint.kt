@@ -30,6 +30,7 @@ interface IntegrationTestEntryPoint {
     fun bookLocker(): io.grimoire.app.data.sync.BookLockerSync
     fun syncRunner(): io.grimoire.app.data.sync.SyncRunner
     fun libraryPreferences(): io.grimoire.app.data.preferences.LibraryPreferences
+    fun libraryRemoval(): io.grimoire.app.data.library.LibraryRemoval
     fun removedBookFiles(): io.grimoire.app.data.storage.RemovedBookFiles
     fun onboarding(): OnboardingPreferences
     fun reader(): ReaderPreferences
