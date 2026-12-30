@@ -53,6 +53,8 @@ TESTS = (
     "directReaderWebsiteClosesOnLockAndTheReaderKeepsItsPrompt",
     "browseOpensOnTheFirstTapAfterItsSavedBookLocks",
     "hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks",
+    "relockClosesRemovedHiddenBook",
+    "relockClosesRemovedHiddenBookWebsite",
     "backgroundLockClosesOnlyTheBookNowInAHiddenCategory",
     "relockingDismissesRemovalAndKeepsThePublicSelection",
     "recentsWaitsForAPublicFrameAfterRelock",

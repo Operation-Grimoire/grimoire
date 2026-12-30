@@ -760,6 +760,49 @@ class ReaderIntegrationTest {
         }
     }
 
+    @Test fun relockClosesRemovedHiddenBook() = journey("removed-hidden-book") {
+        removeHiddenBookAndRelock(website = false)
+    }
+
+    @Test fun relockClosesRemovedHiddenBookWebsite() = journey("removed-hidden-website") {
+        removeHiddenBookAndRelock(website = true)
+    }
+
+    private fun removeHiddenBookAndRelock(website: Boolean) {
+        val hidden = bindings.hiddenCategories()
+        val url = "https://books.example.test/book"
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = 7, url = url, title = "Private book",
+                favorite = true, categoryId = 7))
+        }
+        hidden.unlock()
+        try {
+            val nav = navigation()
+            compose.runOnIdle { nav.navigate("novel?pkg=missing.source&url=${Uri.encode(url)}&sourceId=7") }
+            val inLibrary = context.getString(R.string.content_description_in_library)
+            waitText(inLibrary)
+            compose.onNodeWithText(inLibrary).performClick()
+            waitText(context.getString(R.string.tour_step_novel_library_title))
+            val removed = io { requireNotNull(db.novelDao().catalogBook(2)) }
+            assertFalse(removed.novel.favorite)
+            assertTrue(removed.locked(unlocked = false))
+            if (website) {
+                compose.runOnIdle { nav.navigate("webview?url=${Uri.encode(url)}") }
+                waitText("books.example.test")
+            }
+            val screen = requireNotNull(activity)
+            screen.moveToState(Lifecycle.State.CREATED)
+            screen.onActivity { hidden.lock() }
+            screen.moveToState(Lifecycle.State.RESUMED)
+            compose.waitForIdle()
+            compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
+            waitText("Integration book")
+        } finally {
+            hidden.lock()
+        }
+    }
+
     @Test fun backgroundLockClosesOnlyTheBookNowInAHiddenCategory() = journey("background-detail") {
         val hidden = bindings.hiddenCategories()
         val row = NovelEntity(
