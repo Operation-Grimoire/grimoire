@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">Automática</string>
     <string name="reader_orientation_landscape">Paisagem</string>
     <string name="reader_orientation_portrait">Retrato</string>
+    <string name="reader_place_not_saved">Sua posição de leitura neste capítulo não é salva.</string>
     <string name="reader_position_lost">Não foi possível encontrar onde você estava neste capítulo</string>
     <string name="reader_reload_chapter">Recarregar capítulo</string>
     <string name="reader_settings_animate_grimoire">Animar a palavra “grimoire”</string>

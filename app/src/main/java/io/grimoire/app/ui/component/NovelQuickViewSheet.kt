@@ -67,7 +67,7 @@ fun NovelQuickViewSheet(
     packageName: String,
     novelUrl: String,
     onOpenDetails: () -> Unit,
-    onChapterClick: (chapterUrl: String) -> Unit,
+    onChapterClick: (ChapterEntity) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val vm = hiltViewModel<NovelQuickViewViewModel, NovelQuickViewViewModel.Factory>(
@@ -92,7 +92,7 @@ private fun QuickViewContent(
     locked: Boolean,
     packageName: String,
     onOpenDetails: () -> Unit,
-    onChapterClick: (String) -> Unit,
+    onChapterClick: (ChapterEntity) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -209,7 +209,7 @@ private fun QuickViewContent(
                             loading = isLoadingChapters,
                             onToggle = { chaptersExpanded = !chaptersExpanded },
                             onChapterClick = { chapter ->
-                                if (locked) prompt = true else dismissAndRun { onChapterClick(chapter.url) }
+                                if (locked) prompt = true else dismissAndRun { onChapterClick(chapter) }
                             },
                             onDownload = { if (locked) prompt = true else vm.downloadChapter(it) },
                             onCancelDownload = vm::cancelDownload,

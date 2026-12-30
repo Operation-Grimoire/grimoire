@@ -28,6 +28,7 @@ import io.grimoire.app.data.local.dao.ReadingPlaceDao
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.api.model.lang.Language
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.sharesAddressIn
 import io.grimoire.app.data.local.entity.ReaderTextAlign
 import io.grimoire.app.util.ContentLanguages
 import io.grimoire.reading.anchor.ReaderCheckpoints
@@ -46,8 +47,12 @@ import io.grimoire.reading.anchor.ReadingProjection
 import io.grimoire.reading.place.storedPlace
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
+import io.grimoire.reading.ChapterOrigin
+import io.grimoire.reading.LoadedChapter
+import io.grimoire.reading.decodeChapterContent
 import io.grimoire.reading.ChapterLoader
 import io.grimoire.reading.ChapterPageAccess
+import io.grimoire.reading.ChapterLoadException
 import io.grimoire.reading.ChapterLoadFailure
 import io.grimoire.app.data.local.entity.effectiveTotal
 import io.grimoire.api.source.SourceInfo
@@ -104,6 +109,8 @@ private const val TAG = "Reader"
 
 /** The reader was opened to go on where the novel was left. */
 private const val CONTINUED = "continued"
+/** Keep this page read-only on restore even if a sibling disappears in the meantime. */
+private const val READ_ONLY = "readOnly"
 /** The time of the last opening elsewhere that this device knew of when the reader asked to continue. */
 private const val KNOWN_OPENING = "knownOpening"
 
@@ -115,7 +122,7 @@ class ReaderViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val chapterDao: ChapterDao,
-    access: io.grimoire.app.data.library.LibraryAccess,
+    private val access: io.grimoire.app.data.library.LibraryAccess,
     private val acceptedReading: io.grimoire.app.data.reading.AcceptedReadingWrites,
     private val chapterLoader: ChapterLoader,
     checkpointDao: ReadingCheckpointDao,
@@ -155,6 +162,7 @@ class ReaderViewModel @Inject constructor(
     // Written back on every chapter change (navigatePrev/Next, TTS auto-advance), so
     // a process-death restore reopens the chapter the user is actually on rather than
     // the one they entered the reader with.
+    private val initialChapterId = savedStateHandle.get<Long>("chapterId")?.takeUnless { it == -1L }
     private val initialChapterUrl: String = checkNotNull(savedStateHandle["chapterUrl"])
 
     private val source get() = extensionManager.extensions.value
@@ -163,11 +171,19 @@ class ReaderViewModel @Inject constructor(
     private val _chapters = MutableStateFlow<List<ChapterEntity>>(emptyList())
     private val _currentIndex = MutableStateFlow(-1)
 
+    // Shared links have no navigable chapter list, address-based session or playback target.
+    private val _readOnlyChapter = MutableStateFlow<ChapterEntity?>(null)
+    internal val readOnlyChapter = _readOnlyChapter.asStateFlow()
+    private val _copyMissing = MutableStateFlow(false)
+    internal val copyMissing = _copyMissing.asStateFlow()
+
     /** Address of the open chapter on its website, or null when it has none. */
-    val chapterWebUrl: StateFlow<String?> = combine(_chapters, _currentIndex, extensionManager.extensions) { chapters, index, extensions ->
+    val chapterWebUrl: StateFlow<String?> = combine(
+        _chapters, _currentIndex, _readOnlyChapter, extensionManager.extensions,
+    ) { chapters, index, readOnly, extensions ->
         val baseUrl = extensions.firstOrNull { it.info.packageName == pkg }
             ?.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl
-        chapters.getOrNull(index)?.let { chapterWebUrl(it.url, baseUrl) }
+        (readOnly ?: chapters.getOrNull(index))?.let { chapterWebUrl(it.url, baseUrl) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val persistenceJob = SupervisorJob()
@@ -460,13 +476,12 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             ttsController.chapterContent.drop(1).collect { content ->
                 content ?: return@collect
-                val url = content.nowPlaying.chapterUrl
                 if (ttsController.state.value == TtsPlaybackState.IDLE) return@collect
                 val index = content.readerChapterIndex(pkg, _chapters.value)
                 if (index >= 0 && index != _currentIndex.value) {
                     flushProgress()
                     _currentIndex.value = index
-                    onChapterChanged(url)
+                    onChapterChanged(_chapters.value[index])
                     loadPages(preloaded = content)
                 }
             }
@@ -478,6 +493,7 @@ class ReaderViewModel @Inject constructor(
 
     fun retryLoad() {
         if (leaving || _isLoading.value) return
+        _readOnlyChapter.value?.let { return openReadOnly(it) }
         retryReaderLoad(_error.value, ::openInitialChapter, ::loadPages)
     }
 
@@ -510,16 +526,28 @@ class ReaderViewModel @Inject constructor(
             completionNovelKey = novel?.let { NovelKey(it.sourceId, it.url) }
             // Look in the current edition. Only metadata is needed until loadPages reads the body.
             val chapters = novel?.let { chapterDao.getChapterMetadataOnce(it.id) }.orEmpty().filter { it.url.isNotBlank() }
-            val index = chapters.indexOfFirst { it.url == initialChapterUrl }
-            if (novel == null || index < 0) {
+            val target = readerTarget(chapters, initialChapterUrl, initialChapterId)
+            if (novel == null || target == null) {
+                // A stale selection must never open a surviving sibling. Ordinary missing
+                // addresses keep their retry and open-book actions.
+                if (initialChapterId != null && (savedStateHandle.get<Boolean>(READ_ONLY) == true ||
+                        chapters.any { it.url == initialChapterUrl })) {
+                    _copyMissing.value = true
+                    return@launch
+                }
                 _error.value = ReaderLoadError.CHAPTER_MISSING
                 _isLoading.value = false
                 return@launch
             }
+            val index = target.index
             val chapter = chapters[index]
             novelIdForAlign = novel.id
             _textAlign.value = ReaderTextAlign.entries.getOrElse(novel.readerTextAlign) { ReaderTextAlign.AUTO }
             _novelLanguage.value = novel.language?.let { ContentLanguages.parse(it) }
+            if (target.readOnly || savedStateHandle.get<Boolean>(READ_ONLY) == true) {
+                openReadOnly(chapter)
+                return@launch
+            }
             // Only a successful lookup can start a continued opening. Failed tries leave no history.
             if (entered.canRecordIn(period) && savedStateHandle.get<Boolean>(CONTINUED) == true) {
                 continued = ContinuedOpening(incognitoManager.enabled::value) { private ->
@@ -625,7 +653,7 @@ class ReaderViewModel @Inject constructor(
                     flushProgress()
                     _chapters.value = freshChapters
                     _currentIndex.value = targetIndex
-                    onChapterChanged(targetChapter.url)
+                    onChapterChanged(targetChapter)
                     loadPages()
                 }
             }
@@ -638,7 +666,7 @@ class ReaderViewModel @Inject constructor(
                 leaveShownWhole()
                 flushProgress()
                 _currentIndex.value = index
-                onChapterChanged(_chapters.value[index].url)
+                onChapterChanged(_chapters.value[index])
                 loadPages()
             }
             ReaderOffer.Opened, null -> Unit
@@ -666,9 +694,10 @@ class ReaderViewModel @Inject constructor(
     }
 
     /** Updates process-death restore state and retires any initial Continue gate on chapter switch. */
-    private fun onChapterChanged(url: String) {
+    private fun onChapterChanged(chapter: ChapterEntity) {
         if (period.incognito) return
-        savedStateHandle["chapterUrl"] = url
+        savedStateHandle["chapterUrl"] = chapter.url
+        savedStateHandle["chapterId"] = chapter.id
         val active = continued ?: return
         savedStateHandle[CONTINUED] = false
         if (_content.value?.hasShownContent == true) active.chosen() else active.leftForOther()
@@ -731,6 +760,71 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
+    private suspend fun sourcePages(chapter: ChapterEntity, onFetch: () -> Unit): ChapterPageAccess {
+        extensionManager.awaitReady()
+        currentCoroutineContext().ensureActive()
+        val src = source
+        val pageSource = src as? PageListSource
+        return when {
+            src == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.SOURCE_UNAVAILABLE)
+            pageSource == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.PAGES_UNSUPPORTED)
+            else -> ChapterPageAccess.Available {
+                onFetch()
+                pageSource.getPageList(chapter.toChapter())
+            }
+        }
+    }
+
+    /** Without a ChapterKey there is no sibling lookup, image cache or writer, even after Incognito. */
+    private fun openReadOnly(chapter: ChapterEntity) {
+        if (savedStateHandle.get<Long>("chapterId") == chapter.id) savedStateHandle[READ_ONLY] = true
+        completionNovelKey = null
+        _chapters.value = emptyList()
+        _currentIndex.value = -1
+        _readOnlyChapter.value = chapter
+        _isLoading.value = true
+        _error.value = null
+        loadPagesJob = viewModelScope.launch {
+            var fromWeb = false
+            try {
+                val selection = access.sharedChapter(chapter)
+                if (selection == null) {
+                    _copyMissing.value = true
+                    return@launch
+                }
+                val stored = selection.stored
+                val loaded = if (stored != null) {
+                    withContext(Dispatchers.Default) { LoadedChapter(decodeChapterContent(stored), ChapterOrigin.SAVED) }
+                } else {
+                    // A null key bypasses all address-based storage, even if a sibling is saved.
+                    chapterLoader.load(key = null, readOnly = true) {
+                        if (pkg.isBlank() || sourceIdFor(pkg) != selection.sourceId) {
+                            ChapterPageAccess.Unavailable(ChapterLoadFailure.SOURCE_UNAVAILABLE)
+                        } else sourcePages(chapter) { fromWeb = true }
+                    }
+                }
+                val page = withContext(Dispatchers.Default) { readOnlyText(chapter.id, loaded) }
+                val saved = stored != null
+                if (page != null && chapterDao.isReadable(chapter.novelId, chapter.id, chapter.url, saved)) {
+                    _content.value = page
+                    _isLoading.value = false
+                    chapterDao.observeReadable(chapter.novelId, chapter.id, null, saved).first { !it }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w(TAG, "Shared chapter was not loaded", failure)
+                if (fromWeb || failure is ChapterLoadException) {
+                    _error.value = readerLoadError(failure, offline = fromWeb && connection.isOffline())
+                    _isLoading.value = false
+                    return@launch
+                }
+            }
+            _content.value = null
+            _copyMissing.value = true
+        }
+    }
+
     fun loadPages() = loadPages(preloaded = null)
 
     private fun loadPages(preloaded: TtsChapterContent?) {
@@ -747,15 +841,20 @@ class ReaderViewModel @Inject constructor(
         openedElsewhere.value = false
         otherChapter.value = null
         _jump.value = null
-        // Read-aloud goes on by itself, and is where the reader is.
-        val asked = if (preloaded == null && !playingChapter(chapter)) latestPlace.ask() else null
-        this.asked = asked
         loadPagesJob?.cancel()
         _content.value = null
         visualWriter.setTarget(null)
         persistenceScope.launch { synchronizeVisualWriter() }
         _isLoading.value = true
         _error.value = null
+        // Next, previous and an accepted offer may also arrive at a shared address.
+        if (chapter.sharesAddressIn(_chapters.value)) {
+            openReadOnly(chapter)
+            return
+        }
+        // Read-aloud goes on by itself, and is where the reader is.
+        val asked = if (preloaded == null && !playingChapter(chapter)) latestPlace.ask() else null
+        this.asked = asked
         loadPagesJob = viewModelScope.launch {
             // Without a connection only what a source would fetch fails, not a chapter that is here or a missing source.
             var fromWeb = false
@@ -770,18 +869,7 @@ class ReaderViewModel @Inject constructor(
                 }
                 // Following playback must display the body whose page indices the engine speaks.
                 val result = preloaded?.loaded ?: chapterLoader.load(key, readOnly = openingPeriod.incognito || period.incognito) {
-                    extensionManager.awaitReady()
-                    currentCoroutineContext().ensureActive()
-                    val src = source
-                    val pageSource = src as? PageListSource
-                    when {
-                        src == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.SOURCE_UNAVAILABLE)
-                        pageSource == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.PAGES_UNSUPPORTED)
-                        else -> ChapterPageAccess.Available {
-                            fromWeb = true
-                            pageSource.getPageList(before.toChapter())
-                        }
-                    }
+                    sourcePages(before) { fromWeb = true }
                 }
                 val loaded = withContext(Dispatchers.IO) {
                     androidReaderContent(chapter.id, key, result) { page ->
@@ -845,7 +933,7 @@ class ReaderViewModel @Inject constructor(
             leaveShownWhole()
             flushProgress()
             _currentIndex.value--
-            _chapters.value.getOrNull(_currentIndex.value)?.url?.let { onChapterChanged(it) }
+            _chapters.value.getOrNull(_currentIndex.value)?.let(::onChapterChanged)
             loadPages()
         }
     }
@@ -866,7 +954,7 @@ class ReaderViewModel @Inject constructor(
                 }
             }
             _currentIndex.value++
-            _chapters.value.getOrNull(_currentIndex.value)?.url?.let { onChapterChanged(it) }
+            _chapters.value.getOrNull(_currentIndex.value)?.let(::onChapterChanged)
             loadPages()
         }
     }
@@ -984,7 +1072,7 @@ class ReaderViewModel @Inject constructor(
 
     fun userPosition(projection: ReadingProjection) {
         val page = _content.value ?: return
-        if (leaving || page.projection !== projection || period.incognito) return
+        if (leaving || page.projection !== projection || period.incognito || _readOnlyChapter.value != null) return
         if (activePeriod?.canRecordIn(period) != true) {
             if (registering == null) {
                 val request = Registration(page, period)

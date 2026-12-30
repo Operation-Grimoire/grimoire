@@ -52,3 +52,7 @@ data class ChapterEntity(
     /** Chapter is gated behind a paid account on the source: shown disabled, not readable. */
     val locked: Boolean = false,
 )
+
+/** Include locked and unsaved rows. A URL cannot identify either chapter on its own. */
+internal fun ChapterEntity.sharesAddressIn(book: List<ChapterEntity>): Boolean =
+    book.any { it.id != id && it.novelId == novelId && it.url == url }

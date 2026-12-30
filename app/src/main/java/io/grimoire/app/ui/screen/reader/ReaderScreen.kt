@@ -7,6 +7,7 @@ import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.ui.icon.*
 import android.app.Activity
+import android.widget.Toast
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
@@ -160,7 +161,18 @@ fun ReaderScreen(
         if (!exitBlocked) HiddenBookDialog(hidden, onDismiss = { if (!auth.isUnlocked.value) requestBack() })
         return
     }
-    val currentChapter by viewModel.currentChapter.collectAsStateWithLifecycle()
+    val missing by viewModel.copyMissing.collectAsStateWithLifecycle()
+    if (missing) {
+        val context = LocalContext.current
+        if (!exitBlocked) LaunchedEffect(Unit) {
+            Toast.makeText(context, R.string.error_chapter_not_found, Toast.LENGTH_SHORT).show()
+            requestBack()
+        }
+        return
+    }
+    val readOnlyChapter by viewModel.readOnlyChapter.collectAsStateWithLifecycle()
+    val activeChapter by viewModel.currentChapter.collectAsStateWithLifecycle()
+    val currentChapter = readOnlyChapter ?: activeChapter
     val chapterPercent by viewModel.chapterPercent.collectAsStateWithLifecycle()
     val hasPrev by viewModel.hasPrev.collectAsStateWithLifecycle()
     val hasNext by viewModel.hasNext.collectAsStateWithLifecycle()
@@ -190,7 +202,7 @@ fun ReaderScreen(
     val ttsPitch by viewModel.ttsPitch.collectAsStateWithLifecycle()
     val ttsAutoAdvance by viewModel.ttsAutoAdvance.collectAsStateWithLifecycle()
 
-    val ttsActiveForChapter = ttsNowPlaying.activeFor(viewModel.pkg, currentChapter, ttsState)
+    val ttsActiveForChapter = ttsNowPlaying.activeFor(viewModel.pkg, activeChapter, ttsState)
     val ttsStarting = ttsActiveForChapter && ttsState == TtsPlaybackState.LOADING
     val ttsPlayingThisChapter = ttsActiveForChapter && ttsState == TtsPlaybackState.PLAYING
     val ttsCanStop = ttsActiveForChapter && canStopReadAloud(ttsState)
@@ -517,7 +529,7 @@ fun ReaderScreen(
                             }
                         }
                     }
-                    item(key = "${pageKeyPrefix}end") {
+                    if (readOnlyChapter == null) item(key = "${pageKeyPrefix}end") {
                         ReaderChapterEnd(hasNext, colors, viewModel::navigateNext)
                     }
                 }
@@ -532,9 +544,10 @@ fun ReaderScreen(
             colors = colors,
             onBack = requestBack,
             modifier = Modifier.align(Alignment.TopCenter),
-            chapterPercent = if (showChapterProgressPercent) chapterPercent else null,
-            novelPercent = if (showNovelProgressPercent) (novelProgress * 100).toInt() else null,
+            chapterPercent = if (readOnlyChapter == null && showChapterProgressPercent) chapterPercent else null,
+            novelPercent = if (readOnlyChapter == null && showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
+            if (readOnlyChapter != null) return@ReaderTopBar
             val read = currentChapter?.read == true
             val markLabel = stringResource(if (read) R.string.reader_mark_unread else R.string.reader_mark_read)
             // Used in every chapter, so it is not in the menu.
@@ -563,7 +576,15 @@ fun ReaderScreen(
 
         // Notices and the bottom bar lie over the page, so neither ever moves the text.
         Column(Modifier.align(Alignment.BottomCenter)) {
-            ReaderNotices(
+            if (readOnlyChapter != null) {
+                var dismissed by remember(readOnlyChapter) { mutableStateOf(false) }
+                if (!dismissed && readerContent != null) ReaderNotice(
+                    message = stringResource(R.string.reader_place_not_saved),
+                    colors = colors,
+                    onDismiss = { dismissed = true },
+                    modifier = if (barsVisible) Modifier else Modifier.navigationBarsPadding(),
+                )
+            } else ReaderNotices(
                 viewModel = viewModel,
                 colors = colors,
                 onOpenTtsSettings = onOpenTtsSettings,
@@ -582,6 +603,7 @@ fun ReaderScreen(
                 settingsModifier = Modifier.tourTarget(TourKey.ReaderSettings),
                 nextModifier = Modifier.tourTarget(TourKey.ReaderNextChapter),
             ) {
+                if (readOnlyChapter != null) return@ReaderBottomBar
                 if (ttsEnabled && ttsStarting) ReaderStartingButton(
                     label = stringResource(R.string.reader_starting),
                     colors = colors,

@@ -7,6 +7,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.activity.BackEventCompat
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import io.grimoire.api.model.lang.Language
+import io.grimoire.api.model.novel.Novel
+import io.grimoire.api.source.web.PageListSource
+import io.grimoire.app.extension.ExtensionInfo
+import io.grimoire.app.extension.LoadedExtension
+import io.grimoire.app.ui.screen.reader.ReaderViewModel
 import androidx.navigation.compose.rememberNavController
 import io.grimoire.app.ui.*
 import io.grimoire.app.ui.theme.GrimoireTheme
@@ -1417,7 +1427,7 @@ class ReaderIntegrationTest {
         compose.waitUntil(10_000) { first().read && first().wordCount > 0 && checkpoint() != null }
     }
 
-    private fun readingRows() = io {
+    private fun readingRows(includeSync: Boolean = false) = io {
         val sql = db.openHelper.readableDatabase
         val queries = listOf(
             "SELECT id,read,readProgress,readAnchorItemIndex,readAnchorItemOffset,firstReadAt,wordCount,downloadStatus FROM chapters",
@@ -1429,7 +1439,11 @@ class ReaderIntegrationTest {
         ) + sql.query("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'reading_checkpoint%' OR name LIKE 'reading_state%')").use {
             buildList { while (it.moveToNext()) add("SELECT * FROM " + it.getString(0)) }
         }
-        queries.associateWith { query ->
+        val sync = if (includeSync) listOf(
+            "SELECT * FROM sync_changes", "SELECT * FROM sync_outbox",
+            "SELECT * FROM sync_chapter_states", "SELECT * FROM sync_resumes",
+        ) else emptyList()
+        (queries + sync).associateWith { query ->
             sql.query(query).use { cursor ->
                 buildList { while (cursor.moveToNext()) add((0 until cursor.columnCount).map { cursor.getString(it) }) }
             }
@@ -2398,6 +2412,410 @@ class ReaderIntegrationTest {
         val downloads = hasText(context.getString(R.string.more_downloads)) and hasClickAction()
         waitFor(downloads)
         compose.onNode(downloads).performClick()
+    }
+
+    private val sharedBook = "The Lantern Keeper"
+    private val sharedLink = "https://example.test/read?chapter=shared#preview"
+    private val sharedTitle = "Noon at the lighthouse"
+    private val sharedText = "At noon the fog lifted. Across the bay, Mara saw the little boat turning for home."
+    private val siblingText = "Before dawn, a light appeared on the water."
+
+    private fun sharedCopies(firstSaved: Boolean = true, third: Boolean = false, favorite: Boolean = true, sourceId: Long = 5) = io {
+        db.novelDao().upsert(NovelEntity(id = 2, sourceId = sourceId, url = "/lantern", title = sharedBook, favorite = favorite))
+        val first = ChapterEntity(id = 10, novelId = 2, url = sharedLink, name = "Before dawn",
+            chapterNumber = 1f, downloadStatus = ChapterDownloadStatus.DOWNLOADED.ordinal)
+        val second = first.copy(id = 11, name = sharedTitle, chapterNumber = 2f)
+        db.chapterDao().insertAll(listOf(if (firstSaved) first else first.copy(downloadStatus = 0), second))
+        suspend fun save(id: Long, vararg body: String) {
+            val prose = body.mapIndexed { index, text -> NovelPage(index, PageContent.Text(text)) }
+            db.chapterDao().upsertContent(ChapterContentEntity(id, encodeChapterContent(
+                prose + NovelPage(prose.size, PageContent.Image("https://example.test/shared.png")),
+            )))
+        }
+        if (firstSaved) save(10, siblingText)
+        save(11, sharedText, "She folded the chart and put it back in its drawer.",
+            "The bell on the pier rang twice. She picked up her coat and ran down the steps.")
+        if (third) {
+            db.chapterDao().insertAll(listOf(first.copy(id = 12, name = "Dusk", chapterNumber = 3f)))
+            save(12, "As dusk fell, the lamp came on.", *paragraphs.toTypedArray())
+        }
+    }
+
+    private fun tapSavedCopy(name: String? = null) {
+        waitText(sharedBook)
+        compose.onNodeWithText(sharedBook).performClick()
+        if (name != null) {
+            waitText(name)
+            compose.onNodeWithText(name).performClick()
+        }
+    }
+
+    private fun expectCopy(text: String) {
+        val wrong = context.getString(R.string.error_source_not_available)
+        waitFor(hasText(text) or hasText(siblingText) or hasText(wrong))
+        compose.onNodeWithText(text).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.reader_place_not_saved)).assertExists()
+    }
+
+    @Test fun downloadsOpensTheOnlySavedCopyBehindASharedLinkOffline() = journey("saved-only") {
+        sharedCopies(firstSaved = false)
+        val before = readingRows()
+        openDownloads()
+        waitText(sharedBook)
+        snapshot("saved-list")
+        tapSavedCopy()
+        expectCopy(sharedText)
+        compose.onNodeWithText("The bell on the pier", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No more chapters").assertDoesNotExist()
+        snapshot("saved-only")
+        requireNotNull(activity).onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitText(sharedBook)
+        assertEquals(before, readingRows())
+    }
+
+    @Test fun threeSavedCopiesKeepTheirOwnTextAndLeaveNoReadingState() = journey("three-copies") {
+        sharedCopies(third = true)
+        val sql = RoomSyncDatabase(db)
+        val mirror = LibraryMirror()
+        io { sql.transaction { mirror.install(it) } }
+        try {
+            val before = readingRows(includeSync = true)
+            openDownloads()
+            tapSavedCopy("Dusk")
+            val dusk = "As dusk fell, the lamp came on."
+            expectCopy(dusk)
+            compose.onNodeWithText(dusk).performTouchInput { click() }
+            compose.waitForIdle()
+            for (id in listOf(R.string.reader_mark_read, R.string.reader_mark_unread))
+                compose.onNodeWithContentDescription(context.getString(id)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.reader_read_aloud)).assertDoesNotExist()
+            swipe()
+            compose.onNode(hasScrollToIndexAction()).performScrollToIndex(paragraphs.size)
+            compose.waitForIdle()
+            requireNotNull(activity).onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            waitText(sharedBook)
+            assertEquals(before, readingRows(includeSync = true))
+        } finally {
+            io { sql.transaction { mirror.uninstall(it) } }
+        }
+    }
+
+    @Test fun bookDetailsOpensTheTappedCopyEvenAfterIncognitoEnds() = journey("detail-copy") {
+        io { db.chapterDao().setIdentity(2, key.url, secondName, 2f) }
+        val before = readingRows()
+        val privacy = bindings.incognito()
+        try {
+            io { privacy.set(true).join() }
+            openDetail()
+            clearMainButton()
+            compose.onNodeWithText(secondName).performScrollTo().performClick()
+            waitFor(hasText("Second chapter saved offline.") or hasText("Integration paragraph", substring = true))
+            compose.onNodeWithText("Second chapter saved offline.").assertIsDisplayed()
+            io { privacy.set(false).join() }
+            back()
+            assertEquals(before, readingRows())
+        } finally {
+            io { privacy.set(false).join() }
+        }
+    }
+
+    private fun sharedRoute(id: Long, continued: Boolean = false) =
+        readerRoute("missing.source", "/lantern", ChapterEntity(id = id, novelId = 2, url = sharedLink, name = sharedTitle),
+            continued = continued)
+
+    @Test fun missingLockedAndForeignCopiesReturnToDownloadsWithoutOpeningASibling() = journey("missing-copy") {
+        sharedCopies(third = true)
+        io {
+            db.chapterDao().updateChapterMeta(12, sharedLink, "Dusk", 0, 3f, null, locked = true)
+            db.chapterDao().setIdentity(1, sharedLink, firstName, 1f)
+        }
+        val nav = navigation()
+        val screen = requireNotNull(activity)
+        screen.onActivity { nav.navigate(ROUTE_DOWNLOADS) }
+        waitText(sharedBook)
+        // A missing body can be retried, even when Downloads has no package for its source.
+        io { db.chapterDao().deleteContent(11) }
+        screen.onActivity { nav.openReader(sharedRoute(11).apply { putString("pkg", "") }) }
+        waitText(context.getString(R.string.error_source_not_available))
+        compose.onNodeWithText(siblingText).assertDoesNotExist()
+        io { db.chapterDao().upsertContent(ChapterContentEntity(11, encodeChapterContent(pages))) }
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+        waitText("Integration paragraph", true)
+        screen.onActivity { nav.popBackStack() }
+        waitText(sharedBook)
+        for (id in listOf(1L, 12L, 10L)) {
+            if (id == 10L) io { db.chapterDao().deleteByIds(listOf(10, 12)) }
+            val before = readingRows()
+            screen.onActivity {
+                nav.openReader(sharedRoute(id))
+                assertEquals(ROUTE_READER, nav.currentDestination?.route)
+            }
+            compose.waitUntil(5_000) {
+                var returned = false
+                screen.onActivity { returned = nav.currentDestination?.route == ROUTE_DOWNLOADS }
+                returned
+            }
+            assertEquals(before, readingRows())
+        }
+    }
+
+    @Test fun aLockedHiddenBookProtectsTheSelectedCopyBeforeAndAfterUnlock() = journey("hidden-copy") {
+        sharedCopies()
+        val hidden = bindings.hiddenCategories()
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().updateCategory(2, 7)
+        }
+        hidden.lock()
+        try {
+            val nav = navigation()
+            val screen = requireNotNull(activity)
+            screen.onActivity { nav.openReader(sharedRoute(11, continued = true)) }
+            val before = readingRows()
+            val prompt = context.getString(R.string.unlock_hidden_categories)
+            waitText(prompt)
+            compose.onNodeWithText(sharedText).assertDoesNotExist()
+            hidden.unlock()
+            expectCopy(sharedText)
+            screen.onActivity {
+                val reader = ViewModelProvider(requireNotNull(nav.currentBackStackEntry))[
+                    io.grimoire.app.ui.screen.reader.ReaderViewModel::class.java]
+                val page = requireNotNull(reader.content.value)
+                assertEquals(11L, page.chapterId)
+                assertTrue(page.pages.none { it.content is PageContent.Image })
+                assertNull(page.projection.document)
+                assertNull(page.checkpoint)
+                assertFalse(reader.hasNext.value)
+                assertFalse(reader.hasPrev.value)
+                reader.toggleRead()
+                reader.navigatePrev()
+                reader.navigateNext()
+                reader.loadPages()
+                reader.toggleTts()
+            }
+            hidden.lock()
+            waitText(prompt)
+            compose.onNodeWithText(sharedText).assertDoesNotExist()
+            hidden.unlock()
+            expectCopy(sharedText)
+            assertEquals(before, readingRows())
+            io { db.novelDao().delete(requireNotNull(db.novelDao().getById(2))) }
+            waitGone(sharedText)
+            waitText("Integration book")
+        } finally {
+            io { hidden.clearPin() }
+        }
+    }
+
+    @Test fun aFreshReaderRestoresTheTappedRowFromSavedNavigation() = journey("restored-copy") {
+        sharedCopies(favorite = false)
+        val nav = navigation()
+        requireNotNull(activity).onActivity { nav.navigate(ROUTE_DOWNLOADS) }
+        tapSavedCopy(sharedTitle)
+        waitFor(hasText(sharedText) or hasText(siblingText))
+        restoreNavigation(nav)
+        expectCopy(sharedText)
+        io { db.chapterDao().deleteContent(11) }
+        waitText(sharedBook)
+        compose.onNodeWithText(siblingText).assertDoesNotExist()
+    }
+
+    private fun restoreNavigation(nav: NavHostController) {
+        val screen = requireNotNull(activity)
+        // Cross the saved-state boundary without keeping the Activity, ViewModel or any in-memory arguments.
+        val parcel = android.os.Parcel.obtain()
+        val saved = try {
+            screen.onActivity { parcel.writeBundle(nav.saveState()) }
+            parcel.setDataPosition(0)
+            requireNotNull(parcel.readBundle(context.classLoader))
+        } finally {
+            parcel.recycle()
+        }
+        screen.close()
+        activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+        waitText("Integration book")
+        requireNotNull(activity).onActivity { host ->
+            host.setContent {
+                GrimoireTheme {
+                    val restored = rememberNavController()
+                    androidx.compose.runtime.remember(restored) { restored.restoreState(saved) }
+                    AppNavigation(navController = restored, otherDialogVisible = true)
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun beta423ReaderDestinationRestoresIntoTheCurrentGraph() = journey("legacy-reader") {
+        // Build the old graph independently. Using today's route here would hide a changed destination ID.
+        val legacy = "reader?pkg={pkg}&novelUrl={novelUrl}&chapterUrl={chapterUrl}&novelId={novelId}&continued={continued}"
+        val screen = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
+        activity = screen
+        waitText("Integration book")
+        lateinit var old: NavHostController
+        screen.onActivity { host ->
+            host.setContent {
+                old = rememberNavController()
+                NavHost(old, startDestination = "library") {
+                    composable("library") {}
+                    composable(legacy, arguments = listOf(
+                        navArgument("pkg") { type = NavType.StringType },
+                        navArgument("novelUrl") { type = NavType.StringType },
+                        navArgument("chapterUrl") { type = NavType.StringType },
+                        navArgument("novelId") { type = NavType.LongType; defaultValue = -1L },
+                        navArgument("continued") { type = NavType.BoolType; defaultValue = false },
+                    )) {}
+                }
+            }
+        }
+        compose.waitForIdle()
+        screen.onActivity {
+            old.navigate("reader?pkg=$LOCAL_PKG&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=%2Fintegration%2Fsecond&novelId=1")
+            assertEquals(-1716671874, old.currentDestination?.id)
+            assertFalse(requireNotNull(old.currentBackStackEntry?.arguments).containsKey("chapterId"))
+        }
+        restoreNavigation(old)
+        waitText("Second chapter saved offline.")
+    }
+
+    @Test fun downloadsStillOpensALockedCopyAtItsOwnLink() = journey("unique-locked") {
+        sharedCopies(firstSaved = false)
+        io { db.chapterDao().updateChapterMeta(11, "/noon", sharedTitle, 0, 2f, null, locked = true) }
+        openDownloads()
+        tapSavedCopy()
+        waitText(sharedText)
+        compose.onNodeWithText(context.getString(R.string.reader_place_not_saved)).assertDoesNotExist()
+    }
+
+    @Test fun anOrdinaryMissingChapterKeepsRetryAndOpenBook() = journey("unique-missing") {
+        val chapter = first()
+        io { db.chapterDao().deleteByIds(listOf(chapter.id)) }
+        val nav = navigation()
+        compose.runOnIdle { nav.openReader(readerRoute(LOCAL_PKG, novelUrl, chapter)) }
+        waitText(context.getString(R.string.error_chapter_not_found))
+        compose.onNodeWithText(context.getString(R.string.novel_quick_open)).assertIsDisplayed()
+        io {
+            db.chapterDao().insertAll(listOf(chapter))
+            db.chapterDao().upsertContent(ChapterContentEntity(1, encodeChapterContent(pages)))
+        }
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+        waitText("Integration paragraph", true)
+    }
+
+    private fun addSharedThirdChapter() = io {
+        db.chapterDao().insertAll(listOf(ChapterEntity(id = 3, novelId = 1, url = "/integration/second",
+            name = "Third", chapterNumber = 3f)))
+        db.chapterDao().upsertContent(ChapterContentEntity(3, encodeChapterContent(
+            listOf(NovelPage(0, PageContent.Text(siblingText))))))
+    }
+
+    @Test fun nextOpensSharedTextAndKeepsItWhenTheAddressChanges() = journey("shared-next") {
+        addSharedThirdChapter()
+        openFirst()
+        showReaderActions()
+        val next = hasText(context.getString(R.string.reader_next_chapter)) and !hasAnyAncestor(hasScrollToIndexAction())
+        compose.onNode(next).performClick()
+        val text = "Second chapter saved offline."
+        expectCopy(text)
+        io { db.chapterDao().setIdentity(2, "/now-unique", secondName, 2f) }
+        compose.waitForIdle()
+        expectCopy(text)
+        // A later lock still closes the reader, even at its new address.
+        io { db.chapterDao().updateChapterMeta(2, "/now-unique", secondName, 0, 2f, null, locked = true) }
+        waitGone(text)
+        waitText(firstName)
+    }
+
+    @Test fun readAloudStopsBeforeLoadingASharedLink() = journey("shared-speech") {
+        addSharedThirdChapter()
+        val before = readingRows()
+        val chapters = io { db.chapterDao().getChapterMetadataOnce(1) }
+        val player = bindings.playback()
+        compose.runOnIdle {
+            player.prepare(LOCAL_PKG, 1, key.url, chapters, 0, null)
+            // Exercise the actual skip without starting a speech engine or requiring a system voice.
+            player.javaClass.getDeclaredField("engineInitialized").apply { isAccessible = true }.setBoolean(player, true)
+            player.skipNext()
+            assertEquals(io.grimoire.app.data.tts.TtsPlaybackState.IDLE, player.state.value)
+            assertNull(player.nowPlaying.value)
+            assertNull(player.chapterContent.value)
+            assertNull(player.failure.value)
+        }
+        assertEquals(before, readingRows())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    @Test fun aSharedLinkFetchesOnlyTheSelectedPageWhenItsTextIsAbsent() = journey("shared-source") {
+        val pkg = "io.grimoire.fixture.lantern"
+        val prose = "In the morning light, Mara saw a sail on the horizon."
+        val requests = java.util.concurrent.CopyOnWriteArrayList<Chapter>()
+        val source = object : PageListSource {
+            override val name = "Lantern"
+            override val lang = Language.EN
+            override suspend fun getNovelDetails(novel: Novel) = novel
+            override suspend fun getPageList(chapter: Chapter): List<NovelPage> {
+                requests.add(chapter)
+                if (requests.size == 1) throw java.net.UnknownHostException("example.test")
+                return listOf(NovelPage(0, PageContent.Text(prose)),
+                    NovelPage(1, PageContent.Image("https://example.test/lantern.png")))
+            }
+        }
+        val manager = bindings.extensionManager()
+        io { manager.awaitReady() }
+        val flow = manager.javaClass.getDeclaredField("_extensions").apply { isAccessible = true }
+            .get(manager) as MutableStateFlow<List<LoadedExtension>>
+        val extension = LoadedExtension(ExtensionInfo(pkg, source.name, "1", 1, source.javaClass.name, ""), source)
+        sharedCopies(firstSaved = false, sourceId = extension.id)
+        val first = io { db.chapterDao().getChapterMetadataOnce(2).single { it.id == 10L } }
+        val nav = navigation()
+        val before = readingRows()
+        compose.runOnIdle { nav.openReader(readerRoute(pkg, "/lantern", first)) }
+        val retry = context.getString(R.string.action_retry)
+        val website = context.getString(R.string.action_open_in_webview)
+        waitText(context.getString(R.string.error_source_not_available))
+        compose.onNodeWithText(retry).assertIsDisplayed()
+        compose.onNodeWithText(sharedText).assertDoesNotExist()
+        snapshot("shared-missing-source")
+
+        // Install the stand-in after startup has scanned the installed sources.
+        val original = flow.value
+        try {
+            flow.value = original + extension
+            compose.onNodeWithText(retry).performClick()
+            waitText(context.getString(R.string.reader_error_offline))
+            compose.onNodeWithText(website).assertIsDisplayed()
+            snapshot("shared-load-failed")
+            compose.onNodeWithText(website).performClick()
+            compose.runOnIdle {
+                assertEquals(ROUTE_WEBVIEW, nav.currentDestination?.route)
+                assertEquals(sharedLink, nav.currentBackStackEntry?.arguments?.getString("url"))
+                nav.popBackStack()
+            }
+            waitText(retry)
+            compose.onNodeWithText(retry).performClick()
+            expectCopy(prose)
+            compose.onNodeWithText(sharedText).assertDoesNotExist()
+            assertEquals(listOf(sharedLink, sharedLink), requests.map { it.url })
+            assertEquals(listOf(first.name, first.name), requests.map { it.name })
+            snapshot("shared-source")
+            compose.runOnIdle {
+                val reader = ViewModelProvider(requireNotNull(nav.currentBackStackEntry))[ReaderViewModel::class.java]
+                val page = requireNotNull(reader.content.value)
+                assertEquals(10L, page.chapterId)
+                assertNull(page.projection.document)
+                assertNull(page.checkpoint)
+                assertTrue(page.pages.none { it.content is PageContent.Image })
+                reader.toggleRead()
+                reader.navigateNext()
+                nav.popBackStack()
+            }
+            waitText("Integration book")
+            assertEquals(before, readingRows())
+            assertNull(io { db.chapterDao().getContent(10) })
+        } finally {
+            flow.value = original
+        }
     }
 
     @Test fun downloadsWaitForResumeAfterAFullDisk() = journey("downloads-space") {

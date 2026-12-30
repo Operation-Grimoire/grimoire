@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">Otomatik</string>
     <string name="reader_orientation_landscape">Yatay</string>
     <string name="reader_orientation_portrait">Dikey</string>
+    <string name="reader_place_not_saved">Bu bölümde kaldığınız yer kaydedilmez.</string>
     <string name="reader_position_lost">Bu bölümde kaldığınız yer bulunamadı</string>
     <string name="reader_reload_chapter">Bölümü yeniden yükle</string>
     <string name="reader_settings_animate_grimoire">“grimoire” kelimesini canlandır</string>

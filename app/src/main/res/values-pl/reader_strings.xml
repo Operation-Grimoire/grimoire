@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Poziomo</string>
     <string name="reader_orientation_portrait">Pionowo</string>
+    <string name="reader_place_not_saved">Twoja pozycja w tym rozdziale nie jest zapisywana.</string>
     <string name="reader_position_lost">Nie znaleziono Twojego miejsca w tym rozdziale</string>
     <string name="reader_reload_chapter">Wczytaj rozdział ponownie</string>
     <string name="reader_settings_animate_grimoire">Animuj słowo „grimoire”</string>

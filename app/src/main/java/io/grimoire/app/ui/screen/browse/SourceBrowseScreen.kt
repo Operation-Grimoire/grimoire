@@ -71,13 +71,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.data.preferences.BrowseDisplayMode
 import io.grimoire.app.R
+import io.grimoire.app.data.local.entity.ChapterEntity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourceBrowseScreen(
     onNavigateBack: () -> Unit,
     onNovelClick: (Novel) -> Unit = {},
-    onChapterClick: (pkg: String, novelUrl: String, chapterUrl: String) -> Unit = { _, _, _ -> },
+    onChapterClick: (pkg: String, novelUrl: String, chapter: ChapterEntity) -> Unit = { _, _, _ -> },
     onOpenWebView: (url: String) -> Unit = {},
     onOpenSourceSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -363,8 +364,8 @@ fun SourceBrowseScreen(
             packageName = viewModel.packageName,
             novelUrl = novel.url,
             onOpenDetails = { onNovelClick(novel) },
-            onChapterClick = { chapterUrl ->
-                onChapterClick(viewModel.packageName, novel.url, chapterUrl)
+            onChapterClick = { chapter ->
+                onChapterClick(viewModel.packageName, novel.url, chapter)
             },
             onDismiss = { quickView = null },
         )

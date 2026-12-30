@@ -55,7 +55,7 @@ import io.grimoire.app.R
 fun DownloadsScreen(
     viewModel: DownloadsViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit,
-    onOpenReader: (route: String) -> Unit,
+    onOpenReader: (route: android.os.Bundle) -> Unit,
 ) {
     val downloads by viewModel.downloads.collectAsState()
     val storageFull by viewModel.storageFull.collectAsState()

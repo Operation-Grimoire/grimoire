@@ -60,6 +60,9 @@ class ReaderMessagesTest {
     @Test fun `only a chapter on the web has a website to open`() {
         assertEquals("https://example.org/c/1", chapterWebUrl("https://example.org/c/1", null))
         assertEquals("https://example.org/c/1", chapterWebUrl("/c/1", "https://example.org"))
+        val shared = "https://example.org/read?chapter=shared#preview"
+        assertEquals(shared, chapterWebUrl(shared, null))
+        assertEquals(shared, chapterWebUrl("/read?chapter=shared#preview", "https://example.org"))
         assertNull(chapterWebUrl("/c/1", null))
         assertNull(chapterWebUrl("epub:sha256:abc/OEBPS/one.xhtml", null))
         assertNull(chapterWebUrl("epub:sha256:abc/OEBPS/one.xhtml", "https://example.org"))

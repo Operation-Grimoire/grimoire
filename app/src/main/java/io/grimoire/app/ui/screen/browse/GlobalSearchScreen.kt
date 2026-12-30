@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.R
+import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.app.ui.component.CatalogNovelCard
 import io.grimoire.app.ui.component.LibraryRemovalHost
@@ -59,7 +60,7 @@ private enum class SearchTab { PINNED, WITH_RESULTS, ALL }
 fun GlobalSearchScreen(
     onNavigateBack: () -> Unit,
     onNovelClick: (Novel, sourcePkg: String) -> Unit = { _, _ -> },
-    onChapterClick: (pkg: String, novelUrl: String, chapterUrl: String) -> Unit = { _, _, _ -> },
+    onChapterClick: (pkg: String, novelUrl: String, chapter: ChapterEntity) -> Unit = { _, _, _ -> },
     onNavigateToSourceSearch: (packageName: String, query: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: BrowseViewModel,
@@ -175,7 +176,7 @@ fun GlobalSearchScreen(
             packageName = pkg,
             novelUrl = novel.url,
             onOpenDetails = { onNovelClick(novel, pkg) },
-            onChapterClick = { chapterUrl -> onChapterClick(pkg, novel.url, chapterUrl) },
+            onChapterClick = { chapter -> onChapterClick(pkg, novel.url, chapter) },
             onDismiss = { quickView = null },
         )
     }

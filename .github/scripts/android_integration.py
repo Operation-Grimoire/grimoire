@@ -31,6 +31,18 @@ TESTS = (
     "updatesRowOpensInPlaceAndDownloadsWhatIsMissing",
     "theFinalListItsNewsAndAutomaticDownloadCommitTogether",
     "aBadDownloadDoesNotBlockTheNextChapter",
+    "downloadsOpensTheOnlySavedCopyBehindASharedLinkOffline",
+    "threeSavedCopiesKeepTheirOwnTextAndLeaveNoReadingState",
+    "bookDetailsOpensTheTappedCopyEvenAfterIncognitoEnds",
+    "missingLockedAndForeignCopiesReturnToDownloadsWithoutOpeningASibling",
+    "aLockedHiddenBookProtectsTheSelectedCopyBeforeAndAfterUnlock",
+    "aFreshReaderRestoresTheTappedRowFromSavedNavigation",
+    "beta423ReaderDestinationRestoresIntoTheCurrentGraph",
+    "downloadsStillOpensALockedCopyAtItsOwnLink",
+    "anOrdinaryMissingChapterKeepsRetryAndOpenBook",
+    "nextOpensSharedTextAndKeepsItWhenTheAddressChanges",
+    "readAloudStopsBeforeLoadingASharedLink",
+    "aSharedLinkFetchesOnlyTheSelectedPageWhenItsTextIsAbsent",
     "downloadsWaitForResumeAfterAFullDisk",
     "downloadsShowsItsPartsAndWhyChaptersFailed",
     "librarySearchKeepsResultsAndSelectionAfterRecreation",
@@ -84,6 +96,13 @@ TESTS = (
 PACKAGE = "io.grimoire.app"
 # The PR build runs the entire JVM suite. Require these cases in its Gradle reports.
 UNIT_TESTS = {
+    "io.grimoire.app.ui.screen.reader.ReaderTargetTest": (
+        "allOwnersCountEvenWhenOnlyOneHasText",
+        "evenTheFirstSiblingNeedsAnExactReadOnlyOpening",
+        "aStaleRowNeverFallsBackToTheRemainingOwner",
+        "aLockedRowCannotBeOpenedThroughItsSibling",
+        "anOrdinaryLockedDownloadKeepsTheUsualReader",
+    ),
     "io.grimoire.app.ui.BookPageInventoryTest": (
         "linksFromABookNeedAnAccessDecision",
         "newBookDialogsAndSheetsNeedALockReview",
@@ -225,6 +244,7 @@ UNIT_TESTS = {
     ),
     "io.grimoire.app.data.tts.TtsChapterContentTest": (
         "playbackBelongsToTheBookEvenWhenTheSourceIsUnavailable",
+        "aSharedAddressCannotSelectAChapterForPlayback",
     ),
     "io.grimoire.app.data.tts.TtsTextChunkerTest": (
         "aLongSentenceAfterAShortSentenceStillFitsTheSpeechLimit",
