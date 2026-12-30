@@ -422,8 +422,8 @@ class NovelDetailViewModel @Inject constructor(
     private val _userRating = MutableStateFlow<Int?>(null)
     val userRating: StateFlow<Int?> = _userRating.asStateFlow()
 
-    // A fresh catalog visit while locked can show the public entry. Once unlocked,
-    // keep checking the book's category even after removal clears its favorite flag.
+    // A fresh catalog visit while locked can show the public entry. After unlock,
+    // keep guarding removed hidden books, but let cleanup prune public browse rows.
     private val sessionBook = savedStateHandle.getStateFlow("sessionBook", 0L)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -519,8 +519,10 @@ class NovelDetailViewModel @Inject constructor(
 
     init {
         if (!isLocal) viewModelScope.launch {
-            combine(book, isUnlocked) { row, open -> row?.novel?.takeIf { open } }.collect { novel ->
-                if (novel != null) savedStateHandle["sessionBook"] = novel.id
+            combine(book, isUnlocked) { row, open -> row?.takeIf { open } }.collect { row ->
+                if (row != null) {
+                    savedStateHandle["sessionBook"] = if (row.novel.favorite || row.hidden) row.novel.id else 0L
+                }
             }
         }
         // What was read on another device shows here once it arrives. Of local books, only

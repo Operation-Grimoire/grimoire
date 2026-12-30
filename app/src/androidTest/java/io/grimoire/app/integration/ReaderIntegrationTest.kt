@@ -50,6 +50,7 @@ import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.withDownloadSpace
 import io.grimoire.app.data.local.RoomReadingCheckpointDao
 import io.grimoire.app.data.local.RoomReadingStateDao
+import io.grimoire.app.data.local.TransientNovelPruner
 import io.grimoire.reading.state.NovelReadingCompletionIntent
 import io.grimoire.app.data.local.RoomSavedChapterDao
 import io.grimoire.app.data.local.entity.*
@@ -760,6 +761,69 @@ class ReaderIntegrationTest {
         }
     }
 
+    @Test fun cleanupOnLeavingKeepsPublicBookOpen() = journey("pruned-public-book") {
+        publicBookAfterCleanup(website = false)
+    }
+
+    @Test fun cleanupOnLeavingKeepsPublicWebsiteOpen() = journey("pruned-public-website") {
+        publicBookAfterCleanup(website = true)
+    }
+
+    private fun publicBookAfterCleanup(website: Boolean) {
+        val hidden = bindings.hiddenCategories()
+        val privacy = bindings.incognito()
+        val nav = navigation()
+        try {
+            for (incognito in listOf(true, false)) {
+                hidden.unlock()
+                io { privacy.set(incognito).join() }
+                val url = "https://books.example.test/public"
+                val accessed = if (incognito) 0L else System.currentTimeMillis() - TransientNovelPruner.STALE_AFTER_MS - 1
+                io {
+                    db.novelDao().upsert(NovelEntity(id = 2, sourceId = 7, url = url, title = "Public book",
+                        favorite = false, lastAccessedAt = accessed))
+                }
+                compose.runOnIdle { nav.navigate("novel?pkg=missing.source&url=${Uri.encode(url)}&sourceId=7") }
+                waitText("Public book")
+                if (website) {
+                    compose.runOnIdle { nav.navigate("webview?url=${Uri.encode(url)}") }
+                    waitText("books.example.test")
+                }
+                leaveAndRelock(pruneId = 2)
+                val expected = if (website) ROUTE_WEBVIEW else ROUTE_NOVEL_DETAIL
+                compose.runOnIdle { assertEquals(expected, nav.currentDestination?.route) }
+                waitText(if (website) "books.example.test" else "Public book")
+                compose.runOnIdle { nav.popBackStack(TopLevelDestination.Library.route, inclusive = false) }
+                waitText("Integration book")
+            }
+        } finally {
+            hidden.lock()
+            io { privacy.set(false).join() }
+        }
+    }
+
+    private fun leaveAndRelock(pruneId: Long?) {
+        val screen = requireNotNull(activity)
+        screen.moveToState(Lifecycle.State.CREATED)
+        // ActivityScenario stops this Activity but keeps the process in the foreground.
+        // Run the same cleanup as GrimoireApp.onStop while the page is away.
+        if (pruneId != null) io {
+            TransientNovelPruner(db.novelDao()).prune()
+            assertNull(db.novelDao().getById(pruneId))
+        }
+        screen.onActivity { bindings.hiddenCategories().lock() }
+        screen.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    @Test fun cleanupOnLeavingStillClosesRemovedHiddenBook() = journey("pruned-hidden-book") {
+        removeHiddenBookAndRelock(website = false, prune = true)
+    }
+
+    @Test fun cleanupOnLeavingStillClosesRemovedHiddenBookWebsite() = journey("pruned-hidden-website") {
+        removeHiddenBookAndRelock(website = true, prune = true)
+    }
+
     @Test fun relockClosesRemovedHiddenBook() = journey("removed-hidden-book") {
         removeHiddenBookAndRelock(website = false)
     }
@@ -768,7 +832,7 @@ class ReaderIntegrationTest {
         removeHiddenBookAndRelock(website = true)
     }
 
-    private fun removeHiddenBookAndRelock(website: Boolean) {
+    private fun removeHiddenBookAndRelock(website: Boolean, prune: Boolean = false) {
         val hidden = bindings.hiddenCategories()
         val url = "https://books.example.test/book"
         io {
@@ -791,11 +855,8 @@ class ReaderIntegrationTest {
                 compose.runOnIdle { nav.navigate("webview?url=${Uri.encode(url)}") }
                 waitText("books.example.test")
             }
-            val screen = requireNotNull(activity)
-            screen.moveToState(Lifecycle.State.CREATED)
-            screen.onActivity { hidden.lock() }
-            screen.moveToState(Lifecycle.State.RESUMED)
-            compose.waitForIdle()
+            if (prune) io { db.novelDao().touchAccessed(removed.novel.id, 0L) }
+            leaveAndRelock(pruneId = removed.novel.id.takeIf { prune })
             compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
             waitText("Integration book")
         } finally {
