@@ -91,7 +91,7 @@ fun BrowseScreen(
     val ui by viewModel.sourcesUi.collectAsState()
     val nameFilter by viewModel.nameFilter.collectAsState()
     val languageFilter by viewModel.languageFilter.collectAsState()
-    val pinned by viewModel.pinnedPackages.collectAsState()
+    val pinned = viewModel.pinnedPackages.collectAsState().value.orEmpty()
     val showNovelUpdates by viewModel.showNovelUpdates.collectAsState()
     val extensionUpdateCount by viewModel.extensionUpdateCount.collectAsState()
     val pendingSystemUninstalls by viewModel.pendingSystemUninstalls.collectAsState()

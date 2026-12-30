@@ -166,11 +166,11 @@ internal fun NavGraphBuilder.browseGraph(
             val vm: BrowseViewModel = hiltViewModel(searchOwner)
             val q = entry.arguments?.getString("q")
             LaunchedEffect(q) {
-                if (!q.isNullOrBlank() && (searchOwner !== entry || vm.submittedQuery.value == null)) {
-                    vm.setQuery(q)
+                if (!q.isNullOrBlank() && (searchOwner !== entry || vm.search.submittedQuery.value == null)) {
+                    vm.search.setQuery(q)
                     // Matches the screen's initial tab: pinned-only when pins
                     // exist (the VM widens automatically when none do).
-                    vm.submitSearch(pinnedOnly = true)
+                    vm.search.submitSearch(pinnedOnly = true)
                 }
             }
             GlobalSearchScreen(
@@ -564,7 +564,8 @@ private fun NavHostController.bookOwner(entry: NavBackStackEntry): NavBackStackE
 private fun NavBackStackEntry.canProvideViewModels(): Boolean =
     lifecycle.currentState != Lifecycle.State.DESTROYED
 
-// Check the owning detail entry even when its website or a migration is on top.
+// Linked pages use the nearest book, reader, migration or Update problems entry
+// in their chain. A migration checks the original book itself.
 // Omit the outgoing content during the pop animation as well as while restoring access.
 @Composable
 private fun NavHostController.canShowBook(entry: NavBackStackEntry): Boolean {

@@ -596,6 +596,33 @@ class ReaderIntegrationTest {
         compose.runOnIdle { assertEquals(independent + owners + linkedPages.keys, leaves(nav.graph).toSet()) }
     }
 
+    @Test fun importedBookKeepsItsOwnPinPromptOnRelock() = journey("import-relock") {
+        val hidden = bindings.hiddenCategories()
+        val url = "txt:sha256:" + "c".repeat(64)
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = url, title = "Private import",
+                favorite = true, categoryId = 7))
+        }
+        try {
+            val nav = navigation()
+            hidden.unlock()
+            compose.runOnIdle { nav.navigate("novel?pkg=$LOCAL_PKG&url=${Uri.encode(url)}&sourceId=$LOCAL_SOURCE_ID") }
+            waitText("Private import")
+            leaveAndRelock(pruneId = null)
+            waitText(context.getString(R.string.unlock_hidden_categories))
+            compose.runOnIdle { assertEquals(ROUTE_NOVEL_DETAIL, nav.currentDestination?.route) }
+            compose.onNodeWithText("Private import").assertDoesNotExist()
+            compose.onNode(hasSetTextAction()).performTextInput("8074")
+            compose.onNodeWithText(context.getString(R.string.library_unlock)).performClick()
+            waitText("Private import")
+        } finally {
+            hidden.lock()
+            io { hidden.clearPin() }
+        }
+    }
+
     @Test fun linkedPagesFollowTheImportedBookThroughRelock() = journey("linked-pages") {
         val hidden = bindings.hiddenCategories()
         val url = "txt:sha256:" + "b".repeat(64)
@@ -665,7 +692,7 @@ class ReaderIntegrationTest {
             waitText("Public result")
             leaveAndRelock(pruneId = null)
             waitText("Public result")
-            assertEquals("Independent", browse.searchQuery.value)
+            assertEquals("Independent", browse.search.searchQuery.value)
             swipeBack(cancel = true)
             waitText("Public result")
             swipeBack(cancel = false)

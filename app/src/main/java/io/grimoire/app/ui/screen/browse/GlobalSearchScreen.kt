@@ -64,18 +64,19 @@ fun GlobalSearchScreen(
     modifier: Modifier = Modifier,
     viewModel: BrowseViewModel,
 ) {
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val searchResults by viewModel.searchResults.collectAsState()
-    val isSearching by viewModel.isSearching.collectAsState()
+    val search = viewModel.search
+    val searchQuery by search.searchQuery.collectAsState()
+    val searchResults by search.searchResults.collectAsState()
+    val isSearching by search.isSearching.collectAsState()
     val libraryKeys by viewModel.libraryKeys.collectAsState()
     val pinned by viewModel.pinnedPackages.collectAsState()
-    val submittedQuery by viewModel.submittedQuery.collectAsState()
+    val submittedQuery by search.submittedQuery.collectAsState()
 
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var quickView by remember { mutableStateOf<Pair<Novel, String>?>(null) }
 
-    val tabs = if (pinned.isEmpty()) SearchTab.entries - SearchTab.PINNED else SearchTab.entries
+    val tabs = if (pinned?.isEmpty() == true) SearchTab.entries - SearchTab.PINNED else SearchTab.entries
     val pagerState = key(tabs.size) { rememberPagerState(pageCount = { tabs.size }) }
     val tab = tabs[pagerState.currentPage.coerceIn(tabs.indices)]
 
@@ -83,8 +84,10 @@ fun GlobalSearchScreen(
 
     // A search submitted from the Pinned tab only queried pinned sources; the
     // first visit to a wider tab sends the query to the rest.
-    LaunchedEffect(tab, submittedQuery) {
-        if (tab != SearchTab.PINNED && submittedQuery != null) viewModel.extendSearchToAllSources()
+    LaunchedEffect(tab, submittedQuery, searchResults.isEmpty()) {
+        if (tab != SearchTab.PINNED && submittedQuery != null && searchResults.isNotEmpty()) {
+            search.extendSearchToAllSources()
+        }
     }
 
     // The quick view shows its own messages. One it had no time for comes here.
@@ -99,7 +102,7 @@ fun GlobalSearchScreen(
                 navigationIcon = {
                     PlainTooltipIconButton(onClick = {
                         keyboard?.hide()
-                        viewModel.clearSearch()
+                        search.clearSearch()
                         onNavigateBack()
                     }, tooltip = stringResource(R.string.action_back)) {
                         Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -108,12 +111,12 @@ fun GlobalSearchScreen(
                 title = {
                     AppSearchField(
                         value = searchQuery,
-                        onValueChange = viewModel::setQuery,
+                        onValueChange = search::setQuery,
                         placeholder = stringResource(R.string.global_search_all_placeholder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester),
-                        onSearch = { viewModel.submitSearch(pinnedOnly = tab == SearchTab.PINNED) },
+                        onSearch = { search.submitSearch(pinnedOnly = pinned == null || tab == SearchTab.PINNED) },
                     )
                 },
             )
@@ -143,7 +146,7 @@ fun GlobalSearchScreen(
                 modifier = Modifier.padding(padding),
             ) { page ->
                 val pageResults = when (tabs[page]) {
-                    SearchTab.PINNED -> searchResults.filter { it.packageName in pinned }
+                    SearchTab.PINNED -> searchResults.filter { it.packageName in pinned.orEmpty() }
                     SearchTab.WITH_RESULTS -> withResultsOnly(searchResults)
                     SearchTab.ALL -> searchResults
                 }

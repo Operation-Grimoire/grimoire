@@ -9,12 +9,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.preferences.BrowsePreferences
+import io.grimoire.app.data.preferences.Preference
 import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.UninstallPlan
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.util.AppLocale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -24,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -93,7 +97,14 @@ class BrowseViewModel @Inject constructor(
     /** Installed extensions with an update available — badges the manage-extensions button. */
     val extensionUpdateCount: StateFlow<Int> = repository.updateCount
 
-    val pinnedPackages: StateFlow<Set<String>> = browsePreferences.pinnedSources.stateIn(viewModelScope)
+    internal val search = GlobalSearch(
+        viewModelScope,
+        browsePreferences.pinnedSources,
+        extensionManager::awaitReady,
+        { searchTargets(extensionManager.extensions.value) },
+        localizedContext::loadErrorMessage,
+    )
+    val pinnedPackages = search.pinnedPackages
 
     /**
      * Held in the VM (not remembered in the screen) so the Browse scroll
@@ -167,7 +178,7 @@ class BrowseViewModel @Inject constructor(
     fun setPinned(packages: Set<String>, pinned: Boolean) {
         if (packages.isEmpty()) return
         viewModelScope.launch {
-            val current = pinnedPackages.value
+            val current = pinnedPackages.filterNotNull().first()
             val next = if (pinned) current + packages else current - packages
             browsePreferences.pinnedSources.set(next)
         }
@@ -176,7 +187,7 @@ class BrowseViewModel @Inject constructor(
     @OptIn(FlowPreview::class)
     val sourcesUi: StateFlow<BrowseSourcesUi?> = combine(
         installed,
-        pinnedPackages,
+        pinnedPackages.filterNotNull(),
         _nameFilter.debounce(120L),
         _languageFilter,
         duplicatePinned,
@@ -204,6 +215,21 @@ class BrowseViewModel @Inject constructor(
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    init {
+        viewModelScope.launch { repository.refresh() }
+    }
+}
+
+internal class GlobalSearch(
+    private val viewModelScope: CoroutineScope,
+    pins: Preference<Set<String>>,
+    private val awaitReady: suspend () -> Unit,
+    private val availableTargets: () -> List<SearchTarget>,
+    private val errorMessage: (Throwable) -> String,
+) {
+    // An empty set permits sending the title to every source. Null means we don't know yet.
+    val pinnedPackages = pins.changes().stateIn<Set<String>?>(viewModelScope, SharingStarted.Eagerly, null)
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -229,10 +255,6 @@ class BrowseViewModel @Inject constructor(
     private val _searchedAllSources = MutableStateFlow(false)
     val searchedAllSources: StateFlow<Boolean> = _searchedAllSources.asStateFlow()
 
-    init {
-        viewModelScope.launch { repository.refresh() }
-    }
-
     fun setQuery(q: String) {
         _searchQuery.value = q
         if (q.isBlank()) {
@@ -252,14 +274,22 @@ class BrowseViewModel @Inject constructor(
         val q = _searchQuery.value.trim()
         if (q.isBlank()) return
         cancelSearches()
-        val scopePinned = pinnedOnly && pinnedPackages.value.isNotEmpty()
-        _searchedAllSources.value = !scopePinned
-        val targets = searchTargets(extensionManager.extensions.value).let { all ->
-            if (scopePinned) all.filter { it.packageName in pinnedPackages.value } else all
-        }
         _submittedQuery.value = q
-        _searchResults.value = targets.map { it.pending() }
-        searchJob = viewModelScope.launch { runQueries(q, targets) }
+        _searchResults.value = emptyList()
+        _isSearching.value = true
+        _searchedAllSources.value = false
+        // A wider tab is an explicit choice only after the saved tabs are known.
+        val preferPins = pinnedOnly || pinnedPackages.value == null
+        searchJob = viewModelScope.launch {
+            awaitReady()
+            val pinned = pinnedPackages.filterNotNull().first()
+            val scopePinned = preferPins && pinned.isNotEmpty()
+            val all = availableTargets()
+            val targets = if (scopePinned) all.filter { it.packageName in pinned } else all
+            _searchedAllSources.value = !scopePinned
+            _searchResults.value = targets.map { it.pending() }
+            runQueries(q, targets)
+        }
     }
 
     /**
@@ -268,12 +298,13 @@ class BrowseViewModel @Inject constructor(
      * only the not-yet-queried sources go out.
      */
     fun extendSearchToAllSources() {
-        if (_searchedAllSources.value) return
+        // No tab can be selected until the initial targets have been chosen.
+        if (_searchedAllSources.value || _searchResults.value.isEmpty()) return
         val q = _submittedQuery.value ?: return
         _searchedAllSources.value = true
 
         val queriedPkgs = _searchResults.value.mapTo(HashSet()) { it.packageName }
-        val targets = searchTargets(extensionManager.extensions.value).filter { it.packageName !in queriedPkgs }
+        val targets = availableTargets().filter { it.packageName !in queriedPkgs }
         if (targets.isEmpty()) return
 
         _searchResults.update { it + targets.map { target -> target.pending() } }
@@ -291,8 +322,7 @@ class BrowseViewModel @Inject constructor(
      * Only once nothing is pending are the sources ranked by relevance.
      */
     private suspend fun runQueries(query: String, targets: List<SearchTarget>) {
-        _isSearching.value = true
-        searchSources(query, targets, localizedContext::loadErrorMessage) { finished ->
+        searchSources(query, targets, errorMessage) { finished ->
             _searchResults.update { withFinishedSource(it, finished) }
         }
         // The pinned and the wider search can overlap; the last one to end finishes up.

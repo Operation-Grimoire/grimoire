@@ -54,6 +54,7 @@ TESTS = (
     "browseOpensOnTheFirstTapAfterItsSavedBookLocks",
     "hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks",
     "everyDestinationHasABookAccessDecision",
+    "importedBookKeepsItsOwnPinPromptOnRelock",
     "linkedPagesFollowTheImportedBookThroughRelock",
     "migrationLinksCheckBothBooksAndIndependentResultsKeepTheirOwnQuery",
     "blockedWebsiteFollowsTheBookWhoseAddressWasOpened",
@@ -239,6 +240,13 @@ UNIT_TESTS = {
         "lockingBeforeLeavingOrAfterReturningKeepsPublicRows",
         "repeatedLocksWhileAwayResetTheCacheAndRestartJustOnceVisible",
         "a page that stays open loads its public rows",
+    ),
+    "io.grimoire.app.ui.screen.browse.GlobalSearchTest": (
+        "waitsForSavedPinsBeforeSendingTitle",
+        "aColdSubmissionWaitsForTheScanAndOnlyWidensOnRequest",
+        "clearingWhileLoadingSendsNothing",
+        "noPinsSearchesAllSourcesOnce",
+        "onlyTheLatestSubmissionSurvivesLoading",
     ),
     "io.grimoire.app.ui.screen.browse.BookLockerCardTest": (
         "aDamagedEditionOffersAnotherDownloadOnlyWithItsSource",
