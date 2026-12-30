@@ -4,6 +4,15 @@ import android.Manifest
 import android.app.Activity
 import android.app.Instrumentation
 import androidx.lifecycle.Lifecycle
+import androidx.activity.BackEventCompat
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.rememberNavController
+import io.grimoire.app.ui.*
+import io.grimoire.app.ui.theme.GrimoireTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.activity.compose.setContent
+import io.grimoire.app.RestoreRecentsPicture
 import io.grimoire.app.auth.account.AccountConfig
 import io.grimoire.app.auth.account.AccountProblem
 import android.content.Intent
@@ -46,7 +55,6 @@ import io.grimoire.app.data.local.RoomSavedChapterDao
 import io.grimoire.app.data.local.entity.*
 import io.grimoire.app.data.preferences.MarkAsReadStrategy
 import io.grimoire.app.testing.IntegrationTestEntryPoint
-import io.grimoire.app.ui.NAV_TARGET_UPDATES
 import io.grimoire.app.ui.tour.TourId
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
@@ -191,6 +199,137 @@ class ReaderIntegrationTest {
             // A fault must not leak into another journey or leave its Activity running.
             io { db.openHelper.writableDatabase.execSQL("DROP TRIGGER IF EXISTS integration_write_fault") }
             activity?.close(); activity = null
+        }
+    }
+
+    private fun MainActivity.pictureAllowed() = Build.VERSION.SDK_INT < 33 ||
+        (application as io.grimoire.app.GrimoireApp).recents.get().pictures.enabled(this)
+
+    @Test fun coverStartsEvenWhenThePageIsComposedAfterPause() = journey("paused-cover") {
+        if (Build.VERSION.SDK_INT < 33) return@journey
+        val hidden = bindings.hiddenCategories()
+        io { db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true)) }
+        hidden.unlock()
+        try {
+            val screen = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
+            activity = screen
+            waitText("Integration book")
+            screen.moveToState(Lifecycle.State.STARTED)
+            // Reinstall the content while already paused, as when Android recreates
+            // the activity behind the chooser and the theme finishes loading later.
+            val composed = java.util.concurrent.atomic.AtomicBoolean()
+            screen.onActivity { host ->
+                host.setContent {
+                    host.RestoreRecentsPicture((host.application as io.grimoire.app.GrimoireApp).recents.get().pictures)
+                    androidx.compose.runtime.SideEffect { composed.set(true) }
+                }
+            }
+            compose.waitUntil(10_000) { composed.get() }
+            screen.onActivity { host ->
+                assertEquals(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                    host.window.decorView.importantForAccessibility)
+            }
+            screen.moveToState(Lifecycle.State.RESUMED)
+            screen.onActivity { host ->
+                assertNotEquals(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                    host.window.decorView.importantForAccessibility)
+            }
+        } finally {
+            hidden.lock()
+        }
+    }
+
+    @Test fun recentsWaitsForAPublicFrameAfterRelock() = journey("recents") {
+        val hidden = bindings.hiddenCategories()
+        val preference = bindings.libraryPreferences().includeHiddenInAll
+        val previous = io { preference.changes().first() }
+        hidden.lock()
+        io { preference.set(true) }
+        try {
+            val screen = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
+            activity = screen
+            waitText("Integration book")
+            fun waitForPicture(allowed: Boolean) {
+                compose.waitUntil(10_000) {
+                    var ready = false
+                    screen.onActivity { ready = it.pictureAllowed() == allowed }
+                    ready
+                }
+            }
+            waitForPicture(true)
+            screen.onActivity { hidden.unlock() }
+            waitForPicture(true) // No hidden categories.
+            var dialog: android.app.Dialog? = null
+            lateinit var draft: android.widget.EditText
+            fun checkCover(expected: Boolean) {
+                screen.onActivity { host ->
+                    for (root in listOfNotNull(host.window.decorView, dialog?.window?.decorView)) {
+                        assertEquals("Cover on $root while ${host.lifecycle.currentState}", expected,
+                            root.importantForAccessibility ==
+                                android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)
+                        if (expected) assertTrue(root.foreground is android.graphics.drawable.ColorDrawable)
+                    }
+                }
+            }
+            screen.moveToState(Lifecycle.State.STARTED)
+            checkCover(false)
+            screen.moveToState(Lifecycle.State.RESUMED)
+            io {
+                db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal shelf", isHidden = true))
+                db.novelDao().upsert(NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = "local://hidden",
+                    title = "Private book", favorite = true, categoryId = 7))
+            }
+            waitText("Private book")
+            val ordinary = Build.VERSION.SDK_INT < 33
+            waitForPicture(ordinary)
+            screen.recreate()
+            waitText("Private book")
+            waitForPicture(ordinary)
+            checkCover(false)
+            // A dialog can still be open underneath the system share sheet.
+            screen.onActivity { host ->
+                dialog = android.app.Dialog(host).apply {
+                    draft = android.widget.EditText(host).apply { setText("Draft") }
+                    setContentView(draft)
+                    show()
+                }
+            }
+            try {
+                checkCover(false)
+                screen.moveToState(Lifecycle.State.STARTED)
+                checkCover(!ordinary)
+                screen.moveToState(Lifecycle.State.RESUMED)
+                checkCover(false)
+                screen.onActivity { assertEquals("Draft", draft.text.toString()) }
+            } finally {
+                screen.onActivity { dialog?.dismiss() }
+                dialog = null
+            }
+            screen.moveToState(Lifecycle.State.CREATED)
+            screen.onActivity {
+                hidden.lock()
+                assertEquals(ordinary, it.pictureAllowed())
+            }
+            checkCover(!ordinary)
+            screen.moveToState(Lifecycle.State.RESUMED)
+            waitGone("Private book")
+            waitText("Integration book")
+            waitForPicture(true)
+            checkCover(false)
+            screen.onActivity {
+                hidden.unlock()
+                assertEquals(ordinary, it.pictureAllowed())
+            }
+            waitText("Private book")
+            screen.onActivity {
+                hidden.lock()
+                assertEquals(ordinary, it.pictureAllowed())
+            }
+            waitGone("Private book")
+            waitForPicture(true)
+        } finally {
+            hidden.lock()
+            io { preference.set(previous) }
         }
     }
 
@@ -407,6 +546,179 @@ class ReaderIntegrationTest {
         }
     }
 
+    private fun navigation(): NavHostController {
+        val screen = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
+        activity = screen
+        waitText("Integration book")
+        lateinit var nav: NavHostController
+        screen.onActivity { host ->
+            host.setContent {
+                GrimoireTheme {
+                    nav = rememberNavController()
+                    NavHost(nav, startDestination = TopLevelDestination.Library.route) {
+                        libraryDestination(nav, {}, pendingBookUri = MutableStateFlow(null), onBookUriHandled = {}, scrollToTopSignal = { 0 })
+                        browseGraph(nav) { 0 }
+                        sourceDestinations(nav)
+                        novelDetailDestinations(nav)
+                        readerDestinations(nav)
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        return nav
+    }
+
+    private fun swipeBack(cancel: Boolean) {
+        fun progress(fraction: Float) = BackEventCompat(500f * fraction, 500f, fraction, BackEventCompat.EDGE_LEFT)
+        activity!!.onActivity { it.onBackPressedDispatcher.dispatchOnBackStarted(progress(0f)) }
+        compose.waitForIdle()
+        for (fraction in listOf(0.2f, 0.6f)) {
+            activity!!.onActivity { it.onBackPressedDispatcher.dispatchOnBackProgressed(progress(fraction)) }
+            compose.mainClock.advanceTimeByFrame()
+        }
+        activity!!.onActivity {
+            if (cancel) it.onBackPressedDispatcher.dispatchOnBackCancelled()
+            else it.onBackPressedDispatcher.onBackPressed()
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun predictiveBackFromBookRevealsTheSourceAfterCancelAndCompletion() = journey("book-back") {
+        val nav = navigation()
+        compose.runOnIdle { nav.navigate("browse/missing.source") }
+        compose.runOnIdle { nav.navigate("novel?pkg=$LOCAL_PKG&url=${Uri.encode(novelUrl)}&sourceId=$LOCAL_SOURCE_ID") }
+        waitText(firstName)
+        swipeBack(cancel = true)
+        compose.runOnIdle { assertEquals(ROUTE_NOVEL_DETAIL, nav.currentDestination?.route) }
+        swipeBack(cancel = false)
+        compose.runOnIdle { assertEquals(ROUTE_SOURCE_BROWSE, nav.currentDestination?.route) }
+    }
+
+    @Test fun predictiveBackFromSourceSettingsSkipsTheBookThatLockedUnderneath() = journey("locked-book-back") {
+        val hidden = bindings.hiddenCategories()
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = 7, url = "/book", title = "Private book",
+                favorite = true, categoryId = 7))
+        }
+        hidden.unlock()
+        try {
+            val nav = navigation()
+            compose.runOnIdle { nav.navigate("novel?pkg=missing.source&url=${Uri.encode("/book")}&sourceId=7") }
+            waitText("Private book")
+            compose.runOnIdle { nav.navigate("settings/source/missing.source") }
+            compose.waitForIdle()
+            hidden.lock()
+            swipeBack(cancel = true)
+            compose.runOnIdle { assertEquals(ROUTE_SOURCE_SETTINGS, nav.currentDestination?.route) }
+            swipeBack(cancel = false)
+            compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
+            waitText("Integration book")
+        } finally {
+            hidden.lock()
+        }
+    }
+
+    @Test fun searchOnlyResumesEditingWhenRecreatedOnScreen() = journey("search-focus") {
+        val screen = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
+        activity = screen
+        waitText("Integration book")
+        compose.onNodeWithContentDescription(context.getString(R.string.action_search)).performClick()
+        waitFor(hasSetTextAction())
+        val field = compose.onNode(hasSetTextAction())
+        fun waitForKeyboard() {
+            compose.waitUntil(10_000) {
+                var shown = false
+                screen.onActivity {
+                    shown = androidx.core.view.ViewCompat.getRootWindowInsets(it.window.decorView)
+                        ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+                }
+                shown
+            }
+            field.assertIsFocused()
+        }
+        field.performClick()
+        waitForKeyboard()
+        // Android reports the target insets before the IME finishes opening.
+        // Recreating mid-animation cancels the input session before Compose sees it.
+        Thread.sleep(800)
+        field.performTextInput("Integ")
+        field.assertTextEquals("Integ")
+        screen.recreate()
+        waitFor(hasSetTextAction())
+        waitForKeyboard()
+        for (recreateOnBook in listOf(false, true)) {
+            field.performClick()
+            waitForKeyboard()
+            compose.onNodeWithText("Integration book").performClick()
+            waitText(firstName)
+            if (recreateOnBook) {
+                screen.recreate()
+                waitText(firstName)
+            }
+            back()
+            waitFor(hasSetTextAction())
+            field.assertTextEquals("Integ")
+            field.assertIsNotFocused()
+        }
+    }
+
+    @Test fun directReaderWebsiteClosesOnLockAndTheReaderKeepsItsPrompt() = journey("reader-website") {
+        val hidden = bindings.hiddenCategories()
+        val book = NovelEntity(id = 2, sourceId = 7, url = "/book", title = "Private book", favorite = true, categoryId = 7)
+        val address = "https://chapter.example.test/first"
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(book)
+            db.chapterDao().insertAll(listOf(ChapterEntity(id = 3, novelId = 2, url = address,
+                name = "Private chapter", chapterNumber = 1f, downloadStatus = ChapterDownloadStatus.DOWNLOADED.ordinal)))
+            db.chapterDao().upsertContent(ChapterContentEntity(3, encodeChapterContent(pages)))
+        }
+        hidden.unlock()
+        try {
+            val nav = navigation()
+            compose.runOnIdle {
+                nav.navigate("reader?pkg=missing.source&novelUrl=${Uri.encode(book.url)}&chapterUrl=${Uri.encode(address)}&novelId=2")
+            }
+            waitText("Integration paragraph", true)
+            compose.runOnIdle { nav.navigate("webview?url=${Uri.encode(address)}") }
+            waitText("chapter.example.test")
+            hidden.lock()
+            compose.waitForIdle()
+            compose.runOnIdle { assertEquals(ROUTE_READER, nav.currentDestination?.route) }
+            waitText(context.getString(R.string.unlock_hidden_categories))
+            waitGone("chapter.example.test")
+        } finally {
+            io { hidden.clearPin() }
+        }
+    }
+
+    @Test fun browseOpensOnTheFirstTapAfterItsSavedBookLocks() = journey("locked-browse") {
+        val hidden = bindings.hiddenCategories()
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = 7, url = "/book", title = "Private book",
+                favorite = true, categoryId = 7))
+        }
+        hidden.unlock()
+        try {
+            val nav = navigation()
+            compose.runOnIdle { nav.openTab(TopLevelDestination.Browse, rememberTabs = true) }
+            compose.runOnIdle { nav.navigate("novel?pkg=missing.source&url=${Uri.encode("/book")}&sourceId=7") }
+            waitText("Private book")
+            compose.runOnIdle { nav.openTab(TopLevelDestination.Library, rememberTabs = true) }
+            waitText("Integration book")
+            hidden.lock()
+            compose.runOnIdle { nav.openTab(TopLevelDestination.Browse, rememberTabs = true) }
+            compose.waitForIdle()
+            compose.runOnIdle { assertEquals(ROUTE_BROWSE_HOME, nav.currentDestination?.route) }
+        } finally {
+            hidden.lock()
+        }
+    }
+
     @Test fun hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks() = journey("hidden-detail") {
         val hidden = bindings.hiddenCategories()
         val row = NovelEntity(
@@ -434,13 +746,56 @@ class ReaderIntegrationTest {
             waitText("Personal title")
             waitGone(add)
             hidden.lock()
-            waitText(add)
+            waitText("Integration book")
+            waitGone("Catalog title")
             waitGone("Personal title")
+            activity!!.recreate()
+            waitText("Integration book")
+            compose.onNodeWithText("Catalog title").assertDoesNotExist()
             compose.onNodeWithText("Personal shelf").assertDoesNotExist()
             assertEquals(row, io { db.novelDao().getById(row.id) })
             snapshot("hidden-detail-passed")
         } finally {
             io { hidden.clearPin() }
+        }
+    }
+
+    @Test fun backgroundLockClosesOnlyTheBookNowInAHiddenCategory() = journey("background-detail") {
+        val hidden = bindings.hiddenCategories()
+        val row = NovelEntity(
+            id = 2, sourceId = 7, url = "/catalog", title = "Catalog title", favorite = true, categoryId = 7,
+            overrideTitle = "Personal title",
+        )
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(row)
+        }
+        hidden.unlock()
+        try {
+            val route = "novel?pkg=missing.source&url=${Uri.encode(row.url)}&sourceId=${row.sourceId}"
+            val screen = ActivityScenario.launch<MainActivity>(
+                Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route),
+            )
+            activity = screen
+            waitText("Personal title")
+            fun relock() {
+                screen.moveToState(Lifecycle.State.CREATED)
+                screen.onActivity { hidden.lock() }
+                screen.moveToState(Lifecycle.State.RESUMED)
+            }
+            io { db.novelDao().upsert(row.copy(categoryId = null, overrideTitle = "Public title")) }
+            waitText("Public title")
+            relock()
+            waitText("Public title")
+            hidden.unlock()
+            io { db.novelDao().upsert(row) }
+            waitText("Personal title")
+            relock()
+            waitText("Integration book")
+            waitGone("Personal title")
+            compose.onNodeWithText("Catalog title").assertDoesNotExist()
+        } finally {
+            hidden.lock()
         }
     }
 
@@ -1373,6 +1728,27 @@ class ReaderIntegrationTest {
         snapshot("updates-selected-completion-passed")
     }
 
+    @Test fun librarySearchKeepsResultsAndSelectionAfterRecreation() = journey("library-search") {
+        val screen = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java))
+        activity = screen
+        waitText("Integration book")
+        compose.onNodeWithContentDescription(context.getString(R.string.action_search)).performClick()
+        waitFor(hasSetTextAction())
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("Integrati")
+        val selection = androidx.compose.ui.text.TextRange(5)
+        field.performTextInputSelection(selection)
+        assertEquals(selection, field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        screen.recreate()
+        waitFor(hasSetTextAction())
+        field.assertTextEquals("Integrati")
+        waitText("Integration book")
+        assertEquals(selection, field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        field.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        field.performTextInput("X")
+        field.assertTextEquals("IntegXrati")
+    }
+
     @Test fun searchedSettingIsTintedUntilItsPageHasShownIt() = journey("search-highlight") {
         activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
         val more = context.getString(R.string.nav_more)
@@ -1712,7 +2088,9 @@ class ReaderIntegrationTest {
         assertEquals(DownloadCommit.NotApplied(DownloadRejection.MISSING), downloads.commit(claimed.attempt, pages))
         assertNull(db.chapterDao().getContent(6))
         assertNull(db.chapterDao().getContent(7))
-        queue.resetInterrupted()
+        assertEquals(4, db.chapterDao().getDownloadStatus(6))
+        assertEquals(1, db.chapterDao().getDownloadStatus(7))
+        assertTrue(6L in db.chapterDao().failedWithSharedLinks().first())
         val next = requireNotNull(queue.take())
         assertEquals(8L, next.chapter.id)
         assertEquals(4, db.chapterDao().getDownloadStatus(6))

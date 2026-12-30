@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "When you retry a book during a library update, its alert now counts all the new chapters found for that book."
+    }
+  ],
+  "desktop": []
+}

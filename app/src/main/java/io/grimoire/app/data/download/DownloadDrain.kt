@@ -6,6 +6,8 @@ import android.system.OsConstants
 import io.grimoire.app.data.local.entity.ChapterEntity
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.logging.Level
+import java.util.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -50,7 +52,9 @@ internal class DownloadProgressThrottle(private val now: () -> Long = System::na
     }
 }
 
-internal fun Throwable.storageFull(): Boolean = generateSequence(this) { it.cause }.take(32).any {
+internal fun Throwable.storageFull(): Boolean = storageFailure() != null
+
+private fun Throwable.storageFailure(): Throwable? = generateSequence(this) { it.cause }.take(32).firstOrNull {
     it is SQLiteFullException || it is ErrnoException && it.errno == OsConstants.ENOSPC ||
         it is IOException && (it.message?.contains("ENOSPC") == true || it.message?.contains("No space left on device") == true)
 }
@@ -59,7 +63,11 @@ internal suspend fun <T> withDownloadSpace(onFull: suspend () -> Unit, block: su
     try {
         block()
     } catch (failure: Exception) {
-        if (failure is CancellationException || !failure.storageFull()) throw failure
+        if (failure is CancellationException) throw failure
+        val full = failure.storageFailure() ?: throw failure
+        // Source messages and nested causes can contain complete chapter addresses.
+        val diagnostic = Throwable(full.javaClass.name).apply { stackTrace = full.stackTrace }
+        Logger.getLogger("DownloadQueue").log(Level.WARNING, "Storage full, pausing downloads", diagnostic)
         onFull()
         null
     }

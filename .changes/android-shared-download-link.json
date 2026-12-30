@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "If two chapters start sharing a link during a download, Downloads explains the failure right away and keeps any saved copy."
+    }
+  ],
+  "desktop": []
+}

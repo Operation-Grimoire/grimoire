@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "German uses one term for hidden categories. Indonesian and Traditional Chinese use the same name for the library as the Library tab."
+    }
+  ],
+  "desktop": []
+}

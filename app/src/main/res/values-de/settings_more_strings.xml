@@ -68,7 +68,7 @@
     <string name="hidden_title">Versteckte Kategorien</string>
     <string name="hidden_setup_benefit">Kategorien hinter einer PIN verstecken</string>
     <string name="hidden_setup_pin_summary">Zum Verstecken und späteren Entsperren von Kategorien ist eine PIN nötig.</string>
-    <string name="hidden_book_needs_pin">Dieses Buch ist in einer ausgeblendeten Kategorie. Richte eine PIN ein, um es zu öffnen.</string>
+    <string name="hidden_book_needs_pin">Dieses Buch ist in einer versteckten Kategorie. Richte eine PIN ein, um es zu öffnen.</string>
     <string name="hidden_setup_pin_action">PIN einrichten</string>
     <string name="hidden_locked">Gesperrt</string>
     <string name="hidden_locked_summary">Entsperren, um versteckte Kategorien zu verwalten.</string>

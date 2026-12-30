@@ -82,6 +82,8 @@ private val EmptyBookUri: StateFlow<Uri?> = MutableStateFlow(null)
 private val EmptyAddRepo: StateFlow<PendingAddRepo?> = MutableStateFlow(null)
 private val EmptySignInRedirect: StateFlow<Boolean> = MutableStateFlow(false)
 
+internal const val RESTORED_FROM_BROWSE = "restoredFromBrowse"
+
 internal fun NavHostController.openTab(tab: TopLevelDestination, rememberTabs: Boolean) {
     navigate(tab.route) {
         popUpTo(this@openTab.graph.findStartDestination().id) { saveState = rememberTabs }
@@ -89,6 +91,10 @@ internal fun NavHostController.openTab(tab: TopLevelDestination, rememberTabs: B
         // Library is the start destination and remains on the stack. Restoring it can
         // put the tab just popped (e.g. More after leaving Incognito) back on top.
         restoreState = rememberTabs && tab != TopLevelDestination.Library
+    }
+    // A saved Browse stack can still contain a book that locked while another tab was open.
+    if (rememberTabs && tab == TopLevelDestination.Browse && currentDestination?.route != ROUTE_BROWSE_HOME) {
+        currentBackStackEntry?.savedStateHandle?.set(RESTORED_FROM_BROWSE, true)
     }
 }
 

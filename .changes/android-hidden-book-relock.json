@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "When hidden categories lock, Grimoire closes a hidden book’s page and website. If you opened the website from a chapter, the reader asks for your PIN."
+    }
+  ],
+  "desktop": []
+}

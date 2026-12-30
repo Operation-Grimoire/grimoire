@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Rotating your device while searching keeps your cursor in place and no longer repeats the word you were typing."
+    }
+  ],
+  "desktop": []
+}

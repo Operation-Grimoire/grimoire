@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -48,6 +49,7 @@ import javax.inject.Inject
 class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
 
     @Inject lateinit var novels: Lazy<io.grimoire.app.data.local.dao.NovelDao>
+    @Inject internal lateinit var recents: Lazy<Recents>
     @Inject lateinit var hiddenRelock: HiddenRelock
     @Inject lateinit var incognito: IncognitoManager
     @Inject lateinit var removedBooks: Lazy<io.grimoire.app.data.storage.RemovedBookObserver>
@@ -136,6 +138,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         installCrashHandler()
+        if (Build.VERSION.SDK_INT >= 33) registerActivityLifecycleCallbacks(recents.get())
         ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
             analyticsPreferences.crashReportsEnabled.changes().collect {
                 // Diagnostics must not crash the app if its journal/work storage fails.

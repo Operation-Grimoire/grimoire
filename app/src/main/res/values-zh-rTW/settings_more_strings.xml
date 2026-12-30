@@ -107,7 +107,7 @@
     <string name="backup_read_file_failed">無法讀取這個檔案。請選擇 Grimoire 備份檔案。</string>
     <string name="backup_failed">備份失敗</string>
     <string name="backup_newer_version">這份備份來自較新版本的 Grimoire。請更新應用程式後再還原。</string>
-    <string name="restore_settings_failed">已還原書庫，無法還原設定。</string>
+    <string name="restore_settings_failed">已還原書櫃，無法還原設定。</string>
     <string name="restore_retry_settings">只重試還原設定</string>
     <string name="restore_failed">還原失敗</string>
 

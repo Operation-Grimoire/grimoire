@@ -64,6 +64,8 @@ internal fun <H, L : LogLine> NovelLogList(
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = bottomSpace), modifier = Modifier.fillMaxSize()) {
             // Holds the scroll position at the top, so that what is added there comes into view.
             item(key = "top") { Spacer(Modifier) }
+            // A removed title can belong to a shelf that just locked. Its pixels
+            // must leave with its row, before the public frame reaches Recents.
             items(items, key = { it.key }, contentType = { it::class }) { item ->
                 when (item) {
                     is LogItem.Heading -> Box(Modifier.animateItem()) { heading(item.heading) }
@@ -84,7 +86,7 @@ internal fun <H, L : LogLine> NovelLogList(
                                 if (selection.active && row.opensInPlace) groups.toggle(row.key) else selection.toggle(row.ids)
                             },
                             onToggleExpanded = { groups.toggle(row.key) },
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem(fadeOutSpec = null),
                             trailing = trailing?.let { { it(row) } },
                         )
                     }
@@ -95,7 +97,7 @@ internal fun <H, L : LogLine> NovelLogList(
                             selected = if (selection.active) selection.containsAll(line.ids) else null,
                             onClick = { if (selection.active) selection.toggle(line.ids) else onOpenChapter(line) },
                             onLongClick = { selection.toggle(line.ids) },
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem(fadeOutSpec = null),
                             trailing = lineTrailing?.let { { it(line) } },
                         )
                     }

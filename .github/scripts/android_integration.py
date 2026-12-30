@@ -33,6 +33,7 @@ TESTS = (
     "aBadDownloadDoesNotBlockTheNextChapter",
     "downloadsWaitForResumeAfterAFullDisk",
     "downloadsShowsItsPartsAndWhyChaptersFailed",
+    "librarySearchKeepsResultsAndSelectionAfterRecreation",
     "searchedSettingIsTintedUntilItsPageHasShownIt",
     "nextChapterAtTheEndIsClearOfTheBarAtLargeText",
     "missingUpdateOpensTheBookOrRetriesOnlyThatChapter",
@@ -46,8 +47,16 @@ TESTS = (
     "finishedChapterStartsAtTitleWithoutChangingTheMarkOrContinue",
     "nextChapterNamesTheFinishedChapterAndStartsAtItsFirstParagraph",
     "clearingARemovedBookThenImportingItRestoresItsTextAndPlace",
+    "predictiveBackFromBookRevealsTheSourceAfterCancelAndCompletion",
+    "predictiveBackFromSourceSettingsSkipsTheBookThatLockedUnderneath",
+    "searchOnlyResumesEditingWhenRecreatedOnScreen",
+    "directReaderWebsiteClosesOnLockAndTheReaderKeepsItsPrompt",
+    "browseOpensOnTheFirstTapAfterItsSavedBookLocks",
     "hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks",
+    "backgroundLockClosesOnlyTheBookNowInAHiddenCategory",
     "relockingDismissesRemovalAndKeepsThePublicSelection",
+    "recentsWaitsForAPublicFrameAfterRelock",
+    "coverStartsEvenWhenThePageIsComposedAfterPause",
     "aRelockCoversAnOpenHiddenChapterUntilUnlock",
     "aHiddenShelfCannotBeRestoredFromItsOldNoticeAfterLocking",
     "shelfVisibilityActionsNameTheShelfAndChangeAfterATap",
@@ -63,6 +72,13 @@ TESTS = (
 PACKAGE = "io.grimoire.app"
 # The PR build runs the entire JVM suite. Require these cases in its Gradle reports.
 UNIT_TESTS = {
+    "io.grimoire.app.domain.auth.HiddenCategoriesAuthManagerTest": (
+        "recentsClosesBeforeUnlockAndIgnoresAnEarlierFramesCommit",
+        "recentsAllowsAnUnlockedSessionWithoutHiddenCategoriesUntilOneAppears",
+    ),
+    "io.grimoire.app.ui.screen.history.HistoryViewModelTest": (
+        "relockingClearsBothHistoryTabsBeforeThePublicQueriesAnswer",
+    ),
     "io.grimoire.app.auth.account.AccountCellsTest": (
         "failedSignOutResumesTheConnectionSkippedDuringDiscovery",
     ),
@@ -91,6 +107,7 @@ UNIT_TESTS = {
     ),
     "io.grimoire.app.data.download.DownloadDrainTest": (
         "noSpaceDuringCleanupDoesNotLoseCancellationOrLoop",
+        "storageFullLogsTheFailureWithoutChapterAddresses",
         "aFullDiskDoesNotEscapeTheQueueWriter",
         "cancellationAfterPartialReplaySurvivesAnotherFullDisk",
         "cancellationReplayRechecksAccessAndNeverRepeatsADeletion",
@@ -117,6 +134,7 @@ UNIT_TESTS = {
     "io.grimoire.app.data.libraryupdate.ChapterListNewsTest": (
         "hiddenNewsCanAlertWithoutANameOrBookLink",
         "interruptedDeliveryRecoversUnclaimedNewsOnly",
+        "interleavedRetriesCountOnceAndKeepOtherBooksPendingAfterInterruption",
     ),
     "io.grimoire.app.data.libraryupdate.ChapterMergeTest": (
         "addingAPrologueBeforeStableAddressesDoesNotFreezeAnOrdinaryBook",
@@ -612,6 +630,8 @@ def main():
         adb("shell", "svc", "data", "disable")
         adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
         adb("shell", "wm", "dismiss-keyguard")
+        # The search journey checks whether the software keyboard is actually on screen.
+        adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
         adb("logcat", "-c")
         report["offerUi"] = run_offer_ui(adb)
         report["lockedOffers"] = run_locked_offers(adb)

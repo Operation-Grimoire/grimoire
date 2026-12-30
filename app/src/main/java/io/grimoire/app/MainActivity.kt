@@ -3,6 +3,7 @@ package io.grimoire.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -188,6 +189,7 @@ class MainActivity : FragmentActivity() {
                     dynamicColor = theme.useDynamicColor,
                     colorTheme = theme.colorTheme,
                 ) {
+                    if (Build.VERSION.SDK_INT >= 33) RestoreRecentsPicture((application as GrimoireApp).recents.get().pictures)
                     val dialogs = installDialogs(installs)
                     val period by privacy.period.collectAsState()
                     androidx.compose.runtime.LaunchedEffect(period) { memory.forPeriod(period) }

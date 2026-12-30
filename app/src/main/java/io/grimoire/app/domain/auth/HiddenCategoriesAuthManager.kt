@@ -126,7 +126,7 @@ class HiddenCategoriesAuthManager internal constructor(
     suspend fun clearPin() {
         try {
             mutex.withLock {
-                _isUnlocked.value = false
+                lock()
                 changeLocked(HiddenLock.DISABLED) {
                     preferences.pinLock.set("")
                     clearLegacy()
@@ -142,12 +142,25 @@ class HiddenCategoriesAuthManager internal constructor(
         preferences.biometricEnabled.set(enabled)
     }
 
-    fun unlock() {
+    // Installed once for the life of the process. Disable snapshots before any
+    // collector can see an unlock. Only request a public frame after publishing a lock.
+    private var sessionChanged: (Boolean) -> Unit = {}
+
+    @Synchronized internal fun observeSession(observer: (Boolean) -> Unit) {
+        sessionChanged = observer
+        observer(isUnlocked.value)
+    }
+
+    @Synchronized fun unlock() {
+        if (isUnlocked.value) return
+        sessionChanged(true)
         _isUnlocked.value = true
     }
 
-    fun lock() {
+    @Synchronized fun lock() {
+        if (!isUnlocked.value) return
         _isUnlocked.value = false
+        sessionChanged(false)
     }
 
     /** Runs [reconcile] now and after every sync, for as long as the caller's scope runs. */
@@ -249,7 +262,7 @@ class HiddenCategoriesAuthManager internal constructor(
                     // sending the old PIN here over the account's newer lock.
                     if (!local.matches(record)) {
                         adopt(record)
-                        _isUnlocked.value = false
+                        lock()
                     }
                     preferences.syncedLock.set(binding)
                     // What this device set and the service refused is older than what it now holds.

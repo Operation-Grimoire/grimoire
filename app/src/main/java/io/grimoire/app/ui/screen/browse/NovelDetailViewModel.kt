@@ -422,6 +422,15 @@ class NovelDetailViewModel @Inject constructor(
     private val _userRating = MutableStateFlow<Int?>(null)
     val userRating: StateFlow<Int?> = _userRating.asStateFlow()
 
+    // A fresh catalog visit while locked can show the public entry. Once a saved book
+    // has been open with the PIN unlocked, also check it before restoring any child page.
+    private val sessionBook = savedStateHandle.getStateFlow("sessionBook", 0L)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val pageVisible = sessionBook.flatMapLatest { id ->
+        if (id == 0L) flowOf(true) else access.watch(setOf(id))
+    }.stateIn<Boolean?>(viewModelScope, SharingStarted.Eagerly, if (sessionBook.value == 0L) true else null)
+
     internal val migrationVisible = if (isMigrationTarget) {
         access.watch(setOf(migrateFromId)).stateIn<Boolean?>(viewModelScope, SharingStarted.Eagerly, null)
     } else MutableStateFlow<Boolean?>(true)
@@ -509,6 +518,11 @@ class NovelDetailViewModel @Inject constructor(
     private var loginCheckJob: Job? = null
 
     init {
+        if (!isLocal) viewModelScope.launch {
+            combine(book, isUnlocked) { row, open -> row?.novel?.takeIf { open } }.collect { novel ->
+                if (novel != null) savedStateHandle["sessionBook"] = if (novel.favorite) novel.id else 0L
+            }
+        }
         // What was read on another device shows here once it arrives. Of local books, only
         // one keyed by its file's hash is synced.
         if (!isLocal || LocalBooks.parse(novelUrl) != null) syncRunner.refresh()

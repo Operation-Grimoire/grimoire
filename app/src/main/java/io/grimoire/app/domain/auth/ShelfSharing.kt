@@ -15,9 +15,12 @@ import kotlinx.coroutines.flow.transformLatest
  * the shelves lock. Only the lock watcher needs to stay alive while the page is covered.
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-internal fun whileShelvesVisible(unlocked: StateFlow<Boolean>) = SharingStarted { subscribers ->
+internal fun whileShelvesVisible(
+    unlocked: StateFlow<Boolean>,
+    sharing: SharingStarted = SharingStarted.WhileSubscribed(5_000),
+) = SharingStarted { subscribers ->
     merge(
-        SharingStarted.WhileSubscribed(5_000).command(subscribers),
+        sharing.command(subscribers),
         unlocked.drop(1).filterNot { it }.transformLatest {
             emit(STOP_AND_RESET_REPLAY_CACHE)
             // WhileSubscribed can still be in its grace period. It will suppress

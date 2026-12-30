@@ -48,7 +48,10 @@ class HistoryViewModelTest {
         HiddenCategoriesPreferences(NoPreferences), { error("No sync here") }, EmptyCoroutineContext, Random(1),
     ) { throw it }
 
+    private var holdQueries = false
+
     private fun <T> rows(query: String, excludeHidden: Boolean, read: (SyncSqlRow) -> T): Flow<List<T>> {
+        if (holdQueries) return emptyFlow()
         val columns = query.replace("h.*", "h.id, h.novelUrl, h.novelTitle, h.openedAt, h.sourcePackage")
         return changes.map { db.sql.query(columns, listOf(if (excludeHidden) 1L else 0L), read) }
     }
@@ -147,6 +150,20 @@ class HistoryViewModelTest {
             runCurrent()
             assertEquals(open, page.reading)
             assertEquals(open, page.browsing)
+        }
+    }
+
+    @Test fun relockingClearsBothHistoryTabsBeforeThePublicQueriesAnswer() {
+        add(1, "/hidden", "Hidden", category = 10)
+        auth.unlock()
+        onPage { page ->
+            assertEquals(listOf("Hidden"), page.reading)
+            assertEquals(listOf("Hidden"), page.browsing)
+            holdQueries = true
+            auth.lock()
+            runCurrent()
+            assertEquals(null, page.reading)
+            assertEquals(null, page.browsing)
         }
     }
 

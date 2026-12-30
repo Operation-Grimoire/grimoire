@@ -191,6 +191,63 @@ class HiddenCategoriesAuthManagerTest {
         preferences.pinHash.set(digest)
     }
 
+    @Test fun recentsClosesBeforeUnlockAndIgnoresAnEarlierFramesCommit() = runTest {
+        val auth = manager(runner())
+        val enabled = mutableMapOf<String, Boolean>()
+        val pictures = RecentsPictures<String> { name, show ->
+            if (enabled[name] == true && !show) assertFalse(auth.isUnlocked.value)
+            enabled[name] = show
+        }
+        pictures.created("main", showsBooks = true)
+        assertEquals(false, enabled["main"])
+        auth.observeSession(pictures::sessionChanged)
+        val initial = requireNotNull(pictures.frame.value)
+        pictures.drawn("main", initial)
+        assertEquals(true, enabled["main"])
+        pictures.created("overlay", showsBooks = false)
+        auth.unlock()
+        assertEquals(mapOf("main" to false, "overlay" to false), enabled)
+        val first = pictures.session.value
+        pictures.categoriesChanged(first, hidden = true)
+        assertNull(pictures.frame.value)
+        auth.lock()
+        val locked = requireNotNull(pictures.frame.value)
+        assertEquals(false, enabled["main"])
+        auth.unlock()
+        pictures.drawn("main", locked)
+        pictures.categoriesChanged(first, hidden = false)
+        assertNull(pictures.frame.value)
+        assertEquals(false, enabled["main"])
+        auth.lock()
+        pictures.destroyed("main")
+        pictures.created("rotated", showsBooks = true)
+        val current = requireNotNull(pictures.frame.value)
+        pictures.drawn("main", current)
+        assertEquals(false, enabled["rotated"])
+        pictures.drawn("rotated", current)
+        assertEquals(true, enabled["rotated"])
+        assertEquals(true, enabled["overlay"])
+    }
+
+    @Test fun recentsAllowsAnUnlockedSessionWithoutHiddenCategoriesUntilOneAppears() {
+        val enabled = mutableMapOf<String, Boolean>()
+        val pictures = RecentsPictures<String> { name, show -> enabled[name] = show }
+        pictures.sessionChanged(true)
+        pictures.created("main", showsBooks = true)
+        val session = pictures.session.value
+        assertNull(pictures.frame.value)
+        pictures.categoriesChanged(session, hidden = false)
+        val empty = requireNotNull(pictures.frame.value)
+        pictures.drawn("main", empty)
+        assertEquals(true, enabled["main"])
+        pictures.categoriesChanged(session, hidden = true)
+        pictures.drawn("main", empty)
+        assertEquals(false, enabled["main"])
+        pictures.categoriesChanged(session, hidden = false)
+        pictures.drawn("main", requireNotNull(pictures.frame.value))
+        assertEquals(true, enabled["main"])
+    }
+
     @Test fun aFirstSignInTakesTheAccountsLockOverTheLocalPin() = runTest {
         service.set(HiddenLock.enabled(remoteHash), now)
         val runner = runner()

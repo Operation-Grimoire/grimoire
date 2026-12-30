@@ -1,4 +1,4 @@
 <resources>
     <string name="action_add">Hinzufügen</string>
-    <string name="library_category_hidden">Ausgeblendet</string>
+    <string name="library_category_hidden">Versteckt</string>
 </resources>

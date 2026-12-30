@@ -3,6 +3,7 @@ package io.grimoire.app.data.local
 import androidx.room.withTransaction
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.ChapterDownloadStateEntity
+import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.chapterWordCount
 import io.grimoire.reading.decodeChapterContent
@@ -46,7 +47,7 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
         return database.withTransaction {
             currentCoroutineContext().ensureActive()
             val key = attempt.key
-            val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull()
+            val chapter = finishCandidate(attempt, ownerId)
                 ?: return@withTransaction DownloadCommit.NotApplied(DownloadRejection.MISSING)
             if (chapter.locked) return@withTransaction DownloadCommit.NotApplied(DownloadRejection.LOCKED)
             if (key.novel.sourceId == LOCAL_SOURCE_ID) return@withTransaction DownloadCommit.NotApplied(DownloadRejection.INELIGIBLE)
@@ -82,8 +83,7 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
     override suspend fun fail(attempt: DownloadAttempt, failure: DownloadFailure): Boolean {
         val ownerId = owner.requireOwner()
         return database.withTransaction {
-            val key = attempt.key
-            val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull() ?: return@withTransaction false
+            val chapter = finishCandidate(attempt, ownerId) ?: return@withTransaction false
             val state = states.find(chapter.id) ?: return@withTransaction false
             if (chapter.locked || !state.owns(attempt, ownerId) || chapter.downloadStatus !in listOf(2, 6)) return@withTransaction false
             val refresh = chapter.downloadStatus == 6
@@ -94,6 +94,23 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
             chapters.setDownloadStatus(chapter.id, status)
             true
         }
+    }
+
+    // In the callback transaction, a newly shared link wins over both a payload and a
+    // network error. Only the attempt's own row fails. It can be outside the two-row probe.
+    private suspend fun finishCandidate(attempt: DownloadAttempt, ownerId: String): ChapterEntity? {
+        val key = attempt.key
+        val rows = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url)
+        if (rows.size < 2) return rows.singleOrNull()
+        val chapter = chapters.activeDownloadAtAddress(key.novel.sourceId, key.novel.url, key.url, attempt.id)
+            ?: return null
+        if (!chapter.locked && states.find(chapter.id)?.owns(attempt, ownerId) == true) {
+            when (chapter.downloadStatus) {
+                2 -> chapters.setDownloadStatus(chapter.id, 4)
+                6 -> chapters.setDownloadStatus(chapter.id, 7)
+            }
+        }
+        return null
     }
 
     override suspend fun currentReceipt(key: ChapterKey): DownloadReceipt? = database.withTransaction {
