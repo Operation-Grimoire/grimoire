@@ -2621,6 +2621,55 @@ class ReaderIntegrationTest {
         compose.onNodeWithText(siblingText).assertDoesNotExist()
     }
 
+    @Test fun imageOnlySharedCopyKeepsRetryAndWebsite() = journey("shared-images") {
+        val images = listOf(NovelPage(0, PageContent.Image("https://example.test/only.png")))
+        retrySharedCopy(ChapterContentEntity(11, encodeChapterContent(images)), R.string.error_no_readable_pages)
+    }
+
+    @Test fun damagedSharedCopyKeepsRetryAndWebsite() = journey("shared-damaged") {
+        retrySharedCopy(ChapterContentEntity(11, "invalid", contentVersion = 999), R.string.reader_error_load)
+    }
+
+    private fun retrySharedCopy(copy: ChapterContentEntity, message: Int) {
+        sharedCopies()
+        io { db.chapterDao().upsertContent(copy) }
+        val nav = navigation()
+        compose.runOnIdle { nav.openReader(sharedRoute(11)) }
+        waitText(context.getString(message))
+        compose.onNodeWithText(siblingText).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.action_open_in_webview)).assertIsDisplayed()
+        io { db.chapterDao().upsertContent(ChapterContentEntity(11, encodeChapterContent(pages))) }
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+        waitText("Integration paragraph", true)
+        compose.onNodeWithText(context.getString(R.string.reader_place_not_saved)).assertExists()
+    }
+
+    @Test fun restoredSharedCopyStaysReadOnlyAfterSiblingRemoval() = journey("shared-restored-alone") {
+        sharedCopies()
+        val nav = navigation()
+        compose.runOnIdle { nav.openReader(sharedRoute(11)) }
+        expectCopy(sharedText)
+        io { db.chapterDao().deleteByIds(listOf(10)) }
+        val before = readingRows()
+        restoreNavigation(nav)
+        expectCopy(sharedText)
+        assertEquals(before, readingRows())
+    }
+
+    @Test fun restoreAfterNextKeepsTheSharedRow() = journey("shared-restored-next") {
+        addSharedThirdChapter()
+        val nav = navigation()
+        val first = first()
+        compose.runOnIdle { nav.openReader(readerRoute(LOCAL_PKG, novelUrl, first)) }
+        waitText("Integration paragraph", true)
+        showReaderActions()
+        val next = hasText(context.getString(R.string.reader_next_chapter)) and !hasAnyAncestor(hasScrollToIndexAction())
+        compose.onNode(next).performClick()
+        expectCopy("Second chapter saved offline.")
+        restoreNavigation(nav)
+        expectCopy("Second chapter saved offline.")
+    }
+
     private fun restoreNavigation(nav: NavHostController) {
         val screen = requireNotNull(activity)
         // Cross the saved-state boundary without keeping the Activity, ViewModel or any in-memory arguments.

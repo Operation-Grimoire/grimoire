@@ -52,7 +52,6 @@ import io.grimoire.reading.LoadedChapter
 import io.grimoire.reading.decodeChapterContent
 import io.grimoire.reading.ChapterLoader
 import io.grimoire.reading.ChapterPageAccess
-import io.grimoire.reading.ChapterLoadException
 import io.grimoire.reading.ChapterLoadFailure
 import io.grimoire.app.data.local.entity.effectiveTotal
 import io.grimoire.api.source.SourceInfo
@@ -493,7 +492,7 @@ class ReaderViewModel @Inject constructor(
 
     fun retryLoad() {
         if (leaving || _isLoading.value) return
-        _readOnlyChapter.value?.let { return openReadOnly(it) }
+        _readOnlyChapter.value?.let { return openReadOnly(it, retry = true) }
         retryReaderLoad(_error.value, ::openInitialChapter, ::loadPages)
     }
 
@@ -776,7 +775,8 @@ class ReaderViewModel @Inject constructor(
     }
 
     /** Without a ChapterKey there is no sibling lookup, image cache or writer, even after Incognito. */
-    private fun openReadOnly(chapter: ChapterEntity) {
+    private fun openReadOnly(chapter: ChapterEntity, retry: Boolean = false) {
+        loadPagesJob?.cancel()
         if (savedStateHandle.get<Long>("chapterId") == chapter.id) savedStateHandle[READ_ONLY] = true
         completionNovelKey = null
         _chapters.value = emptyList()
@@ -793,32 +793,36 @@ class ReaderViewModel @Inject constructor(
                     return@launch
                 }
                 val stored = selection.stored
-                val loaded = if (stored != null) {
-                    withContext(Dispatchers.Default) { LoadedChapter(decodeChapterContent(stored), ChapterOrigin.SAVED) }
-                } else {
-                    // A null key bypasses all address-based storage, even if a sibling is saved.
-                    chapterLoader.load(key = null, readOnly = true) {
-                        if (pkg.isBlank() || sourceIdFor(pkg) != selection.sourceId) {
-                            ChapterPageAccess.Unavailable(ChapterLoadFailure.SOURCE_UNAVAILABLE)
-                        } else sourcePages(chapter) { fromWeb = true }
+                val savedPage = stored?.let {
+                    withContext(Dispatchers.Default) {
+                        readOnlyText(chapter.id, LoadedChapter(decodeChapterContent(it), ChapterOrigin.SAVED))
                     }
                 }
-                val page = withContext(Dispatchers.Default) { readOnlyText(chapter.id, loaded) }
-                val saved = stored != null
-                if (page != null && chapterDao.isReadable(chapter.novelId, chapter.id, chapter.url, saved)) {
+                // Only an explicit retry may ask the source instead of an image-only copy.
+                val matchingSource = pkg.isNotBlank() && sourceIdFor(pkg) == selection.sourceId
+                val fetch = stored == null || (retry && savedPage == null && matchingSource && source is PageListSource)
+                val page = if (fetch) {
+                    // A null key bypasses all address-based storage, even if a sibling is saved.
+                    val loaded = chapterLoader.load(key = null, readOnly = true) {
+                        if (!matchingSource) ChapterPageAccess.Unavailable(ChapterLoadFailure.SOURCE_UNAVAILABLE)
+                        else sourcePages(chapter) { fromWeb = true }
+                    }
+                    withContext(Dispatchers.Default) { readOnlyText(chapter.id, loaded) }
+                } else savedPage
+                if (chapterDao.isReadable(chapter.novelId, chapter.id, chapter.url, !fetch)) {
                     _content.value = page
+                    if (page == null) _error.value = ReaderLoadError.NO_TEXT
                     _isLoading.value = false
-                    chapterDao.observeReadable(chapter.novelId, chapter.id, null, saved).first { !it }
+                    chapterDao.observeReadable(chapter.novelId, chapter.id, null, !fetch).first { !it }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 Log.w(TAG, "Shared chapter was not loaded", failure)
-                if (fromWeb || failure is ChapterLoadException) {
-                    _error.value = readerLoadError(failure, offline = fromWeb && connection.isOffline())
-                    _isLoading.value = false
-                    return@launch
-                }
+                _content.value = null
+                _error.value = readerLoadError(failure, offline = fromWeb && connection.isOffline())
+                _isLoading.value = false
+                return@launch
             }
             _content.value = null
             _copyMissing.value = true

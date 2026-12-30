@@ -576,15 +576,9 @@ fun ReaderScreen(
 
         // Notices and the bottom bar lie over the page, so neither ever moves the text.
         Column(Modifier.align(Alignment.BottomCenter)) {
-            if (readOnlyChapter != null) {
-                var dismissed by remember(readOnlyChapter) { mutableStateOf(false) }
-                if (!dismissed && readerContent != null) ReaderNotice(
-                    message = stringResource(R.string.reader_place_not_saved),
-                    colors = colors,
-                    onDismiss = { dismissed = true },
-                    modifier = if (barsVisible) Modifier else Modifier.navigationBarsPadding(),
-                )
-            } else ReaderNotices(
+            ReaderNotices(
+                readOnlyChapterId = readOnlyChapter?.id,
+                hasContent = readerContent != null,
                 viewModel = viewModel,
                 colors = colors,
                 onOpenTtsSettings = onOpenTtsSettings,
@@ -693,6 +687,8 @@ private fun ReaderSystemBarAppearance(lightReader: Boolean) {
 /** What needs saying over the page. One at a time, and what could be lost comes first. */
 @Composable
 private fun ReaderNotices(
+    readOnlyChapterId: Long?,
+    hasContent: Boolean,
     viewModel: ReaderViewModel,
     colors: ReaderColors,
     onOpenTtsSettings: () -> Unit,
@@ -733,6 +729,16 @@ private fun ReaderNotices(
             actionLabel = tryAgain,
             onAction = viewModel::retryPositionSave,
         )
+        // A save on the preceding chapter can fail after Next opens a shared link.
+        readOnlyChapterId != null -> {
+            var dismissed by remember(readOnlyChapterId) { mutableStateOf(false) }
+            if (!dismissed && hasContent) ReaderNotice(
+                message = stringResource(R.string.reader_place_not_saved),
+                colors = colors,
+                onDismiss = { dismissed = true },
+                modifier = modifier,
+            )
+        }
         ttsFailure != null -> ttsFailure?.let { failure ->
             ReaderNotice(
                 message = stringResource(failure.message),
