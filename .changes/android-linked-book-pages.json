@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "When hidden categories lock, Grimoire also closes linked series, searches and websites opened from a hidden book or an update problem."
+    }
+  ],
+  "desktop": []
+}

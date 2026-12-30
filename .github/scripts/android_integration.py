@@ -53,6 +53,11 @@ TESTS = (
     "directReaderWebsiteClosesOnLockAndTheReaderKeepsItsPrompt",
     "browseOpensOnTheFirstTapAfterItsSavedBookLocks",
     "hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks",
+    "everyDestinationHasABookAccessDecision",
+    "linkedPagesFollowTheImportedBookThroughRelock",
+    "migrationLinksCheckBothBooksAndIndependentResultsKeepTheirOwnQuery",
+    "blockedWebsiteFollowsTheBookWhoseAddressWasOpened",
+    "restoredProblemWebsiteWithoutAnOwnerRequiresAPublicLibrary",
     "cleanupOnLeavingKeepsPublicBookOpen",
     "cleanupOnLeavingKeepsPublicWebsiteOpen",
     "cleanupOnLeavingStillClosesRemovedHiddenBook",
@@ -78,6 +83,10 @@ TESTS = (
 PACKAGE = "io.grimoire.app"
 # The PR build runs the entire JVM suite. Require these cases in its Gradle reports.
 UNIT_TESTS = {
+    "io.grimoire.app.ui.BookPageInventoryTest": (
+        "linksFromABookNeedAnAccessDecision",
+        "newBookDialogsAndSheetsNeedALockReview",
+    ),
     "io.grimoire.app.domain.auth.HiddenCategoriesAuthManagerTest": (
         "recentsClosesBeforeUnlockAndIgnoresAnEarlierFramesCommit",
         "recentsAllowsAnUnlockedSessionWithoutHiddenCategoriesUntilOneAppears",
@@ -325,6 +334,10 @@ BACKUP_TESTS = (
     "aVisibleShelfWithTheSameNameDoesNotExposeARestoredHiddenBook",
 )
 SCREEN_TESTS = {
+    "io.grimoire.app.ui.cloud.CloudIntroRecreationTest": (
+        "popupSurvivesRealActivityRecreationThroughNavHost",
+        "orphanSignInRedirectOnAccountRouteDoesNotClearAccountProblem",
+    ),
     "io.grimoire.app.ui.screen.library.HiddenReplayTest": (
         "backDropsAnUnlockedListButKeepsOrdinaryRowsWhileTheQueryWaits",
     ),

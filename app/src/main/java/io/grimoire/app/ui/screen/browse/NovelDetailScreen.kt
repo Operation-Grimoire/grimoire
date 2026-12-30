@@ -120,11 +120,6 @@ fun NovelDetailScreen(
     removal: LibraryRemovalViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book.collectAsState()
-    val migrationVisible by viewModel.migrationVisible.collectAsState()
-    if (migrationVisible != true) {
-        if (migrationVisible == false) LaunchedEffect(Unit) { onNavigateBack() }
-        return
-    }
     val unlocked by viewModel.isUnlocked.collectAsState()
     val locked = book?.locked(unlocked) == true
     var prompt by remember(locked) { mutableStateOf(false) }

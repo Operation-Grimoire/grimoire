@@ -15,8 +15,9 @@ internal const val NOVEL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS WHERE c.novelId =
 
 internal const val ALL_CHAPTER_STATS_QUERY = "$CHAPTER_STATS WHERE $LISTED GROUP BY c.novelId"
 
+// Group by the outer key so SQLite can stream each favorite without sorting all its chapters.
 internal const val FAVORITE_CHAPTER_STATS_QUERY =
-    "$CHAPTER_STATS INNER JOIN novels n ON n.id = c.novelId WHERE n.favorite = 1 AND $LISTED GROUP BY c.novelId"
+    "$CHAPTER_STATS INNER JOIN novels n ON n.id = c.novelId WHERE n.favorite = 1 AND $LISTED GROUP BY n.id"
 
 /** Also counts saved chapters: the caller names the statuses. */
 internal const val DOWNLOAD_COUNT_QUERY = """
@@ -89,15 +90,16 @@ internal const val READING_STATS_QUERY = """
       INNER JOIN shown ON shown.id = ch.novelId WHERE ch.firstReadAt IS NOT NULL
     )
     SELECT
-      (SELECT COUNT(*) FROM opened) AS chaptersRead,
-      (SELECT COALESCE(SUM(wordCount), 0) FROM opened) AS wordsRead,
-      (SELECT COUNT(DISTINCT novelId) FROM opened) AS novelsStarted,
+      COUNT(*) AS chaptersRead,
+      COALESCE(SUM(wordCount), 0) AS wordsRead,
+      COUNT(DISTINCT novelId) AS novelsStarted,
       (SELECT COUNT(*) FROM shown
          WHERE EXISTS (SELECT 1 FROM chapters WHERE novelId = shown.id)
            AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.novelId = shown.id AND c.firstReadAt IS NULL AND $LISTED)
       ) AS novelsCompleted,
-      (SELECT MIN(firstReadAt) FROM opened) AS firstReadAt,
-      (SELECT MAX(firstReadAt) FROM opened) AS lastReadAt
+      MIN(firstReadAt) AS firstReadAt,
+      MAX(firstReadAt) AS lastReadAt
+    FROM opened
 """
 
 internal const val LIBRARY_STATS_QUERY = """
@@ -107,12 +109,12 @@ internal const val LIBRARY_STATS_QUERY = """
     )
     SELECT
       (SELECT COUNT(*) FROM shown WHERE favorite = 1) AS favoriteNovels,
-      (SELECT COUNT(*) FROM chapters c
-         JOIN shown ON c.novelId = shown.id WHERE shown.favorite = 1 AND $LISTED) AS libraryChapters,
-      (SELECT COUNT(*) FROM chapters c
-         JOIN shown ON c.novelId = shown.id WHERE shown.favorite = 1 AND c.read = 0 AND $LISTED) AS libraryUnreadChapters,
+      COUNT(*) AS libraryChapters,
+      COUNT(CASE WHEN c.read = 0 THEN 1 END) AS libraryUnreadChapters,
       (SELECT COUNT(*) FROM chapters ch
          JOIN shown ON ch.novelId = shown.id WHERE ch.downloadStatus IN (3, 5, 6, 7)) AS downloadedChapters
+    FROM chapters c JOIN shown ON c.novelId = shown.id
+    WHERE shown.favorite = 1 AND $LISTED
 """
 
 // A chapter's entries follow it to another address. See `ChapterListRefresher`.

@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Large libraries show chapter counts, updates and reading statistics sooner."
+    }
+  ],
+  "desktop": []
+}

@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.updates
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +17,7 @@ import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -30,6 +32,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class UpdateIssuesViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     private val updateIssueDao: UpdateIssueDao,
     private val updater: LibraryUpdater,
     private val access: LibraryAccess,
@@ -72,7 +75,17 @@ class UpdateIssuesViewModel @Inject constructor(
     /** The source whose website or extension page the user has open. */
     private var leftToFix: SourceProblems? = null
 
-    internal fun leaveToFix(source: SourceProblems) { leftToFix = source }
+    internal val websiteVisible = access.watchPage(
+        viewModelScope, savedStateHandle.getStateFlow("websiteBook", -1L),
+        started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+        legacyWebsite = true,
+    )
+
+    internal fun leaveToFix(source: SourceProblems) {
+        leftToFix = source
+        val fix = source.fix
+        if (fix is SourceFix.OpenWebsite) savedStateHandle["websiteBook"] = fix.novelId
+    }
 
     /** Back on the list: updates the novels of the source the user went to fix. */
     fun onShown() {

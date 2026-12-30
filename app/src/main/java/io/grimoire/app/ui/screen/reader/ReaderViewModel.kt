@@ -115,6 +115,7 @@ class ReaderViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val chapterDao: ChapterDao,
+    access: io.grimoire.app.data.library.LibraryAccess,
     private val acceptedReading: io.grimoire.app.data.reading.AcceptedReadingWrites,
     private val chapterLoader: ChapterLoader,
     checkpointDao: ReadingCheckpointDao,
@@ -142,10 +143,10 @@ class ReaderViewModel @Inject constructor(
     internal val hiddenShelf = _hiddenShelf.asStateFlow()
     // A restored website must wait for the reader's first book lookup. The initial
     // value of hiddenShelf lets the reader show its loading screen during that lookup.
-    private val shelfFound = MutableStateFlow<Boolean?>(null)
-    internal val websiteVisible = combine(shelfFound, hiddenShelf, hiddenCategories.isUnlocked) { found, hidden, open ->
-        if (found == true) hidden == false || hidden == true && open else found
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val websiteBook = MutableStateFlow<Long?>(null)
+    internal val websiteVisible = access.watchPage(
+        viewModelScope, websiteBook, started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+    )
 
     val pkg: String = checkNotNull(savedStateHandle["pkg"])
     private val novelUrl: String = checkNotNull(savedStateHandle["novelUrl"])
@@ -496,10 +497,9 @@ class ReaderViewModel @Inject constructor(
             // A retry may now find a different edition. Observe only its current shelf.
             shelfObserver?.cancel()
             val novel = book?.novel
-            if (book == null) shelfFound.value = false
+            websiteBook.value = novel?.id ?: -1L
             if (book != null) {
                 _hiddenShelf.value = book.hidden
-                shelfFound.value = true
                 shelfObserver = viewModelScope.launch {
                     novelDao.observeHidden(book.novel.id).collect { _hiddenShelf.value = it }
                 }

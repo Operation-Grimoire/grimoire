@@ -36,7 +36,7 @@ class UpdateIssueSourcesTest {
         val group = groupBySource(
             listOf(issue(1, 1, ISSUE_SOURCE_PAUSED, "A"), issue(2, 1, UpdateFailure.BLOCKED.code, "B")), mapOf(1L to alpha),
         ).single()
-        assertEquals(SourceFix.OpenWebsite("https://alpha.test/n/2"), group.fix)
+        assertEquals(SourceFix.OpenWebsite("https://alpha.test/n/2", 2), group.fix)
         assertNull(group.sharedProblem)
     }
 

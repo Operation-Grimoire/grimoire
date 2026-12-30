@@ -574,8 +574,10 @@ installed, or removed on any device without explicit user action.
   rest was removed. Something removed here while the switch was off, or added again by another device
   before the update, is therefore listed as well.
 - **Recent apps (Android 13 and later).** Opening hidden categories disables
-  Grimoire’s recent-apps picture before the unlock reaches the screens. When
-  another activity such as the installer or share sheet pauses Grimoire, Android
+  Android’s saved task screenshot for Grimoire before the unlock reaches the
+  screens. Opening Recents directly from Grimoire with a swipe can still show
+  the live page, including hidden titles. When another activity such as the
+  installer or share sheet pauses Grimoire, Android
   can still show that activity in the picture. Grimoire covers its own page and
   open dialogs underneath it until Grimoire resumes. Anything sent to the share
   sheet can appear in the sheet itself. After a background lock, Grimoire
@@ -587,7 +589,12 @@ installed, or removed on any device without explicit user action.
   prompt, including chapters opened from Updates, History or Downloads. A
   public book stays open. Opening a catalog page while already locked still
   shows the public listing. Imported books and the chapter reader still ask
-  for the PIN before showing hidden content.
+  for the PIN before showing hidden content. Pages linked from a book follow
+  its category, including an imported book’s linked Novel Updates series,
+  recommendations, searches and websites. A migration preview also checks
+  the original book. Update problems associates a website with the book
+  whose address was selected. Opening another book starts a new check.
+  Independent searches and bookmarks remain available.
 - **On the way to Android's "Install unknown apps" (Android).** `HiddenRelock` locks hidden
   categories 30 s after the app was left. If Android does not let the app install yet, installing from
   an offer has up to 120 s from the moment the app opens the installer. That time ends early when the app is on screen again, the installer

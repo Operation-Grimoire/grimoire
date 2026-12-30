@@ -29,11 +29,6 @@ fun MigrateScreen(
     modifier: Modifier = Modifier,
     viewModel: MigrateViewModel = hiltViewModel(),
 ) {
-    val visible by viewModel.visible.collectAsState()
-    if (visible != true) {
-        if (visible == false) androidx.compose.runtime.LaunchedEffect(Unit) { onNavigateBack() }
-        return
-    }
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
     val isSearching by viewModel.isSearching.collectAsState()
