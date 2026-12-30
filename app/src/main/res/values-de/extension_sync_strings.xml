@@ -39,7 +39,6 @@
     <string name="extsync_bad_address">Dieses Smartphone kann die Repository-Adresse nicht genau so verwenden. Es wurde nichts geändert.</string>
     <string name="extsync_dismissed">Abgelehnte Angebote</string>
     <string name="extsync_show_again">Wieder anzeigen</string>
-    <string name="extsync_locked">Angebote erscheinen, nachdem du versteckte Kategorien entsperrt hast.</string>
     <string name="extsync_repository">Repository</string>
     <string name="extsync_extension">Erweiterung</string>
 </resources>

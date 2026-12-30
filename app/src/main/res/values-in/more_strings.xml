@@ -267,4 +267,7 @@
     <plurals name="updates_not_updating"><item quantity="other">%1$d novel tidak diperbarui</item></plurals>
     <string name="statistics_this_week">Minggu ini</string>
     <string name="statistics_weekly_description">Bab dibaca setiap minggu, 12 minggu terakhir</string>
+    <string name="chapter_link_missing">Tautan bab tidak ada</string>
+    <string name="chapter_link_shared">Beberapa bab menggunakan tautan yang sama</string>
+    <string name="downloads_storage_full">Unduhan dijeda. Kosongkan ruang di perangkat ini, lalu ketuk Lanjutkan.</string>
 </resources>

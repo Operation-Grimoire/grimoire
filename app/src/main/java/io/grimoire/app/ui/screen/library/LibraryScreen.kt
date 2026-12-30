@@ -33,6 +33,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -96,7 +97,11 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = hiltViewModel(),
     removal: LibraryRemovalViewModel = hiltViewModel(),
 ) {
-    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    // Keep observing the lock while stopped. A retained unlocked projection cannot be reused on return.
+    val isUnlocked by viewModel.isUnlocked.collectAsState()
+    val allCategories by viewModel.allCategories.collectAsState()
+    val categoriesLoaded = allCategories != null
+    val categories = allCategories.orEmpty().filter { isUnlocked || !it.isHidden }
     val chapterStats by viewModel.chapterStats.collectAsStateWithLifecycle()
     val displayMode by viewModel.displayMode.collectAsStateWithLifecycle()
     val gridColumns by viewModel.gridColumns.collectAsStateWithLifecycle()
@@ -113,9 +118,8 @@ fun LibraryScreen(
     val filterType by viewModel.filterType.collectAsStateWithLifecycle()
     val filterAdult by viewModel.filterAdult.collectAsStateWithLifecycle()
     val filterSourceIds by viewModel.filterSourceIds.collectAsStateWithLifecycle()
-    val librarySourceOptions by viewModel.librarySources.collectAsStateWithLifecycle()
-    val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
-    val hasPin by viewModel.hasPin.collectAsStateWithLifecycle()
+    val librarySourceOptions by viewModel.librarySources.collectAsState()
+    val canUnlockHidden by viewModel.canUnlockHidden.collectAsStateWithLifecycle()
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
     val badges by viewModel.badges.collectAsStateWithLifecycle()
     val epubSourceIds by viewModel.epubSourceIds.collectAsStateWithLifecycle()
@@ -127,12 +131,12 @@ fun LibraryScreen(
     val queuedDownloads by viewModel.downloads.pending.collectAsStateWithLifecycle()
     val cloudProblem by viewModel.cloudProblem.collectAsStateWithLifecycle()
     val completionSaving by viewModel.bulkCompletion.saving.collectAsStateWithLifecycle()
-    val completionNotice by viewModel.bulkCompletion.notice.collectAsStateWithLifecycle()
+    val completionNotice by viewModel.bulkCompletion.notice.collectAsState()
     val persistedCategoryId by viewModel.persistedCategoryId.collectAsStateWithLifecycle()
-    val categoriesLoaded by viewModel.categoriesLoaded.collectAsStateWithLifecycle()
-    val displayedTabs by viewModel.displayedTabs.collectAsStateWithLifecycle()
+    val projection by viewModel.displayedTabs.collectAsState()
+    val displayedTabs = projection.second.takeIf { isUnlocked || !projection.first }.orEmpty()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val favorites by viewModel.novels.collectAsStateWithLifecycle()
+    val favorites by viewModel.novels.collectAsState()
 
     var showFilterSheet by remember { mutableStateOf(false) }
     var showUnlock by remember { mutableStateOf(false) }
@@ -143,9 +147,18 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
     val filterSheetState = rememberModalBottomSheetState()
 
-    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
+    var selection by remember { mutableStateOf(emptySet<Long>()) }
+    val selectedIds = remember(selection, favorites, allCategories, isUnlocked) {
+        if (selection.isEmpty()) emptySet() else visibleSelection(selection, favorites, allCategories, isUnlocked)
+    }
     val selectionMode = selectedIds.isNotEmpty()
     var showBulkMove by remember { mutableStateOf(false) }
+    LaunchedEffect(selection, selectedIds) {
+        if (selectedIds != selection) {
+            showBulkMove = false
+            selection = selectedIds
+        }
+    }
     val libraryUpdateMessage = stringResource(R.string.library_update_running)
     val localSourceLabel = stringResource(R.string.library_local_source)
     val librarySources = librarySourceOptions.map { source ->
@@ -156,9 +169,9 @@ fun LibraryScreen(
         }
     }
     val toggleSelect: (Long) -> Unit = { id ->
-        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+        selection = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
-    val clearSelection = { selectedIds = emptySet() }
+    val clearSelection = { selection = emptySet() }
 
     val closeSearch = {
         searchActive = false
@@ -167,7 +180,7 @@ fun LibraryScreen(
         Unit
     }
 
-    LibraryRemovalHost(snackbarHostState, onRemoved = { selectedIds = selectedIds - it }, viewModel = removal)
+    LibraryRemovalHost(snackbarHostState, onRemoved = { selection = selectedIds - it }, viewModel = removal)
 
     BackHandler(enabled = searchActive && !selectionMode) { closeSearch() }
     BackHandler(enabled = selectionMode) { clearSelection() }
@@ -325,7 +338,7 @@ fun LibraryScreen(
                     // Toggles just the current tab's novels within the (possibly
                     // cross-category) selection.
                     onSelectAll = {
-                        selectedIds = if (allDisplayedSelected) selectedIds - displayedIds else selectedIds + displayedIds
+                        selection = if (allDisplayedSelected) selectedIds - displayedIds else selectedIds + displayedIds
                     },
                     allSelected = allDisplayedSelected,
                 )
@@ -337,7 +350,7 @@ fun LibraryScreen(
                     searchQuery = searchQuery,
                     onSearchQueryChange = viewModel::setSearchQuery,
                     onCloseSearch = closeSearch,
-                    onTitleLongPress = { if (hasPin && !isUnlocked) showUnlock = true },
+                    onTitleLongPress = { if (canUnlockHidden) showUnlock = true },
                     onLock = viewModel::lock,
                     onUpdateLibrary = {
                         viewModel.updateLibrary()
@@ -507,7 +520,7 @@ fun LibraryScreen(
         }
     }
 
-    if (showUnlock) {
+    if (showUnlock && canUnlockHidden) {
         HiddenCategoriesUnlockDialog(
             biometricEnabled = biometricEnabled,
             onVerifyPin = { pin -> viewModel.verifyAndUnlock(pin) },
@@ -525,8 +538,7 @@ fun LibraryScreen(
         )
     }
 
-    if (showBulkMove) {
-        val canUnlockHidden by viewModel.canUnlockHidden.collectAsStateWithLifecycle()
+    if (showBulkMove && selectedIds == selection && selectionMode) {
         MoveToCategorySheet(
             categories = categories,
             count = selectedIds.size,

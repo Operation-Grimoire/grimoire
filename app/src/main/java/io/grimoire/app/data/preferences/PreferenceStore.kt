@@ -2,6 +2,7 @@ package io.grimoire.app.data.preferences
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -36,6 +37,21 @@ interface PreferenceStore {
         serialize: (T) -> String,
         deserialize: (String) -> T?,
     ): Preference<T>
+}
+
+internal fun gridColumnRange(key: String): IntRange? = when (key) {
+    "library_grid_columns" -> 2..5
+    "browse_grid_columns" -> 2..4
+    else -> null
+}
+
+/** Older backups could save a count that Compose cannot lay out. */
+internal fun PreferenceStore.gridColumns(key: String): Preference<Int> {
+    val range = requireNotNull(gridColumnRange(key))
+    val raw = getInt(key, 3)
+    return object : Preference<Int> by raw {
+        override fun changes() = raw.changes().map { if (it in range) it else raw.defaultValue() }
+    }
 }
 
 inline fun <reified T : Enum<T>> PreferenceStore.getEnum(

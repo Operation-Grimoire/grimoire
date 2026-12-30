@@ -68,6 +68,7 @@
     <string name="hidden_title">隐藏分类</string>
     <string name="hidden_setup_benefit">用 PIN 隐藏分类</string>
     <string name="hidden_setup_pin_summary">需要设置 PIN，才能隐藏分类并在之后解锁。</string>
+    <string name="hidden_book_needs_pin">这本书在隐藏分类中。请设置 PIN 码以打开此书。</string>
     <string name="hidden_setup_pin_action">设置 PIN</string>
     <string name="hidden_locked">已锁定</string>
     <string name="hidden_locked_summary">解锁后可管理隐藏分类。</string>
@@ -99,12 +100,14 @@
     <string name="backup_restore_title">恢复备份？</string>
     <string name="backup_restore_message">备份将合并到当前书库。现有条目会保留，并添加新条目和合并阅读进度。</string>
     <plurals name="backup_saved"><item quantity="other">已保存 %1$s（%2$d 本小说）</item></plurals>
-    <plurals name="backup_restored"><item quantity="other">已恢复 %1$d 本小说、%2$d 个章节</item></plurals>
+    <string name="backup_restored">已恢复 %1$s、%2$s</string>
     <string name="backup_folder_inaccessible">无法使用此文件夹，请重新选择。</string>
     <string name="backup_create_file_failed">无法保存备份</string>
     <string name="backup_read_file_failed">无法读取此文件。请选择 Grimoire 备份文件。</string>
     <string name="backup_failed">备份失败</string>
     <string name="backup_newer_version">此备份来自较新版本的 Grimoire。请更新应用后再恢复。</string>
+    <string name="restore_settings_failed">书库已恢复，设置未能恢复。</string>
+    <string name="restore_retry_settings">仅重试恢复设置</string>
     <string name="restore_failed">恢复失败</string>
 
     <!-- 数据管理 -->

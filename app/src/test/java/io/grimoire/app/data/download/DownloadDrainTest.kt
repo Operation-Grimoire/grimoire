@@ -10,6 +10,40 @@ import org.junit.Test
 
 class DownloadDrainTest {
     @Test
+    fun noSpaceDuringCleanupDoesNotLoseCancellationOrLoop() = runBlocking {
+        var pauses = 0
+        val drain = DownloadDrain()
+        val full = java.io.IOException("ENOSPC")
+        val worker = launch(start = CoroutineStart.UNDISPATCHED) {
+            drain.run(false, onExit = {
+                withDownloadSpace({ pauses++ }) { throw full }
+            }) { CompletableDeferred<Unit>().await() }
+        }
+        worker.cancelAndJoin()
+        assertTrue(worker.isCancelled)
+        assertEquals(1, pauses)
+        assertEquals("ready", drain.run(false) { "ready" })
+        assertFalse(java.io.IOException("network disconnected").storageFull())
+        assertTrue(IllegalStateException("failed", full).storageFull())
+    }
+
+    @Test
+    fun aFullDiskDoesNotEscapeTheQueueWriter() = runBlocking {
+        var pauses = 0
+        var calls = 0
+        val writes = DownloadQueueWrites(this) { pauses++ }
+        writes.submit(retryAfterSpace = true) {
+            if (++calls == 1) throw java.io.IOException("ENOSPC")
+        }.join()
+        writes.await()
+        assertEquals(1, pauses)
+        assertEquals(1, calls)
+        writes.resume { }.join()
+        writes.resume { }.join()
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun cancellationDuringInitializationReleasesDrain() = runBlocking {
         val drain = DownloadDrain()
         val entered = CompletableDeferred<Unit>()

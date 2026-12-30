@@ -614,6 +614,12 @@ internal fun NavGraphBuilder.readerDestinations(navController: NavHostController
     ) {
         ReaderScreen(
             onNavigateBack = { navController.popBackStack() },
+            onOpenBook = { pkg, url, sourceId ->
+                navController.navigate("novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(url)}&sourceId=$sourceId") {
+                    popUpTo(ROUTE_READER) { inclusive = true }
+                    launchSingleTop = true
+                }
+            },
             onOpenWebView = { url ->
                 navController.navigate("webview?url=${Uri.encode(url)}")
             },

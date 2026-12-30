@@ -9,6 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutomaticBackupPolicyTest {
+    @Test fun notifyOnlyOnceForEachTerminalFailureUntilRecovery() {
+        val failed = BackupResult.Failure(BackupError.WRITE_FAILED)
+        assertFalse(failed.needsNotice(0, ""))
+        assertTrue(failed.needsNotice(2, ""))
+        assertFalse(failed.needsNotice(2, BackupError.WRITE_FAILED.name))
+        assertTrue(failed.needsNotice(2, BackupError.FOLDER_UNAVAILABLE.name))
+        assertTrue(BackupResult.Failure(BackupError.FOLDER_UNAVAILABLE, false).needsNotice(0, ""))
+    }
+
     private fun file(day: Int) = AutomaticBackupFile(
         "uri:$day",
         "grimoire_auto_backup_2026-11-${day.toString().padStart(2, '0')}_010203_004_" +

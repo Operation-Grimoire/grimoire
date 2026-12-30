@@ -271,4 +271,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d roman n’est plus mis à jour</item><item quantity="many">%1$d romans ne sont plus mis à jour</item><item quantity="other">%1$d romans ne sont plus mis à jour</item></plurals>
     <string name="statistics_this_week">Cette semaine</string>
     <string name="statistics_weekly_description">Chapitres lus chaque semaine, 12 dernières semaines</string>
+    <string name="chapter_link_missing">Lien du chapitre manquant</string>
+    <string name="chapter_link_shared">Plusieurs chapitres ont le même lien</string>
+    <string name="downloads_storage_full">Téléchargements en pause. Libérez de l’espace sur cet appareil, puis appuyez sur « Reprendre ».</string>
 </resources>

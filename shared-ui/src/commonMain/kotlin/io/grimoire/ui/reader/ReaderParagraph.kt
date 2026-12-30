@@ -61,7 +61,7 @@ fun ReaderParagraph(
     // Cached per page so we don't re-parse HTML on every
     // recomposition (scroll, TTS highlight, etc.).
     val rendered = remember(formattedText, plainText) {
-        formattedText?.let { readerHtml(it) }
+        formattedText?.let { readerHtml(it) }?.takeIf { it.text.isNotBlank() }
             ?: AnnotatedString(plainText.trim())
     }
     val grimoireMatches = remember(rendered) {

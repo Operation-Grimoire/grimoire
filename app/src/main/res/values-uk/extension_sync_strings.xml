@@ -45,7 +45,6 @@
     <string name="extsync_bad_address">Цей телефон не може використати адресу репозиторію в такому вигляді. Нічого не змінилося.</string>
     <string name="extsync_dismissed">Відхилені пропозиції</string>
     <string name="extsync_show_again">Показати знову</string>
-    <string name="extsync_locked">Пропозиції з’являться після розблокування прихованих категорій.</string>
     <string name="extsync_repository">Репозиторій</string>
     <string name="extsync_extension">Розширення</string>
 </resources>

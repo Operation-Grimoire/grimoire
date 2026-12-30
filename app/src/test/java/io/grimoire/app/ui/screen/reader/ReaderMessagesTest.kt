@@ -17,6 +17,16 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 class ReaderMessagesTest {
+    @Test fun retryRepeatsTheChapterLookupOnlyWhenTheChapterWasMissing() {
+        for (error in ReaderLoadError.entries) {
+            var lookups = 0
+            var reloads = 0
+            retryReaderLoad(error, { lookups++ }, { reloads++ })
+            assertEquals(error.name, if (error == ReaderLoadError.CHAPTER_MISSING) 1 else 0, lookups)
+            assertEquals(1, lookups + reloads)
+        }
+    }
+
     @Test fun `a chapter that did not load says why in the reader's terms`() {
         assertEquals(ReaderLoadError.OFFLINE, readerLoadError(UnknownHostException("example.org")))
         assertEquals(ReaderLoadError.OFFLINE, readerLoadError(IOException("wrapped", UnknownHostException("example.org"))))

@@ -186,6 +186,16 @@ class BookImporter @Inject constructor(
         }
             .filter { it.author == parsed.author && isSameBook(chapterDao.getChaptersOnce(it.id), parsed, wordCounts) }
             .singleOrNull()
+            ?.takeIf { candidate ->
+                // Equal word counts cannot prove identity. Never replace contradictory text,
+                // including the second copy of a document listed twice in an old EPUB.
+                val rows = chapterDao.getChaptersOnce(candidate.id).sortedBy { it.chapterNumber }
+                rows.zip(parsed.readingOrder()).all { (row, entry) ->
+                    val stored = chapterDao.getContent(row.id)?.let(::decodeChapterContent) ?: return@all true
+                    val chapter = entry.chapter?.let(parsed.chapters::get) ?: return@all false
+                    chapter.earlier?.made(stored) == true || stored == chapter.novelPages()
+                }
+            }
 
     /**
      * Makes the book at [novelUrl] readable from its original, which a download from the
@@ -196,7 +206,8 @@ class BookImporter @Inject constructor(
         files.changes.withLock { importOriginal(novelUrl, originalName) }
     }
 
-    private suspend fun importOriginal(novelUrl: String, originalName: String?): Result<BookImportResult> =
+    /** Caller owns [BookFileStore.changes] through publication and rollback. */
+    internal suspend fun importOriginal(novelUrl: String, originalName: String?): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {
             val key = requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }
             val original = requireNotNull(files.original(novelUrl)) { "The book's file is not here" }
@@ -238,7 +249,7 @@ class BookImporter @Inject constructor(
         sourceId: Long, url: String, requireFavorite: Boolean = true,
     ): BookImportFailure? = withContext(Dispatchers.IO) {
         files.changes.withLock {
-            try {
+            repairing(log = { Log.w("BookImporter", "Could not restore chapters", it) }) {
                 val novel = novelDao.getBySourceUrl(sourceId, url)?.takeIf { !requireFavorite || it.favorite }
                     ?: return@withLock BookImportFailure.MISSING_ORIGINAL
                 val original = novelDao.original(novel.id) ?: return@withLock BookImportFailure.MISSING_ORIGINAL
@@ -249,11 +260,6 @@ class BookImporter @Inject constructor(
                 persist(EpubParser.parse(saved, originalName = original.fileName), sourceId, url,
                     favorite = false, markRead = false, fromLocker = requireFavorite)
                 null
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (cause: Exception) {
-                Log.w("BookImporter", "Could not restore chapters", cause)
-                repairFailure(cause)
             }
         }
     }
@@ -492,7 +498,14 @@ class BookImporter @Inject constructor(
         writer.clean(replaced)
         // The illustrations under the old chapter URLs have no chapter any more.
         left.forEach { chapterImageStore.deleteChapter(novelId, it) }
-        if (keyed == LocalBookFormat.EPUB) files.markCurrentText(url)
+        if (keyed == LocalBookFormat.EPUB) {
+            // The book is committed. A missing marker only makes BookTextUpdater check it again.
+            try {
+                files.markCurrentText(url)
+            } catch (failure: java.io.IOException) {
+                Log.w("BookImporter", "Could not mark the imported text as current", failure)
+            }
+        }
 
         return BookImportResult(novelId, parsed.title, alreadyInLibrary)
     }

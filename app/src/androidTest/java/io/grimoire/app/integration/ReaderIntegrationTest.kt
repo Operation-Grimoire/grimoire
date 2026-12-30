@@ -26,6 +26,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
+import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.api.model.novel.PageContent
@@ -37,6 +38,7 @@ import io.grimoire.app.R
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.download.ChapterDownloadStatus
+import io.grimoire.app.data.download.withDownloadSpace
 import io.grimoire.app.data.local.RoomReadingCheckpointDao
 import io.grimoire.app.data.local.RoomReadingStateDao
 import io.grimoire.reading.state.NovelReadingCompletionIntent
@@ -53,6 +55,8 @@ import io.grimoire.reading.place.TextPlaces
 import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.storage.CheckpointCommand
 import io.grimoire.reading.storage.CheckpointCommit
+import io.grimoire.reading.storage.DownloadCommit
+import io.grimoire.reading.storage.DownloadRejection
 import io.grimoire.reading.storage.decodeReadingStateRecord
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -400,6 +404,100 @@ class ReaderIntegrationTest {
             assertFalse(chapter.read)
             assertEquals(.38f, chapter.readProgress, 0f)
             assertNotNull(db.chapterDao().getContent(chapter.id))
+        }
+    }
+
+    @Test fun hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks() = journey("hidden-detail") {
+        val hidden = bindings.hiddenCategories()
+        val row = NovelEntity(
+            id = 2, sourceId = 7, url = "/catalog", title = "Catalog title", favorite = true, categoryId = 7,
+            userRating = 8, overrideTitle = "Personal title",
+        )
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal shelf", isHidden = true))
+            db.novelDao().upsert(row)
+        }
+        hidden.lock()
+        val add = context.getString(R.string.tour_step_novel_library_title)
+        try {
+            val route = "novel?pkg=missing.source&url=${Uri.encode(row.url)}&sourceId=${row.sourceId}"
+            activity = ActivityScenario.launch(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route))
+            waitText("Catalog title")
+            waitText(add)
+            compose.onNodeWithText("Personal title").assertDoesNotExist()
+            compose.onNodeWithText(add).performClick()
+            waitText(context.getString(R.string.unlock_hidden_categories))
+            assertEquals(row, io { db.novelDao().getById(row.id) })
+            compose.onNode(hasSetTextAction()).performTextInput("8074")
+            compose.onNodeWithText(context.getString(R.string.library_unlock)).performClick()
+            waitText("Personal title")
+            waitGone(add)
+            hidden.lock()
+            waitText(add)
+            waitGone("Personal title")
+            compose.onNodeWithText("Personal shelf").assertDoesNotExist()
+            assertEquals(row, io { db.novelDao().getById(row.id) })
+            snapshot("hidden-detail-passed")
+        } finally {
+            io { hidden.clearPin() }
+        }
+    }
+
+    @Test fun relockingDismissesRemovalAndKeepsThePublicSelection() = journey("hidden-selection") {
+        val hidden = bindings.hiddenCategories()
+        val preference = bindings.libraryPreferences().includeHiddenInAll
+        val previous = io { preference.changes().first() }
+        io {
+            preference.set(true)
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal shelf", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = "local://hidden",
+                title = "Private book", favorite = true, categoryId = 7))
+        }
+        hidden.unlock()
+        try {
+            activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
+            waitText("Private book")
+            compose.onNodeWithText("Private book").performTouchInput { longClick() }
+            compose.onNodeWithText("Integration book").performClick()
+            waitText(context.resources.getQuantityString(R.plurals.selection_count, 2, 2))
+            val remove = context.getString(R.string.library_remove_from_library)
+            compose.onNode(hasText(context.getString(R.string.action_more)) and hasClickAction()).performClick()
+            waitText(remove)
+            compose.onNodeWithText(remove).performClick()
+            val question = context.resources.getQuantityString(R.plurals.library_remove_novels_title, 2, 2)
+            waitText(question)
+            hidden.lock()
+            waitGone(question)
+            waitGone("Private book")
+            waitText(context.resources.getQuantityString(R.plurals.selection_count, 1, 1))
+            // The public list is rebuilt separately from the selection count after a lock.
+            waitText("Integration book")
+            compose.onNodeWithText("Integration book").assertIsSelected()
+            assertEquals(2, io { db.novelDao().countFavorites() })
+        } finally {
+            hidden.lock()
+            io { preference.set(previous) }
+        }
+    }
+
+    @Test fun aRelockCoversAnOpenHiddenChapterUntilUnlock() = journey("hidden-reader") {
+        val hidden = bindings.hiddenCategories()
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Private", isHidden = true))
+            db.novelDao().updateCategory(1, 7)
+        }
+        hidden.unlock()
+        try {
+            openFirst()
+            hidden.lock()
+            waitText(context.getString(R.string.unlock_hidden_categories))
+            compose.onNodeWithText("Integration paragraph", substring = true).assertDoesNotExist()
+            hidden.unlock()
+            waitText("Integration paragraph", substring = true)
+        } finally {
+            io { hidden.clearPin() }
         }
     }
 
@@ -802,6 +900,20 @@ class ReaderIntegrationTest {
             .performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.85f, durationMillis = 600) }
         compose.waitUntil(10_000) { first().readProgress < offered }
         back()
+    }
+
+    @Test fun formattedOnlyDownloadShowsItsProseOffline() = journey("formatted-offline") {
+        val formatted = listOf(NovelPage(8, PageContent.Text("", "<b>Moon &amp; stars</b>")))
+        io { db.chapterDao().upsertContent(ChapterContentEntity(1, encodeChapterContent(formatted))) }
+        openDetail()
+        compose.onNodeWithText(firstName).performScrollTo().performClick()
+        waitText("Moon & stars")
+        snapshot("formatted-offline")
+        val history = bindings.openedHistory()
+        io {
+            history.delete(listOf(-1L))!!.await().getOrThrow()
+            assertEquals(key.url, history.entries(excludeHidden = false).first().single().chapterUrl)
+        }
     }
 
     @Test fun restoredEndDoesNotMarkReadUntilExplicitNextNavigation() = journey("completion") {
@@ -1325,6 +1437,46 @@ class ReaderIntegrationTest {
         }
     }
 
+    @Test fun missingUpdateOpensTheBookOrRetriesOnlyThatChapter() = journey("missing-update") {
+        val url = "/integration/third"
+        val title = "Integration chapter three"
+        io {
+            db.libraryUpdateDao().insertAll(listOf(LibraryUpdateEntity(
+                novelId = 1, sourcePackage = LOCAL_PKG, novelUrl = novelUrl, novelTitle = "Integration book",
+                chapterUrl = url, chapterName = title, chapterNumber = 3f, foundAt = System.currentTimeMillis(),
+            )))
+        }
+        activity = ActivityScenario.launch(
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, NAV_TARGET_UPDATES),
+        )
+        fun openMissing() {
+            waitText("Integration book")
+            compose.onNodeWithText("Integration book").performClick()
+            waitText(context.getString(R.string.error_chapter_not_found))
+        }
+        openMissing()
+        snapshot("missing-update")
+        compose.onNodeWithText(context.getString(R.string.novel_quick_open)).performClick()
+        waitText(firstName)
+        requireNotNull(activity).onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitGone(firstName)
+        openMissing()
+        val history = bindings.openedHistory()
+        io {
+            history.delete(listOf(-1L))!!.await().getOrThrow()
+            assertTrue(history.entries(excludeHidden = false).first().isEmpty())
+            db.chapterDao().insertAll(listOf(ChapterEntity(id = 3, novelId = 1, url = url, name = title, chapterNumber = 3f)))
+            db.chapterDao().upsertContent(ChapterContentEntity(3,
+                encodeChapterContent(listOf(NovelPage(0, PageContent.Text("Here is the third chapter."))))))
+        }
+        compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
+        waitText("Here is the third chapter.")
+        io {
+            history.delete(listOf(-1L))!!.await().getOrThrow()
+            assertEquals(url, history.entries(excludeHidden = false).first().single().chapterUrl)
+        }
+    }
+
     @Test fun privateAndFailedOpensRespectOrderedHistoryClear() = journey("opened-history") {
         val incognito = bindings.incognito()
         val history = bindings.openedHistory()
@@ -1497,9 +1649,88 @@ class ReaderIntegrationTest {
         snapshot("updates-row-passed")
     }
 
-    @Test fun downloadsShowsItsPartsAndWhyChaptersFailed() = journey("downloads-parts") {
-        seedGroup(ChapterDownloadStatus.ERROR)
-        io { db.chapterDao().setDownloadStatusBatch(listOf(1L, 2L), ChapterDownloadStatus.DOWNLOADED.ordinal) }
+    @Test fun theFinalListItsNewsAndAutomaticDownloadCommitTogether() = io {
+        val novel = NovelEntity(
+            id = 2, sourceId = 42, url = "book", title = "Book", favorite = true,
+            status = NovelStatus.ONGOING.ordinal, autoDownloadNewChapters = true,
+        )
+        db.novelDao().upsert(novel)
+        db.chapterDao().insertAll(listOf(ChapterEntity(id = 3, novelId = 2, url = "one", name = "One")))
+        val lists = bindings.chapterLists()
+        val fetched = listOf(Chapter(url = "one", name = "One"), Chapter(url = "two", name = "Two"))
+        suspend fun refresh(stop: Boolean) = lists.requests.fetch(novel.sourceId, novel.url) { request ->
+            lists.refresh(request, novel.id, "source", fetched, status = NovelStatus.COMPLETED) { news ->
+                bindings.libraryUpdater().recordNews(novel, "source", news, true)
+                if (stop) error("Interrupted")
+            }
+        }
+        // A manual response arriving after relock may not commit the ending. A worker can.
+        db.categoryDao().upsert(CategoryEntity(id = 7, name = "Private", isHidden = true))
+        db.novelDao().updateCategory(novel.id, 7)
+        lists.requests.fetch(novel.sourceId, novel.url) { request ->
+            lists.refresh(request, novel.id, "source", fetched, status = NovelStatus.COMPLETED,
+                allowHidden = { false }) { error("Relocked response was applied") }
+        }
+        assertEquals(novel.status, db.novelDao().getById(2)?.status)
+        assertNull(db.chapterDao().getByUrl(2, "two"))
+        assertEquals("Interrupted", runCatching { refresh(true) }.exceptionOrNull()?.message)
+        assertEquals(novel.status, db.novelDao().getById(2)?.status)
+        assertNull(db.chapterDao().getByUrl(2, "two"))
+        assertTrue(db.libraryUpdateDao().noticesAfter(0).isEmpty())
+        refresh(false)
+        refresh(false)
+        assertEquals(NovelStatus.COMPLETED.ordinal, db.novelDao().getById(2)?.status)
+        val notice = db.libraryUpdateDao().noticesAfter(0).single()
+        assertTrue(db.libraryUpdateDao().getAll(excludeHidden = true).first().isEmpty())
+        db.libraryUpdateDao().deleteByIds(listOf(notice.id), unlocked = false)
+        db.libraryUpdateDao().clearAll(unlocked = false)
+        assertEquals(listOf(notice), db.libraryUpdateDao().noticesAfter(0))
+        assertEquals(1, db.chapterDao().getByUrl(2, "two")?.downloadStatus)
+        db.chapterDao().cancelAllQueuedDownloads()
+        Unit
+    }
+
+    @Test fun aBadDownloadDoesNotBlockTheNextChapter() = io {
+        db.novelDao().upsert(NovelEntity(id = 2, sourceId = 42, url = "book", title = "Book"))
+        fun queued(id: Long, link: String) =
+            ChapterEntity(id = id, novelId = 2, url = link, name = "Chapter $id", downloadStatus = 1)
+        db.chapterDao().insertAll(listOf(queued(3, "  "), queued(4, "/same"), queued(5, "/same"), queued(6, "/valid")))
+        db.chapterDao().setDownloadedContent(4, encodeChapterContent(pages), 3)
+        db.chapterDao().setDownloadStatus(4, 5)
+        val queue = bindings.downloadQueue()
+        val claimed = requireNotNull(queue.take())
+        assertEquals(6L, claimed.chapter.id)
+        assertEquals(4, db.chapterDao().getDownloadStatus(3))
+        assertEquals(7, db.chapterDao().getDownloadStatus(4))
+        assertEquals(encodeChapterContent(pages), db.chapterDao().getContent(4))
+        assertEquals(4, db.chapterDao().getDownloadStatus(5))
+        assertEquals(setOf(4L, 5L), db.chapterDao().failedWithSharedLinks().first().toSet())
+
+        // A second row takes the same link while the first fetch is in flight.
+        val downloads = bindings.downloadRepository()
+        db.chapterDao().insertAll(listOf(queued(7, "/valid"), queued(8, "/next")))
+        assertEquals(DownloadCommit.NotApplied(DownloadRejection.MISSING), downloads.commit(claimed.attempt, pages))
+        assertNull(db.chapterDao().getContent(6))
+        assertNull(db.chapterDao().getContent(7))
+        queue.resetInterrupted()
+        val next = requireNotNull(queue.take())
+        assertEquals(8L, next.chapter.id)
+        assertEquals(4, db.chapterDao().getDownloadStatus(6))
+        assertEquals(4, db.chapterDao().getDownloadStatus(7))
+        assertTrue(downloads.commit(next.attempt, pages) is DownloadCommit.Committed)
+        assertEquals(encodeChapterContent(pages), db.chapterDao().getContent(8))
+
+        // Even if only the replacement remains, it never owned the old attempt.
+        db.chapterDao().deleteByIds(listOf(6L))
+        assertEquals(DownloadCommit.NotApplied(DownloadRejection.STALE), downloads.commit(claimed.attempt, pages))
+        assertNull(db.chapterDao().getContent(7))
+        assertEquals(encodeChapterContent(pages), db.chapterDao().getContent(4))
+        assertNull(queue.take())
+        db.chapterDao().cancelAllQueuedDownloads()
+        Unit
+    }
+
+    private fun openDownloads() {
         activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
         val more = context.getString(R.string.nav_more)
         waitText(more)
@@ -1507,6 +1738,38 @@ class ReaderIntegrationTest {
         val downloads = hasText(context.getString(R.string.more_downloads)) and hasClickAction()
         waitFor(downloads)
         compose.onNode(downloads).performClick()
+    }
+
+    @Test fun downloadsWaitForResumeAfterAFullDisk() = journey("downloads-space") {
+        seedGroup(ChapterDownloadStatus.QUEUED)
+        val manager = bindings.downloadManager()
+        try {
+            io {
+                withDownloadSpace<Unit>(manager::pauseForSpace) { throw android.database.sqlite.SQLiteFullException() }
+            }
+            openDownloads()
+            val warning = context.getString(R.string.downloads_storage_full)
+            waitText(warning)
+            assertTrue(manager.isPaused.value)
+            assertEquals(listOf(1, 1, 1, 0), groupStatuses())
+            snapshot("downloads-space-paused")
+            // Resume removes this button. The test clock can dispose a touch ripple on the
+            // download worker when it clears the warning, outside the Android UI thread.
+            compose.onNodeWithText(context.getString(R.string.action_resume))
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
+            waitGone(warning)
+            // No network needed. Each row reaches the missing-source check after resume.
+            compose.waitUntil(30_000) { groupStatuses() == listOf(4, 4, 4, 0) }
+            assertFalse(manager.isPaused.value)
+        } finally {
+            if (manager.isPaused.value) manager.resume()
+        }
+    }
+
+    @Test fun downloadsShowsItsPartsAndWhyChaptersFailed() = journey("downloads-parts") {
+        seedGroup(ChapterDownloadStatus.ERROR)
+        io { db.chapterDao().setDownloadStatusBatch(listOf(1L, 2L), ChapterDownloadStatus.DOWNLOADED.ordinal) }
+        openDownloads()
 
         waitText(context.getString(R.string.downloads_section_failed))
         compose.onNodeWithText(context.getString(R.string.downloads_section_downloading)).assertDoesNotExist()

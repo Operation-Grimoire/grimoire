@@ -273,4 +273,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d новелла не обновляется</item><item quantity="few">%1$d новеллы не обновляются</item><item quantity="many">%1$d новелл не обновляются</item><item quantity="other">%1$d новеллы не обновляется</item></plurals>
     <string name="statistics_this_week">На этой неделе</string>
     <string name="statistics_weekly_description">Прочитано глав по неделям, последние 12 недель</string>
+    <string name="chapter_link_missing">Нет ссылки на главу</string>
+    <string name="chapter_link_shared">У нескольких глав одна и та же ссылка</string>
+    <string name="downloads_storage_full">Загрузки приостановлены. Освободите место на устройстве и нажмите «Продолжить».</string>
 </resources>

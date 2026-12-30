@@ -50,6 +50,39 @@ class UpdateGroupsTest {
         updatesByDay(entries.toList(), chapters.associateBy { it.novelId to it.url }, zone)
 
     @Test
+    fun `an update keeps its chapter after the list was numbered again`() {
+        val found = entry(1)
+        val renumbered = chapter(found, read = true).copy(chapterNumber = 7f)
+        val line = log(found, chapters = listOf(renumbered)).sections.single().rows.single().lines.single()
+        assertEquals(renumbered, line.chapter)
+    }
+
+    @Test fun aSinglePublicSnapshotKeepsItsActionsAfterARename() {
+        val original = entry(1, url = "/story", number = -1f)
+        val live = chapter(original).copy(name = "Revised title")
+        assertEquals(live, log(original, chapters = listOf(live)).linesOf(setOf(1L)).single().chapter)
+    }
+
+    @Test fun twoPublicSnapshotsAtOneUniqueAddressKeepOneActionableLine() {
+        val original = entry(1, url = "/story", number = -1f)
+        val again = entry(2, url = "/story", number = -1f, foundAt = noon + 1000)
+        val live = chapter(original).copy(name = "Revised title")
+        val lines = log(again, original, chapters = listOf(live)).sections.single().rows.single().lines
+        assertEquals("Action targets ${lines.map { it.chapter?.id }}", 1, lines.size)
+        assertEquals(listOf(2L, 1L), lines.single().ids)
+        assertEquals(live, lines.single().chapter)
+    }
+
+    @Test fun twoPublicReportsOnDifferentDaysKeepTheLiveChaptersActions() {
+        val original = entry(1, url = "/story", number = -1f)
+        val again = entry(2, url = "/story", number = -1f, foundAt = noon + day)
+        val live = chapter(again)
+        val updates = log(again, original, chapters = listOf(live))
+        assertEquals(live, updates.linesOf(setOf(1L)).single().chapter)
+        assertEquals(live, updates.linesOf(setOf(2L)).single().chapter)
+    }
+
+    @Test
     fun `updates of one day share a row in reading order with the latest time`() {
         val row = log(entry(3, foundAt = noon + 60), entry(1), entry(2)).sections.single().rows.single()
         assertEquals(listOf(1L, 2L, 3L), row.lines.map { it.entry.id })

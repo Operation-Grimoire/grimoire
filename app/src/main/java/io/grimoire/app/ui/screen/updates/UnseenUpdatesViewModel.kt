@@ -6,8 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.data.local.dao.LibraryUpdateDao
 import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.whileShelvesVisible
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -34,5 +34,5 @@ class UnseenUpdatesViewModel @Inject constructor(
         }
             .flatMapLatest { (excludeHidden, seenAt) -> libraryUpdateDao.countSubscribed(excludeHidden, seenAt) }
             .map { it > 0 }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+            .stateIn(viewModelScope, whileShelvesVisible(authManager.isUnlocked), false)
 }

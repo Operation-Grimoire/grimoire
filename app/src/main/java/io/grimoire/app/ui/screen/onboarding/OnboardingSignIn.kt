@@ -29,7 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
+import io.grimoire.app.data.backup.restoredCounts
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,11 +87,13 @@ internal sealed interface OnboardingSignInState {
     /** Browser sign-in is open and waiting for the redirect. */
     data object SigningIn : OnboardingSignInState
 
+    data object SigningOut : OnboardingSignInState
+
     /** Cancelled, offline, expired, unreadable saved session, or failed exchange. */
-    data class Failed(val reason: OnboardingSignInFailure) : OnboardingSignInState
+    data class Failed(val reason: OnboardingSignInFailure, val signOutFailed: Boolean = false) : OnboardingSignInState
 
     /** Signed in, but this device's library was previously synced with another account. */
-    data class LibraryChoice(val account: AccountInfo) : OnboardingSignInState
+    data class LibraryChoice(val account: AccountInfo, val signOutFailed: Boolean = false) : OnboardingSignInState
 
     /** Signed in with live sync status. Setup can be finished while sync runs. */
     data class SignedIn(
@@ -108,10 +111,12 @@ internal fun onboardingSignInState(
     offlineAttempted: Boolean,
     awaitingPostRestoreSync: Boolean = false,
 ): OnboardingSignInState {
+    if (account.signingOut) return OnboardingSignInState.SigningOut
     if (account.signingIn) return OnboardingSignInState.SigningIn
+    val signOutFailed = account.problem == AccountProblem.CLEAR_FAILED
     return when (account.mode()) {
         AccountScreenMode.LOADING -> OnboardingSignInState.Loading
-        AccountScreenMode.RESTORE_FAILED -> OnboardingSignInState.Failed(OnboardingSignInFailure.RESTORE_FAILED)
+        AccountScreenMode.RESTORE_FAILED -> OnboardingSignInState.Failed(OnboardingSignInFailure.RESTORE_FAILED, signOutFailed)
         AccountScreenMode.EXPIRED -> when {
             offlineAttempted && network == NetworkState.OFFLINE ->
                 OnboardingSignInState.Failed(OnboardingSignInFailure.OFFLINE)
@@ -131,7 +136,7 @@ internal fun onboardingSignInState(
         AccountScreenMode.SIGNED_IN -> {
             val info = (account.account as AccountState.SignedIn).account
             if (account.libraryChoice) {
-                OnboardingSignInState.LibraryChoice(info)
+                OnboardingSignInState.LibraryChoice(info, signOutFailed)
             } else {
                 val rawLine = syncLineOf(account.sync)
                 val effectiveLine = if (awaitingPostRestoreSync && rawLine is SyncLine.Synced) {
@@ -300,6 +305,7 @@ internal fun ReturningUserCard(
     onPickBackup: () -> Unit,
     onEnterAfterRestore: () -> Unit,
     onDismissRestoreError: () -> Unit,
+    onRetrySettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -313,7 +319,7 @@ internal fun ReturningUserCard(
     }
 
     val isRestoring = restoreState is OnboardingRestoreState.Restoring
-    val isSigningIn = signInState is OnboardingSignInState.SigningIn
+    val accountBusy = signInState is OnboardingSignInState.SigningIn || signInState is OnboardingSignInState.SigningOut
 
     OutlinedCard(
         shape = RoundedCornerShape(18.dp),
@@ -347,10 +353,11 @@ internal fun ReturningUserCard(
 
             BackupRestoreSection(
                 restoreState = restoreState,
-                actionsEnabled = !isSigningIn,
+                actionsEnabled = !accountBusy,
                 onPickBackup = onPickBackup,
                 onEnterLibrary = onEnterAfterRestore,
                 onDismissError = onDismissRestoreError,
+                onRetrySettings = onRetrySettings,
             )
         }
     }
@@ -411,6 +418,10 @@ private fun CloudSignInSection(
                 }
             }
 
+            OnboardingSignInState.SigningOut -> OutlinedButton(onClick = onSignOut, enabled = false) {
+                Text(stringResource(R.string.account_signing_out))
+            }
+
             OnboardingSignInState.SigningIn -> {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -461,6 +472,7 @@ private fun CloudSignInSection(
                         )
                     }
                 }
+                if (state.signOutFailed) Text(stringResource(R.string.account_problem_clear), color = MaterialTheme.colorScheme.error)
                 when {
                     isRestoreFailed -> FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -518,6 +530,7 @@ private fun CloudSignInSection(
                         )
                     }
                 }
+                if (state.signOutFailed) Text(stringResource(R.string.account_problem_clear), color = MaterialTheme.colorScheme.error)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -691,6 +704,7 @@ private fun BackupRestoreSection(
     actionsEnabled: Boolean,
     onPickBackup: () -> Unit,
     onEnterLibrary: () -> Unit,
+    onRetrySettings: () -> Unit,
     onDismissError: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -768,15 +782,16 @@ private fun BackupRestoreSection(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = pluralStringResource(
-                                R.plurals.backup_restored,
-                                restoreState.novelCount,
-                                restoreState.novelCount,
-                                restoreState.chapterCount,
-                            ),
+                            text = LocalResources.current.restoredCounts(restoreState.novelCount, restoreState.chapterCount),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+                if (restoreState.pendingSettings != null) {
+                    Text(stringResource(R.string.restore_settings_failed), color = MaterialTheme.colorScheme.error)
+                    FilledTonalButton(onClick = onRetrySettings, enabled = actionsEnabled, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.restore_retry_settings))
                     }
                 }
                 Button(

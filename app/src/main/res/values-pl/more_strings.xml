@@ -313,4 +313,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d powieść się nie aktualizuje</item><item quantity="few">%1$d powieści się nie aktualizują</item><item quantity="many">%1$d powieści się nie aktualizuje</item><item quantity="other">%1$d powieści się nie aktualizuje</item></plurals>
     <string name="statistics_this_week">W tym tygodniu</string>
     <string name="statistics_weekly_description">Rozdziały przeczytane co tydzień, ostatnie 12 tygodni</string>
+    <string name="chapter_link_missing">Brak linku do rozdziału</string>
+    <string name="chapter_link_shared">Kilka rozdziałów ma ten sam link</string>
+    <string name="downloads_storage_full">Pobieranie wstrzymane. Zwolnij miejsce na urządzeniu, a następnie stuknij „Wznów”.</string>
 </resources>

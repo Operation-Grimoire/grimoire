@@ -271,4 +271,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d novel não está atualizando</item><item quantity="many">%1$d novels não estão atualizando</item><item quantity="other">%1$d novels não estão atualizando</item></plurals>
     <string name="statistics_this_week">Esta semana</string>
     <string name="statistics_weekly_description">Capítulos lidos por semana, últimas 12 semanas</string>
+    <string name="chapter_link_missing">Falta o link do capítulo</string>
+    <string name="chapter_link_shared">Vários capítulos têm o mesmo link</string>
+    <string name="downloads_storage_full">Downloads pausados. Libere espaço neste dispositivo e toque em Retomar.</string>
 </resources>

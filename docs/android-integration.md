@@ -35,11 +35,31 @@ The maintained reader UI suite covers these behaviors.
 - Private and failed chapter opens respect the shared history queue and clear ordering.
 - History leaves out novels of hidden categories while they are locked, also when the lock
   changes with the page open and an entry selected. Clear stays available and erases them too.
+- A final list, its Updates entries, the source’s completion status and the automatic
+  download queue commit together. An interrupted write rolls them all back. Retrying
+  the same accepted list creates no extra news. A manual response after relock
+  leaves a hidden book alone. A library run can still update it automatically.
+  Clearing Updates while locked leaves hidden entries in place.
+- The JVM suite checks renumbered chapters and lists with repeated entries.
+  On the device, select a chapter logged twice on the same day. One line
+  should act on the live row and dismiss both entries.
+- Missing or shared addresses fail individually while the next valid chapter can
+  still be claimed. A failed redownload keeps its saved text. If a second
+  chapter takes the link during a fetch, neither row receives the late text,
+  even after the first row disappears. When storage fills up, the queue
+  waits for Resume.
+- A formatted download displays its prose offline. A missing chapter offers to
+  open the book or look up that chapter again.
 - Library updates count how often in a row a novel failed and drop the problems of finished
   novels. Trying one novel again by hand does not count.
 - Incognito is still on in a process started after the one it was turned on in was killed.
   Work without a screen and a chapter read to its end leave the reading tables and the
   sync queue as they were; edits from before stay queued and a mark by hand is added.
+
+The integration runner also checks real EPUB and TXT imports with `BookImporterTest`.
+`CategoryRestoreTest` exercises same-name hidden and public shelves, a settings
+write failure after the library commits, retrying settings without replaying the
+library merge, and independent novel and chapter plural forms.
 
 Fixture setup uses a debug-only Hilt entry point to existing bindings. It does not
 replace providers or add a production test switch. The interface is in
@@ -84,6 +104,34 @@ instrumentation) to verify the process stays up and logcat stays crash-free when
 `InstrumentationRegistry` is absent. Logcat capture must succeed and be nonempty. Cleanup failures
 retain the original instrumentation failure alongside the logcat error.
 The parser has deterministic negative tests in the Python policy job.
+
+The PR job also runs `android_integration.py --verify-unit-tests` after the JVM
+suite. Each method in `UNIT_TESTS` must have exactly one passing result in the
+Gradle XML. Keep the list in sync with the Android regression tests.
+
+The emulator runs the selected extension offer screens first. The two locked
+offer cases share one fixture across a force-stop. Only then does the runner
+clear that account and PIN before the reader journeys. Offers follow account
+consent independently of the hidden shelf lock.
+
+The library journeys cover relocking with an open removal question, an open chapter
+and a notification that leads to a book page. The runner also checks the fixed
+`SCREEN_TESTS` inventory for Room visibility and media titles, library filter and
+selection semantics, relocking behind another page, and overlapping extension refreshes. These checks use local
+fixtures. Verify actual TalkBack speech and Android media controls on a device.
+Also check a library update with notifications enabled and news only from a
+hidden book. Both with the shelf open and locked, the alert should show the
+chapter count and open Updates without naming or linking the book. A public
+book still has a named alert that opens its details.
+
+Repeat the return to Updates, Downloads, Update problems, Statistics and More
+with the shelf locking both inside and outside the five-second grace period.
+Check that public rows return, hidden rows stay private and counts recover.
+Migrate a public book and check that its replacement opens. Pull to refresh
+a catalog page after a failed first load. Only an identified hidden book
+should ask for a PIN. After PIN removal, open a hidden book and check that
+it offers PIN setup. Unlock a synced web book with no local chapters and
+check that its list loads without a manual refresh.
 
 The `android-integration-apks` artifact binds host/test hashes. The results artifact
 contains the named inventory/report, instrumentation log, JUnit XML, command log,

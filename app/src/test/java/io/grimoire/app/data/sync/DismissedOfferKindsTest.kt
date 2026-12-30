@@ -4,7 +4,7 @@ import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.preferences.ExtensionChoices
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.extension.repo.RemoteExtension
-import io.grimoire.app.ui.screen.extensions.OfferPrivacy
+import io.grimoire.app.ui.screen.extensions.OfferAccess
 import io.grimoire.app.ui.screen.extensions.projectOffers
 import io.grimoire.reading.sync.*
 import org.junit.Assert.*
@@ -45,9 +45,9 @@ class DismissedOfferKindsTest {
 
             fun project(turnedDown: Set<String>) = projectOffers(
                 ExtensionSessionState(owner, ExtensionChoices(true, true, turnedDown + removed, turnedDown), ExtensionCloud(repos, sources), engine) {},
-                local, installed, OfferPrivacy("owner", false), emptyMap(),
+                local, installed, OfferAccess("owner"), emptyMap(),
             ) { catalogs[it] }
-            fun shown(turnedDown: Set<String>) = project(turnedDown).visibleOffers(OfferPrivacy("owner", false))
+            fun shown(turnedDown: Set<String>) = project(turnedDown).visibleOffers(OfferAccess("owner"))
                 .flatMap { offer -> listOf(offer.binding!!.row.repoId) + offer.binding!!.row.extensions.map { it.sourceId } }.toSet()
 
             var rest = dismissed - removed

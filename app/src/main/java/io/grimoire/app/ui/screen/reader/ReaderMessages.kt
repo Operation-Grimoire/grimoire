@@ -62,3 +62,7 @@ internal fun chapterWebUrl(chapterUrl: String, baseUrl: String?): String? {
     val address = if (SCHEME.containsMatchIn(chapterUrl)) chapterUrl else baseUrl.orEmpty() + chapterUrl
     return address.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
 }
+
+internal fun retryReaderLoad(error: ReaderLoadError?, reopen: () -> Unit, reloadPages: () -> Unit) {
+    if (error == ReaderLoadError.CHAPTER_MISSING) reopen() else reloadPages()
+}

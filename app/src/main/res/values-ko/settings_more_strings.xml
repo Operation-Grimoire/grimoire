@@ -69,6 +69,7 @@
     <string name="hidden_title">숨긴 카테고리</string>
     <string name="hidden_setup_benefit">PIN으로 카테고리 숨기기</string>
     <string name="hidden_setup_pin_summary">카테고리를 숨기고 나중에 잠금 해제하려면 PIN이 필요해요.</string>
+    <string name="hidden_book_needs_pin">이 책은 숨겨진 카테고리에 있습니다. 책을 열려면 PIN을 설정하세요.</string>
     <string name="hidden_setup_pin_action">PIN 설정</string>
     <string name="hidden_locked">잠김</string>
     <string name="hidden_locked_summary">숨긴 카테고리를 관리하려면 잠금 해제하세요.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">백업을 복원할까요?</string>
     <string name="backup_restore_message">백업이 현재 서재에 병합돼요. 기존 항목은 유지되고, 새 항목이 추가되며, 읽기 진행도는 병합돼요.</string>
     <plurals name="backup_saved"><item quantity="other">%1$s 저장됨 (소설 %2$d편)</item></plurals>
-    <plurals name="backup_restored"><item quantity="other">소설 %1$d편, 챕터 %2$d개 복원됨</item></plurals>
+    <string name="backup_restored">%1$s, %2$s 복원됨</string>
     <string name="backup_folder_inaccessible">이 폴더를 사용할 수 없어요. 다시 선택하세요.</string>
     <string name="backup_create_file_failed">백업을 저장하지 못했어요</string>
     <string name="backup_read_file_failed">이 파일을 읽지 못했어요. Grimoire 백업 파일을 선택하세요.</string>
     <string name="backup_failed">백업 실패</string>
     <string name="backup_newer_version">최신 버전의 Grimoire에서 만든 백업이에요. 복원하려면 앱을 업데이트하세요.</string>
+    <string name="restore_settings_failed">서재를 복원했습니다. 설정을 복원하지 못했습니다.</string>
+    <string name="restore_retry_settings">설정 복원만 다시 시도</string>
     <string name="restore_failed">복원 실패</string>
 
     <!-- Data management -->

@@ -11,8 +11,8 @@ import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.reading.ReadingWeeks
 import io.grimoire.app.data.reading.readTimesSince
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.whileShelvesVisible
 import io.grimoire.app.util.currentDay
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -49,5 +49,5 @@ class StatisticsViewModel @Inject constructor(
         ) { reading, library, times ->
             Statistics(reading, library, calendar.count(times, STATISTICS_WEEKS), firstWeek)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.stateIn(viewModelScope, whileShelvesVisible(authManager.isUnlocked), null)
 }

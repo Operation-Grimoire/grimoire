@@ -35,7 +35,8 @@ class BackupPreferenceRestoreTest {
             BackupPreference("extension_private_flag", "s", "bad"),
             BackupPreference("source.installed.content_languages_override", "s", "bad"),
             BackupPreference("download_concurrency", "i", "not-a-number"),
-            BackupPreference("hidden_pin_hash", "s", "test-hash"),
+            BackupPreference("hidden_pin_hash", "s", "a".repeat(64)),
+            BackupPreference("hidden_pin_salt", "s", "test-salt"),
             BackupPreference("source.uninstalled.password", "s", "test-password"),
             BackupPreference("reader_paragraph_spacing", "i", "24"),
         ))
@@ -43,7 +44,7 @@ class BackupPreferenceRestoreTest {
         assertFalse(prefs[booleanPreferencesKey("extension_private_flag")]!!)
         assertFalse(prefs[booleanPreferencesKey("source.installed.content_languages_override")]!!)
         assertNull(prefs[intPreferencesKey("download_concurrency")])
-        assertEquals("test-hash", prefs[stringPreferencesKey("hidden_pin_hash")])
+        assertEquals("a".repeat(64), prefs[stringPreferencesKey("hidden_pin_hash")])
         assertEquals("test-password", prefs[stringPreferencesKey("source.uninstalled.password")])
         assertEquals(24, prefs[intPreferencesKey("reader_paragraph_spacing")])
     }

@@ -267,4 +267,7 @@
     <plurals name="updates_not_updating"><item quantity="other">%1$d作品が更新されていません</item></plurals>
     <string name="statistics_this_week">今週</string>
     <string name="statistics_weekly_description">週ごとの読んだ章、過去12週間</string>
+    <string name="chapter_link_missing">章のリンクがありません</string>
+    <string name="chapter_link_shared">複数の章に同じリンクが使われています</string>
+    <string name="downloads_storage_full">ダウンロードを一時停止しました。端末の空き容量を増やしてから「再開」をタップしてください。</string>
 </resources>

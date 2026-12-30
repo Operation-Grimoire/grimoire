@@ -42,7 +42,6 @@
     <string name="extsync_bad_address">Questo telefono non può usare l’indirizzo del repository così com’è. Non è stato modificato nulla.</string>
     <string name="extsync_dismissed">Proposte scartate</string>
     <string name="extsync_show_again">Mostra di nuovo</string>
-    <string name="extsync_locked">Le proposte compaiono dopo aver sbloccato le categorie nascoste.</string>
     <string name="extsync_repository">Repository</string>
     <string name="extsync_extension">Estensione</string>
 </resources>

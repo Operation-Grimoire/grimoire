@@ -37,7 +37,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
-import io.grimoire.app.ui.screen.extensions.ExtensionOfferPrivacy
+import io.grimoire.app.ui.screen.extensions.ExtensionOfferAccess
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -104,7 +104,7 @@ class AccountSettingsViewModelTest {
         val preferences = LibraryPreferences(DataStorePreferenceStore(PreferenceDataStoreFactory.create(scope = backgroundScope) {
             File(tempDir.root, "book-settings.preferences_pb")
         }))
-        val noOffers = ExtensionOfferPrivacy(backgroundScope, emptyFlow())
+        val noOffers = ExtensionOfferAccess(backgroundScope, emptyFlow())
         val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences, noOffers)
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())

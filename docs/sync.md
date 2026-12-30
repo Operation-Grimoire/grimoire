@@ -382,6 +382,17 @@ reconciles it with `hiddenLockView` after every sync and every change here:
 - Signing out clears the store's lock with the rest; which lock the PIN agreed with is
   kept per account, so the next account starts from its own.
 
+Android backup format 2 includes optional shelf references (`ref` and `categoryRef`).
+They distinguish same-name shelves within a file, even across devices. Without
+references, ambiguous names go to a hidden shelf if present. Older readers ignore
+the extra fields and still match by name alone, so update before restoring hidden
+shelves whose names also occur on public shelves.
+
+Android backups omit the PIN, biometric setting, account binding and pending changes.
+An older backup can initialize an unset PIN with a complete lock. A PIN already on
+the device wins. Without a PIN the restored hidden categories stay hidden. Set a PIN
+in Hidden categories in Settings to reach them.
+
 There is no lockout or cooldown after wrong PINs.
 
 ## Whole-list chapter marks, push cursor, and pull blocks
@@ -534,18 +545,20 @@ installed, or removed on any device without explicit user action.
   computes deterministic two-stage offers (un-enrolled live custom repos as zero-fetch
   `Review` rows; already-enrolled enabled repos with exact URL and Desktop key match as
   `Direct` rows; official-before-foreign resolution against the enabled official catalog
-  without altering installed origins; hidden category or PIN locked — including an absent
-  `hasHiddenContent` field, which defaults fail-closed to `true` — suppresses all offers).
+  without altering installed origins).
 
 - **Consent and account listings.** Use `AccountRemote.listAllExtensions()` to read
-  every page before publishing a snapshot. Any hidden flag protects the entire listing.
-  Pass `HiddenAccessState.from(hasHiddenCategory, hasPin, unlocked).hideOffers` to
-  the planner. Only include a catalog in the package map once it has loaded. Use
+  every page before publishing a snapshot. On Android, extension and repository names,
+  offers, reviews and dismissals are independent of hidden categories and their PIN.
+  Pass `hiddenLocked = false` to the planner and `HiddenAccessState.UNLOCKED` to the
+  consent checks. This does not unlock any book or category. Only a single extension
+  from the enabled official repository can skip Review. Installation always needs a tap.
+  Only include a catalog in the package map once it has loaded. Use
   `ExtensionConsentSnapshot.capture` and then `verifyFetch` before the first request.
   At confirmation
   freeze the approved package set with `forSelection`. Call `verify` against fresh
   inputs, the actual request address and the package set at dispatch. Advance the app's generation
-  on account, lock, switch and trust transitions. Supply the built-in address and pin
+  on account, switch and trust transitions. Supply the built-in address and pin
   for Official. A null snapshot or failed check ends the flow. Use `displayLabel()`
   for fallback names and `desktopKeyFingerprint(key)` for display. Always verify the
   signature with the full key and obtain local trust before installation.
@@ -562,8 +575,7 @@ installed, or removed on any device without explicit user action.
   before the update, is therefore listed as well.
 - **On the way to Android's "Install unknown apps" (Android).** `HiddenRelock` locks hidden
   categories 30 s after the app was left. If Android does not let the app install yet, installing from
-  an offer has up to 120 s from the moment the app opens the installer, so the offer is still there
-  when the reader comes back. That time ends early when the app is on screen again, the installer
+  an offer has up to 120 s from the moment the app opens the installer. That time ends early when the app is on screen again, the installer
   answers, the screen turns off, or the reader goes to the home screen or the recent apps. The 30 s
   count from the first sign of leaving: a device that falls asleep before Android says that the app was
   left locks too. Leaving at second 105 still has the usual 30 s.
@@ -664,7 +676,9 @@ file.
 
 A book imported before this has `epub:<random UUID>` and numbered chapters, and no
 original. It works as before. When the user imports its file again, and the title, the
-author, the chapter titles and the words of each chapter are the same, the book takes
+author, the chapter titles and known word counts match, the app also compares
+any text still on the device against the current or earlier parser output. If a
+chapter differs, both books stay. Otherwise the book takes
 the new key with everything the user set on it, and its file is kept from then on.
 When more than one old book matches, none is changed and a new one is added. An app
 backup made before that names the old key, so restoring it does not find the book.
@@ -710,7 +724,9 @@ known usage and a library that syncs; turning it off needs nothing. Signed-out d
 The download uses the locally signed-in account even while sync is finding its server.
 Once the reader confirms sign-out, new downloads stay local, including while sign-out
 waits for discovery or needs to finish on restart. If the sign-out marker cannot be
-created and the session stays active, future downloads can use that account again.
+created, the app reports the failure and offers another attempt. Discovery waits for
+the write result so that sync can continue for the active session if the write failed.
+Only then can new downloads use that account again.
 A locked hidden shelf and books outside the library are skipped. The Android
 adapter checks account, per-book permission, shelf, membership, local edition,
 removal receipt and feature at preparation, immediately before PUT and again
@@ -815,7 +831,8 @@ Source removal includes `expectedSha256` from the displayed edition. On HTTP 409
 chapter rows, read marks, history and any cloud copy. After cloud removal,
 a new download stays local even with automatic saving enabled until a manual
 upload. A deletion receipt supersedes an older mirror for both the library
-badge and the book page. A device download can be deleted without the last-copy
+badge and the book page. Asking to upload again keeps that receipt until
+a newer attachment arrives. A device download can be deleted without the last-copy
 warning only after a fresh download authorization for the identical edition and
 a second check of the account, revision and local edition at commit time.
 
@@ -1418,6 +1435,8 @@ token expires the session. Sync never resends an identical refused ID token.
 | Expired (the refresh token stopped working) | `stop`: the queue stays for when the same account signs in again |
 
 Before leaving, the app creates an empty marker in its no-backup directory.
+Repeated confirmations share one sign-out until it finishes. The button shows progress
+during the attempt and becomes available again if the reader needs to retry.
 Startup repeats an interrupted sign-out before sync can start.
 If `leave` fails, the session stays signed in so sign-out can be retried.
 Otherwise the app clears the local credentials even offline and attempts

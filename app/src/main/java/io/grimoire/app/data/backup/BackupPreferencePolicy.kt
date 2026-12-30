@@ -17,8 +17,27 @@ internal val localExtensionPreferences = setOf(
     "local_extension_removed",
 )
 
-private val deviceOnlyPreferences = localExtensionPreferences + setOf(
+internal val deviceOnlyPreferences = localExtensionPreferences + setOf(
     "tts_elevenlabs_api_key",
+    "backup_folder_uri",
+    "backup_enabled",
+    "backup_last_auto_at",
+    "backup_last_auto_file",
+    "backup_last_auto_success",
+    "backup_last_auto_message",
+    "backup_notified_failure",
+    "hidden_pin_lock",
+    "hidden_pin_synced",
+    "hidden_pin_unsent",
+    "library_selected_category_id",
+    "downloads_paused",
+    "library_update_last_run_at",
+    "library_update_last_run_message",
+    "library_update_last_run_success",
+    "library_updates_last_seen_at",
+    "onboarding_done",
+    "schedule_prefs_migrated_v1",
+    "tts_device_voice_by_language",
     "hidden_pin_hash",
     "hidden_pin_salt",
     "hidden_biometric_enabled",

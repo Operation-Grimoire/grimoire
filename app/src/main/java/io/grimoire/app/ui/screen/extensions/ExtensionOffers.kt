@@ -34,15 +34,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 internal fun ExtensionCatalog(
     sync: ExtensionSync?,
-    privacy: StateFlow<OfferPrivacy?>,
+    accountAccess: StateFlow<OfferAccess?>,
     content: LazyListScope.() -> Unit,
 ) {
     var reviewing by rememberSaveable { mutableStateOf<String?>(null) }
     val state = sync?.state?.collectAsState()?.value
-    val access = if (sync != null) privacy.collectAsState().value else null
-    val requests = remember(sync, state, privacy, access) {
+    val access = if (sync != null) accountAccess.collectAsState().value else null
+    val requests = remember(sync, state, accountAccess, access) {
         if (sync == null || state == null || access == null) emptyList()
-        else state.visibleOffers(access).map { OfferRequest(sync, privacy, access, state.account, it) }
+        else state.visibleOffers(access).map { OfferRequest(sync, accountAccess, access, state.account, it) }
     }
     val actions = if (sync != null) viewModel<OfferActions>() else null
     val review: (OfferRequest) -> Unit = {
@@ -71,7 +71,7 @@ internal fun ExtensionCatalog(
                 )
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                // Keep the first slot stable while privacy is loading. Otherwise the lazy
+                // Keep the first slot stable while the account is loading. Otherwise the lazy
                 // list anchors on the next section and inserts the card above the viewport.
                 if (!wide && sync != null) {
                     item(key = "__extension_offers__") {

@@ -87,6 +87,7 @@ internal fun LibraryNovels(
                         isEpub = novel.isEpubType(epubSourceIds),
                         cloud = cloudBooks[novel.cloudKey],
                         selected = novel.id in selectedIds,
+                        selectionMode = selectedIds.isNotEmpty(),
                         onClick = { onClick(novel) },
                         onLongClick = { onToggleSelection(novel.id) },
                     )
@@ -116,6 +117,7 @@ internal fun LibraryNovels(
                         isEpub = novel.isEpubType(epubSourceIds),
                         cloud = cloudBooks[novel.cloudKey],
                         selected = novel.id in selectedIds,
+                        selectionMode = selectedIds.isNotEmpty(),
                         onClick = { onClick(novel) },
                         onLongClick = { onToggleSelection(novel.id) },
                     )

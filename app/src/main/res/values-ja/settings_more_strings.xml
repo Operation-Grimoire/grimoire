@@ -69,6 +69,7 @@
     <string name="hidden_title">非表示カテゴリ</string>
     <string name="hidden_setup_benefit">カテゴリを PIN で非表示にする</string>
     <string name="hidden_setup_pin_summary">カテゴリを非表示にしたり、後でロックを解除したりするには PIN が必要です。</string>
+    <string name="hidden_book_needs_pin">この本は非表示のカテゴリにあります。開くには PIN を設定してください。</string>
     <string name="hidden_setup_pin_action">PIN を設定</string>
     <string name="hidden_locked">ロック中</string>
     <string name="hidden_locked_summary">非表示カテゴリを管理するにはロックを解除してください。</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">バックアップを復元しますか？</string>
     <string name="backup_restore_message">バックアップを現在のライブラリに統合します。既存の項目は保持され、新しい項目が追加され、読書の進捗は統合されます。</string>
     <plurals name="backup_saved"><item quantity="other">%1$s を保存しました（%2$d作品）</item></plurals>
-    <plurals name="backup_restored"><item quantity="other">%1$d作品、%2$d章を復元しました</item></plurals>
+    <string name="backup_restored">%1$s、%2$sを復元しました</string>
     <string name="backup_folder_inaccessible">このフォルダは使用できません。もう一度選択してください。</string>
     <string name="backup_create_file_failed">バックアップを保存できませんでした</string>
     <string name="backup_read_file_failed">このファイルを読み込めませんでした。Grimoire のバックアップファイルを選択してください。</string>
     <string name="backup_failed">バックアップに失敗しました</string>
     <string name="backup_newer_version">このバックアップは新しいバージョンの Grimoire で作成されました。復元するにはアプリを更新してください。</string>
+    <string name="restore_settings_failed">ライブラリを復元しました。設定は復元できませんでした。</string>
+    <string name="restore_retry_settings">設定の復元のみ再試行</string>
     <string name="restore_failed">復元に失敗しました</string>
 
     <!-- Data management -->

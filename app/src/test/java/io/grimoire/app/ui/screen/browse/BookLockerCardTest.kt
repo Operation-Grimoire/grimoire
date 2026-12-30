@@ -32,6 +32,14 @@ class BookLockerCardTest {
         storageUsage = storageUsage,
     )
 
+    @Test fun aDamagedEditionOffersAnotherDownloadOnlyWithItsSource() {
+        val file = view().copy(source = true, localHash = "damaged")
+        assertEquals(SourceBookAction.DOWNLOAD, sourceBookAction(false, file, true, true, "damaged"))
+        assertEquals(SourceBookAction.FIND_SOURCE, sourceBookAction(false, file, false, true, "damaged"))
+        assertEquals(SourceBookAction.RESTORE, sourceBookAction(false, file, true, true, "earlier"))
+        assertEquals(SourceBookAction.READ, sourceBookAction(true, file, true, true, "damaged"))
+    }
+
     @Test fun everySourceCombinationKeepsOneWorkingPrimaryAction() {
         val both = listOf(false, true)
         for (local in both) for (cloud in both) for (installed in both) for (member in both) for (online in both) {

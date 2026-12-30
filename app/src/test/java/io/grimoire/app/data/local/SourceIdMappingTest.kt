@@ -46,6 +46,20 @@ class SourceIdMappingTest {
         assertTrue(plan.complete)
     }
 
+    @Test fun restoreKeepsEachDistinctSourceOnACombinedCollision() {
+        val url = "https://source.test/book"
+        val other = "https://source.test/other"
+        val targets = restoreSourceIds(listOf(7L to url, 100L to url, 7L to url, 7L to other), sources)
+        assertEquals(7L, targets[7L to url])
+        assertEquals(100L, targets[100L to url])
+        assertEquals(100L, targets[7L to other])
+        // If the same legacy identity is already here, merge there until migration moves it.
+        assertEquals(7L, restoreSourceIds(listOf(7L to url), sources, setOf(7L to url))[7L to url])
+        val aliases = restoreSourceIds(listOf(7L to url, 8L to url), sources)
+        assertEquals(7L, aliases[7L to url])
+        assertEquals(8L, aliases[8L to url])
+    }
+
     @Test fun `pre-existing duplicate pairs are preserved and remain pending`() {
         val plan = planSourceIdMigration(listOf(novel(1, 7), novel(2, 100)), sources)
         assertTrue(plan.changes.isEmpty())

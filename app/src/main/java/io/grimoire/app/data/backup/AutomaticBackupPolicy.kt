@@ -11,6 +11,9 @@ private val automaticBackupName = Regex(
 internal fun shouldRetryBackup(retryable: Boolean, runAttemptCount: Int): Boolean =
     retryable && runAttemptCount < MAX_BACKUP_ATTEMPTS - 1
 
+internal fun BackupResult.Failure.needsNotice(attempt: Int, notified: String): Boolean =
+    !shouldRetryBackup(retryable, attempt) && notified != error.name
+
 internal data class AutomaticBackupFile(val uri: String, val name: String)
 
 internal fun automaticBackupsToDelete(

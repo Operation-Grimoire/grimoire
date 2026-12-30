@@ -28,7 +28,7 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
     override suspend fun claim(key: ChapterKey): DownloadAttempt? {
         val ownerId = owner.requireOwner()
         return database.withTransaction {
-            val chapter = chapters.getByNovelUrl(key.novel.sourceId, key.novel.url, key.url) ?: return@withTransaction null
+            val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull() ?: return@withTransaction null
             if (key.novel.sourceId == LOCAL_SOURCE_ID || chapter.locked || chapter.downloadStatus !in listOf(1, 5)) return@withTransaction null
             // Legacy content receives protocol identity without rewriting its bytes or old image paths.
             val state = states.find(chapter.id) ?: ChapterDownloadStateEntity(chapter.id, UUID.randomUUID().toString())
@@ -46,7 +46,7 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
         return database.withTransaction {
             currentCoroutineContext().ensureActive()
             val key = attempt.key
-            val chapter = chapters.getByNovelUrl(key.novel.sourceId, key.novel.url, key.url)
+            val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull()
                 ?: return@withTransaction DownloadCommit.NotApplied(DownloadRejection.MISSING)
             if (chapter.locked) return@withTransaction DownloadCommit.NotApplied(DownloadRejection.LOCKED)
             if (key.novel.sourceId == LOCAL_SOURCE_ID) return@withTransaction DownloadCommit.NotApplied(DownloadRejection.INELIGIBLE)
@@ -83,7 +83,7 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
         val ownerId = owner.requireOwner()
         return database.withTransaction {
             val key = attempt.key
-            val chapter = chapters.getByNovelUrl(key.novel.sourceId, key.novel.url, key.url) ?: return@withTransaction false
+            val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull() ?: return@withTransaction false
             val state = states.find(chapter.id) ?: return@withTransaction false
             if (chapter.locked || !state.owns(attempt, ownerId) || chapter.downloadStatus !in listOf(2, 6)) return@withTransaction false
             val refresh = chapter.downloadStatus == 6
@@ -97,7 +97,7 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
     }
 
     override suspend fun currentReceipt(key: ChapterKey): DownloadReceipt? = database.withTransaction {
-        val chapter = chapters.getByNovelUrl(key.novel.sourceId, key.novel.url, key.url) ?: return@withTransaction null
+        val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull() ?: return@withTransaction null
         if (chapter.locked) return@withTransaction null
         states.find(chapter.id)?.receipt(key)
     }

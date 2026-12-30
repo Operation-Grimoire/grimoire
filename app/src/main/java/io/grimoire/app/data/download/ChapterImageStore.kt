@@ -30,7 +30,7 @@ class ChapterImageStore @Inject constructor(
     // cf_clearance cookie + User-Agent as the chapter text request.
     private val httpClient by lazy { defaultOkHttpClient() }
 
-    private val rootDir: File
+    internal val rootDir: File
         get() = File(context.filesDir, "chapter_images")
 
     private val maintenance by lazy { ImageFileMaintenance(rootDir) }
@@ -41,30 +41,34 @@ class ChapterImageStore @Inject constructor(
         return if (revision == null) chapter else File(chapter, "revision-${revision.sha256()}")
     }
 
-    /**
-     * Fetches every illustration in [pages] and writes it alongside the chapter.
-     * Best-effort: a failed image is skipped so the reader can still stream it.
-     */
-    suspend fun saveImages(novelId: Long, chapterUrl: String, pages: List<NovelPage>, revision: String) {
+    /** Stage privately. A chapter can move or be downloaded again during a slow fetch. */
+    internal suspend fun stageImages(pages: List<NovelPage>, publish: suspend (File?) -> Unit) {
         val images = pages.mapIndexedNotNull { index, page -> page.imageUrl?.let { index to it } }.toMap()
-        if (images.isEmpty()) return
+        if (images.isEmpty()) return publish(null)
         withContext(Dispatchers.IO) {
             maintenance.prepare()
-            updateImageFiles(chapterDir(novelId, chapterUrl, revision), images.keys) { index, destination ->
-                httpClient.newCall(Request.Builder().url(images.getValue(index)).build()).execute().use { response ->
-                    val body = response.body
-                    if (!response.isSuccessful || body == null) throw IOException("Image download failed")
-                    writeImageAtomically(destination, body.contentLength()) { output ->
-                        body.byteStream().copyTo(output)
+            rootDir.mkdirs()
+            val staged = java.nio.file.Files.createTempDirectory(rootDir.toPath(), "staging-").toFile()
+            try {
+                updateImageFiles(staged, images.keys) { index, destination ->
+                    httpClient.newCall(Request.Builder().url(images.getValue(index)).build()).execute().use { response ->
+                        val body = response.body
+                        if (!response.isSuccessful || body == null) throw IOException("Image download failed")
+                        writeImageAtomically(destination, body.contentLength()) { output ->
+                            body.byteStream().copyTo(output)
+                        }
                     }
                 }
+                publish(staged)
+            } finally {
+                staged.deleteRecursively()
             }
         }
     }
 
     /**
      * Persists already-in-hand illustration bytes for a chapter (e.g. images
-     * unpacked from an imported EPUB). Mirrors [saveImages]'s on-disk layout
+     * unpacked from an imported EPUB). Uses the same layout as web chapters
      * so [localImageUri] resolves them the same way, but skips the HTTP fetch
      * because the bytes are already available.
      */

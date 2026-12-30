@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -34,12 +36,15 @@ class MigrateViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val novelDao: NovelDao,
+    access: io.grimoire.app.data.library.LibraryAccess,
 ) : ViewModel() {
 
     /** Resources in the in-app UI language, for error text surfaced to the screen. */
     private val localizedContext = AppLocale.wrap(context)
 
     private val sourceNovelId: Long = checkNotNull(savedStateHandle["novelId"])
+
+    val visible = access.watch(setOf(sourceNovelId)).stateIn<Boolean?>(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -59,6 +64,7 @@ class MigrateViewModel @Inject constructor(
     init {
         // Pre-seed the search with the novel's title and run it straight away.
         viewModelScope.launch {
+            if (access.visibleIds(setOf(sourceNovelId)).isEmpty()) return@launch
             val novel = novelDao.getById(sourceNovelId) ?: return@launch
             _searchQuery.value = novel.title
             submitSearch()

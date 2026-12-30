@@ -8,7 +8,7 @@ enum class BrowseDisplayMode { GRID, LIST }
 @Singleton
 class BrowsePreferences @Inject constructor(store: PreferenceStore) {
     val displayMode = store.getEnum("browse_display_mode", BrowseDisplayMode.GRID)
-    val gridColumns = store.getInt("browse_grid_columns", 3)
+    val gridColumns = store.gridColumns("browse_grid_columns")
 
     /** Show the NovelUpdates shortcuts on the Browse home. */
     val showNovelUpdates = store.getBoolean("browse_show_novelupdates", true)

@@ -54,9 +54,11 @@ internal fun readButtonLabel(chapter: ChapterEntity, continuing: Boolean, fromBo
 internal enum class SourceBookAction { READ, RESTORE, FETCH, DOWNLOAD, FIND_SOURCE }
 
 internal fun sourceBookAction(
-    readable: Boolean, file: BookFileView?, installed: Boolean, favorite: Boolean,
+    readable: Boolean, file: BookFileView?, installed: Boolean, favorite: Boolean, damagedEdition: String? = null,
 ): SourceBookAction = when {
     readable -> SourceBookAction.READ
+    file?.local == true && damagedEdition != null && file.localHash == damagedEdition ->
+        if (installed) SourceBookAction.DOWNLOAD else SourceBookAction.FIND_SOURCE
     file?.local == true -> SourceBookAction.RESTORE
     favorite && file?.cloudOnly == true && file.syncing -> SourceBookAction.FETCH
     installed -> SourceBookAction.DOWNLOAD

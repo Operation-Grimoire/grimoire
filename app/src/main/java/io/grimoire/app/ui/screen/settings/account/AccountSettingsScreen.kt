@@ -5,7 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import io.grimoire.app.ui.screen.extensions.DismissedOffersRow
 import io.grimoire.app.ui.screen.extensions.LocalExtensionSync
-import io.grimoire.app.ui.screen.extensions.OfferPrivacy
+import io.grimoire.app.ui.screen.extensions.OfferAccess
 import io.grimoire.app.ui.settings.SettingsSwitchRow
 import io.grimoire.ui.icon.Extension
 import android.text.format.Formatter
@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +95,7 @@ fun AccountSettingsScreen(
     val bookLockerUsage by viewModel.bookLockerUsage.collectAsState()
     val showSaveSourceBooks by viewModel.showSaveSourceBooks.collectAsState()
     val autoUpload by viewModel.autoUploadSourceBooks.collectAsState()
-    val offerPrivacy by viewModel.offerPrivacy.collectAsState()
+    val offerAccess by viewModel.offerAccess.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -107,7 +108,7 @@ fun AccountSettingsScreen(
         showSaveSourceBooks = showSaveSourceBooks,
         autoUpload = autoUpload,
         onAutoUpload = viewModel::setAutoUpload,
-        offerPrivacy = offerPrivacy,
+        offerAccess = offerAccess,
         onNavigateBack = onNavigateBack,
         onSignIn = viewModel::signIn,
         onSignOut = { confirmSignOut = true },
@@ -119,7 +120,7 @@ fun AccountSettingsScreen(
         modifier = modifier,
     )
 
-    if (confirmSignOut) {
+    if (confirmSignOut && !state.signingOut && state.account is AccountState.SignedIn) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text(stringResource(R.string.account_sign_out_confirm_title)) },
@@ -153,13 +154,14 @@ internal fun AccountSettingsContent(
     showSaveSourceBooks: Boolean = false,
     autoUpload: Boolean = false,
     onAutoUpload: (Boolean) -> Unit = {},
-    offerPrivacy: OfferPrivacy? = null,
+    offerAccess: OfferAccess? = null,
 ) {
     SettingsPageScaffold(stringResource(R.string.settings_account_title), onNavigateBack, modifier) {
         Column(Modifier.padding(vertical = 8.dp)) {
             // The restore card says it already, with what to do.
             state.problem?.takeUnless { it == AccountProblem.CANCELLED || (state.restoreFailed && it == AccountProblem.RESTORE_FAILED) }?.let { problem ->
-                ProblemCard(problem, onDismiss = onDismissProblem)
+                val retry = onSignOut.takeIf { problem == AccountProblem.CLEAR_FAILED && state.account is AccountState.SignedIn && !state.signingOut }
+                ProblemCard(problem, onDismiss = onDismissProblem, onRetry = retry)
             }
             when (state.mode()) {
                 AccountScreenMode.LOADING -> Box(
@@ -171,6 +173,7 @@ internal fun AccountSettingsContent(
                 AccountScreenMode.RESTORE_FAILED -> RestoreFailedCard(
                     onRetry = onRetryRestore,
                     onForget = onForgetSavedSignIn,
+                    signingOut = state.signingOut,
                 )
                 AccountScreenMode.SIGNED_OUT -> SignInCard(
                     title = stringResource(R.string.account_intro_title),
@@ -193,7 +196,7 @@ internal fun AccountSettingsContent(
                     showSaveSourceBooks = showSaveSourceBooks,
                     autoUpload = autoUpload,
                     onAutoUpload = onAutoUpload,
-                    offerPrivacy = offerPrivacy,
+                    offerAccess = offerAccess,
                     onSyncNow = onSyncNow,
                     onTakeLibrary = onTakeLibrary,
                     onSignOut = onSignOut,
@@ -234,7 +237,7 @@ private fun SignInCard(title: String, body: String, action: String, signingIn: B
 }
 
 @Composable
-private fun RestoreFailedCard(onRetry: () -> Unit, onForget: () -> Unit) {
+private fun RestoreFailedCard(onRetry: () -> Unit, onForget: () -> Unit, signingOut: Boolean) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         shape = MaterialTheme.shapes.large,
@@ -249,11 +252,11 @@ private fun RestoreFailedCard(onRetry: () -> Unit, onForget: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onRetry, enabled = !signingOut, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.account_restore_retry))
             }
-            OutlinedButton(onClick = onForget, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.account_restore_forget))
+            OutlinedButton(onClick = onForget, enabled = !signingOut, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (signingOut) R.string.account_signing_out else R.string.account_restore_forget))
             }
         }
     }
@@ -267,7 +270,7 @@ private fun SignedInBody(
     showSaveSourceBooks: Boolean,
     autoUpload: Boolean,
     onAutoUpload: (Boolean) -> Unit,
-    offerPrivacy: OfferPrivacy?,
+    offerAccess: OfferAccess?,
     onSyncNow: () -> Unit,
     onTakeLibrary: (String) -> Unit,
     onSignOut: () -> Unit,
@@ -301,10 +304,10 @@ private fun SignedInBody(
 
     SettingsSectionHeader(stringResource(R.string.account_section_sync))
     if (state.libraryChoice) {
-        LibraryChoiceCard(onTakeLibrary = { onTakeLibrary(account.subject) }, onSignOut = onSignOut)
+        LibraryChoiceCard({ onTakeLibrary(account.subject) }, onSignOut, state.signingOut)
     } else {
         SyncStatusItem(line, onManageAccount = openManageAccount)
-        Row(
+        FlowRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -317,7 +320,7 @@ private fun SignedInBody(
             } else {
                 Button(onSyncNow, syncAnchor, enabled = canSync) { Text(SettingEntry.SyncNow.titleText) }
             }
-            SignOutButton(onSignOut)
+            SignOutButton(onSignOut, state.signingOut)
         }
     }
     val extensionSync = LocalExtensionSync.current
@@ -350,16 +353,8 @@ private fun SignedInBody(
             subtitle = stringResource(R.string.extsync_subtitle),
             icon = AppIcons.Extension,
         )
-        if (extensions.offersLocked(offerPrivacy)) {
-            Text(
-                stringResource(R.string.extsync_locked),
-                Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         RepositoryAddressNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-        DismissedOffersRow(extensions.visibleDismissed(offerPrivacy), extensionSync::restore)
+        DismissedOffersRow(extensions.visibleDismissed(offerAccess), extensionSync::restore)
     }
     ListItem(
         leadingContent = { Icon(AppIcons.Info, contentDescription = null) },
@@ -397,8 +392,10 @@ private fun BookLockerStorageItem(usage: BookLockerUsage) {
 }
 
 @Composable
-private fun SignOutButton(onClick: () -> Unit) {
-    OutlinedButton(onClick, Modifier.settingAnchor(SettingEntry.SignOut)) { Text(SettingEntry.SignOut.titleText) }
+private fun SignOutButton(onClick: () -> Unit, signingOut: Boolean) {
+    OutlinedButton(onClick, Modifier.settingAnchor(SettingEntry.SignOut), enabled = !signingOut) {
+        Text(if (signingOut) stringResource(R.string.account_signing_out) else SettingEntry.SignOut.titleText)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -493,7 +490,7 @@ private fun SyncStatusItem(line: SyncLine, onManageAccount: () -> Unit) {
 }
 
 @Composable
-private fun LibraryChoiceCard(onTakeLibrary: () -> Unit, onSignOut: () -> Unit) {
+private fun LibraryChoiceCard(onTakeLibrary: () -> Unit, onSignOut: () -> Unit, signingOut: Boolean) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         shape = MaterialTheme.shapes.large,
@@ -504,16 +501,16 @@ private fun LibraryChoiceCard(onTakeLibrary: () -> Unit, onSignOut: () -> Unit) 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.account_library_choice_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.account_library_choice_body), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onTakeLibrary) { Text(stringResource(R.string.account_library_choice_confirm)) }
-                SignOutButton(onSignOut)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onTakeLibrary, enabled = !signingOut) { Text(stringResource(R.string.account_library_choice_confirm)) }
+                SignOutButton(onSignOut, signingOut)
             }
         }
     }
 }
 
 @Composable
-private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
+private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit, onRetry: (() -> Unit)?) {
     val text = when (problem) {
         AccountProblem.NO_BROWSER -> stringResource(R.string.account_problem_no_browser)
         AccountProblem.RESTORE_FAILED -> stringResource(R.string.account_problem_restore)
@@ -547,7 +544,9 @@ private fun ProblemCard(problem: AccountProblem, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
-            if (problem != AccountProblem.SYNC_NOT_STOPPED) {
+            if (onRetry != null) {
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            } else if (problem != AccountProblem.SYNC_NOT_STOPPED) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_dismiss)) }
             }
         }

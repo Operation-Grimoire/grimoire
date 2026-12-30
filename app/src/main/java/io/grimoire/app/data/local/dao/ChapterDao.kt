@@ -16,6 +16,9 @@ import io.grimoire.reading.chapterWordCount
 import io.grimoire.reading.decodeChapterContent
 import kotlinx.coroutines.flow.Flow
 
+private const val DOWNLOAD_SHELF =
+    "(:unlocked OR novelId NOT IN (SELECT n.id FROM novels n JOIN categories c ON c.id = n.categoryId WHERE c.isHidden))"
+
 @Dao
 interface ChapterDao {
     @Query(CHAPTER_METADATA_IN_READING_ORDER_QUERY)
@@ -49,6 +52,17 @@ interface ChapterDao {
 
     @Query(CHAPTER_BY_NOVEL_URL_QUERY)
     suspend fun getByNovelUrl(sourceId: Long, novelUrl: String, chapterUrl: String): ChapterEntity?
+
+    /** A download may only claim or replace an unambiguous chapter. */
+    @Query(DOWNLOAD_AT_ADDRESS_QUERY)
+    suspend fun downloadCandidates(sourceId: Long, novelUrl: String, chapterUrl: String): List<ChapterEntity>
+
+    @Query("""
+        SELECT c.id FROM chapters c WHERE c.downloadStatus IN (4, 7)
+        AND EXISTS (SELECT 1 FROM chapters other
+                    WHERE other.novelId = c.novelId AND other.url = c.url AND other.id != c.id)
+    """)
+    fun failedWithSharedLinks(): Flow<List<Long>>
 
     @Insert
     suspend fun insertAll(chapters: List<ChapterEntity>): List<Long>
@@ -225,9 +239,10 @@ interface ChapterDao {
 
     @Query(
         "UPDATE chapters SET downloadStatus = :status WHERE id IN (:ids) " +
-            "AND locked = 0 AND downloadStatus IN (:previousStatuses)"
+            "AND locked = 0 AND downloadStatus IN (:previousStatuses) " +
+            "AND " + DOWNLOAD_SHELF
     )
-    suspend fun queueRequestedDownloads(ids: List<Long>, status: Int, previousStatuses: List<Int>): Int
+    suspend fun queueRequestedDownloads(ids: List<Long>, status: Int, previousStatuses: List<Int>, unlocked: Boolean): Int
 
     @Query("UPDATE chapters SET downloadStatus = :status WHERE id IN (:ids)")
     suspend fun setDownloadStatusBatch(ids: List<Long>, status: Int)
@@ -280,8 +295,11 @@ interface ChapterDao {
     @Query("SELECT COUNT(*) FROM chapters WHERE downloadStatus IN (1, 5) AND locked=0 AND novelId IN (SELECT id FROM novels WHERE sourceId != 0)")
     suspend fun getQueuedCount(): Int
 
-    @Query("SELECT COUNT(*) FROM chapters WHERE id IN (:ids) AND locked = 0 AND downloadStatus IN (1, 5) AND novelId IN (SELECT id FROM novels WHERE sourceId != 0)")
-    suspend fun countQueuedDownloads(ids: List<Long>): Int
+    @Query(
+        "SELECT COUNT(*) FROM chapters WHERE id IN (:ids) AND locked = 0 AND downloadStatus IN (1, 5) " +
+            "AND novelId IN (SELECT id FROM novels WHERE sourceId != 0) AND " + DOWNLOAD_SHELF
+    )
+    suspend fun countQueuedDownloads(ids: List<Long>, unlocked: Boolean): Int
 
     // Reset both DOWNLOADING (2) → QUEUED (1) and REDOWNLOADING (6) → REDOWNLOAD_QUEUED (5).
     @Query(
@@ -324,26 +342,26 @@ interface ChapterDao {
 
     @Query(
         "UPDATE chapters SET downloadStatus = CASE WHEN downloadStatus = 7 THEN 5 ELSE 1 END " +
-            "WHERE id = :id AND downloadStatus IN (4, 7)"
+            "WHERE id = :id AND locked = 0 AND downloadStatus IN (4, 7) AND " + DOWNLOAD_SHELF
     )
-    suspend fun retryDownload(id: Long): Int
+    suspend fun retryDownload(id: Long, unlocked: Boolean): Int
 
     // Retry of failed: fresh (4) → QUEUED (1); refresh (7) → REDOWNLOAD_QUEUED (5).
     @Query(
         "UPDATE chapters " +
             "SET downloadStatus = CASE WHEN downloadStatus = 7 THEN 5 ELSE 1 END " +
-            "WHERE novelId = :novelId AND downloadStatus IN (4, 7)"
+            "WHERE novelId = :novelId AND locked = 0 AND downloadStatus IN (4, 7) AND " + DOWNLOAD_SHELF
     )
-    suspend fun retryAllFailed(novelId: Long): Int
+    suspend fun retryAllFailed(novelId: Long, unlocked: Boolean): Int
 
     // Cancel of failed: fresh (4) → NONE (0); refresh (7) → DOWNLOADED (3), keeping the
     // existing saved content (the failed refresh didn't wipe it).
     @Query(
         "UPDATE chapters " +
             "SET downloadStatus = CASE WHEN downloadStatus = 7 THEN 3 ELSE 0 END " +
-            "WHERE novelId = :novelId AND downloadStatus IN (4, 7)"
+            "WHERE novelId = :novelId AND downloadStatus IN (4, 7) AND " + DOWNLOAD_SHELF
     )
-    suspend fun cancelAllFailed(novelId: Long)
+    suspend fun cancelAllFailed(novelId: Long, unlocked: Boolean)
 
     @Query("""
         SELECT ch.id, ch.novelId, ch.url, ch.name, ch.uploadDate, ch.chapterNumber,

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import io.grimoire.app.data.libraryupdate.ChapterNotice
 import io.grimoire.app.data.local.entity.LibraryUpdateEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -28,6 +29,12 @@ interface LibraryUpdateDao {
     @Query(SUBSCRIBED_NEW_CHAPTER_COUNT_QUERY)
     fun countSubscribed(excludeHidden: Boolean, foundAfter: Long = 0L): Flow<Int>
 
+    @Query("SELECT COALESCE(MAX(id), 0) FROM library_updates")
+    suspend fun latestId(): Long
+
+    @Query("SELECT id, novelId, locked FROM library_updates WHERE id > :after ORDER BY id")
+    suspend fun noticesAfter(after: Long): List<ChapterNotice>
+
     @Insert
     suspend fun insertAll(entries: List<LibraryUpdateEntity>)
 
@@ -43,9 +50,12 @@ interface LibraryUpdateDao {
         for (from in chapterUrls(novelId)) moveChapter(novelId, from, moves[from] ?: continue)
     }
 
-    @Query("DELETE FROM library_updates")
-    suspend fun clearAll()
+    @Query("DELETE FROM library_updates WHERE " + VISIBLE_UPDATE)
+    suspend fun clearAll(unlocked: Boolean)
 
-    @Query("DELETE FROM library_updates WHERE id IN (:ids)")
-    suspend fun deleteByIds(ids: List<Long>)
+    @Query("DELETE FROM library_updates WHERE id IN (:ids) AND " + VISIBLE_UPDATE)
+    suspend fun deleteByIds(ids: List<Long>, unlocked: Boolean)
 }
+
+private const val VISIBLE_UPDATE =
+    "(:unlocked OR novelId NOT IN (SELECT n.id FROM novels n JOIN categories c ON c.id = n.categoryId WHERE c.isHidden))"

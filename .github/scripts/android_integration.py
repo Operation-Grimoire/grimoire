@@ -18,6 +18,7 @@ TESTS = (
     "signOutDoesNotLaunchBrowser",
     "inputBackColdReopenAndRecreationRestoreOfflinePosition",
     "syncedProgressFractionRestoresParagraphWithoutWriteback",
+    "formattedOnlyDownloadShowsItsProseOffline",
     "restoredEndDoesNotMarkReadUntilExplicitNextNavigation",
     "failedCheckpointSaveCanBeDismissedAndRetriedWithoutLosingInput",
     "manualReadFailureRetriesExactCommandAndUnreadSurvivesReopen",
@@ -28,9 +29,13 @@ TESTS = (
     "librarySelectedNovelsUseGuardedCompletion",
     "updatesSelectedEntriesUseGuardedCompletion",
     "updatesRowOpensInPlaceAndDownloadsWhatIsMissing",
+    "theFinalListItsNewsAndAutomaticDownloadCommitTogether",
+    "aBadDownloadDoesNotBlockTheNextChapter",
+    "downloadsWaitForResumeAfterAFullDisk",
     "downloadsShowsItsPartsAndWhyChaptersFailed",
     "searchedSettingIsTintedUntilItsPageHasShownIt",
     "nextChapterAtTheEndIsClearOfTheBarAtLargeText",
+    "missingUpdateOpensTheBookOrRetriesOnlyThatChapter",
     "privateAndFailedOpensRespectOrderedHistoryClear",
     "historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem",
     "onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels",
@@ -40,6 +45,9 @@ TESTS = (
     "finishedChapterStartsAtTitleWithoutChangingTheMarkOrContinue",
     "nextChapterNamesTheFinishedChapterAndStartsAtItsFirstParagraph",
     "clearingARemovedBookThenImportingItRestoresItsTextAndPlace",
+    "hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks",
+    "relockingDismissesRemovalAndKeepsThePublicSelection",
+    "aRelockCoversAnOpenHiddenChapterUntilUnlock",
     "aHiddenShelfCannotBeRestoredFromItsOldNoticeAfterLocking",
     "shelfVisibilityActionsNameTheShelfAndChangeAfterATap",
     "manageCategoriesKeepsLockedShelvesPrivateAndShowsHidingWithoutAPin",
@@ -52,6 +60,188 @@ TESTS = (
     "privacySwitchKeepsOnlyPublicScrolls",
 )
 PACKAGE = "io.grimoire.app"
+# The PR build runs the entire JVM suite. Require these cases in its Gradle reports.
+UNIT_TESTS = {
+    "io.grimoire.app.auth.account.AccountCellsTest": (
+        "failedSignOutResumesTheConnectionSkippedDuringDiscovery",
+    ),
+    "io.grimoire.app.auth.account.AccountSyncTest": (
+        "confirmingTwiceCannotSignOutTheNextSession",
+    ),
+    "io.grimoire.app.data.backup.AutomaticBackupPolicyTest": (
+        "notifyOnlyOnceForEachTerminalFailureUntilRecovery",
+    ),
+    "io.grimoire.app.data.backup.LibraryRestoreTest": (
+        "anOlderCompleteLockCanInitializeAnUnconfiguredDeviceOnce",
+        "anOldLockNeverReplacesTheLocalLockOrEnablesBiometrics",
+        "anIncompleteLegacyLockLeavesPinSetupAvailable",
+        "exportedPreferencesExcludeTheCurrentLockAndDeviceSyncState",
+        "aRestoreKeepsTheLocalDownloadQueueAndLibraryUpdateReport",
+        "restoringAnotherDevicesSyncMarkersDoesNotChangeLocalPinReconciliation",
+        "aSourceEpubKeepsItsLocalCoverWhenRestoringAnotherDevicesProgress",
+        "anInvalidColumnCountInAnOldBackupLeavesTheLibraryGridUsable",
+        "restoringSettingsPreservesTheFolderGrantedToThisDevice",
+        "aBackupWithOnlyTheFirstReadChapterCannotFinalizeAnOngoingWebNovel",
+        "anUnsupportedBrowseColumnCountLeavesTheCurrentChoiceAlone",
+    ),
+    "io.grimoire.app.data.book.BookImportFailureTest": (
+        "aRepairHandlesParserErrorsButPassesCancellationThrough",
+    ),
+    "io.grimoire.app.data.download.DownloadDrainTest": (
+        "noSpaceDuringCleanupDoesNotLoseCancellationOrLoop",
+        "aFullDiskDoesNotEscapeTheQueueWriter",
+    ),
+    "io.grimoire.app.data.download.DownloadRequestWriterTest": (
+        "relockingAShelfBlocksStaleActionsButAllowsAutomaticDownloads",
+        "automaticRequestsWakeOnlyAnUnpausedForegroundQueue",
+        "relockedRefreshCannotBeRetriedFromAStaleSelectionOrByBook",
+        "retryAfterAChapterRelocksCannotResumeAnUnrelatedPausedQueue",
+    ),
+    "io.grimoire.app.data.download.ImageFileMaintenanceTest": (
+        "upgradeKeepsCurrentAndUnversionedChapters",
+        "aNewRevisionReplacesThePreviousIllustrations",
+    ),
+    "io.grimoire.app.data.library.MigrationVisibilityTest": (
+        "a public book stays visible after its migration took it out of the library",
+        "a book on a hidden shelf is not visible while locked",
+    ),
+    "io.grimoire.app.data.libraryupdate.ChapterListNewsTest": (
+        "hiddenNewsCanAlertWithoutANameOrBookLink",
+        "interruptedDeliveryRecoversUnclaimedNewsOnly",
+    ),
+    "io.grimoire.app.data.libraryupdate.ChapterMergeTest": (
+        "addingAPrologueBeforeStableAddressesDoesNotFreezeAnOrdinaryBook",
+        "anInterludeRenumberedDuringASiteMoveDoesNotLoseItsDownload",
+        "renumberingRepeatedTitlesCannotShiftAReadFlagOffItsStableLink",
+        "anOrdinaryListRecoversAfterRefusalAndFollowsThreeThousandNewAddresses",
+        "aRetitleRemovalAndUnnumberedMoveLeaveOtherRowsAlone",
+        "aSlowBackgroundAnswerCannotRemoveTheNewlySavedEnding",
+        "anotherBookOrANewerRefusalDoesNotInvalidateAGoodAnswer",
+        "hidingTheLastTitleAtTheSameAddressCannotDeleteTheSavedChapter",
+        "aRelockedUniqueChapterRetainsItsRowAndItsPlace",
+    ),
+    "io.grimoire.app.data.libraryupdate.ListedTwiceTest": (
+        "control, a chapter listed twice both times",
+        "control, an unread chapter comes twice",
+        "a read chapter comes twice",
+        "a read chapter came twice and now comes once",
+        "a read chapter comes twice both times and its date moved",
+        "control, a paid chapter marked read unlocks with its title",
+        "a paid chapter marked read unlocks and its price leaves the title",
+        "a paid chapter marked read gets a corrected title",
+    ),
+    "io.grimoire.app.data.libraryupdate.NovelSyncMergeTest": (
+        "aBookAwaitingItsFinalListIsStillEligible",
+    ),
+    "io.grimoire.app.data.libraryupdate.RenumberedListTest": (
+        "a notice taken out in the middle leaves every other chapter where it was",
+        "a prologue put first leaves every other chapter where it was",
+        "the first chapters taken out leave the rest where it was",
+        "one corrected number does not refuse the list",
+        "paid chapters with their own addresses renumber too",
+        "nothing read, renumbered",
+        "every address changed and a prologue came first",
+        "a short book at new addresses with a prologue first",
+        "every address changed and numbers and titles stayed",
+        "titles and unnumbered chapters change at their own addresses",
+        "repeated titles at their own addresses",
+        "three thousand chapters renumbered are quick",
+    ),
+    "io.grimoire.app.data.local.SourceIdMappingTest": (
+        "restoreKeepsEachDistinctSourceOnACombinedCollision",
+    ),
+    "io.grimoire.app.data.local.dao.ChapterReadQueriesTest": (
+        "downloadLookupDetectsASecondRowOnlyWithinTheRequestedBook",
+    ),
+    "io.grimoire.app.data.preferences.LibraryBadgeDefaultsTest": (
+        "invalidSavedGridSizesFallBackOnRead",
+        "fiveColumnsAreOnlyAvailableInTheLibrary",
+    ),
+    "io.grimoire.app.data.sync.AndroidExtensionLaneTest": (
+        "signedOutAndDisabledSessionsCollectNoOfferOrAccountInputs",
+        "projectionNeverFetchesAndOnlyOffersDirectInstallFromTheOfficialCatalog",
+    ),
+    "io.grimoire.app.data.sync.BookLockerSyncTest": (
+        "aFailedDownloadLeavesTheOriginalImportedWhileItWasWaiting",
+        "aConfirmedImportDeletionOverridesTheOlderMirrorUntilTheNextPull",
+        "aRepeatedPauseRefreshesTheCardAfterALateStorageRefusal",
+        "requestingAnotherUploadBeforeTheNextPullDoesNotPromiseADeletedCopy",
+    ),
+    "io.grimoire.app.data.sync.ChapterMarksAndroidTest": (
+        "marksReachADeviceThatListsTheChaptersUnderNewNumbers",
+        "aMarkMadeAfterTheNumbersMovedIsSent",
+        "aBackupFromBeforeTheNumbersMovedRestoresItsMarks",
+    ),
+    "io.grimoire.app.data.sync.LibraryMirrorTest": (
+        "historyAndContinueUseTheAddressAfterRenumbering",
+    ),
+    "io.grimoire.app.data.tts.TtsChapterContentTest": (
+        "playbackBelongsToTheBookEvenWhenTheSourceIsUnavailable",
+    ),
+    "io.grimoire.app.data.tts.TtsTextChunkerTest": (
+        "aLongSentenceAfterAShortSentenceStillFitsTheSpeechLimit",
+        "aHardSplitKeepsBothHalvesOfAnEmojiInOneUtterance",
+        "repeatedHardCutsRoundTripEveryLetterAndResumeOnTheSamePage",
+        "formattedOnlyProseIsSpokenOnceAndOrdinaryProseKeepsItsPlainText",
+    ),
+    "io.grimoire.app.domain.auth.ShelfSharingTest": (
+        "a page opened again soon after a lock loads its public rows",
+        "a page opened again later after a lock loads its public rows",
+        "a page left for long before the lock loads its public rows",
+        "returningExactlyAtTheGracePeriodStillRestarts",
+        "lockingBeforeLeavingOrAfterReturningKeepsPublicRows",
+        "repeatedLocksWhileAwayResetTheCacheAndRestartJustOnceVisible",
+        "a page that stays open loads its public rows",
+    ),
+    "io.grimoire.app.ui.screen.browse.BookLockerCardTest": (
+        "aDamagedEditionOffersAnotherDownloadOnlyWithItsSource",
+    ),
+    "io.grimoire.app.ui.screen.browse.NovelAccessTest": (
+        "allBookEntryPointsRequireAKnownHiddenShelfBeforePrompting",
+        "anEmptySyncedBookCanLoadAfterUnlockUnlessItWasReplaced",
+        "a book that never loaded is not a hidden book",
+        "only a hidden book asks to unlock",
+    ),
+    "io.grimoire.app.ui.screen.downloads.DownloadsSelectionTest": (
+        "lockedFailureOffersNoRetry",
+    ),
+    "io.grimoire.app.ui.screen.extensions.ExtensionOffersTest": (
+        "offersRequireTheActiveAccountAndConsent",
+        "shortcutRequiresOnePackageAndTheExactEnabledOfficialAddress",
+        "signOutDuringReviewDiscardsResponseAndChangedSelectionCannotInstall",
+        "accountAccessKeepsWatchingAfterTheScreenCollectorIsGone",
+    ),
+    "io.grimoire.app.ui.screen.onboarding.OnboardingSignInTest": (
+        "signingOutShowsProgressAndAFailedWriteLeavesTheLibraryChoiceAvailable",
+    ),
+    "io.grimoire.app.ui.screen.reader.ReaderContentTest": (
+        "formattedProseAcceptedByTheDownloaderIsVisibleOffline",
+        "emptyMarkupIsNotProseAndRichTextDoesNotChangeTheStoredPlace",
+        "visualEvidenceStaysOnlyUntilTheReaderHasConsumedItAndWordCountsSucceed",
+    ),
+    "io.grimoire.app.ui.screen.reader.ReaderMessagesTest": (
+        "retryRepeatsTheChapterLookupOnlyWhenTheChapterWasMissing",
+    ),
+    "io.grimoire.app.ui.screen.search.SettingsSearchTest": (
+        "extensionSwitchRequiresBothASessionAndAnAdapter",
+    ),
+    "io.grimoire.app.ui.screen.updates.UpdateGroupsTest": (
+        "an update keeps its chapter after the list was numbered again",
+        "aSinglePublicSnapshotKeepsItsActionsAfterARename",
+        "twoPublicSnapshotsAtOneUniqueAddressKeepOneActionableLine",
+        "twoPublicReportsOnDifferentDaysKeepTheLiveChaptersActions",
+    ),
+}
+OFFER_UI_CLASS = "io.grimoire.app.ui.screen.extensions.ExtensionSyncUiTest"
+OFFER_UI_TESTS = (
+    "signingOutDisablesTheButtonUntilSuccessOrRetry",
+    "oneOfficialExtensionInstallsDirectly",
+    "offersAppearAtTheTopForTheCurrentAccountAndSignOutClosesReview",
+    "leavingTheAccountClosesDismissedOffersAndReturningDoesNotReopenThem",
+    "anotherAccountsOfferOrACustomRepositoryLoadsNoPicture",
+)
+OFFER_CLASS = "io.grimoire.app.ui.screen.extensions.LockedOfferTest"
+OFFER_TESTS = ("offersArriveWhileLocked", "lockedOffersSurviveProcessRestart")
 # Sync's tables and store on the device's SQLite, through Room: an upgrade and the two directions.
 SYNC_CLASS = "io.grimoire.app.data.sync.SyncStorageTest"
 SYNC_TESTS = (
@@ -65,6 +255,9 @@ SYNC_TESTS = (
 # Importing an EPUB or TXT book into the app's real database and files.
 BOOK_CLASS = "io.grimoire.app.data.book.BookImporterTest"
 BOOK_TESTS = (
+    "aFailedTextVersionWriteDoesNotReportACommittedBookAsMissing",
+    "aRepeatedEpubChapterWithDifferentTextKeepsItsOwnBook",
+    "differentTextWithTheSameNameAndWordCountLeavesTheOldBookAlone",
     "restoringChaptersDistinguishesMissingChangedAndUnreadableFiles",
     "aFullDatabaseOrFileSystemCallsForSpaceOnThisDevice",
     "anEpubIsKeyedByItsFileAndTheFileStays",
@@ -87,6 +280,33 @@ BOOK_TESTS = (
     "aSourceDownloadGoesWithoutAQuestionOnlyWhileTheCloudKeepsTheSameFile",
     "aRedownloadThatCannotBeStoredLeavesTheOldFileAndItsMarks",
 )
+BACKUP_CLASS = "io.grimoire.app.data.backup.CategoryRestoreTest"
+BACKUP_TESTS = (
+    "restoredNovelsAndChaptersChooseTheirOwnPluralForms",
+    "aRestoreThatAlreadyChangedShelvesDoesNotReportTotalFailure",
+    "aVisibleShelfWithTheSameNameDoesNotExposeARestoredHiddenBook",
+)
+SCREEN_TESTS = {
+    "io.grimoire.app.ui.screen.library.HiddenReplayTest": (
+        "backDropsAnUnlockedListButKeepsOrdinaryRowsWhileTheQueryWaits",
+    ),
+    "io.grimoire.app.ui.screen.library.HiddenLibraryTest": (
+        "relockingKeepsPublicSelectionsButRejectsStaleMovesAndRemoval",
+        "aPreparedMarkCannotChangeABookHiddenBeforeCommit",
+        "catalogHidesOnlyPrivateMembershipAndAddCannotChangeIt",
+        "catalogChaptersContainNoPersonalReadingOrDownloadData",
+        "mediaTitlesNeedTheCurrentBooksVisibilityAndRespectBothLocks",
+    ),
+    "io.grimoire.app.ui.screen.library.LibrarySelectionTest": (
+        "aSelectedCoverAnnouncesSelection",
+        "aSelectedRowAnnouncesSelection",
+        "aSourceFilterCanStillBeClearedAfterRemovingItsLastBook",
+    ),
+    "io.grimoire.app.ui.screen.extensions.RepositoryEditTest": (
+        "competingAddsAndConflictingEditsPreserveOriginalAddresses",
+        "aSlowIndexCannotPutADisabledRepositoryBackOnScreen",
+    ),
+}
 CHECKPOINT_CLASS = "io.grimoire.app.integration.CheckpointProcessDeathTest"
 INTERRUPT = "interruptCheckpointSave"
 REOPEN = "verifyCheckpointAfterRestart"
@@ -238,6 +458,35 @@ def run_cold_launch_smoke(adb, root, settle_seconds=3):
     return {"pid": int(initial_pid[0])}
 
 
+def verify_unit_tests(root):
+    for suite, methods in UNIT_TESTS.items():
+        cases = ET.parse(root / f"TEST-{suite}.xml").findall("testcase")
+        for method in methods:
+            found = [case for case in cases if case.get("classname") == suite and case.get("name") == method]
+            if len(found) != 1 or any(found[0].find(tag) is not None for tag in ("skipped", "failure", "error")):
+                raise ValueError(f"Missing or unsuccessful unit test: {suite}.{method}")
+
+
+def run_offer_ui(adb):
+    selected = ",".join(f"{OFFER_UI_CLASS}#{method}" for method in OFFER_UI_TESTS)
+    output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", selected,
+                 PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner", timeout=90, log_name="offer-ui.log")
+    return parse_instrumentation(output, OFFER_UI_CLASS, OFFER_UI_TESTS)
+
+
+def run_locked_offers(adb):
+    for method in OFFER_TESTS:
+        adb("shell", "am", "force-stop", PACKAGE)
+        output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", f"{OFFER_CLASS}#{method}",
+                     "-e", "integrationFixtures", "true", PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner",
+                     timeout=90, log_name=f"{method}.log")
+        parse_instrumentation(output, OFFER_CLASS, (method,))
+    # Leave no account, PIN or catalog fixtures for the reader journeys.
+    if adb("shell", "pm", "clear", PACKAGE) != "Success":
+        raise RuntimeError("Could not clear the offer fixture")
+    return list(OFFER_TESTS)
+
+
 def run_sync_storage(adb):
     adb("shell", "am", "force-stop", PACKAGE)
     output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", SYNC_CLASS,
@@ -250,6 +499,24 @@ def run_book_import(adb):
     output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", BOOK_CLASS,
                  PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner", timeout=120, log_name="book-import.log")
     return parse_instrumentation(output, BOOK_CLASS, BOOK_TESTS)
+
+
+def run_backup_restore(adb):
+    adb("shell", "am", "force-stop", PACKAGE)
+    output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", BACKUP_CLASS,
+                 PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner", timeout=120, log_name="backup-restore.log")
+    return parse_instrumentation(output, BACKUP_CLASS, BACKUP_TESTS)
+
+
+def run_screen_tests(adb):
+    executed = {}
+    for cls, tests in SCREEN_TESTS.items():
+        adb("shell", "am", "force-stop", PACKAGE)
+        output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", cls,
+                     PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner",
+                     timeout=120, log_name=cls.split(".")[-1] + ".log")
+        executed[cls] = parse_instrumentation(output, cls, tests)
+    return executed
 
 
 def run_checkpoint_competition(adb, root, sha):
@@ -332,6 +599,8 @@ def main():
         adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
         adb("shell", "wm", "dismiss-keyguard")
         adb("logcat", "-c")
+        report["offerUi"] = run_offer_ui(adb)
+        report["lockedOffers"] = run_locked_offers(adb)
         # The manual-mark sync journey needs a sync service and runs locally.
         output = adb("shell", "am", "instrument", "-w", "-r", "-e", "class", CLASS,
                      "-e", "notClass", f"{CLASS}#privateReadingSendsOnlyTheManualMark",
@@ -343,7 +612,9 @@ def main():
         report["checkpointCompetition"] = run_checkpoint_competition(adb, root, sha)
         report["incognitoRestart"] = run_incognito_restart(adb)
         report["syncStorage"] = run_sync_storage(adb)
+        report["screens"] = run_screen_tests(adb)
         report["bookImport"] = run_book_import(adb)
+        report["backupRestore"] = run_backup_restore(adb)
         report["result"] = "PASS"
     except Exception as failure:
         report["error"] = str(failure)
@@ -370,9 +641,15 @@ def main():
                         (root / name).write_bytes(adb("exec-out", "run-as", PACKAGE, "cat", "files/integration-evidence/" + name, binary=True))
             except Exception as failure:
                 report["screenshots"] = str(failure)
-        count = len(TESTS) + len(CHECKPOINT_BOUNDARIES) + 2 + len(INCOGNITO_TESTS) + len(SYNC_TESTS) + len(BOOK_TESTS) if report["result"] == "PASS" else 1
+        count = (len(TESTS) + len(OFFER_UI_TESTS) + len(OFFER_TESTS) + len(CHECKPOINT_BOUNDARIES) + 2
+                 + len(INCOGNITO_TESTS) + len(SYNC_TESTS) + len(BOOK_TESTS)
+                 + len(BACKUP_TESTS) + sum(map(len, SCREEN_TESTS.values()))) if report["result"] == "PASS" else 1
         suite = ET.Element("testsuite", name=CLASS, tests=str(count), failures="0", errors="0" if report["result"] == "PASS" else "1", skipped="0")
         if report["result"] == "PASS":
+            for name in report["offerUi"]:
+                ET.SubElement(suite, "testcase", classname=OFFER_UI_CLASS, name=name)
+            for name in report["lockedOffers"]:
+                ET.SubElement(suite, "testcase", classname=OFFER_CLASS, name=name)
             for name in TESTS:
                 ET.SubElement(suite, "testcase", classname=CLASS, name=name)
             ET.SubElement(suite, "testcase", classname=f"{PACKAGE}.MainActivity", name="coldLaunchWithoutInstrumentation")
@@ -383,8 +660,13 @@ def main():
                 ET.SubElement(suite, "testcase", classname=INCOGNITO_CLASS, name=name)
             for name in report["syncStorage"]:
                 ET.SubElement(suite, "testcase", classname=SYNC_CLASS, name=name)
+            for cls, names in report["screens"].items():
+                for name in names:
+                    ET.SubElement(suite, "testcase", classname=cls, name=name)
             for name in report["bookImport"]:
                 ET.SubElement(suite, "testcase", classname=BOOK_CLASS, name=name)
+            for name in report["backupRestore"]:
+                ET.SubElement(suite, "testcase", classname=BACKUP_CLASS, name=name)
         else:
             case = ET.SubElement(suite, "testcase", classname=CLASS, name="integration_runner")
             ET.SubElement(case, "error", message=report.get("error", "Integration failed")).text = report.get("error")
@@ -396,4 +678,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:] == ["--verify-unit-tests"]:
+        verify_unit_tests(Path("app/build/test-results/testDebugUnitTest"))
+    else:
+        sys.exit(main())

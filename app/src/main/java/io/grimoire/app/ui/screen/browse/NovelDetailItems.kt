@@ -50,6 +50,7 @@ internal fun DetailLoadError(message: String, actionLabel: String, onAction: () 
 internal fun EpubDownloadItem(
     state: BookDownloadState,
     hasBook: Boolean,
+    primary: Boolean,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -75,7 +76,7 @@ internal fun EpubDownloadItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (hasBook) {
+        if (hasBook && !primary) {
             OutlinedButton(onClick = onDownload, enabled = !downloading, content = content)
         } else {
             Button(onClick = onDownload, enabled = !downloading, modifier = Modifier.fillMaxWidth(), content = content)

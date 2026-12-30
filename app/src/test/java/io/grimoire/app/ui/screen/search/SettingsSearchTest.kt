@@ -170,13 +170,14 @@ class SettingsSearchTest {
     }
 
     @Test fun extensionSwitchRequiresBothASessionAndAnAdapter() {
-        fun canFind(signedIn: Boolean, available: Boolean): Boolean {
-            val needs = metNeeds(false, false, signedIn, false, false, extensionSyncAvailable = available)
+        fun canFind(signedIn: Boolean, available: Boolean, unlocked: Boolean = false): Boolean {
+            val needs = metNeeds(false, false, signedIn, true, unlocked, extensionSyncAvailable = available)
             return SettingEntry.SyncExtensions in search("Repositories and extensions", met = needs)
         }
         assertFalse(canFind(false, true))
         assertFalse(canFind(true, false))
         assertTrue(canFind(true, true))
+        assertTrue(canFind(true, true, unlocked = true))
     }
 
     @Test fun anEntryIsLeftOutUntilItsNeedHolds() {

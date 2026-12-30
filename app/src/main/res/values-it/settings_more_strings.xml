@@ -69,6 +69,7 @@
     <string name="hidden_title">Categorie nascoste</string>
     <string name="hidden_setup_benefit">Nascondi le categorie con un PIN</string>
     <string name="hidden_setup_pin_summary">Serve un PIN per nascondere le categorie e sbloccarle in seguito.</string>
+    <string name="hidden_book_needs_pin">Questo libro è in una categoria nascosta. Imposta un PIN per aprirlo.</string>
     <string name="hidden_setup_pin_action">Imposta PIN</string>
     <string name="hidden_locked">Bloccato</string>
     <string name="hidden_locked_summary">Sblocca per gestire le categorie nascoste.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">Ripristinare il backup?</string>
     <string name="backup_restore_message">Il backup verrà unito alla libreria attuale. Le voci esistenti vengono mantenute, quelle nuove aggiunte e i progressi di lettura uniti.</string>
     <plurals name="backup_saved"><item quantity="one">Salvato %1$s (%2$d romanzo)</item><item quantity="many">Salvato %1$s (%2$d romanzi)</item><item quantity="other">Salvato %1$s (%2$d romanzi)</item></plurals>
-    <plurals name="backup_restored"><item quantity="one">Ripristinati %1$d romanzo, %2$d capitoli</item><item quantity="many">Ripristinati %1$d romanzi, %2$d capitoli</item><item quantity="other">Ripristinati %1$d romanzi, %2$d capitoli</item></plurals>
+    <string name="backup_restored">Ripristino completato · %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Impossibile usare questa cartella. Sceglila di nuovo.</string>
     <string name="backup_create_file_failed">Impossibile salvare il backup</string>
     <string name="backup_read_file_failed">Impossibile leggere questo file. Scegli un file di backup di Grimoire.</string>
     <string name="backup_failed">Backup non riuscito</string>
     <string name="backup_newer_version">Questo backup proviene da una versione più recente di Grimoire. Aggiorna l’app per ripristinarlo.</string>
+    <string name="restore_settings_failed">Libreria ripristinata. Impossibile ripristinare le impostazioni.</string>
+    <string name="restore_retry_settings">Riprova solo per le impostazioni</string>
     <string name="restore_failed">Ripristino non riuscito</string>
 
     <!-- Data management -->

@@ -43,6 +43,19 @@ class OnboardingSignInTest {
     }
 
     @Test
+    fun signingOutShowsProgressAndAFailedWriteLeavesTheLibraryChoiceAvailable() {
+        val choice = AccountSyncState(AccountState.SignedIn(account), libraryChoice = true)
+        assertEquals(
+            OnboardingSignInState.SigningOut,
+            onboardingSignInState(choice.copy(signingOut = true), NetworkState.USABLE, false),
+        )
+        assertEquals(
+            OnboardingSignInState.LibraryChoice(account, signOutFailed = true),
+            onboardingSignInState(choice.copy(problem = AccountProblem.CLEAR_FAILED), NetworkState.USABLE, false),
+        )
+    }
+
+    @Test
     fun cancelledOfflineAndFailedStatesSurfaceInPlace() {
         assertEquals(
             OnboardingSignInState.Failed(OnboardingSignInFailure.CANCELLED),

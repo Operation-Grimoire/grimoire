@@ -14,7 +14,9 @@ import io.grimoire.reading.sync.SyncDevice
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSqlDatabase
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -207,6 +209,7 @@ class AccountSyncTest {
         // The first account's queue is gone; the library waits for the person's answer.
         assertEquals(0L, count("sync_outbox"))
         assertTrue(sync.state.value.libraryChoice)
+        assertNull(sync.downloadAccount())
         assertNull(runner.connection)
         assertEquals(emptyList<String>(), remote.calls)
 
@@ -214,6 +217,7 @@ class AccountSyncTest {
         runCurrent()
         assertFalse(sync.state.value.libraryChoice)
         assertEquals("sub-b", runner.connection?.account)
+        assertEquals(other.subject, sync.downloadAccount())
         assertTrue(runner.status.value is SyncStatus.Synced)
         assertEquals(listOf("sub-a", "sub-b"), remotesFor.distinct())
     }
@@ -469,6 +473,7 @@ class AccountSyncTest {
         assertEquals(AccountProblem.CLEAR_FAILED, sync.state.value.problem)
         assertEquals(AccountState.SignedIn(reader), sync.state.value.account)
         assertTrue(sync.state.value.signOutPending)
+        assertFalse(sync.state.value.signingOut)
         assertNull(sync.downloadAccount())
         remotesFor.clear()
         sync.syncNow()
@@ -590,7 +595,8 @@ class AccountSyncTest {
         runCurrent()
         assertEquals(reader.subject, runner.connection?.account)
         assertFalse("signOut" in identity.calls)
-        assertEquals(AccountProblem.SYNC_NOT_STOPPED, sync.state.value.problem)
+        assertEquals(AccountProblem.CLEAR_FAILED, sync.state.value.problem)
+        assertFalse(sync.state.value.signingOut)
         assertFalse(sync.state.value.signOutPending)
         assertEquals(reader.subject, sync.downloadAccount())
     }
@@ -647,6 +653,35 @@ class AccountSyncTest {
         assertFalse(marker.exists())
         assertEquals(AccountState.SignedOut, identity.current())
         assertNull(runner.connection)
+    }
+
+    @Test fun confirmingTwiceCannotSignOutTheNextSession() = runTest {
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val (sync, runner) = accountSync(identity)
+        sync.start()
+        runCurrent()
+        val clearing = CompletableDeferred<Unit>()
+        identity.beforeSignOut = { clearing.await() }
+        sync.signOutAsync()
+        runCurrent()
+        assertTrue(sync.state.value.signingOut)
+        val second = sync.signOutAsync()
+        assertNull(sync.downloadAccount())
+        identity.next = reader
+        // Both browser events wait behind the first sign-out, ahead of a duplicate command.
+        launch { checkNotNull(sync.beginSignIn()) }
+        launch { sync.finishSignIn(BrowserResult.Redirect("ignored")) }
+        runCurrent()
+        assertFalse(second.isCompleted)
+        clearing.complete(Unit)
+        runCurrent()
+        assertTrue(second.isCompleted)
+        assertFalse(sync.state.value.signingOut)
+        assertEquals(AccountState.SignedIn(reader), identity.current())
+        assertEquals(1, identity.calls.count { it == "signOut" })
+        assertEquals(reader.subject, runner.connection?.account)
+        assertEquals(reader.subject, sync.downloadAccount())
+        assertNull(sync.state.value.problem)
     }
 
     @Test fun signingOutSerializesStarts() = runTest {

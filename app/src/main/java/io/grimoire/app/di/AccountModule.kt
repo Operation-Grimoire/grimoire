@@ -159,7 +159,8 @@ object AccountModule {
             lockerFor = { session -> HttpBookLocker(session, transport, fileTransport) },
             original = files::original,
             place = files::place,
-            imported = { url, name -> importer.importKept(url, name) },
+            fileChanges = files.changes,
+            imported = { url, name -> importer.importOriginal(url, name) },
             sourceImported = { sourceId, url, file, sha ->
                 importer.importSourceFile(sourceId, url, file, sha).onSuccess { runner.get().chaptersArrived() }
             },

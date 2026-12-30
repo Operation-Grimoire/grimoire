@@ -30,6 +30,8 @@ import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.libraryupdate.ChapterListRefresher
+import io.grimoire.app.data.libraryupdate.awaitingChapters
+import io.grimoire.app.data.libraryupdate.ChapterRequests
 import io.grimoire.app.data.libraryupdate.ChapterRefresh
 import io.grimoire.app.data.libraryupdate.MAX_LOGGED_NEW_CHAPTERS
 import io.grimoire.app.data.libraryupdate.NewChapter
@@ -47,6 +49,8 @@ import io.grimoire.reading.storage.LibraryRepository
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.local.dao.CatalogBook
+import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -56,6 +60,7 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
 import io.grimoire.app.data.local.entity.UpdateIssueSeverity
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.DownloadManager
+import io.grimoire.app.data.download.storageFull
 import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.epub.EpubExporter
@@ -107,6 +112,18 @@ private const val TAG = "NovelDetailViewModel"
 
 internal const val BROWSE_TTL_MS = 30 * 60 * 1000L
 
+/** A synced favorite may have no chapters yet. Wait only for this book, and let
+ * the caller check again for chapters that arrived while the shelf was locked. */
+internal suspend fun awaitChapterAccess(
+    id: Long,
+    book: StateFlow<CatalogBook?>,
+    unlocked: StateFlow<Boolean>,
+): Boolean {
+    combine(book, unlocked) { row, open -> row == null || row.novel.id != id || !row.locked(open) }.first { it }
+    val current = book.value ?: return false
+    return current.novel.id == id && !current.locked(unlocked.value)
+}
+
 @HiltViewModel
 class NovelDetailViewModel @Inject constructor(
     @ApplicationContext context: Context,
@@ -116,6 +133,7 @@ class NovelDetailViewModel @Inject constructor(
     private val installCoordinator: ExtensionInstallCoordinator,
     private val novelDao: NovelDao,
     private val libraryRepository: LibraryRepository,
+    private val access: LibraryAccess,
     private val chapterDao: ChapterDao,
     private val chapterLists: ChapterListRefresher,
     private val readingHistoryDao: ReadingHistoryDao,
@@ -372,9 +390,6 @@ class NovelDetailViewModel @Inject constructor(
     private val _novelErrorNeedsSource = MutableStateFlow(false)
     val novelErrorNeedsSource: StateFlow<Boolean> = _novelErrorNeedsSource.asStateFlow()
 
-    /** What the last chapter list brought that the reader could not read before. */
-    private var newChapters: List<NewChapter> = emptyList()
-
     private val _chaptersError = MutableStateFlow<String?>(null)
     val chaptersError: StateFlow<String?> = _chaptersError.asStateFlow()
 
@@ -387,8 +402,12 @@ class NovelDetailViewModel @Inject constructor(
     private val _cloudflareBlocked = MutableStateFlow(false)
     val cloudflareBlocked: StateFlow<Boolean> = _cloudflareBlocked.asStateFlow()
 
-    private val _isFavorite = MutableStateFlow(false)
-    val isFavorite: StateFlow<Boolean> = _isFavorite.asStateFlow()
+    private val _book = MutableStateFlow<CatalogBook?>(null)
+    val book = _book.asStateFlow()
+    // Retrying a public lookup is safe before it has returned a row. Changes to
+    // saved data still need a known, accessible book.
+    internal val canAccess: Boolean get() = book.value?.locked(isUnlocked.value) != true
+    internal val canUseSavedBook: Boolean get() = book.value?.locked(isUnlocked.value) == false
 
     private val _notifyOnNewChapters = MutableStateFlow(false)
     val notifyOnNewChapters: StateFlow<Boolean> = _notifyOnNewChapters.asStateFlow()
@@ -402,6 +421,10 @@ class NovelDetailViewModel @Inject constructor(
     /** The user's own 1–10 rating for this novel; null when unrated. */
     private val _userRating = MutableStateFlow<Int?>(null)
     val userRating: StateFlow<Int?> = _userRating.asStateFlow()
+
+    internal val migrationVisible = if (isMigrationTarget) {
+        access.watch(setOf(migrateFromId)).stateIn<Boolean?>(viewModelScope, SharingStarted.Eagerly, null)
+    } else MutableStateFlow<Boolean?>(true)
 
     /** Title of the novel being migrated from, shown in the migration prompt. */
     private val _migrateFromTitle = MutableStateFlow("")
@@ -439,9 +462,6 @@ class NovelDetailViewModel @Inject constructor(
     ) { list, sort, query ->
         projectChapters(list, sort, query)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private val _categoryId = MutableStateFlow<Long?>(null)
-    val categoryId: StateFlow<Long?> = _categoryId.asStateFlow()
 
     private val allCategories: StateFlow<List<CategoryEntity>> = categoryDao.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -503,8 +523,8 @@ class NovelDetailViewModel @Inject constructor(
                 // isn't mistaken for one that's uninstalled.
                 extensionManager.awaitReady()
                 if (source != null) {
-                    loadNovel(forceRefresh = false)
                     refreshLoginState()
+                    loadNovel(forceRefresh = false)
                 } else {
                     // Extension uninstalled — open the novel read-only from the DB.
                     loadCachedNovel()
@@ -512,7 +532,7 @@ class NovelDetailViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observe(id) else flowOf(null) }
+            _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observeCatalogBook(id) else flowOf(null) }
                 // A book's download brings its cover and description while the page is open.
                 .collect { row -> if (row != null) show(row, details = isLocal || isEpubSource || source == null) }
         }
@@ -526,8 +546,8 @@ class NovelDetailViewModel @Inject constructor(
                 _chaptersError.value = null
                 loadJob?.cancel()
                 loadJob = launch {
-                    loadNovel(forceRefresh = false)
                     refreshLoginState()
+                    loadNovel(forceRefresh = false)
                 }
             }
         }
@@ -537,6 +557,8 @@ class NovelDetailViewModel @Inject constructor(
                     _nuState.value = NuInfoState.Disabled
                 // Previously resolved/linked: restore it without re-prompting.
                 novelUpdatesRepository.hasStoredLink(pkg, novelUrl) -> {
+                    _nuState.value = NuInfoState.NotLoaded
+                    combine(book, isUnlocked) { row, open -> row?.locked(open) == false }.first { it }
                     val title = novel.filter { it.title.isNotBlank() }.take(1).first().title
                     loadNovelUpdates(title)
                 }
@@ -608,15 +630,15 @@ class NovelDetailViewModel @Inject constructor(
      * source-dependent actions and flags the source as missing.
      */
     private suspend fun loadCachedNovel() {
-        val existing = novelDao.getBySourceUrl(canonicalSourceId, novelUrl) ?: run {
+        val book = novelDao.catalogBook(canonicalSourceId, novelUrl) ?: run {
             failWithoutSource()
             _isLoadingNovel.value = false
             return
         }
         _sourceMissing.value = true
-        cachedNovelId = existing.id
-        _liveNovelId.value = existing.id
-        show(existing, details = true)
+        cachedNovelId = book.novel.id
+        _liveNovelId.value = cachedNovelId
+        show(book, details = true)
         _isLoadingNovel.value = false
         _isLoadingChapters.value = false
     }
@@ -627,47 +649,38 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     private suspend fun loadLocalNovel() {
-        val existing = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, novelUrl) ?: run {
+        val book = novelDao.catalogBook(LOCAL_SOURCE_ID, novelUrl) ?: run {
             _novelError.value = localizedContext.getString(R.string.error_imported_book_not_found)
             _isLoadingNovel.value = false
             return
         }
-        cachedNovelId = existing.id
-        _liveNovelId.value = existing.id
-        show(existing, details = true)
+        cachedNovelId = book.novel.id
+        _liveNovelId.value = cachedNovelId
+        show(book, details = true)
         _isLoadingNovel.value = false
         _isLoadingChapters.value = false
     }
 
     fun refresh() {
-        if (isLocal) return
+        if (isLocal || !canAccess) return
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            newChapters = emptyList()
             loadNovel(forceRefresh = true)
             refreshLoginState()
+        }
+    }
 
-            val found = newChapters.map { it.row }
-            if (found.isNotEmpty()) {
-                // A manual refresh honours the novel's auto-download toggle just like a
-                // library update, and like it leaves out more than a site can have added
-                // since the last one. Locked chapters can't be fetched.
-                if (_autoDownloadNewChapters.value && found.size <= MAX_LOGGED_NEW_CHAPTERS) {
-                    val downloadable = found.filterNot { it.locked }
-                    if (downloadable.isNotEmpty()) downloadManager.enqueue(downloadable)
-                }
-                val notifiable = filterNotifiableChapters(
-                    found,
-                    notifyOnNewChapters = _notifyOnNewChapters.value,
-                    notifyOnNewLockedChapters = _notifyOnNewLockedChapters.value,
-                )
-                if (notifiable.isNotEmpty()) {
-                    _refreshSummary.value = RefreshSummary(
-                        count = notifiable.size,
-                        firstChapterId = notifiable.minBy { it.chapterNumber }.id,
-                    )
-                }
-            }
+    private fun showRefreshSummary(news: List<NewChapter>) {
+        val notifiable = filterNotifiableChapters(
+            news.map { it.row },
+            notifyOnNewChapters = _notifyOnNewChapters.value,
+            notifyOnNewLockedChapters = _notifyOnNewLockedChapters.value,
+        )
+        if (notifiable.isNotEmpty()) {
+            _refreshSummary.value = RefreshSummary(
+                count = notifiable.size,
+                firstChapterId = notifiable.minBy { it.chapterNumber }.id,
+            )
         }
     }
 
@@ -748,6 +761,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** Persist edited metadata fields. A null field clears that override (source reappears). */
     fun saveMetadataOverrides(o: NovelOverrides) {
+        if (!canUseSavedBook) return
         val id = cachedNovelId
         if (id <= 0L) return
         viewModelScope.launch {
@@ -773,6 +787,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** Replace the cover with a picked local image. Wins over a custom url and the source. */
     fun setCustomCoverFromUri(uri: Uri) {
+        if (!canUseSavedBook) return
         val id = cachedNovelId
         if (id <= 0L) return
         viewModelScope.launch {
@@ -784,6 +799,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** Replace the cover with an image url. */
     fun setCustomCoverUrl(url: String) {
+        if (!canUseSavedBook) return
         val id = cachedNovelId
         val trimmed = url.trim()
         if (id <= 0L || trimmed.isBlank()) return
@@ -796,6 +812,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** Clear both cover overrides; the source thumbnail reappears. */
     fun resetCustomCover() {
+        if (!canUseSavedBook) return
         val id = cachedNovelId
         if (id <= 0L) return
         viewModelScope.launch {
@@ -817,10 +834,12 @@ class NovelDetailViewModel @Inject constructor(
         }
     }
 
+    private var pendingDetails: Novel? = null
+
     fun retryChapters() {
-        if (isLocal) return
+        if (isLocal || !canUseSavedBook) return
         val src = source ?: return
-        val novel = _novel.value.takeIf { it.initialized } ?: return
+        val novel = pendingDetails ?: _novel.value.takeIf { it.initialized } ?: return
         loadJob?.cancel()
         loadJob = viewModelScope.launch { fetchChapters(src, novel, userAsked = true) }
     }
@@ -832,16 +851,16 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     /** Shows the stored [row]. What a source delivers replaces its details while the page is open. */
-    private fun show(row: NovelEntity, details: Boolean) {
+    private fun show(book: CatalogBook, details: Boolean) {
+        val row = book.novel
+        _book.value = book
         if (details) _novel.value = row.toNovel()
         _overrides.value = row.toOverrides()
-        _isFavorite.value = row.favorite
         _notifyOnNewChapters.value = row.notifyOnNewChapters
         _notifyOnNewLockedChapters.value = row.notifyOnNewLockedChapters
         _autoDownloadNewChapters.value = row.autoDownloadNewChapters
         _userRating.value = row.userRating
         _chapterSort.value = ChapterSort.entries.getOrElse(row.chapterSortOrder) { ChapterSort.NUMBER_ASC }
-        _categoryId.value = row.categoryId
     }
 
     private suspend fun loadNovel(forceRefresh: Boolean) {
@@ -853,8 +872,9 @@ class NovelDetailViewModel @Inject constructor(
         }
 
         if (!forceRefresh) {
-            val existing = novelDao.getBySourceUrl(canonicalSourceId, novelUrl)
-            if (existing != null && (existing.lastUpdated > 0L || src is EpubSource && existing.favorite)) {
+            val book = novelDao.catalogBook(canonicalSourceId, novelUrl)
+            val existing = book?.novel
+            if (book != null && existing != null && (existing.lastUpdated > 0L || book.hidden || src is EpubSource && existing.favorite)) {
                 val age = System.currentTimeMillis() - existing.lastUpdated
                 val fresh = existing.favorite || age < BROWSE_TTL_MS
                 if (fresh) {
@@ -865,7 +885,7 @@ class NovelDetailViewModel @Inject constructor(
                     }
                     cachedNovelId = existing.id
                     _liveNovelId.value = existing.id
-                    show(existing, details = true)
+                    show(book, details = true)
                     _isLoadingNovel.value = false
                     loadChaptersFromDb(existing.id, src, existing.toNovel())
                     return
@@ -889,11 +909,22 @@ class NovelDetailViewModel @Inject constructor(
         } else if (src is EpubSource) {
             _isLoadingChapters.value = false
         } else {
-            fetchChapters(src, novel, userAsked = false)
+            if (!canUseSavedBook) {
+                // A synced favorite can arrive before its first chapter list.
+                _isLoadingChapters.value = false
+                if (!awaitChapterAccess(novelId, book, isUnlocked)) return
+                if (chapterDao.getChaptersOnce(novelId).isNotEmpty()) return
+            }
+            if (canUseSavedBook) fetchChapters(src, novel, userAsked = false)
         }
     }
 
-    private suspend fun fetchFromNetwork(src: Source, userAsked: Boolean) {
+    private suspend fun fetchFromNetwork(src: Source, userAsked: Boolean) =
+        chapterLists.requests.fetch(canonicalSourceId, novelUrl) { request ->
+            fetchFromNetwork(request, src, userAsked)
+        }
+
+    private suspend fun fetchFromNetwork(request: ChapterRequests.Request, src: Source, userAsked: Boolean) {
         val viewing = incognitoManager.period.value
         _isLoadingNovel.value = true
         _novelError.value = null
@@ -901,42 +932,29 @@ class NovelDetailViewModel @Inject constructor(
         _cloudflareBlocked.value = false
 
         val full = runCatching {
-            src.getNovelDetails(Novel(url = novelUrl, title = "", language = Language.UNKNOWN))
-        }.onSuccess { novel ->
-            _novel.value = novel
-            val existing = novelDao.getBySourceUrl(canonicalSourceId, novelUrl)
-            // Carry the user's overrides across the refresh so the source can never
-            // clobber a custom cover or edited metadata field.
-            val upsertId = novelDao.upsert(novel.toEntity(
-                sourceId = canonicalSourceId,
-                existingId = existing?.id ?: 0L,
-                favorite = existing?.favorite ?: false,
-                chapterSortOrder = existing?.chapterSortOrder ?: 0,
-                categoryId = existing?.categoryId,
-                url = novelUrl,
-                lastReadAt = existing?.lastReadAt ?: 0L,
-                lastAccessedAt = viewing.accessTime(incognitoManager.period.value, existing?.lastAccessedAt),
-                notifyOnNewChapters = existing?.notifyOnNewChapters ?: false,
-                notifyOnNewLockedChapters = existing?.notifyOnNewLockedChapters ?: false,
-                autoDownloadNewChapters = existing?.autoDownloadNewChapters ?: false,
-                customCoverPath = existing?.customCoverPath,
-                customCoverUrl = existing?.customCoverUrl,
-                overrideTitle = existing?.overrideTitle,
-                overrideAuthor = existing?.overrideAuthor,
-                overrideDescription = existing?.overrideDescription,
-                overrideStatus = existing?.overrideStatus,
-                overrideGenres = existing?.overrideGenres,
-                userRating = existing?.userRating,
-                readerTextAlign = existing?.readerTextAlign ?: 0,
-            ))
-            cachedNovelId = existing?.id ?: upsertId
-            _liveNovelId.value = cachedNovelId
-            if (existing?.favorite != true && viewing.canRecordIn(incognitoManager.period.value)) {
+            val novel = src.getNovelDetails(Novel(url = novelUrl, title = "", language = Language.UNKNOWN))
+            val key = NovelKey(canonicalSourceId, novelUrl)
+            val saved = chapterLists.saveDetails(request) {
+                access.cache(key) { existing ->
+                    val shown = if (src is EpubSource) novel else novel.awaitingChapters(existing)
+                    shown.catalogEntry(key, existing, viewing.accessTime(incognitoManager.period.value, existing?.lastAccessedAt))
+                }
+            }
+            val current = saved ?: novelDao.catalogBook(canonicalSourceId, novelUrl)
+            if (current != null) {
+                cachedNovelId = current.novel.id
+                _liveNovelId.value = cachedNovelId
+                show(current, details = true)
+            }
+            if (saved == null || !canUseSavedBook) return@runCatching null
+            pendingDetails = novel.takeUnless { src is EpubSource }
+            if (!saved.novel.favorite && viewing.canRecordIn(incognitoManager.period.value)) {
                 recordBrowseHistory(cachedNovelId, novel.url, novel.title, novel.thumbnailUrl)
             }
-            novelDao.getById(cachedNovelId)?.let { show(it, details = false) }
+            novel
         }.onFailure { e ->
             if (e is CancellationException) throw e
+            if (e.storageFull()) downloadManager.pauseForSpace()
             if (e is CloudflareException) _cloudflareBlocked.value = true
             Log.w(TAG, "Loading novel failed", e)
             _novelError.value = localizedContext.loadErrorMessage(e)
@@ -945,10 +963,15 @@ class NovelDetailViewModel @Inject constructor(
         _isLoadingNovel.value = false
         // EPUB sources have no scraped chapter list; chapters appear after the
         // user downloads the book (see downloadBook()).
-        if (full != null && src !is EpubSource) fetchChapters(src, full, userAsked)
+        if (full != null && src !is EpubSource) fetchChapters(request, src, full, userAsked)
     }
 
-    private suspend fun fetchChapters(src: Source, novel: Novel, userAsked: Boolean) {
+    private suspend fun fetchChapters(src: Source, novel: Novel, userAsked: Boolean) =
+        chapterLists.requests.fetch(canonicalSourceId, novelUrl) { request ->
+            fetchChapters(request, src, novel, userAsked)
+        }
+
+    private suspend fun fetchChapters(request: ChapterRequests.Request, src: Source, novel: Novel, userAsked: Boolean) {
         _isLoadingChapters.value = true
         _chaptersError.value = null
         _cloudflareBlocked.value = false
@@ -956,26 +979,34 @@ class NovelDetailViewModel @Inject constructor(
         _chapterPageTotal.value = null
 
         runCatching {
-            fetchAllChapters(
+            val list = fetchAllChapters(
                 src, novel,
                 onPageProgress = { page, total ->
                     _chapterPage.value = page
                     _chapterPageTotal.value = total
                 },
             )
-        }.onSuccess { list ->
-            if (cachedNovelId > 0L) {
-                when (val result = chapterLists.refresh(cachedNovelId, pkg, list, userAsked)) {
+            if (cachedNovelId > 0L && canUseSavedBook) {
+                var queued = false
+                val result = chapterLists.refresh(
+                    request, cachedNovelId, pkg, list, userAsked, novel.status, allowHidden = isUnlocked::value,
+                ) { news ->
+                    updateIssueDao.clearForNovel(cachedNovelId)
+                    if (userAsked && news.size in 1..MAX_LOGGED_NEW_CHAPTERS &&
+                        novelDao.getById(cachedNovelId)?.autoDownloadNewChapters == true
+                    ) queued = downloadManager.queueAutomatically(news.map { it.row })
+                }
+                when (result) {
                     is ChapterRefresh.Applied -> {
-                        newChapters = result.new
-                        // A successful network fetch clears any stale library-update
-                        // warning/failure recorded for this novel.
-                        updateIssueDao.clearForNovel(cachedNovelId)
+                        _novel.value = novel
+                        pendingDetails = null
+                        if (queued) downloadManager.wakeAutomaticDownloads(queued)
+                        if (userAsked) showRefreshSummary(result.new)
                     }
                     is ChapterRefresh.Refused -> {
                         _chaptersError.value = localizedContext.getString(updateProblemFor(result.issue).text)
                         // Updates only watches the library, so a novel outside it has nothing to report.
-                        if (_isFavorite.value) {
+                        if (book.value?.novel?.favorite == true) {
                             updateIssueDao.setIssue(
                                 UpdateIssueEntity(
                                     novelId = cachedNovelId,
@@ -990,12 +1021,13 @@ class NovelDetailViewModel @Inject constructor(
                         }
                     }
                     // Being read, and nobody asked for the list: the next refresh brings it.
-                    ChapterRefresh.Busy -> Unit
+                    ChapterRefresh.Busy, ChapterRefresh.Superseded -> Unit
                 }
             }
         }.onFailure { e ->
             if (e is CancellationException) throw e
             if (e is CloudflareException) _cloudflareBlocked.value = true
+            if (e.storageFull()) downloadManager.pauseForSpace()
             Log.w(TAG, "Loading chapters failed", e)
             _chaptersError.value = localizedContext.loadErrorMessage(e)
         }
@@ -1017,9 +1049,8 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     fun setCategory(categoryId: Long?) {
-        _categoryId.value = categoryId
         if (cachedNovelId > 0L) viewModelScope.launch {
-            novelDao.updateCategory(cachedNovelId, categoryId)
+            access.move(setOf(cachedNovelId), categoryId)
         }
     }
 
@@ -1057,6 +1088,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** Downloads and imports the whole-book EPUB for an [EpubSource]. */
     fun downloadBook() {
+        if (!canUseSavedBook) return
         val src = source as? EpubSource ?: run {
             _bookDownload.value = BookDownloadState.Error(localizedContext.getString(R.string.novel_source_missing_error))
             return
@@ -1071,6 +1103,7 @@ class NovelDetailViewModel @Inject constructor(
                     cachedNovelId = result.novelId
                     _liveNovelId.value = result.novelId
                     locker.localChanged(canonicalSourceId, novelUrl)
+                    _damagedEdition.value = null
                     _bookDownload.value = BookDownloadState.Done
                 }
                 .onFailure { e ->
@@ -1090,27 +1123,34 @@ class NovelDetailViewModel @Inject constructor(
         )
         if (warning == null) {
             locker.localChanged(canonicalSourceId, novelUrl)
+            _damagedEdition.value = null
             _bookDownload.value = BookDownloadState.Idle
         }
         return warning
     }
 
-    internal suspend fun restoreOriginal(): ChapterEntity? {
+    private val _damagedEdition = MutableStateFlow<String?>(null)
+    internal val damagedEdition = _damagedEdition.asStateFlow()
+
+    internal suspend fun restoreOriginal(edition: String?): ChapterEntity? {
+        if (!canUseSavedBook) return null
         val failure = bookImporter.repairSource(canonicalSourceId, novelUrl, requireFavorite = false)
             ?: return afterDownload(requireFavorite = false)
         locker.repairFailed(failure)
         val message = localizedContext.getString(failure.message)
-        val advice = when (failure) {
-            BookImportFailure.NO_SPACE, BookImportFailure.RESTORE_FAILED -> ""
-            else -> "\n" + localizedContext.getString(R.string.downloads_redownload)
-        }
+        val damaged = failure == BookImportFailure.DIFFERENT_ORIGINAL ||
+            failure == BookImportFailure.INVALID_EPUB || failure == BookImportFailure.NO_TEXT
+        if (damaged) _damagedEdition.value = edition
+        val advice = if (damaged && isEpubSource) "\n" + localizedContext.getString(R.string.novel_redownload_epub) else ""
         _exportEvent.value = ExportEvent.Error(message + advice)
         return null
     }
 
     /** Resolve from committed rows, without waiting for the debounced chapter list to catch up. */
     internal suspend fun afterDownload(requireFavorite: Boolean = true): ChapterEntity? {
-        val novel = novelDao.getBySourceUrl(canonicalSourceId, novelUrl) ?: return null
+        val book = novelDao.catalogBook(canonicalSourceId, novelUrl) ?: return null
+        if (book.locked(isUnlocked.value)) return null
+        val novel = book.novel
         if ((requireFavorite && !novel.favorite) || locker.view(novelUrl, canonicalSourceId)?.local != true) return null
         val list = chapterDao.getChaptersOnce(novel.id).filter { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
         val target = syncRunner.resumeTargetFor(canonicalSourceId, novelUrl)
@@ -1143,6 +1183,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** Writes this novel's downloaded chapters out as an EPUB to the user-chosen [dest]. */
     fun exportEpub(dest: Uri) {
+        if (!canUseSavedBook) return
         val id = _liveNovelId.value
         if (id <= 0L) {
             _exportEvent.value = ExportEvent.Error(localizedContext.getString(R.string.error_save_to_library_first))
@@ -1175,6 +1216,7 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     fun setSort(sort: ChapterSort) {
+        if (!canUseSavedBook) return
         _chapterSort.value = sort
         if (cachedNovelId > 0L) viewModelScope.launch {
             novelDao.updateChapterSort(cachedNovelId, sort.ordinal)
@@ -1182,17 +1224,20 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     /** Leaving the library goes through `LibraryRemoval`. */
-    fun addToLibrary() {
+    fun addToLibrary(onLocked: () -> Unit) {
         if (!isLocal && source == null && _liveNovelId.value <= 0L) return
         val sourceId = canonicalSourceId
-        _isFavorite.value = true
-        analytics.trackSource(
-            io.grimoire.app.data.analytics.AnalyticsEvent.NOVEL_ADDED,
-            sourceId,
-            loaded?.info?.label ?: if (isLocal) "Local" else "Unknown",
-        )
         viewModelScope.launch {
-            libraryRepository.setMembership(NovelKey(sourceId, novelUrl), true) ?: return@launch
+            when (access.add(NovelKey(sourceId, novelUrl), libraryRepository)) {
+                LibraryAccess.AddResult.LOCKED -> return@launch onLocked()
+                LibraryAccess.AddResult.UNCHANGED -> return@launch
+                LibraryAccess.AddResult.ADDED -> Unit
+            }
+            analytics.trackSource(
+                io.grimoire.app.data.analytics.AnalyticsEvent.NOVEL_ADDED,
+                sourceId,
+                loaded?.info?.label ?: if (isLocal) "Local" else "Unknown",
+            )
             // Browsing history is only for non-library novels: drop the row once added.
             browsingHistoryDao.deleteByNovel(pkg, novelUrl)
         }
@@ -1219,6 +1264,7 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     fun setNotifyOnNewChapters(value: Boolean) {
+        if (!canUseSavedBook) return
         _notifyOnNewChapters.value = value
         if (cachedNovelId > 0L) viewModelScope.launch {
             novelDao.updateNotifyOnNewChapters(cachedNovelId, value)
@@ -1226,6 +1272,7 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     fun setNotifyOnNewLockedChapters(value: Boolean) {
+        if (!canUseSavedBook) return
         _notifyOnNewLockedChapters.value = value
         if (cachedNovelId > 0L) viewModelScope.launch {
             novelDao.updateNotifyOnNewLockedChapters(cachedNovelId, value)
@@ -1233,6 +1280,7 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     fun setAutoDownloadNewChapters(value: Boolean) {
+        if (!canUseSavedBook) return
         _autoDownloadNewChapters.value = value
         if (cachedNovelId > 0L) viewModelScope.launch {
             novelDao.updateAutoDownloadNewChapters(cachedNovelId, value)
@@ -1241,6 +1289,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** Set (1–10) or clear (null) the user's own rating for this novel. */
     fun setUserRating(rating: Int?) {
+        if (!canUseSavedBook) return
         val clamped = rating?.coerceIn(1, 10)
         _userRating.value = clamped
         if (cachedNovelId > 0L) viewModelScope.launch {
@@ -1250,14 +1299,15 @@ class NovelDetailViewModel @Inject constructor(
 
     /** How many of this novel's chapters the pending migration would mark read. */
     suspend fun migrationMatchCount(): Int {
-        if (!isMigrationTarget || cachedNovelId <= 0L) return 0
+        if (!isMigrationTarget || migrationVisible.value != true || cachedNovelId <= 0L) return 0
         return runCatching { migrator.matchReadProgress(migrateFromId, cachedNovelId).size }
             .getOrDefault(0)
     }
 
     /** Moves the source novel's read progress onto this novel. */
     fun confirmMigration() {
-        if (!isMigrationTarget || cachedNovelId <= 0L) return
+        if (!canUseSavedBook) return
+        if (!isMigrationTarget || migrationVisible.value != true || cachedNovelId <= 0L) return
         if (_migrationState.value == MigrationState.Running) return
         _migrationState.value = MigrationState.Running
         viewModelScope.launch {
@@ -1277,29 +1327,6 @@ class NovelDetailViewModel @Inject constructor(
         if (_migrationState.value is MigrationState.Error) {
             _migrationState.value = MigrationState.Idle
         }
-    }
-
-    /**
-     * Snapshot of the facts the share card renders. Reading totals mirror the on-screen
-     * stats row (locked chapters count only when [includeLockedInTotals] is set); word
-     * counts sum [ChapterEntity.wordCount], which is 0 until a chapter has been read.
-     */
-    fun shareData(): io.grimoire.app.util.NovelShareData {
-        val list = chapters.value
-        val (read, total) = readProgress(list, includeLockedInTotals.value)
-        val percent = if (total > 0) (read * 100 / total).coerceIn(0, 100) else 0
-        val n = novel.value
-        return io.grimoire.app.util.NovelShareData(
-            coverModel = coverModel.value,
-            title = n.title,
-            author = n.author?.takeIf { it.isNotBlank() },
-            userRating = _userRating.value,
-            readChapters = read,
-            totalChapters = total,
-            percent = percent,
-            wordsRead = list.filter { it.read }.sumOf { it.wordCount },
-            totalWords = list.sumOf { it.wordCount },
-        )
     }
 }
 
@@ -1436,3 +1463,26 @@ private fun ChapterEntity.toChapter() = Chapter(
 /** A metadata refresh can outlive the public or private visit that requested it. */
 internal fun ReadingPeriod.accessTime(current: ReadingPeriod, previous: Long?): Long =
     if (canRecordIn(current)) System.currentTimeMillis() else previous ?: 0L
+
+internal fun Novel.catalogEntry(key: NovelKey, existing: NovelEntity?, lastAccessedAt: Long) = toEntity(
+    sourceId = key.sourceId,
+    existingId = existing?.id ?: 0L,
+    favorite = existing?.favorite ?: false,
+    chapterSortOrder = existing?.chapterSortOrder ?: 0,
+    categoryId = existing?.categoryId,
+    url = key.url,
+    lastReadAt = existing?.lastReadAt ?: 0L,
+    lastAccessedAt = lastAccessedAt,
+    notifyOnNewChapters = existing?.notifyOnNewChapters ?: false,
+    notifyOnNewLockedChapters = existing?.notifyOnNewLockedChapters ?: false,
+    autoDownloadNewChapters = existing?.autoDownloadNewChapters ?: false,
+    customCoverPath = existing?.customCoverPath,
+    customCoverUrl = existing?.customCoverUrl,
+    overrideTitle = existing?.overrideTitle,
+    overrideAuthor = existing?.overrideAuthor,
+    overrideDescription = existing?.overrideDescription,
+    overrideStatus = existing?.overrideStatus,
+    overrideGenres = existing?.overrideGenres,
+    userRating = existing?.userRating,
+    readerTextAlign = existing?.readerTextAlign ?: 0,
+)

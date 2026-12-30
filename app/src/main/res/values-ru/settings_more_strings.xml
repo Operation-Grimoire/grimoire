@@ -69,6 +69,7 @@
     <string name="hidden_title">Скрытые категории</string>
     <string name="hidden_setup_benefit">Скрывайте категории за PIN-кодом</string>
     <string name="hidden_setup_pin_summary">PIN-код нужен, чтобы скрывать категории и затем разблокировать их.</string>
+    <string name="hidden_book_needs_pin">Эта книга находится в скрытой категории. Установите PIN-код, чтобы открыть её.</string>
     <string name="hidden_setup_pin_action">Задать PIN-код</string>
     <string name="hidden_locked">Заблокировано</string>
     <string name="hidden_locked_summary">Разблокируйте, чтобы управлять скрытыми категориями.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">Восстановить из копии?</string>
     <string name="backup_restore_message">Копия будет объединена с текущей библиотекой. Существующие записи сохранятся, новые будут добавлены, а прогресс чтения — объединён.</string>
     <plurals name="backup_saved"><item quantity="one">Сохранено: %1$s (%2$d новелла)</item><item quantity="few">Сохранено: %1$s (%2$d новеллы)</item><item quantity="many">Сохранено: %1$s (%2$d новелл)</item><item quantity="other">Сохранено: %1$s (%2$d новеллы)</item></plurals>
-    <plurals name="backup_restored"><item quantity="one">Восстановлено новелл: %1$d, глав: %2$d</item><item quantity="few">Восстановлено новелл: %1$d, глав: %2$d</item><item quantity="many">Восстановлено новелл: %1$d, глав: %2$d</item><item quantity="other">Восстановлено новелл: %1$d, глав: %2$d</item></plurals>
+    <string name="backup_restored">Восстановление завершено · %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Эта папка недоступна. Выберите её снова.</string>
     <string name="backup_create_file_failed">Не удалось сохранить копию</string>
     <string name="backup_read_file_failed">Не удалось прочитать файл. Выберите файл копии Grimoire.</string>
     <string name="backup_failed">Ошибка резервного копирования</string>
     <string name="backup_newer_version">Эта копия создана в более новой версии Grimoire. Обновите приложение, чтобы восстановить её.</string>
+    <string name="restore_settings_failed">Библиотека восстановлена. Не удалось восстановить настройки.</string>
+    <string name="restore_retry_settings">Повторить только для настроек</string>
     <string name="restore_failed">Ошибка восстановления</string>
 
     <!-- Data management -->

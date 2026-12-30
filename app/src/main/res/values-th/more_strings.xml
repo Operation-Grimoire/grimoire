@@ -266,4 +266,7 @@
     <plurals name="updates_not_updating"><item quantity="other">นิยาย %1$d เรื่องไม่อัปเดต</item></plurals>
     <string name="statistics_this_week">สัปดาห์นี้</string>
     <string name="statistics_weekly_description">ตอนที่อ่านแต่ละสัปดาห์ 12 สัปดาห์ล่าสุด</string>
+    <string name="chapter_link_missing">ไม่มีลิงก์ของตอน</string>
+    <string name="chapter_link_shared">หลายตอนใช้ลิงก์เดียวกัน</string>
+    <string name="downloads_storage_full">หยุดดาวน์โหลดชั่วคราวแล้ว เพิ่มพื้นที่ว่างในอุปกรณ์นี้ แล้วแตะ “ดำเนินการต่อ”</string>
 </resources>

@@ -16,6 +16,7 @@
     <string name="account_signed_in">Sesión iniciada</string>
     <string name="account_sync_now">Sincronizar ahora</string>
     <string name="account_sign_out">Cerrar sesión</string>
+    <string name="account_signing_out">Cerrando sesión…</string>
     <string name="account_sign_out_confirm_title">¿Cerrar sesión?</string>
     <string name="account_sign_out_confirm_body">Tu biblioteca se queda en este dispositivo. La sincronización se pausa mientras la sesión está cerrada. Es posible que se pierdan algunos cambios sin sincronizar.</string>
     <string name="account_what_syncs">Qué se sincroniza</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">Límite de fuentes alcanzado</string>
     <string name="account_problem_sync_not_stopped">No se pudo detener la sincronización. Vuelve a cerrar sesión.</string>
     <string name="account_problem_restore">No se pudo leer la sesión guardada.</string>
-    <string name="account_problem_clear">No se pudo borrar la sesión guardada.</string>
+    <string name="account_problem_clear">No se pudo cerrar la sesión. Inténtalo de nuevo.</string>
     <string name="account_manage">Gestionar cuenta</string>
     <string name="account_problem_invalid_request">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
     <string name="account_problem_invalid_grant">El inicio de sesión tardó demasiado. Inténtalo de nuevo.</string>

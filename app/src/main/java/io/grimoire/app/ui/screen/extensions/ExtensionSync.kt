@@ -38,22 +38,15 @@ internal data class ExtensionSyncState(
     val extensionLimit: Boolean = false,
     val systemInstaller: Boolean = false,
 ) {
-    fun visibleOffers(privacy: OfferPrivacy?) = if (privacy?.allows(account) == true && choices.enabled) {
+    fun visibleOffers(accountAccess: OfferAccess?) = if (accountAccess?.allows(account) == true && choices.enabled) {
         offers.filter { it.shows }
     } else {
         emptyList()
     }
 
-    /**
-     * Whether locked hidden categories keep offers from showing. True no matter if there is an offer, so
-     * saying it tells nobody that one is waiting. False while the switch is off, or before the lock is known.
-     */
-    fun offersLocked(privacy: OfferPrivacy?) =
-        choices.enabled && privacy?.account == account && privacy.locked
-
     /** Under the same rule as the offers themselves. */
-    fun visibleDismissed(privacy: OfferPrivacy?) =
-        if (privacy?.allows(account) == true && choices.enabled) dismissed else emptyList()
+    fun visibleDismissed(accountAccess: OfferAccess?) =
+        if (accountAccess?.allows(account) == true && choices.enabled) dismissed else emptyList()
 }
 
 /** An offer the reader turned down that shows again as soon as they want it back. */
@@ -112,7 +105,7 @@ internal data class RepoOffer(
     /** An offer of a repository that is off here does not show. */
     val shows get() = newRepo || enrolled
     val usable get() = (endpoint as? OfferEndpoint.Custom)?.usable != false
-    val direct get() = usable && enrolled && extensions.size == 1
+    val direct get() = official && enrolled && extensions.size == 1
 
     /** From the official repository's own catalogue, which only an offer of that repository carries. */
     fun iconUrl(extension: OfferedExtension) = extension.remote?.iconUrl?.takeIf { official && enrolled }
@@ -132,18 +125,15 @@ internal fun AccountSyncState.extensionSubject(): String? =
         libraryChoice || signOutPending || restoreFailed
     }
 
-internal data class OfferPrivacy(val account: String?, val locked: Boolean, val revision: Long = 0) {
-    fun allows(subject: String) = !locked && account == subject
+internal data class OfferAccess(val account: String?, val revision: Long = 0) {
+    fun allows(subject: String) = account == subject
 }
-
-internal fun offersLocked(unlocked: Boolean, pin: Boolean, hidden: Boolean) =
-    io.grimoire.reading.sync.HiddenAccessState.from(hidden, pin, unlocked).hideOffers
 
 /** Retain the exact tap target. Never look up a replacement by name, ID or equivalent URL. */
 internal class OfferRequest(
     private val sync: ExtensionSync,
-    private val privacy: StateFlow<OfferPrivacy?>,
-    internal val access: OfferPrivacy,
+    private val accountAccess: StateFlow<OfferAccess?>,
+    internal val access: OfferAccess,
     private val account: String,
     val offer: RepoOffer,
 ) {
@@ -157,7 +147,7 @@ internal class OfferRequest(
     )
 
     private fun allowed(state: ExtensionSyncState?): Boolean =
-        state != null && privacy.value == access && access.allows(account) &&
+        state != null && accountAccess.value == access && access.allows(account) &&
             state.account == account && state.choices.enabled
 
     private fun current(): Boolean {
@@ -176,7 +166,7 @@ internal class OfferRequest(
     // local row, independently of which suggestions are still visible.
     fun installGuard(sourceStillMatches: () -> Boolean): InstallGuard = object : InstallGuard {
         override fun invoke() = allowed(sync.state.value) && sourceStillMatches()
-        override fun updates() = merge(privacy.map { Unit }, sync.state.map { Unit })
+        override fun updates() = merge(accountAccess.map { Unit }, sync.state.map { Unit })
     }
 
     fun dismiss() {

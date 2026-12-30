@@ -1,6 +1,8 @@
 package io.grimoire.app.ui.screen.reader
 
 import io.grimoire.api.model.novel.*
+import io.grimoire.app.data.download.fetchReadablePages
+import io.grimoire.app.data.download.hasReadableContent
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.tts.SpokenPlace
 import io.grimoire.reading.*
@@ -8,21 +10,79 @@ import io.grimoire.reading.anchor.*
 import io.grimoire.reading.place.TextPlaces
 import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.place.storedPlace
-import io.grimoire.reading.storage.ChapterStorageObservation
-import io.grimoire.reading.storage.ChapterContentPresence
-import io.grimoire.reading.storage.CheckpointCommand
-import io.grimoire.reading.storage.CheckpointCommit
-import io.grimoire.reading.storage.ReadingCheckpointDao
-import io.grimoire.reading.storage.ReadingSession
+import io.grimoire.reading.state.*
+import io.grimoire.reading.storage.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderContentTest {
+    @Test fun formattedProseAcceptedByTheDownloaderIsVisibleOffline() = runBlocking {
+        val pages = fetchReadablePages(sleep = {}) {
+            listOf(NovelPage(0, PageContent.Text("", "<b>The last line.</b>")))
+        }
+        val saved = decodeChapterContent(encodeChapterContent(pages))
+        val content = androidReaderContent(7, key, LoadedChapter(saved, ChapterOrigin.SAVED))
+        assertTrue(content.hasShownContent)
+        assertEquals("The last line.", content.textOf(content.projection.body.single()))
+        assertEquals(pages.single().content, content.projection.body.single().page.content)
+    }
+
+    @Test fun emptyMarkupIsNotProseAndRichTextDoesNotChangeTheStoredPlace() {
+        val empty = NovelPage(10, PageContent.Text(" ", "<b> &nbsp;</b><br>"))
+        assertFalse(hasReadableContent(listOf(empty)))
+        val mixed = listOf(empty, NovelPage(11, PageContent.Text("First")),
+            NovelPage(12, PageContent.Text("", "<i>One &amp; two</i>")), NovelPage(13, PageContent.Text("Last")))
+        for (origin in ChapterOrigin.entries) {
+            val loaded = androidReaderContent(7, key, LoadedChapter(mixed, origin))
+            val projection = loaded.projection
+            assertEquals(listOf(1, 2, 3), projection.body.map { it.canonicalOrdinal })
+            assertEquals(listOf("First", "One & two", "Last"), projection.body.map(loaded::textOf))
+            assertEquals(mixed, projection.originalPages)
+            assertEquals(CanonicalDocument.fromPages(key, mixed).logicalRevision, projection.document!!.logicalRevision)
+            assertEquals(PageTarget(3, top = TopOfPage.Text(3, 1)), ReaderPage(projection) { null }.target(6.0 / 9))
+        }
+    }
+
     private val key = ChapterKey(NovelKey(17, "/novel"), "/chapter")
     private val pages = listOf(NovelPage(99, PageContent.Text("")), NovelPage(99, PageContent.Text("   ")),
         NovelPage(99, PageContent.Text("Plain", "<b>Different</b>")), NovelPage(99, PageContent.Image("remote")),
         NovelPage(99, PageContent.Separator()), NovelPage(99, PageContent.Text("Last")))
+
+    @Test fun visualEvidenceStaysOnlyUntilTheReaderHasConsumedItAndWordCountsSucceed() = runBlocking {
+        val observed = ChapterStorageObservation(key, "scope", "generation", ChapterContentPresence.SAVED)
+        val content = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SAVED, storageObservation = observed))
+        val read = ReadingCompletionState(key, ReadStatus.READ, 10)
+        val dao = object : ReadingStateDao {
+            override suspend fun prepare(key: ChapterKey) =
+                PreparedReadingState(ReadingStateBinding(key, "scope", "copy", 0), read.copy(status = ReadStatus.UNREAD, firstReadAt = null))
+            override suspend fun register(binding: ReadingStateBinding, content: ChapterStorageObservation,
+                document: CanonicalDocument, kind: ReadingStateWriterKind) = ReadingStateSession("writer", binding, content, document, kind)
+            override suspend fun commit(command: ReadingStateCommand) = ReadingStateCommit.Committed(read, read, 1, false)
+            override suspend fun read(key: ChapterKey) = read
+            override suspend fun retire(session: ReadingStateSession) = true
+        }
+        var fail = true
+        val facade = ReadingStateFacade(dao) { if (fail) error("Retry word count") }
+        val writer = ReaderVisualWriter(dao, facade)
+        writer.setTarget(content)
+        writer.synchronize()
+        val projection = content.projection
+        val viewport = AndroidViewportV1.create(0, projection.itemCount - 1, projection.itemCount, 1f)!!
+        val command = writer.capture(writer.authority(projection)!!, projection, viewport, AutomaticReadPolicy.AtEnd, 10)!!
+        val queue = ReadingCompletionCommands(facade)
+        val accepted = queue.acceptAutomatic(command)
+        queue.deliverReaderCompletions { assertTrue(queue.isLatest(it.accepted)) }
+        assertTrue(queue.hasPending())
+        assertTrue(queue.isLatest(accepted))
+        fail = false
+        queue.deliverReaderCompletions {
+            assertSame(accepted, it.accepted)
+            assertTrue(queue.isLatest(accepted))
+        }
+        assertFalse(queue.hasPending())
+        assertFalse("A finished chapter still holds its projection", queue.isLatest(accepted))
+    }
 
     @Test fun savedProjectionMapsImagesAfterCanonicalCaptureAndKeepsLegacyAudioInput() {
         var lookups = 0

@@ -20,6 +20,7 @@ internal fun NovelCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selectionMode: Boolean = selected,
 ) = NovelCoverCard(
     title = novel.effectiveTitle,
     cover = { coverModifier -> NovelCover(novel.effectiveCoverModel(), coverModifier) },
@@ -35,6 +36,7 @@ internal fun NovelCard(
     cloud = cloud,
     userRating = novel.userRating,
     selected = selected,
+    selectionMode = selectionMode,
     onClick = onClick,
     onLongClick = onLongClick,
     modifier = modifier,

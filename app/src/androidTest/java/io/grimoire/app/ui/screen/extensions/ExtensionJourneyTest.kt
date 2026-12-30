@@ -108,8 +108,8 @@ class ExtensionJourneyTest {
         val trust = bindings.extensionTrust()
         val lane = bindings.extensionLane()
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val access = MutableStateFlow(OfferPrivacy(account, false))
-        val privacy = ExtensionOfferPrivacy(scope, access)
+        val access = MutableStateFlow(AccountSyncState(AccountState.SignedIn(AccountInfo(account, "reader@example.org", null))))
+        val accountAccess = ExtensionOfferAccess(scope, access)
         val calls = AtomicInteger()
         val entries = listOf("caleredhair", "novelbuddy").map { name ->
             val file = File(root, "$name.apk")
@@ -142,7 +142,7 @@ class ExtensionJourneyTest {
             { HttpSyncRemote(endpoint, { secret }, OkHttpSyncTransport(http)) },
             extensionsEnabled = { lane.enabled }, extensionLane = lane,
         )
-        val sync = AndroidExtensionSync(lane) { ExtensionOfferInputs(repo, manager, fetcher, coordinator, privacy, prefs) }
+        val sync = AndroidExtensionSync(lane) { ExtensionOfferInputs(repo, manager, fetcher, coordinator, accountAccess, prefs) }
         scope.launch { sync.state.collect {} }
         val session = SyncConnection(SyncSession(account, endpoint) { secret })
         suspend fun until(message: String, complete: () -> Boolean) {
@@ -165,10 +165,17 @@ class ExtensionJourneyTest {
             prefs.extensionInstaller.set(ExtensionInstallerMode.PRIVATE)
             db.repoDao().getAllOnce().forEach { db.repoDao().delete(it) }
             assertTrue(manager.installedExtensions.value.isEmpty())
+            if (role == "review") {
+                bindings.hiddenCategories().setPin("8074")
+                db.categoryDao().upsert(io.grimoire.app.data.local.entity.CategoryEntity(
+                    id = 7, name = "Private shelf", order = 1, isHidden = true,
+                ))
+                bindings.hiddenCategories().lock()
+            }
             runner.start(session)
             until("Initial pull") { runner.status.value is SyncStatus.Synced && sync.state.value != null }
             assertTrue(sync.state.value!!.choices.enabled)
-            val vm = ExtensionsViewModel(repo, coordinator, manager, bindings.appLanguages(), { bindings.githubAuth() }, privacy)
+            val vm = ExtensionsViewModel(repo, coordinator, manager, bindings.appLanguages(), { bindings.githubAuth() }, accountAccess)
             ActivityScenario.launch(MainActivity::class.java).use { activity ->
                 activity.onActivity { host ->
                     host.setContent {
@@ -177,9 +184,11 @@ class ExtensionJourneyTest {
                                 SystemInstallPrompt(host, coordinator)
                                 if (settings) {
                                     val status by runner.status.collectAsState()
+                                    val accountState by access.collectAsState()
                                     AccountSettingsContent(
-                                        AccountSyncState(AccountState.SignedIn(AccountInfo(account, "reader@example.org", null)), status),
+                                        accountState.copy(sync = status),
                                         null, { settings = false }, {}, {}, { runner.syncNow() }, {}, {}, {}, {},
+                                        offerAccess = accountAccess.state.collectAsState().value,
                                     )
                                 } else ExtensionsScreen(viewModel = vm)
                             }
@@ -195,10 +204,9 @@ class ExtensionJourneyTest {
                 } else {
                     until("Other phone") { sync.state.value?.offers?.singleOrNull()?.extensions?.size == 2 }
                     assertEquals(0, calls.get())
-                    access.value = OfferPrivacy(account, true)
-                    until("Lock hides offers") { sync.state.value?.offers?.isEmpty() == true }
-                    access.value = OfferPrivacy(account, false)
-                    until("Unlock") { sync.state.value?.offers?.size == 1 }
+                    // Repository and screen state arrive separately from the offer list.
+                    compose.waitUntil(15_000) { compose.onNodeWithText(title).isDisplayed() }
+                    compose.onNodeWithText(title).assertIsDisplayed()
                     pictures("02-other-phone")
                     assertEquals(0, calls.get())
                     tap(title)

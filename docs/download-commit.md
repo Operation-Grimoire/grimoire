@@ -17,7 +17,7 @@ remain compatible until an implementation explicitly migrates them.
 | --- | --- | --- |
 | Claim/terminal callbacks | Portable attempts, guarded success/error/connectivity callbacks and transactional receipts. | Both adapters implement this contract; see desktop storage tests. |
 | Cancel/delete/replacement/reset | SQL triggers revoke ownership across existing writers; deletes cascade protocol state. | Actual process-kill recovery remains separate from transaction rollback/reopen checks. |
-| Saved content and images | Coherent cache revision on saved reads; revision-specific image directories. Legacy paths remain readable. | Cross-platform image adoption and conservative orphan-cache collection remain later work. |
+| Saved content and images | Coherent cache revision on saved reads; revision-specific image directories. Legacy paths remain readable. | Android prunes superseded web illustrations. Unidentified caches are left intact. |
 | Writer scope | OS lease rejects a second Android protocol-owner instance. | Competing-process and process-death runtime acceptance remain open. |
 | Desktop | Body, downloaded projection, word count, revision and receipt commit in one SQLite transaction. | Subprocess tests cover death before/after commit, handoff recovery and competing owners on CI OS targets; installer/OS lifecycle acceptance remains separate. |
 
@@ -189,6 +189,12 @@ from an obsolete revision must not become visible with newer text or recreate a
 deleted download. A failed/stale text commit must not publish images. An older
 revision's cache work may finish privately, but readers resolve only the current
 committed revision. Missing images retain the existing platform rendering policy.
+
+Android stages web illustrations outside the chapter directory and checks the
+committed revision again before publication. It removes older copies only at
+an unambiguous address. The first launch after upgrade also checks existing
+web image directories. Open books wait for a later launch. Local books and
+chapters without a known revision keep their files.
 
 ## Implementation order and acceptance
 

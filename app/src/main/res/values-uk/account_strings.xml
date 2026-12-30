@@ -16,6 +16,7 @@
     <string name="account_signed_in">Вхід виконано</string>
     <string name="account_sync_now">Синхронізувати</string>
     <string name="account_sign_out">Вийти</string>
+    <string name="account_signing_out">Вихід з облікового запису…</string>
     <string name="account_sign_out_confirm_title">Вийти?</string>
     <string name="account_sign_out_confirm_body">Бібліотека залишиться на цьому пристрої. Поки ви не ввійдете знову, синхронізацію призупинено. Частину несинхронізованих змін може бути втрачено.</string>
     <string name="account_what_syncs">Що синхронізується</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">Досягнуто ліміту джерел</string>
     <string name="account_problem_sync_not_stopped">Не вдалося зупинити синхронізацію. Спробуйте вийти ще раз.</string>
     <string name="account_problem_restore">Не вдалося прочитати збережені дані входу.</string>
-    <string name="account_problem_clear">Не вдалося видалити збережені дані входу.</string>
+    <string name="account_problem_clear">Не вдалося вийти з облікового запису. Спробуйте ще раз.</string>
     <string name="account_manage">Керувати обліковим записом</string>
     <string name="account_problem_invalid_request">Не вдалося почати вхід. Спробуйте знову.</string>
     <string name="account_problem_invalid_grant">Вхід тривав надто довго. Спробуйте знову.</string>

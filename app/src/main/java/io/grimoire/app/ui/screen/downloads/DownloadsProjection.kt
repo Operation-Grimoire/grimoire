@@ -33,7 +33,11 @@ internal data class DownloadedChapter(
     override val ids: List<Long> = listOf(chapter.id)
     override val name: String get() = chapter.name
     override val number: Float get() = chapter.chapterNumber
-    override val problem: Int? get() = if (part == DownloadPart.FAILED) cause.text else null
+    override val problem: Int? get() = when {
+        part != DownloadPart.FAILED -> null
+        chapter.url.isBlank() || novel.url.isBlank() || novel.sourceId < 0 -> R.string.chapter_link_missing
+        else -> cause.text
+    }
     override val status: Int? get() = when {
         part != DownloadPart.DOWNLOADING -> null
         chapter.downloadStatus in ChapterDownloadStatus.DOWNLOADING_ORDINALS -> R.string.downloads_section_downloading
@@ -51,6 +55,7 @@ internal val DownloadProblem?.text: Int
         DownloadProblem.NO_CONNECTION -> R.string.update_issue_no_connection
         DownloadProblem.BLOCKED -> R.string.update_issue_blocked
         DownloadProblem.NOT_RESPONDING -> R.string.update_issue_not_responding
+        DownloadProblem.SHARED_LINK -> R.string.chapter_link_shared
         DownloadProblem.UNREADABLE -> R.string.download_problem_unreadable
         // It failed in an older version, which did not remember why.
         null -> R.string.chapter_download_failed
@@ -156,7 +161,7 @@ internal data class DownloadActions(
 internal fun downloadActions(target: SelectionTargets) = DownloadActions(
     queued = target.chapters.any { it.downloadStatus in ChapterDownloadStatus.QUEUED_ORDINALS },
     cancel = target.chapters.filter { it.downloadStatus in ChapterDownloadStatus.IN_FLIGHT_ORDINALS },
-    retry = target.editableChapters.filter { it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS },
+    retry = target.editableChapters.filter { !it.locked && it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS },
     delete = target.editableChapters.filter { it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal },
     downloadAgain = target.editableChapters.filter { it.canDownloadAgain },
 )

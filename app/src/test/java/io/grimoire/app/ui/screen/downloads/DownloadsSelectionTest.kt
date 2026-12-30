@@ -9,6 +9,17 @@ import org.junit.Test
 
 class DownloadsSelectionTest {
     @Test
+    fun lockedFailureOffersNoRetry() {
+        val failed = ChapterEntity(
+            id = 1, novelId = 1, url = "/chapter", name = "Chapter", locked = true,
+            downloadStatus = ChapterDownloadStatus.ERROR.ordinal,
+        )
+        val novel = NovelEntity(id = 1, sourceId = 42, url = "/novel", title = "Novel")
+        val page = downloadsByPart(listOf(failed), mapOf(1L to novel), emptyMap(), emptyMap())
+        assertEquals(emptyList<ChapterEntity>(), downloadActions(resolveTargets(page, setOf(1L))).retry)
+    }
+
+    @Test
     fun mixedSelectionRetainsLocalSelectionButExcludesItFromDestructiveActions() {
         val groups = downloads(10L to 100, 20L to LOCAL_SOURCE_ID, 30L to 300)
         val target = resolveTargets(groups, setOf(10, 20))

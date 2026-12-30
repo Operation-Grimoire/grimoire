@@ -20,7 +20,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.R
+import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.library.LibraryRemoval
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.collectAsState
 import io.grimoire.app.data.library.RemovalQuestion
 import io.grimoire.app.data.library.RemovedNovels
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +35,11 @@ import javax.inject.Inject
 
 /** Removing novels from the library on one screen. [LibraryRemovalHost] shows its question and message. */
 @HiltViewModel
-class LibraryRemovalViewModel @Inject constructor(private val removal: LibraryRemoval) : ViewModel() {
+class LibraryRemovalViewModel @Inject constructor(
+    private val removal: LibraryRemoval,
+    private val access: LibraryAccess,
+) : ViewModel() {
+    private var asking: Job? = null
     private val _question = MutableStateFlow<RemovalQuestion?>(null)
     val question: StateFlow<RemovalQuestion?> = _question.asStateFlow()
 
@@ -40,24 +48,37 @@ class LibraryRemovalViewModel @Inject constructor(private val removal: LibraryRe
     /** Takes [ids] out of the library, or asks first. */
     fun remove(ids: Set<Long>) {
         if (ids.isEmpty()) return
-        viewModelScope.launch {
+        cancel()
+        asking = viewModelScope.launch {
+            if (access.visibleIds(ids) != ids) return@launch
             val question = removal.question(ids)
-            if (question != null) _question.value = question else removal.remove(ids, canUndo = true)
+            if (question == null) {
+                access.ifVisible(ids) { removal.remove(ids, canUndo = true) }
+            } else {
+                // Keep watching even while the activity is stopped. Never revive an old question.
+                access.watch(ids, requireFavorite = true).first { visible ->
+                    _question.value = question.takeIf { visible }
+                    !visible
+                }
+            }
         }
     }
 
     fun confirm() {
         val question = _question.value ?: return
-        _question.value = null
-        viewModelScope.launch { removal.remove(question.ids, canUndo = false) }
+        cancel()
+        viewModelScope.launch {
+            access.ifVisible(question.ids) { removal.remove(question.ids, canUndo = false) }
+        }
     }
 
     fun cancel() {
+        asking?.cancel()
         _question.value = null
     }
 
     fun undo(novels: RemovedNovels) {
-        viewModelScope.launch { removal.undo(novels) }
+        viewModelScope.launch { access.ifVisible(novels.ids, favorite = false) { removal.undo(novels) } }
     }
 
     suspend fun isCurrent(novels: RemovedNovels): Boolean = removal.isCurrent(novels)
@@ -75,7 +96,7 @@ fun LibraryRemovalHost(
     onRemoved: (Set<Long>) -> Unit = {},
     viewModel: LibraryRemovalViewModel = hiltViewModel(),
 ) {
-    val question by viewModel.question.collectAsStateWithLifecycle()
+    val question by viewModel.question.collectAsState()
     val removed by viewModel.removed.collectAsStateWithLifecycle()
     question?.let { RemoveFromLibraryDialog(it, onConfirm = viewModel::confirm, onDismiss = viewModel::cancel) }
 

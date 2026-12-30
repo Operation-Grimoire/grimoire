@@ -69,6 +69,7 @@
     <string name="hidden_title">Kategori tersembunyi</string>
     <string name="hidden_setup_benefit">Sembunyikan kategori dengan PIN</string>
     <string name="hidden_setup_pin_summary">PIN diperlukan untuk menyembunyikan kategori dan membukanya nanti.</string>
+    <string name="hidden_book_needs_pin">Buku ini berada dalam kategori tersembunyi. Atur PIN untuk membukanya.</string>
     <string name="hidden_setup_pin_action">Atur PIN</string>
     <string name="hidden_locked">Terkunci</string>
     <string name="hidden_locked_summary">Buka kunci untuk mengelola kategori tersembunyi.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">Pulihkan cadangan?</string>
     <string name="backup_restore_message">Cadangan akan digabungkan ke pustaka Anda saat ini. Entri yang ada tetap disimpan; entri baru ditambahkan dan progres baca digabungkan.</string>
     <plurals name="backup_saved"><item quantity="other">%1$s disimpan (%2$d novel)</item></plurals>
-    <plurals name="backup_restored"><item quantity="other">%1$d novel, %2$d bab dipulihkan</item></plurals>
+    <string name="backup_restored">Berhasil dipulihkan · %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Folder ini tidak dapat digunakan. Pilih lagi.</string>
     <string name="backup_create_file_failed">Tidak dapat menyimpan cadangan</string>
     <string name="backup_read_file_failed">Tidak dapat membaca file ini. Pilih file cadangan Grimoire.</string>
     <string name="backup_failed">Pencadangan gagal</string>
     <string name="backup_newer_version">Cadangan ini dari versi Grimoire yang lebih baru. Perbarui aplikasi untuk memulihkannya.</string>
+    <string name="restore_settings_failed">Koleksi berhasil dipulihkan. Setelan tidak dapat dipulihkan.</string>
+    <string name="restore_retry_settings">Coba lagi untuk setelan saja</string>
     <string name="restore_failed">Pemulihan gagal</string>
 
     <!-- Data management -->

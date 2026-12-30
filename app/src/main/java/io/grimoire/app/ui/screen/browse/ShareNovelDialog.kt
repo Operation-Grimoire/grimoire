@@ -53,6 +53,7 @@ internal fun ShareNovelDialog(
     data: io.grimoire.app.util.NovelShareData,
     novelUrl: String,
     showCopyLink: Boolean,
+    canShare: () -> Boolean,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -109,6 +110,7 @@ internal fun ShareNovelDialog(
                 if (showCopyLink) {
                     OutlinedButton(
                         onClick = {
+                            if (!canShare()) return@OutlinedButton
                             copyToClipboard(context, novelUrl)
                             Toast.makeText(context, context.getString(R.string.share_link_copied), Toast.LENGTH_SHORT).show()
                         },
@@ -126,7 +128,7 @@ internal fun ShareNovelDialog(
                     }
                 }
                 Button(
-                    onClick = { previewUri?.let { shareImage(context, it) } },
+                    onClick = { if (canShare()) previewUri?.let { shareImage(context, it) } },
                     enabled = previewUri != null,
                     modifier = Modifier
                         .weight(1f)

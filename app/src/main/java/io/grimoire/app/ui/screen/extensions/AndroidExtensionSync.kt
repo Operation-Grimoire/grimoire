@@ -65,7 +65,7 @@ internal fun projectOffers(
     session: ExtensionSessionState,
     repos: List<RepoEntity>,
     installed: Set<String>,
-    access: OfferPrivacy?,
+    access: OfferAccess?,
     revisions: Map<String, Long>,
     cached: (String) -> List<RemoteExtension>?,
 ): ExtensionSyncState {
@@ -89,7 +89,7 @@ internal fun projectOffers(
     val available = catalogs.entries.groupBy { localAddresses.identity(it.key)!! }
         .mapValues { (_, lists) -> lists.flatMapTo(hashSetOf()) { it.value.keys } }
     fun planned(without: Set<String>) = ExtensionSyncReconciler.plan(
-        ANDROID, choices.enabled, access.locked, cloud.repos, cloud.sources,
+        ANDROID, choices.enabled, hiddenLocked = false, cloud.repos, cloud.sources,
         repos.map { ReconcilerLocalRepo(it.indexUrl, it.enabled, it.name) }, installed,
         dismissedRepoIds = without, dismissedSourceIds = without,
         availablePackagesByRepoId = available,
@@ -144,7 +144,7 @@ internal class ExtensionOfferInputs @Inject constructor(
     val manager: ExtensionManager,
     val indexes: ExtensionIndexFetcher,
     val installs: ExtensionInstallCoordinator,
-    val privacy: ExtensionOfferPrivacy,
+    val accountAccess: ExtensionOfferAccess,
     preferences: AppPreferences,
 ) {
     private val mode = preferences.extensionInstaller.changes()
@@ -152,7 +152,7 @@ internal class ExtensionOfferInputs @Inject constructor(
     fun installed() = manager.installedExtensions.value.mapTo(hashSetOf()) { it.info.packageName }
 
     fun observe(session: ExtensionSessionState) = combine(
-        repos.reposFlow, privacy.state, indexes.changes, manager.installedExtensions, mode,
+        repos.reposFlow, accountAccess.state, indexes.changes, manager.installedExtensions, mode,
     ) { rows, access, revisions, _, installer ->
         manager.awaitReady()
         projectOffers(session, rows, installed(), access, revisions, indexes::loadCached)
@@ -160,7 +160,7 @@ internal class ExtensionOfferInputs @Inject constructor(
     }
 }
 
-/** Account and consent are already in memory. Drop every catalog, privacy and
+/** Account and consent are already in memory. Drop every catalog, account and
  * installer preference subscription as soon as the owner goes away or switches off. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun Flow<ExtensionSessionState?>.observeExtensionOffers(
@@ -182,7 +182,7 @@ internal class AndroidExtensionSync @Inject constructor(
     private val inputs by lazy(dependencies::get)
     private val repos get() = inputs.repos
     private val indexes get() = inputs.indexes
-    private val privacy get() = inputs.privacy
+    private val accountAccess get() = inputs.accountAccess
 
     // The installer can outlive the screen. Once started, observe the in-memory
     // owner until process exit so a background result can still check its guard.
@@ -200,7 +200,7 @@ internal class AndroidExtensionSync @Inject constructor(
         val tokens = if (offer.newRepo) setOf(binding.row.repoId)
             else binding.row.extensions.mapTo(hashSetOf()) { it.sourceId }
         scope.launch {
-            if (binding.current(lane.state.value) && privacy.state.value?.allows(binding.owner.account) == true) {
+            if (binding.current(lane.state.value) && accountAccess.state.value?.allows(binding.owner.account) == true) {
                 lane.dismiss(binding.owner, tokens)
             }
         }
@@ -209,14 +209,14 @@ internal class AndroidExtensionSync @Inject constructor(
     override fun restore(offer: DismissedOffer) {
         val owner = offer.owner ?: return
         scope.launch {
-            if (privacy.state.value?.allows(owner.account) == true) lane.restore(owner, setOf(offer.token))
+            if (accountAccess.state.value?.allows(owner.account) == true) lane.restore(owner, setOf(offer.token))
         }
     }
 
     private fun OfferRequest.checked(): OfferBinding {
         requireCurrent()
         val binding = offer.binding ?: throw ChangedOffer()
-        if (!binding.current(lane.state.value) || access != privacy.state.value ||
+        if (!binding.current(lane.state.value) || access != accountAccess.state.value ||
             (indexes.changes.value[offer.endpoint.url] ?: 0L) != binding.revision
         ) throw ChangedOffer()
         return binding
@@ -230,7 +230,7 @@ internal class AndroidExtensionSync @Inject constructor(
         ) ?: throw ChangedOffer()
         val fresh = lane.fresh(binding.owner) ?: throw ChangedOffer()
         val rows = repos.reposFlow.first()
-        val current = projectOffers(fresh, rows, inputs.installed(), privacy.state.value, indexes.changes.value, indexes::loadCached)
+        val current = projectOffers(fresh, rows, inputs.installed(), accountAccess.state.value, indexes.changes.value, indexes::loadCached)
             .offers.singleOrNull { it == offer }?.binding ?: throw ChangedOffer()
         checked()
         val valid = if (selection == null) snapshot.verifyFetch(
@@ -251,7 +251,7 @@ internal class AndroidExtensionSync @Inject constructor(
                 indexes.fetch(request.offer.endpoint.url, cache = false) { request.checked() }.getOrThrow()
             }
             val watch = launch(start = CoroutineStart.UNDISPATCHED) {
-                merge(lane.state.map { Unit }, privacy.state.map { Unit }, state.map { Unit }).first {
+                merge(lane.state.map { Unit }, accountAccess.state.map { Unit }, state.map { Unit }).first {
                     runCatching { request.checked() }.isFailure
                 }
                 load.cancel()

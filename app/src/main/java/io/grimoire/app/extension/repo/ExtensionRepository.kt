@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -105,43 +108,50 @@ class ExtensionRepository @Inject constructor(
         return resolved
     }
 
-    /**
-     * Lightweight local re-merge against the cached index with no network I/O.
-     * Used after private installs or removals so the UI flips immediately.
-     */
-    suspend fun remerge(reloadCatalogs: Boolean = false) {
-        val installed = extensionManager.installedExtensions.value
-            .associateBy { it.info.packageName }
-        val remote = if (!reloadCatalogs && lastRemoteByPkg.isNotEmpty()) {
-            lastRemoteByPkg.mapValues { it.value.first }
-        } else {
-            val cached = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
-            for (repo in repoDao.getEnabled()) {
-                fetcher.loadCached(repo.indexUrl)?.forEach { cached[it.pkg] = it to repo }
-            }
-            if (cached.isNotEmpty()) lastRemoteByPkg = cached
-            cached.mapValues { it.value.first }
+    // Serialize publication (including the disk cache), never network requests.
+    private val publication = Mutex()
+    private var generation = 0L
+
+    private fun publish(entries: Map<String, Pair<RemoteExtension, RepoEntity>>) {
+        lastRemoteByPkg = entries
+        val installed = extensionManager.installedExtensions.value.associateBy { it.info.packageName }
+        _items.value = merge(installed, entries.mapValues { it.value.first })
+        _loaded.value = true
+    }
+
+    private fun cachedEntries(repos: List<RepoEntity>) = buildMap<String, Pair<RemoteExtension, RepoEntity>> {
+        for (repo in repos) {
+            fetcher.loadCached(repo.indexUrl)?.forEach { put(it.pkg, it to repo) }
         }
-        _items.value = merge(installed, remote)
+    }
+
+    /** An install changes the merge, not the outstanding request for fresher indexes. */
+    suspend fun remerge(reloadCatalogs: Boolean = false) = withContext(Dispatchers.IO) {
+        publication.withLock {
+            if (reloadCatalogs) {
+                generation++
+                _isFetching.value = false
+            }
+            publish(if (reloadCatalogs || !_loaded.value) cachedEntries(repoDao.getEnabled()) else lastRemoteByPkg)
+        }
     }
 
     suspend fun refresh() {
-        _isFetching.value = true
+        val request = publication.withLock {
+            _isFetching.value = true
+            ++generation
+        }
         try {
             extensionManager.refresh()
-            val installed = extensionManager.installedExtensions.value
-                .associateBy { it.info.packageName }
             val enabledRepos = repoDao.getEnabled()
 
             // Fast path: emit installed extensions and any cached index immediately,
             // so what is on the device never waits for the network.
-            val cached = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
-            for (repo in enabledRepos) {
-                fetcher.loadCached(repo.indexUrl)?.forEach { cached[it.pkg] = it to repo }
+            val cached = withContext(Dispatchers.IO) { cachedEntries(enabledRepos) }
+            publication.withLock {
+                if (generation != request) return
+                publish(cached)
             }
-            if (cached.isNotEmpty()) lastRemoteByPkg = cached
-            _items.value = merge(installed, cached.mapValues { it.value.first })
-            _loaded.value = true
 
             // Slow path: fetch fresh index, then re-emit.
             val fresh = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
@@ -149,7 +159,14 @@ class ExtensionRepository @Inject constructor(
             val authRequired = mutableListOf<RepoEntity>()
             var rateLimited = false
             for (repo in enabledRepos) {
-                fetcher.fetch(repo.indexUrl)
+                val response = fetcher.fetch(repo.indexUrl, cache = false) {}
+                val result = withContext(Dispatchers.IO) {
+                    publication.withLock {
+                        if (generation != request) return@withContext null
+                        response.mapCatching { list -> list.also { fetcher.remember(repo.indexUrl, it) } }
+                    }
+                } ?: return
+                result
                     .onSuccess { list -> list.forEach { fresh[it.pkg] = it to repo } }
                     .onFailure { e ->
                         Log.w(TAG, "Loading extension repository failed (${e.javaClass.simpleName})")
@@ -166,14 +183,22 @@ class ExtensionRepository @Inject constructor(
                     }
             }
 
-            _failedRepos.value = failed
-            _authRequiredRepos.value = authRequired
-            _rateLimited.value = rateLimited
-            lastRemoteByPkg = fresh
-            _items.value = merge(installed, fresh.mapValues { it.value.first })
+            publication.withLock {
+                if (generation != request) return
+                _failedRepos.value = failed
+                _authRequiredRepos.value = authRequired
+                _rateLimited.value = rateLimited
+                publish(fresh)
+            }
         } finally {
-            _loaded.value = true
-            _isFetching.value = false
+            withContext(NonCancellable) {
+                publication.withLock {
+                    if (generation == request) {
+                        _loaded.value = true
+                        _isFetching.value = false
+                    }
+                }
+            }
         }
     }
 
@@ -232,19 +257,24 @@ class ExtensionRepository @Inject constructor(
         if (wanted.isEmpty()) return emptyList()
 
         extensionManager.refresh()
-        val installed = extensionManager.extensions.value.associateBy { it.info.packageName }
-
+        val request = publication.withLock { generation }
         val remotes = mutableMapOf<String, Pair<RemoteExtension, RepoEntity>>()
         for (repo in repoDao.getEnabled()) {
-            val list = fetcher.loadCached(repo.indexUrl) ?: fetcher.fetch(repo.indexUrl).getOrNull()
+            val list = fetcher.loadCached(repo.indexUrl) ?: run {
+                val fetched = fetcher.fetch(repo.indexUrl, cache = false) {}.getOrNull() ?: return@run null
+                // Install needs the supplying repository. Fill a missing cache only.
+                withContext(Dispatchers.IO) {
+                    publication.withLock {
+                        fetcher.loadCached(repo.indexUrl) ?: if (generation == request) {
+                            runCatching { fetcher.remember(repo.indexUrl, fetched) }.getOrNull()?.let { fetched }
+                        } else null
+                    }
+                }
+            }
             list?.forEach { remotes[it.pkg] = it to repo }
         }
-        if (remotes.isNotEmpty()) {
-            val updated = lastRemoteByPkg.toMutableMap()
-            updated.putAll(remotes)
-            lastRemoteByPkg = updated
-        }
-
+        // A group lookup is independent of the Extensions screen and its current refresh.
+        val installed = extensionManager.extensions.value.associateBy { it.info.packageName }
         return remotes.values
             .map { it.first }
             .filter { rem -> rem.novelUpdatesGroups.any { normalizeGroupKey(it) in wanted } }

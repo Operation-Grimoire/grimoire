@@ -29,8 +29,8 @@ class ExtensionOffersTest {
     private val endpoint = OfferEndpoint.Custom("https://example.org/index.json", "example.org", originalKey)
     private val custom = RepoOffer("repo", "Library", listOf(item, second), endpoint)
     private val state = ExtensionSyncState("a", ExtensionChoices(true, true), listOf(custom))
-    private val open = OfferPrivacy("a", false)
-    private val privacy = MutableStateFlow<OfferPrivacy?>(open)
+    private val open = OfferAccess("a")
+    private val accountAccess = MutableStateFlow<OfferAccess?>(open)
     private var listed = listOf(item, item.copy(pkg = "unrequested"))
     private var requests = 0
     private var installs = 0
@@ -51,7 +51,7 @@ class ExtensionOffersTest {
             duringInstall()
         }
     }
-    private fun request(repo: RepoOffer = custom) = OfferRequest(sync, privacy, open, state.account, repo)
+    private fun request(repo: RepoOffer = custom) = OfferRequest(sync, accountAccess, open, state.account, repo)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test fun closingASubmittingReviewCancelsAndForgetsOnlyThatSubmission() = runBlocking {
@@ -84,15 +84,10 @@ class ExtensionOffersTest {
         }
     }
 
-    @Test fun offersRequireKnownPrivacyAndUnlockWhenHiddenCategoriesOrPinExist() {
+    @Test fun offersRequireTheActiveAccountAndConsent() {
+        assertEquals(listOf(custom), state.visibleOffers(open))
         assertTrue(state.visibleOffers(null).isEmpty())
         assertTrue(state.copy(choices = ExtensionChoices()).visibleOffers(open).isEmpty())
-        for (hidden in listOf(false, true)) {
-            for (pin in listOf(false, true)) {
-                assertEquals(hidden || pin, state.visibleOffers(OfferPrivacy("a", offersLocked(false, pin, hidden))).isEmpty())
-                assertEquals(listOf(custom), state.visibleOffers(OfferPrivacy("a", offersLocked(true, pin, hidden))))
-            }
-        }
     }
 
     @Test fun accountChoiceBlocksTheAdapterEvenWithNoLibrary() {
@@ -103,9 +98,9 @@ class ExtensionOffersTest {
             signedIn.copy(signOutPending = true), signedIn.copy(account = AccountState.SignedOut),
         )) {
             assertNull(blocked.extensionSubject())
-            assertTrue(state.visibleOffers(OfferPrivacy(blocked.extensionSubject(), false)).isEmpty())
+            assertTrue(state.visibleOffers(OfferAccess(blocked.extensionSubject())).isEmpty())
         }
-        assertTrue(state.visibleOffers(OfferPrivacy("other", false)).isEmpty())
+        assertTrue(state.visibleOffers(OfferAccess("other")).isEmpty())
     }
 
     @Test fun keysAreFrozenFromExactly32Bytes() {
@@ -118,13 +113,13 @@ class ExtensionOffersTest {
         assertTrue(runCatching { OfferKey.fromBytes(ByteArray(33)) }.isFailure)
     }
 
-    @Test fun shortcutRequiresOnePackageAndTheExactEnabledAddress() {
+    @Test fun shortcutRequiresOnePackageAndTheExactEnabledOfficialAddress() {
         val one = custom.copy(extensions = listOf(item))
         val local = one.copy(localUrl = endpoint.url)
         assertFalse(one.direct)
         assertFalse(local.direct)
         assertFalse(local.copy(localEnabled = true, localUrl = endpoint.url.uppercase()).direct)
-        assertTrue(local.copy(localEnabled = true).direct)
+        assertFalse(local.copy(localEnabled = true).direct)
         assertFalse(custom.copy(localUrl = endpoint.url, localEnabled = true).direct)
         val official = one.copy(endpoint = OfferEndpoint.Official)
         assertFalse(official.direct)
@@ -152,7 +147,7 @@ class ExtensionOffersTest {
         val guard = req.installGuard { true }
         assertTrue(guard())
         assertFalse(req.installGuard { false }())
-        privacy.value = OfferPrivacy("a", true)
+        accountAccess.value = OfferAccess(null)
         assertFalse(guard())
     }
 
@@ -174,8 +169,8 @@ class ExtensionOffersTest {
             assertTrue(runCatching { original.install(listOf(item), reviewed) }.isFailure)
         }
         sync.state.value = state
-        for (access in listOf(null, OfferPrivacy("a", true), OfferPrivacy("a", false, 2))) {
-            privacy.value = access
+        for (access in listOf(null, OfferAccess(null), OfferAccess("a", 2))) {
+            accountAccess.value = access
             assertTrue(runCatching { original.review() }.isFailure)
             assertTrue(runCatching { original.install(listOf(item), reviewed) }.isFailure)
         }
@@ -183,10 +178,10 @@ class ExtensionOffersTest {
         assertEquals(0, installs)
     }
 
-    @Test fun lockDuringReviewDiscardsResponseAndChangedSelectionCannotInstall() = runBlocking {
-        duringReview = { privacy.value = OfferPrivacy("a", true) }
+    @Test fun signOutDuringReviewDiscardsResponseAndChangedSelectionCannotInstall() = runBlocking {
+        duringReview = { accountAccess.value = OfferAccess(null) }
         assertTrue(runCatching { request().review() }.isFailure)
-        privacy.value = open
+        accountAccess.value = open
         assertTrue(runCatching { request().install(listOf(item.copy(pkg = "other"))) }.isFailure)
         val pinned = custom.copy(extensions = listOf(item.copy(signerSha256 = originalKey)))
         sync.state.value = state.copy(offers = listOf(pinned))
@@ -265,9 +260,9 @@ class ExtensionOffersTest {
         assertTrue(runCatching { reviewSelection(pinnedRequest(true)) }.exceptionOrNull() is ChangedOffer)
     }
 
-    @Test fun privacyKeepsWatchingAfterTheScreenCollectorIsGone() = runBlocking {
-        val source = MutableStateFlow(open)
-        val service = ExtensionOfferPrivacy(this, source)
+    @Test fun accountAccessKeepsWatchingAfterTheScreenCollectorIsGone() = runBlocking {
+        val source = MutableStateFlow(AccountSyncState(AccountState.SignedIn(AccountInfo("a", null, null))))
+        val service = ExtensionOfferAccess(this, source)
         try {
             val screen = launch { service.state.collect() }
             val access = withTimeout(2000) { service.state.first { it != null }!! }
@@ -275,23 +270,12 @@ class ExtensionOffersTest {
             val guard = req.installGuard { true }
             screen.cancelAndJoin()
             assertTrue(guard())
-            source.value = open.copy(locked = true)
-            withTimeout(2000) { service.state.first { it?.locked == true } }
+            source.value = AccountSyncState(AccountState.SignedOut)
+            withTimeout(2000) { service.state.first { it?.account == null } }
             assertFalse(guard())
         } finally {
             coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.cancel() }
         }
-    }
-
-    @Test fun theLockIsNamedOnlyWhenThereIsSomethingToUnlockAndNeverDependsOnAnOffer() {
-        for (offers in listOf(emptyList(), listOf(custom))) for (hidden in listOf(false, true)) for (pin in listOf(false, true)) {
-            val page = state.copy(offers = offers)
-            assertEquals(hidden || pin, page.offersLocked(OfferPrivacy("a", offersLocked(false, pin, hidden))))
-            assertFalse(page.offersLocked(OfferPrivacy("a", offersLocked(true, pin, hidden))))
-        }
-        assertFalse(state.offersLocked(null))
-        assertFalse(state.offersLocked(OfferPrivacy(null, true)))
-        assertFalse(state.copy(choices = ExtensionChoices(false, true)).offersLocked(OfferPrivacy("a", true)))
     }
 
     @Test fun onlyAnOfferOfTheEnabledOfficialRepositoryHasAPicture() {

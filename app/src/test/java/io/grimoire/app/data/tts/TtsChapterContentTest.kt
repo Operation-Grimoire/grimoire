@@ -14,6 +14,24 @@ import org.junit.Test
 import java.util.Locale
 
 class TtsChapterContentTest {
+    @Test fun playbackBelongsToTheBookEvenWhenTheSourceIsUnavailable() {
+        val here = ChapterEntity(novelId = 1, url = "/chapter", name = "Chapter")
+        val other = here.copy(novelId = 2)
+        val player = content.nowPlaying
+        assertEquals(true, player.matches("source", here))
+        assertEquals(false, player.matches("source", other))
+        assertEquals(false, player.matches("other-source", here))
+        assertEquals(false, player.matches("source", here.copy(url = "/another")))
+        assertEquals(true, player.copy(pkg = "").matches("", here))
+        assertEquals(false, player.copy(pkg = "").matches("", other))
+        for (state in TtsPlaybackState.entries) {
+            val active = state in listOf(TtsPlaybackState.LOADING, TtsPlaybackState.PLAYING, TtsPlaybackState.PAUSED)
+            assertEquals(active, player.activeFor("source", here, state))
+            assertEquals(false, player.activeFor("source", other, state))
+            assertEquals(false, player.activeFor("source", null, state))
+        }
+    }
+
     private val content = TtsChapterContent(TtsNowPlaying("source", 1, "Book", "/chapter", "Chapter"),
         LoadedChapter(emptyList(), ChapterOrigin.SOURCE))
 

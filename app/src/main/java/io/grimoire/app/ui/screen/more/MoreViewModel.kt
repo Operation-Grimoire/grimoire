@@ -18,6 +18,7 @@ import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.reading.ReadingWeeks
 import io.grimoire.app.data.reading.readTimesSince
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.whileShelvesVisible
 import io.grimoire.app.extension.repo.ExtensionRepository
 import io.grimoire.app.util.currentDay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -103,7 +104,7 @@ class MoreViewModel @Inject constructor(
         .flatMapLatest {
             chapterDao.getActiveDownloadCount(it, ChapterDownloadStatus.IN_FLIGHT_ORDINALS.toList())
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+        .stateIn(viewModelScope, whileShelvesVisible(authManager.isUnlocked), 0)
 
     /**
      * Null until everything has been read, so all lines appear at once. Like the dot on the More

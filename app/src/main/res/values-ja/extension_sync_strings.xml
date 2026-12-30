@@ -36,7 +36,6 @@
     <string name="extsync_bad_address">このスマートフォンではリポジトリのアドレスをそのまま使用できません。変更はありません。</string>
     <string name="extsync_dismissed">見送った提案</string>
     <string name="extsync_show_again">再表示</string>
-    <string name="extsync_locked">非表示カテゴリのロックを解除すると提案が表示されます。</string>
     <string name="extsync_repository">リポジトリ</string>
     <string name="extsync_extension">拡張機能</string>
 </resources>

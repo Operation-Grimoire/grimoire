@@ -202,7 +202,7 @@ fun ManageCategoriesScreen(
         }
     }
 
-    if (showUnlock) {
+    if (showUnlock && hasPin && !isUnlocked) {
         HiddenCategoriesUnlockDialog(
             biometricEnabled = biometricEnabled,
             onVerifyPin = { pin -> viewModel.verifyAndUnlock(pin).also { if (it) hideAfterUnlock() } },

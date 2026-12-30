@@ -68,6 +68,7 @@
     <string name="hidden_title">หมวดหมู่ที่ซ่อน</string>
     <string name="hidden_setup_benefit">ซ่อนหมวดหมู่ด้วย PIN</string>
     <string name="hidden_setup_pin_summary">ต้องมี PIN เพื่อซ่อนหมวดหมู่และปลดล็อกภายหลัง</string>
+    <string name="hidden_book_needs_pin">หนังสือเล่มนี้อยู่ในหมวดหมู่ที่ซ่อนอยู่ ตั้งค่า PIN เพื่อเปิดหนังสือ</string>
     <string name="hidden_setup_pin_action">ตั้ง PIN</string>
     <string name="hidden_locked">ล็อกอยู่</string>
     <string name="hidden_locked_summary">ปลดล็อกเพื่อจัดการหมวดหมู่ที่ซ่อน</string>
@@ -99,12 +100,14 @@
     <string name="backup_restore_title">กู้คืนข้อมูลสำรองไหม?</string>
     <string name="backup_restore_message">ข้อมูลสำรองจะถูกรวมเข้ากับคลังปัจจุบันของคุณ รายการที่มีอยู่จะยังคงอยู่ รายการใหม่จะถูกเพิ่ม และความคืบหน้าการอ่านจะถูกรวมเข้าด้วยกัน</string>
     <plurals name="backup_saved"><item quantity="other">บันทึก %1$s แล้ว (นิยาย %2$d เรื่อง)</item></plurals>
-    <plurals name="backup_restored"><item quantity="other">กู้คืนนิยาย %1$d เรื่อง %2$d ตอน</item></plurals>
+    <string name="backup_restored">กู้คืนนิยาย %1$s และ %2$s แล้ว</string>
     <string name="backup_folder_inaccessible">ใช้โฟลเดอร์นี้ไม่ได้ เลือกอีกครั้ง</string>
     <string name="backup_create_file_failed">บันทึกข้อมูลสำรองไม่ได้</string>
     <string name="backup_read_file_failed">อ่านไฟล์นี้ไม่ได้ เลือกไฟล์สำรองข้อมูลของ Grimoire</string>
     <string name="backup_failed">สำรองข้อมูลไม่สำเร็จ</string>
     <string name="backup_newer_version">ข้อมูลสำรองนี้มาจาก Grimoire เวอร์ชันใหม่กว่า อัปเดตแอปเพื่อกู้คืน</string>
+    <string name="restore_settings_failed">กู้คืนคลังหนังสือแล้ว แต่กู้คืนการตั้งค่าไม่ได้</string>
+    <string name="restore_retry_settings">ลองกู้คืนเฉพาะการตั้งค่าอีกครั้ง</string>
     <string name="restore_failed">กู้คืนไม่สำเร็จ</string>
 
     <!-- Data management -->

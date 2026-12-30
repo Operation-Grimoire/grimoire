@@ -19,6 +19,19 @@ internal fun resolveSourceId(sourceId: Long, novelUrl: String, sources: List<Ins
     return sources.singleOrNull { it.baseUrl?.toHttpUrlOrNull()?.host == host }?.id
 }
 
+/** Count a book present on both sides once. A collision must keep both original identities. */
+internal fun restoreSourceIds(
+    keys: List<Pair<Long, String>>,
+    sources: List<InstalledSourceIdentity>,
+    existing: Set<Pair<Long, String>> = emptySet(),
+): Map<Pair<Long, String>, Long> {
+    val resolved = (existing + keys).associateWith { (id, url) -> resolveSourceId(id, url, sources) ?: id }
+    val counts = resolved.entries.groupingBy { (key, target) -> target to key.second }.eachCount()
+    return resolved.mapValues { (key, target) ->
+        if (key !in existing && counts[target to key.second] == 1) target else key.first
+    }
+}
+
 internal fun planSourceIdMigration(
     novels: List<NovelEntity>,
     sources: List<InstalledSourceIdentity>,

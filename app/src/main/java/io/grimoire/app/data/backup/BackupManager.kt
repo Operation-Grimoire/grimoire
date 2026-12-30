@@ -18,7 +18,7 @@ import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.app.data.local.InstalledSourceIdentity
 import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY
 import io.grimoire.app.data.local.SourceIdMigrator
-import io.grimoire.app.data.local.resolveSourceId
+import io.grimoire.app.data.local.restoreSourceIds
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.NuBookmarkDao
@@ -58,8 +58,15 @@ sealed class BackupResult {
     data class Failure(val error: BackupError, val retryable: Boolean = true) : BackupResult()
 }
 
+/** Held only for the lifetime of the restore result. No library rows or URI grant are needed to retry. */
+class PendingBackupSettings internal constructor(internal val preferences: List<BackupPreference>)
+
 sealed class RestoreResult {
-    data class Success(val novelCount: Int, val chapterCount: Int) : RestoreResult()
+    data class Success(
+        val novelCount: Int,
+        val chapterCount: Int,
+        val pendingSettings: PendingBackupSettings? = null,
+    ) : RestoreResult()
     data class Failure(val error: BackupError) : RestoreResult()
 }
 
@@ -243,7 +250,7 @@ class BackupManager @Inject constructor(
         out.writeUtf8(",\"categories\":")
         json.encodeToStream(
             ListSerializer(BackupCategory.serializer()),
-            categories.map { BackupCategory(it.name, it.order, it.isDefault, it.isHidden) },
+            categories.map { BackupCategory(it.name, it.order, it.isDefault, it.isHidden, it.id) },
             out,
         )
         out.writeUtf8(",\"repos\":")
@@ -272,7 +279,7 @@ class BackupManager @Inject constructor(
                 sourceId = n.sourceId,
                 url = n.url,
                 title = n.title,
-                thumbnailUrl = n.thumbnailUrl,
+                thumbnailUrl = portableCover(n.thumbnailUrl),
                 author = n.author,
                 description = n.description,
                 genres = n.genres,
@@ -280,6 +287,7 @@ class BackupManager @Inject constructor(
                 favorite = n.favorite,
                 lastUpdated = n.lastUpdated,
                 chapterSortOrder = n.chapterSortOrder,
+                categoryRef = n.categoryId,
                 categoryName = n.categoryId?.let { categoryById[it]?.name },
                 lastReadAt = n.lastReadAt,
                 rating = n.rating,
@@ -290,7 +298,7 @@ class BackupManager @Inject constructor(
                 autoDownloadNewChapters = n.autoDownloadNewChapters,
                 language = n.language,
                 readerTextAlign = n.readerTextAlign,
-                customCoverUrl = n.customCoverUrl,
+                customCoverUrl = portableCover(n.customCoverUrl),
                 overrideTitle = n.overrideTitle,
                 overrideAuthor = n.overrideAuthor,
                 overrideDescription = n.overrideDescription,
@@ -308,9 +316,8 @@ class BackupManager @Inject constructor(
     /**
      * Snapshot portable DataStore preferences, tagged by runtime value type.
      * Credential-bearing keys are excluded: a backup is plaintext JSON the
-     * user may park in shared storage or a cloud drive. Old backups that do
-     * contain such a key still restore it ([restorePreferences] stays
-     * permissive) — the exclusion only stops new exports from leaking.
+     * user may park in shared storage or a cloud drive. Older PIN records can only initialize an
+     * unconfigured device. Account bindings and other device state stay here.
      */
     private suspend fun dumpPreferences(): List<BackupPreference> =
         dataStore.data.first().asMap().mapNotNull { (key, value) ->
@@ -338,9 +345,21 @@ class BackupManager @Inject constructor(
     private suspend fun applyBackup(backup: BackupFile): RestoreResult.Success =
         sourceIdMigrator.withRestoreSources(backup.novels.any { it.sourceId != LOCAL_SOURCE_ID }) { sources ->
             val restored = database.withTransaction { applyDatabaseBackup(backup, sources) }
-            restorePreferences(backup.preferences)
-            restored
+            restored.copy(pendingSettings = applySettings(PendingBackupSettings(backup.preferences)))
         }
+
+    suspend fun retrySettings(pending: PendingBackupSettings): PendingBackupSettings? =
+        sourceIdMigrator.withRestoreSources(false) { applySettings(pending) }
+
+    private suspend fun applySettings(pending: PendingBackupSettings): PendingBackupSettings? = try {
+        restorePreferences(pending.preferences)
+        null
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Log.w(TAG, "Library restored but settings could not be saved", failure)
+        pending
+    }
 
     private suspend fun applyDatabaseBackup(
         backup: BackupFile,
@@ -348,38 +367,7 @@ class BackupManager @Inject constructor(
     ): RestoreResult.Success {
         var novelCount = 0
         var chapterCount = 0
-        val existingCategories = categoryDao.getAllOnce()
-        val existingByName = existingCategories.associateBy { it.name }
-        val existingDefault = existingCategories.firstOrNull { it.isDefault }
-        val categoryIdByName = mutableMapOf<String, Long>()
-        for (cat in backup.categories) {
-            val existing = existingByName[cat.name]
-            val id = when {
-                existing != null -> existing.id
-                // The app always has exactly one default category. Fold the backup's
-                // default into the one already present (carrying over its name/order)
-                // instead of inserting a second default row.
-                cat.isDefault && existingDefault != null -> {
-                    categoryDao.upsert(
-                        existingDefault.copy(
-                            name = cat.name,
-                            order = cat.order,
-                            isHidden = cat.isHidden,
-                        )
-                    )
-                    existingDefault.id
-                }
-                else -> categoryDao.upsert(
-                    CategoryEntity(
-                        name = cat.name,
-                        order = cat.order,
-                        isDefault = cat.isDefault,
-                        isHidden = cat.isHidden,
-                    )
-                )
-            }
-            categoryIdByName[cat.name] = id
-        }
+        val categories = categoryDao.restoreCategories(backup.categories)
 
         for (repo in backup.repos) {
             repoDao.saveDistinct(
@@ -404,11 +392,15 @@ class BackupManager @Inject constructor(
             )
         }
 
+        val targets = if (sources.isEmpty()) emptyMap() else restoreSourceIds(
+            backup.novels.map { it.sourceId to it.url }, sources,
+            novelDao.getAllKeys().mapTo(mutableSetOf()) { it.sourceId to it.url },
+        )
         for (savedNovel in backup.novels) {
-            val sourceId = resolveSourceId(savedNovel.sourceId, savedNovel.url, sources) ?: savedNovel.sourceId
+            val sourceId = targets[savedNovel.sourceId to savedNovel.url] ?: savedNovel.sourceId
             val novel = savedNovel.copy(sourceId = sourceId)
             val existing = novelDao.getBySourceUrl(novel.sourceId, novel.url)
-            val categoryId = novel.categoryName?.let { categoryIdByName[it] }
+            val categoryId = categories.target(novel, existing?.categoryId)
             val mergedNovel = mergeBackupNovel(novel, existing, categoryId) ?: continue
             val novelId = novelDao.upsert(mergedNovel)
             val effectiveId = if (existing != null && novelId == -1L) existing.id else novelId

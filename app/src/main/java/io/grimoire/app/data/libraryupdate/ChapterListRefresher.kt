@@ -3,6 +3,7 @@ package io.grimoire.app.data.libraryupdate
 import android.util.Log
 import androidx.room.withTransaction
 import io.grimoire.api.model.novel.Chapter
+import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.reading.ActiveReaderTracker
@@ -24,6 +25,9 @@ internal sealed interface ChapterRefresh {
 
     /** The novel is being read, and its chapters have other addresses now. Nothing was changed. */
     data object Busy : ChapterRefresh
+
+    /** A response to a later request has already been committed. */
+    data object Superseded : ChapterRefresh
 }
 
 /**
@@ -39,20 +43,32 @@ class ChapterListRefresher @Inject constructor(
     private val activeReader: ActiveReaderTracker,
     private val tts: TtsPlaybackManager,
 ) {
+    internal val requests = ChapterRequests()
+
+    /** A detail response can arrive after a newer refresh, too. */
+    internal suspend fun <T> saveDetails(request: ChapterRequests.Request, block: suspend () -> T): T? =
+        request.ifCurrent { database.withTransaction { block() } }
+
     /**
      * An open reader and read-aloud go through the list they started with, so addresses do not
      * change under them: the refresh then is [ChapterRefresh.Busy], and the next one applies it.
      * With [userAsked], it waits for the reader to close, and reading aloud stops.
      */
     internal suspend fun refresh(
+        request: ChapterRequests.Request,
         novelId: Long,
         sourcePackage: String,
         fetched: List<Chapter>,
         userAsked: Boolean = false,
+        status: NovelStatus = NovelStatus.UNKNOWN,
+        allowHidden: () -> Boolean = { true },
+        onAccepted: suspend (List<NewChapter>) -> Unit = {},
     ): ChapterRefresh {
         while (true) {
             // Once written, the illustrations follow at once, also when the page is left.
-            val result = withContext(NonCancellable) { refreshOnce(novelId, sourcePackage, fetched) }
+            val result = withContext(NonCancellable) {
+                request.apply { refreshOnce(novelId, sourcePackage, fetched, status, allowHidden, onAccepted) }
+            }
             if (result != ChapterRefresh.Busy || !userAsked) return result
             if (isReadAloud(novelId)) withContext(Dispatchers.Main.immediate) { tts.stop() }
             val rows = database.chapterDao().getChapterMetadataOnce(novelId).map { it.id }
@@ -62,11 +78,25 @@ class ChapterListRefresher @Inject constructor(
 
     private fun isReadAloud(novelId: Long) = tts.nowPlaying.value?.novelId == novelId
 
-    private suspend fun refreshOnce(novelId: Long, sourcePackage: String, fetched: List<Chapter>): ChapterRefresh {
+    private suspend fun refreshOnce(
+        novelId: Long,
+        sourcePackage: String,
+        fetched: List<Chapter>,
+        status: NovelStatus,
+        allowHidden: () -> Boolean,
+        onAccepted: suspend (List<NewChapter>) -> Unit,
+    ): ChapterRefresh {
         var moved = false
         // One transaction from the read to the write: what is read meanwhile is not lost, and two
         // refreshes at the same time do not both add the new chapters.
         val result = database.withTransaction {
+            // A page may have relocked while waiting for the source or the reader.
+            if (!allowHidden() && database.novelDao().catalogBook(novelId)?.hidden != false) {
+                return@withTransaction ChapterRefresh.Superseded
+            }
+            if (status == NovelStatus.COMPLETED && fetched.isEmpty()) {
+                return@withTransaction ChapterRefresh.Refused(ISSUE_NO_CHAPTERS)
+            }
             val chapterDao = database.chapterDao()
             finishMoves(novelId)
             // Metadata only: the downloaded text of a big library does not fit in memory.
@@ -87,9 +117,19 @@ class ChapterListRefresher @Inject constructor(
                 }
                 database.libraryUpdateDao().moveChapters(novelId, moves)
             }
-            ChapterRefresh.Applied(plan.newRows(inserted))
+            // A different, earlier response may have completed the book since these details arrived.
+            if (status != NovelStatus.UNKNOWN) database.novelDao().setSourceStatus(novelId, status.ordinal)
+            val news = plan.newRows(inserted)
+            onAccepted(news)
+            ChapterRefresh.Applied(news)
         }
-        if (moved) database.withTransaction { finishMoves(novelId) }
+        // Once committed, a file failure cannot make this generation unaccepted.
+        if (moved) try {
+            database.withTransaction { finishMoves(novelId) }
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            Log.w(TAG, "Could not finish moving illustrations for novel $novelId", failure)
+        }
         return result
     }
 

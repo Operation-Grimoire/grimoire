@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.app.R
 import io.grimoire.app.auth.account.AccountInfo
+import io.grimoire.app.auth.account.AccountProblem
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.ui.screen.settings.account.AccountSettingsContent
@@ -33,7 +34,7 @@ class ExtensionSyncUiTest {
     private val books = OfferedExtension("com.example.books", "Books", "en")
     private val tales = OfferedExtension("com.example.tales", "Tales", "en")
     private val endpoint = OfferEndpoint.Custom("https://example.org/index.json", "example.org")
-    private val privacy = MutableStateFlow<OfferPrivacy?>(OfferPrivacy("a", false))
+    private val accountAccess = MutableStateFlow<OfferAccess?>(OfferAccess("a"))
     private val repo = RepoOffer("repo", "Example", listOf(books, tales), endpoint)
     private val fake = FakeExtensionSync(ExtensionSyncState("a", ExtensionChoices(true, true), listOf(repo)))
     private fun label(res: Int, vararg args: Any) =
@@ -42,7 +43,7 @@ class ExtensionSyncUiTest {
     @Test fun reviewIsExplicitRetriesAndOnlyOffersAvailablePackages() {
         val response = CompletableDeferred<List<OfferedExtension>>()
         fake.reviewResult = { if (fake.reviews == 1) error("offline") else response.await() }
-        compose.setContent { ExtensionCatalog(fake, privacy) {} }
+        compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
         compose.waitForIdle()
         assertEquals(0, fake.reviews)
         compose.onNodeWithText(repo.name).performClick()
@@ -61,7 +62,7 @@ class ExtensionSyncUiTest {
         val selected = mutableListOf<List<String>>()
         fake.onInstall = { _, packages -> selected.add(packages) }
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ExtensionCatalog(fake, privacy) {} }
+        restoration.setContent { ExtensionCatalog(fake, accountAccess) {} }
         compose.onNodeWithText(repo.name).performClick()
         compose.onNodeWithText(tales.name).performClick()
         restoration.emulateSavedInstanceStateRestore()
@@ -78,7 +79,7 @@ class ExtensionSyncUiTest {
         val owner = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
         restoration.setContent {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                ExtensionCatalog(fake, privacy) {}
+                ExtensionCatalog(fake, accountAccess) {}
             }
         }
         compose.onNodeWithText(repo.name).performClick()
@@ -93,17 +94,38 @@ class ExtensionSyncUiTest {
         compose.onNodeWithText(books.name).assertIsOn()
     }
 
-    @Test fun oneAlreadyAddedInstallsDirectly() {
-        val one = repo.copy(localUrl = endpoint.url, localEnabled = true, extensions = listOf(books))
+    @Test fun oneOfficialExtensionInstallsDirectly() {
+        val one = official.copy(extensions = listOf(books))
         var installed = emptyList<String>()
         fake.onInstall = { _, packages -> installed = packages }
         fake.state.value = fake.state.value.copy(offers = listOf(one))
-        compose.setContent { ExtensionCatalog(fake, privacy) {} }
+        compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
         compose.onNodeWithText(label(R.string.action_install)).performClick()
         compose.runOnIdle {
             assertEquals(listOf(books.pkg), installed)
             assertEquals(0, fake.reviews)
         }
+    }
+
+    @Test fun signingOutDisablesTheButtonUntilSuccessOrRetry() {
+        val signedIn = AccountSyncState(AccountState.SignedIn(AccountInfo("a", null, null)))
+        val state = mutableStateOf(signedIn)
+        var attempts = 0
+        compose.setContent {
+            AccountSettingsContent(
+                state.value, null, {}, {}, { attempts++ }, {}, {}, {}, {}, {},
+            )
+        }
+        for (choice in listOf(false, true)) {
+            compose.runOnIdle { state.value = signedIn.copy(libraryChoice = choice, signingOut = true, signOutPending = true) }
+            compose.onNodeWithText(label(R.string.account_signing_out)).performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText(label(R.string.account_sign_out)).assertDoesNotExist()
+            compose.runOnIdle { state.value = signedIn.copy(libraryChoice = choice, problem = AccountProblem.CLEAR_FAILED) }
+            compose.onNodeWithText(label(R.string.account_problem_clear)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(label(R.string.action_retry)).performClick()
+            compose.onNodeWithText(label(R.string.account_sign_out)).assertIsEnabled()
+        }
+        compose.runOnIdle { assertEquals(2, attempts) }
     }
 
     @Test fun accountSwitchRequiresAnAdapterAndTogglesFromTheWholeRow() {
@@ -135,7 +157,7 @@ class ExtensionSyncUiTest {
             endpoint = OfferEndpoint.Official, localUrl = OfferEndpoint.Official.url, localEnabled = true,
         )
         fake.state.value = fake.state.value.copy(offers = listOf(official))
-        compose.setContent { ExtensionCatalog(fake, privacy) {} }
+        compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
         compose.onNodeWithText(repo.name).performClick()
         compose.onNodeWithText(endpoint.url).assertDoesNotExist()
         val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
@@ -144,20 +166,20 @@ class ExtensionSyncUiTest {
         compose.onNodeWithText(resources.getQuantityString(R.plurals.extsync_install, 1, 1)).assertIsEnabled()
     }
 
-    @Test fun offersAppearAtTheTopOnlyAfterPrivacyLoadsAndRelockClosesReview() {
-        privacy.value = null
+    @Test fun offersAppearAtTheTopForTheCurrentAccountAndSignOutClosesReview() {
+        accountAccess.value = null
         compose.setContent {
-            ExtensionCatalog(fake, privacy) {
+            ExtensionCatalog(fake, accountAccess) {
                 item(key = "installed") { androidx.compose.material3.Text("Installed") }
             }
         }
         compose.onNodeWithText(repo.name).assertDoesNotExist()
-        compose.runOnIdle { privacy.value = OfferPrivacy("a", false) }
+        compose.runOnIdle { accountAccess.value = OfferAccess("a") }
         compose.onNodeWithText(repo.name).assertIsDisplayed().performClick()
         compose.onNodeWithText(books.name).assertIsOn()
-        compose.runOnIdle { privacy.value = OfferPrivacy("a", true, 1) }
+        compose.runOnIdle { accountAccess.value = OfferAccess(null, 1) }
         compose.onNodeWithText(books.name).assertDoesNotExist()
-        compose.runOnIdle { privacy.value = OfferPrivacy("a", false, 2) }
+        compose.runOnIdle { accountAccess.value = OfferAccess("a", 2) }
         compose.onNodeWithText(books.name).assertDoesNotExist()
         compose.runOnIdle { assertEquals(1, fake.reviews) }
     }
@@ -166,7 +188,7 @@ class ExtensionSyncUiTest {
         val bad = repo.copy(endpoint = endpoint.copy(usable = false))
         val before = fake.state.value.copy(offers = listOf(bad))
         fake.state.value = before
-        compose.setContent { ExtensionCatalog(fake, privacy) {} }
+        compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
         compose.onNodeWithText(repo.name).performClick()
         compose.onNodeWithText(label(R.string.extsync_bad_address)).assertExists()
         compose.onNodeWithText(label(R.string.action_close)).performClick()
@@ -204,10 +226,10 @@ class ExtensionSyncUiTest {
             completed = true
         }
         if (direct) fake.state.value = fake.state.value.copy(
-            offers = listOf(repo.copy(localUrl = endpoint.url, localEnabled = true, extensions = listOf(books))),
+            offers = listOf(official.copy(extensions = listOf(books))),
         )
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ExtensionCatalog(fake, privacy) {} }
+        restoration.setContent { ExtensionCatalog(fake, accountAccess) {} }
         if (!direct) compose.onNodeWithText(repo.name).performClick()
         val action = if (direct) label(R.string.action_install) else label(R.string.extsync_add_install, 2)
         compose.onNodeWithText(action).performClick()
@@ -241,7 +263,7 @@ class ExtensionSyncUiTest {
 
     @Test fun enrolledCustomRepositoryDoesNotAskToAddOrDisplayInstallZero() {
         fake.state.value = fake.state.value.copy(offers = listOf(repo.copy(localUrl = endpoint.url, localEnabled = true)))
-        compose.setContent { ExtensionCatalog(fake, privacy) {} }
+        compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
         compose.onNodeWithText(repo.name).performClick()
         compose.onNodeWithText(label(R.string.extsync_warning, endpoint.host)).assertDoesNotExist()
         compose.onNodeWithText(books.name).performClick()
@@ -286,7 +308,7 @@ class ExtensionSyncUiTest {
                 state = AccountSyncState(AccountState.SignedIn(AccountInfo("a", null, null))),
                 bookLockerUsage = null, onNavigateBack = {}, onSignIn = {}, onSignOut = {},
                 onSyncNow = {}, onTakeLibrary = {}, onRetryRestore = {}, onForgetSavedSignIn = {},
-                onDismissProblem = {}, offerPrivacy = privacy.collectAsState().value,
+                onDismissProblem = {}, offerAccess = accountAccess.collectAsState().value,
             )
         }
     }
@@ -317,38 +339,19 @@ class ExtensionSyncUiTest {
         compose.runOnIdle { assertTrue(fake.state.value.choices.dismissed.isEmpty()) }
     }
 
-    @Test fun lockingClosesTheDismissedOffersAndUnlockingDoesNotOpenThemAgain() {
+    @Test fun leavingTheAccountClosesDismissedOffersAndReturningDoesNotReopenThem() {
         val repository = "${label(R.string.extsync_repository)}, ${repo.name}"
         fake.dismiss(repo)
         val row = label(R.string.extsync_dismissed)
         compose.setContent { AccountPage() }
         compose.onNodeWithText(row).performScrollTo().performClick()
         compose.onNodeWithContentDescription(repository).assertExists()
-        compose.runOnIdle { privacy.value = OfferPrivacy("a", true, 1) }
+        compose.runOnIdle { accountAccess.value = OfferAccess(null, 1) }
         compose.onNodeWithText(row).assertDoesNotExist()
         compose.onNodeWithContentDescription(repository).assertDoesNotExist()
-        compose.runOnIdle { privacy.value = OfferPrivacy("a", false, 2) }
+        compose.runOnIdle { accountAccess.value = OfferAccess("a", 2) }
         compose.onNodeWithText(row).assertExists()
         compose.onNodeWithContentDescription(repository).assertDoesNotExist()
-    }
-
-    @Test fun theLockIsExplainedUnderTheSwitchWhetherOrNotAnOfferWaits() {
-        val text = label(R.string.extsync_locked)
-        compose.setContent { AccountPage() }
-        compose.onNodeWithText(text).assertDoesNotExist()
-        compose.runOnIdle { privacy.value = OfferPrivacy("a", true, 1) }
-        compose.onNodeWithText(text).assertExists()
-        compose.runOnIdle { fake.state.value = fake.state.value.copy(offers = emptyList()) }
-        compose.onNodeWithText(text).assertExists()
-        compose.runOnIdle { fake.answer(false) }
-        compose.onNodeWithText(text).assertDoesNotExist()
-    }
-
-    @Test fun theExtensionsPageSaysNothingAboutTheLock() {
-        privacy.value = OfferPrivacy("a", true)
-        compose.setContent { ExtensionCatalog(fake, privacy) {} }
-        compose.onNodeWithText(label(R.string.extsync_locked)).assertDoesNotExist()
-        compose.onNodeWithText(repo.name).assertDoesNotExist()
     }
 
     private val iconUrl = "https://example.org/books.png"
@@ -378,7 +381,7 @@ class ExtensionSyncUiTest {
         val answer = CompletableDeferred<coil.request.ImageResult?>()
         fake.state.value = fake.state.value.copy(offers = listOf(official))
         withPictures({ answer.await() }) { asked ->
-            compose.setContent { ExtensionCatalog(fake, privacy) {} }
+            compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
             compose.waitUntil(5000) { asked.isNotEmpty() }
             compose.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
             val button = compose.onNodeWithText(label(R.string.action_install)).getUnclippedBoundsInRoot()
@@ -390,20 +393,21 @@ class ExtensionSyncUiTest {
         }
     }
 
-    @Test fun aHiddenOfferOrACustomRepositoryLoadsNoPicture() {
-        privacy.value = OfferPrivacy("a", true)
+    @Test fun anotherAccountsOfferOrACustomRepositoryLoadsNoPicture() {
+        accountAccess.value = OfferAccess(null)
         fake.state.value = fake.state.value.copy(offers = listOf(official))
         withPictures({ null }) { asked ->
-            compose.setContent { ExtensionCatalog(fake, privacy) {} }
+            compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
             compose.waitForIdle()
             assertTrue(asked.isEmpty())
             compose.runOnIdle {
-                privacy.value = OfferPrivacy("a", false, 1)
+                accountAccess.value = OfferAccess("a", 1)
                 fake.state.value = fake.state.value.copy(
                     offers = listOf(official.copy(endpoint = endpoint, localUrl = endpoint.url)),
                 )
             }
-            compose.onNodeWithText("EN", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithText(repo.name).performClick()
+            compose.onNodeWithText(books.name).assertIsOn()
             assertTrue(asked.isEmpty())
         }
     }

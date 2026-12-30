@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.Novel
-import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.preferences.BrowsePreferences
 import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.extension.ExtensionManager
@@ -73,16 +73,16 @@ class BrowseViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val repository: ExtensionRepository,
     private val extensionManager: ExtensionManager,
-    private val novelDao: NovelDao,
+    access: LibraryAccess,
     private val browsePreferences: BrowsePreferences,
 ) : ViewModel() {
 
     /** Resources in the in-app UI language, for error text surfaced to the screen. */
     private val localizedContext = AppLocale.wrap(context)
 
-    val libraryKeys: StateFlow<Set<Pair<Long, String>>> = novelDao.getFavoriteKeys()
+    val libraryKeys: StateFlow<Set<Pair<Long, String>>> = access.catalogFavorites()
         .map { keys -> keys.mapTo(HashSet(keys.size)) { it.sourceId to it.url } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /** Null until the first scan of installed extensions ends. */
     val installed: StateFlow<BrowseInstalledSources?> =

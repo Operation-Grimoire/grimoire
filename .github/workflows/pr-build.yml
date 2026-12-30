@@ -43,3 +43,6 @@ jobs:
           APP_GIT_SHA: ${{ github.event.pull_request.head.sha }}
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check required Android unit test results
+        run: python3 .github/scripts/android_integration.py --verify-unit-tests

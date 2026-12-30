@@ -3,6 +3,9 @@ package io.grimoire.app.data.sync
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import io.grimoire.app.auth.account.AccountInfo
+import io.grimoire.app.auth.account.AccountState
+import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.preferences.ExtensionChoices
 import io.grimoire.app.data.preferences.ExtensionSyncPreferences
@@ -10,9 +13,9 @@ import io.grimoire.app.extension.InstallSelection
 import io.grimoire.app.extension.StagedExtension
 import io.grimoire.app.extension.repo.RemoteExtension
 import io.grimoire.app.ui.screen.extensions.DismissedOffer
-import io.grimoire.app.ui.screen.extensions.ExtensionOfferPrivacy
+import io.grimoire.app.ui.screen.extensions.ExtensionOfferAccess
 import io.grimoire.app.ui.screen.extensions.ExtensionSyncState
-import io.grimoire.app.ui.screen.extensions.OfferPrivacy
+import io.grimoire.app.ui.screen.extensions.OfferAccess
 import io.grimoire.app.ui.screen.extensions.observeExtensionOffers
 import io.grimoire.app.ui.screen.extensions.projectOffers
 import io.grimoire.reading.sync.*
@@ -94,7 +97,7 @@ class AndroidExtensionLaneTest {
         lane.dismiss(owner, setOf(source))
         fun project(catalog: List<RemoteExtension>?) = projectOffers(
             lane.state.value!!.copy(cloud = ExtensionCloud(listOf(books), listOf(reader))),
-            listOf(repo), emptySet(), OfferPrivacy("owner", false), emptyMap(),
+            listOf(repo), emptySet(), OfferAccess("owner"), emptyMap(),
         ) { catalog }
         // Without the catalogue of the repository there is no offer to show.
         assertTrue(project(null).dismissed.isEmpty())
@@ -214,9 +217,9 @@ class AndroidExtensionLaneTest {
         assertTrue(db.rows("extension_pending").isEmpty())
     }
 
-    @Test fun signedOutAndDisabledSessionsCollectNoOfferOrPrivacyInputs() = runTest {
-        val access = MutableStateFlow(OfferPrivacy("owner", false))
-        val privacy = ExtensionOfferPrivacy(backgroundScope, access, lane.state.map { it?.choices?.enabled == true })
+    @Test fun signedOutAndDisabledSessionsCollectNoOfferOrAccountInputs() = runTest {
+        val access = MutableStateFlow(AccountSyncState(AccountState.SignedIn(AccountInfo("owner", null, null))))
+        val accountAccess = ExtensionOfferAccess(backgroundScope, access, lane.state.map { it?.choices?.enabled == true })
         val catalogs = MutableStateFlow(Unit)
         var starts = 0
         var rendered: ExtensionSyncState? = null
@@ -226,12 +229,12 @@ class AndroidExtensionLaneTest {
                 catalogs.map { ExtensionSyncState(session.owner.account, session.choices) }
             }.collect { rendered = it }
         }
-        backgroundScope.launch { privacy.state.collect() }
+        backgroundScope.launch { accountAccess.state.collect() }
         fun assertIdle() {
             runCurrent()
             assertEquals(0, catalogs.subscriptionCount.value)
             assertEquals(0, access.subscriptionCount.value)
-            assertFalse(privacy.state.value?.allows("owner") == true)
+            assertFalse(accountAccess.state.value?.allows("owner") == true)
         }
         assertIdle()
         assertNull(rendered)
@@ -244,7 +247,7 @@ class AndroidExtensionLaneTest {
         runCurrent()
         assertEquals(1, catalogs.subscriptionCount.value)
         assertEquals(1, access.subscriptionCount.value)
-        assertTrue(privacy.state.value!!.allows("owner"))
+        assertTrue(accountAccess.state.value!!.allows("owner"))
         lane.answer(lane.state.value!!.owner, false)
         assertIdle()
         assertEquals(ExtensionChoices(false, true), rendered!!.choices)
@@ -347,7 +350,7 @@ class AndroidExtensionLaneTest {
         assertEquals(2, db.rows("sync_extension_outbox").size)
     }
 
-    @Test fun projectionNeverFetchesAndBindsDirectConsentOnlyToTheLoadedCatalog() = runBlocking {
+    @Test fun projectionNeverFetchesAndOnlyOffersDirectInstallFromTheOfficialCatalog() = runBlocking {
         val engine = engine()
         lane.open("owner", engine, false) {}
         val stamp = Hlc(100, 0, "dev_" + "a".repeat(26))
@@ -355,12 +358,12 @@ class AndroidExtensionLaneTest {
         val parent = SyncRecord.Repo(id, true, "Books", AndroidRepoTarget(url), seq = 1, hlc = stamp)
         val cloud = ExtensionCloud(listOf(parent), listOf(source))
         val session = lane.state.value!!.copy(cloud = cloud)
-        val unlocked = OfferPrivacy("owner", false)
-        val review = projectOffers(session, emptyList(), emptySet(), unlocked, emptyMap()) { error("not enrolled") }
+        val ownerAccess = OfferAccess("owner")
+        val review = projectOffers(session, emptyList(), emptySet(), ownerAccess, emptyMap()) { error("not enrolled") }
         assertTrue(review.offers.single().newRepo)
         val item = RemoteExtension("Reader", pkg, "en", "https://books.example.org", 1, "1", "a.apk", "https://books.example.org/a.apk")
-        val direct = projectOffers(session, listOf(repo), emptySet(), unlocked, emptyMap()) { listOf(item) }
-        assertTrue(direct.offers.single().direct)
+        val direct = projectOffers(session, listOf(repo), emptySet(), ownerAccess, emptyMap()) { listOf(item) }
+        assertFalse(direct.offers.single().direct)
         val bound = direct.offers.single().binding!!
         assertTrue(bound.current(session))
         assertTrue(bound.current(session.copy(cloud = cloud.copy(sources = listOf(source.copy(seq = 10, name = "New label"))))))
@@ -368,12 +371,12 @@ class AndroidExtensionLaneTest {
         assertFalse(bound.current(session.copy(cloud = cloud.copy(sources = listOf(source.copy(packageName = "other.pkg"))))))
         assertFalse(bound.current(session.copy(cloud = cloud.copy(repos = emptyList()))))
         assertFalse(bound.current(session.copy(cloud = cloud.copy(sources = listOf(source.copy(installed = false))))))
-        for (access in listOf(null, OfferPrivacy("owner", true), OfferPrivacy("other", false))) {
-            assertTrue(projectOffers(session, listOf(repo), emptySet(), access, emptyMap()) { error("hidden") }.offers.isEmpty())
+        for (access in listOf(null, OfferAccess(null), OfferAccess("other"))) {
+            assertTrue(projectOffers(session, listOf(repo), emptySet(), access, emptyMap()) { error("wrong account") }.offers.isEmpty())
         }
         val official = repo.copy(id = 2, indexUrl = io.grimoire.app.extension.repo.ExtensionRepository.DEFAULT_REPO_INDEX_URL)
-        assertTrue(projectOffers(session, listOf(official), emptySet(), unlocked, emptyMap()) { null }.offers.isEmpty())
-        val result = projectOffers(session, listOf(official), emptySet(), unlocked, emptyMap()) { listOf(item) }
+        assertTrue(projectOffers(session, listOf(official), emptySet(), ownerAccess, emptyMap()) { null }.offers.isEmpty())
+        val result = projectOffers(session, listOf(official), emptySet(), ownerAccess, emptyMap()) { listOf(item) }
         assertTrue(result.offers.any { it.official && it.direct })
         assertTrue(result.offers.none { !it.official && it.extensions.isNotEmpty() })
     }
@@ -568,7 +571,7 @@ class AndroidExtensionLaneTest {
     private val reader = SyncRecord.Source(source, pkg, true, 2, stamp, id, name = "Reader")
 
     private suspend fun dismissedOffers(
-        repos: List<RepoEntity> = emptyList(), access: OfferPrivacy? = OfferPrivacy("owner", false), installed: Set<String> = emptySet(),
+        repos: List<RepoEntity> = emptyList(), access: OfferAccess? = OfferAccess("owner"), installed: Set<String> = emptySet(),
     ) = projectOffers(
         lane.state.value!!.copy(cloud = ExtensionCloud(listOf(books), listOf(reader))), repos, installed, access, emptyMap(),
     ) { listOf(RemoteExtension("Reader", pkg, "en", "https://books.example.org", 1, "1", "a.apk", "https://books.example.org/a.apk")) }
@@ -599,11 +602,11 @@ class AndroidExtensionLaneTest {
         lane.open("owner", engine(), false) {}
         val owner = lane.state.value!!.owner
         lane.dismiss(owner, setOf(id))
-        for (access in listOf(null, OfferPrivacy("owner", true), OfferPrivacy("other", false))) {
+        for (access in listOf(null, OfferAccess(null), OfferAccess("other"))) {
             assertTrue(dismissedOffers(access = access).dismissed.isEmpty())
             assertTrue(dismissedOffers().visibleDismissed(access).isEmpty())
         }
-        assertEquals(1, dismissedOffers().visibleDismissed(OfferPrivacy("owner", false)).size)
+        assertEquals(1, dismissedOffers().visibleDismissed(OfferAccess("owner")).size)
         lane.answer(owner, false)
         assertTrue(dismissedOffers().dismissed.isEmpty())
     }

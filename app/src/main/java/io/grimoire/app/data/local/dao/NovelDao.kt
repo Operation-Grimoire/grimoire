@@ -1,12 +1,22 @@
 package io.grimoire.app.data.local.dao
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Delete
 import androidx.room.Query
 import androidx.room.Upsert
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.NovelFileEntity
 import kotlinx.coroutines.flow.Flow
+
+data class CatalogBook(@Embedded val novel: NovelEntity, val hidden: Boolean) {
+    fun locked(unlocked: Boolean) = hidden && !unlocked
+}
+
+data class CatalogFavorite(val sourceId: Long, val url: String, val hidden: Boolean)
+
+private const val CATALOG_BOOK = "SELECT n.*, IFNULL(c.isHidden, 0) AS hidden " +
+    "FROM novels n LEFT JOIN categories c ON c.id = n.categoryId "
 
 data class FavoriteKey(val sourceId: Long, val url: String)
 
@@ -70,11 +80,30 @@ interface NovelDao {
     """)
     suspend fun pruneTransient(cutoff: Long): Int
 
+    @Query("SELECT sourceId, url FROM novels")
+    suspend fun getAllKeys(): List<FavoriteKey>
+
     @Query("SELECT sourceId, url FROM novels WHERE favorite = 1")
     fun getFavoriteKeys(): Flow<List<FavoriteKey>>
 
-    @Query("SELECT url FROM novels WHERE favorite = 1 AND sourceId = :sourceId")
-    fun getFavoriteUrlsBySource(sourceId: Long): Flow<List<String>>
+    @Query("""
+        SELECT n.sourceId, n.url, IFNULL(c.isHidden, 0) AS hidden FROM novels n
+        LEFT JOIN categories c ON c.id = n.categoryId
+        WHERE n.favorite = 1 AND (:sourceId IS NULL OR n.sourceId = :sourceId)
+    """)
+    fun catalogFavorites(sourceId: Long?): Flow<List<CatalogFavorite>>
+
+    @Query("SELECT n.id FROM novels n JOIN categories c ON c.id = n.categoryId WHERE c.isHidden")
+    fun hiddenBookIds(): Flow<List<Long>>
+
+    @Query(CATALOG_BOOK + "WHERE n.sourceId = :sourceId AND n.url = :url")
+    suspend fun catalogBook(sourceId: Long, url: String): CatalogBook?
+
+    @Query(CATALOG_BOOK + "WHERE n.id = :id")
+    suspend fun catalogBook(id: Long): CatalogBook?
+
+    @Query(CATALOG_BOOK + "WHERE n.id = :id")
+    fun observeCatalogBook(id: Long): Flow<CatalogBook?>
 
     @Query("SELECT COUNT(*) FROM novels WHERE favorite = 1")
     suspend fun countFavorites(): Int
@@ -100,6 +129,13 @@ interface NovelDao {
 
     @Query("SELECT * FROM novels WHERE id = :id")
     suspend fun getById(id: Long): NovelEntity?
+
+    /** Null for a missing book. A move and a shelf visibility change both invalidate this query. */
+    @Query("""
+        SELECT IFNULL(c.isHidden, 0) FROM novels n
+        LEFT JOIN categories c ON c.id = n.categoryId WHERE n.id = :id
+    """)
+    fun observeHidden(id: Long): Flow<Boolean?>
 
     /** The novel as it is stored, again whenever that changes. */
     @Query("SELECT * FROM novels WHERE id = :id")
@@ -140,6 +176,9 @@ interface NovelDao {
     @Query(RETURN_TO_LIBRARY)
     suspend fun returnToLibrary(ids: List<Long>)
 
+    @Query("UPDATE novels SET status = :status WHERE id = :id AND status != :status")
+    suspend fun setSourceStatus(id: Long, status: Int)
+
     @Upsert
     suspend fun upsert(novel: NovelEntity): Long
 
@@ -149,6 +188,12 @@ interface NovelDao {
 
     @Query("UPDATE novels SET chapterSortOrder = :order WHERE id = :id")
     suspend fun updateChapterSort(id: Long, order: Int)
+
+    @Query("""
+        UPDATE novels SET categoryId = :categoryId WHERE id = :id AND favorite = 1
+        AND (:unlocked OR categoryId IS NULL OR categoryId NOT IN (SELECT id FROM categories WHERE isHidden))
+    """)
+    suspend fun moveFavorite(id: Long, categoryId: Long?, unlocked: Boolean)
 
     @Query("UPDATE novels SET categoryId = :categoryId WHERE id = :id")
     suspend fun updateCategory(id: Long, categoryId: Long?)

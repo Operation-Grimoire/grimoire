@@ -69,6 +69,7 @@
     <string name="hidden_title">Danh mục ẩn</string>
     <string name="hidden_setup_benefit">Ẩn danh mục bằng mã PIN</string>
     <string name="hidden_setup_pin_summary">Cần có mã PIN để ẩn danh mục và mở khóa chúng sau này.</string>
+    <string name="hidden_book_needs_pin">Cuốn sách này nằm trong danh mục ẩn. Hãy đặt mã PIN để mở sách.</string>
     <string name="hidden_setup_pin_action">Thiết lập PIN</string>
     <string name="hidden_locked">Đã khóa</string>
     <string name="hidden_locked_summary">Mở khóa để quản lý danh mục ẩn.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">Khôi phục bản sao lưu?</string>
     <string name="backup_restore_message">Bản sao lưu sẽ được gộp vào thư viện hiện tại. Các mục đã có được giữ nguyên; mục mới sẽ được thêm vào và tiến độ đọc được gộp lại.</string>
     <plurals name="backup_saved"><item quantity="other">Đã lưu %1$s (%2$d truyện)</item></plurals>
-    <plurals name="backup_restored"><item quantity="other">Đã khôi phục %1$d truyện, %2$d chương</item></plurals>
+    <string name="backup_restored">Đã khôi phục %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Không dùng được thư mục này. Hãy chọn lại.</string>
     <string name="backup_create_file_failed">Không thể lưu bản sao lưu</string>
     <string name="backup_read_file_failed">Không thể đọc tệp này. Hãy chọn tệp sao lưu của Grimoire.</string>
     <string name="backup_failed">Sao lưu thất bại</string>
     <string name="backup_newer_version">Bản sao lưu này thuộc phiên bản Grimoire mới hơn. Hãy cập nhật ứng dụng để khôi phục.</string>
+    <string name="restore_settings_failed">Đã khôi phục thư viện. Không thể khôi phục cài đặt.</string>
+    <string name="restore_retry_settings">Chỉ thử lại phần cài đặt</string>
     <string name="restore_failed">Khôi phục thất bại</string>
 
     <!-- Data management -->

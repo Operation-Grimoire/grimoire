@@ -69,6 +69,7 @@
     <string name="hidden_title">Categorías ocultas</string>
     <string name="hidden_setup_benefit">Oculta categorías con un PIN</string>
     <string name="hidden_setup_pin_summary">Se necesita un PIN para ocultar categorías y desbloquearlas después.</string>
+    <string name="hidden_book_needs_pin">Este libro está en una categoría oculta. Configura un PIN para abrirlo.</string>
     <string name="hidden_setup_pin_action">Configurar PIN</string>
     <string name="hidden_locked">Bloqueado</string>
     <string name="hidden_locked_summary">Desbloquea para administrar las categorías ocultas.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">¿Restaurar la copia de seguridad?</string>
     <string name="backup_restore_message">Esto combinará la copia de seguridad con tu biblioteca actual. Las entradas existentes se conservan, las nuevas se agregan y el progreso de lectura se combina.</string>
     <plurals name="backup_saved"><item quantity="one">Se guardó %1$s (%2$d novela)</item><item quantity="many">Se guardó %1$s (%2$d novelas)</item><item quantity="other">Se guardó %1$s (%2$d novelas)</item></plurals>
-    <plurals name="backup_restored"><item quantity="one">Se restauró %1$d novela, %2$d capítulos</item><item quantity="many">Se restauraron %1$d novelas, %2$d capítulos</item><item quantity="other">Se restauraron %1$d novelas, %2$d capítulos</item></plurals>
+    <string name="backup_restored">Restauración completada · %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">No se puede usar esta carpeta. Elígela de nuevo.</string>
     <string name="backup_create_file_failed">No se pudo guardar la copia</string>
     <string name="backup_read_file_failed">No se pudo leer este archivo. Elige una copia de Grimoire.</string>
     <string name="backup_failed">Error en la copia de seguridad</string>
     <string name="backup_newer_version">Esta copia es de una versión más reciente de Grimoire. Actualiza la app para restaurarla.</string>
+    <string name="restore_settings_failed">Se restauró la biblioteca. No se pudieron restaurar los ajustes.</string>
+    <string name="restore_retry_settings">Reintentar solo los ajustes</string>
     <string name="restore_failed">Error en la restauración</string>
 
     <!-- Data management -->

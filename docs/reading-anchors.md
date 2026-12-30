@@ -121,6 +121,12 @@ shift canonical ordinals. If rendered HTML cannot be mapped faithfully to the
 plain text, capture BlockStart rather than estimating a character offset from
 pixels, rendered-string length or percentage.
 
+Android shows and speaks a paragraph supplied only as HTML if it contains
+visible text. The original blank plain-text block keeps its ordinal and zero
+letter count. A local checkpoint can return to the block. A synced fraction
+cannot distinguish lines within it. A chapter with only such blocks still
+requires an explicit read mark or Next for completion.
+
 ```mermaid
 flowchart TB
     Load[Loaded original pages] --> Canon[Canonical blocks and logical revision]

@@ -39,6 +39,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -71,6 +78,7 @@ class TtsPlaybackManager @Inject constructor(
     private val novelDao: NovelDao,
     private val openedHistory: AndroidOpenedHistory,
     private val incognitoManager: IncognitoManager,
+    hiddenCategories: HiddenCategoriesAuthManager,
     readingStateDao: ReadingStateDao,
     readingStateFacade: ReadingStateFacade,
 ) {
@@ -314,7 +322,14 @@ class TtsPlaybackManager @Inject constructor(
         )
     }
 
-    private fun publicTitle() = _nowPlaying.value.takeUnless { privacy.value.incognito }
+    internal val unlocked = hiddenCategories.isUnlocked
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val shelf = nowPlaying.map { it?.novelId }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(null) else novelDao.observeHidden(id).map { hidden -> id to hidden }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private fun publicTitle() = publicMediaTitle(nowPlaying.value, shelf.value, unlocked.value, privacy.value.incognito)
 
     internal fun refreshMediaPrivacy() = updateMediaSession()
 
@@ -690,4 +705,15 @@ class TtsPlaybackManager @Inject constructor(
     }
 
     private fun uid(index: Int) = "$generation:$index:$speechAttempt"
+}
+
+/** Both Android surfaces use the same title. Never borrow the last book's visibility. */
+internal fun publicMediaTitle(
+    title: TtsNowPlaying?,
+    shelf: Pair<Long, Boolean?>?,
+    unlocked: Boolean,
+    incognito: Boolean,
+): TtsNowPlaying? = title?.takeIf {
+    !incognito && shelf != null && shelf.first == it.novelId &&
+        (shelf.second == false || (shelf.second == true && unlocked))
 }

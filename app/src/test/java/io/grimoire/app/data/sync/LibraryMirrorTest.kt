@@ -991,6 +991,20 @@ class LibraryMirrorTest {
     private fun resumeAt(c: String, title: String) =
         SyncEdit.PutResume(novelId(1), SyncIds.chapterId(novelId(1), c), chapterTitle = title)
 
+    @Test fun historyAndContinueUseTheAddressAfterRenumbering() {
+        val a = Device()
+        val novel = a.save(novel(1))
+        for (c in 1..3) a.save(chapter(novel, c).copy(chapterNumber = c + 1f))
+        a.sent()
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 2), "", ++seq, STAMP, "Old title", 2.0))
+        assertEquals("/c/2", a.text("SELECT chapterUrl FROM reading_history"))
+        assertEquals(3L, a.long("SELECT chapterNumber FROM reading_history"))
+        a.exec("UPDATE chapters SET url = '/new/2' WHERE id = 2")
+        a.exec("UPDATE reading_history SET chapterUrl = '/new/2'")
+        val sent = a.sent().filterIsInstance<SyncEdit.PutResume>().single()
+        assertEquals(SyncIds.chapterId(novelId(1), "/new/2"), sent.chapterId)
+    }
+
     @Test fun thePlaceToResumeFollowsItsChapterWithItsOwnTime() {
         val a = Device()
         val novel = a.save(novel(1))

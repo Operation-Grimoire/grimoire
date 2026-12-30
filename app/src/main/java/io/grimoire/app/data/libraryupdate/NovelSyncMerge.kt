@@ -11,6 +11,12 @@ internal fun shouldSyncNovel(novel: NovelEntity): Boolean =
 internal fun isEligibleForLibrarySync(novel: NovelEntity): Boolean =
     novel.favorite && shouldSyncNovel(novel)
 
+/** Web sources can announce the ending before they manage to send its chapters. */
+internal fun Novel.awaitingChapters(previous: NovelEntity?): Novel {
+    if (status != NovelStatus.COMPLETED) return this
+    return copy(status = previous?.status?.let { NovelStatus.entries.getOrNull(it) } ?: NovelStatus.UNKNOWN)
+}
+
 /** Keeps local edits and good metadata when a source returns incomplete fields. */
 internal fun mergeNovelMetadata(old: NovelEntity, fetched: Novel, now: Long): NovelEntity {
     val merged = old.copy(
@@ -20,7 +26,10 @@ internal fun mergeNovelMetadata(old: NovelEntity, fetched: Novel, now: Long): No
         description = fetched.description?.takeIf { it.isNotBlank() } ?: old.description,
         genres = fetched.genres.filter { it.isNotBlank() }
             .takeIf { it.isNotEmpty() }?.joinToString(",") ?: old.genres,
-        status = if (fetched.status != NovelStatus.UNKNOWN) fetched.status.ordinal else old.status,
+        status = when (fetched.status) {
+            NovelStatus.UNKNOWN, NovelStatus.COMPLETED -> old.status
+            else -> fetched.status.ordinal
+        },
         rating = fetched.rating ?: old.rating,
         ratingCount = fetched.ratingCount ?: old.ratingCount,
         language = fetched.language.takeIf { it != Language.UNKNOWN && it != Language.MULTI }

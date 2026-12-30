@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.downloads
 
+import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.ChapterTrailingIcon
@@ -27,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -56,6 +58,7 @@ fun DownloadsScreen(
     onOpenReader: (route: String) -> Unit,
 ) {
     val downloads by viewModel.downloads.collectAsState()
+    val storageFull by viewModel.storageFull.collectAsState()
     val isPaused by viewModel.isPaused.collectAsState()
     val concurrency by viewModel.concurrency.collectAsState()
     val groups = rememberLogGroupState()
@@ -129,6 +132,14 @@ fun DownloadsScreen(
             }
         },
         bottomBar = {
+            if (storageFull && !selection.active) {
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
+                    Text(stringResource(R.string.downloads_storage_full), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = viewModel::togglePause, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(R.string.action_resume))
+                    }
+                }
+            }
             val target = remember(downloads, selection.ids) { resolveTargets(downloads, selection.ids) }
             val actions = remember(target) { downloadActions(target) }
             SelectionActionBar(
@@ -182,7 +193,9 @@ fun DownloadsScreen(
                     ),
                     SelectionAction(
                         label = stringResource(R.string.downloads_cancel_failed),
-                        enabled = actions.retry.isNotEmpty(),
+                        enabled = target.editableChapters.any {
+                            it.downloadStatus in ChapterDownloadStatus.ERROR_ORDINALS
+                        },
                         onClick = {
                             target.novelIds.forEach { viewModel.cancelAllFailed(it) }
                             selection.clear()
@@ -219,17 +232,18 @@ fun DownloadsScreen(
                         when (part) {
                             DownloadPart.DOWNLOADING -> LogHeading(
                                 title,
-                                action = stringResource(if (isPaused) R.string.action_resume else R.string.action_pause),
+                                action = if (storageFull) null else stringResource(if (isPaused) R.string.action_resume else R.string.action_pause),
                                 onAction = viewModel::togglePause,
                             )
-                            DownloadPart.FAILED -> LogHeading(
-                                title,
-                                action = stringResource(R.string.action_retry),
-                                onAction = {
-                                    val failed = shown.sections.first { it.heading == part }.rows
-                                    failed.forEach { viewModel.retryAll(it.lines.first().novel.id) }
-                                },
-                            )
+                            DownloadPart.FAILED -> {
+                                val retry = shown.sections.first { it.heading == part }.rows
+                                    .filter { row -> row.lines.any { it.editable && !it.chapter.locked } }
+                                LogHeading(
+                                    title,
+                                    action = if (retry.isEmpty()) null else stringResource(R.string.action_retry),
+                                    onAction = { retry.forEach { viewModel.retryAll(it.lines.first().novel.id) } },
+                                )
+                            }
                             DownloadPart.DOWNLOADED -> LogHeading(title)
                         }
                     },
@@ -257,7 +271,7 @@ private fun DownloadIcon(lines: List<DownloadedChapter>, viewModel: DownloadsVie
             tint = tint,
             onClick = { viewModel.cancel(lines.map { it.chapter }) },
         )
-        DownloadPart.FAILED -> ChapterTrailingIcon(
+        DownloadPart.FAILED -> if (lines.any { !it.chapter.locked }) ChapterTrailingIcon(
             icon = AppIcons.Refresh,
             description = stringResource(R.string.action_retry),
             tint = tint,
