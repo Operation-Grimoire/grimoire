@@ -56,6 +56,33 @@ class ChapterListNewsTest {
         assertEquals(listOf(Triple(1L, 1, 1), Triple(2L, 1, 0)), sent)
     }
 
+    @Test fun interleavedRetriesCountOnceAndKeepOtherBooksPendingAfterInterruption() = runBlocking {
+        val checkpoint = File(folder.root, "pending")
+        val sent = mutableListOf<Triple<Long, Int, Int>>()
+        val rows = mutableListOf(
+            ChapterNotice(1, 1, false), ChapterNotice(2, 2, true),
+            ChapterNotice(3, 1, true), ChapterNotice(4, 1, false),
+        )
+        suspend fun deliver() {
+            val pending = PendingNews(checkpoint)
+            val after = pending.begin(rows.last().id)
+            pending.deliver(rows.filter { it.id > after }) { id, readable, locked ->
+                sent += Triple(id, readable, locked)
+                if (sent.size == 1) throw CancellationException()
+            }
+        }
+        checkpoint.writeText("0")
+        try {
+            deliver()
+            org.junit.Assert.fail("Expected interruption")
+        } catch (_: CancellationException) { }
+        assertEquals(listOf(Triple(1L, 2, 1)), sent)
+        rows += ChapterNotice(5, 1, false)
+        deliver()
+        deliver()
+        assertEquals(listOf(Triple(1L, 2, 1), Triple(2L, 0, 1), Triple(1L, 1, 0)), sent)
+    }
+
     private fun news(saved: List<ChapterEntity>, fetched: List<Chapter>): List<NewChapter> {
         val plan = planChapterRefresh(1L, saved, fetched)
         assertEquals(null, plan.refusal)

@@ -57,6 +57,9 @@ interface ChapterDao {
     @Query(DOWNLOAD_AT_ADDRESS_QUERY)
     suspend fun downloadCandidates(sourceId: Long, novelUrl: String, chapterUrl: String): List<ChapterEntity>
 
+    @Query(ACTIVE_DOWNLOAD_AT_ADDRESS_QUERY)
+    suspend fun activeDownloadAtAddress(sourceId: Long, novelUrl: String, chapterUrl: String, attemptId: String): ChapterEntity?
+
     @Query("""
         SELECT c.id FROM chapters c WHERE c.downloadStatus IN (4, 7)
         AND EXISTS (SELECT 1 FROM chapters other

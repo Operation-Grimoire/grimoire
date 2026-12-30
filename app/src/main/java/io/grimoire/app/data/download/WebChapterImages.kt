@@ -27,13 +27,14 @@ class WebChapterImages @Inject constructor(
 
     suspend fun save(chapter: ChapterEntity, pages: List<NovelPage>, revision: String) {
         images.stageImages(pages) { staged ->
+            val directory = chapterImages(images.rootDir, chapter.novelId, chapter.url)
+            if (staged == null && !directory.isDirectory) return@stageImages
             database.withTransaction {
                 val novel = database.novelDao().getById(chapter.novelId) ?: return@withTransaction
                 val state = database.chapterDownloadStateDao().find(chapter.id)
                 if (state?.cacheRevision != revision || state.committedAttemptId == null) return@withTransaction
                 val current = database.chapterDao().downloadCandidates(novel.sourceId, novel.url, chapter.url).singleOrNull()
                 if (current?.id != chapter.id) return@withTransaction
-                val directory = chapterImages(images.rootDir, novel.id, current.url)
                 if (staged != null) {
                     directory.mkdirs()
                     if (!moveImageFiles(staged, File(directory, "revision-" + revision.sha256()))) return@withTransaction

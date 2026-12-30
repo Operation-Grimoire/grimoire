@@ -573,6 +573,21 @@ installed, or removed on any device without explicit user action.
   once, after a complete pull with the switch on. What is still in the account was turned down, the
   rest was removed. Something removed here while the switch was off, or added again by another device
   before the update, is therefore listed as well.
+- **Recent apps (Android 13 and later).** Opening hidden categories disables
+  Grimoire’s recent-apps picture before the unlock reaches the screens. When
+  another activity such as the installer or share sheet pauses Grimoire, Android
+  can still show that activity in the picture. Grimoire covers its own page and
+  open dialogs underneath it until Grimoire resumes. Anything sent to the share
+  sheet can appear in the sheet itself. After a background lock, Grimoire
+  allows its own picture again only after drawing the public page. Ordinary
+  screenshots and Incognito are independent of this rule.
+- **Open books on Android.** When hidden categories lock, an open hidden
+  book’s source page and its in-app website close back to the library. A
+  website opened from a hidden chapter closes back to the reader’s PIN
+  prompt, including chapters opened from Updates, History or Downloads. A
+  public book stays open. Opening a catalog page while already locked still
+  shows the public listing. Imported books and the chapter reader still ask
+  for the PIN before showing hidden content.
 - **On the way to Android's "Install unknown apps" (Android).** `HiddenRelock` locks hidden
   categories 30 s after the app was left. If Android does not let the app install yet, installing from
   an offer has up to 120 s from the moment the app opens the installer. That time ends early when the app is on screen again, the installer

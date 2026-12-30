@@ -10,6 +10,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DownloadDrainTest {
+    @Test fun storageFullLogsTheFailureWithoutChapterAddresses() = runBlocking {
+        val logger = java.util.logging.Logger.getLogger("DownloadQueue")
+        val records = mutableListOf<java.util.logging.LogRecord>()
+        val handler = object : java.util.logging.Handler() {
+            override fun publish(record: java.util.logging.LogRecord) { records += record }
+            override fun flush() = Unit
+            override fun close() = Unit
+        }
+        logger.addHandler(handler)
+        try {
+            val cause = java.io.IOException("ENOSPC https://example.org/private?key=secret")
+            withDownloadSpace<Unit>({}) { throw IllegalStateException("/private", cause) }
+            val record = records.single()
+            val details = record.message + record.thrown.stackTraceToString()
+            assertTrue(details.contains("IOException"))
+            assertTrue(details.contains("DownloadDrainTest"))
+            assertFalse(details.contains("private"))
+            assertFalse(details.contains("secret"))
+        } finally {
+            logger.removeHandler(handler)
+        }
+    }
+
     @Test fun cancellationAfterPartialReplaySurvivesAnotherFullDisk() = runBlocking {
         val writes = DownloadQueueWrites(this)
         val queued = mutableSetOf<Long>()

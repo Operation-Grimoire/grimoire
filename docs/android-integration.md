@@ -33,6 +33,11 @@ The maintained reader UI suite covers these behaviors.
   Updates selection go through the guarded completion commands. Word counts that fall
   behind after a bulk action are caught up quietly, as in the reader.
 - Private and failed chapter opens respect the shared history queue and clear ordering.
+- On Android 13 and later, check Recents after leaving the library with hidden
+  categories locked and unlocked. Only the locked page should appear. Leave
+  while unlocked and wait for the background lock. The picture should stay
+  blank until the app draws its locked page on return. The device test also
+  covers recreation and a first hidden category added after unlocking.
 - History leaves out novels of hidden categories while they are locked, also when the lock
   changes with the page open and an entry selected. Clear stays available and erases them too.
 - A final list, its Updates entries, the source’s completion status and the automatic
@@ -46,7 +51,8 @@ The maintained reader UI suite covers these behaviors.
 - Missing or shared addresses fail individually while the next valid chapter can
   still be claimed. A failed redownload keeps its saved text. If a second
   chapter takes the link during a fetch, neither row receives the late text,
-  even after the first row disappears. When storage fills up, the queue
+  even after the first row disappears. The original fails before the next claim.
+  When storage fills up, the queue
   waits for Resume.
 - A formatted download displays its prose offline. A missing chapter offers to
   open the book or look up that chapter again.

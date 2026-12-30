@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.app.data.local.dao.BrowsingHistoryDao
 import io.grimoire.app.data.reading.AndroidOpenedHistory
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.whileShelvesVisible
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,7 +42,9 @@ class HistoryViewModel internal constructor(
 
     // Dropped when the page closes, as behind the reader: entries from before hidden categories
     // were locked must not come back.
-    private val whileOpen = SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0)
+    private val whileOpen = whileShelvesVisible(
+        authManager.isUnlocked, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0),
+    )
 
     // Both are null until loaded, so the screen doesn't call them empty too early.
     internal val reading: StateFlow<ReadingList?> = excludeHidden

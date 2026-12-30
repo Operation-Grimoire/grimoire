@@ -12,6 +12,9 @@ import io.grimoire.app.data.backup.BackupChapter
 import io.grimoire.app.data.backup.mergeBackupChapter
 import io.grimoire.app.data.download.AndroidDownloadQueue
 import io.grimoire.app.data.download.ChapterImageStore
+import io.grimoire.app.data.download.WebChapterImages
+import io.grimoire.app.data.reading.ActiveReaderTracker
+import kotlinx.coroutines.flow.first
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.MIGRATION_36_37
@@ -288,6 +291,56 @@ class DownloadCommitTest {
         val c = repository.commit(claim(), images) as DownloadCommit.Committed
         assertNull(store.localImageUri(1, key.url, 1, c.receipt.revision))
         store.deleteChapter(1, key.url)
+    }
+
+    @Test fun sharedLinkFailsOnlyTheOwningAttemptEvenWhenItIsNotAmongTheFirstTwoRows() = runBlocking {
+        for (failure in listOf(null, DownloadFailure.ERROR, DownloadFailure.CONNECTIVITY)) {
+            fresh()
+            db.chapterDao().setDownloadedContent(1, encodeChapterContent(pages), 3)
+            val stale = claim(true)
+            db.chapterDao().cancelDownloads(listOf(1))
+            val active = claim(true)
+            db.chapterDao().insertAll(listOf(metadata.copy(id = -2), metadata.copy(id = -1)))
+            assertFalse(repository.fail(stale, DownloadFailure.ERROR))
+            assertTrue(repository.commit(stale, pages) is DownloadCommit.NotApplied)
+            assertFalse(repository.fail(active.copy(baseRevision = "old"), DownloadFailure.CONNECTIVITY))
+            assertEquals(6, db.chapterDao().getDownloadStatus(1))
+
+            if (failure == null) {
+                val replacement = listOf(NovelPage(0, PageContent.Text("Replacement")))
+                assertTrue(repository.commit(active, replacement) is DownloadCommit.NotApplied)
+            } else {
+                // The shared link takes precedence. Don't pause the drain or record a source error.
+                assertFalse(repository.fail(active, failure))
+            }
+            assertEquals(7, db.chapterDao().getDownloadStatus(1))
+            assertEquals(listOf(1L), db.chapterDao().failedWithSharedLinks().first())
+            assertEquals(encodeChapterContent(pages), db.chapterDao().getContent(1))
+            assertNull(db.chapterDownloadStateDao().find(1)?.activeAttemptId)
+            for (id in listOf(-2L, -1L)) {
+                assertEquals(0, db.chapterDao().getDownloadStatus(id))
+                assertNull(db.chapterDao().getContent(id))
+            }
+            db.close()
+            owner.close()
+        }
+    }
+
+    @Test fun textOnlyPublicationNeedsRoomOnlyWhenOldPicturesMayNeedPruning() = runBlocking {
+        val store = ChapterImageStore(object : ContextWrapper(context) {
+            override fun getFilesDir() = directory
+        })
+        val unopened = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val images = WebChapterImages(context, unopened, store, ActiveReaderTracker()) { error("No book") }
+            images.save(metadata, pages, "revision")
+            assertFalse(unopened.isOpen)
+            store.saveLocalImages(1, key.url, listOf(0 to { byteArrayOf(1) }))
+            images.save(metadata, pages, "revision")
+            assertTrue(unopened.isOpen)
+        } finally {
+            unopened.close()
+        }
     }
 
     @Test fun productionQueueUsesFacadeAndRetainsSourceAndLockGates() = runBlocking {

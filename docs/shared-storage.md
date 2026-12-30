@@ -276,7 +276,7 @@ these fixtures do not establish live-site or physical-phone acceptance.
 
 `DownloadRepositoryTest` checks preparation, stale outcomes, explicit replay,
 confirmation identity/count/digest/version, propagated failures and cancellation
-with reconciliation after a lost reply. Native `DownloadCommitTest` requires nine
+with reconciliation after a lost reply. Native `DownloadCommitTest` requires eleven
 executed successes: frozen DB33 migration, commit/replay/reopen, fresh/refresh ABA
 callbacks, invalidating writers, SQL fault rollback and in-flight cancellation,
 single-owner refusal/reset, coherent image snapshots, production queue gates and

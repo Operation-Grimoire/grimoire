@@ -107,7 +107,7 @@
     <string name="backup_read_file_failed">Tidak dapat membaca file ini. Pilih file cadangan Grimoire.</string>
     <string name="backup_failed">Pencadangan gagal</string>
     <string name="backup_newer_version">Cadangan ini dari versi Grimoire yang lebih baru. Perbarui aplikasi untuk memulihkannya.</string>
-    <string name="restore_settings_failed">Koleksi berhasil dipulihkan. Setelan tidak dapat dipulihkan.</string>
+    <string name="restore_settings_failed">Pustaka berhasil dipulihkan. Setelan tidak dapat dipulihkan.</string>
     <string name="restore_retry_settings">Coba lagi untuk setelan saja</string>
     <string name="restore_failed">Pemulihan gagal</string>
 
@@ -121,7 +121,7 @@
     <string name="data_chapter_images">Gambar bab</string>
     <string name="data_book_files">Buku yang diimpor</string>
     <string name="data_removed_books">File buku yang dihapus</string>
-    <string name="data_delete_removed_title">Hapus file buku yang telah dihapus dari koleksi?</string>
+    <string name="data_delete_removed_title">Hapus file buku yang telah dihapus dari pustaka?</string>
     <string name="data_delete_files">Hapus file</string>
     <string name="data_clear_removed_message">Hapus %1$s dari perangkat ini? File yang tidak ada di Book Locker tidak dapat diunduh lagi.</string>
     <string name="data_clear_removed_failed">Sebagian file tidak dapat dihapus. Coba lagi.</string>

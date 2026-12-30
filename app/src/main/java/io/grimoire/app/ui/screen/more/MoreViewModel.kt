@@ -135,7 +135,11 @@ class MoreViewModel @Inject constructor(
                 )
             }
             // Dropped when the page closes: counts from before hidden categories were locked must not come back.
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
+            .stateIn(
+                viewModelScope,
+                whileShelvesVisible(authManager.isUnlocked, SharingStarted.WhileSubscribed(replayExpirationMillis = 0)),
+                null,
+            )
 
     private data class MoreInputs(val hidden: Boolean, val seenAt: Long, val clearedAt: Long, val today: java.time.LocalDate)
 

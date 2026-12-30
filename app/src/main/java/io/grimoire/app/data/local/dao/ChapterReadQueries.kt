@@ -8,6 +8,8 @@ private const val CHAPTERS_AT_ADDRESS = """
 
 internal const val CHAPTER_BY_NOVEL_URL_QUERY = CHAPTERS_AT_ADDRESS + " LIMIT 1"
 internal const val DOWNLOAD_AT_ADDRESS_QUERY = CHAPTERS_AT_ADDRESS + " LIMIT 2"
+internal const val ACTIVE_DOWNLOAD_AT_ADDRESS_QUERY = CHAPTERS_AT_ADDRESS +
+    " AND c.id = (SELECT chapterId FROM chapter_download_state WHERE activeAttemptId = :attemptId)"
 
 /**
  * Chapter lookup by stored novel identity. The row id alone scopes the chapter: novel

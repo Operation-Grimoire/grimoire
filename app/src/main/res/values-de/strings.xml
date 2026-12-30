@@ -187,8 +187,8 @@
 
     <!-- Library category management and unlocking -->
     <string name="library_drag_to_reorder">Zum Sortieren ziehen</string>
-    <string name="library_unhide_category">%1$s einblenden</string>
-    <string name="library_hide_category">%1$s ausblenden</string>
+    <string name="library_unhide_category">%1$s anzeigen</string>
+    <string name="library_hide_category">%1$s verstecken</string>
     <string name="library_rename_category">Kategorie umbenennen</string>
     <string name="library_delete_category">Kategorie löschen</string>
     <string name="library_add_category">Kategorie erstellen</string>

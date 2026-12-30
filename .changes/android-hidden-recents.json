@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "On Android 13 and later, Grimoire hides its page in recent apps while hidden categories are unlocked. Android may still show the installer or share sheet. You can still take screenshots."
+    }
+  ],
+  "desktop": []
+}

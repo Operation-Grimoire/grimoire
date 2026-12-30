@@ -48,6 +48,11 @@ Network attempts acquire ownership before fetching. Desktop's explicit save of
 already-loaded pages may claim at the save action; it must not add a network
 fetch or bypass the current chapter/source identity checks.
 
+On Android, if a second chapter takes the same link during a fetch, the
+callback transaction marks only the still-owned attempt as failed. Downloads
+shows the shared-link reason immediately, even for a connectivity callback.
+The drain can continue and any previously saved text stays in place.
+
 A committed snapshot contains the payload and explicit format version, its
 identity/digest, the saved/completion projection and word-count update. Derive
 word count with the shared `chapterWordCount`; retain the previous count when
@@ -192,7 +197,8 @@ committed revision. Missing images retain the existing platform rendering policy
 
 Android stages web illustrations outside the chapter directory and checks the
 committed revision again before publication. It removes older copies only at
-an unambiguous address. The first launch after upgrade also checks existing
+an unambiguous address. Text-only chapters with no existing image directory
+skip this image transaction. The first launch after upgrade also checks existing
 web image directories. Open books wait for a later launch. Local books and
 chapters without a known revision keep their files.
 

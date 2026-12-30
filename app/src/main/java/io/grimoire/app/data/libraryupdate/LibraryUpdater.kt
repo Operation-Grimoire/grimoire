@@ -210,8 +210,9 @@ class LibraryUpdater @Inject constructor(
 
     /**
      * Refreshes a single novel — the retry action on the update-warnings page.
-     * A clean refresh clears the novel's issue row; a failing one re-records
-     * it with the fresh error. Returns false when the refresh failed outright.
+     * A clean refresh clears the issue. A source failure records the new error and
+     * returns false. A missing or locked book, a busy or superseded refresh, and
+     * full storage also return false without recording a new issue.
      */
     suspend fun updateNovel(novelId: Long): Boolean {
         // Full rescan, not just awaitReady: a "source not installed" issue is

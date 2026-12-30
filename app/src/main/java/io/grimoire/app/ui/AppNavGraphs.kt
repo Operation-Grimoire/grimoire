@@ -8,11 +8,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
+import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +24,7 @@ import io.grimoire.app.ui.screen.browse.BrowseScreen
 import io.grimoire.app.ui.screen.browse.BrowseViewModel
 import io.grimoire.app.ui.screen.browse.GlobalSearchScreen
 import io.grimoire.app.ui.screen.browse.NovelDetailScreen
+import io.grimoire.app.ui.screen.browse.NovelDetailViewModel
 import io.grimoire.app.ui.screen.browse.SourceBrowseScreen
 import io.grimoire.app.ui.screen.crash.CrashReportScreen
 import io.grimoire.app.ui.screen.downloads.DownloadsScreen
@@ -37,6 +41,7 @@ import io.grimoire.app.ui.screen.novelupdates.NovelUpdatesBrowserScreen
 import io.grimoire.app.ui.screen.novelupdates.NovelUpdatesSearchScreen
 import io.grimoire.app.ui.screen.novelupdates.NovelUpdatesSeriesScreen
 import io.grimoire.app.ui.screen.reader.ReaderScreen
+import io.grimoire.app.ui.screen.reader.ReaderViewModel
 import io.grimoire.app.ui.screen.settings.account.AccountSettingsScreen
 import io.grimoire.app.ui.screen.settings.account.AccountSettingsViewModel
 import io.grimoire.app.ui.screen.settings.SettingsScreen
@@ -150,6 +155,7 @@ internal fun NavGraphBuilder.browseGraph(
                 },
             ),
         ) { entry ->
+            if (!navController.canShowBook(entry)) return@composable
             val graphEntry = remember(entry) {
                 navController.getBackStackEntry(TopLevelDestination.Browse.route)
             }
@@ -221,7 +227,8 @@ internal fun NavGraphBuilder.browseGraph(
         composable(
             route = ROUTE_NU_SERIES,
             arguments = listOf(navArgument("slug") { type = NavType.StringType }),
-        ) {
+        ) { entry ->
+            if (!navController.canShowBook(entry)) return@composable
             NovelUpdatesSeriesScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onFindInSources = { title ->
@@ -475,6 +482,7 @@ internal fun NavGraphBuilder.sourceDestinations(
             navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null },
         ),
     ) { entry ->
+        if (!navController.canShowBook(entry)) return@composable
         val pkg = entry.arguments?.getString("pkg") ?: ""
         SourceBrowseScreen(
             onNavigateBack = { navController.popBackStack() },
@@ -532,6 +540,49 @@ internal fun NavGraphBuilder.sourceDestinations(
     }
 }
 
+// Predictive Back composes the destination underneath the page being swiped away.
+// Only that destination or an earlier entry can own its book.
+private fun NavHostController.bookOwner(entry: NavBackStackEntry): NavBackStackEntry? {
+    val stack = navigatorProvider.getNavigator(ComposeNavigator::class.java).backStack.value
+    return stack.asReversed().asSequence().dropWhile { it !== entry }
+        .firstOrNull {
+            it.destination.route == ROUTE_NOVEL_DETAIL ||
+                (entry.destination.route == ROUTE_WEBVIEW && it.destination.route == ROUTE_READER)
+        }
+}
+
+// Check at the instant of the ViewModel lookup. A collected lifecycle state
+// can still describe the previous frame when navigation has just popped the owner.
+private fun NavBackStackEntry.canProvideViewModels(): Boolean =
+    lifecycle.currentState != Lifecycle.State.DESTROYED
+
+// Check the owning detail entry even when its website or a migration is on top.
+// Omit the outgoing content during the pop animation as well as while restoring access.
+@Composable
+private fun NavHostController.canShowBook(entry: NavBackStackEntry): Boolean {
+    val owner = remember(entry) { bookOwner(entry) } ?: return true
+    if (!owner.canProvideViewModels()) return false
+    val fromReader = owner.destination.route == ROUTE_READER
+    val visible by if (fromReader) {
+        hiltViewModel<ReaderViewModel>(owner).websiteVisible.collectAsState()
+    } else {
+        hiltViewModel<NovelDetailViewModel>(owner).pageVisible.collectAsState()
+    }
+    // Predictive Back can compose a locked page before the swipe makes it current.
+    val current by currentBackStackEntryAsState()
+    if (visible != null) LaunchedEffect(entry, visible, current == entry) {
+        if (currentBackStackEntry != entry) return@LaunchedEffect
+        val returningToBrowse = entry.savedStateHandle.remove<Boolean>(RESTORED_FROM_BROWSE) == true
+        if (visible == false) when {
+            returningToBrowse -> openTab(TopLevelDestination.Browse, rememberTabs = false)
+            // A reader opened directly from History, Updates or Downloads has its own PIN prompt.
+            fromReader -> popBackStack()
+            else -> popBackStack(TopLevelDestination.Library.route, inclusive = false)
+        }
+    }
+    return visible == true
+}
+
 internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostController) {
     composable(
         route = ROUTE_NOVEL_DETAIL,
@@ -543,7 +594,8 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
             // (so its pkg can't be resolved); 0 = derive from pkg as usual.
             navArgument("sourceId") { type = NavType.LongType; defaultValue = 0L },
         ),
-    ) {
+    ) { entry ->
+        if (!navController.canShowBook(entry)) return@composable
         NovelDetailScreen(
             onNavigateBack = { navController.popBackStack() },
             onChapterClick = { pkg, novelUrl, chapterUrl, novelId ->
@@ -588,6 +640,7 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
         route = ROUTE_MIGRATE,
         arguments = listOf(navArgument("novelId") { type = NavType.LongType }),
     ) { entry ->
+        if (!navController.canShowBook(entry)) return@composable
         val sourceId = entry.arguments?.getLong("novelId") ?: -1L
         MigrateScreen(
             onNavigateBack = { navController.popBackStack() },
@@ -630,6 +683,7 @@ internal fun NavGraphBuilder.readerDestinations(navController: NavHostController
         route = ROUTE_WEBVIEW,
         arguments = listOf(navArgument("url") { type = NavType.StringType }),
     ) { entry ->
+        if (!navController.canShowBook(entry)) return@composable
         val url = entry.arguments?.getString("url") ?: ""
         WebViewScreen(url = url, onNavigateBack = { navController.popBackStack() })
     }
