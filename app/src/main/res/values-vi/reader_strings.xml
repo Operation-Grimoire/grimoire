@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">Tự động</string>
     <string name="reader_orientation_landscape">Ngang</string>
     <string name="reader_orientation_portrait">Dọc</string>
+    <string name="reader_place_not_saved">Vị trí đọc của bạn trong chương này không được lưu.</string>
     <string name="reader_position_lost">Không tìm thấy vị trí bạn đang đọc trong chương này</string>
     <string name="reader_reload_chapter">Tải lại chương</string>
     <string name="reader_settings_animate_grimoire">Tạo hiệu ứng cho từ “grimoire”</string>

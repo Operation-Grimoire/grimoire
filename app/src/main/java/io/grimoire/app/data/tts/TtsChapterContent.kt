@@ -3,6 +3,7 @@ package io.grimoire.app.data.tts
 import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.sharesAddressIn
 import io.grimoire.app.data.txt.WrappedLines
 import io.grimoire.app.data.txt.isPlainText
 import io.grimoire.app.util.text
@@ -48,6 +49,7 @@ data class TtsChapterContent(
 ) {
     internal fun readerChapterIndex(pkg: String, chapters: List<ChapterEntity>): Int =
         chapters.indexOfFirst { nowPlaying.matches(pkg, it) }
+            .takeUnless { it >= 0 && chapters[it].sharesAddressIn(chapters) } ?: -1
 }
 
 /** A relative address can be the same in several books, even with no source installed. */

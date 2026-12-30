@@ -16,6 +16,16 @@ import io.grimoire.reading.chapterWordCount
 import io.grimoire.reading.decodeChapterContent
 import kotlinx.coroutines.flow.Flow
 
+private const val READABLE_CHAPTER = """
+    SELECT EXISTS (
+        SELECT 1 FROM chapters c
+        WHERE c.id = :chapterId AND c.novelId = :novelId AND NOT c.locked
+          AND (:url IS NULL OR c.url = :url)
+          AND (NOT :requireBody OR EXISTS (SELECT 1 FROM chapter_content WHERE chapterId = c.id))
+          AND c.id NOT IN ($UNLISTED_CHAPTERS)
+    )
+"""
+
 private const val DOWNLOAD_SHELF =
     "(:unlocked OR novelId NOT IN (SELECT n.id FROM novels n JOIN categories c ON c.id = n.categoryId WHERE c.isHidden))"
 
@@ -69,6 +79,13 @@ interface ChapterDao {
 
     @Insert
     suspend fun insertAll(chapters: List<ChapterEntity>): List<Long>
+
+    @Query(READABLE_CHAPTER)
+    suspend fun isReadable(novelId: Long, chapterId: Long, url: String, requireBody: Boolean): Boolean
+
+    /** After opening, a change of address alone does not take the text off the screen. */
+    @Query(READABLE_CHAPTER)
+    fun observeReadable(novelId: Long, chapterId: Long, url: String?, requireBody: Boolean): Flow<Boolean>
 
     /** Downloaded text of one chapter, or null when nothing is saved. */
     @Transaction

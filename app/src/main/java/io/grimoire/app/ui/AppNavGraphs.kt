@@ -180,10 +180,8 @@ internal fun NavGraphBuilder.browseGraph(
                         "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novel.url)}"
                     )
                 },
-                onChapterClick = { pkg, novelUrl, chapterUrl ->
-                    navController.navigate(
-                        "reader?pkg=${Uri.encode(pkg)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}"
-                    )
+                onChapterClick = { pkg, novelUrl, chapter ->
+                    navController.openReader(readerRoute(pkg, novelUrl, chapter))
                 },
                 onNavigateToSourceSearch = { pkg, query ->
                     navController.navigate("browse/$pkg?q=${Uri.encode(query)}")
@@ -273,7 +271,7 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     settingsPage(route = ROUTE_DOWNLOADS) {
         DownloadsScreen(
             onNavigateBack = { navController.popBackStack() },
-            onOpenReader = { navController.navigate(it) },
+            onOpenReader = navController::openReader,
         )
     }
     composable(route = ROUTE_STATISTICS) {
@@ -495,10 +493,8 @@ internal fun NavGraphBuilder.sourceDestinations(
                     "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novel.url)}"
                 )
             },
-            onChapterClick = { p, novelUrl, chapterUrl ->
-                navController.navigate(
-                    "reader?pkg=${Uri.encode(p)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}"
-                )
+            onChapterClick = { pkg, novelUrl, chapter ->
+                navController.openReader(readerRoute(pkg, novelUrl, chapter))
             },
             onOpenWebView = { url ->
                 navController.navigate("webview?url=${Uri.encode(url)}")
@@ -613,15 +609,11 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
         if (!navController.canShowBook(entry)) return@composable
         NovelDetailScreen(
             onNavigateBack = { navController.popBackStack() },
-            onChapterClick = { pkg, novelUrl, chapterUrl, novelId ->
-                navController.navigate(
-                    "reader?pkg=${Uri.encode(pkg)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}&novelId=$novelId"
-                )
+            onChapterClick = { pkg, novelUrl, chapter ->
+                navController.openReader(readerRoute(pkg, novelUrl, chapter))
             },
-            onContinue = { pkg, novelUrl, chapterUrl, novelId ->
-                navController.navigate(
-                    "reader?pkg=${Uri.encode(pkg)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}&novelId=$novelId&continued=true"
-                )
+            onContinue = { pkg, novelUrl, chapter ->
+                navController.openReader(readerRoute(pkg, novelUrl, chapter, continued = true))
             },
             onOpenWebView = { url ->
                 navController.navigate("webview?url=${Uri.encode(url)}")
@@ -676,6 +668,7 @@ internal fun NavGraphBuilder.readerDestinations(navController: NavHostController
             navArgument("novelUrl") { type = NavType.StringType },
             navArgument("chapterUrl") { type = NavType.StringType },
             navArgument("novelId") { type = NavType.LongType; defaultValue = -1L },
+            navArgument("chapterId") { type = NavType.LongType; defaultValue = -1L },
             // Opened to go on where the novel was left, and not for this chapter as such.
             navArgument("continued") { type = NavType.BoolType; defaultValue = false },
         ),

@@ -35,6 +35,13 @@ class TtsChapterContentTest {
     private val content = TtsChapterContent(TtsNowPlaying("source", 1, "Book", "/chapter", "Chapter"),
         LoadedChapter(emptyList(), ChapterOrigin.SOURCE))
 
+    @Test fun aSharedAddressCannotSelectAChapterForPlayback() {
+        val first = ChapterEntity(id = 1, novelId = 1, url = "/chapter", name = "One")
+        val second = first.copy(id = 2, name = "Two")
+        assertEquals(-1, content.readerChapterIndex("source", listOf(first, second)))
+        assertEquals(0, content.readerChapterIndex("source", listOf(first, second.copy(novelId = 2))))
+    }
+
     @Test fun followingReaderFindsTheLoadedChapter() {
         val chapters = listOf(ChapterEntity(novelId = 1, url = "/previous", name = "Previous"),
             ChapterEntity(novelId = 1, url = "/chapter", name = "Chapter"))

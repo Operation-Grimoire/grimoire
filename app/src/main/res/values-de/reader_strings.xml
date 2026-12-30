@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Querformat</string>
     <string name="reader_orientation_portrait">Hochformat</string>
+    <string name="reader_place_not_saved">Deine Leseposition in diesem Kapitel wird nicht gespeichert.</string>
     <string name="reader_position_lost">Deine Stelle in diesem Kapitel wurde nicht gefunden</string>
     <string name="reader_reload_chapter">Kapitel neu laden</string>
     <string name="reader_settings_animate_grimoire">Das Wort „grimoire“ animieren</string>

@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">ऑटो</string>
     <string name="reader_orientation_landscape">लैंडस्केप</string>
     <string name="reader_orientation_portrait">पोर्ट्रेट</string>
+    <string name="reader_place_not_saved">इस अध्याय में आपने कहाँ तक पढ़ा है, यह सेव नहीं होता।</string>
     <string name="reader_position_lost">इस अध्याय में आपकी जगह नहीं मिली</string>
     <string name="reader_reload_chapter">अध्याय फिर लोड करें</string>
     <string name="reader_settings_animate_grimoire">“grimoire” शब्द को एनिमेट करें</string>

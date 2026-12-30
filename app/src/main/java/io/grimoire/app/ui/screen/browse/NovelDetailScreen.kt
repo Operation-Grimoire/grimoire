@@ -104,8 +104,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun NovelDetailScreen(
     onNavigateBack: () -> Unit,
-    onChapterClick: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit = { _, _, _, _ -> },
-    onContinue: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit,
+    onChapterClick: (pkg: String, novelUrl: String, chapter: ChapterEntity) -> Unit = { _, _, _ -> },
+    onContinue: (pkg: String, novelUrl: String, chapter: ChapterEntity) -> Unit,
     onOpenWebView: (url: String) -> Unit = {},
     onOpenNuSeries: (slug: String) -> Unit = {},
     onNavigateToLogin: (pkg: String) -> Unit = {},
@@ -149,8 +149,8 @@ private fun NovelDetailContent(
     locked: Boolean,
     askUnlock: () -> Unit,
     onNavigateBack: () -> Unit,
-    onChapterClick: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit,
-    onContinue: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit,
+    onChapterClick: (pkg: String, novelUrl: String, chapter: ChapterEntity) -> Unit,
+    onContinue: (pkg: String, novelUrl: String, chapter: ChapterEntity) -> Unit,
     onOpenWebView: (url: String) -> Unit,
     onOpenNuSeries: (slug: String) -> Unit,
     onNavigateToLogin: (pkg: String) -> Unit,
@@ -611,7 +611,7 @@ private fun NovelDetailContent(
                                     SourceBookAction.FETCH -> if (bookLocker.fetchToRead()) viewModel.afterDownload() else null
                                     else -> chapter
                                 }
-                                if (next != null) onContinue(viewModel.pkg, viewModel.novelUrl, next.url, next.novelId)
+                                if (next != null) onContinue(viewModel.pkg, viewModel.novelUrl, next)
                             }
                         }
                     },
@@ -995,7 +995,7 @@ private fun NovelDetailContent(
                                 allowDownloadChanges = !viewModel.isLocal && !sourceBook,
                                 selected = chapter.id in selectedIds,
                                 selectionMode = selectionMode,
-                                onClick = { withAccess { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) } },
+                                onClick = { withAccess { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter) } },
                                 onLockedClick = { lockedDialogChapter = chapter },
                                 onToggleSelection = { withAccess { toggleSelect(chapter.id) } },
                                 onDownload = { withAccess { viewModel.downloadChapter(chapter) } },

@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">อัตโนมัติ</string>
     <string name="reader_orientation_landscape">แนวนอน</string>
     <string name="reader_orientation_portrait">แนวตั้ง</string>
+    <string name="reader_place_not_saved">ระบบจะไม่บันทึกตำแหน่งที่อ่านค้างไว้ในตอนนี้</string>
     <string name="reader_position_lost">ไม่พบตำแหน่งที่คุณอ่านค้างไว้ในตอนนี้</string>
     <string name="reader_reload_chapter">โหลดตอนใหม่</string>
     <string name="reader_settings_animate_grimoire">ทำให้คำว่า “grimoire” เคลื่อนไหว</string>

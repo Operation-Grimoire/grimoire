@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "When several chapters share a link, the reader opens the saved text you tapped, even offline. If that chapter has no saved text, it asks the source for the page. Only text is shown. Your place and read mark stay unchanged, and read aloud stops at a shared link."
+    }
+  ],
+  "desktop": []
+}

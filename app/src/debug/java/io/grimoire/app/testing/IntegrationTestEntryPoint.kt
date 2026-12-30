@@ -44,6 +44,7 @@ interface IntegrationTestEntryPoint {
     fun downloadRepository(): io.grimoire.reading.storage.DownloadRepository
     fun chapterLists(): io.grimoire.app.data.libraryupdate.ChapterListRefresher
     fun libraryUpdater(): LibraryUpdater
+    fun playback(): io.grimoire.app.data.tts.TtsPlaybackManager
     fun extensionManager(): io.grimoire.app.extension.ExtensionManager
     fun privateExtensionInstaller(): io.grimoire.app.extension.privateext.PrivateExtensionInstaller
     fun privateExtensionStore(): io.grimoire.app.extension.privateext.PrivateExtensionStore

@@ -2,7 +2,7 @@ package io.grimoire.app.ui.screen.downloads
 
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.packageNameFor
-import android.net.Uri
+import io.grimoire.app.ui.readerRoute as chapterReaderRoute
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -63,11 +63,9 @@ class DownloadsViewModel @Inject constructor(
     val concurrency = downloadManager.concurrency
 
     /** Reader route for a chapter. A saved chapter opens even when its extension is not installed. */
-    internal fun readerRoute(novel: NovelEntity, chapter: ChapterEntity): String {
+    internal fun readerRoute(novel: NovelEntity, chapter: ChapterEntity): android.os.Bundle {
         val pkg = extensionManager.extensions.value.packageNameFor(novel.sourceId)
-        return "reader?pkg=${Uri.encode(pkg)}" +
-            "&novelUrl=${Uri.encode(novel.url)}" +
-            "&chapterUrl=${Uri.encode(chapter.url)}&novelId=${novel.id}"
+        return chapterReaderRoute(pkg, novel.url, chapter, novelId = novel.id)
     }
 
     fun togglePause() {

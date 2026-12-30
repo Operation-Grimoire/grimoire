@@ -18,8 +18,9 @@ class BookPageInventoryTest {
             routes[Regex("""route\s*=\s*(ROUTE_\w+)""").find(block)?.groupValues?.get(1)] in sources
         }
         assertEquals(sources.size, blocks.size)
-        val navigate = Regex("""\.navigate\(\s*"?([\w/]+)""")
-        val destinations = blocks.flatMap { block -> navigate.findAll(block).map { it.groupValues[1] } }.toSet()
+        val navigate = Regex("""\.(?:navigate|openReader)\(\s*"?([\w/]+)""")
+        val destinations = blocks.flatMap { block -> navigate.findAll(block).map { it.groupValues[1] } }
+            .map { if (it == "readerRoute") ROUTE_READER.substringBefore('?') else it }.toSet()
         val guarded = (sources - ROUTE_UPDATE_ISSUES).map { it.substringBefore('?').substringBefore('{') }
         // These destinations receive only a source or settings, never book data.
         val independent = setOf("settings/source/", "login/", "extensionManageRoute", "ROUTE_SETTINGS_ACCOUNT", "ROUTE_SETTINGS_TTS")

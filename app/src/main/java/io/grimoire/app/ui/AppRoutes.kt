@@ -1,9 +1,12 @@
 package io.grimoire.app.ui
 
+import androidx.core.os.bundleOf
+import androidx.navigation.NavHostController
 import io.grimoire.ui.icon.*
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.grimoire.app.R
+import io.grimoire.app.data.local.entity.ChapterEntity
 
 internal enum class TopLevelDestination(
     val route: String,
@@ -81,6 +84,19 @@ internal const val ROUTE_SETTINGS_CONNECTIONS = "settings/connections"
 internal const val ROUTE_SETTINGS_GITHUB = "settings/connections/github"
 internal const val ROUTE_READER = "reader?pkg={pkg}&novelUrl={novelUrl}&chapterUrl={chapterUrl}&novelId={novelId}&continued={continued}"
 internal const val ROUTE_WEBVIEW = "webview?url={url}"
+
+/** Keep the beta 422/423 route unchanged. Navigation restores destinations by the hash of that string. */
+internal fun NavHostController.openReader(arguments: android.os.Bundle) {
+    navigate(requireNotNull(graph.findNode(ROUTE_READER)).id, arguments)
+}
+
+internal fun readerRoute(
+    pkg: String, novelUrl: String, chapter: ChapterEntity,
+    novelId: Long = chapter.novelId, continued: Boolean = false,
+) = bundleOf(
+    "pkg" to pkg, "novelUrl" to novelUrl, "chapterUrl" to chapter.url,
+    "novelId" to novelId, "chapterId" to chapter.id, "continued" to continued,
+)
 
 /** Incognito banner open/close duration. */
 internal const val BANNER_MS = 220

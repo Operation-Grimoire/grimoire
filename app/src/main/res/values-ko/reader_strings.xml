@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">자동</string>
     <string name="reader_orientation_landscape">가로</string>
     <string name="reader_orientation_portrait">세로</string>
+    <string name="reader_place_not_saved">이 챕터에서 읽던 위치는 저장되지 않아요.</string>
     <string name="reader_position_lost">이 챕터에서 읽던 위치를 찾을 수 없어요</string>
     <string name="reader_reload_chapter">챕터 다시 불러오기</string>
     <string name="reader_settings_animate_grimoire">“grimoire” 단어에 애니메이션 적용</string>

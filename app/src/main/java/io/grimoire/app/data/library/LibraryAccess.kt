@@ -3,6 +3,7 @@ package io.grimoire.app.data.library
 import androidx.room.withTransaction
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.dao.CatalogBook
+import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import io.grimoire.reading.NovelKey
+import io.grimoire.reading.StoredChapterContent
 import io.grimoire.reading.storage.LibraryRepository
 
 /** Re-read membership and shelves in the same Room transaction as a library action. */
@@ -27,6 +29,18 @@ class LibraryAccess internal constructor(
     fun catalogFavorites(sourceId: Long? = null) = combine(
         db.novelDao().catalogFavorites(sourceId), unlocked,
     ) { books, open -> if (open) books else books.filterNot { it.hidden } }
+
+    internal data class SharedChapter(val sourceId: Long, val stored: StoredChapterContent?)
+
+    /** A download can belong to a book outside the library. Check the book and row with the bytes. */
+    internal suspend fun sharedChapter(chapter: ChapterEntity): SharedChapter? = db.withTransaction {
+        val book = db.novelDao().catalogBook(chapter.novelId) ?: return@withTransaction null
+        val chapters = db.chapterDao()
+        if (book.locked(unlocked.value) || !chapters.isReadable(book.novel.id, chapter.id, chapter.url, requireBody = false)) {
+            return@withTransaction null
+        }
+        SharedChapter(book.novel.sourceId, chapters.getContent(chapter.id))
+    }
 
     enum class AddResult { ADDED, LOCKED, UNCHANGED }
 

@@ -24,6 +24,7 @@
     <string name="reader_orientation_auto">自動</string>
     <string name="reader_orientation_landscape">橫向</string>
     <string name="reader_orientation_portrait">直向</string>
+    <string name="reader_place_not_saved">你在本章的閱讀位置不會儲存。</string>
     <string name="reader_position_lost">找不到你在本章的閱讀位置</string>
     <string name="reader_reload_chapter">重新載入本章</string>
     <string name="reader_settings_animate_grimoire">為「grimoire」一詞加上動畫</string>

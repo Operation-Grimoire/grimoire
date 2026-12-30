@@ -10,6 +10,8 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.util.Log
+import android.widget.Toast
+import io.grimoire.app.R
 import androidx.core.content.ContextCompat
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
@@ -18,6 +20,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.sharesAddressIn
 import io.grimoire.app.data.preferences.IncognitoManager
 import io.grimoire.app.data.preferences.TtsPreferences
 import io.grimoire.app.data.reading.AndroidOpenedHistory
@@ -360,6 +363,12 @@ class TtsPlaybackManager @Inject constructor(
         activeEngine?.stop()
         chapterIndex = index
         val chapter = chapters.getOrNull(index) ?: return fail(TtsFailure.FAILED)
+        // Skip and auto-advance must stop before the URL-based loader or writer sees this address.
+        if (chapter.sharesAddressIn(chapters)) {
+            stop()
+            Toast.makeText(context, R.string.chapter_link_shared, Toast.LENGTH_SHORT).show()
+            return
+        }
         _state.value = TtsPlaybackState.LOADING
         updateNowPlaying()
 
