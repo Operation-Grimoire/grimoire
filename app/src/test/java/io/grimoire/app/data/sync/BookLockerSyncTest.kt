@@ -306,6 +306,54 @@ class BookLockerSyncTest {
         assertFalse(canUploadToBookLocker(view()))
     }
 
+    @Test fun aFailedDownloadLeavesTheOriginalImportedWhileItWasWaiting() = runBlocking {
+        row(); record(file)
+        val store = BookFileStore(books)
+        locker.onDownload = {
+            // The picker commits the same file while the store is still deciding the GET.
+            val staged = store.stage(bytes.inputStream())
+            assertEquals(url, staged.novelUrl)
+            assertTrue(store.keep(staged))
+        }
+        locker.downloadFailure = BookTransferException(503, "Unavailable")
+        assertFalse(sync.download(url))
+        assertArrayEquals(bytes, store.original(url)?.readBytes())
+    }
+
+    @Test fun requestingAnotherUploadBeforeTheNextPullDoesNotPromiseADeletedCopy() = runBlocking {
+        row()
+        keep()
+        record(file)
+        assertTrue(sync.removeFromCloud(url, displayed = view()))
+        val removed = view()
+        assertTrue(canUploadToBookLocker(removed))
+        // There has been no pull since DELETE, and no upload can finish while offline.
+        sync.uploadAgain(url, displayed = removed)
+        assertTrue(locker.uploads.isEmpty())
+        assertFalse(view().inCloud)
+        assertTrue(view().uploadPending)
+        assertTrue(upload().isEmpty())
+        assertFalse(view().inCloud)
+        seq = 8
+        record(null)
+        assertEquals(1, upload().size)
+        assertFalse(view().inCloud)
+        record(file)
+        assertTrue(view().inCloud)
+        assertFalse(view().uploadPending)
+    }
+
+    @Test fun aConfirmedImportDeletionOverridesTheOlderMirrorUntilTheNextPull() = runBlocking {
+        row(); keep(); record(file)
+        assertTrue(sync.removeFromCloud(url, displayed = view()))
+        assertFalse(view().inCloud)
+        assertTrue(view().keptLocal)
+        assertTrue(canUploadToBookLocker(view()))
+        seq = 9
+        record(file)
+        assertTrue(view().inCloud)
+    }
+
     @Test fun removingFromTheCloudKeepsTheCopyHere() = runBlocking {
         row(); keep(); record(file)
         assertTrue(sync.removeFromCloud(url))
@@ -560,6 +608,19 @@ class BookLockerSyncTest {
         assertEquals(listOf(url, url2), queued.map { (it as SyncEdit.PutNovel).novelUrl })
         assertTrue(sync.transfers.value.isEmpty())
         assertEquals(BookLockerUsage(0, 1000), view().storageUsage)
+    }
+
+    @Test fun aRepeatedPauseRefreshesTheCardAfterALateStorageRefusal() = runBlocking {
+        row(); keep(); record()
+        locker.status = BookLockerStatus(true, 0, 0)
+        assertTrue(sync.refreshStatus())
+        val refusal = BookFileRefusal(novelId, file, BookFileRefusal.Reason.STORAGE_EXCEEDED, "book_storage")
+        sync.synced(SyncReport(fileRefusals = listOf(refusal)))
+        assertEquals(BookTransfer.Failed(BookFileProblem.STORAGE_FULL, upload = true), view().transfer)
+        val version = sync.version.value
+        assertTrue(sync.refreshStatus())
+        assertNull(view().transfer)
+        assertTrue(sync.version.value > version)
     }
 
     @Test fun aStorageExceededPushRefusalLatchesUntilRoomOpens() = runBlocking {
@@ -1874,6 +1935,7 @@ class BookLockerSyncTest {
         var onStatus: (suspend () -> BookLockerStatus)? = null
         var onUpload: (suspend () -> Unit)? = null
         var uploadFailure: Exception? = null
+        var onDownload: () -> Unit = {}
         var downloadFailure: Exception? = null
         var deleteFailure: Exception? = null
         var onDelete: suspend () -> Unit = {}
@@ -1944,6 +2006,7 @@ class BookLockerSyncTest {
         override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile {
             calls += "download $novelId"
             this.expected = expected
+            onDownload()
             downloadFailure?.let { throw it }
             target.writeBytes(bytes)
             return if (novelId == sourceKey) checkNotNull(expected) else file

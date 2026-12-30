@@ -16,6 +16,7 @@
     <string name="account_signed_in">تم تسجيل الدخول</string>
     <string name="account_sync_now">زامن الآن</string>
     <string name="account_sign_out">تسجيل الخروج</string>
+    <string name="account_signing_out">جارٍ تسجيل الخروج…</string>
     <string name="account_sign_out_confirm_title">هل تريد تسجيل الخروج؟</string>
     <string name="account_sign_out_confirm_body">تبقى مكتبتك على هذا الجهاز. تتوقف المزامنة ما دمت خارج الحساب. قد تفقد بعض التغييرات التي لم تتم مزامنتها.</string>
     <string name="account_what_syncs">ما الذي تتم مزامنته</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">تم بلوغ حد المصادر</string>
     <string name="account_problem_sync_not_stopped">تعذر إيقاف المزامنة. حاول تسجيل الخروج مجددًا.</string>
     <string name="account_problem_restore">تعذّرت قراءة بيانات الدخول المحفوظة.</string>
-    <string name="account_problem_clear">تعذّر مسح بيانات الدخول المحفوظة.</string>
+    <string name="account_problem_clear">تعذّر إكمال تسجيل الخروج. حاول مرة أخرى.</string>
     <string name="account_manage">إدارة الحساب</string>
     <string name="account_problem_invalid_request">تعذّر بدء تسجيل الدخول. حاول مجددًا.</string>
     <string name="account_problem_invalid_grant">استغرق تسجيل الدخول وقتًا طويلًا. حاول مجددًا.</string>

@@ -1,6 +1,7 @@
 package io.grimoire.app.data.download
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.local.dao.CatalogBook
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -11,6 +12,70 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 
 class DownloadRequestWriterTest {
+    @Test fun aPartialBookRetryLeavesCancelledErrorsAndSavedTextAlone() = runBlocking {
+        val fixture = Fixture()
+        fixture.rows[3] = chapter(3, ChapterDownloadStatus.ERROR)
+        fixture.rows[4] = chapter(4, ChapterDownloadStatus.REDOWNLOAD_ERROR).copy(novelId = 3)
+        fixture.rows[5] = chapter(5, ChapterDownloadStatus.DOWNLOADED).copy(novelId = 3)
+        fixture.writer.retryAll(3, excluded = setOf(3L))
+        assertEquals(ChapterDownloadStatus.ERROR.ordinal, fixture.rows.getValue(3).downloadStatus)
+        assertEquals(ChapterDownloadStatus.REDOWNLOAD_QUEUED.ordinal, fixture.rows.getValue(4).downloadStatus)
+        assertEquals(ChapterDownloadStatus.DOWNLOADED.ordinal, fixture.rows.getValue(5).downloadStatus)
+    }
+
+    @Test
+    fun relockingAShelfBlocksStaleActionsButAllowsAutomaticDownloads() = runBlocking {
+        val fixture = Fixture(hidden = true)
+        val chapter = fixture.rows.getValue(3)
+        val failed = chapter.copy(downloadStatus = ChapterDownloadStatus.ERROR.ordinal)
+        fixture.rows[3] = failed
+        fixture.writer.retryChapter(failed)
+        fixture.writer.retryAll(3)
+        assertEquals(failed, fixture.rows[3])
+        assertTrue(fixture.writer.editableChapters(listOf(failed)).isEmpty())
+        assertTrue(fixture.writer.enqueue(listOf(failed), force = false, startService = false))
+        assertFalse(fixture.writer.enqueue(listOf(failed), force = false, startService = true))
+        assertTrue(fixture.paused)
+        assertNull(fixture.serviceDrain())
+    }
+
+    @Test
+    fun automaticRequestsWakeOnlyAnUnpausedForegroundQueue() = runBlocking {
+        val fixture = Fixture()
+        val chapter = fixture.rows.getValue(3)
+        val queued = fixture.writer.enqueue(listOf(chapter), force = false, startService = false)
+        assertTrue(queued)
+        assertTrue(fixture.paused)
+        assertFalse(fixture.requests.allowAutomatic(queued, paused = true))
+        assertNull(fixture.serviceDrain())
+        assertFalse(fixture.requests.allowAutomatic(queued = false, paused = false))
+        assertTrue(fixture.requests.allowAutomatic(queued, paused = false))
+        assertEquals(listOf(1L, 3L), fixture.serviceDrain())
+        assertNull(fixture.serviceDrain())
+    }
+
+    @Test
+    fun relockedRefreshCannotBeRetriedFromAStaleSelectionOrByBook() = runBlocking {
+        val fixture = Fixture()
+        val saved = fixture.rows.getValue(3).copy(downloadStatus = ChapterDownloadStatus.REDOWNLOAD_ERROR.ordinal)
+        fixture.rows[3] = saved.copy(locked = true)
+        fixture.writer.retryChapter(saved)
+        fixture.writer.retryAll(saved.novelId)
+        assertTrue(fixture.paused)
+        assertNull(fixture.serviceDrain())
+        assertEquals(saved.downloadStatus, fixture.rows.getValue(3).downloadStatus)
+    }
+
+    @Test
+    fun retryAfterAChapterRelocksCannotResumeAnUnrelatedPausedQueue() = runBlocking {
+        val fixture = Fixture()
+        val failed = fixture.rows.getValue(3).copy(locked = true, downloadStatus = ChapterDownloadStatus.ERROR.ordinal)
+        fixture.rows[3] = failed
+        fixture.writer.retryChapter(failed)
+        assertTrue(fixture.paused)
+        assertNull(fixture.serviceDrain())
+    }
+
     @Test
     fun rejectedLocalEnqueueAndRetriesKeepPausedBacklogUntouched() = runBlocking {
         val fixture = Fixture()
@@ -83,7 +148,7 @@ class DownloadRequestWriterTest {
         assertNull(fixture.serviceDrain())
     }
 
-    private class Fixture {
+    private class Fixture(private val hidden: Boolean = false) {
         var paused = true
         val requests = DownloadServiceRequests()
         val writeBindCounts = mutableListOf<Int>()
@@ -99,7 +164,7 @@ class DownloadRequestWriterTest {
                     val ids = args[0] as List<Long>
                     @Suppress("UNCHECKED_CAST")
                     val previous = args[2] as List<Int>
-                    writeBindCounts += ids.size + previous.size + 1
+                    writeBindCounts += ids.size + previous.size + 2
                     ids.count { id ->
                         val chapter = rows[id]
                         if (chapter == null || chapter.locked || chapter.downloadStatus !in previous) false else {
@@ -113,6 +178,7 @@ class DownloadRequestWriterTest {
                     val ids = args[0] as List<Long>
                     ids.count { id -> rows[id]?.let { !it.locked && it.downloadStatus in ChapterDownloadStatus.QUEUED_ORDINALS } == true }
                 }
+                "getChapterMetadataOnce" -> rows.values.filter { it.novelId == args[0] }
                 "retryDownload" -> retry(args[0] as Long)
                 "retryAllFailed" -> rows.values.filter { it.novelId == args[0] }.sumOf { retry(it.id) }
                 else -> error("Unexpected DAO call: $method")
@@ -120,9 +186,10 @@ class DownloadRequestWriterTest {
         }
         private val novelDao = dao<NovelDao> { method, args ->
             if (method == "original") return@dao null
-            check(method == "getById") { "Unexpected novel DAO call: $method" }
+            check(method == "getById" || method == "catalogBook") { "Unexpected novel DAO call: $method" }
             val id = args[0] as Long
-            NovelEntity(id = id, sourceId = if (id == 2L) LOCAL_SOURCE_ID else 100L, url = "novel-$id", title = "Novel $id")
+            val novel = NovelEntity(id = id, sourceId = if (id == 2L) LOCAL_SOURCE_ID else 100L, url = "novel-$id", title = "Novel $id")
+            if (method == "catalogBook") CatalogBook(novel, hidden) else novel
         }
         val writer = DownloadRequestWriter(chapterDao, novelDao) {
             paused = false
@@ -135,6 +202,7 @@ class DownloadRequestWriterTest {
 
         private fun retry(id: Long): Int {
             val chapter = rows[id] ?: return 0
+            if (chapter.locked) return 0
             val status = when (chapter.downloadStatus) {
                 ChapterDownloadStatus.ERROR.ordinal -> ChapterDownloadStatus.QUEUED.ordinal
                 ChapterDownloadStatus.REDOWNLOAD_ERROR.ordinal -> ChapterDownloadStatus.REDOWNLOAD_QUEUED.ordinal

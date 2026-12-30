@@ -267,4 +267,7 @@
     <plurals name="updates_not_updating"><item quantity="other">소설 %1$d개가 업데이트되지 않음</item></plurals>
     <string name="statistics_this_week">이번 주</string>
     <string name="statistics_weekly_description">주별로 읽은 챕터, 최근 12주</string>
+    <string name="chapter_link_missing">챕터 링크가 없습니다</string>
+    <string name="chapter_link_shared">여러 챕터가 같은 링크를 사용합니다</string>
+    <string name="downloads_storage_full">다운로드가 일시 중지되었습니다. 기기에 여유 공간을 확보한 후 ‘재개’를 누르세요.</string>
 </resources>

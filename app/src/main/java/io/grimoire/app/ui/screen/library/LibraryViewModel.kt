@@ -1,6 +1,8 @@
 package io.grimoire.app.ui.screen.library
 
 import io.grimoire.app.data.library.cloudKey
+import io.grimoire.app.data.library.LibraryAccess
+import kotlinx.coroutines.flow.filterNotNull
 import io.grimoire.app.extension.packageNameFor
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -32,6 +34,7 @@ import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.data.reading.BulkReadingCompletion
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.whileShelvesVisible
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.ui.component.sheet.FilterTriState
 import io.grimoire.reading.state.NovelReadingCompletionFacade
@@ -43,7 +46,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOn
@@ -88,6 +93,7 @@ class LibraryViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val novelDao: NovelDao,
     private val libraryFavorites: LibraryFavorites,
+    private val access: LibraryAccess,
     private val categoryDao: CategoryDao,
     private val chapterDao: ChapterDao,
     private val extensionManager: ExtensionManager,
@@ -102,7 +108,17 @@ class LibraryViewModel @Inject constructor(
 
     internal val bulkCompletion = BulkReadingCompletion(viewModelScope, readingCompletionFacade)
     private var completionNovelIds: Set<Long> = emptySet()
-    private var completionRequiresUnlock = false
+
+    init {
+        viewModelScope.launch {
+            bulkCompletion.notice.collectLatest { notice ->
+                if (notice != null) {
+                    access.watch(completionNovelIds, requireFavorite = true).first { !it }
+                    bulkCompletion.dismiss()
+                }
+            }
+        }
+    }
 
     // True while the picked file is being read/parsed for the preview.
     private val _staging = MutableStateFlow(false)
@@ -181,18 +197,8 @@ class LibraryViewModel @Inject constructor(
 
     // null until the first database emission, so callers can tell "no categories yet"
     // apart from "still loading" — the tab restore must wait for the real list.
-    private val allCategories: StateFlow<List<CategoryEntity>?> = categoryDao.getAll()
+    internal val allCategories: StateFlow<List<CategoryEntity>?> = categoryDao.getAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    val categoriesLoaded: StateFlow<Boolean> = allCategories
-        .map { it != null }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    val categories: StateFlow<List<CategoryEntity>> =
-        combine(allCategories, authManager.isUnlocked) { all, unlocked ->
-            val list = all.orEmpty()
-            if (unlocked) list else list.filter { !it.isHidden }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val hiddenCategoryIds: StateFlow<Set<Long>> = allCategories
         .map { list -> list.orEmpty().filter { it.isHidden }.map { it.id }.toSet() }
@@ -248,10 +254,9 @@ class LibraryViewModel @Inject constructor(
      * chip row so it only lists sources the user actually has novels from.
      */
     internal val librarySources: StateFlow<List<LibrarySourceOption>> = combine(
-        libraryFavorites.favorites,
+        access.catalogFavorites(),
         extensionManager.installedExtensions,
-    ) { favoritesOrNull, exts ->
-        val favorites = favoritesOrNull.orEmpty()
+    ) { favorites, exts ->
         val sourceIds = favorites.map { it.sourceId }.toSortedSet()
         val nameBySourceId = exts.associate {
             it.id to if (it.isCompatible) (it.source?.name ?: it.info.label) else it.info.label
@@ -322,16 +327,16 @@ class LibraryViewModel @Inject constructor(
      * tab by index and reads `novels`. A single combine drives the whole library view, so
      * preference toggles never leave a stale page hanging.
      */
-    internal val displayedTabs: StateFlow<List<LibraryTab>> = libraryDisplayInputs()
-        .map { buildLibraryTabs(it) }
+    internal val displayedTabs = libraryDisplayInputs()
+        .map { it.isUnlocked to buildLibraryTabs(it) }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, whileShelvesVisible(isUnlocked), false to emptyList())
 
     @OptIn(FlowPreview::class)
     private fun libraryDisplayInputs() = combine(
         listOf<kotlinx.coroutines.flow.Flow<Any?>>(
             novels,
-            categories,
+            allCategories.filterNotNull(),
             chapterStatsOrNull,
             showAllTab,
             sortField,
@@ -341,12 +346,9 @@ class LibraryViewModel @Inject constructor(
             filterDownloadedOnly,
             filterSourceIds,
             isUnlocked,
-            hiddenCategoryIds,
             includeHiddenInAll,
             includeLockedInTotals,
             searchQuery.debounce(120L),
-            // Appended after searchQuery so the existing positional indices below
-            // stay put; read at [15]/[16]/[17].
             filterNotifyEnabled,
             filterAutoDownloadEnabled,
             filterType,
@@ -359,11 +361,14 @@ class LibraryViewModel @Inject constructor(
         ),
     ) { values ->
         @Suppress("UNCHECKED_CAST")
+        val shelves = values[1] as List<CategoryEntity>
+        val unlocked = values[10] as Boolean
+        @Suppress("UNCHECKED_CAST")
         LibraryFilterInputs(
             // The list renders as soon as novels load. It only waits for the chapter-stats
             // aggregation when a filter or the sort reads it.
             novels = values[0] as List<NovelEntity>?,
-            categories = values[1] as List<CategoryEntity>,
+            categories = shelves.filter { unlocked || !it.isHidden },
             chapterStats = values[2] as Map<Long, NovelChapterStats>?,
             showAllTab = values[3] as Boolean,
             sortField = values[4] as SortField,
@@ -372,20 +377,20 @@ class LibraryViewModel @Inject constructor(
             filterUnreadOnly = values[7] as Boolean,
             filterDownloadedOnly = values[8] as Boolean,
             filterSourceIds = values[9] as Set<Long>,
-            isUnlocked = values[10] as Boolean,
-            hiddenCategoryIds = values[11] as Set<Long>,
-            includeHiddenInAll = values[12] as Boolean,
-            includeLockedInTotals = values[13] as Boolean,
-            searchQuery = values[14] as String,
-            filterNotifyEnabled = values[15] as Boolean,
-            filterAutoDownloadEnabled = values[16] as Boolean,
-            filterType = values[17] as NovelTypeFilter,
-            epubSourceIds = values[18] as Set<Long>,
-            filterMinUserRating = values[19] as Int,
-            filterMaxUserRating = values[20] as Int,
-            filterStatusesExclude = values[21] as Set<Int>,
-            filterAdult = values[22] as AdultFilter,
-            adultSourceIds = values[23] as Set<Long>,
+            isUnlocked = unlocked,
+            hiddenCategoryIds = shelves.filter { it.isHidden }.mapTo(hashSetOf()) { it.id },
+            includeHiddenInAll = values[11] as Boolean,
+            includeLockedInTotals = values[12] as Boolean,
+            searchQuery = values[13] as String,
+            filterNotifyEnabled = values[14] as Boolean,
+            filterAutoDownloadEnabled = values[15] as Boolean,
+            filterType = values[16] as NovelTypeFilter,
+            epubSourceIds = values[17] as Set<Long>,
+            filterMinUserRating = values[18] as Int,
+            filterMaxUserRating = values[19] as Int,
+            filterStatusesExclude = values[20] as Set<Int>,
+            filterAdult = values[21] as AdultFilter,
+            adultSourceIds = values[22] as Set<Long>,
         )
     }
 
@@ -397,29 +402,24 @@ class LibraryViewModel @Inject constructor(
         extensionManager.extensions.value.packageNameFor(novel.sourceId)
 
     fun moveNovels(ids: Set<Long>, categoryId: Long?) = viewModelScope.launch {
-        ids.forEach { novelDao.updateCategory(it, categoryId) }
+        access.move(ids, categoryId)
     }
 
     fun setNovelsRead(ids: Set<Long>, read: Boolean) {
         if (ids.isEmpty() || bulkCompletion.saving.value || bulkCompletion.notice.value != null) return
-        val hidden = includesHiddenNovel(ids)
-        if (hidden && !isUnlocked.value) return
-        completionNovelIds = ids.toSet()
-        completionRequiresUnlock = hidden
-        bulkCompletion.markNovels(completionNovelIds, read)
-    }
-
-    internal fun retryNovelsRead() {
-        if (!isUnlocked.value && (completionRequiresUnlock || includesHiddenNovel(completionNovelIds))) {
-            bulkCompletion.dismiss()
-        } else {
-            bulkCompletion.retry()
+        viewModelScope.launch {
+            val visible = access.visibleIds(ids)
+            if (visible.isEmpty() || bulkCompletion.saving.value || bulkCompletion.notice.value != null) return@launch
+            completionNovelIds = visible
+            bulkCompletion.markNovels(visible, read)
         }
     }
 
-    private fun includesHiddenNovel(ids: Set<Long>): Boolean {
-        val hidden = hiddenCategoryIds.value
-        return novels.value.orEmpty().any { it.id in ids && it.categoryId in hidden }
+    internal fun retryNovelsRead() {
+        viewModelScope.launch {
+            if (access.visibleIds(completionNovelIds) == completionNovelIds) bulkCompletion.retry()
+            else bulkCompletion.dismiss()
+        }
     }
 
     private val _cloudProblem = MutableStateFlow<BookFileProblem?>(null)
@@ -434,13 +434,20 @@ class LibraryViewModel @Inject constructor(
     internal val downloads = DownloadConfirmations(android.os.SystemClock::elapsedRealtime)
 
     fun downloadNovels(ids: Set<Long>) = viewModelScope.launch {
-        val inCloud = novels.value.orEmpty().filter { it.id in ids && it.cloudKey in cloudBooks.value }
+        val visible = access.visibleIds(ids)
+        val inCloud = novels.value.orEmpty().filter { it.id in visible && it.cloudKey in cloudBooks.value }
         val cloudIds = inCloud.map { it.id }.toSet()
-        val queued = bulkDownloads(ids, cloudIds) { id ->
+        val queued = bulkDownloads(visible, cloudIds) { id ->
             novelDao.original(id) != null || novelDao.getById(id)?.sourceId in epubSourceIds.value
         }
         if (queued.isNotEmpty()) downloads.add(queued.size)
-        if (inCloud.isNotEmpty()) launch { cloud.download(inCloud.map { it.cloudKey })?.let { _cloudProblem.value = it } }
+        if (inCloud.isNotEmpty()) launch {
+            val books = inCloud.associate { it.cloudKey to it.id }
+            val library = access
+            cloud.download(books.keys.toList()) { key ->
+                library.visibleIds(setOf(books.getValue(key))).isNotEmpty()
+            }?.let { _cloudProblem.value = it }
+        }
         (queued - cloudIds).forEach { id ->
             val chapters = chapterDao.getChaptersOnce(id).filter { !it.locked }
             if (chapters.isNotEmpty()) downloadManager.enqueue(chapters)

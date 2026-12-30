@@ -268,4 +268,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d novel isn’t updating</item><item quantity="other">%1$d novels aren’t updating</item></plurals>
     <string name="statistics_this_week">This week</string>
     <string name="statistics_weekly_description">Chapters read each week, last 12 weeks</string>
+    <string name="chapter_link_missing">Missing chapter link</string>
+    <string name="chapter_link_shared">Several chapters share this link</string>
+    <string name="downloads_storage_full">Downloads paused. Free up space on this device, then tap Resume.</string>
 </resources>

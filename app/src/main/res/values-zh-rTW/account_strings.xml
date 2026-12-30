@@ -16,6 +16,7 @@
     <string name="account_signed_in">已登入</string>
     <string name="account_sync_now">立即同步</string>
     <string name="account_sign_out">登出</string>
+    <string name="account_signing_out">正在登出…</string>
     <string name="account_sign_out_confirm_title">要登出嗎？</string>
     <string name="account_sign_out_confirm_body">你的書櫃會保留在此裝置上。登出期間會暫停同步。部分未同步的變更可能會遺失。</string>
     <string name="account_what_syncs">同步哪些內容</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">來源數量已達上限</string>
     <string name="account_problem_sync_not_stopped">無法停止同步，請再次嘗試登出。</string>
     <string name="account_problem_restore">無法讀取已儲存的登入資訊。</string>
-    <string name="account_problem_clear">無法清除已儲存的登入資訊。</string>
+    <string name="account_problem_clear">無法登出。請再試一次。</string>
     <string name="account_manage">管理帳戶</string>
     <string name="account_problem_invalid_request">無法開始登入，請再試一次。</string>
     <string name="account_problem_invalid_grant">登入時間過長，請再試一次。</string>

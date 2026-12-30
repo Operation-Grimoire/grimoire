@@ -147,7 +147,7 @@ fun HiddenCategoriesSettingsScreen(
         )
     }
 
-    if (showUnlock) {
+    if (showUnlock && hasPin == true && !isUnlocked) {
         HiddenCategoriesUnlockDialog(
             biometricEnabled = biometricEnabled,
             onVerifyPin = { pin -> viewModel.verifyAndUnlock(pin) },
@@ -171,6 +171,52 @@ fun HiddenCategoriesSettingsScreen(
                 TextButton(onClick = { showRemoveConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+internal enum class HiddenBookPrompt { SET_UP, UNLOCK }
+
+internal fun hiddenBookPrompt(hidden: Boolean?, unlocked: Boolean, hasPin: Boolean?): HiddenBookPrompt? = when {
+    hidden != true || unlocked || hasPin == null -> null
+    hasPin -> HiddenBookPrompt.UNLOCK
+    else -> HiddenBookPrompt.SET_UP
+}
+
+/** A book opened from a catalog, a quick view or a notification uses the same prompt. */
+@Composable
+internal fun HiddenBookDialog(
+    hidden: Boolean?,
+    onDismiss: () -> Unit,
+    viewModel: HiddenCategoriesSettingsViewModel = hiltViewModel(),
+) {
+    val hasPin by viewModel.hasPin.collectAsState()
+    val biometric by viewModel.biometricEnabled.collectAsState()
+    var settingUp by remember { mutableStateOf(false) }
+    val unlocked by viewModel.isUnlocked.collectAsState()
+    when (hiddenBookPrompt(hidden, unlocked, hasPin)) {
+        null -> Unit
+        HiddenBookPrompt.UNLOCK -> HiddenCategoriesUnlockDialog(
+            biometric, viewModel::verifyAndUnlock, viewModel::unlockFromBiometric, onDismiss,
+        )
+        HiddenBookPrompt.SET_UP -> if (settingUp) {
+            PinEntryDialog(
+                title = SettingEntry.SetUpPin.titleText,
+                onConfirm = { pin -> if (viewModel.hasPin.value == false) viewModel.setPin(pin) },
+                onDismiss = onDismiss,
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(R.string.hidden_title)) },
+                text = { Text(stringResource(R.string.hidden_book_needs_pin)) },
+                confirmButton = {
+                    TextButton(onClick = { settingUp = true }) { Text(SettingEntry.SetUpPin.titleText) }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                },
+            )
+        }
     }
 }
 

@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.stringResource
@@ -57,10 +59,12 @@ fun NovelCoverCard(
     modifier: Modifier = Modifier,
     /** Set for a book that is not on this device; shown whatever badges are chosen. */
     cloud: CloudBookState? = null,
+    selectionMode: Boolean = selected,
 ) {
     Box(modifier) {
         Column(
             Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .semantics { if (selectionMode) this.selected = selected }
         ) {
             Box {
                 cover(

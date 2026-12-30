@@ -251,7 +251,7 @@ private fun FilterTab(
                 onStateChange = { onStatusStateChange(status, it) },
             )
         }
-        if (librarySources.size > 1) {
+        if (librarySources.size > 1 || filterSourceIds.isNotEmpty()) {
             MultiSelectSummaryRow(
                 title = stringResource(R.string.library_filter_source),
                 selectedCount = filterSourceIds.size,

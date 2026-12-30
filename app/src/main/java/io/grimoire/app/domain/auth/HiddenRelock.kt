@@ -31,9 +31,9 @@ internal interface OfferInstallTrip {
  *
  * One trip gets longer, up to [TRIP_MILLIS] from its start: the app opened Android's installer for an
  * offer while Android does not let it install yet, so the installer sends the reader to the "Install
- * unknown apps" setting. Locking on the way would take away the offer they are installing. The longer
- * time ends as soon as the app is on screen again, the installer answers, the screen turns off, or the
- * reader goes home or to the recent apps, and at the latest at its limit. From then on [GRACE_MILLIS]
+ * unknown apps" setting. The extra time ends as soon as the app is on screen again, the
+ * installer answers, the screen turns off, or the reader goes home or to the recent apps.
+ * From then on [GRACE_MILLIS]
  * since the app was left counts, so leaving at second 105 locks at second 135: the limit shortens nobody's
  * [GRACE_MILLIS].
  *

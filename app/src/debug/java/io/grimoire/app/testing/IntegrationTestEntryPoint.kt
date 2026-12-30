@@ -38,6 +38,10 @@ interface IntegrationTestEntryPoint {
     fun incognito(): IncognitoManager
     fun openedHistory(): AndroidOpenedHistory
     fun hiddenCategories(): HiddenCategoriesAuthManager
+    fun downloadManager(): io.grimoire.app.data.download.DownloadManager
+    fun downloadQueue(): io.grimoire.app.data.download.AndroidDownloadQueue
+    fun downloadRepository(): io.grimoire.reading.storage.DownloadRepository
+    fun chapterLists(): io.grimoire.app.data.libraryupdate.ChapterListRefresher
     fun libraryUpdater(): LibraryUpdater
     fun extensionManager(): io.grimoire.app.extension.ExtensionManager
     fun privateExtensionInstaller(): io.grimoire.app.extension.privateext.PrivateExtensionInstaller

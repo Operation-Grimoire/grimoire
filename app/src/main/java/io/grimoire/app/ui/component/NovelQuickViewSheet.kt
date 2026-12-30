@@ -31,6 +31,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,9 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.ui.screen.browse.NovelQuickViewViewModel
 import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlock
+import io.grimoire.app.ui.screen.settings.hidden.HiddenBookDialog
+import io.grimoire.app.ui.screen.browse.catalogChapter
+import androidx.compose.runtime.key
 import kotlinx.coroutines.launch
 import io.grimoire.app.R
 
@@ -66,12 +70,33 @@ fun NovelQuickViewSheet(
     onChapterClick: (chapterUrl: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     val vm = hiltViewModel<NovelQuickViewViewModel, NovelQuickViewViewModel.Factory>(
         key = "quickview::$packageName::$novelUrl",
     ) { factory -> factory.create(packageName, novelUrl) }
 
+    val book by vm.book.collectAsState()
+    val unlocked by vm.isUnlocked.collectAsState()
+    val locked = book?.locked(unlocked) == true
+    val hiddenId = book?.takeIf { it.hidden && it.novel.favorite }?.novel?.id
+    if (hiddenId != null) LaunchedEffect(vm, hiddenId) { vm.loadHiddenChapters(hiddenId) }
+    key(locked) {
+        QuickViewContent(vm, book, locked, packageName, onOpenDetails, onChapterClick, onDismiss)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickViewContent(
+    vm: NovelQuickViewViewModel,
+    book: io.grimoire.app.data.local.dao.CatalogBook?,
+    locked: Boolean,
+    packageName: String,
+    onOpenDetails: () -> Unit,
+    onChapterClick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     val removal = hiltViewModel<LibraryRemovalViewModel>()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -80,14 +105,16 @@ fun NovelQuickViewSheet(
     val isLoading by vm.isLoading.collectAsState()
     val isLoadingChapters by vm.isLoadingChapters.collectAsState()
     val error by vm.error.collectAsState()
-    val isFavorite by vm.isFavorite.collectAsState()
+    val isFavorite = !locked && book?.novel?.favorite == true
     val latestChapters by vm.latestChapters.collectAsState()
     val chapterCount by vm.chapterCount.collectAsState()
     val categories by vm.categories.collectAsState()
-    val categoryId by vm.categoryId.collectAsState()
+    val categoryId = book?.novel?.categoryId.takeIf { isFavorite }
     val biometricEnabled by vm.biometricEnabled.collectAsState()
     val canUnlockHidden by vm.canUnlockHidden.collectAsState()
 
+    var prompt by remember { mutableStateOf(false) }
+    if (prompt && locked) HiddenBookDialog(book?.hidden, onDismiss = { prompt = false })
     var chaptersExpanded by remember { mutableStateOf(false) }
     var showCategorySheet by remember { mutableStateOf(false) }
 
@@ -122,7 +149,7 @@ fun NovelQuickViewSheet(
                             title = novel.title,
                             author = novel.author,
                             sourceName = vm.sourceName,
-                            thumbnailUrl = novel.thumbnailUrl,
+                            thumbnailUrl = novel.thumbnailUrl?.takeIf { !locked || it.startsWith("http") },
                             status = novel.status,
                             rating = novel.rating,
                         )
@@ -137,10 +164,10 @@ fun NovelQuickViewSheet(
                         )
                     }
 
-                    if (!isLoading && error == null) {
+                    if (!isLoading && error == null && book != null) {
                         NovelActionRow(
                             inLibrary = isFavorite,
-                            onToggleLibrary = { if (isFavorite) removal.remove(setOf(novelId)) else vm.addToLibrary() },
+                            onToggleLibrary = { if (isFavorite) removal.remove(setOf(novelId)) else vm.addToLibrary { prompt = true } },
                             showWebView = false,
                             onOpenWebView = {},
                             categoryName = categories.firstOrNull { cat ->
@@ -173,18 +200,18 @@ fun NovelQuickViewSheet(
                         )
                     }
 
-                    if (chapterCount > 0 || isLoadingChapters) {
+                    if ((!locked || !vm.isEpubSource) && (chapterCount > 0 || isLoadingChapters)) {
                         ChapterSection(
                             chapterCount = chapterCount,
-                            latestChapters = latestChapters,
+                            latestChapters = if (locked) latestChapters.map { it.catalogChapter() } else latestChapters,
                             allowDownloadChanges = packageName != LOCAL_PKG,
                             expanded = chaptersExpanded,
                             loading = isLoadingChapters,
                             onToggle = { chaptersExpanded = !chaptersExpanded },
                             onChapterClick = { chapter ->
-                                dismissAndRun { onChapterClick(chapter.url) }
+                                if (locked) prompt = true else dismissAndRun { onChapterClick(chapter.url) }
                             },
-                            onDownload = vm::downloadChapter,
+                            onDownload = { if (locked) prompt = true else vm.downloadChapter(it) },
                             onCancelDownload = vm::cancelDownload,
                             onDeleteDownload = vm::deleteDownload,
                             onRedownload = vm::redownloadChapter,

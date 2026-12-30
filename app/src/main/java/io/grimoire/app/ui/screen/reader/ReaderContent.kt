@@ -6,6 +6,7 @@ import io.grimoire.app.data.txt.WrappedLines
 import io.grimoire.app.data.txt.isPlainText
 import io.grimoire.app.util.imageUrl
 import io.grimoire.app.util.isSeparator
+import io.grimoire.app.util.readableText
 import io.grimoire.app.util.text
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.ChapterOrigin
@@ -47,7 +48,7 @@ internal class ReaderContent(
     val hasShownContent: Boolean
         get() = projection.body.any { !it.page.isSeparator }
 
-    /** What [page] shows as its text: the stored one, or that with only its white space changed. */
+    /** Plain text for display, including paragraphs supplied only as HTML. */
     fun textOf(page: ProjectedPage): String = readable[page.canonicalOrdinal] ?: page.page.text
 
     fun prepared(checkpoint: ReaderCheckpointLoad, opening: PageTarget?, suppressRestoreNotice: Boolean = false) =
@@ -95,25 +96,24 @@ internal fun androidReaderContent(
     localImage: (NovelPage) -> String? = { null },
 ): ReaderContent {
     val raw = loaded.pages.toList()
+    val readable = mutableMapOf<Int, String>()
     val mapped = raw.mapIndexedNotNull { ordinal, page ->
-        if (page.text.isBlank() && page.imageUrl == null && !page.isSeparator) return@mapIndexedNotNull null
+        val prose = page.readableText()
+        if (prose.isBlank() && page.imageUrl == null && !page.isSeparator) return@mapIndexedNotNull null
+        if (prose != page.text) readable[ordinal] = prose
         val rendered = if (loaded.origin == ChapterOrigin.SAVED && page.imageUrl != null) {
             localImage(page)?.let { page.copy(content = PageContent.Image(it)) } ?: page
         } else page
         ProjectedPage(ordinal, rendered)
     }
+    if (key?.novel?.isPlainText() == true) {
+        val stored = raw.map { it.text }
+        WrappedLines.rejoin(stored).forEachIndexed { ordinal, text -> if (text != stored[ordinal]) readable[ordinal] = text }
+    }
     val projection = ReadingProjection.create(key, raw, mapped, leadingStart = true, trailingEnd = true)
     val legacyPages = if (loaded.origin == ChapterOrigin.SAVED) mapped.map { it.page } else raw
     return ReaderContent(chapterId, projection, Collections.unmodifiableList(legacyPages), loaded.storageObservation,
-        loaded = loaded.copy(pages = Collections.unmodifiableList(raw)), readable = readableText(key, raw))
-}
-
-private fun readableText(key: ChapterKey?, pages: List<NovelPage>): Map<Int, String> {
-    if (key?.novel?.isPlainText() != true) return emptyMap()
-    val stored = pages.map { it.text }
-    return buildMap {
-        WrappedLines.rejoin(stored).forEachIndexed { ordinal, text -> if (text != stored[ordinal]) put(ordinal, text) }
-    }
+        loaded = loaded.copy(pages = Collections.unmodifiableList(raw)), readable = readable)
 }
 
 /** Bind UI observations to the exact loaded projection, including reloads of the same chapter. */

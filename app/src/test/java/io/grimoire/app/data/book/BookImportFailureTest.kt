@@ -38,6 +38,13 @@ class BookImportFailureTest {
         assertEquals(BookImportFailure.UNSUPPORTED_FILE, failure { detectBookFormat("image/png", "cover.png") })
     }
 
+    @Test fun aRepairHandlesParserErrorsButPassesCancellationThrough() {
+        assertEquals(BookImportFailure.RESTORE_FAILED, repairing { throw OutOfMemoryError("large book") })
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            repairing { throw kotlinx.coroutines.CancellationException() }
+        }
+    }
+
     @Test fun restoringABookDistinguishesDeviceSpaceFromDamageAndOtherFailures() {
         assertEquals(BookImportFailure.NO_SPACE, repairFailure(java.io.IOException("write failed: ENOSPC")))
         assertEquals(BookImportFailure.INVALID_EPUB, repairFailure(ZipException()))

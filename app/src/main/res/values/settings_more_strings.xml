@@ -68,6 +68,7 @@
     <string name="hidden_title">Hidden categories</string>
     <string name="hidden_setup_benefit">Hide categories behind a PIN</string>
     <string name="hidden_setup_pin_summary">A PIN is required to hide categories and unlock them later.</string>
+    <string name="hidden_book_needs_pin">This book is in a hidden category. Set up a PIN to open it.</string>
     <string name="hidden_setup_pin_action">Set up PIN</string>
     <string name="hidden_locked">Locked</string>
     <string name="hidden_locked_summary">Unlock to manage hidden categories.</string>
@@ -99,12 +100,14 @@
     <string name="backup_restore_title">Restore backup?</string>
     <string name="backup_restore_message">This will merge the backup into your current library. Existing entries are kept; new ones are added and reading progress is merged.</string>
     <plurals name="backup_saved"><item quantity="one">Saved %1$s (%2$d novel)</item><item quantity="other">Saved %1$s (%2$d novels)</item></plurals>
-    <plurals name="backup_restored"><item quantity="one">Restored %1$d novel, %2$d chapters</item><item quantity="other">Restored %1$d novels, %2$d chapters</item></plurals>
+    <string name="backup_restored">Restored %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Can’t use this folder. Choose it again.</string>
     <string name="backup_create_file_failed">Could not save the backup</string>
     <string name="backup_read_file_failed">Could not read this file. Choose a Grimoire backup file.</string>
     <string name="backup_failed">Backup failed</string>
     <string name="backup_newer_version">This backup is from a newer version of Grimoire. Update the app to restore it.</string>
+    <string name="restore_settings_failed">Library restored. Settings could not be restored.</string>
+    <string name="restore_retry_settings">Retry settings only</string>
     <string name="restore_failed">Restore failed</string>
 
     <!-- Data management -->

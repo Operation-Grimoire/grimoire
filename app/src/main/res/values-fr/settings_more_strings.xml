@@ -69,6 +69,7 @@
     <string name="hidden_title">Catégories masquées</string>
     <string name="hidden_setup_benefit">Masquez des catégories avec un code PIN</string>
     <string name="hidden_setup_pin_summary">Un code PIN est requis pour masquer des catégories et les déverrouiller ensuite.</string>
+    <string name="hidden_book_needs_pin">Ce livre se trouve dans une catégorie masquée. Définissez un code PIN pour l’ouvrir.</string>
     <string name="hidden_setup_pin_action">Configurer le code PIN</string>
     <string name="hidden_locked">Verrouillé</string>
     <string name="hidden_locked_summary">Déverrouillez pour gérer les catégories masquées.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">Restaurer la sauvegarde ?</string>
     <string name="backup_restore_message">La sauvegarde sera fusionnée avec votre bibliothèque actuelle. Les entrées existantes sont conservées ; les nouvelles sont ajoutées et la progression de lecture est fusionnée.</string>
     <plurals name="backup_saved"><item quantity="one">%1$s enregistré (%2$d roman)</item><item quantity="many">%1$s enregistré (%2$d romans)</item><item quantity="other">%1$s enregistré (%2$d romans)</item></plurals>
-    <plurals name="backup_restored"><item quantity="one">%1$d roman restauré, %2$d chapitres</item><item quantity="many">%1$d romans restaurés, %2$d chapitres</item><item quantity="other">%1$d romans restaurés, %2$d chapitres</item></plurals>
+    <string name="backup_restored">Restauration terminée · %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Impossible d’utiliser ce dossier. Choisissez-le à nouveau.</string>
     <string name="backup_create_file_failed">Impossible d’enregistrer la sauvegarde</string>
     <string name="backup_read_file_failed">Impossible de lire ce fichier. Choisissez un fichier de sauvegarde Grimoire.</string>
     <string name="backup_failed">Échec de la sauvegarde</string>
     <string name="backup_newer_version">Cette sauvegarde vient d’une version plus récente de Grimoire. Mettez l’application à jour pour la restaurer.</string>
+    <string name="restore_settings_failed">Bibliothèque restaurée. Impossible de restaurer les paramètres.</string>
+    <string name="restore_retry_settings">Réessayer pour les paramètres uniquement</string>
     <string name="restore_failed">Échec de la restauration</string>
 
     <!-- Data management -->

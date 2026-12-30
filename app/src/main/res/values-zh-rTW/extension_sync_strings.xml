@@ -36,7 +36,6 @@
     <string name="extsync_bad_address">這部手機無法原樣使用此存放庫網址。未變更任何內容。</string>
     <string name="extsync_dismissed">已略過的建議</string>
     <string name="extsync_show_again">重新顯示</string>
-    <string name="extsync_locked">解鎖隱藏分類後會顯示建議。</string>
     <string name="extsync_repository">存放庫</string>
     <string name="extsync_extension">擴充功能</string>
 </resources>

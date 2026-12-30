@@ -51,6 +51,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
+import io.grimoire.app.ui.screen.settings.hidden.HiddenBookDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +88,7 @@ import io.grimoire.app.util.imageUrl
 import io.grimoire.app.util.isSeparator
 import io.grimoire.app.util.text
 import io.grimoire.app.data.tts.TtsPlaybackState
+import io.grimoire.app.data.tts.activeFor
 import io.grimoire.app.ui.component.PrivacyImage
 import io.grimoire.app.ui.component.ZoomableInlineImage
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -111,6 +114,7 @@ private data class PageSnapshot(val index: Int, val offset: Int, val position: P
 @Composable
 fun ReaderScreen(
     onNavigateBack: () -> Unit,
+    onOpenBook: (pkg: String, url: String, sourceId: Long) -> Unit,
     onOpenWebView: (url: String) -> Unit = {},
     onOpenTtsSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -144,6 +148,18 @@ fun ReaderScreen(
         onRetry = requestBack,
         onDismiss = viewModel::stayInReader,
     )
+    val hidden by viewModel.hiddenShelf.collectAsState()
+    val auth = viewModel.hiddenCategories
+    val unlocked by auth.isUnlocked.collectAsState()
+    // A deleted row no longer identifies a shelf. Leave without showing stale text or asking for a PIN.
+    if (hidden == null) {
+        if (!exitBlocked) LaunchedEffect(Unit) { requestBack() }
+        return
+    }
+    if (hidden == true && !unlocked) {
+        if (!exitBlocked) HiddenBookDialog(hidden, onDismiss = { if (!auth.isUnlocked.value) requestBack() })
+        return
+    }
     val currentChapter by viewModel.currentChapter.collectAsStateWithLifecycle()
     val chapterPercent by viewModel.chapterPercent.collectAsStateWithLifecycle()
     val hasPrev by viewModel.hasPrev.collectAsStateWithLifecycle()
@@ -165,7 +181,7 @@ fun ReaderScreen(
     val revealedImageUrls by viewModel.revealedImageUrls.collectAsStateWithLifecycle()
 
     val ttsState by viewModel.ttsState.collectAsStateWithLifecycle()
-    val ttsCurrentUrl by viewModel.ttsCurrentUrl.collectAsStateWithLifecycle()
+    val ttsNowPlaying by viewModel.ttsNowPlaying.collectAsStateWithLifecycle()
     val ttsSpokenPageIndex by viewModel.ttsSpokenPageIndex.collectAsStateWithLifecycle()
 
     val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle()
@@ -174,9 +190,7 @@ fun ReaderScreen(
     val ttsPitch by viewModel.ttsPitch.collectAsStateWithLifecycle()
     val ttsAutoAdvance by viewModel.ttsAutoAdvance.collectAsStateWithLifecycle()
 
-    val ttsActiveForChapter = currentChapter?.url != null &&
-        currentChapter?.url == ttsCurrentUrl &&
-        ttsState != TtsPlaybackState.IDLE && ttsState != TtsPlaybackState.ERROR
+    val ttsActiveForChapter = ttsNowPlaying.activeFor(viewModel.pkg, currentChapter, ttsState)
     val ttsStarting = ttsActiveForChapter && ttsState == TtsPlaybackState.LOADING
     val ttsPlayingThisChapter = ttsActiveForChapter && ttsState == TtsPlaybackState.PLAYING
     val ttsCanStop = ttsActiveForChapter && canStopReadAloud(ttsState)
@@ -228,9 +242,8 @@ fun ReaderScreen(
     // the novel's language (and its content-derived direction matches the page).
     val chapterPreviewText = remember(visiblePages) {
         buildString {
-            for (page in visiblePages) {
-                if (page.isSeparator) continue
-                val t = page.text.trim()
+            for (block in projectedPages) {
+                val t = readerContent?.textOf(block)?.trim().orEmpty()
                 if (t.isEmpty()) continue
                 if (isNotEmpty()) append("\n")
                 append(t)
@@ -444,8 +457,12 @@ fun ReaderScreen(
                     colors = colors,
                     modifier = Modifier.align(Alignment.Center),
                 ) {
-                    ReaderTextButton(stringResource(R.string.action_retry), colors, viewModel::loadPages)
-                    chapterWebUrl?.let { url ->
+                    ReaderTextButton(stringResource(R.string.action_retry), colors, viewModel::retryLoad)
+                    if (error == ReaderLoadError.CHAPTER_MISSING) {
+                        ReaderTextButton(stringResource(R.string.novel_quick_open), colors) {
+                            onOpenBook(viewModel.pkg, viewModel.bookUrl, viewModel.bookSourceId)
+                        }
+                    } else chapterWebUrl?.let { url ->
                         ReaderTextButton(stringResource(R.string.action_open_in_webview), colors) { onOpenWebView(url) }
                     }
                 }

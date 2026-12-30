@@ -19,7 +19,7 @@ import io.grimoire.api.source.feature.PopularSource
 import io.grimoire.api.source.feature.SearchSource
 import io.grimoire.api.source.SourceInfo
 import io.grimoire.app.R
-import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.preferences.BrowseDisplayMode
 import io.grimoire.app.data.preferences.BrowsePreferences
 import io.grimoire.app.data.preferences.stateIn
@@ -64,7 +64,7 @@ class SourceBrowseViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val browsePreferences: BrowsePreferences,
-    private val novelDao: NovelDao,
+    access: LibraryAccess,
 ) : ViewModel() {
 
     /** Resources in the in-app UI language, for error text surfaced to the screen. */
@@ -77,9 +77,9 @@ class SourceBrowseViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { sourceId ->
             if (sourceId == null) flowOf(emptySet())
-            else novelDao.getFavoriteUrlsBySource(sourceId).map { it.toSet() }
+            else access.catalogFavorites(sourceId).map { books -> books.mapTo(hashSetOf()) { it.url } }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     val displayMode: StateFlow<BrowseDisplayMode> = browsePreferences.displayMode.stateIn(viewModelScope)
     val gridColumns: StateFlow<Int> = browsePreferences.gridColumns.stateIn(viewModelScope)

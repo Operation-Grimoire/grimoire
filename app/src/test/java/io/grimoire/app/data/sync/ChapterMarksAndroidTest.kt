@@ -63,6 +63,67 @@ import java.util.Random
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChapterMarksAndroidTest {
+    /** The same chapters at the same addresses, after one came first and every number went up by one. */
+    private fun LibraryInstall.renumber() = exec("UPDATE chapters SET chapterNumber = chapterNumber + 1")
+
+    @Test fun marksReachADeviceThatListsTheChaptersUnderNewNumbers() = runBlocking {
+        val account = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }
+        val phone = LibraryInstall(account, Random(1), Random(2))
+        val tablet = LibraryInstall(account, Random(3), Random(4))
+        phone.insertNovelWithChapters(4)
+        phone.install()
+        phone.engine.sync()
+        account.nowMillis += 5000
+        phone.mark(true, 1..4, account.nowMillis)
+        phone.engine.sync()
+        tablet.insertNovelWithChapters(4)
+        tablet.renumber()
+        tablet.install()
+        tablet.engine.sync()
+        assertEquals(listOf(1L, 1L, 1L, 1L), (1..4).map { tablet.long("SELECT read FROM chapters WHERE id = $it") })
+    }
+
+    @Test fun aMarkMadeAfterTheNumbersMovedIsSent() = runBlocking {
+        val account = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }
+        val phone = LibraryInstall(account, Random(1), Random(2))
+        phone.insertNovelWithChapters(4)
+        phone.install()
+        phone.engine.sync()
+        account.nowMillis += 5000
+        phone.mark(true, 1..4, account.nowMillis)
+        phone.engine.sync()
+        phone.renumber()
+        phone.engine.sync()
+        account.nowMillis += 5000
+        phone.mark(false, 2..2, account.nowMillis)
+        phone.engine.sync()
+        val read = account.records.values.filterIsInstance<SyncRecord.ChapterState>().filter { it.read }.map { it.chapterUrl }
+        assertEquals(setOf("/c/1", "/c/3", "/c/4"), read.toSet())
+    }
+
+    @Test fun aBackupFromBeforeTheNumbersMovedRestoresItsMarks() = runBlocking {
+        val a = LibraryInstall(FeatureAccount(), Random(1), Random(2))
+        val novelId = a.insertNovelWithChapters(2)
+        val local = (1..2).associate { n ->
+            n.toLong() to ChapterEntity(id = n.toLong(), novelId = novelId, url = "/c/$n", name = "Title $n", chapterNumber = n + 1f)
+        }.toMutableMap()
+        local.values.forEach { a.save(it) }
+        a.install()
+        val dao = Proxy.newProxyInstance(ChapterDao::class.java.classLoader, arrayOf(ChapterDao::class.java)) { _, method, args ->
+            when (method.name) {
+                "getChaptersOnce" -> local.values.toList()
+                "restoreChapters", "upsertAll" -> (args[0] as List<*>).forEach { row ->
+                    row as ChapterEntity
+                    local[a.save(row)] = row
+                }
+                else -> error(method.name)
+            }
+        } as ChapterDao
+        val backup = (1..2).map { BackupChapter(url = "/c/$it", name = "Title $it", chapterNumber = it.toFloat(), read = true) }
+        a.database.transaction { dao.restoreChapters(a.database.support, novelId, backup) }
+        assertEquals(listOf(true, true), local.values.map { it.read })
+    }
+
     @Test fun aRestartInIncognitoKeepsWhatWaitsAndWhatIsMarkedByHandAndTakesInAnotherDevice() = runBlocking {
         val account = FeatureAccount().apply { nowMillis = System.currentTimeMillis() }
         val phone = LibraryInstall(account, Random(1), Random(2))

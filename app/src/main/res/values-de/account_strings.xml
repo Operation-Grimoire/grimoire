@@ -16,6 +16,7 @@
     <string name="account_signed_in">Angemeldet</string>
     <string name="account_sync_now">Jetzt synchronisieren</string>
     <string name="account_sign_out">Abmelden</string>
+    <string name="account_signing_out">Abmeldung läuft…</string>
     <string name="account_sign_out_confirm_title">Abmelden?</string>
     <string name="account_sign_out_confirm_body">Deine Bibliothek bleibt auf diesem Gerät. Solange du abgemeldet bist, pausiert die Synchronisierung. Einige noch nicht synchronisierte Änderungen können verloren gehen.</string>
     <string name="account_what_syncs">Was synchronisiert wird</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">Limit für Quellen erreicht</string>
     <string name="account_problem_sync_not_stopped">Synchronisierung nicht beendet. Erneut abmelden.</string>
     <string name="account_problem_restore">Die gespeicherte Anmeldung konnte nicht gelesen werden.</string>
-    <string name="account_problem_clear">Die gespeicherte Anmeldung konnte nicht gelöscht werden.</string>
+    <string name="account_problem_clear">Abmeldung fehlgeschlagen. Versuche es erneut.</string>
     <string name="account_manage">Konto verwalten</string>
     <string name="account_problem_invalid_request">Anmeldung konnte nicht gestartet werden. Versuche es erneut.</string>
     <string name="account_problem_invalid_grant">Die Anmeldung hat zu lange gedauert. Versuche es erneut.</string>

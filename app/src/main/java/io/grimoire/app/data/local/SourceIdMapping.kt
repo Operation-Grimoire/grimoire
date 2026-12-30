@@ -19,6 +19,27 @@ internal fun resolveSourceId(sourceId: Long, novelUrl: String, sources: List<Ins
     return sources.singleOrNull { it.baseUrl?.toHttpUrlOrNull()?.host == host }?.id
 }
 
+/** Match a unique book across libraries. If either side has siblings, only exact IDs are safe. */
+internal fun restoreSourceIds(
+    keys: List<Pair<Long, String>>,
+    sources: List<InstalledSourceIdentity>,
+    existing: Set<Pair<Long, String>> = emptySet(),
+): Map<Pair<Long, String>, Long> {
+    fun resolved(key: Pair<Long, String>) = (resolveSourceId(key.first, key.second, sources) ?: key.first) to key.second
+
+    val saved = keys.associateWith(::resolved)
+    val counts = saved.values.groupingBy { it }.eachCount()
+    val local = existing.groupBy(::resolved)
+    return saved.mapValues { (key, target) ->
+        val matches = local[target].orEmpty()
+        when {
+            counts.getValue(target) > 1 || matches.size > 1 -> key.first
+            // A device may still have a legacy ID. Only the migration changes it.
+            else -> matches.singleOrNull()?.first ?: target.first
+        }
+    }
+}
+
 internal fun planSourceIdMigration(
     novels: List<NovelEntity>,
     sources: List<InstalledSourceIdentity>,

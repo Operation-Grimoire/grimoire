@@ -13,6 +13,7 @@ import io.grimoire.app.data.backup.BackupError
 import io.grimoire.app.data.backup.BackupManager
 import io.grimoire.app.data.backup.BackupResult
 import io.grimoire.app.data.backup.RestoreResult
+import io.grimoire.app.data.backup.PendingBackupSettings
 import io.grimoire.app.data.preferences.BackupPreferences
 import io.grimoire.app.data.preferences.stateIn
 import io.grimoire.app.data.schedule.SCHEDULE_MAX_COUNT
@@ -29,7 +30,11 @@ import javax.inject.Inject
 
 sealed class BackupUiEvent {
     data class Saved(val fileName: String, val novelCount: Int) : BackupUiEvent()
-    data class Restored(val novelCount: Int, val chapterCount: Int) : BackupUiEvent()
+    data class Restored(
+        val novelCount: Int,
+        val chapterCount: Int,
+        val pendingSettings: PendingBackupSettings? = null,
+    ) : BackupUiEvent()
     data class Error(val error: BackupError) : BackupUiEvent()
 }
 
@@ -129,11 +134,18 @@ class BackupSettingsViewModel @Inject constructor(
         when (val result = backupManager.restoreFrom(fileUri)) {
             is RestoreResult.Success ->
                 _ui.value = BackupUiState(
-                    event = BackupUiEvent.Restored(result.novelCount, result.chapterCount),
+                    event = BackupUiEvent.Restored(result.novelCount, result.chapterCount, result.pendingSettings),
                 )
             is RestoreResult.Failure ->
                 _ui.value = BackupUiState(event = BackupUiEvent.Error(result.error))
         }
+    }
+
+    fun retrySettings() = viewModelScope.launch {
+        val result = _ui.value.event as? BackupUiEvent.Restored ?: return@launch
+        val pending = result.pendingSettings ?: return@launch
+        _ui.value = BackupUiState(running = true)
+        _ui.value = BackupUiState(event = result.copy(pendingSettings = backupManager.retrySettings(pending)))
     }
 
     fun consumeEvent() {

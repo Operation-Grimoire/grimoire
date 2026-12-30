@@ -89,6 +89,7 @@
     <string name="hidden_title">Ukryte kategorie</string>
     <string name="hidden_setup_benefit">Ukryj kategorie za kodem PIN</string>
     <string name="hidden_setup_pin_summary">PIN jest wymagany, aby ukrywać kategorie i później je odblokowywać.</string>
+    <string name="hidden_book_needs_pin">Ta książka jest w ukrytej kategorii. Ustaw PIN, aby ją otworzyć.</string>
     <string name="hidden_setup_pin_action">Ustaw PIN</string>
     <string name="hidden_locked">Zablokowane</string>
     <string name="hidden_locked_summary">Odblokuj, aby zarządzać ukrytymi kategoriami.</string>
@@ -125,17 +126,14 @@
         <item quantity="many">Zapisano %1$s (%2$d powieści)</item>
         <item quantity="other">Zapisano %1$s (%2$d powieści)</item>
     </plurals>
-    <plurals name="backup_restored">
-        <item quantity="one">Przywrócono %1$d powieść, rozdziały: %2$d</item>
-        <item quantity="few">Przywrócono %1$d powieści, rozdziały: %2$d</item>
-        <item quantity="many">Przywrócono %1$d powieści, rozdziały: %2$d</item>
-        <item quantity="other">Przywrócono %1$d powieści, rozdziały: %2$d</item>
-    </plurals>
+    <string name="backup_restored">Przywracanie zakończone · %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Nie można użyć tego folderu. Wybierz go ponownie.</string>
     <string name="backup_create_file_failed">Nie udało się zapisać kopii</string>
     <string name="backup_read_file_failed">Nie udało się odczytać pliku. Wybierz plik kopii zapasowej Grimoire.</string>
     <string name="backup_failed">Tworzenie kopii zapasowej nie powiodło się</string>
     <string name="backup_newer_version">Ta kopia pochodzi z nowszej wersji Grimoire. Zaktualizuj aplikację, aby ją przywrócić.</string>
+    <string name="restore_settings_failed">Przywrócono bibliotekę. Nie udało się przywrócić ustawień.</string>
+    <string name="restore_retry_settings">Ponów tylko przywracanie ustawień</string>
     <string name="restore_failed">Przywracanie nie powiodło się</string>
 
     <!-- Data management -->

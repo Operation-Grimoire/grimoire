@@ -262,4 +262,7 @@
     <plurals name="updates_not_updating"><item quantity="other">%1$d 部小说无法更新</item></plurals>
     <string name="statistics_this_week">本周</string>
     <string name="statistics_weekly_description">每周阅读章节数，最近 12 周</string>
+    <string name="chapter_link_missing">缺少章节链接</string>
+    <string name="chapter_link_shared">多个章节使用同一个链接</string>
+    <string name="downloads_storage_full">下载已暂停。请释放设备存储空间，然后点按“继续”。</string>
 </resources>

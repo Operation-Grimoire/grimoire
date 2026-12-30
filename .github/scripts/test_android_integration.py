@@ -36,6 +36,33 @@ INTERRUPTED = (
 
 
 class IntegrationResultTest(unittest.TestCase):
+    def test_offer_restart_runs_in_order_without_clearing_between_processes(self):
+        calls = []
+
+        def adb(*args, **kwargs):
+            if "instrument" in args:
+                method = args[args.index("class") + 1].split("#")[1]
+                calls.append(method)
+                return events(runner.OFFER_CLASS, (method,))
+            calls.append(args[2])
+            return "Success"
+
+        self.assertEqual(list(runner.OFFER_TESTS), runner.run_locked_offers(adb))
+        self.assertEqual(["force-stop", "offersArriveWhileLocked", "force-stop",
+                          "lockedOffersSurviveProcessRestart", "clear"], calls)
+
+    def test_unit_inventory_requires_one_passing_result(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(runner, "UNIT_TESTS", {"Suite": ("case",)}):
+            root = Path(folder)
+            report = root / "TEST-Suite.xml"
+            case = '<testcase classname="Suite" name="case"/>'
+            report.write_text(f"<testsuite>{case}</testsuite>")
+            runner.verify_unit_tests(root)
+            for bad in ("", case * 2, case.replace("/>", "><skipped/></testcase>")):
+                report.write_text(f"<testsuite>{bad}</testsuite>")
+                with self.assertRaises(ValueError):
+                    runner.verify_unit_tests(root)
+
     def test_complete_exact_inventory(self):
         self.assertEqual(sorted(runner.TESTS), runner.parse_instrumentation(events()))
 
@@ -91,7 +118,11 @@ class IntegrationResultTest(unittest.TestCase):
                           patch.object(runner, "run_checkpoint_interruptions", return_value={}),
                           patch.object(runner, "run_checkpoint_competition", return_value={}),
                           patch.object(runner, "run_incognito_restart", return_value=list(runner.INCOGNITO_TESTS)),
+                          patch.object(runner, "run_offer_ui", return_value=list(runner.OFFER_UI_TESTS)),
+                          patch.object(runner, "run_locked_offers", return_value=list(runner.OFFER_TESTS)),
                           patch.object(runner, "run_sync_storage", return_value=list(runner.SYNC_TESTS)),
+                          patch.object(runner, "run_backup_restore", return_value=list(runner.BACKUP_TESTS)),
+                          patch.object(runner, "run_screen_tests", return_value=runner.SCREEN_TESTS),
                           patch.object(runner, "run_book_import", return_value=list(runner.BOOK_TESTS)),
                           contextlib.redirect_stdout(io.StringIO())):
                         self.assertEqual(1, runner.main())
@@ -227,6 +258,25 @@ class IntegrationResultTest(unittest.TestCase):
                        events(runner.SYNC_CLASS, runner.SYNC_TESTS).replace("OK (", "FAILURES!!! (")):
             with self.assertRaises(ValueError):
                 runner.run_sync_storage(lambda *args, **kwargs: output if "instrument" in args else "")
+
+    def test_backup_restore_requires_its_own_inventory(self):
+        def adb(*args, **kwargs):
+            return events(runner.BACKUP_CLASS, runner.BACKUP_TESTS) if "instrument" in args else ""
+
+        self.assertEqual(sorted(runner.BACKUP_TESTS), runner.run_backup_restore(adb))
+        with self.assertRaises(ValueError):
+            runner.run_backup_restore(lambda *args, **kwargs: events())
+
+    def test_screen_tests_require_every_named_case(self):
+        def adb(*args, **kwargs):
+            if "instrument" in args:
+                cls = args[args.index("class") + 1]
+                return events(cls, runner.SCREEN_TESTS[cls])
+
+        self.assertEqual({cls: sorted(names) for cls, names in runner.SCREEN_TESTS.items()},
+                         runner.run_screen_tests(adb))
+        with self.assertRaises(ValueError):
+            runner.run_screen_tests(lambda *args, **kwargs: "")
 
     def test_book_import_requires_every_named_test_of_its_class(self):
         def adb(output):

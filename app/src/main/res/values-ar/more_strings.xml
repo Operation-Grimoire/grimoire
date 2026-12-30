@@ -333,4 +333,7 @@
     <plurals name="updates_not_updating"><item quantity="zero">%1$d رواية لا تتحدّث</item><item quantity="one">%1$d رواية لا تتحدّث</item><item quantity="two">%1$d روايتان لا تتحدّثان</item><item quantity="few">%1$d روايات لا تتحدّث</item><item quantity="many">%1$d رواية لا تتحدّث</item><item quantity="other">%1$d رواية لا تتحدّث</item></plurals>
     <string name="statistics_this_week">هذا الأسبوع</string>
     <string name="statistics_weekly_description">الفصول المقروءة كل أسبوع، آخر 12 أسبوعًا</string>
+    <string name="chapter_link_missing">رابط الفصل مفقود</string>
+    <string name="chapter_link_shared">عدة فصول لها الرابط نفسه</string>
+    <string name="downloads_storage_full">توقفت التنزيلات مؤقتًا. وفّر مساحة على هذا الجهاز، ثم اضغط على «استئناف».</string>
 </resources>

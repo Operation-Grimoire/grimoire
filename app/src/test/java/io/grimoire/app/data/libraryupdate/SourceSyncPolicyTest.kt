@@ -18,6 +18,25 @@ import org.junit.Test
 import java.io.IOException
 
 class SourceSyncPolicyTest {
+    @Test fun aFullDiskDoesNotRetryOrDisableTheSource() = runBlocking {
+        val gate = SourceSyncGate(failureLimit = 1)
+        val full = IOException("ENOSPC")
+        var calls = 0
+        try {
+            gate.run<Unit>({ SourceSyncOutcome.Success }) {
+                retrySourceCall(retryDelayMillis = 0) {
+                    calls++
+                    throw full
+                }
+            }
+            throw AssertionError("The library must count the failed book")
+        } catch (failure: IOException) {
+            assertSame(full, failure)
+        }
+        assertEquals(1, calls)
+        assertEquals("next", gate.run({ SourceSyncOutcome.Success }) { "next" })
+    }
+
     @Test(timeout = 5_000)
     fun `one source is serialized while another source can proceed`() = runBlocking {
         val gate = SourceSyncGate()

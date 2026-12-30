@@ -43,7 +43,9 @@ class TtsPlaybackService : Service() {
         if (!observing) {
             observing = true
             scope.launch {
-                combine(manager.state, manager.nowPlaying, manager.privacy) { state, _, _ -> state }
+                combine(manager.state, manager.nowPlaying, manager.privacy, manager.shelf, manager.unlocked) {
+                    state, _, _, _, _ -> state
+                }
                     .collectLatest { state ->
                         manager.refreshMediaPrivacy()
                         applyState(state)

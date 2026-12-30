@@ -16,6 +16,7 @@
     <string name="account_signed_in">Zalogowano</string>
     <string name="account_sync_now">Synchronizuj teraz</string>
     <string name="account_sign_out">Wyloguj się</string>
+    <string name="account_signing_out">Wylogowywanie…</string>
     <string name="account_sign_out_confirm_title">Wylogować się?</string>
     <string name="account_sign_out_confirm_body">Biblioteka zostaje na tym urządzeniu. Synchronizacja jest wstrzymana po wylogowaniu. Część niezsynchronizowanych zmian może zostać utracona.</string>
     <string name="account_what_syncs">Co jest synchronizowane</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">Osiągnięto limit źródeł</string>
     <string name="account_problem_sync_not_stopped">Nie udało się zatrzymać synchronizacji. Spróbuj ponownie się wylogować.</string>
     <string name="account_problem_restore">Nie udało się odczytać zapisanej sesji.</string>
-    <string name="account_problem_clear">Nie udało się usunąć zapisanej sesji.</string>
+    <string name="account_problem_clear">Nie udało się wylogować. Spróbuj ponownie.</string>
     <string name="account_manage">Zarządzaj kontem</string>
     <string name="account_problem_invalid_request">Nie udało się rozpocząć logowania. Spróbuj ponownie.</string>
     <string name="account_problem_invalid_grant">Logowanie trwało zbyt długo. Spróbuj ponownie.</string>

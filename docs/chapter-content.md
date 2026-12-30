@@ -69,6 +69,9 @@ In-app library backups remain version 2: they contain library/reading metadata,
 not downloaded chapter bodies or image files. They are not full offline-data
 rollback snapshots. No internal codec bytes or versions are added to that format.
 
+For a web book, restore waits for an accepted chapter list on this device
+before treating the source as completed. A backup can omit the unread ending.
+
 EPUB export decodes the explicit stored version. XML 1.0 cannot represent the
 reserved C0 controls, even as numeric references. Export rejects incompatible
 text or metadata before opening the destination, rather than removing characters

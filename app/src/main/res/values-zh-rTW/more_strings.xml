@@ -267,4 +267,7 @@
     <plurals name="updates_not_updating"><item quantity="other">%1$d 部小說無法更新</item></plurals>
     <string name="statistics_this_week">本週</string>
     <string name="statistics_weekly_description">每週閱讀章節數，最近 12 週</string>
+    <string name="chapter_link_missing">缺少章節連結</string>
+    <string name="chapter_link_shared">多個章節使用同一個連結</string>
+    <string name="downloads_storage_full">下載已暫停。請釋出裝置的儲存空間，然後輕觸「繼續」。</string>
 </resources>

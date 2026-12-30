@@ -14,6 +14,7 @@ class BackupPreferences @Inject constructor(store: PreferenceStore) {
     val intervalUnit = store.getEnum("backup_interval_unit", ScheduleUnit.DAYS)
     /** Preferred minutes-since-midnight for the scheduled backup; default 03:00. */
     val preferredTimeOfDayMinutes = store.getInt("backup_preferred_time_minutes", 180)
+    internal val notifiedFailure = store.getString("backup_notified_failure", "")
     val lastAutoBackupAt = store.getString("backup_last_auto_at", "0")
     val lastAutoBackupFile = store.getString("backup_last_auto_file", "")
     val lastAutoBackupSuccess = store.getBoolean("backup_last_auto_success", true)

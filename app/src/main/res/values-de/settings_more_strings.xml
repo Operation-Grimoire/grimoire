@@ -68,6 +68,7 @@
     <string name="hidden_title">Versteckte Kategorien</string>
     <string name="hidden_setup_benefit">Kategorien hinter einer PIN verstecken</string>
     <string name="hidden_setup_pin_summary">Zum Verstecken und späteren Entsperren von Kategorien ist eine PIN nötig.</string>
+    <string name="hidden_book_needs_pin">Dieses Buch ist in einer ausgeblendeten Kategorie. Richte eine PIN ein, um es zu öffnen.</string>
     <string name="hidden_setup_pin_action">PIN einrichten</string>
     <string name="hidden_locked">Gesperrt</string>
     <string name="hidden_locked_summary">Entsperren, um versteckte Kategorien zu verwalten.</string>
@@ -99,12 +100,14 @@
     <string name="backup_restore_title">Backup wiederherstellen?</string>
     <string name="backup_restore_message">Das Backup wird mit deiner aktuellen Bibliothek zusammengeführt. Bestehende Einträge bleiben erhalten, neue werden hinzugefügt und der Lesefortschritt wird zusammengeführt.</string>
     <plurals name="backup_saved"><item quantity="one">%1$s gespeichert (%2$d Roman)</item><item quantity="other">%1$s gespeichert (%2$d Romane)</item></plurals>
-    <plurals name="backup_restored"><item quantity="one">%1$d Roman, %2$d Kapitel wiederhergestellt</item><item quantity="other">%1$d Romane, %2$d Kapitel wiederhergestellt</item></plurals>
+    <string name="backup_restored">Wiederhergestellt – %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Dieser Ordner ist nicht verfügbar. Wähle ihn erneut aus.</string>
     <string name="backup_create_file_failed">Backup konnte nicht gespeichert werden</string>
     <string name="backup_read_file_failed">Diese Datei konnte nicht gelesen werden. Wähle eine Grimoire-Backup-Datei.</string>
     <string name="backup_failed">Backup fehlgeschlagen</string>
     <string name="backup_newer_version">Dieses Backup stammt aus einer neueren Version von Grimoire. Aktualisiere die App, um es wiederherzustellen.</string>
+    <string name="restore_settings_failed">Die Bibliothek wurde wiederhergestellt. Die Einstellungen konnten nicht wiederhergestellt werden.</string>
+    <string name="restore_retry_settings">Nur Einstellungen erneut versuchen</string>
     <string name="restore_failed">Wiederherstellung fehlgeschlagen</string>
 
     <!-- Data management -->

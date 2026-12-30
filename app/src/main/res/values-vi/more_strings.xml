@@ -267,4 +267,7 @@
     <plurals name="updates_not_updating"><item quantity="other">%1$d truyện không cập nhật được</item></plurals>
     <string name="statistics_this_week">Tuần này</string>
     <string name="statistics_weekly_description">Số chương đã đọc mỗi tuần, 12 tuần gần nhất</string>
+    <string name="chapter_link_missing">Thiếu liên kết đến chương</string>
+    <string name="chapter_link_shared">Nhiều chương dùng chung liên kết này</string>
+    <string name="downloads_storage_full">Đã tạm dừng tải xuống. Hãy giải phóng dung lượng trên thiết bị này rồi nhấn Tiếp tục.</string>
 </resources>

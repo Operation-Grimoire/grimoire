@@ -69,6 +69,7 @@
     <string name="hidden_title">隱藏分類</string>
     <string name="hidden_setup_benefit">用 PIN 隱藏分類</string>
     <string name="hidden_setup_pin_summary">需要 PIN 碼才能隱藏分類並在之後解鎖。</string>
+    <string name="hidden_book_needs_pin">這本書在隱藏分類中。請設定 PIN 碼以開啟此書。</string>
     <string name="hidden_setup_pin_action">設定 PIN 碼</string>
     <string name="hidden_locked">已鎖定</string>
     <string name="hidden_locked_summary">解鎖以管理隱藏分類。</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">要還原備份嗎？</string>
     <string name="backup_restore_message">這會將備份合併到你目前的書櫃。現有項目會保留，新的項目會加入，閱讀進度也會合併。</string>
     <plurals name="backup_saved"><item quantity="other">已儲存 %1$s（%2$d 本小說）</item></plurals>
-    <plurals name="backup_restored"><item quantity="other">已還原 %1$d 本小說、%2$d 個章節</item></plurals>
+    <string name="backup_restored">已還原 %1$s、%2$s</string>
     <string name="backup_folder_inaccessible">無法使用這個資料夾，請重新選擇。</string>
     <string name="backup_create_file_failed">無法儲存備份</string>
     <string name="backup_read_file_failed">無法讀取這個檔案。請選擇 Grimoire 備份檔案。</string>
     <string name="backup_failed">備份失敗</string>
     <string name="backup_newer_version">這份備份來自較新版本的 Grimoire。請更新應用程式後再還原。</string>
+    <string name="restore_settings_failed">已還原書庫，無法還原設定。</string>
+    <string name="restore_retry_settings">只重試還原設定</string>
     <string name="restore_failed">還原失敗</string>
 
     <!-- Data management -->

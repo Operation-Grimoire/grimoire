@@ -89,6 +89,7 @@ internal fun OnboardingWelcomeStep(
         onRestoreFrom = viewModel::restoreFrom,
         onEnterAfterRestore = viewModel::enterAfterRestore,
         onDismissRestoreError = viewModel::dismissRestoreMessage,
+        onRetrySettings = viewModel::retrySettings,
         modifier = modifier,
     )
 }
@@ -108,6 +109,7 @@ internal fun OnboardingWelcomeContent(
     onRestoreFrom: (Uri) -> Unit,
     onEnterAfterRestore: () -> Unit,
     onDismissRestoreError: () -> Unit,
+    onRetrySettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -234,6 +236,7 @@ internal fun OnboardingWelcomeContent(
             },
             onEnterAfterRestore = onEnterAfterRestore,
             onDismissRestoreError = onDismissRestoreError,
+            onRetrySettings = onRetrySettings,
         )
 
         Spacer(Modifier.height(4.dp))

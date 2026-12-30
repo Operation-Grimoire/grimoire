@@ -39,6 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import io.grimoire.app.ui.screen.settings.hidden.HiddenBookDialog
+import io.grimoire.app.data.reading.selectContinueChapter
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -116,10 +119,76 @@ fun NovelDetailScreen(
     bookLocker: BookLockerViewModel = hiltViewModel(),
     removal: LibraryRemovalViewModel = hiltViewModel(),
 ) {
-    val novel by viewModel.novel.collectAsState()
-    val bookFile by bookLocker.view.collectAsState()
+    val book by viewModel.book.collectAsState()
+    val migrationVisible by viewModel.migrationVisible.collectAsState()
+    if (migrationVisible != true) {
+        if (migrationVisible == false) LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
+    val unlocked by viewModel.isUnlocked.collectAsState()
+    val locked = book?.locked(unlocked) == true
+    var prompt by remember(locked) { mutableStateOf(false) }
+    if (locked && (prompt || viewModel.isLocal)) {
+        HiddenBookDialog(book?.hidden, onDismiss = {
+            prompt = false
+            if (viewModel.isLocal && !viewModel.isUnlocked.value) onNavigateBack()
+        })
+    }
+    // An import has no public catalog page. Never retain a private preview, selection,
+    // scroll position or open editor when switching to the public page.
+    if (locked && viewModel.isLocal) return
+    key(locked) {
+        NovelDetailContent(
+            book, locked, { prompt = true },
+            onNavigateBack, onChapterClick, onContinue, onOpenWebView, onOpenNuSeries,
+            onNavigateToLogin, onOpenSourceSettings, onOpenExtensions, onMigrate,
+            onMigrationComplete, onOpenAccount, modifier, viewModel, bookLocker, removal,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NovelDetailContent(
+    book: io.grimoire.app.data.local.dao.CatalogBook?,
+    locked: Boolean,
+    askUnlock: () -> Unit,
+    onNavigateBack: () -> Unit,
+    onChapterClick: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit,
+    onContinue: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long) -> Unit,
+    onOpenWebView: (url: String) -> Unit,
+    onOpenNuSeries: (slug: String) -> Unit,
+    onNavigateToLogin: (pkg: String) -> Unit,
+    onOpenSourceSettings: (pkg: String) -> Unit,
+    onOpenExtensions: (query: String) -> Unit,
+    onMigrate: (novelId: Long) -> Unit,
+    onMigrationComplete: (pkg: String, url: String) -> Unit,
+    onOpenAccount: () -> Unit,
+    modifier: Modifier,
+    viewModel: NovelDetailViewModel,
+    bookLocker: BookLockerViewModel,
+    removal: LibraryRemovalViewModel,
+) {
+    val sourceNovel by viewModel.sourceNovel.collectAsState()
+    val effectiveNovel by viewModel.novel.collectAsState()
+    val novel = if (locked) sourceNovel else effectiveNovel
+    val fileState by bookLocker.view.collectAsState()
+    val bookFile = fileState.takeUnless { locked || book == null }
     val showBookLocker = bookFile?.let(::bookLockerCardVisible) == true
-    val chapters by viewModel.chapters.collectAsState()
+    val storedChapters by viewModel.chapters.collectAsState()
+    val chapters = remember(storedChapters, locked, viewModel.isEpubSource, fileState?.source) {
+        when {
+            !locked -> storedChapters
+            viewModel.isEpubSource || fileState?.source == true -> emptyList()
+            else -> storedChapters.map { it.catalogChapter() }
+        }
+    }
+    fun withAccess(action: () -> Unit) {
+        when {
+            !viewModel.canAccess -> askUnlock()
+            viewModel.canUseSavedBook -> action()
+        }
+    }
     val chaptersRead by viewModel.chaptersRead.collectAsState()
     val isLoadingNovel by viewModel.isLoadingNovel.collectAsState()
     val isLoadingChapters by viewModel.isLoadingChapters.collectAsState()
@@ -133,19 +202,26 @@ fun NovelDetailScreen(
     AutoRetryOnReturn(blocked = { viewModel.cloudflareBlocked.value }) {
         viewModel.retryAfterCloudflare()
     }
-    val isFavorite by viewModel.isFavorite.collectAsState()
+    val isFavorite = !locked && book?.novel?.favorite == true
     val novelId by viewModel.novelId.collectAsState()
     val chapterPage by viewModel.chapterPage.collectAsState()
     val chapterPageTotal by viewModel.chapterPageTotal.collectAsState()
-    val chapterSort by viewModel.chapterSort.collectAsState()
-    val categoryId by viewModel.categoryId.collectAsState()
+    val savedChapterSort by viewModel.chapterSort.collectAsState()
+    var catalogSort by remember { mutableStateOf(ChapterSort.NUMBER_ASC) }
+    val chapterSort = if (locked) catalogSort else savedChapterSort
+    val categoryId = book?.novel?.categoryId.takeIf { isFavorite }
     val categories by viewModel.categories.collectAsState()
-    val bookDownload by viewModel.bookDownload.collectAsState()
-    val nuState by viewModel.nuState.collectAsState()
+    val savedBookDownload by viewModel.bookDownload.collectAsState()
+    val bookDownload = if (locked) BookDownloadState.Idle else savedBookDownload
+    val savedNuState by viewModel.nuState.collectAsState()
+    val nuState = if (locked && savedNuState !is NuInfoState.Disabled && savedNuState !is NuInfoState.Idle) {
+        NuInfoState.NotLoaded
+    } else savedNuState
     val loginState by viewModel.loginState.collectAsState()
-    val overrides by viewModel.overrides.collectAsState()
-    val coverModel by viewModel.coverModel.collectAsState()
-    val sourceNovel by viewModel.sourceNovel.collectAsState()
+    val savedOverrides by viewModel.overrides.collectAsState()
+    val overrides = if (locked) NovelOverrides() else savedOverrides
+    val savedCoverModel by viewModel.coverModel.collectAsState()
+    val coverModel = if (locked) novel.thumbnailUrl?.takeIf { it.startsWith("http") } else savedCoverModel
     val hasLockedChapters by viewModel.hasLockedChapters.collectAsState()
     val includeLockedInTotals by viewModel.includeLockedInTotals.collectAsState()
     val notifyOnNewChapters by viewModel.notifyOnNewChapters.collectAsState()
@@ -158,7 +234,8 @@ fun NovelDetailScreen(
     val missingSourceInstallState by viewModel.missingSourceInstallState.collectAsState()
     val detailContext = LocalContext.current
     val migrateFromTitle by viewModel.migrateFromTitle.collectAsState()
-    val refreshSummary by viewModel.refreshSummary.collectAsState()
+    val savedRefreshSummary by viewModel.refreshSummary.collectAsState()
+    val refreshSummary = if (locked) null else savedRefreshSummary
 
     // Re-check sign-in on every resume. Returning from the login WebView fires a
     // resume reliably, whereas the nav saved-state result is easy to miss — so
@@ -184,12 +261,17 @@ fun NovelDetailScreen(
     var lockedDialogChapter by remember { mutableStateOf<ChapterEntity?>(null) }
     var editingField by remember { mutableStateOf<EditableField?>(null) }
     var showEditDetails by remember { mutableStateOf(false) }
-    val searchQuery by viewModel.searchQuery.collectAsState()
+    val savedSearchQuery by viewModel.searchQuery.collectAsState()
+    var catalogQuery by remember { mutableStateOf("") }
+    val searchQuery = if (locked) catalogQuery else savedSearchQuery
+    fun search(query: String) {
+        if (locked) catalogQuery = query else viewModel.setSearchQuery(query)
+    }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     val searchActive = searchOpen || searchQuery.isNotBlank()
     val closeSearch = {
         searchOpen = false
-        viewModel.setSearchQuery("")
+        search("")
     }
     BackHandler(enabled = searchActive) { closeSearch() }
     var showJumpDialog by remember { mutableStateOf(false) }
@@ -205,11 +287,12 @@ fun NovelDetailScreen(
     var showShareSheet by remember { mutableStateOf(false) }
     var showRateDialog by remember { mutableStateOf(false) }
     var showMissingSourceDialog by remember { mutableStateOf(false) }
-    val userRating by viewModel.userRating.collectAsState()
+    val savedUserRating by viewModel.userRating.collectAsState()
+    val userRating = if (locked) null else savedUserRating
 
     val bulkSaving by viewModel.bulkCompletion.saving.collectAsState()
     val bulkNotice by viewModel.bulkCompletion.notice.collectAsState()
-    bulkNotice?.let { notice ->
+    if (!locked) bulkNotice?.let { notice ->
         ReadingCompletionErrorDialog(notice, viewModel.bulkCompletion::retry, viewModel.bulkCompletion::dismiss)
     }
 
@@ -218,7 +301,7 @@ fun NovelDetailScreen(
     val isExporting by viewModel.isExporting.collectAsState()
     val exportEvent by viewModel.exportEvent.collectAsState()
     LaunchedEffect(exportEvent) {
-        exportEvent?.let {
+        if (!locked) exportEvent?.let {
             snackbarHostState.showSnackbar(it.message)
             viewModel.consumeExportEvent()
         }
@@ -241,20 +324,26 @@ fun NovelDetailScreen(
         derivedStateOf { chapters.any { it.uploadDate > 0L } }
     }
 
-    val continueChapter by viewModel.continueChapter.collectAsState()
-    val showContinueLabel by viewModel.showContinueLabel.collectAsState()
+    val savedContinue by viewModel.continueChapter.collectAsState()
+    val continueChapter = if (locked) remember(chapters) { selectContinueChapter(chapters, null) } else savedContinue
+    val savedShowContinueLabel by viewModel.showContinueLabel.collectAsState()
+    val showContinueLabel = if (locked) false else savedShowContinueLabel
 
     // Nudge the user to sign in only when it would actually help: there are
     // locked chapters and the source supports login but isn't signed in.
     val showLoginBanner = loginState == LoginState.SIGNED_OUT && hasLockedChapters
 
-    val displayedChapters by viewModel.displayedChapters.collectAsState()
+    val sortedChapters by viewModel.displayedChapters.collectAsState()
+    val displayedChapters = if (locked) remember(chapters, chapterSort, searchQuery) {
+        projectChapters(chapters, chapterSort, searchQuery)
+    } else sortedChapters
 
     val sourceBook = viewModel.isEpubSource || bookFile?.source == true
     val savedChapters = chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
+    val damagedEdition by viewModel.damagedEdition.collectAsState()
     val action = if (sourceBook) sourceBookAction(
         continueChapter?.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS,
-        bookFile, viewModel.isEpubSource, isFavorite,
+        bookFile, viewModel.isEpubSource, isFavorite, damagedEdition,
     ) else null
     val cloudBook = bookFile?.takeIf { action == SourceBookAction.FETCH }
     val canRead = when (action) {
@@ -262,7 +351,7 @@ fun NovelDetailScreen(
         SourceBookAction.READ, SourceBookAction.RESTORE, SourceBookAction.FETCH -> true
         else -> false
     }
-    val hasNovel = novel.title.isNotBlank() || (!isLoadingNovel && novelError == null)
+    val hasNovel = book != null && (novel.title.isNotBlank() || (!isLoadingNovel && novelError == null))
     val detailItems = detailItems(
         hasNovel = hasNovel,
         hasError = novelError != null && !isLoadingNovel,
@@ -374,11 +463,12 @@ fun NovelDetailScreen(
 
     if (showShareSheet) {
         // Snapshot the stats once as the sheet opens so the card renders a single time.
-        val shareData = remember { viewModel.shareData() }
+        val shareData = remember { shareData(novel, coverModel, userRating, chapters, includeLockedInTotals) }
         ShareNovelDialog(
             data = shareData,
             novelUrl = viewModel.novelWebUrl,
             showCopyLink = !viewModel.isLocal,
+            canShare = { locked || viewModel.canUseSavedBook },
             onDismiss = { showShareSheet = false },
         )
     }
@@ -518,10 +608,11 @@ fun NovelDetailScreen(
                 }
                 ExtendedFloatingActionButton(
                     onClick = {
-                        if (openJob?.isActive != true && cloudBook?.transfer != BookTransfer.Downloading) {
+                        if (locked) askUnlock()
+                        else if (openJob?.isActive != true && cloudBook?.transfer != BookTransfer.Downloading) {
                             openJob = coroutineScope.launch(Dispatchers.Main.immediate) {
                                 val next = when (action) {
-                                    SourceBookAction.RESTORE -> viewModel.restoreOriginal()
+                                    SourceBookAction.RESTORE -> viewModel.restoreOriginal(bookFile?.localHash)
                                     SourceBookAction.FETCH -> if (bookLocker.fetchToRead()) viewModel.afterDownload() else null
                                     else -> chapter
                                 }
@@ -555,7 +646,7 @@ fun NovelDetailScreen(
             } else if (searchActive) {
                 ChapterSearchTopBar(
                     query = searchQuery,
-                    onQueryChange = viewModel::setSearchQuery,
+                    onQueryChange = ::search,
                     // Coming back to a page that was already searching shouldn't raise the keyboard.
                     requestFocus = searchQuery.isBlank(),
                     onClose = closeSearch,
@@ -577,7 +668,7 @@ fun NovelDetailScreen(
                         groups = listOf(
                             buildList {
                                 if (chapters.any { !it.read }) {
-                                    add(MenuAction(stringResource(R.string.novel_mark_all_read), !bulkSaving) { viewModel.markAllRead(true) })
+                                    add(MenuAction(stringResource(R.string.novel_mark_all_read), !bulkSaving) { withAccess { viewModel.markAllRead(true) } })
                                 }
                                 if (chapters.any { it.read }) {
                                     add(MenuAction(stringResource(R.string.novel_mark_all_unread), !bulkSaving) { viewModel.markAllRead(false) })
@@ -587,11 +678,11 @@ fun NovelDetailScreen(
                                 if (newChapters) {
                                     add(MenuAction(stringResource(newChaptersLabel)) { showNotifSheet = true })
                                 }
-                                if (novel.title.isNotBlank()) {
+                                if (hasNovel && novel.title.isNotBlank()) {
                                     add(MenuAction(stringResource(R.string.action_share)) { showShareSheet = true })
                                 }
                                 if (novelId > 0L) {
-                                    add(MenuAction(stringResource(R.string.novel_edit_details)) { showEditDetails = true })
+                                    add(MenuAction(stringResource(R.string.novel_edit_details)) { withAccess { showEditDetails = true } })
                                 }
                                 if (isFavorite && novelId > 0L) {
                                     add(MenuAction(stringResource(R.string.novel_migrate_action)) { onMigrate(novelId) })
@@ -651,7 +742,7 @@ fun NovelDetailScreen(
         },
         bottomBar = {
             Column {
-                if (!selectionMode && viewModel.isMigrationTarget && novelId > 0L &&
+                if (!locked && !selectionMode && viewModel.isMigrationTarget && novelId > 0L &&
                     novelId != viewModel.migrateFromId
                 ) {
                     Surface(shadowElevation = 8.dp) {
@@ -749,15 +840,15 @@ fun NovelDetailScreen(
                                     sourceMissing = sourceMissing,
                                     missingSourceName = missingSourceName,
                                     onSourceMissingClick = { showMissingSourceDialog = true },
-                                    onEditField = { editingField = it },
-                                    onSetCoverUri = viewModel::setCustomCoverFromUri,
-                                    onSetCoverUrl = viewModel::setCustomCoverUrl,
+                                    onEditField = { withAccess { editingField = it } },
+                                    onSetCoverUri = { withAccess { viewModel.setCustomCoverFromUri(it) } },
+                                    onSetCoverUrl = { withAccess { viewModel.setCustomCoverUrl(it) } },
                                     onResetCover = viewModel::resetCustomCover,
                                 )
 
                                 DetailItem.ACTIONS -> NovelActionRow(
                                     inLibrary = isFavorite,
-                                    onToggleLibrary = { if (isFavorite) removal.remove(setOf(novelId)) else viewModel.addToLibrary() },
+                                    onToggleLibrary = { if (isFavorite) removal.remove(setOf(novelId)) else viewModel.addToLibrary(askUnlock) },
                                     showWebView = !viewModel.isLocal && !sourceMissing,
                                     onOpenWebView = { onOpenWebView(viewModel.novelWebUrl) },
                                     categoryName = if (isFavorite && categories.isNotEmpty()) {
@@ -779,12 +870,12 @@ fun NovelDetailScreen(
                                 ) {
                                     GenreChips(
                                         genres = novel.genres,
-                                        onLongPress = { editingField = EditableField.GENRES },
+                                        onLongPress = { withAccess { editingField = EditableField.GENRES } },
                                         modifier = Modifier
                                             .weight(1f)
                                             .padding(horizontal = 16.dp, vertical = 4.dp),
                                     )
-                                    OverrideIndicator(overrides.genres != null) { editingField = EditableField.GENRES }
+                                    OverrideIndicator(overrides.genres != null) { withAccess { editingField = EditableField.GENRES } }
                                 }
 
                                 DetailItem.DESCRIPTION -> Row(
@@ -793,12 +884,12 @@ fun NovelDetailScreen(
                                 ) {
                                     ExpandableText(
                                         text = novel.description.orEmpty(),
-                                        onLongClick = { editingField = EditableField.DESCRIPTION },
+                                        onLongClick = { withAccess { editingField = EditableField.DESCRIPTION } },
                                         modifier = Modifier
                                             .weight(1f)
                                             .padding(horizontal = 16.dp, vertical = 4.dp),
                                     )
-                                    OverrideIndicator(overrides.description != null) { editingField = EditableField.DESCRIPTION }
+                                    OverrideIndicator(overrides.description != null) { withAccess { editingField = EditableField.DESCRIPTION } }
                                 }
 
                                 DetailItem.BOOK_LOCKER -> bookFile?.let { file ->
@@ -815,15 +906,16 @@ fun NovelDetailScreen(
                                 DetailItem.EPUB_DOWNLOAD -> EpubDownloadItem(
                                     state = bookDownload,
                                     hasBook = savedChapters || bookFile?.local == true,
-                                    onDownload = viewModel::downloadBook,
+                                    primary = action == SourceBookAction.DOWNLOAD,
+                                    onDownload = { withAccess(viewModel::downloadBook) },
                                     modifier = Modifier.animateItem(),
                                 )
 
                                 DetailItem.NOVEL_UPDATES -> NovelUpdatesRow(
                                     state = nuState,
-                                    onLoad = viewModel::loadNovelUpdates,
+                                    onLoad = { withAccess(viewModel::loadNovelUpdates) },
                                     onOpenSeries = onOpenNuSeries,
-                                    onChooseSeries = { showLinkNovelUpdates = true },
+                                    onChooseSeries = { withAccess { showLinkNovelUpdates = true } },
                                     modifier = Modifier.animateItem(),
                                 )
 
@@ -857,7 +949,7 @@ fun NovelDetailScreen(
                                         // An imported book is on the device as a whole.
                                         downloads = if (viewModel.isLocal || sourceBook || chapters.isEmpty()) null
                                         else remember(chapters) { downloadSummary(chapters) },
-                                        onDownloads = if (sourceMissing || sourceBook) null else ({ showDownloadsSheet = true }),
+                                        onDownloads = if (sourceMissing || sourceBook) null else ({ withAccess { showDownloadsSheet = true } }),
                                         // Without its file the chapters of an EPUB are counted, and not listed.
                                         showTools = (chapters.isNotEmpty() || isLoadingChapters) && (!sourceBook || savedChapters),
                                         toolsEnabled = chapters.isNotEmpty(),
@@ -865,7 +957,7 @@ fun NovelDetailScreen(
                                         hasUploadDates = hasUploadDates,
                                         onJump = { showJumpDialog = true },
                                         onSearch = { searchOpen = true },
-                                        onSort = viewModel::setSort,
+                                        onSort = { if (locked) catalogSort = it else viewModel.setSort(it) },
                                     )
                                 }
 
@@ -908,10 +1000,10 @@ fun NovelDetailScreen(
                                 allowDownloadChanges = !viewModel.isLocal && !sourceBook,
                                 selected = chapter.id in selectedIds,
                                 selectionMode = selectionMode,
-                                onClick = { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) },
+                                onClick = { withAccess { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter.url, chapter.novelId) } },
                                 onLockedClick = { lockedDialogChapter = chapter },
-                                onToggleSelection = { toggleSelect(chapter.id) },
-                                onDownload = { viewModel.downloadChapter(chapter) },
+                                onToggleSelection = { withAccess { toggleSelect(chapter.id) } },
+                                onDownload = { withAccess { viewModel.downloadChapter(chapter) } },
                                 onCancelDownload = { viewModel.cancelDownload(chapter) },
                                 onDeleteDownload = { viewModel.deleteDownload(chapter) },
                                 onRedownload = { viewModel.redownloadChapter(chapter) },
@@ -935,7 +1027,7 @@ fun NovelDetailScreen(
         } else {
             PullToRefreshBox(
                 isRefreshing = (isLoadingNovel && hasNovel) || updatingChapters,
-                onRefresh = viewModel::refresh,
+                onRefresh = { if (viewModel.canAccess) viewModel.refresh() else askUnlock() },
                 modifier = Modifier.padding(padding),
             ) { detailBody() }
         }

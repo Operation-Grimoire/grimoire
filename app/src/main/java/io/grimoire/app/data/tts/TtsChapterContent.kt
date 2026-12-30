@@ -46,8 +46,14 @@ data class TtsChapterContent(
     val nowPlaying: TtsNowPlaying,
     val loaded: LoadedChapter,
 ) {
-    internal fun readerChapterIndex(pkg: String, chapters: List<ChapterEntity>): Int {
-        if (pkg != nowPlaying.pkg) return -1
-        return chapters.indexOfFirst { it.novelId == nowPlaying.novelId && it.url == nowPlaying.chapterUrl }
-    }
+    internal fun readerChapterIndex(pkg: String, chapters: List<ChapterEntity>): Int =
+        chapters.indexOfFirst { nowPlaying.matches(pkg, it) }
 }
+
+/** A relative address can be the same in several books, even with no source installed. */
+internal fun TtsNowPlaying.matches(pkg: String, chapter: ChapterEntity): Boolean =
+    this.pkg == pkg && novelId == chapter.novelId && chapterUrl == chapter.url
+
+internal fun TtsNowPlaying?.activeFor(pkg: String, chapter: ChapterEntity?, state: TtsPlaybackState): Boolean =
+    this != null && chapter != null && matches(pkg, chapter) &&
+        state != TtsPlaybackState.IDLE && state != TtsPlaybackState.ERROR

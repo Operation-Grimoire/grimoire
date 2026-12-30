@@ -29,9 +29,12 @@ class RoomReadingStateDao internal constructor(
     private val saved: RoomSavedChapterDao,
     private val clock: SyncClock = SyncClock.SYSTEM,
     private val anchors: AnchorStore = AnchorStore.None,
+    private val unlocked: () -> Boolean = { false },
 ) : ReadingStateDao, NovelReadingCompletionDao {
-    @Inject constructor(database: AppDatabase, saved: RoomSavedChapterDao, @ApplicationContext context: Context) :
-        this(database, saved, AndroidSyncClock(context), PreferencesAnchorStore(context))
+    @Inject constructor(
+        database: AppDatabase, saved: RoomSavedChapterDao, @ApplicationContext context: Context,
+        auth: dagger.Lazy<io.grimoire.app.domain.auth.HiddenCategoriesAuthManager>,
+    ) : this(database, saved, AndroidSyncClock(context), PreferencesAnchorStore(context), { auth.get().isUnlocked.value })
 
     private data class ChapterTarget(val rowId: Long, val novelId: Long, val storedUrl: String, val binding: ReadingStateBinding)
     private data class WholeNovel(val rowId: Long, val key: NovelKey)
@@ -178,6 +181,11 @@ class RoomReadingStateDao internal constructor(
             emptySet()
         }
         // All batch actions are explicit, including a selection made during Incognito.
+        // Preparing the batch, waiting for a retry and applying it may span a relock or a move.
+        val categories = novels.values.mapNotNull { it.categoryId }.toSet()
+        if (categories.isNotEmpty() && database.categoryDao().getAllOnce().any { it.id in categories && it.isHidden } &&
+            !unlocked()
+        ) return@withTransaction NovelReadingCompletionCommit.NotApplied(ReadingStateRejection.STALE)
         val chaptersByNovel = LinkedHashMap<Long, ArrayList<Pair<Long, Boolean>>>()
         writable.acceptedReading {
             for ((rowId, transition) in writes) {

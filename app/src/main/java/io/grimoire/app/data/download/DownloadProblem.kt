@@ -6,13 +6,14 @@ import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.preferences.DownloadPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Why a chapter could not be downloaded, in terms the user can act on. Names are stored. */
-enum class DownloadProblem { SOURCE_MISSING, NO_CONNECTION, BLOCKED, NOT_RESPONDING, UNREADABLE }
+enum class DownloadProblem { SOURCE_MISSING, NO_CONNECTION, BLOCKED, NOT_RESPONDING, UNREADABLE, SHARED_LINK }
 
 /** The extension of the chapter's source is not installed. */
 internal class SourceNotInstalledException : Exception("Source not available")
@@ -59,7 +60,9 @@ class DownloadProblems @Inject constructor(
     private val writes = Mutex()
 
     /** By chapter id. May name chapters that did not stay failed. */
-    val byChapter: Flow<Map<Long, DownloadProblem>> = preferences.problems.changes()
+    val byChapter: Flow<Map<Long, DownloadProblem>> = combine(
+        preferences.problems.changes(), chapterDao.failedWithSharedLinks(),
+    ) { saved, shared -> saved + shared.associateWith { DownloadProblem.SHARED_LINK } }
 
     suspend fun record(chapterId: Long, error: Throwable) = writes.withLock {
         val failed = chapterDao.getFailedDownloadIds().toSet()

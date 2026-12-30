@@ -212,3 +212,15 @@ internal fun NovelEntity.isEpubType(epubSourceIds: Set<Long>): Boolean =
     (sourceId == LOCAL_SOURCE_ID && url.startsWith("epub:")) || sourceId in epubSourceIds
 
 internal fun NovelEntity.isTxtType(): Boolean = NovelKey(sourceId, url).isPlainText()
+
+/** Selection spans tabs and filters, but never spans a loss of access. */
+internal fun visibleSelection(
+    ids: Set<Long>,
+    favorites: List<NovelEntity>?,
+    categories: List<CategoryEntity>?,
+    unlocked: Boolean,
+): Set<Long> {
+    if (categories == null || favorites == null) return emptySet()
+    val hidden = categories.filter { it.isHidden }.mapTo(hashSetOf()) { it.id }
+    return favorites.filter { it.id in ids && (unlocked || it.categoryId !in hidden) }.mapTo(mutableSetOf()) { it.id }
+}

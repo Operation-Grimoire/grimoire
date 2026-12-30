@@ -16,6 +16,7 @@
     <string name="account_signed_in">Đã đăng nhập</string>
     <string name="account_sync_now">Đồng bộ ngay</string>
     <string name="account_sign_out">Đăng xuất</string>
+    <string name="account_signing_out">Đang đăng xuất…</string>
     <string name="account_sign_out_confirm_title">Đăng xuất?</string>
     <string name="account_sign_out_confirm_body">Thư viện của bạn vẫn ở trên thiết bị này. Đồng bộ sẽ tạm dừng khi bạn đăng xuất. Một số thay đổi chưa đồng bộ có thể bị mất.</string>
     <string name="account_what_syncs">Nội dung được đồng bộ</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">Đã đạt giới hạn số nguồn</string>
     <string name="account_problem_sync_not_stopped">Không thể dừng đồng bộ. Hãy thử đăng xuất lại.</string>
     <string name="account_problem_restore">Không đọc được phiên đăng nhập đã lưu.</string>
-    <string name="account_problem_clear">Không xóa được phiên đăng nhập đã lưu.</string>
+    <string name="account_problem_clear">Không thể đăng xuất. Hãy thử lại.</string>
     <string name="account_manage">Quản lý tài khoản</string>
     <string name="account_problem_invalid_request">Không thể bắt đầu đăng nhập. Hãy thử lại.</string>
     <string name="account_problem_invalid_grant">Quá trình đăng nhập mất quá nhiều thời gian. Hãy thử lại.</string>

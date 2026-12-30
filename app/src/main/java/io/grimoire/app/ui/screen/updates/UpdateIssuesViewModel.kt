@@ -6,15 +6,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.grimoire.api.source.SourceInfo
 import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.data.libraryupdate.LibraryUpdater
+import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.whileShelvesVisible
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.LoadedExtension
 import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.extension.repo.ExtensionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -31,6 +32,7 @@ import javax.inject.Inject
 class UpdateIssuesViewModel @Inject constructor(
     private val updateIssueDao: UpdateIssueDao,
     private val updater: LibraryUpdater,
+    private val access: LibraryAccess,
     private val extensionManager: ExtensionManager,
     extensionRepository: ExtensionRepository,
     authManager: HiddenCategoriesAuthManager,
@@ -43,7 +45,7 @@ class UpdateIssuesViewModel @Inject constructor(
         ::groupBySource,
     )
         .flowOn(Dispatchers.Default)
-        .stateIn<List<SourceProblems>?>(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn<List<SourceProblems>?>(viewModelScope, whileShelvesVisible(authManager.isUnlocked), null)
 
     /** Novel ids that wait for a retry or have one in flight. Their rows show a spinner. */
     private val _retrying = MutableStateFlow<Set<Long>>(emptySet())
@@ -83,7 +85,7 @@ class UpdateIssuesViewModel @Inject constructor(
 
     /** Hides the problems until the novels update cleanly or have different ones. */
     fun dismiss(novelIds: List<Long>) {
-        viewModelScope.launch { updateIssueDao.dismissAll(novelIds) }
+        viewModelScope.launch { updateIssueDao.dismissAll(access.visibleIds(novelIds.toSet()).toList()) }
     }
 
     fun dismissAll() = dismiss(sources.value.orEmpty().flatMap { it.novelIds })

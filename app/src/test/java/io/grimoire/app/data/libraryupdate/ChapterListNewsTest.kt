@@ -3,7 +3,14 @@ package io.grimoire.app.data.libraryupdate
 import io.grimoire.api.model.novel.Chapter
 import io.grimoire.app.data.libraryupdate.LongNovel.olderSpelling
 import io.grimoire.app.data.libraryupdate.LongNovel.saved
+import io.grimoire.app.data.local.dao.CatalogBook
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,6 +18,44 @@ import org.junit.Test
 
 /** What a refresh tells the reader about, puts in Updates and downloads by itself. */
 class ChapterListNewsTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test fun hiddenNewsCanAlertWithoutANameOrBookLink() {
+        val novel = NovelEntity(id = 2, sourceId = 7, url = "/secret", title = "Private",
+            favorite = true, notifyOnNewChapters = true)
+        val hidden = CatalogBook(novel, hidden = true)
+        assertEquals(UpdateAlert(2, 0, null), hidden.updateAlert(2, 1))
+        assertEquals(null, hidden.updateAlert(0, 1))
+        val paid = novel.copy(notifyOnNewChapters = false, notifyOnNewLockedChapters = true)
+        assertEquals(UpdateAlert(0, 1, null), hidden.copy(novel = paid).updateAlert(2, 1))
+        assertEquals(UpdateAlert(2, 0, novel), hidden.copy(hidden = false).updateAlert(2, 1))
+        assertEquals(null, hidden.copy(novel = novel.copy(favorite = false)).updateAlert(2, 1))
+    }
+
+    @Test fun interruptedDeliveryRecoversUnclaimedNewsOnly() = runBlocking {
+        val checkpoint = File(folder.root, "pending")
+        val sent = mutableListOf<Triple<Long, Int, Int>>()
+        val updates = mutableListOf(ChapterNotice(1, 1, false))
+        suspend fun run(interrupt: Boolean) {
+            val pending = PendingNews(checkpoint)
+            val after = pending.begin(updates.last().id)
+            if (interrupt) {
+                updates += listOf(ChapterNotice(2, 1, true), ChapterNotice(3, 1, false), ChapterNotice(4, 2, false))
+            }
+            pending.deliver(updates.filter { it.id > after }) { id, readable, locked ->
+                sent += Triple(id, readable, locked)
+                if (interrupt) throw CancellationException()
+            }
+        }
+        try {
+            run(true)
+            org.junit.Assert.fail("Expected interruption")
+        } catch (_: CancellationException) { }
+        run(false)
+        run(false)
+        assertEquals(listOf(Triple(1L, 1, 1), Triple(2L, 1, 0)), sent)
+    }
+
     private fun news(saved: List<ChapterEntity>, fetched: List<Chapter>): List<NewChapter> {
         val plan = planChapterRefresh(1L, saved, fetched)
         assertEquals(null, plan.refusal)

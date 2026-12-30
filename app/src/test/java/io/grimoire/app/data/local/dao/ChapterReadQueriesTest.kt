@@ -8,6 +8,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChapterReadQueriesTest {
+    @Test fun downloadLookupDetectsASecondRowOnlyWithinTheRequestedBook() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+            db.createStatement().use { sql ->
+                sql.execute("CREATE TABLE novels (id INTEGER, sourceId INTEGER, url TEXT)")
+                sql.execute("CREATE TABLE chapters (id INTEGER, novelId INTEGER, url TEXT, locked INTEGER)")
+                sql.execute("INSERT INTO novels VALUES (1,11,'one'),(2,11,'two'),(3,22,'one')")
+                sql.execute("INSERT INTO chapters VALUES (1,1,'same',0),(2,2,'same',0),(3,3,'same',0)")
+            }
+            db.prepareStatement(DOWNLOAD_AT_ADDRESS_QUERY).use { query ->
+                fun candidates(source: Long, book: String): List<Long> {
+                    query.setLong(1, source)
+                    query.setString(2, book)
+                    query.setString(3, "same")
+                    return query.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getLong("id")) } }
+                }
+                assertEquals(listOf(1L), candidates(11, "one"))
+                db.createStatement().use { it.execute("INSERT INTO chapters VALUES (4,1,'same',1)") }
+                assertEquals(setOf(1L, 4L), candidates(11, "one").toSet())
+                assertEquals(listOf(2L), candidates(11, "two"))
+                assertEquals(listOf(3L), candidates(22, "one"))
+            }
+        }
+    }
+
     @Test fun sharedChapterUrlsStayInsideTheRequestedSourceAndNovel() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             db.createStatement().use { sql ->

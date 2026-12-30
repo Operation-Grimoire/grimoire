@@ -249,6 +249,21 @@ class BookImporterTest {
         assertEquals(listOf(false to null, true to 5L), database.chapterDao().getChaptersOnce(first.id).map { it.read to it.firstReadAt })
     }
 
+    @Test fun aFailedTextVersionWriteDoesNotReportACommittedBookAsMissing() = runBlocking {
+        val file = epub(twice = false)
+        val staged = importer.stage(Uri.fromFile(file)).getOrThrow()
+        // Make only the final version marker unwritable, leaving book and database storage available.
+        File(root, "books/text").writeText("occupied")
+        val result = importer.commit(staged)
+        val saved = database.novelDao().getBySourceUrl(LOCAL_SOURCE_ID, staged.url)
+
+        assertEquals("The result should agree with the library", saved?.favorite == true, result.isSuccess)
+        if (result.isSuccess) {
+            assertArrayEquals(file.readBytes(), files.original(staged.url)?.readBytes())
+            assertEquals(2, database.chapterDao().getChaptersOnce(result.getOrThrow().novelId).size)
+        }
+    }
+
     @Test fun aBookFromBeforeKeysWorksOnAndTakesItsKeyWhenTheFileComesBack() = runBlocking {
         val old = "epub:${UUID.randomUUID()}"
         val id = database.novelDao().upsert(
@@ -479,6 +494,37 @@ class BookImporterTest {
         )
         assertArrayEquals(file.readBytes(), files.original(novel.url)?.readBytes())
         assertEquals(emptyList<File>(), staged())
+    }
+
+    @Test fun aRepeatedEpubChapterWithDifferentTextKeepsItsOwnBook() = runBlocking {
+        val previous = old(read = 2)
+        val chapters = database.chapterDao()
+        val last = chapters.getChaptersOnce(previous.id).maxBy { it.chapterNumber }
+        val text = "Different words here."
+        chapters.setDownloadedContent(last.id, encodeChapterContent(listOf(NovelPage(0, PageContent.Text(text)))), 3)
+        val next = import(epub())
+        assertNotEquals(previous.id, next.id)
+        assertEquals(listOf<String?>(text), textOf(last))
+        assertTrue(chapters.getChaptersOnce(next.id).none { it.read })
+    }
+
+    @Test fun differentTextWithTheSameNameAndWordCountLeavesTheOldBookAlone() = runBlocking {
+        val old = "txt:${UUID.randomUUID()}"
+        val id = database.novelDao().upsert(
+            NovelEntity(sourceId = LOCAL_SOURCE_ID, url = old, title = "Book", favorite = true),
+        )
+        val chapters = database.chapterDao()
+        val row = ChapterEntity(novelId = id, url = "$old/0", name = "Chapter 1", chapterNumber = 1f, read = true)
+        val chapterId = chapters.insertAll(listOf(row)).single()
+        val original = "The rain stopped."
+        chapters.setDownloadedContent(chapterId, encodeChapterContent(listOf(NovelPage(0, PageContent.Text(original)))), 3)
+        assertEquals(3, chapters.getChaptersOnce(id).single().wordCount)
+
+        val added = import(txt(text = "Chapter 1\nA train arrived.\n"))
+
+        assertEquals(listOf<String?>(original), textOf(chapters.getChaptersOnce(id).single()))
+        assertNotEquals(id, added.id)
+        assertFalse(chapters.getChaptersOnce(added.id).single().read)
     }
 
     @Test fun anOldTextBookTakesItsKeyAndKeepsItsProgress() = runBlocking {

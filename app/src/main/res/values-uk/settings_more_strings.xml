@@ -89,6 +89,7 @@
     <string name="hidden_title">Приховані категорії</string>
     <string name="hidden_setup_benefit">Ховайте категорії за PIN-кодом</string>
     <string name="hidden_setup_pin_summary">PIN-код потрібен, щоб приховувати категорії й потім розблоковувати їх.</string>
+    <string name="hidden_book_needs_pin">Ця книга в прихованій категорії. Щоб відкрити її, установіть PIN-код.</string>
     <string name="hidden_setup_pin_action">Налаштувати PIN-код</string>
     <string name="hidden_locked">Заблоковано</string>
     <string name="hidden_locked_summary">Розблокуйте, щоб керувати прихованими категоріями.</string>
@@ -125,17 +126,14 @@
         <item quantity="many">Збережено %1$s (%2$d новел)</item>
         <item quantity="other">Збережено %1$s (%2$d новели)</item>
     </plurals>
-    <plurals name="backup_restored">
-        <item quantity="one">Відновлено %1$d новелу, розділів: %2$d</item>
-        <item quantity="few">Відновлено %1$d новели, розділів: %2$d</item>
-        <item quantity="many">Відновлено %1$d новел, розділів: %2$d</item>
-        <item quantity="other">Відновлено %1$d новели, розділів: %2$d</item>
-    </plurals>
+    <string name="backup_restored">Відновлення завершено · %1$s, %2$s</string>
     <string name="backup_folder_inaccessible">Ця папка недоступна. Виберіть її знову.</string>
     <string name="backup_create_file_failed">Не вдалося зберегти копію</string>
     <string name="backup_read_file_failed">Не вдалося прочитати файл. Виберіть файл резервної копії Grimoire.</string>
     <string name="backup_failed">Не вдалося створити резервну копію</string>
     <string name="backup_newer_version">Цю копію створено в новішій версії Grimoire. Оновіть застосунок, щоб відновити її.</string>
+    <string name="restore_settings_failed">Бібліотеку відновлено. Не вдалося відновити налаштування.</string>
+    <string name="restore_retry_settings">Повторити лише для налаштувань</string>
     <string name="restore_failed">Не вдалося відновити</string>
 
     <!-- Data management -->

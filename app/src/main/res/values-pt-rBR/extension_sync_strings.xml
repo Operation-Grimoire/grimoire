@@ -42,7 +42,6 @@
     <string name="extsync_bad_address">Este celular não pode usar o endereço do repositório exatamente como está. Nada foi alterado.</string>
     <string name="extsync_dismissed">Ofertas dispensadas</string>
     <string name="extsync_show_again">Mostrar novamente</string>
-    <string name="extsync_locked">As ofertas aparecem depois que você desbloqueia as categorias ocultas.</string>
     <string name="extsync_repository">Repositório</string>
     <string name="extsync_extension">Extensão</string>
 </resources>

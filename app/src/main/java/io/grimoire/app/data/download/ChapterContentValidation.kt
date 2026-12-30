@@ -1,9 +1,8 @@
 package io.grimoire.app.data.download
 
 import io.grimoire.api.model.novel.NovelPage
-import io.grimoire.app.util.formattedText
 import io.grimoire.app.util.imageUrl
-import io.grimoire.app.util.text
+import io.grimoire.app.util.readableText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import java.io.EOFException
@@ -30,11 +29,7 @@ class EmptyChapterContentException(message: String) : Exception(message)
  * whitespace — and without this check that empties straight into the download.
  */
 fun hasReadableContent(pages: List<NovelPage>): Boolean =
-    pages.any { page ->
-        page.imageUrl != null ||
-            page.text.isNotBlank() ||
-            !page.formattedText.isNullOrBlank()
-    }
+    pages.any { it.imageUrl != null || it.readableText().isNotBlank() }
 
 /**
  * Fetches a chapter's pages, retrying when the result has no readable content.

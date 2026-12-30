@@ -3,6 +3,8 @@ package io.grimoire.app.ui.screen.reader
 import io.grimoire.reading.anchor.ReadingProjection
 import io.grimoire.reading.state.AndroidViewportV1
 import io.grimoire.reading.state.AutomaticReadPolicy
+import io.grimoire.reading.state.ReadingCommandAttempt
+import io.grimoire.reading.state.ReadingCompletionCommands
 import io.grimoire.reading.state.ReadingCompletionInput
 import io.grimoire.reading.state.ReadingStateFacade
 import io.grimoire.reading.state.VisualCompletionContext
@@ -83,5 +85,14 @@ internal class ReaderVisualWriter(private val dao: ReadingStateDao, private val 
             userInputEnabled = true, observationCurrent = true)
         return facade.prepareAutomatic(observed, ReadingCompletionInput.Visual(key, evidence, current, policy, atMillis), 1)
             .also { submitted = true }
+    }
+}
+
+internal suspend fun ReadingCompletionCommands.deliverReaderCompletions(consume: suspend (ReadingCommandAttempt) -> Unit) {
+    for (attempt in flush()) {
+        consume(attempt)
+        // Once reconciled, a finished visual command need no longer hold its chapter.
+        // The queue keeps commands still awaiting a save or word count.
+        acknowledgeDelivery(attempt.accepted)
     }
 }

@@ -38,6 +38,8 @@ import io.grimoire.api.network.NetworkContext
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import io.grimoire.app.data.libraryupdate.LibraryUpdateWorker
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -45,6 +47,7 @@ import javax.inject.Inject
 @HiltAndroidApp
 class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
 
+    @Inject lateinit var novels: Lazy<io.grimoire.app.data.local.dao.NovelDao>
     @Inject lateinit var hiddenRelock: HiddenRelock
     @Inject lateinit var incognito: IncognitoManager
     @Inject lateinit var removedBooks: Lazy<io.grimoire.app.data.storage.RemovedBookObserver>
@@ -56,6 +59,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject lateinit var sourceIdMigrator: SourceIdMigrator
     @Inject lateinit var extensionManager: Lazy<ExtensionManager>
     @Inject lateinit var extensionRepository: Lazy<ExtensionRepository>
+    @Inject lateinit var webImages: Lazy<io.grimoire.app.data.download.WebChapterImages>
     @Inject lateinit var chapterImageStore: ChapterImageStore
     @Inject lateinit var chapterListRefresher: Lazy<ChapterListRefresher>
     @Inject lateinit var transientNovelPruner: TransientNovelPruner
@@ -153,6 +157,19 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
         ).apply { description = getString(R.string.notification_channel_downloads_desc) }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
 
+        // A notification sent before a book moved to a hidden shelf can still be in the shade.
+        ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
+            val manager = getSystemService(NotificationManager::class.java)
+            novels.get().hiddenBookIds().distinctUntilChanged().collect { ids ->
+                if (ids.isNotEmpty()) {
+                    val hidden = ids.mapTo(hashSetOf()) { LibraryUpdateWorker.NOVEL_NOTIF_ID_BASE + it.toInt() }
+                    runCatching {
+                        // Tagged alerts contain counts only, including on the next app launch.
+                        manager.activeNotifications.filter { it.tag == null && it.id in hidden }.forEach { manager.cancel(it.id) }
+                    }
+                }
+            }
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 if (!launchWorkStarted) {
@@ -231,6 +248,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
         // A refresh that was saved right before the app was closed: its illustrations follow now.
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             runCatching { if (chapterImageStore.novelsWithMoves().isNotEmpty()) chapterListRefresher.get().finishInterrupted() }
+            runCatching { webImages.get().cleanPreviousVersions() }
         }
         // Runs app-wide startup hooks (account sync, foreground refresh/nudges, hidden-lock sync, incognito sync, and debug hooks).
         startHooks.forEach { it.onAppStart() }

@@ -69,6 +69,7 @@
     <string name="hidden_title">Gizli kategoriler</string>
     <string name="hidden_setup_benefit">Kategorileri PIN ile gizleyin</string>
     <string name="hidden_setup_pin_summary">Kategorileri gizlemek ve daha sonra kilidini açmak için PIN gerekir.</string>
+    <string name="hidden_book_needs_pin">Bu kitap gizli bir kategoride. Açmak için PIN belirleyin.</string>
     <string name="hidden_setup_pin_action">PIN belirle</string>
     <string name="hidden_locked">Kilitli</string>
     <string name="hidden_locked_summary">Gizli kategorileri yönetmek için kilidi açın.</string>
@@ -100,12 +101,14 @@
     <string name="backup_restore_title">Yedek geri yüklensin mi?</string>
     <string name="backup_restore_message">Yedek mevcut kitaplığınızla birleştirilecek. Mevcut kayıtlar korunur; yeni kayıtlar eklenir ve okuma ilerlemesi birleştirilir.</string>
     <plurals name="backup_saved"><item quantity="one">%1$s kaydedildi (%2$d roman)</item><item quantity="other">%1$s kaydedildi (%2$d roman)</item></plurals>
-    <plurals name="backup_restored"><item quantity="one">%1$d roman, %2$d bölüm geri yüklendi</item><item quantity="other">%1$d roman, %2$d bölüm geri yüklendi</item></plurals>
+    <string name="backup_restored">%1$s ve %2$s geri yüklendi</string>
     <string name="backup_folder_inaccessible">Bu klasör kullanılamıyor. Yeniden seçin.</string>
     <string name="backup_create_file_failed">Yedek kaydedilemedi</string>
     <string name="backup_read_file_failed">Bu dosya okunamadı. Bir Grimoire yedek dosyası seçin.</string>
     <string name="backup_failed">Yedekleme başarısız</string>
     <string name="backup_newer_version">Bu yedek, Grimoire’ın daha yeni bir sürümünden. Geri yüklemek için uygulamayı güncelleyin.</string>
+    <string name="restore_settings_failed">Kitaplık geri yüklendi. Ayarlar geri yüklenemedi.</string>
+    <string name="restore_retry_settings">Yalnızca ayarları yeniden dene</string>
     <string name="restore_failed">Geri yükleme başarısız</string>
 
     <!-- Data management -->

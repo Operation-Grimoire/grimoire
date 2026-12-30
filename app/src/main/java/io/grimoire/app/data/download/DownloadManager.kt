@@ -2,10 +2,12 @@ package io.grimoire.app.data.download
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
+import io.grimoire.app.R
+import io.grimoire.app.util.AppLocale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.source.web.PageListSource
-import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -45,21 +47,25 @@ class DownloadManager @Inject constructor(
     private val downloads: DownloadRepository,
     private val downloadQueue: AndroidDownloadQueue,
     private val novelDao: NovelDao,
-    private val categoryDao: CategoryDao,
     private val extensionManager: ExtensionManager,
     private val downloadPreferences: DownloadPreferences,
     private val chapterImageStore: ChapterImageStore,
+    private val webImages: WebChapterImages,
     private val authManager: HiddenCategoriesAuthManager,
     private val runs: DownloadRuns,
     private val problems: DownloadProblems,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val drain = DownloadDrain()
-    private val queueWrites = DownloadQueueWrites(scope)
+    private val queueWrites = DownloadQueueWrites(scope, ::pauseForSpace)
+    private val _storageFull = MutableStateFlow(false)
+    val storageFull = _storageFull.asStateFlow()
     private val serviceRequests = DownloadServiceRequests()
-    private val requestWriter = DownloadRequestWriter(chapterDao, novelDao) {
-        setPaused(false)
-        serviceRequests.allow()
+    private val requestWriter = DownloadRequestWriter(chapterDao, novelDao, { authManager.isUnlocked.value }) {
+        if (!_storageFull.value) {
+            setPaused(false)
+            serviceRequests.allow()
+        }
     }
     private val _isPaused = MutableStateFlow(false)
     val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
@@ -77,14 +83,28 @@ class DownloadManager @Inject constructor(
 
     private suspend fun setPaused(value: Boolean) {
         pauseLoaded.await()
-        _isPaused.value = value
+        if (value) _isPaused.value = true
         downloadPreferences.paused.set(value)
+        if (!value) _isPaused.value = false
+    }
+
+    internal suspend fun pauseForSpace() {
+        pauseLoaded.await()
+        _isPaused.value = true
+        serviceRequests.clear()
+        if (!_storageFull.compareAndSet(false, true)) return
+        // The preferences file may be on the same full volume. Keep the in-memory stop regardless.
+        runCatching { downloadPreferences.paused.set(true) }.onFailure { if (it is CancellationException) throw it }
+        withContext(Dispatchers.Main.immediate) {
+            Toast.makeText(AppLocale.wrap(context), R.string.downloads_storage_full, Toast.LENGTH_LONG).show()
+        }
     }
 
     /** Called only from a resumed activity; cancellation prevents a background start. */
-    suspend fun restartPendingDownloads() {
+    suspend fun restartPendingDownloads() = withDownloadSpace(::pauseForSpace) {
         pauseLoaded.await()
         queueWrites.await()
+        if (_storageFull.value) return@withDownloadSpace
         drain.run(false) { downloadQueue.resetInterrupted() }
         if (!_isPaused.value && chapterDao.getPendingDownloadCount() > 0) {
             currentCoroutineContext().ensureActive()
@@ -94,56 +114,71 @@ class DownloadManager @Inject constructor(
     }
 
     fun resume() {
-        queueWrites.submit { setPaused(false); serviceRequests.allow() }
+        queueWrites.resume {
+            setPaused(false)
+            _storageFull.value = false
+            serviceRequests.allow()
+        }
         requestServiceStart()
     }
 
     fun setConcurrency(value: Int) {
-        scope.launch { downloadPreferences.concurrency.set(value.coerceIn(1, 5)) }
+        queueWrites.submit { downloadPreferences.concurrency.set(value.coerceIn(1, 5)) }
     }
 
-    /**
-     * Queues [chapters] for download. [startService] wakes [DownloadService] so
-     * the queue drains on its own with its own notification — the right thing
-     * for a user-initiated download. The library sync passes `false`: it drains
-     * the queue inline from its foreground worker, so a second download
-     * notification would just collide with the sync's own progress notification.
-     */
-    fun enqueue(chapters: List<ChapterEntity>, force: Boolean = false, startService: Boolean = true) {
-        queueWrites.submit {
+    fun enqueue(chapters: List<ChapterEntity>, force: Boolean = false) {
+        queueWrites.request(chapters) { pending ->
             forgetFinishedRuns()
-            requestWriter.enqueue(chapters, force, startService)
+            downloadQueue.writeRequest {
+                requestWriter.enqueue(pending, force, startService = true)
+            }
         }
         // Reserve the foreground slot now; the service awaits eligibility and writes.
-        if (startService) requestServiceStart()
+        requestServiceStart()
     }
+
+    /** Joins the list transaction. No independent launch, queue mutex or service start here. */
+    internal suspend fun queueAutomatically(chapters: List<ChapterEntity>): Boolean =
+        requestWriter.enqueue(chapters, force = false, startService = false)
+
+    /** Only a foreground refresh needs a service. Its transaction has committed by now. */
+    internal fun wakeAutomaticDownloads(queued: Boolean) {
+        queueWrites.submit {
+            pauseLoaded.await()
+            if (serviceRequests.allowAutomatic(queued, _isPaused.value)) requestServiceStart()
+        }
+    }
+
+    internal suspend fun hasPendingDownloads() = withDownloadSpace(::pauseForSpace) {
+        !_storageFull.value && chapterDao.getPendingDownloadCount() > 0
+    } == true
 
     private suspend fun forgetFinishedRuns() = runs.forgetFinished(chapterDao.getDownloadingNovelIds().toSet())
 
     fun cancel(chapter: ChapterEntity) = cancelDownloads(listOf(chapter))
 
     fun cancelDownloads(chapters: List<ChapterEntity>) {
-        scope.launch {
-            chapters.map { it.id }.chunked(999).forEach { chapterDao.cancelDownloads(it) }
+        queueWrites.cancel({ requestWriter.editableChapters(chapters) }) { editable ->
+            editable.map { it.id }.chunked(999).forEach { chapterDao.cancelDownloads(it) }
         }
     }
 
     fun cancelAll(novelId: Long) {
-        scope.launch { chapterDao.cancelAllQueued(novelId) }
+        queueWrites.cancelAll(novelId, visible = requestWriter::visible) { chapterDao.cancelAllQueued(novelId) }
     }
 
     /** Cancels queued and active rows; an active response is discarded when it returns. */
     fun cancelAll() {
-        scope.launch { chapterDao.cancelAllQueuedDownloads() }
+        queueWrites.cancelAll { chapterDao.cancelAllQueuedDownloads() }
     }
 
     fun moveToTopOfQueue(novelId: Long) {
-        scope.launch { chapterDao.setQueueOrder(novelId, System.currentTimeMillis()) }
+        queueWrites.submit { if (requestWriter.visible(novelId)) chapterDao.setQueueOrder(novelId, System.currentTimeMillis()) }
     }
 
     fun deleteAllDownloads(novelId: Long) {
-        scope.launch {
-            if (!canManageDownloads(novelDao.getById(novelId)?.sourceId) || novelDao.original(novelId) != null) return@launch
+        queueWrites.submit {
+            if (!requestWriter.visible(novelId) || !canManageDownloads(novelDao.getById(novelId)?.sourceId) || novelDao.original(novelId) != null) return@submit
             chapterDao.deleteAllDownloads(novelId)
             chapterImageStore.deleteNovel(novelId)
         }
@@ -152,8 +187,8 @@ class DownloadManager @Inject constructor(
     fun deleteDownload(chapter: ChapterEntity) = deleteDownloads(listOf(chapter))
 
     fun deleteDownloads(chapters: List<ChapterEntity>) {
-        scope.launch {
-            requestWriter.editableChapters(chapters).forEach { chapter ->
+        queueWrites.cancel({ requestWriter.editableChapters(chapters) }, retryOnFull = false) { editable ->
+            editable.forEach { chapter ->
                 chapterDao.deleteDownload(chapter.id)
                 chapterImageStore.deleteChapter(chapter.novelId, chapter.url)
             }
@@ -161,12 +196,18 @@ class DownloadManager @Inject constructor(
     }
 
     fun retryChapter(chapter: ChapterEntity) {
-        queueWrites.submit { forgetFinishedRuns(); requestWriter.retryChapter(chapter) }
+        queueWrites.request(listOf(chapter)) { pending ->
+            forgetFinishedRuns()
+            requestWriter.retryChapter(pending.single())
+        }
         requestServiceStart()
     }
 
     fun retryAll(novelId: Long) {
-        queueWrites.submit { forgetFinishedRuns(); requestWriter.retryAll(novelId) }
+        queueWrites.retryBook(novelId) { excluded ->
+            forgetFinishedRuns()
+            downloadQueue.writeRequest { requestWriter.retryAll(novelId, excluded) }
+        }
         requestServiceStart()
     }
 
@@ -185,7 +226,9 @@ class DownloadManager @Inject constructor(
     }
 
     fun cancelAllFailed(novelId: Long) {
-        scope.launch { chapterDao.cancelAllFailed(novelId) }
+        queueWrites.cancelAll(novelId, failedOnly = true, visible = requestWriter::visible) {
+            chapterDao.cancelAllFailed(novelId, authManager.isUnlocked.value)
+        }
     }
 
     internal suspend fun processServiceQueue(
@@ -197,8 +240,18 @@ class DownloadManager @Inject constructor(
     suspend fun processQueue(
         waitForTurn: Boolean = false,
         onProgress: (chapterName: String, remaining: Int) -> Unit,
+    ): DownloadBatchResult = withDownloadSpace(::pauseForSpace) {
+        drainQueue(waitForTurn, onProgress)
+    } ?: DownloadBatchResult.SKIPPED
+
+    private suspend fun drainQueue(
+        waitForTurn: Boolean,
+        onProgress: (String, Int) -> Unit,
     ): DownloadBatchResult = withContext(Dispatchers.IO) {
-        drain.run(waitForTurn, onExit = { downloadQueue.resetInterrupted() }) {
+        if (_storageFull.value) return@withContext DownloadBatchResult.SKIPPED
+        drain.run(waitForTurn, onExit = {
+            withDownloadSpace(::pauseForSpace) { downloadQueue.resetInterrupted() }
+        }) {
             pauseLoaded.await()
             queueWrites.await()
             // Wait for the extension scan: a drain kicked off right after process start
@@ -229,12 +282,10 @@ class DownloadManager @Inject constructor(
                             // not just what just finished. With concurrent downloads the
                             // post-completion callback alone made the notification look
                             // frozen on whichever chapter happened to finish last.
-                            val novel = novelDao.getById(chapter.novelId)
-                            val redactName = novel != null && !authManager.isUnlocked.value &&
-                                novel.categoryId != null &&
-                                categoryDao.getAllOnce()
-                                    .firstOrNull { it.id == novel.categoryId }?.isHidden == true
-                            val displayName = if (redactName) "" else chapter.name
+                            // The foreground line may stay on screen beyond relock.
+                            val book = novelDao.catalogBook(chapter.novelId)
+                            val novel = book?.novel
+                            val displayName = if (book?.hidden == false) chapter.name else ""
                             if (progress.shouldReport()) {
                                 onProgress(displayName, chapterDao.getQueuedCount())
                             }
@@ -259,19 +310,19 @@ class DownloadManager @Inject constructor(
                                 // Best-effort: text is already saved, so a failed image
                                 // fetch must not flip the chapter to ERROR.
                                 runCatching {
-                                    chapterImageStore.saveImages(chapter.novelId, chapter.url, pages, committed.receipt.revision)
-                                }.onFailure { if (it is CancellationException) throw it }
+                                    webImages.save(chapter, pages, committed.receipt.revision)
+                                }.onFailure { if (it is CancellationException || it.storageFull()) throw it }
                                 downloaded.incrementAndGet()
                             }.onFailure {
-                                if (it is CancellationException) throw it
+                                if (it is CancellationException || it.storageFull()) throw it
                                 if (it.isConnectivityFailure()) {
                                     if (downloads.fail(attempt, DownloadFailure.CONNECTIVITY)) networkInterrupted.set(true)
                                     return@onFailure
                                 }
                                 if (downloads.fail(attempt, DownloadFailure.ERROR)) {
-                                    // Best-effort diagnostic note: a DataStore I/O error (e.g. disk full) must not abort the queue.
+                                    // Diagnostic notes are optional. A full disk still pauses the queue.
                                     runCatching { problems.record(chapter.id, it) }
-                                        .onFailure { err -> if (err is CancellationException) throw err }
+                                        .onFailure { err -> if (err is CancellationException || err.storageFull()) throw err }
                                 }
                             }
                         }

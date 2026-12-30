@@ -35,6 +35,19 @@ internal fun bookImportFailure(cause: Throwable, fallback: BookImportFailure): B
     else -> fallback
 }
 
+/** Use the same failure boundary as importing, including failures from the parser. */
+internal inline fun repairing(
+    log: (Throwable) -> Unit = {},
+    block: () -> BookImportFailure?,
+): BookImportFailure? = try {
+    block()
+} catch (cancelled: kotlinx.coroutines.CancellationException) {
+    throw cancelled
+} catch (failure: Throwable) {
+    log(failure)
+    repairFailure(failure)
+}
+
 /** A full device can fail either a database transaction or a file write. */
 internal fun repairFailure(cause: Throwable): BookImportFailure {
     val full = generateSequence(cause) { it.cause }.take(32).any {

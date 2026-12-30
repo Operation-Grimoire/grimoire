@@ -1,7 +1,7 @@
 package io.grimoire.app.data.tts
 
 import io.grimoire.api.model.novel.NovelPage
-import io.grimoire.app.util.text
+import io.grimoire.app.util.readableText
 import io.grimoire.reading.place.lettersBefore
 import java.text.BreakIterator
 import java.util.Locale
@@ -20,7 +20,7 @@ object TtsTextChunker {
     fun chunk(pages: List<NovelPage>, locale: Locale): List<Utterance> {
         val out = ArrayList<Utterance>()
         for ((ordinal, page) in pages.withIndex()) {
-            val text = page.text.trim()
+            val text = page.readableText().trim()
             if (text.isBlank()) continue
             if (text.length <= MAX_CHARS) {
                 out += Utterance(page.index, text, ordinal)
@@ -38,25 +38,25 @@ object TtsTextChunker {
     private fun splitLongParagraph(text: String, locale: Locale): List<String> {
         val iterator = BreakIterator.getSentenceInstance(locale).apply { setText(text) }
         val slices = ArrayList<String>()
-        val current = StringBuilder()
         var start = iterator.first()
+        var sentenceStart = start
         var end = iterator.next()
         while (end != BreakIterator.DONE) {
-            val sentence = text.substring(start, end)
-            when {
-                current.isEmpty() && sentence.length > MAX_CHARS ->
-                    slices += sentence.chunked(MAX_CHARS)
-                current.length + sentence.length > MAX_CHARS -> {
-                    slices += current.toString().trim()
-                    current.setLength(0)
-                    current.append(sentence)
-                }
-                else -> current.append(sentence)
+            if (end - start > MAX_CHARS && sentenceStart > start) {
+                slices += text.substring(start, sentenceStart)
+                start = sentenceStart
             }
-            start = end
+            // Even after a shorter sentence, this one may need several utterances.
+            while (end - start > MAX_CHARS) {
+                var cut = start + MAX_CHARS
+                if (text[cut].isLowSurrogate() && text[cut - 1].isHighSurrogate()) cut--
+                slices += text.substring(start, cut)
+                start = cut
+            }
+            sentenceStart = end
             end = iterator.next()
         }
-        if (current.isNotBlank()) slices += current.toString().trim()
+        if (start < text.length) slices += text.substring(start)
         return slices.filter { it.isNotBlank() }
     }
 }

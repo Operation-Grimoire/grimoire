@@ -10,6 +10,7 @@ import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.backup.BackupError
 import io.grimoire.app.data.backup.BackupManager
 import io.grimoire.app.data.backup.RestoreResult
+import io.grimoire.app.data.backup.PendingBackupSettings
 import io.grimoire.app.data.crash.AptabaseCrashReporter
 import io.grimoire.app.data.preferences.AnalyticsPreferences
 import io.grimoire.app.data.preferences.AppLanguagePreferences
@@ -45,7 +46,11 @@ import javax.inject.Inject
 sealed interface OnboardingRestoreState {
     data object Idle : OnboardingRestoreState
     data object Restoring : OnboardingRestoreState
-    data class Success(val novelCount: Int, val chapterCount: Int) : OnboardingRestoreState
+    data class Success(
+        val novelCount: Int,
+        val chapterCount: Int,
+        val pendingSettings: PendingBackupSettings? = null,
+    ) : OnboardingRestoreState
     data class Error(val error: BackupError) : OnboardingRestoreState
 }
 
@@ -208,8 +213,9 @@ class OnboardingViewModel @Inject constructor(
                         postRestoreSyncedAt.value = syncedAt
                     }
                 }
-                _selected.value = appLanguages.enabled.changes().first()
+                if (result.pendingSettings == null) _selected.value = appLanguages.enabled.changes().first()
                 _restoreState.value = OnboardingRestoreState.Success(
+                    pendingSettings = result.pendingSettings,
                     novelCount = result.novelCount,
                     chapterCount = result.chapterCount,
                 )
@@ -219,6 +225,15 @@ class OnboardingViewModel @Inject constructor(
                 _restoreState.value = OnboardingRestoreState.Error(result.error)
             }
         }
+    }
+
+    fun retrySettings() = viewModelScope.launch {
+        val result = _restoreState.value as? OnboardingRestoreState.Success ?: return@launch
+        val pending = result.pendingSettings ?: return@launch
+        _restoreState.value = OnboardingRestoreState.Restoring
+        val remaining = backupManager.retrySettings(pending)
+        if (remaining == null) _selected.value = appLanguages.enabled.changes().first()
+        _restoreState.value = result.copy(pendingSettings = remaining)
     }
 
     fun dismissRestoreMessage() {

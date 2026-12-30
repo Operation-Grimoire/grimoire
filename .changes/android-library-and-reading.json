@@ -1,0 +1,65 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Locking a shelf hides its open chapter and its entries in Downloads, Updates and Update problems. Other books stay selected."
+    },
+    {
+      "category": "fix",
+      "text": "Search and catalogs hide your library marks, ratings and progress on locked books. Tap Add to library to unlock an existing copy or set up a missing PIN."
+    },
+    {
+      "category": "fix",
+      "text": "Alerts leave out hidden titles even while unlocked. When a shelf locks, read aloud keeps playing and hides the names in media controls."
+    },
+    {
+      "category": "fix",
+      "text": "A late refresh can no longer undo a newer chapter list."
+    },
+    {
+      "category": "fix",
+      "text": "Updates keep checking for a missing ending. New chapters and automatic downloads survive interruptions. Retrying an update respects Pause."
+    },
+    {
+      "category": "fix",
+      "text": "Downloads explain missing or shared links, skip locked retries and pause when storage fills up. Old copies of illustrations are cleared."
+    },
+    {
+      "category": "fix",
+      "text": "Formatted downloads show their text. Read aloud starts in the right book and handles long sentences and emoji. For a missing chapter, retry or open its book."
+    },
+    {
+      "category": "fix",
+      "text": "Importing a similar book keeps the old text and your place. A failed Book Locker download leaves your import intact."
+    },
+    {
+      "category": "fix",
+      "text": "Saved EPUBs stay marked as saved if storage fills up. Failed repairs explain the problem and offer another download when possible."
+    },
+    {
+      "category": "fix",
+      "text": "Book Locker shows removals right away and clears outdated storage warnings. A failed scheduled backup sends one alert after the last try."
+    },
+    {
+      "category": "fix",
+      "text": "Restore keeps hidden shelves separate, preserves covers and reading places across sources, and skips invalid grid sizes."
+    },
+    {
+      "category": "fix",
+      "text": "Your PIN, device settings and backup folder stay local. Restore shows the right wording for one book or chapter and lets you retry settings alone."
+    },
+    {
+      "category": "fix",
+      "text": "TalkBack announces selected books in both library views. You can clear a source filter even after removing its last book."
+    },
+    {
+      "category": "fix",
+      "text": "Extensions keep recent changes and show offers even with shelves locked. Custom offers open for review."
+    },
+    {
+      "category": "fix",
+      "text": "Sign out shows progress and ignores repeat taps. If it cannot start, sync continues and you can try again."
+    }
+  ],
+  "desktop": []
+}

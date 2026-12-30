@@ -19,7 +19,7 @@ internal fun updateImageFiles(
             throw e
         } catch (failure: Exception) {
             // A local book needs every illustration. A remote chapter can stream a missing one.
-            if (required) throw failure
+            if (required || failure.storageFull()) throw failure
             complete = false
         }
     }
@@ -50,6 +50,9 @@ internal class ImageFileMaintenance(private val root: File) {
     @Synchronized
     fun prepare() {
         if (prepared) return
+        // No writer can have started staging in this process before prepare returns.
+        root.listFiles().orEmpty().filter { it.isDirectory && it.name.startsWith("staging-") }
+            .forEach { it.deleteRecursively() }
         root.walkTopDown().forEach { file ->
             if (file.isFile && file.isTemporaryImage()) file.delete()
         }
@@ -60,7 +63,7 @@ internal class ImageFileMaintenance(private val root: File) {
         prepare()
         var bytes = 0L
         var count = 0
-        root.walkTopDown().forEach { file ->
+        root.walkTopDown().onEnter { !it.name.startsWith("staging-") }.forEach { file ->
             if (file.isFile && !file.isTemporaryImage()) {
                 bytes += file.length()
                 count++
@@ -71,3 +74,19 @@ internal class ImageFileMaintenance(private val root: File) {
 }
 
 private fun File.isTemporaryImage(): Boolean = name.startsWith("image-") && name.endsWith(".part")
+
+private val WEB_REVISION = Regex("revision-[0-9a-f]{64}")
+
+/** Caller holds the list/content transaction and has excluded open and ambiguous chapters. */
+internal fun pruneWebImages(chapter: File, current: String?, expected: String? = current): Boolean {
+    if (current == null || current != expected || !chapter.isDirectory) return true
+    val keep = "revision-" + current.sha256()
+    val files = chapter.listFiles() ?: return false
+    var complete = true
+    for (file in files) {
+        if (file.name == keep) continue
+        val obsolete = if (file.isDirectory) WEB_REVISION.matches(file.name) else file.name.toIntOrNull() != null
+        if (obsolete && !file.deleteRecursively()) complete = false
+    }
+    return complete
+}

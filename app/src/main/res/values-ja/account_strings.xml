@@ -16,6 +16,7 @@
     <string name="account_signed_in">ログイン中</string>
     <string name="account_sync_now">今すぐ同期</string>
     <string name="account_sign_out">ログアウト</string>
+    <string name="account_signing_out">ログアウト中…</string>
     <string name="account_sign_out_confirm_title">ログアウトしますか？</string>
     <string name="account_sign_out_confirm_body">ライブラリはこのデバイスに残ります。ログアウト中は同期が停止します。未同期の変更の一部が失われる可能性があります。</string>
     <string name="account_what_syncs">同期される項目</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">ソースの上限に達しました</string>
     <string name="account_problem_sync_not_stopped">同期を停止できません。もう一度ログアウトしてください。</string>
     <string name="account_problem_restore">保存されたログイン情報を読み込めませんでした。</string>
-    <string name="account_problem_clear">保存されたログイン情報を削除できませんでした。</string>
+    <string name="account_problem_clear">ログアウトできませんでした。もう一度お試しください。</string>
     <string name="account_manage">アカウントを管理</string>
     <string name="account_problem_invalid_request">サインインを開始できませんでした。もう一度お試しください。</string>
     <string name="account_problem_invalid_grant">サインインに時間がかかりすぎました。もう一度お試しください。</string>

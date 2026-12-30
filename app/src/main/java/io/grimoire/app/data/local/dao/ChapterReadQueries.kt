@@ -1,11 +1,13 @@
 package io.grimoire.app.data.local.dao
 
-internal const val CHAPTER_BY_NOVEL_URL_QUERY = """
+private const val CHAPTERS_AT_ADDRESS = """
     SELECT c.* FROM chapters c
     INNER JOIN novels n ON n.id = c.novelId
     WHERE n.sourceId = :sourceId AND n.url = :novelUrl AND c.url = :chapterUrl
-    LIMIT 1
 """
+
+internal const val CHAPTER_BY_NOVEL_URL_QUERY = CHAPTERS_AT_ADDRESS + " LIMIT 1"
+internal const val DOWNLOAD_AT_ADDRESS_QUERY = CHAPTERS_AT_ADDRESS + " LIMIT 2"
 
 /**
  * Chapter lookup by stored novel identity. The row id alone scopes the chapter: novel

@@ -44,7 +44,7 @@ import io.grimoire.ui.icon.Storage
 internal fun DismissedOffersRow(offers: List<DismissedOffer>, onShowAgain: (DismissedOffer) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     if (offers.isEmpty()) {
-        // The last one was brought back, or hidden categories were locked. Never open again by itself.
+        // The list emptied or the account changed. Never open again by itself.
         LaunchedEffect(Unit) { open = false }
         return
     }

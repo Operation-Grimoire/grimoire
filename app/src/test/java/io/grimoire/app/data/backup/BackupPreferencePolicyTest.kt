@@ -49,14 +49,14 @@ class BackupPreferencePolicyTest {
             "version": 2, "createdAt": 1,
             "preferences": [
                 {"key":"source.old.extension.password","type":"s","value":"test-password"},
-                {"key":"hidden_pin_hash","type":"s","value":"test-hash"},
+                {"key":"hidden_pin_hash","type":"s","value":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
                 {"key":"hidden_pin_salt","type":"s","value":"test-salt"}
             ]
         }""")
         val restored = mutablePreferencesOf()
         restoreBackupPreferences(restored, backup.preferences)
         assertEquals("test-password", restored[stringPreferencesKey("source.old.extension.password")])
-        assertEquals("test-hash", restored[stringPreferencesKey("hidden_pin_hash")])
+        assertEquals("a".repeat(64), restored[stringPreferencesKey("hidden_pin_hash")])
         assertEquals("test-salt", restored[stringPreferencesKey("hidden_pin_salt")])
     }
 

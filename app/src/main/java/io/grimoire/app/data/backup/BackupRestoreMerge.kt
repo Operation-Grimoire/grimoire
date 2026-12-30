@@ -1,24 +1,31 @@
 package io.grimoire.app.data.backup
 
+import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 
+/** A backup has no local image bytes or permission to read another device's files. */
+internal fun portableCover(value: String?): String? =
+    value?.takeUnless { it.startsWith("file:", true) || it.startsWith("content:", true) }
+
 internal fun mergeBackupNovel(novel: BackupNovel, existing: NovelEntity?, categoryId: Long?): NovelEntity? {
     // App backups carry local-book reading state, not the imported book text.
     if (novel.sourceId == LOCAL_SOURCE_ID && existing == null) return null
+    // Unread chapters, including the ending, can be absent from the backup.
+    val awaitingEnding = novel.sourceId != LOCAL_SOURCE_ID && novel.status == NovelStatus.COMPLETED.ordinal
     return NovelEntity(
         id = existing?.id ?: 0,
         sourceId = novel.sourceId,
         url = novel.url,
         title = novel.title,
-        thumbnailUrl = novel.thumbnailUrl ?: existing?.thumbnailUrl,
+        thumbnailUrl = portableCover(novel.thumbnailUrl) ?: existing?.thumbnailUrl,
         author = novel.author ?: existing?.author,
         description = novel.description ?: existing?.description,
         genres = if (novel.genres.isNotEmpty()) novel.genres else (existing?.genres ?: ""),
-        status = novel.status,
+        status = if (awaitingEnding) existing?.status ?: NovelStatus.UNKNOWN.ordinal else novel.status,
         favorite = novel.favorite || (existing?.favorite ?: false),
-        lastUpdated = maxOf(novel.lastUpdated, existing?.lastUpdated ?: 0L),
+        lastUpdated = if (awaitingEnding) existing?.lastUpdated ?: 0L else maxOf(novel.lastUpdated, existing?.lastUpdated ?: 0L),
         chapterSortOrder = novel.chapterSortOrder,
         categoryId = categoryId ?: existing?.categoryId,
         lastReadAt = maxOf(novel.lastReadAt, existing?.lastReadAt ?: 0L),
@@ -33,7 +40,7 @@ internal fun mergeBackupNovel(novel: BackupNovel, existing: NovelEntity?, catego
             else (existing?.readerTextAlign ?: 0),
         // Never in the backup (device-local file) — keep whatever this device has.
         customCoverPath = existing?.customCoverPath,
-        customCoverUrl = novel.customCoverUrl ?: existing?.customCoverUrl,
+        customCoverUrl = portableCover(novel.customCoverUrl) ?: existing?.customCoverUrl,
         overrideTitle = novel.overrideTitle ?: existing?.overrideTitle,
         overrideAuthor = novel.overrideAuthor ?: existing?.overrideAuthor,
         overrideDescription = novel.overrideDescription ?: existing?.overrideDescription,

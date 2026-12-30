@@ -23,11 +23,11 @@ import io.grimoire.app.MainActivity
 import io.grimoire.app.R
 import io.grimoire.app.data.crash.CrashContext
 import io.grimoire.app.data.download.DownloadManager
-import io.grimoire.app.data.local.dao.CategoryDao
+import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.LibraryUpdatePreferences
-import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
+import io.grimoire.app.ui.NAV_TARGET_UPDATES
 import io.grimoire.app.util.AppLocale
 import kotlinx.coroutines.CancellationException
 
@@ -46,8 +46,7 @@ class LibraryUpdateWorker @AssistedInject constructor(
     private val libraryUpdater: LibraryUpdater,
     private val preferences: LibraryUpdatePreferences,
     private val extensionManager: ExtensionManager,
-    private val categoryDao: CategoryDao,
-    private val authManager: HiddenCategoriesAuthManager,
+    private val novelDao: NovelDao,
     private val downloadManager: DownloadManager,
 ) : CoroutineWorker(applicationContext, params) {
 
@@ -87,12 +86,9 @@ class LibraryUpdateWorker @AssistedInject constructor(
                 },
             )
 
-            // Per-novel auto-download queues chapters via DownloadManager.enqueue, but
-            // the startForegroundService() call there is a no-op for background callers
-            // on Android 12+. Drain the queue inline from this foreground worker so the
-            // chapters actually download in the same run. processQueue is a no-op when
-            // nothing was enqueued (no subscribed novel had new chapters).
-            if (summary.newChapters > 0) {
+            // A previous worker may have stopped after committing the queue, even
+            // if no chapters were added this time.
+            if (downloadManager.hasPendingDownloads()) {
                 runCatching {
                     downloadManager.processQueue { chapterName, remaining ->
                         updateDownloadNotification(chapterName, remaining)
@@ -221,20 +217,13 @@ class LibraryUpdateWorker @AssistedInject constructor(
     }
 
     private suspend fun maybeNotifyNovel(novel: NovelEntity, newReadable: Int, newLocked: Int) {
-        val readablePart = if (novel.notifyOnNewChapters) newReadable else 0
-        val lockedPart = if (novel.notifyOnNewLockedChapters) newLocked else 0
-        if (readablePart == 0 && lockedPart == 0) return
         // Same race as the updater: the eager scan may not be done yet on a
         // fresh background run, so the notification could lose its deep-link.
         extensionManager.awaitReady()
 
-        // Hidden-category novels do not surface a notification when the app is locked.
-        // Novels with categoryId == null are in the default category and never hidden.
-        if (!authManager.isUnlocked.value && novel.categoryId != null) {
-            val hidden = categoryDao.getAllOnce()
-                .firstOrNull { it.id == novel.categoryId }?.isHidden == true
-            if (hidden) return
-        }
+        // Android may keep a notification (and its history) after the shelf locks.
+        val (readablePart, lockedPart, publicBook) =
+            novelDao.catalogBook(novel.id)?.updateAlert(newReadable, newLocked) ?: return
 
         val newChapters = localizedContext.resources.getQuantityString(
             R.plurals.library_update_new_chapters,
@@ -255,22 +244,21 @@ class LibraryUpdateWorker @AssistedInject constructor(
             )
         }
 
-        val pkg = extensionManager.extensions.value
-            .firstOrNull { it.id == novel.sourceId }
-            ?.info?.packageName
-        val target = if (pkg != null) {
-            "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novel.url)}"
-        } else null
+        val target = if (publicBook == null) NAV_TARGET_UPDATES else {
+            extensionManager.extensions.value.firstOrNull { it.id == publicBook.sourceId }?.info?.packageName?.let { pkg ->
+                "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(publicBook.url)}"
+            }
+        }
 
         val notification = NotificationCompat.Builder(applicationContext, GrimoireApp.LIBRARY_UPDATE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle(novel.title)
+            .setContentTitle(publicBook?.title ?: localizedContext.getString(R.string.notification_channel_library_updates))
             .setContentText(body)
             .setContentIntent(tapIntent(target))
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(applicationContext)
-            .notify(NOVEL_NOTIF_ID_BASE + novel.id.toInt(), notification)
+            .notify(if (publicBook == null) "updates" else null, NOVEL_NOTIF_ID_BASE + novel.id.toInt(), notification)
     }
 
     companion object {
@@ -291,6 +279,6 @@ class LibraryUpdateWorker @AssistedInject constructor(
 
         /** Base offset for per-novel notification ids; added to novel.id so each
          *  novel gets a stable, distinct slot a follow-up sync can replace. */
-        private const val NOVEL_NOTIF_ID_BASE = 2_000_000
+        internal const val NOVEL_NOTIF_ID_BASE = 2_000_000
     }
 }

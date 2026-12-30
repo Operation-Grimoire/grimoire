@@ -12,6 +12,39 @@ class ImageFileMaintenanceTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun upgradeKeepsCurrentAndUnversionedChapters() {
+        val folder = folder.newFolder("illustrations")
+        val current = File(folder, "revision-" + "new".sha256()).apply { mkdirs() }
+        val old = File(folder, "revision-" + "old".sha256()).apply { mkdirs() }
+        val legacy = File(folder, "7").apply { writeText("legacy") }
+        pruneWebImages(folder, null)
+        assertTrue(legacy.exists())
+        assertTrue(old.exists())
+        pruneWebImages(folder, "new")
+        assertFalse(old.exists())
+        assertTrue(current.exists())
+    }
+
+    @Test
+    fun aNewRevisionReplacesThePreviousIllustrations() {
+        val chapter = folder.newFolder("chapter")
+        val old = File(chapter, "revision-" + "old".sha256()).apply { mkdirs() }
+        File(old, "0").writeText("first")
+        val current = File(chapter, "revision-" + "current".sha256())
+        updateImageFiles(current, setOf(0)) { _, file -> file.writeText("second") }
+        val unknown = File(chapter, "revision-other").apply { mkdirs() }
+        val legacy = File(chapter, "1").apply { writeText("legacy") }
+        pruneWebImages(chapter, "current", expected = "old")
+        assertTrue(old.exists())
+        assertTrue(current.exists())
+        pruneWebImages(chapter, "current", expected = "current")
+        assertTrue(unknown.exists())
+        assertFalse(legacy.exists())
+        assertEquals("second", File(current, "0").readText())
+        assertFalse(old.exists())
+    }
+
+    @Test
     fun failedRefetchRetainsPreviousImageAndDefersPruning() {
         val directory = folder.newFolder("chapter")
         File(directory, "0").writeText("old zero")
@@ -84,11 +117,14 @@ class ImageFileMaintenanceTest {
     @Test
     fun newStoreCleansOrphanPartsAcrossChapters() {
         val chapter = folder.newFolder("novel", "chapter")
+        val staging = folder.newFolder("staging-incomplete")
+        File(staging, "1").writeText("unfinished")
         val orphan = File(chapter, "image-orphan.part").apply { writeText("partial") }
         val completed = File(chapter, "7").apply { writeText("complete") }
         val maintenance = ImageFileMaintenance(folder.root)
         maintenance.prepare()
         assertFalse(orphan.exists())
+        assertFalse(staging.exists())
         assertEquals("complete", completed.readText())
         assertEquals(ImageStoreUsage(8, 1), maintenance.usage())
     }

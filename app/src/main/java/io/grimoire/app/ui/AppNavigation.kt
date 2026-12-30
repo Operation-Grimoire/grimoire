@@ -118,6 +118,7 @@ fun AppNavigation(
     LaunchedEffect(target) {
         val t = target ?: return@LaunchedEffect
         val route = when {
+            t == ROUTE_SETTINGS_BACKUP -> ROUTE_SETTINGS_BACKUP
             t == NAV_TARGET_UPDATES -> ROUTE_UPDATES
             t == NAV_TARGET_CRASH -> ROUTE_CRASH_REPORT
             t == NAV_TARGET_EXTENSIONS -> extensionManageRoute()

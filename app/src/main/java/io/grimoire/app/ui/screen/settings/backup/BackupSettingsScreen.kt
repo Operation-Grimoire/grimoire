@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
+import io.grimoire.app.data.backup.restoredCounts
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -131,12 +133,8 @@ fun BackupSettingsScreen(
             event.fileName,
             event.novelCount,
         )
-        is BackupUiEvent.Restored -> pluralStringResource(
-            R.plurals.backup_restored,
-            event.novelCount,
-            event.novelCount,
-            event.chapterCount,
-        )
+        is BackupUiEvent.Restored -> if (event.pendingSettings != null) null
+            else LocalResources.current.restoredCounts(event.novelCount, event.chapterCount)
         is BackupUiEvent.Error -> stringResource(event.error.messageRes)
         null -> null
     }
@@ -248,6 +246,19 @@ fun BackupSettingsScreen(
                 },
             )
         }
+    }
+
+    if ((uiState.event as? BackupUiEvent.Restored)?.pendingSettings != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::consumeEvent,
+            text = { Text(stringResource(R.string.restore_settings_failed)) },
+            confirmButton = {
+                Button(onClick = { viewModel.retrySettings() }) { Text(stringResource(R.string.restore_retry_settings)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = viewModel::consumeEvent) { Text(stringResource(R.string.action_close)) }
+            },
+        )
     }
 
     pendingRestoreUri?.let { uri ->

@@ -269,4 +269,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d roman güncellenmiyor</item><item quantity="other">%1$d roman güncellenmiyor</item></plurals>
     <string name="statistics_this_week">Bu hafta</string>
     <string name="statistics_weekly_description">Haftalık okunan bölümler, son 12 hafta</string>
+    <string name="chapter_link_missing">Bölüm bağlantısı eksik</string>
+    <string name="chapter_link_shared">Birden fazla bölüm aynı bağlantıyı kullanıyor</string>
+    <string name="downloads_storage_full">İndirmeler duraklatıldı. Bu cihazda yer açıp Sürdür’e dokunun.</string>
 </resources>

@@ -268,4 +268,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d Roman wird nicht aktualisiert</item><item quantity="other">%1$d Romane werden nicht aktualisiert</item></plurals>
     <string name="statistics_this_week">Diese Woche</string>
     <string name="statistics_weekly_description">Gelesene Kapitel pro Woche, letzte 12 Wochen</string>
+    <string name="chapter_link_missing">Kapitellink fehlt</string>
+    <string name="chapter_link_shared">Mehrere Kapitel haben denselben Link</string>
+    <string name="downloads_storage_full">Downloads pausiert. Gib Speicherplatz auf diesem Gerät frei und tippe auf „Fortsetzen“.</string>
 </resources>

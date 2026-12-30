@@ -14,13 +14,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryBadgeDefaultsTest {
-    private fun preferences(stored: Preferences) = LibraryPreferences(DataStorePreferenceStore(
+    private fun store(stored: Preferences) = DataStorePreferenceStore(
         object : DataStore<Preferences> {
             override val data = flowOf(stored)
             override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
                 error("No writes expected")
         },
-    ))
+    )
+
+    private fun preferences(stored: Preferences) = LibraryPreferences(store(stored))
+
+    @Test fun fiveColumnsAreOnlyAvailableInTheLibrary() = runBlocking {
+        val stored = store(mutablePreferencesOf(
+            androidx.datastore.preferences.core.intPreferencesKey("library_grid_columns") to 5,
+            androidx.datastore.preferences.core.intPreferencesKey("browse_grid_columns") to 5,
+        ))
+        assertEquals(5, LibraryPreferences(stored).gridColumns.changes().first())
+        assertEquals(3, BrowsePreferences(stored).gridColumns.changes().first())
+    }
+
+    @Test fun invalidSavedGridSizesFallBackOnRead() = runBlocking {
+        val grid = androidx.datastore.preferences.core.intPreferencesKey("library_grid_columns")
+        for (value in listOf(0, -1, Int.MAX_VALUE)) {
+            assertEquals(3, preferences(mutablePreferencesOf(grid to value)).gridColumns.changes().first())
+        }
+    }
 
     @Test
     fun `a cover shows how far a novel is read until more is asked for`() = runBlocking {

@@ -16,6 +16,7 @@
     <string name="account_signed_in">Conectado</string>
     <string name="account_sync_now">Sincronizar agora</string>
     <string name="account_sign_out">Sair</string>
+    <string name="account_signing_out">Saindo…</string>
     <string name="account_sign_out_confirm_title">Sair?</string>
     <string name="account_sign_out_confirm_body">Sua biblioteca continua neste dispositivo. A sincronização fica pausada enquanto você estiver desconectado. Algumas alterações não sincronizadas podem ser perdidas.</string>
     <string name="account_what_syncs">O que é sincronizado</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">Limite de fontes atingido</string>
     <string name="account_problem_sync_not_stopped">Não foi possível parar a sincronização. Tente sair novamente.</string>
     <string name="account_problem_restore">Não foi possível ler a sessão salva.</string>
-    <string name="account_problem_clear">Não foi possível apagar a sessão salva.</string>
+    <string name="account_problem_clear">Não foi possível sair da conta. Tente de novo.</string>
     <string name="account_manage">Gerenciar conta</string>
     <string name="account_problem_invalid_request">Não foi possível iniciar o login. Tente novamente.</string>
     <string name="account_problem_invalid_grant">O login demorou demais. Tente novamente.</string>

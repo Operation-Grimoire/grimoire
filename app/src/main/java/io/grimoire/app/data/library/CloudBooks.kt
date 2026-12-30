@@ -66,12 +66,12 @@ class CloudBooks internal constructor(
         val stored = database.read { sql ->
             val ledger = sql.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_locker_files'") { true }.isNotEmpty()
             val receipts = if (ledger) " AND NOT EXISTS (SELECT 1 FROM book_locker_files k JOIN sync_state a " +
-                "ON a.account=k.account WHERE k.novelId=s.id AND k.state='local' AND k.deletedThrough>=s.seq)" else ""
+                "ON a.account=k.account WHERE k.novelId=s.id AND k.deletedThrough>=s.seq)" else ""
             sql.query(
                 "SELECT s.id,s.fileSha256,f.storedAs FROM sync_novels s " +
                     "LEFT JOIN novels n ON n.sourceId=s.sourceId AND n.url=s.url " +
                     "LEFT JOIN novel_files f ON f.novelId=n.id WHERE s.fileSha256 IS NOT NULL AND s.inLibrary=1 " +
-                    "AND (s.sourceId=${LocalBooks.SOURCE_ID} OR (n.favorite=1 AND s.fileFormat='epub' $receipts))",
+                    "AND (s.sourceId=${LocalBooks.SOURCE_ID} OR (n.favorite=1 AND s.fileFormat='epub')) $receipts",
             ) { it.text(0) to (it.text(1) to it.text(2)) }.toMap()
         }
         return buildMap {
@@ -90,11 +90,13 @@ class CloudBooks internal constructor(
     }
 
     /** Downloads the books at [urls], one after another. Null, or why the first of them that failed did. */
-    suspend fun download(urls: List<String>): BookFileProblem? = downloads.async { fetchAll(urls) }.await()
+    suspend fun download(urls: List<String>, visible: suspend (String) -> Boolean = { true }): BookFileProblem? =
+        downloads.async { fetchAll(urls, visible) }.await()
 
-    private suspend fun fetchAll(urls: List<String>): BookFileProblem? {
+    private suspend fun fetchAll(urls: List<String>, visible: suspend (String) -> Boolean): BookFileProblem? {
         var first: BookFileProblem? = null
         for (url in urls) {
+            if (!visible(url)) continue
             if (transfers.value[url] == BookTransfer.Downloading || fetch(url)) continue
             // Without a reason nobody is signed in, and the Book Locker is out of reach.
             val problem = (transfers.value[url] as? BookTransfer.Failed)?.problem ?: BookFileProblem.FAILED

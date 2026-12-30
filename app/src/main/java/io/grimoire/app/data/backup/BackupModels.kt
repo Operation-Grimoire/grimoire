@@ -50,6 +50,7 @@ data class BackupCategory(
     val order: Int,
     val isDefault: Boolean,
     val isHidden: Boolean,
+    val ref: Long? = null,
 )
 
 @Serializable
@@ -93,6 +94,7 @@ data class BackupNovel(
     val overrideGenres: String? = null,
     val chapters: List<BackupChapter> = emptyList(),
     val markedUnreadAt: Long? = null,
+    val categoryRef: Long? = null,
 )
 
 @Serializable

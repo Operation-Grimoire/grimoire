@@ -16,6 +16,7 @@
     <string name="account_signed_in">साइन इन है</string>
     <string name="account_sync_now">अभी सिंक करें</string>
     <string name="account_sign_out">साइन आउट करें</string>
+    <string name="account_signing_out">साइन आउट हो रहा है…</string>
     <string name="account_sign_out_confirm_title">साइन आउट करें?</string>
     <string name="account_sign_out_confirm_body">आपकी लाइब्रेरी इस डिवाइस पर रहती है। साइन आउट रहने पर सिंक रुक जाता है। जो बदलाव सिंक नहीं हुए हैं उनमें से कुछ खो सकते हैं।</string>
     <string name="account_what_syncs">क्या सिंक होता है</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">स्रोतों की सीमा पूरी हो गई</string>
     <string name="account_problem_sync_not_stopped">सिंक नहीं रोका जा सका। फिर से साइन आउट करें।</string>
     <string name="account_problem_restore">सहेजा गया साइन इन पढ़ा नहीं जा सका।</string>
-    <string name="account_problem_clear">सहेजा गया साइन इन हटाया नहीं जा सका।</string>
+    <string name="account_problem_clear">साइन आउट नहीं हो सका। फिर से कोशिश करें।</string>
     <string name="account_manage">खाता प्रबंधित करें</string>
     <string name="account_problem_invalid_request">साइन-इन शुरू नहीं हो सका। फिर कोशिश करें।</string>
     <string name="account_problem_invalid_grant">साइन-इन में बहुत समय लगा। फिर कोशिश करें।</string>

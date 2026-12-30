@@ -14,10 +14,10 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.reading.BulkReadingCompletion
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import io.grimoire.app.domain.auth.whileShelvesVisible
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -76,14 +76,14 @@ class LibraryUpdatesViewModel @Inject constructor(
             }.conflate()
         }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, whileShelvesVisible(authManager.isUnlocked), null)
 
     /** What the line at the top says. Null until it is known, so the list below doesn't move. */
     internal val status: StateFlow<UpdatesStatus?> = combine(
         updateMonitor.progress,
         excludeHidden.flatMapLatest(updateProblems::needingAttention),
         ::updatesStatus,
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    ).stateIn(viewModelScope, whileShelvesVisible(authManager.isUnlocked), null)
 
     /** Remembers the newest entry on screen, which clears the dot on the More tab. */
     fun markSeen() = viewModelScope.launch {
@@ -97,11 +97,11 @@ class LibraryUpdatesViewModel @Inject constructor(
 
     fun cancelUpdate() = updateMonitor.cancel()
 
-    fun clearLog() = viewModelScope.launch { libraryUpdateDao.clearAll() }
+    fun clearLog() = viewModelScope.launch { libraryUpdateDao.clearAll(authManager.isUnlocked.value) }
 
     /** Removes the selected log rows only; the chapter table is untouched. */
     fun deleteEntries(entryIds: Set<Long>) = viewModelScope.launch {
-        entryIds.chunked(999).forEach { libraryUpdateDao.deleteByIds(it) }
+        entryIds.chunked(998).forEach { libraryUpdateDao.deleteByIds(it, authManager.isUnlocked.value) }
     }
 
     fun setEntriesRead(entryIds: Set<Long>, read: Boolean) {

@@ -19,6 +19,16 @@ class NovelSyncMergeTest {
     private val fetched = Novel(url = "book", title = "Title", language = Language.UNKNOWN)
 
     @Test
+    fun aBookAwaitingItsFinalListIsStillEligible() {
+        val done = fetched.copy(status = NovelStatus.COMPLETED)
+        val beforeList = mergeNovelMetadata(old, done, 200)
+        assertTrue(isEligibleForLibrarySync(beforeList))
+        assertEquals(NovelStatus.UNKNOWN, done.awaitingChapters(null).status)
+        assertEquals(NovelStatus.ONGOING, done.awaitingChapters(old.copy(status = NovelStatus.ONGOING.ordinal)).status)
+        assertEquals(NovelStatus.COMPLETED, done.awaitingChapters(old.copy(status = NovelStatus.COMPLETED.ordinal)).status)
+    }
+
+    @Test
     fun `live sync eligibility excludes removed and completed favorites`() {
         assertTrue(isEligibleForLibrarySync(old))
         assertFalse(isEligibleForLibrarySync(old.copy(favorite = false)))

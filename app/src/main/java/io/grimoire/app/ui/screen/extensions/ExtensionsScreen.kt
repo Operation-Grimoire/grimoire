@@ -234,7 +234,7 @@ fun ExtensionsScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             val list = loadedUi.inSection(section)
-            ExtensionCatalog(sync, viewModel.offerPrivacy) {
+            ExtensionCatalog(sync, viewModel.offerAccess) {
                 if (authRequiredRepos.isNotEmpty()) {
                     item(key = "__auth__") {
                         AuthRequiredBanner(

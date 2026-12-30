@@ -50,10 +50,10 @@ class ExtensionsViewModel @Inject constructor(
     private val extensionManager: ExtensionManager,
     appLanguages: AppLanguagePreferences,
     githubAuthStore: Lazy<GitHubAuthStore>,
-    privacy: ExtensionOfferPrivacy,
+    accountAccess: ExtensionOfferAccess,
 ) : ViewModel() {
 
-    internal val offerPrivacy = privacy.state
+    internal val offerAccess = accountAccess.state
 
     val items: StateFlow<List<ExtensionItem>> = repository.items
     val isFetching: StateFlow<Boolean> = repository.isFetching

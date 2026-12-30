@@ -65,13 +65,14 @@ import io.grimoire.app.data.tts.TtsChapterInput
 import io.grimoire.app.data.tts.TtsEngineType
 import io.grimoire.app.data.tts.TtsFailure
 import io.grimoire.app.data.tts.TtsPlaybackState
+import io.grimoire.app.data.tts.activeFor
+import io.grimoire.app.data.tts.matches
 import io.grimoire.app.extension.ExtensionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -120,6 +121,7 @@ class ReaderViewModel @Inject constructor(
     completionFacade: ReadingStateFacade,
     readingStateDao: ReadingStateDao,
     private val novelDao: NovelDao,
+    internal val hiddenCategories: io.grimoire.app.domain.auth.HiddenCategoriesAuthManager,
     private val readingHistoryDao: ReadingHistoryDao,
     private val openedHistory: AndroidOpenedHistory,
     private val activeReaderTracker: ActiveReaderTracker,
@@ -135,6 +137,9 @@ class ReaderViewModel @Inject constructor(
     private val resets: io.grimoire.app.data.reading.ContinueResets,
     private val readingPlaceDao: ReadingPlaceDao,
 ) : ViewModel() {
+
+    private val _hiddenShelf = MutableStateFlow<Boolean?>(false)
+    internal val hiddenShelf = _hiddenShelf.asStateFlow()
 
     val pkg: String = checkNotNull(savedStateHandle["pkg"])
     private val novelUrl: String = checkNotNull(savedStateHandle["novelUrl"])
@@ -388,10 +393,7 @@ class ReaderViewModel @Inject constructor(
     /** Raw read-aloud playback state, shared across the whole app. */
     val ttsState: StateFlow<TtsPlaybackState> = ttsController.state
 
-    /** URL of the chapter TTS is currently reading, or null when nothing is playing. */
-    val ttsCurrentUrl: StateFlow<String?> = ttsController.nowPlaying
-        .map { it?.chapterUrl }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val ttsNowPlaying = ttsController.nowPlaying
 
     /** [NovelPage.index] of the paragraph TTS is speaking in this chapter, else null. */
     val ttsSpokenPageIndex: StateFlow<Int?> = combine(
@@ -399,7 +401,7 @@ class ReaderViewModel @Inject constructor(
     ) { state, nowPlaying, progress, chapter ->
         val active = state == TtsPlaybackState.PLAYING || state == TtsPlaybackState.PAUSED
         if (active && nowPlaying != null && chapter != null &&
-            nowPlaying.chapterUrl == chapter.url && progress.currentPageIndex >= 0
+            nowPlaying.matches(pkg, chapter) && progress.currentPageIndex >= 0
         ) {
             progress.currentPageIndex
         } else {
@@ -417,16 +419,7 @@ class ReaderViewModel @Inject constructor(
     val ttsAutoAdvance: StateFlow<Boolean> = ttsPreferences.autoAdvance.stateIn(viewModelScope)
 
     init {
-        if (pkg == LOCAL_PKG) activeReaderTracker.openBook(novelUrl)
-        val requestedChapter = viewModelScope.async {
-            if (navNovelId != null) {
-                chapterDao.getByUrl(navNovelId, initialChapterUrl)
-            } else {
-                val sourceId = if (pkg == LOCAL_PKG) LOCAL_SOURCE_ID else sourceIdFor(pkg)
-                chapterDao.getByNovelUrl(sourceId, novelUrl, initialChapterUrl)
-            }
-        }
-        val entered = period
+        activeReaderTracker.openBook(novelUrl)
         viewModelScope.launch {
             incognitoManager.period.drop(1).collect {
                 // Finish public input already accepted by the debouncer. Private input never enters it.
@@ -440,45 +433,7 @@ class ReaderViewModel @Inject constructor(
                 activePeriod = null
             }
         }
-        if (!entered.incognito && savedStateHandle.get<Boolean>(CONTINUED) == true) {
-            continued = ContinuedOpening(incognitoManager.enabled::value) { private ->
-                savedStateHandle[CONTINUED] = false
-                recordOpening(private) { requestedChapter.await() }
-            }
-        }
-        viewModelScope.launch {
-            val chapter = requestedChapter.await() ?: run {
-                _error.value = ReaderLoadError.CHAPTER_MISSING
-                _isLoading.value = false
-                return@launch
-            }
-            novelDao.getById(chapter.novelId)?.let { novel ->
-                completionNovelKey = NovelKey(novel.sourceId, novel.url)
-                novelIdForAlign = novel.id
-                _textAlign.value =
-                    ReaderTextAlign.entries.getOrElse(novel.readerTextAlign) { ReaderTextAlign.AUTO }
-                _novelLanguage.value = novel.language?.let { ContentLanguages.parse(it) }
-            }
-            // Metadata only — the per-chapter content is read on demand in loadPages
-            // (via getContent). Pulling every chapter's downloaded text here made
-            // opening a heavily-downloaded novel slow.
-            val allChapters = chapterDao.getChapterMetadataOnce(chapter.novelId)
-            // The book's file here can be an edition without this chapter. Never open another one for it.
-            if (allChapters.none { it.url == initialChapterUrl }) {
-                _error.value = ReaderLoadError.CHAPTER_MISSING
-                _isLoading.value = false
-                return@launch
-            }
-            _chapters.value = allChapters
-            _currentIndex.value = allChapters.indexOfFirst { it.url == initialChapterUrl }.coerceAtLeast(0)
-            // A reader that Android closed and opens again still compares with what was known at first.
-            if (continued != null && savedStateHandle.get<String>(KNOWN_OPENING) == null) {
-                savedStateHandle[KNOWN_OPENING] = openedLast()?.hlc?.toString().orEmpty()
-            }
-            loadPages()
-            offerOtherChapter()
-            if (entered.canRecordIn(period)) trackReaderOpened()
-        }
+        openInitialChapter()
         // The page marks a chapter read that was finished elsewhere. Its place stays.
         viewModelScope.launch {
             combine(currentChapter, _content, keptPlace, finishedElsewhere, incognitoManager.enabled) { chapter, content, kept, finished, incognito ->
@@ -508,6 +463,70 @@ class ReaderViewModel @Inject constructor(
                     loadPages(preloaded = content)
                 }
             }
+        }
+    }
+
+    internal val bookUrl get() = completionNovelKey?.url ?: novelUrl
+    internal val bookSourceId get() = completionNovelKey?.sourceId ?: 0L
+
+    fun retryLoad() {
+        if (leaving || _isLoading.value) return
+        retryReaderLoad(_error.value, ::openInitialChapter, ::loadPages)
+    }
+
+    private var shelfObserver: Job? = null
+
+    private fun openInitialChapter() {
+        _isLoading.value = true
+        _error.value = null
+        val entered = period
+        viewModelScope.launch {
+            val book = if (navNovelId != null) {
+                novelDao.catalogBook(navNovelId)
+            } else {
+                val sourceId = if (pkg == LOCAL_PKG) LOCAL_SOURCE_ID else sourceIdFor(pkg)
+                novelDao.catalogBook(sourceId, novelUrl)
+            }
+            // A retry may now find a different edition. Observe only its current shelf.
+            shelfObserver?.cancel()
+            val novel = book?.novel
+            if (book != null) {
+                _hiddenShelf.value = book.hidden
+                shelfObserver = viewModelScope.launch {
+                    novelDao.observeHidden(book.novel.id).collect { _hiddenShelf.value = it }
+                }
+                if (book.hidden) {
+                    combine(hiddenShelf, hiddenCategories.isUnlocked) { hidden, open -> hidden == false || hidden == true && open }.first { it }
+                }
+            }
+            completionNovelKey = novel?.let { NovelKey(it.sourceId, it.url) }
+            // Look in the current edition. Only metadata is needed until loadPages reads the body.
+            val chapters = novel?.let { chapterDao.getChapterMetadataOnce(it.id) }.orEmpty().filter { it.url.isNotBlank() }
+            val index = chapters.indexOfFirst { it.url == initialChapterUrl }
+            if (novel == null || index < 0) {
+                _error.value = ReaderLoadError.CHAPTER_MISSING
+                _isLoading.value = false
+                return@launch
+            }
+            val chapter = chapters[index]
+            novelIdForAlign = novel.id
+            _textAlign.value = ReaderTextAlign.entries.getOrElse(novel.readerTextAlign) { ReaderTextAlign.AUTO }
+            _novelLanguage.value = novel.language?.let { ContentLanguages.parse(it) }
+            // Only a successful lookup can start a continued opening. Failed tries leave no history.
+            if (entered.canRecordIn(period) && savedStateHandle.get<Boolean>(CONTINUED) == true) {
+                continued = ContinuedOpening(incognitoManager.enabled::value) { private ->
+                    savedStateHandle[CONTINUED] = false
+                    recordOpening(private) { chapter }
+                }
+                if (savedStateHandle.get<String>(KNOWN_OPENING) == null) {
+                    savedStateHandle[KNOWN_OPENING] = openedLast()?.hlc?.toString().orEmpty()
+                }
+            }
+            _chapters.value = chapters
+            _currentIndex.value = index
+            loadPages()
+            offerOtherChapter()
+            if (entered.canRecordIn(period)) trackReaderOpened()
         }
     }
 
@@ -553,7 +572,7 @@ class ReaderViewModel @Inject constructor(
         completionNovelKey?.let { syncRunner.openedElsewhere(it.sourceId, it.url) }
 
     private suspend fun resolveFinishedElsewhereTarget(chapter: ChapterEntity): Pair<List<ChapterEntity>, Int>? {
-        val freshChapters = chapterDao.getChapterMetadataOnce(chapter.novelId)
+        val freshChapters = chapterDao.getChapterMetadataOnce(chapter.novelId).filter { it.url.isNotBlank() }
         val key = completionNovelKey ?: novelDao.getById(chapter.novelId)?.let { NovelKey(it.sourceId, it.url) }
         val synced = key?.let { syncRunner.resumeTargetFor(it.sourceId, it.url) }
         val history = readingHistoryDao.latestForNovel(chapter.novelId).first()
@@ -721,7 +740,7 @@ class ReaderViewModel @Inject constructor(
         otherChapter.value = null
         _jump.value = null
         // Read-aloud goes on by itself, and is where the reader is.
-        val asked = if (preloaded == null && ttsCurrentUrl() != chapter.url) latestPlace.ask() else null
+        val asked = if (preloaded == null && !playingChapter(chapter)) latestPlace.ask() else null
         this.asked = asked
         loadPagesJob?.cancel()
         _content.value = null
@@ -948,12 +967,12 @@ class ReaderViewModel @Inject constructor(
         activeChapterGuard.switchTo(null)
         // Finish queued writes after viewModelScope is cancelled, then release this scope.
         persistenceJob.complete()
-        if (pkg == LOCAL_PKG) activeReaderTracker.closeBook(novelUrl)
+        activeReaderTracker.closeBook(novelUrl)
         super.onCleared()
     }
 
-    private fun ttsCurrentUrl(): String? =
-        ttsController.nowPlaying.value?.chapterUrl.takeIf { ttsController.state.value != TtsPlaybackState.IDLE }
+    private fun playingChapter(chapter: ChapterEntity): Boolean =
+        ttsController.nowPlaying.value.activeFor(pkg, chapter, ttsController.state.value)
 
     fun userPosition(projection: ReadingProjection) {
         val page = _content.value ?: return
@@ -1052,7 +1071,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     private fun completionKey(chapter: ChapterEntity): ChapterKey? = completionNovelKey
-        ?.takeIf { chapter.novelId == novelIdForAlign }?.let { ChapterKey(it, chapter.url) }
+        ?.takeIf { chapter.novelId == novelIdForAlign && chapter.url.isNotBlank() }?.let { ChapterKey(it, chapter.url) }
 
     // Preserve the legacy SQL clock precision, captured when input is accepted, not on retry.
     private fun completionTime(): Long = (System.currentTimeMillis() / 1000) * 1000
@@ -1070,7 +1089,7 @@ class ReaderViewModel @Inject constructor(
     private suspend fun flushCompletions(): Unit = completionFlushMutex.withLock {
         var notice: CompletionSaveNotice? = null
         var unsaved = false
-        for (attempt in completionCommands.flush()) {
+        completionCommands.deliverReaderCompletions { attempt ->
             when (val outcome = attempt.outcome) {
                 is ReadingCommandOutcome.Failed -> if (attempt.accepted !in awaitingWordCount) {
                     Log.w(TAG, "Read status was not saved", outcome.cause)
@@ -1181,10 +1200,7 @@ class ReaderViewModel @Inject constructor(
     /** Starts reading the current chapter aloud, or pauses, resumes or cancels the start of it. */
     fun toggleTts() {
         val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
-        val activeForThisChapter = ttsController.nowPlaying.value?.chapterUrl == chapter.url &&
-            ttsController.state.value != TtsPlaybackState.IDLE &&
-            ttsController.state.value != TtsPlaybackState.ERROR
-        if (activeForThisChapter) {
+        if (playingChapter(chapter)) {
             ttsController.togglePlayPause()
         } else {
             // Reading aloud begins where the page is now, and is a choice for this chapter.
@@ -1203,7 +1219,10 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun stopTts() = ttsController.stop()
+    fun stopTts() {
+        val chapter = _chapters.value.getOrNull(_currentIndex.value) ?: return
+        if (playingChapter(chapter)) ttsController.stop()
+    }
 
     internal fun dismissTtsCompletionError() = ttsController.dismissCompletionError()
     internal fun retryTtsCompletionSave() = ttsController.retryCompletionSave()

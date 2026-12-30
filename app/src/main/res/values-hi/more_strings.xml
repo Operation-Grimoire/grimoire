@@ -269,4 +269,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d उपन्यास अपडेट नहीं हो रहा</item><item quantity="other">%1$d उपन्यास अपडेट नहीं हो रहे</item></plurals>
     <string name="statistics_this_week">इस हफ़्ते</string>
     <string name="statistics_weekly_description">हर हफ़्ते पढ़े गए अध्याय, पिछले 12 हफ़्ते</string>
+    <string name="chapter_link_missing">अध्याय का लिंक नहीं है</string>
+    <string name="chapter_link_shared">कई अध्यायों का लिंक एक ही है</string>
+    <string name="downloads_storage_full">डाउनलोड रुके हुए हैं। इस डिवाइस पर जगह खाली करें और फिर “फिर शुरू करें” पर टैप करें।</string>
 </resources>

@@ -16,12 +16,18 @@ import io.grimoire.api.source.Source
 import io.grimoire.api.source.sourceIdFor
 import io.grimoire.app.R
 import io.grimoire.app.data.download.DownloadManager
+import io.grimoire.app.data.download.storageFull
 import io.grimoire.app.data.local.dao.CategoryDao
+import io.grimoire.app.data.libraryupdate.awaitingChapters
+import io.grimoire.app.data.libraryupdate.ChapterRefresh
+import io.grimoire.app.data.libraryupdate.ChapterRequests
 import io.grimoire.app.data.libraryupdate.ChapterListRefresher
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.storage.LibraryRepository
 import io.grimoire.app.data.local.dao.NovelDao
+import io.grimoire.app.data.local.dao.CatalogBook
+import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.source.fetchAllChapters
@@ -53,6 +59,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     private val extensionManager: ExtensionManager,
     private val novelDao: NovelDao,
     private val libraryRepository: LibraryRepository,
+    private val access: LibraryAccess,
     private val chapterDao: ChapterDao,
     private val chapterLists: ChapterListRefresher,
     private val browsingHistoryDao: io.grimoire.app.data.local.dao.BrowsingHistoryDao,
@@ -80,6 +87,8 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     /** Canonical id this novel is keyed by — derived from [pkg], not [Source.id]. */
     private val canonicalSourceId: Long get() = sourceIdFor(pkg)
 
+    val isEpubSource get() = source is EpubSource
+
     val sourceName: String get() = loaded?.info?.label ?: ""
 
     private val _novel = MutableStateFlow(Novel(url = novelUrl, title = "", language = Language.UNKNOWN))
@@ -94,11 +103,8 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    private val _isFavorite = MutableStateFlow(false)
-    val isFavorite: StateFlow<Boolean> = _isFavorite.asStateFlow()
-
-    private val _categoryId = MutableStateFlow<Long?>(null)
-    val categoryId: StateFlow<Long?> = _categoryId.asStateFlow()
+    private val _book = MutableStateFlow<CatalogBook?>(null)
+    val book = _book.asStateFlow()
 
     private val _liveNovelId = MutableStateFlow(-1L)
 
@@ -146,17 +152,23 @@ class NovelQuickViewViewModel @AssistedInject constructor(
 
     fun unlockFromBiometric() = authManager.unlock()
 
+    val isUnlocked = authManager.isUnlocked
+
     private var cachedNovelId: Long = -1L
 
     init {
         viewModelScope.launch { loadNovel() }
         viewModelScope.launch {
-            _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observe(id) else flowOf(null) }
-                .collect { row -> if (row != null) _isFavorite.value = row.favorite }
+            _liveNovelId.flatMapLatest { id -> if (id > 0L) novelDao.observeCatalogBook(id) else flowOf(null) }
+                .collect { row -> if (row != null) _book.value = row }
         }
     }
 
-    private suspend fun loadNovel() {
+    private suspend fun loadNovel() = chapterLists.requests.fetch(canonicalSourceId, novelUrl) { request ->
+        loadNovel(request)
+    }
+
+    private suspend fun loadNovel(request: ChapterRequests.Request) {
         val viewing = privacy.period.value
         val src = source ?: run {
             _error.value = localizedContext.getString(R.string.novel_source_missing_error)
@@ -164,8 +176,9 @@ class NovelQuickViewViewModel @AssistedInject constructor(
             return
         }
 
-        val existing = novelDao.getBySourceUrl(canonicalSourceId, novelUrl)
-        if (existing != null && existing.lastUpdated > 0L) {
+        val book = novelDao.catalogBook(canonicalSourceId, novelUrl)
+        val existing = book?.novel
+        if (book != null && existing != null && (existing.lastUpdated > 0L || book.hidden)) {
             val age = System.currentTimeMillis() - existing.lastUpdated
             val fresh = existing.favorite || age < BROWSE_TTL_MS
             if (fresh) {
@@ -174,8 +187,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
                 cachedNovelId = existing.id
                 _liveNovelId.value = existing.id
                 _novel.value = existing.toNovel()
-                _isFavorite.value = existing.favorite
-                _categoryId.value = existing.categoryId
+                _book.value = book
                 _isLoading.value = false
                 return
             }
@@ -183,67 +195,78 @@ class NovelQuickViewViewModel @AssistedInject constructor(
 
         _isLoading.value = true
         _error.value = null
-        runCatching { src.getNovelDetails(Novel(url = novelUrl, title = "", language = Language.UNKNOWN)) }
-            .onSuccess { novel ->
-                _novel.value = novel
-                val current = novelDao.getBySourceUrl(canonicalSourceId, novelUrl)
-                val upsertId = novelDao.upsert(
-                    novel.toEntity(
-                        sourceId = canonicalSourceId,
-                        existingId = current?.id ?: 0L,
-                        favorite = current?.favorite ?: false,
-                        chapterSortOrder = current?.chapterSortOrder ?: 0,
-                        categoryId = current?.categoryId,
-                        url = novelUrl,
-                        lastReadAt = current?.lastReadAt ?: 0L,
-                        lastAccessedAt = viewing.accessTime(privacy.period.value, current?.lastAccessedAt),
-                        notifyOnNewChapters = current?.notifyOnNewChapters ?: false,
-                        notifyOnNewLockedChapters = current?.notifyOnNewLockedChapters ?: false,
-                        autoDownloadNewChapters = current?.autoDownloadNewChapters ?: false,
-                        customCoverPath = current?.customCoverPath,
-                        customCoverUrl = current?.customCoverUrl,
-                        overrideTitle = current?.overrideTitle,
-                        overrideAuthor = current?.overrideAuthor,
-                        overrideDescription = current?.overrideDescription,
-                        overrideStatus = current?.overrideStatus,
-                        overrideGenres = current?.overrideGenres,
-                        userRating = current?.userRating,
-                        readerTextAlign = current?.readerTextAlign ?: 0,
-                    )
-                )
-                cachedNovelId = current?.id ?: upsertId
+        runCatching {
+            val novel = src.getNovelDetails(Novel(url = novelUrl, title = "", language = Language.UNKNOWN))
+            val key = NovelKey(canonicalSourceId, novelUrl)
+            val saved = chapterLists.saveDetails(request) {
+                access.cache(key) { existing ->
+                    val shown = if (src is EpubSource) novel else novel.awaitingChapters(existing)
+                    shown.catalogEntry(key, existing, viewing.accessTime(privacy.period.value, existing?.lastAccessedAt))
+                }
+            }
+            val current = saved ?: novelDao.catalogBook(canonicalSourceId, novelUrl)
+            if (current != null) {
+                cachedNovelId = current.novel.id
                 _liveNovelId.value = cachedNovelId
-                _isFavorite.value = current?.favorite ?: false
-                _categoryId.value = current?.categoryId
-                _isLoading.value = false
-                if (src !is EpubSource) {
-                    _isLoadingChapters.value = true
-                    fetchChapters(src, novel)
+                _novel.value = current.novel.toNovel()
+                _book.value = current
+            }
+            _isLoading.value = false
+            if (saved != null && src !is EpubSource && !saved.locked(isUnlocked.value)) {
+                _isLoadingChapters.value = true
+                try {
+                    fetchChapters(request, src, novel)
+                } finally {
                     _isLoadingChapters.value = false
                 }
             }
-            .onFailure { e ->
-                if (e is CancellationException) throw e
-                Log.w(TAG, "Loading novel failed", e)
-                _error.value = localizedContext.loadErrorMessage(e)
-                _isLoading.value = false
-            }
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            if (e.storageFull()) downloadManager.pauseForSpace()
+            Log.w(TAG, "Loading novel failed", e)
+            _error.value = localizedContext.loadErrorMessage(e)
+            _isLoading.value = false
+        }
     }
 
-    private suspend fun fetchChapters(src: Source, novel: Novel) {
+    /** Scoped to the open sheet. Dismissing it cancels the wait for the shelf. */
+    internal suspend fun loadHiddenChapters(id: Long) {
+        val src = source ?: return
+        if (src is EpubSource || !awaitChapterAccess(id, book, isUnlocked)) return
+        if (chapterDao.getChaptersOnce(id).isNotEmpty() || _isLoadingChapters.value) return
+        val current = book.value?.takeIf { it.novel.id == id && !it.locked(isUnlocked.value) } ?: return
+        _isLoadingChapters.value = true
+        try {
+            chapterLists.requests.fetch(canonicalSourceId, novelUrl) { request ->
+                fetchChapters(request, src, current.novel.toNovel())
+            }
+        } finally {
+            _isLoadingChapters.value = false
+        }
+    }
+
+    private suspend fun fetchChapters(request: ChapterRequests.Request, src: Source, novel: Novel) {
         runCatching { fetchAllChapters(src, novel) }
             .onSuccess { list ->
-                if (cachedNovelId > 0L) chapterLists.refresh(cachedNovelId, pkg, list)
+                if (cachedNovelId > 0L && _book.value?.locked(isUnlocked.value) == false) {
+                    val result = chapterLists.refresh(
+                        request, cachedNovelId, pkg, list, status = novel.status, allowHidden = isUnlocked::value,
+                    )
+                    if (result is ChapterRefresh.Applied) _novel.value = novel
+                }
             }
     }
 
     /** Leaving the library goes through `LibraryRemoval`. */
-    fun addToLibrary() {
+    fun addToLibrary(onLocked: () -> Unit) {
         if (source == null) return
-        _isFavorite.value = true
-        trackNovelAdded()
         viewModelScope.launch {
-            libraryRepository.setMembership(NovelKey(canonicalSourceId, novelUrl), true) ?: return@launch
+            when (access.add(NovelKey(canonicalSourceId, novelUrl), libraryRepository)) {
+                LibraryAccess.AddResult.LOCKED -> return@launch onLocked()
+                LibraryAccess.AddResult.UNCHANGED -> return@launch
+                LibraryAccess.AddResult.ADDED -> Unit
+            }
+            trackNovelAdded()
             // Browsing history is only for non-library novels: drop the row once added.
             browsingHistoryDao.deleteByNovel(pkg, novelUrl)
         }
@@ -258,17 +281,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     }
 
     fun setCategory(target: Long?) {
-        val src = source ?: return
-        _categoryId.value = target
-        if (!_isFavorite.value) {
-            _isFavorite.value = true
-            trackNovelAdded()
-        }
-        viewModelScope.launch {
-            val entity = novelDao.getBySourceUrl(canonicalSourceId, novelUrl) ?: return@launch
-            novelDao.upsert(entity.copy(categoryId = target, favorite = true))
-            browsingHistoryDao.deleteByNovel(pkg, novelUrl)
-        }
+        if (cachedNovelId > 0L) viewModelScope.launch { access.move(setOf(cachedNovelId), target) }
     }
 
     fun downloadChapter(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter))

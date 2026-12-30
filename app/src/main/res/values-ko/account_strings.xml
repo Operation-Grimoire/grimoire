@@ -16,6 +16,7 @@
     <string name="account_signed_in">로그인됨</string>
     <string name="account_sync_now">지금 동기화</string>
     <string name="account_sign_out">로그아웃</string>
+    <string name="account_signing_out">로그아웃 중…</string>
     <string name="account_sign_out_confirm_title">로그아웃할까요?</string>
     <string name="account_sign_out_confirm_body">서재는 이 기기에 남아 있습니다. 로그아웃한 동안 동기화가 중지됩니다. 동기화되지 않은 변경 사항 중 일부가 사라질 수 있습니다.</string>
     <string name="account_what_syncs">동기화되는 항목</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">소스 한도에 도달했어요</string>
     <string name="account_problem_sync_not_stopped">동기화를 중지할 수 없습니다. 다시 로그아웃해 보세요.</string>
     <string name="account_problem_restore">저장된 로그인 정보를 읽을 수 없습니다.</string>
-    <string name="account_problem_clear">저장된 로그인 정보를 삭제할 수 없습니다.</string>
+    <string name="account_problem_clear">로그아웃하지 못했습니다. 다시 시도해 주세요.</string>
     <string name="account_manage">계정 관리</string>
     <string name="account_problem_invalid_request">로그인을 시작하지 못했어요. 다시 시도하세요.</string>
     <string name="account_problem_invalid_grant">로그인에 시간이 너무 오래 걸렸어요. 다시 시도하세요.</string>

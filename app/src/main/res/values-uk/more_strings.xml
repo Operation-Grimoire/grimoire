@@ -313,4 +313,7 @@
     <plurals name="updates_not_updating"><item quantity="one">%1$d новела не оновлюється</item><item quantity="few">%1$d новели не оновлюються</item><item quantity="many">%1$d новел не оновлюються</item><item quantity="other">%1$d новели не оновлюється</item></plurals>
     <string name="statistics_this_week">Цього тижня</string>
     <string name="statistics_weekly_description">Прочитані розділи за тижнями, останні 12 тижнів</string>
+    <string name="chapter_link_missing">Немає посилання на розділ</string>
+    <string name="chapter_link_shared">Кілька розділів мають однакове посилання</string>
+    <string name="downloads_storage_full">Завантаження призупинено. Звільніть місце на пристрої та натисніть «Відновити».</string>
 </resources>

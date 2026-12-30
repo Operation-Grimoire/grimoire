@@ -1,6 +1,8 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.util.NovelShareData
 
 /**
  * Pure projection of the chapter list for the detail screen.
@@ -80,4 +82,32 @@ internal fun detailItems(
     if (showChapterControls) add(DetailItem.CHAPTER_CONTROLS)
     if (hasChaptersError) add(DetailItem.CHAPTERS_ERROR)
     if (showLockedBanner) add(DetailItem.LOCKED_BANNER)
+}
+
+/** The same information a chapter carries when it comes from a catalog. */
+internal fun ChapterEntity.catalogChapter() = ChapterEntity(
+    id = id, novelId = novelId, url = url, name = name, uploadDate = uploadDate,
+    chapterNumber = chapterNumber, translator = translator, locked = locked,
+)
+
+/** Snapshot only the data displayed on the current page, including its privacy restrictions. */
+internal fun shareData(
+    novel: Novel,
+    cover: Any?,
+    rating: Int?,
+    chapters: List<ChapterEntity>,
+    includeLocked: Boolean,
+): NovelShareData {
+    val (read, total) = readProgress(chapters, includeLocked)
+    return NovelShareData(
+        coverModel = cover,
+        title = novel.title,
+        author = novel.author?.takeIf { it.isNotBlank() },
+        userRating = rating,
+        readChapters = read,
+        totalChapters = total,
+        percent = if (total > 0) (read * 100 / total).coerceIn(0, 100) else 0,
+        wordsRead = chapters.filter { it.read }.sumOf { it.wordCount },
+        totalWords = chapters.sumOf { it.wordCount },
+    )
 }

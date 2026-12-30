@@ -49,6 +49,7 @@ class NovelMigrator @Inject constructor(
     private val chapterDao: ChapterDao,
     private val database: AppDatabase,
     private val coverStore: CustomCoverStore,
+    private val auth: io.grimoire.app.domain.auth.HiddenCategoriesAuthManager,
 ) {
 
     /**
@@ -71,8 +72,11 @@ class NovelMigrator @Inject constructor(
         var previousCoverPath: String? = null
         try {
             database.withTransaction {
-                val source = novelDao.getById(fromNovelId) ?: error("Original novel not found")
-                val target = novelDao.getById(toNovelId) ?: error("Target novel not found")
+                val original = novelDao.catalogBook(fromNovelId) ?: error("Original novel not found")
+                val destination = novelDao.catalogBook(toNovelId) ?: error("Target novel not found")
+                check(auth.isUnlocked.value || (!original.hidden && !destination.hidden))
+                val source = original.novel
+                val target = destination.novel
                 if (source.id == target.id) error("Cannot migrate a novel onto itself")
 
                 previousCoverPath = target.customCoverPath

@@ -1,14 +1,15 @@
 package io.grimoire.app.data.libraryupdate
 
+import android.content.Context
 import android.util.Log
-import androidx.room.withTransaction
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.lang.Language
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.download.DownloadManager
+import io.grimoire.app.data.download.storageFull
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.dao.CategoryDao
-import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.dao.LibraryUpdateDao
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.UpdateIssueDao
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,10 +57,11 @@ class LibraryUpdater @Inject constructor(
     private val preferences: LibraryUpdatePreferences,
     private val downloadManager: DownloadManager,
     private val authManager: HiddenCategoriesAuthManager,
-    private val database: AppDatabase,
+    @ApplicationContext context: Context,
     private val chapterLists: ChapterListRefresher,
 ) {
     private val runMutex = Mutex()
+    private val pending = PendingNews(File(context.noBackupFilesDir, "pending-library-news"))
 
     /**
      * Refreshes every favorited novel in [categoryId], or the whole library when
@@ -70,13 +73,23 @@ class LibraryUpdater @Inject constructor(
         onProgress: suspend (done: Int, total: Int, title: String) -> Unit = { _, _, _ -> },
         onNovelComplete: suspend (novel: NovelEntity, newReadable: Int, newLocked: Int) -> Unit = { _, _, _ -> },
     ): UpdateSummary = runMutex.withLock {
-        updateLibraryLocked(categoryId, onProgress, onNovelComplete)
+        val after = pending.begin(libraryUpdateDao.latestId())
+        val result = updateLibraryLocked(categoryId, onProgress)
+        pending.deliver(libraryUpdateDao.noticesAfter(after)) { id, readable, locked ->
+            val novel = novelDao.getById(id)?.takeIf { it.favorite } ?: return@deliver
+            try {
+                onNovelComplete(novel, readable, locked)
+            } catch (denied: SecurityException) {
+                // Notification permission can be withdrawn while a long run is in progress.
+                Log.w(TAG, "Could not post a library update", denied)
+            }
+        }
+        result
     }
 
     private suspend fun updateLibraryLocked(
         categoryId: Long?,
         onProgress: suspend (done: Int, total: Int, title: String) -> Unit,
-        onNovelComplete: suspend (novel: NovelEntity, newReadable: Int, newLocked: Int) -> Unit,
     ): UpdateSummary {
         // Background runs can wake the process before ExtensionManager's eager
         // scan completes; without this every novel would be flagged "Source not
@@ -99,14 +112,6 @@ class LibraryUpdater @Inject constructor(
         skippedBooks.forEach { updateIssueDao.clearForNovel(it.id) }
         val total = targets.size
         val n = preferences.concurrency.changes().first().coerceIn(1, MAX_CONCURRENCY)
-        // Snapshot hidden categories once per run; per-call read of authManager.isUnlocked.value
-        // lets a mid-sync unlock/lock toggle take effect on subsequent progress emissions.
-        val hiddenCategoryIds = categoryDao.getAllOnce()
-            .filter { it.isHidden }.map { it.id }.toSet()
-        fun titleFor(novel: NovelEntity): String =
-            if (!authManager.isUnlocked.value && novel.categoryId in hiddenCategoryIds) ""
-            else novel.title
-
         val queue = ArrayDeque(targets)
         val mutex = Mutex()
         val sourceGates = targets.map { it.sourceId }.distinct().associateWith { SourceSyncGate() }
@@ -121,8 +126,10 @@ class LibraryUpdater @Inject constructor(
                     while (true) {
                         val novel = mutex.withLock { queue.removeFirstOrNull() } ?: break
                         try {
-                            val current = novelDao.getById(novel.id) ?: continue
-                            onProgress(done.get(), total, titleFor(current))
+                            // WorkManager keeps this progress even after the app locks.
+                            val book = novelDao.catalogBook(novel.id) ?: continue
+                            val current = book.novel
+                            onProgress(done.get(), total, if (book.hidden) "" else current.title)
                             val gate = sourceGates.getValue(novel.sourceId)
                             val result = gate.run(
                                 outcome = {
@@ -153,9 +160,6 @@ class LibraryUpdater @Inject constructor(
                             when (result) {
                                 is NovelRefreshResult.Ok -> {
                                     newChapters.addAndGet(result.newChapters)
-                                    novelDao.getById(novel.id)?.takeIf { it.favorite }?.let {
-                                        onNovelComplete(it, result.newReadable, result.newLocked)
-                                    }
                                 }
                                 NovelRefreshResult.Warned -> warnings.incrementAndGet()
                                 is NovelRefreshResult.Failed, NovelRefreshResult.SkippedWithSource ->
@@ -168,6 +172,7 @@ class LibraryUpdater @Inject constructor(
                             // A failed DB write must not restart the whole library.
                             Log.e(TAG, "Refresh failed for novel ${novel.id}", e)
                             errors.incrementAndGet()
+                            if (e.storageFull()) downloadManager.pauseForSpace()
                         } finally {
                             done.incrementAndGet()
                         }
@@ -208,20 +213,36 @@ class LibraryUpdater @Inject constructor(
      * A clean refresh clears the novel's issue row; a failing one re-records
      * it with the fresh error. Returns false when the refresh failed outright.
      */
-    suspend fun updateNovel(novelId: Long): Boolean = runMutex.withLock {
+    suspend fun updateNovel(novelId: Long): Boolean {
         // Full rescan, not just awaitReady: a "source not installed" issue is
         // retried right after the user installs the extension, and the retry
         // must see the fresh package set. Cheap at single-novel scale.
         extensionManager.refresh()
-        val novel = novelDao.getById(novelId) ?: return@withLock false
-        val result = refreshNovel(novel, extensionManager.extensions.value)
-        result is NovelRefreshResult.Ok || result == NovelRefreshResult.Warned
+        val novel = novelDao.catalogBook(novelId)?.takeUnless { it.locked(authManager.isUnlocked.value) }?.novel ?: return false
+        val result = try {
+            refreshNovel(novel, extensionManager.extensions.value)
+        } catch (failure: Exception) {
+            if (failure is CancellationException || !failure.storageFull()) throw failure
+            Log.e(TAG, "Refresh failed for novel $novelId", failure)
+            downloadManager.pauseForSpace()
+            return false
+        }
+        return result is NovelRefreshResult.Ok || result == NovelRefreshResult.Warned
     }
 
     private suspend fun refreshNovel(
         snapshot: NovelEntity,
         extensions: List<LoadedExtension>,
         inLibraryUpdate: Boolean = false,
+    ): NovelRefreshResult = chapterLists.requests.fetch(snapshot.sourceId, snapshot.url) { request ->
+        refreshNovel(request, snapshot, extensions, inLibraryUpdate)
+    }
+
+    private suspend fun refreshNovel(
+        request: ChapterRequests.Request,
+        snapshot: NovelEntity,
+        extensions: List<LoadedExtension>,
+        inLibraryUpdate: Boolean,
     ): NovelRefreshResult {
         var novel = novelDao.getById(snapshot.id) ?: return NovelRefreshResult.Skipped
         if (inLibraryUpdate && !isEligibleForLibrarySync(novel)) return NovelRefreshResult.Skipped
@@ -244,8 +265,8 @@ class LibraryUpdater @Inject constructor(
         val fetched = runCatching {
             retrySourceCall { src.getNovelDetails(Novel(url = novel.url, title = "", language = Language.UNKNOWN)) }
         }.getOrElse { e ->
-            if (e is CancellationException) throw e
-            return setFailure(novel, pkg, e, inLibraryUpdate)
+            if (e is CancellationException || e.storageFull()) throw e
+            return request.ifCurrent { setFailure(novel, pkg, e, inLibraryUpdate) } ?: NovelRefreshResult.Skipped
         }
 
         novel = novelDao.getById(novel.id) ?: return NovelRefreshResult.Skipped
@@ -254,15 +275,17 @@ class LibraryUpdater @Inject constructor(
         val fetchedChapters = runCatching {
             retrySourceCall { fetchAllChapters(src, fetched, window = 2) }
         }.getOrElse { e ->
-            if (e is CancellationException) throw e
-            return setFailure(novel, pkg, e, inLibraryUpdate)
+            if (e is CancellationException || e.storageFull()) throw e
+            return request.ifCurrent { setFailure(novel, pkg, e, inLibraryUpdate) } ?: NovelRefreshResult.Skipped
         }
 
         // Read and merge atomically after both network waits, so local edits cannot
         // be replaced by the start-of-run snapshot.
-        val merged = database.withTransaction {
-            val current = novelDao.getById(novel.id) ?: return@withTransaction null
-            if (inLibraryUpdate && !isEligibleForLibrarySync(current)) return@withTransaction null
+        val merged = chapterLists.saveDetails(request) {
+            val book = novelDao.catalogBook(novel.id) ?: return@saveDetails null
+            if (!inLibraryUpdate && book.locked(authManager.isUnlocked.value)) return@saveDetails null
+            val current = book.novel
+            if (inLibraryUpdate && !isEligibleForLibrarySync(current)) return@saveDetails null
             val updated = mergeNovelMetadata(current, fetched, System.currentTimeMillis())
             if (updated != current) novelDao.upsert(updated)
             updated
@@ -271,23 +294,41 @@ class LibraryUpdater @Inject constructor(
 
         // Matched chapters keep their row, and with it their read state and downloaded text. A list
         // that looks cut off, or like another novel's, is not applied: it would delete them.
-        val newChapters = when (val result = chapterLists.refresh(novel.id, pkg, fetchedChapters)) {
+        var queued = false
+        val result = chapterLists.refresh(
+            request, novel.id, pkg, fetchedChapters, status = fetched.status,
+            allowHidden = { inLibraryUpdate || authManager.isUnlocked.value },
+        ) { news ->
+            val current = requireNotNull(novelDao.getById(novel.id))
+            if (inLibraryUpdate && !current.favorite) return@refresh
+            queued = recordNews(current, pkg, news, inLibraryUpdate)
+        }
+        if (!inLibraryUpdate && queued) downloadManager.wakeAutomaticDownloads(queued)
+        return when (result) {
             is ChapterRefresh.Refused -> {
-                setIssue(novel, pkg, UpdateIssueSeverity.WARNING, result.issue, inLibraryUpdate)
-                return NovelRefreshResult.Warned
+                request.ifCurrent {
+                    setIssue(novel, pkg, UpdateIssueSeverity.WARNING, result.issue, inLibraryUpdate)
+                }
+                NovelRefreshResult.Warned
             }
             // The novel is being read right now. The next update has the same news.
-            ChapterRefresh.Busy -> return NovelRefreshResult.Skipped
-            is ChapterRefresh.Applied -> result.new
+            ChapterRefresh.Busy, ChapterRefresh.Superseded -> NovelRefreshResult.Skipped
+            is ChapterRefresh.Applied -> if (result.new.size > MAX_LOGGED_NEW_CHAPTERS) {
+                NovelRefreshResult.Warned
+            } else NovelRefreshResult.Ok(result.new.size)
         }
-        // Feed cap: a per-novel burst above MAX_LOGGED_NEW_CHAPTERS is chapters
-        // being re-detected after an earlier bad sync, not a real release. The DB
-        // was reconciled above either way; only the feed/auto-download side is
-        // suppressed so the updates list and download queue don't flood.
+    }
+
+    /** Called inside reconciliation. A failed feed or queue write must roll the list back too. */
+    internal suspend fun recordNews(
+        novel: NovelEntity,
+        pkg: String,
+        newChapters: List<NewChapter>,
+        inLibraryUpdate: Boolean,
+    ): Boolean {
         if (newChapters.size > MAX_LOGGED_NEW_CHAPTERS) {
-            Log.w(TAG, "Kept ${newChapters.size} new chapters of novel ${novel.id} out of the feed")
             setIssue(novel, pkg, UpdateIssueSeverity.WARNING, ISSUE_MANY_CHAPTERS, inLibraryUpdate)
-            return NovelRefreshResult.Warned
+            return false
         }
         if (newChapters.isNotEmpty()) {
             val now = System.currentTimeMillis()
@@ -298,8 +339,8 @@ class LibraryUpdater @Inject constructor(
                         novelId = novel.id,
                         sourcePackage = pkg,
                         novelUrl = novel.url,
-                        novelTitle = merged.title,
-                        novelThumbnailUrl = merged.thumbnailUrl,
+                        novelTitle = novel.title,
+                        novelThumbnailUrl = novel.thumbnailUrl,
                         chapterUrl = ch.url,
                         chapterName = ch.name,
                         chapterNumber = ch.chapterNumber,
@@ -309,21 +350,10 @@ class LibraryUpdater @Inject constructor(
                     )
                 },
             )
-            if (novel.autoDownloadNewChapters) {
-                // Locked chapters can't be fetched; skip them so the queue isn't
-                // poisoned with chapters that will just fail.
-                val downloadable = newChapters.map { it.row }.filterNot { it.locked }
-                // startService = false: the worker drains this queue inline
-                // after the sync, so we must not spawn DownloadService and its
-                // competing download notification mid-sync.
-                if (downloadable.isNotEmpty()) downloadManager.enqueue(downloadable, startService = false)
-            }
         }
-
-        val newLocked = newChapters.count { it.row.locked }
-        val newReadable = newChapters.size - newLocked
         updateIssueDao.clearForNovel(novel.id)
-        return NovelRefreshResult.Ok(newChapters.size, newReadable, newLocked)
+        return novel.autoDownloadNewChapters && newChapters.isNotEmpty() &&
+            downloadManager.queueAutomatically(newChapters.map { it.row })
     }
 
     /**
@@ -360,11 +390,7 @@ class LibraryUpdater @Inject constructor(
     }
 
     private sealed interface NovelRefreshResult {
-        data class Ok(
-            val newChapters: Int,
-            val newReadable: Int = newChapters,
-            val newLocked: Int = 0,
-        ) : NovelRefreshResult
+        data class Ok(val newChapters: Int) : NovelRefreshResult
 
         /** Nothing was changed, and the problem was recorded. */
         data object Warned : NovelRefreshResult

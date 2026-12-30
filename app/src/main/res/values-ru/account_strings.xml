@@ -16,6 +16,7 @@
     <string name="account_signed_in">Вход выполнен</string>
     <string name="account_sync_now">Синхронизировать</string>
     <string name="account_sign_out">Выйти</string>
+    <string name="account_signing_out">Выход из аккаунта…</string>
     <string name="account_sign_out_confirm_title">Выйти из аккаунта?</string>
     <string name="account_sign_out_confirm_body">Библиотека останется на этом устройстве. После выхода синхронизация приостанавливается до следующего входа. Часть несинхронизированных изменений может быть потеряна.</string>
     <string name="account_what_syncs">Что синхронизируется</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">Достигнут лимит источников</string>
     <string name="account_problem_sync_not_stopped">Не удалось остановить синхронизацию. Попробуйте выйти снова.</string>
     <string name="account_problem_restore">Не удалось прочитать сохранённые данные входа.</string>
-    <string name="account_problem_clear">Не удалось удалить сохранённые данные входа.</string>
+    <string name="account_problem_clear">Не удалось выйти из аккаунта. Попробуйте ещё раз.</string>
     <string name="account_manage">Управление аккаунтом</string>
     <string name="account_problem_invalid_request">Не удалось начать вход. Повторите попытку.</string>
     <string name="account_problem_invalid_grant">Вход занял слишком много времени. Повторите попытку.</string>

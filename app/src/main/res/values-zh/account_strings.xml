@@ -16,6 +16,7 @@
     <string name="account_signed_in">已登录</string>
     <string name="account_sync_now">立即同步</string>
     <string name="account_sign_out">退出登录</string>
+    <string name="account_signing_out">正在退出登录…</string>
     <string name="account_sign_out_confirm_title">要退出登录吗？</string>
     <string name="account_sign_out_confirm_body">你的书库会保留在此设备上。退出登录期间会暂停同步。部分未同步的更改可能会丢失。</string>
     <string name="account_what_syncs">同步哪些内容</string>
@@ -54,7 +55,7 @@
     <string name="sync_quota_sources">书源数量已达上限</string>
     <string name="account_problem_sync_not_stopped">无法停止同步，请再次尝试退出登录。</string>
     <string name="account_problem_restore">无法读取已保存的登录信息。</string>
-    <string name="account_problem_clear">无法清除已保存的登录信息。</string>
+    <string name="account_problem_clear">未能退出登录。请重试。</string>
     <string name="account_manage">管理账户</string>
     <string name="account_problem_invalid_request">无法开始登录，请重试。</string>
     <string name="account_problem_invalid_grant">登录用时过长，请重试。</string>

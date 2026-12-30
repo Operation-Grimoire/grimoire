@@ -97,6 +97,7 @@
     <string name="hidden_title">الفئات المخفية</string>
     <string name="hidden_setup_benefit">إخفاء الفئات برمز PIN</string>
     <string name="hidden_setup_pin_summary">يلزم رمز PIN لإخفاء الفئات وفتح قفلها لاحقًا.</string>
+    <string name="hidden_book_needs_pin">هذا الكتاب في فئة مخفية. عيّن رمز PIN لفتحه.</string>
     <string name="hidden_setup_pin_action">إعداد رمز PIN</string>
     <string name="hidden_locked">مقفلة</string>
     <string name="hidden_locked_summary">افتح القفل لإدارة الفئات المخفية.</string>
@@ -135,19 +136,14 @@
         <item quantity="many">تم حفظ %1$s (%2$d روايةً)</item>
         <item quantity="other">تم حفظ %1$s (%2$d رواية)</item>
     </plurals>
-    <plurals name="backup_restored">
-        <item quantity="zero">تمت استعادة %1$d رواية، و%2$d من الفصول</item>
-        <item quantity="one">تمت استعادة %1$d رواية، و%2$d من الفصول</item>
-        <item quantity="two">تمت استعادة %1$d روايتين، و%2$d من الفصول</item>
-        <item quantity="few">تمت استعادة %1$d روايات، و%2$d من الفصول</item>
-        <item quantity="many">تمت استعادة %1$d روايةً، و%2$d من الفصول</item>
-        <item quantity="other">تمت استعادة %1$d رواية، و%2$d من الفصول</item>
-    </plurals>
+    <string name="backup_restored">تمت الاستعادة — %1$s، %2$s</string>
     <string name="backup_folder_inaccessible">لا يمكن استخدام هذا المجلد. اختره مجددًا.</string>
     <string name="backup_create_file_failed">تعذّر حفظ النسخة الاحتياطية</string>
     <string name="backup_read_file_failed">تعذّرت قراءة هذا الملف. اختر ملف نسخة احتياطية من Grimoire.</string>
     <string name="backup_failed">فشل النسخ الاحتياطي</string>
     <string name="backup_newer_version">هذه النسخة من إصدار أحدث من Grimoire. حدّث التطبيق لاستعادتها.</string>
+    <string name="restore_settings_failed">تمت استعادة المكتبة. تعذّرت استعادة الإعدادات.</string>
+    <string name="restore_retry_settings">إعادة محاولة استعادة الإعدادات فقط</string>
     <string name="restore_failed">فشلت الاستعادة</string>
 
     <!-- Data management -->

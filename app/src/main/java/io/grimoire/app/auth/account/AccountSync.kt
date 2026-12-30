@@ -43,6 +43,8 @@ data class AccountSyncState(
     val signOutPending: Boolean = false,
     /** The last browser sign-in was closed by the user before finishing. */
     val signInCancelled: Boolean = false,
+    /** Only while a request runs. A failed sign-out can still be pending and need a retry. */
+    val signingOut: Boolean = false,
 )
 
 /**
@@ -87,6 +89,7 @@ class AccountSync(
     private val problem = MutableStateFlow<AccountProblem?>(null)
     private val restoreFailed = MutableStateFlow(false)
     private val signOutPending = MutableStateFlow(logoutMarker.exists())
+    private val signingOut = MutableStateFlow<Command.SignOut?>(null)
     private val signInCancelled = MutableStateFlow(false)
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private val started = AtomicBoolean(false)
@@ -97,11 +100,13 @@ class AccountSync(
         runner.status,
         combine(libraryChoice, signingIn, signInCancelled, ::Triple),
         combine(problem, restoreFailed, signOutPending, ::Triple),
-    ) { account, sync, (choice, busy, cancelled), (failure, unread, leaving) ->
+        signingOut,
+    ) { account, sync, (choice, busy, cancelled), (failure, unread, leaving), request ->
         AccountSyncState(
             account, sync, account is AccountState.SignedIn && choice == account.account.subject, busy, failure,
             restoreFailed = unread && account == AccountState.Loading,
-            signOutPending = leaving,
+            signOutPending = leaving || request != null,
+            signingOut = request != null,
             signInCancelled = cancelled && account !is AccountState.SignedIn,
         )
     }.stateIn(scope, SharingStarted.Eagerly, AccountSyncState())
@@ -126,7 +131,10 @@ class AccountSync(
         data object Leave : Command
         data object Stop : Command
         data object SyncNow : Command
-        class SignOut(val result: CompletableDeferred<Unit>, val replay: Boolean) : Command
+        class SignOut(val replay: Boolean) : Command {
+            val result = CompletableDeferred<Unit>()
+            val markerReady = CompletableDeferred<Unit>()
+        }
     }
 
     /**
@@ -253,7 +261,7 @@ class AccountSync(
 
     /** The account is known before cell discovery finishes. Never rely on a lagging UI snapshot. */
     internal fun downloadAccount(): String? {
-        if (signOutPending.value || libraryChoice.value != null) return null
+        if (signingOut.value != null || signOutPending.value || libraryChoice.value != null) return null
         val subject = (identity.current() as? AccountState.SignedIn)?.account?.subject ?: return null
         if (runner.connection?.account == subject) {
             when ((runner.status.value as? SyncStatus.Failed)?.failure) {
@@ -275,6 +283,9 @@ class AccountSync(
         // After sign-in, or for a session saved before cells were kept. Offline, sync goes to
         // the default API meanwhile, and the cell is asked for again later (see recell).
         if (refreshCell || cells.stored(subject) == null) cells.refresh(sessions.atDefault(account))
+        // A confirmation can race discovery. Wait for the write alone, never the leave
+        // command (which needs our lock). A failed write lets this same start continue.
+        signingOut.value?.markerReady?.await()
         if (signOutPending.value) return
         // Recheck inside start, including the retry after clearing an expired session.
         val bound = SyncSessionProvider { sessions.current()?.takeIf { it.accountId == subject } }
@@ -387,25 +398,30 @@ class AccountSync(
         return scope.launch { result.join() }
     }
 
+    @Synchronized
     private fun requestSignOut(replay: Boolean): CompletableDeferred<Unit> {
+        signingOut.value?.let { return it.result }
+        val request = Command.SignOut(replay)
+        signingOut.value = request
         signOutPending.value = true
-        val result = CompletableDeferred<Unit>()
+        problem.value = null
+        request.result.invokeOnCompletion { signingOut.compareAndSet(request, null) }
         scope.launch {
-            // Persist the request on the account's IO scope before waiting behind other commands.
-            if (!replay) {
-                try {
-                    check(logoutMarker.createNewFile() || logoutMarker.isFile)
-                } catch (_: Exception) {
-                    // Without a marker no part of sign-out started. The existing session still owns downloads.
-                    signOutPending.value = logoutMarker.isFile
-                    problem.value = AccountProblem.SYNC_NOT_STOPPED
-                    result.complete(Unit)
-                    return@launch
-                }
+            // Persist on the account's IO scope before waiting behind other commands.
+            try {
+                if (!replay) check(logoutMarker.createNewFile() || logoutMarker.isFile)
+            } catch (_: Exception) {
+                // Nothing was cleared. Keep the session and allow another attempt.
+                signOutPending.value = logoutMarker.isFile
+                problem.value = AccountProblem.CLEAR_FAILED
+                request.result.complete(Unit)
+                return@launch
+            } finally {
+                request.markerReady.complete(Unit)
             }
-            commands.send(Command.SignOut(result, replay))
+            commands.send(request)
         }
-        return result
+        return request.result
     }
 
     private fun clearLogout(): Boolean {

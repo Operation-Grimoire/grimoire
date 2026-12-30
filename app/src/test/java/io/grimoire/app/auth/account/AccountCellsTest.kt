@@ -64,6 +64,7 @@ class AccountCellsTest {
         identity: FakeIdentity,
         cells: AccountCells = this@AccountCellsTest.cells,
         scope: CoroutineScope = backgroundScope,
+        logoutMarker: java.io.File = marker,
     ): Pair<AccountSync, SyncRunner> {
         val runner = SyncRunner(
             install.database, scope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"),
@@ -72,7 +73,7 @@ class AccountCellsTest {
             clock = SyncClock.wallOnly { testScheduler.currentTime },
             random = Random(3),
         )
-        return AccountSync(identity, runner, DEFAULT, scope, marker, 600_000L, cells = cells) to runner
+        return AccountSync(identity, runner, DEFAULT, scope, logoutMarker, 600_000L, cells = cells) to runner
     }
 
     @Test fun anUpgradedSessionAsksForItsCellOnceAndSyncsThere() = runTest {
@@ -290,6 +291,33 @@ class AccountCellsTest {
         clearing.complete(Unit)
         runCurrent()
         assertNull(account.downloadAccount())
+    }
+
+    @Test fun failedSignOutResumesTheConnectionSkippedDuringDiscovery() = runTest {
+        val discovery = CompletableDeferred<SyncBootstrap>()
+        val identity = FakeIdentity(AccountState.SignedIn(reader))
+        val missing = directory.root.resolve("missing/marker")
+        val (account, runner) = accountSync(identity, AccountCells(store, DEFAULT) { discovery.await() },
+            logoutMarker = missing)
+        account.start()
+        runCurrent()
+        // Resume discovery first. It sees the sign-out before the write fails.
+        discovery.complete(cell)
+        account.signOutAsync()
+        assertNull(account.downloadAccount())
+        runCurrent()
+        assertEquals(reader.subject, runner.connection?.account)
+        assertEquals(listOf("https://eu.api.example"), remotes.map { it.endpoint })
+        assertEquals(AccountProblem.CLEAR_FAILED, account.state.value.problem)
+        assertEquals(reader.subject, account.downloadAccount())
+        assertTrue(missing.parentFile!!.mkdir())
+        account.signOutAsync()
+        assertNull(account.downloadAccount())
+        runCurrent()
+        assertEquals(AccountState.SignedOut, identity.current())
+        assertNull(account.downloadAccount())
+        assertNull(runner.connection)
+        assertNull(account.state.value.problem)
     }
 
     @Test fun interruptedSignOutDuringDiscoveryIsReplayedBeforeNewDownloadsCanBeAssigned() = runTest {
