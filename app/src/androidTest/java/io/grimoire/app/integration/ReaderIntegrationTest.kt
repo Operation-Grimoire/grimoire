@@ -1833,6 +1833,25 @@ class ReaderIntegrationTest {
         snapshot("hidden-history-passed")
     }
 
+    @Test fun aFullDiskCountsTheFailedBookAndPausesDownloads() = io {
+        val manager = bindings.downloadManager()
+        val book = NovelEntity(id = 2, sourceId = 5, url = "/one", title = "First", favorite = true)
+        db.novelDao().upsert(book)
+        db.novelDao().upsert(book.copy(id = 3, url = "/two", title = "Second"))
+        try {
+            val result = bindings.libraryUpdater().updateLibrary(null, onProgress = { _, _, title ->
+                if (title == book.title) throw android.database.sqlite.SQLiteFullException()
+            })
+            assertEquals(2, result.novelsChecked)
+            assertEquals(1, result.errors)
+            assertEquals(1, result.warnings) // The next book still reached the missing-source check.
+            assertTrue(manager.isPaused.value)
+            assertTrue(manager.storageFull.value)
+        } finally {
+            if (manager.storageFull.value) manager.resume()
+        }
+    }
+
     @Test fun onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels() = journey("update-problems") {
         val issues = db.updateIssueDao()
         val updater = bindings.libraryUpdater()

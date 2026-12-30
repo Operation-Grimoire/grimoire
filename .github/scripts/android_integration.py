@@ -39,6 +39,7 @@ TESTS = (
     "privateAndFailedOpensRespectOrderedHistoryClear",
     "historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem",
     "onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels",
+    "aFullDiskCountsTheFailedBookAndPausesDownloads",
     "aChapterOnOneScreenIsReadOnceItWasShownAndLeft",
     "goingToAFurtherPlaceNearTheEndIsNotReadingToTheEnd",
     "signedOutResetMovesContinueWithoutRewritingHistory",
@@ -147,6 +148,9 @@ UNIT_TESTS = {
         "titles and unnumbered chapters change at their own addresses",
         "repeated titles at their own addresses",
         "three thousand chapters renumbered are quick",
+    ),
+    "io.grimoire.app.data.libraryupdate.SourceSyncPolicyTest": (
+        "aFullDiskDoesNotRetryOrDisableTheSource",
     ),
     "io.grimoire.app.data.local.SourceIdMappingTest": (
         "restoreKeepsEachDistinctSourceOnACombinedCollision",

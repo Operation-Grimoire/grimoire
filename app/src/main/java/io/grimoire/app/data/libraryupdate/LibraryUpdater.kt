@@ -7,7 +7,7 @@ import io.grimoire.api.model.lang.Language
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.download.DownloadManager
-import io.grimoire.app.data.download.withDownloadSpace
+import io.grimoire.app.data.download.storageFull
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.local.dao.LibraryUpdateDao
@@ -140,9 +140,7 @@ class LibraryUpdater @Inject constructor(
                                     }
                                 },
                             ) {
-                                withDownloadSpace(downloadManager::pauseForSpace) {
-                                    refreshNovel(current, extensions, inLibraryUpdate = true)
-                                } ?: NovelRefreshResult.Skipped
+                                refreshNovel(current, extensions, inLibraryUpdate = true)
                             } ?: run {
                                 val latest = novelDao.getById(novel.id)
                                 if (latest == null || !isEligibleForLibrarySync(latest)) {
@@ -174,6 +172,7 @@ class LibraryUpdater @Inject constructor(
                             // A failed DB write must not restart the whole library.
                             Log.e(TAG, "Refresh failed for novel ${novel.id}", e)
                             errors.incrementAndGet()
+                            if (e.storageFull()) downloadManager.pauseForSpace()
                         } finally {
                             done.incrementAndGet()
                         }
@@ -220,8 +219,13 @@ class LibraryUpdater @Inject constructor(
         // must see the fresh package set. Cheap at single-novel scale.
         extensionManager.refresh()
         val novel = novelDao.catalogBook(novelId)?.takeUnless { it.locked(authManager.isUnlocked.value) }?.novel ?: return false
-        val result = withDownloadSpace(downloadManager::pauseForSpace) {
+        val result = try {
             refreshNovel(novel, extensionManager.extensions.value)
+        } catch (failure: Exception) {
+            if (failure is CancellationException || !failure.storageFull()) throw failure
+            Log.e(TAG, "Refresh failed for novel $novelId", failure)
+            downloadManager.pauseForSpace()
+            return false
         }
         return result is NovelRefreshResult.Ok || result == NovelRefreshResult.Warned
     }
@@ -261,7 +265,7 @@ class LibraryUpdater @Inject constructor(
         val fetched = runCatching {
             retrySourceCall { src.getNovelDetails(Novel(url = novel.url, title = "", language = Language.UNKNOWN)) }
         }.getOrElse { e ->
-            if (e is CancellationException) throw e
+            if (e is CancellationException || e.storageFull()) throw e
             return request.ifCurrent { setFailure(novel, pkg, e, inLibraryUpdate) } ?: NovelRefreshResult.Skipped
         }
 
@@ -271,7 +275,7 @@ class LibraryUpdater @Inject constructor(
         val fetchedChapters = runCatching {
             retrySourceCall { fetchAllChapters(src, fetched, window = 2) }
         }.getOrElse { e ->
-            if (e is CancellationException) throw e
+            if (e is CancellationException || e.storageFull()) throw e
             return request.ifCurrent { setFailure(novel, pkg, e, inLibraryUpdate) } ?: NovelRefreshResult.Skipped
         }
 

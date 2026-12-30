@@ -1,6 +1,7 @@
 package io.grimoire.app.data.libraryupdate
 
 import io.grimoire.api.network.CloudflareException
+import io.grimoire.app.data.download.storageFull
 import io.grimoire.app.data.source.TruncatedChapterListException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -57,7 +58,7 @@ internal fun httpStatusIn(message: String): Int? =
 
 internal fun isRetryableSourceFailure(error: Throwable): Boolean {
     val causes = generateSequence(error) { it.cause }.take(8).toList()
-    if (causes.any { it is CancellationException || it is CloudflareException }) return false
+    if (error.storageFull() || causes.any { it is CancellationException || it is CloudflareException }) return false
     val status = causes.firstNotNullOfOrNull { httpStatusIn(it.message.orEmpty()) }
     return if (status != null) {
         status == 408 || status == 429 || status >= 500
