@@ -193,7 +193,8 @@ class CloudIntroRecreationTest {
             runBlocking {
                 accountSync.finishSignIn(BrowserResult.Redirect("grimoire://auth?code=expired"))
             }
-            assertEquals(AccountProblem.INVALID_GRANT, accountSync.state.value.problem)
+            // finishSignIn updates one input. The combined account state is published asynchronously.
+            awaitUntil("sign-in error published") { accountSync.state.value.problem == AccountProblem.INVALID_GRANT }
 
             val vm = CloudIntroViewModel(
                 onboardingPrefs,

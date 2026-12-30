@@ -53,6 +53,12 @@ TESTS = (
     "directReaderWebsiteClosesOnLockAndTheReaderKeepsItsPrompt",
     "browseOpensOnTheFirstTapAfterItsSavedBookLocks",
     "hiddenNotificationShowsCatalogThenUnlocksInPlaceAndRelocks",
+    "everyDestinationHasABookAccessDecision",
+    "importedBookKeepsItsOwnPinPromptOnRelock",
+    "linkedPagesFollowTheImportedBookThroughRelock",
+    "migrationLinksCheckBothBooksAndIndependentResultsKeepTheirOwnQuery",
+    "blockedWebsiteFollowsTheBookWhoseAddressWasOpened",
+    "restoredProblemWebsiteWithoutAnOwnerRequiresAPublicLibrary",
     "cleanupOnLeavingKeepsPublicBookOpen",
     "cleanupOnLeavingKeepsPublicWebsiteOpen",
     "cleanupOnLeavingStillClosesRemovedHiddenBook",
@@ -78,6 +84,10 @@ TESTS = (
 PACKAGE = "io.grimoire.app"
 # The PR build runs the entire JVM suite. Require these cases in its Gradle reports.
 UNIT_TESTS = {
+    "io.grimoire.app.ui.BookPageInventoryTest": (
+        "linksFromABookNeedAnAccessDecision",
+        "newBookDialogsAndSheetsNeedALockReview",
+    ),
     "io.grimoire.app.domain.auth.HiddenCategoriesAuthManagerTest": (
         "recentsClosesBeforeUnlockAndIgnoresAnEarlierFramesCommit",
         "recentsAllowsAnUnlockedSessionWithoutHiddenCategoriesUntilOneAppears",
@@ -231,6 +241,13 @@ UNIT_TESTS = {
         "repeatedLocksWhileAwayResetTheCacheAndRestartJustOnceVisible",
         "a page that stays open loads its public rows",
     ),
+    "io.grimoire.app.ui.screen.browse.GlobalSearchTest": (
+        "waitsForSavedPinsBeforeSendingTitle",
+        "aColdSubmissionWaitsForTheScanAndOnlyWidensOnRequest",
+        "clearingWhileLoadingSendsNothing",
+        "noPinsSearchesAllSourcesOnce",
+        "onlyTheLatestSubmissionSurvivesLoading",
+    ),
     "io.grimoire.app.ui.screen.browse.BookLockerCardTest": (
         "aDamagedEditionOffersAnotherDownloadOnlyWithItsSource",
     ),
@@ -325,6 +342,10 @@ BACKUP_TESTS = (
     "aVisibleShelfWithTheSameNameDoesNotExposeARestoredHiddenBook",
 )
 SCREEN_TESTS = {
+    "io.grimoire.app.ui.cloud.CloudIntroRecreationTest": (
+        "popupSurvivesRealActivityRecreationThroughNavHost",
+        "orphanSignInRedirectOnAccountRouteDoesNotClearAccountProblem",
+    ),
     "io.grimoire.app.ui.screen.library.HiddenReplayTest": (
         "backDropsAnUnlockedListButKeepsOrdinaryRowsWhileTheQueryWaits",
     ),

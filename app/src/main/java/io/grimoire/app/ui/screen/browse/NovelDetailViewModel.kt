@@ -426,14 +426,7 @@ class NovelDetailViewModel @Inject constructor(
     // keep guarding removed hidden books, but let cleanup prune public browse rows.
     private val sessionBook = savedStateHandle.getStateFlow("sessionBook", 0L)
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    internal val pageVisible = sessionBook.flatMapLatest { id ->
-        if (id == 0L) flowOf(true) else access.watch(setOf(id))
-    }.stateIn<Boolean?>(viewModelScope, SharingStarted.Eagerly, if (sessionBook.value == 0L) true else null)
-
-    internal val migrationVisible = if (isMigrationTarget) {
-        access.watch(setOf(migrateFromId)).stateIn<Boolean?>(viewModelScope, SharingStarted.Eagerly, null)
-    } else MutableStateFlow<Boolean?>(true)
+    internal val pageVisible = access.watchPage(viewModelScope, sessionBook, migrateFromId)
 
     /** Title of the novel being migrated from, shown in the migration prompt. */
     private val _migrateFromTitle = MutableStateFlow("")
@@ -518,7 +511,7 @@ class NovelDetailViewModel @Inject constructor(
     private var loginCheckJob: Job? = null
 
     init {
-        if (!isLocal) viewModelScope.launch {
+        viewModelScope.launch {
             combine(book, isUnlocked) { row, open -> row?.takeIf { open } }.collect { row ->
                 if (row != null) {
                     savedStateHandle["sessionBook"] = if (row.novel.favorite || row.hidden) row.novel.id else 0L
@@ -1315,7 +1308,7 @@ class NovelDetailViewModel @Inject constructor(
 
     /** How many of this novel's chapters the pending migration would mark read. */
     suspend fun migrationMatchCount(): Int {
-        if (!isMigrationTarget || migrationVisible.value != true || cachedNovelId <= 0L) return 0
+        if (!isMigrationTarget || pageVisible.value != true || cachedNovelId <= 0L) return 0
         return runCatching { migrator.matchReadProgress(migrateFromId, cachedNovelId).size }
             .getOrDefault(0)
     }
@@ -1323,7 +1316,7 @@ class NovelDetailViewModel @Inject constructor(
     /** Moves the source novel's read progress onto this novel. */
     fun confirmMigration() {
         if (!canUseSavedBook) return
-        if (!isMigrationTarget || migrationVisible.value != true || cachedNovelId <= 0L) return
+        if (!isMigrationTarget || pageVisible.value != true || cachedNovelId <= 0L) return
         if (_migrationState.value == MigrationState.Running) return
         _migrationState.value = MigrationState.Running
         viewModelScope.launch {

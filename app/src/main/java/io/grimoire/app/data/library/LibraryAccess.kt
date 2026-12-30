@@ -5,7 +5,12 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.dao.CatalogBook
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -71,6 +76,30 @@ class LibraryAccess internal constructor(
             shelves(ids, favorite = if (requireFavorite) true else null)
         },
     ) { open, books -> books.keys == ids && (open || books.values.none { it }) }
+
+    // Linked pages follow their originating book, including the original of a migration.
+    // A null id is still loading, zero is a public visit, and a failed lookup must close.
+    // Websites start a fresh check for each visit, including a different blocked URL.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal fun watchPage(
+        scope: CoroutineScope,
+        book: StateFlow<Long?>,
+        migrateFrom: Long = -1L,
+        started: SharingStarted = SharingStarted.Eagerly,
+        legacyWebsite: Boolean = false,
+    ): StateFlow<Boolean?> =
+        book.flatMapLatest { id ->
+            if (id == null) return@flatMapLatest flowOf(null)
+            val ids = setOf(id, migrateFrom).filterTo(mutableSetOf()) { it > 0L }
+            when {
+                // Old Update problems entries saved only a URL. Without the book
+                // identity we can show it only in a library without hidden categories.
+                id < 0L && legacyWebsite -> db.categoryDao().getAll().map { rows -> rows.none { it.isHidden } }
+                id < 0L -> flowOf(false)
+                ids.isEmpty() -> flowOf(true)
+                else -> watch(ids)
+            }
+        }.stateIn(scope, started, if (book.value == 0L && migrateFrom <= 0L) true else null)
 
     suspend fun move(ids: Set<Long>, categoryId: Long?) {
         db.withTransaction {

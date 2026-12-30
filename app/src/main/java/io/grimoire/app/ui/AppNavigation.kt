@@ -112,9 +112,9 @@ fun AppNavigation(
     launchedQuietly: Boolean = false,
     otherDialogVisible: Boolean = false,
     updateCheckFinished: Boolean = true,
+    navController: NavHostController = rememberNavController(),
     onCloudIntroVisibleChange: (Boolean) -> Unit = {},
 ) {
-    val navController = rememberNavController()
     val moreVm: MoreViewModel = hiltViewModel()
     val incognito by moreVm.incognito.collectAsStateWithLifecycle()
     val backStack by navController.currentBackStackEntryAsState()

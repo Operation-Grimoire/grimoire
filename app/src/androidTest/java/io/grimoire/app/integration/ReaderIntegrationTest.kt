@@ -4,9 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.app.Instrumentation
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.activity.BackEventCompat
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import io.grimoire.app.ui.*
 import io.grimoire.app.ui.theme.GrimoireTheme
@@ -556,18 +556,193 @@ class ReaderIntegrationTest {
             host.setContent {
                 GrimoireTheme {
                     nav = rememberNavController()
-                    NavHost(nav, startDestination = TopLevelDestination.Library.route) {
-                        libraryDestination(nav, {}, pendingBookUri = MutableStateFlow(null), onBookUriHandled = {}, scrollToTopSignal = { 0 })
-                        browseGraph(nav) { 0 }
-                        sourceDestinations(nav)
-                        novelDetailDestinations(nav)
-                        readerDestinations(nav)
-                    }
+                    AppNavigation(navController = nav, otherDialogVisible = true)
                 }
             }
         }
         compose.waitForIdle()
         return nav
+    }
+
+    // Every new leaf needs either a journey from a book or an explicit reason it can stand alone.
+    private val linkedPages = mapOf(
+        ROUTE_NU_SERIES to "nu_series?slug=personal",
+        ROUTE_WEBVIEW to "webview?url=${Uri.encode("https://books.example.test/private")}",
+        ROUTE_GLOBAL_SEARCH_ARG to "global_search?q=Personal",
+        ROUTE_SOURCE_BROWSE to "browse/missing.source?q=Personal",
+    )
+
+    @Test fun everyDestinationHasABookAccessDecision() = journey("destination-inventory") {
+        val nav = navigation()
+        // A test-only NavHost can miss entire groups registered only in the app.
+        compose.onNodeWithText(context.getString(R.string.nav_browse)).assertExists()
+        val independent = setOf(
+            TopLevelDestination.Library.route, TopLevelDestination.More.route,
+            ROUTE_BROWSE_HOME, ROUTE_NU_BROWSER, ROUTE_NU_SEARCH, ROUTE_NU_BOOKMARKS,
+            ROUTE_MANAGE_CATEGORIES, ROUTE_HISTORY, ROUTE_UPDATES, ROUTE_UPDATE_ISSUES,
+            ROUTE_DOWNLOADS, ROUTE_STATISTICS, ROUTE_CRASH_REPORT, ROUTE_ABOUT, ROUTE_TOURS,
+            ROUTE_EXTENSION_MANAGE, ROUTE_SOURCE_SETTINGS, ROUTE_SOURCE_LANGUAGES, ROUTE_SOURCE_LOGIN,
+            ROUTE_SETTINGS_ROOT, ROUTE_SETTINGS_SEARCH, ROUTE_SETTINGS_ACCOUNT, ROUTE_SETTINGS_CONNECTIONS,
+            ROUTE_SETTINGS_GITHUB, ROUTE_SETTINGS_APPEARANCE, ROUTE_SETTINGS_LIBRARY, ROUTE_SETTINGS_HIDDEN,
+            ROUTE_SETTINGS_BROWSE, ROUTE_SETTINGS_LANGUAGES, ROUTE_SETTINGS_CONTENT_LANGUAGES,
+            ROUTE_SETTINGS_READER, ROUTE_SETTINGS_TTS, ROUTE_SETTINGS_TTS_VOICE, ROUTE_SETTINGS_BACKUP,
+            ROUTE_SETTINGS_DATA, ROUTE_SETTINGS_PRIVACY, ROUTE_SETTINGS_LIBRARY_UPDATE,
+        )
+        fun leaves(graph: androidx.navigation.NavGraph): List<String> = graph.flatMap {
+            if (it is androidx.navigation.NavGraph) leaves(it) else listOf(requireNotNull(it.route))
+        }
+        assertEquals(linkedPages.keys, linkedBookRoutes)
+        val owners = setOf(ROUTE_NOVEL_DETAIL, ROUTE_READER, ROUTE_MIGRATE)
+        compose.runOnIdle { assertEquals(independent + owners + linkedPages.keys, leaves(nav.graph).toSet()) }
+    }
+
+    @Test fun importedBookKeepsItsOwnPinPromptOnRelock() = journey("import-relock") {
+        val hidden = bindings.hiddenCategories()
+        val url = "txt:sha256:" + "c".repeat(64)
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = url, title = "Private import",
+                favorite = true, categoryId = 7))
+        }
+        try {
+            val nav = navigation()
+            hidden.unlock()
+            compose.runOnIdle { nav.navigate("novel?pkg=$LOCAL_PKG&url=${Uri.encode(url)}&sourceId=$LOCAL_SOURCE_ID") }
+            waitText("Private import")
+            leaveAndRelock(pruneId = null)
+            waitText(context.getString(R.string.unlock_hidden_categories))
+            compose.runOnIdle { assertEquals(ROUTE_NOVEL_DETAIL, nav.currentDestination?.route) }
+            compose.onNodeWithText("Private import").assertDoesNotExist()
+            compose.onNode(hasSetTextAction()).performTextInput("8074")
+            compose.onNodeWithText(context.getString(R.string.library_unlock)).performClick()
+            waitText("Private import")
+        } finally {
+            hidden.lock()
+            io { hidden.clearPin() }
+        }
+    }
+
+    @Test fun linkedPagesFollowTheImportedBookThroughRelock() = journey("linked-pages") {
+        val hidden = bindings.hiddenCategories()
+        val url = "txt:sha256:" + "b".repeat(64)
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = LOCAL_SOURCE_ID, url = url, title = "Private import",
+                favorite = true, categoryId = 7))
+        }
+        val nav = navigation()
+        try {
+            for ((route, target) in linkedPages) {
+                hidden.unlock()
+                compose.runOnIdle { nav.navigate("novel?pkg=$LOCAL_PKG&url=${Uri.encode(url)}&sourceId=$LOCAL_SOURCE_ID") }
+                waitText("Private import")
+                compose.runOnIdle { nav.navigate("nu_series?slug=first") }
+                compose.runOnIdle { nav.navigate(target) }
+                compose.runOnIdle { assertEquals(route, nav.currentDestination?.route) }
+                leaveAndRelock(pruneId = null)
+                compose.runOnIdle { assertEquals(route, TopLevelDestination.Library.route, nav.currentDestination?.route) }
+                waitText("Integration book")
+            }
+        } finally {
+            hidden.lock()
+        }
+    }
+
+    @Test fun migrationLinksCheckBothBooksAndIndependentResultsKeepTheirOwnQuery() = journey("book-origins") {
+        val hidden = bindings.hiddenCategories()
+        val privatePage = "novel?pkg=missing.source&url=${Uri.encode("/private")}&sourceId=7"
+        val publicPage = "novel?pkg=missing.source&url=${Uri.encode("/public")}&sourceId=7"
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            db.novelDao().upsert(NovelEntity(id = 2, sourceId = 7, url = "/private", title = "Private original",
+                favorite = true, categoryId = 7))
+            db.novelDao().upsert(NovelEntity(id = 3, sourceId = 7, url = "/public", title = "Public result",
+                favorite = true))
+        }
+        hidden.unlock()
+        try {
+            val nav = navigation()
+            fun open(route: String) = compose.runOnIdle { nav.navigate(route) }
+            open(privatePage)
+            waitText("Private original")
+            open("migrate?novelId=2")
+            open("$publicPage&migrateFrom=2")
+            waitText("Public result")
+            open(linkedPages.getValue(ROUTE_WEBVIEW))
+            waitText("books.example.test")
+            leaveAndRelock(pruneId = null)
+            compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
+
+            hidden.unlock()
+            open(TopLevelDestination.Browse.route)
+            open(ROUTE_GLOBAL_SEARCH)
+            waitFor(hasSetTextAction())
+            compose.onNode(hasSetTextAction()).performTextReplacement("Independent")
+            val browse = compose.runOnIdle {
+                val graph = nav.getBackStackEntry(TopLevelDestination.Browse.route)
+                ViewModelProvider(graph)[io.grimoire.app.ui.screen.browse.BrowseViewModel::class.java]
+            }
+            open(privatePage)
+            waitText("Private original")
+            open(linkedPages.getValue(ROUTE_NU_SERIES))
+            open(linkedPages.getValue(ROUTE_GLOBAL_SEARCH_ARG))
+            waitText("Personal")
+            open(publicPage)
+            waitText("Public result")
+            leaveAndRelock(pruneId = null)
+            waitText("Public result")
+            assertEquals("Independent", browse.search.searchQuery.value)
+            swipeBack(cancel = true)
+            waitText("Public result")
+            swipeBack(cancel = false)
+            compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
+        } finally {
+            hidden.lock()
+        }
+    }
+
+    @Test fun restoredProblemWebsiteWithoutAnOwnerRequiresAPublicLibrary() = journey("old-issue-website") {
+        val nav = navigation()
+        // Older releases saved the URL but no websiteBook on the Update problems entry.
+        compose.runOnIdle {
+            nav.navigate(ROUTE_UPDATE_ISSUES)
+            nav.navigate("webview?url=${Uri.encode("https://books.example.test/book")}")
+        }
+        waitText("books.example.test")
+        io { db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true)) }
+        waitText("Integration book")
+        compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
+    }
+
+    @Test fun blockedWebsiteFollowsTheBookWhoseAddressWasOpened() = journey("issue-website") {
+        val hidden = bindings.hiddenCategories()
+        io {
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Personal", isHidden = true))
+            for (id in 2L..3L) {
+                val url = "https://books.example.test/$id"
+                val title = "Problem $id"
+                db.novelDao().upsert(NovelEntity(id = id, sourceId = 7, url = url, title = title,
+                    favorite = true, categoryId = if (id == 3L) 7 else null))
+                db.updateIssueDao().recordFailure(UpdateIssueEntity(novelId = id, sourcePackage = "missing.source",
+                    novelUrl = url, novelTitle = title, severity = 1, occurredAt = 1,
+                    message = if (id == 3L) io.grimoire.app.data.libraryupdate.UpdateFailure.BLOCKED.code else "NoConnection"))
+            }
+        }
+        hidden.unlock()
+        try {
+            val nav = navigation()
+            compose.runOnIdle { nav.navigate(ROUTE_UPDATE_ISSUES) }
+            val action = context.getString(R.string.action_open_in_webview)
+            waitText(action)
+            compose.onNodeWithText(action).performClick()
+            waitText("books.example.test")
+            compose.runOnIdle { assertEquals("https://books.example.test/3", nav.currentBackStackEntry?.arguments?.getString("url")) }
+            leaveAndRelock(pruneId = null)
+            compose.runOnIdle { assertEquals(TopLevelDestination.Library.route, nav.currentDestination?.route) }
+        } finally {
+            hidden.lock()
+        }
     }
 
     private fun swipeBack(cancel: Boolean) {

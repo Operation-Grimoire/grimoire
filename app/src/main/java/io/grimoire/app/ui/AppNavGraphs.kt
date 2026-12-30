@@ -32,6 +32,7 @@ import io.grimoire.app.ui.screen.extensions.ExtensionsScreen
 import io.grimoire.app.ui.screen.library.LibraryScreen
 import io.grimoire.app.ui.screen.library.ManageCategoriesScreen
 import io.grimoire.app.ui.screen.migrate.MigrateScreen
+import io.grimoire.app.ui.screen.migrate.MigrateViewModel
 import io.grimoire.app.ui.screen.more.MoreScreen
 import io.grimoire.app.ui.screen.search.SettingsSearchScreen
 import io.grimoire.app.ui.screen.tours.ToursScreen
@@ -67,6 +68,7 @@ import io.grimoire.app.ui.screen.settings.tts.TtsVoicePickerScreen
 import io.grimoire.app.ui.screen.history.HistoryScreen
 import io.grimoire.app.ui.screen.updates.LibraryUpdatesScreen
 import io.grimoire.app.ui.screen.updates.UpdateIssuesScreen
+import io.grimoire.app.ui.screen.updates.UpdateIssuesViewModel
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.ui.screen.webview.SourceLoginScreen
 import io.grimoire.app.ui.screen.webview.WebViewScreen
@@ -156,17 +158,19 @@ internal fun NavGraphBuilder.browseGraph(
             ),
         ) { entry ->
             if (!navController.canShowBook(entry)) return@composable
-            val graphEntry = remember(entry) {
-                navController.getBackStackEntry(TopLevelDestination.Browse.route)
+            // A search seeded by a linked series must not overwrite the ordinary Browse query.
+            val searchOwner = remember(entry) {
+                if (navController.bookOwner(entry) != null) entry
+                else navController.getBackStackEntry(TopLevelDestination.Browse.route)
             }
-            val vm: BrowseViewModel = hiltViewModel(graphEntry)
+            val vm: BrowseViewModel = hiltViewModel(searchOwner)
             val q = entry.arguments?.getString("q")
             LaunchedEffect(q) {
-                if (!q.isNullOrBlank()) {
-                    vm.setQuery(q)
+                if (!q.isNullOrBlank() && (searchOwner !== entry || vm.search.submittedQuery.value == null)) {
+                    vm.search.setQuery(q)
                     // Matches the screen's initial tab: pinned-only when pins
                     // exist (the VM widens automatically when none do).
-                    vm.submitSearch(pinnedOnly = true)
+                    vm.search.submitSearch(pinnedOnly = true)
                 }
             }
             GlobalSearchScreen(
@@ -540,14 +544,18 @@ internal fun NavGraphBuilder.sourceDestinations(
     }
 }
 
-// Predictive Back composes the destination underneath the page being swiped away.
-// Only that destination or an earlier entry can own its book.
+// These destinations pass on the book that opened them. A new book, reader or
+// independent screen starts its own chain, even if another book is farther down.
+internal val linkedBookRoutes = setOf(ROUTE_NU_SERIES, ROUTE_WEBVIEW, ROUTE_GLOBAL_SEARCH_ARG, ROUTE_SOURCE_BROWSE)
+
+// Predictive Back also composes the screen underneath. Look only below that screen.
 private fun NavHostController.bookOwner(entry: NavBackStackEntry): NavBackStackEntry? {
     val stack = navigatorProvider.getNavigator(ComposeNavigator::class.java).backStack.value
     return stack.asReversed().asSequence().dropWhile { it !== entry }
-        .firstOrNull {
-            it.destination.route == ROUTE_NOVEL_DETAIL ||
-                (entry.destination.route == ROUTE_WEBVIEW && it.destination.route == ROUTE_READER)
+        .firstOrNull { it.destination.route !in linkedBookRoutes }
+        ?.takeIf {
+            it.destination.route == ROUTE_NOVEL_DETAIL || it.destination.route == ROUTE_READER ||
+                it.destination.route == ROUTE_UPDATE_ISSUES || it.destination.route == ROUTE_MIGRATE
         }
 }
 
@@ -556,18 +564,25 @@ private fun NavHostController.bookOwner(entry: NavBackStackEntry): NavBackStackE
 private fun NavBackStackEntry.canProvideViewModels(): Boolean =
     lifecycle.currentState != Lifecycle.State.DESTROYED
 
-// Check the owning detail entry even when its website or a migration is on top.
+// Linked pages use the nearest book, reader, migration or Update problems entry
+// in their chain. A migration checks the original book itself.
 // Omit the outgoing content during the pop animation as well as while restoring access.
 @Composable
 private fun NavHostController.canShowBook(entry: NavBackStackEntry): Boolean {
     val owner = remember(entry) { bookOwner(entry) } ?: return true
     if (!owner.canProvideViewModels()) return false
     val fromReader = owner.destination.route == ROUTE_READER
-    val visible by if (fromReader) {
-        hiltViewModel<ReaderViewModel>(owner).websiteVisible.collectAsState()
-    } else {
-        hiltViewModel<NovelDetailViewModel>(owner).pageVisible.collectAsState()
-    }
+    val visible by when (owner.destination.route) {
+        ROUTE_MIGRATE -> hiltViewModel<MigrateViewModel>(owner).visible
+        ROUTE_READER -> hiltViewModel<ReaderViewModel>(owner).websiteVisible
+        ROUTE_UPDATE_ISSUES -> hiltViewModel<UpdateIssuesViewModel>(owner).websiteVisible
+        else -> {
+            val detail = hiltViewModel<NovelDetailViewModel>(owner)
+            // An imported book itself has a PIN prompt. Links opened from it do not.
+            if (entry === owner && detail.isLocal) return true
+            detail.pageVisible
+        }
+    }.collectAsState()
     // Predictive Back can compose a locked page before the swipe makes it current.
     val current by currentBackStackEntryAsState()
     if (visible != null) LaunchedEffect(entry, visible, current == entry) {

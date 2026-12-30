@@ -16,7 +16,7 @@ internal data class SourceDetails(
 /** What helps against the problems of one source. */
 internal sealed interface SourceFix {
     data object Install : SourceFix
-    data class OpenWebsite(val url: String) : SourceFix
+    data class OpenWebsite(val url: String, val novelId: Long) : SourceFix
     data object Retry : SourceFix
 }
 
@@ -35,7 +35,8 @@ internal data class SourceProblems(
         else -> novels.firstNotNullOfOrNull { novel ->
             novel.takeIf { it.problem == UpdateProblem.BLOCKED }
                 ?.let { issueWebUrl(it.issue.novelUrl, source?.baseUrl) }
-        }?.let(SourceFix::OpenWebsite) ?: SourceFix.Retry
+                ?.let { SourceFix.OpenWebsite(it, novel.issue.novelId) }
+        } ?: SourceFix.Retry
     }
 
     /** The problem all novels have, to be said once, or null if they differ. */
