@@ -157,7 +157,7 @@ fun ReaderScreen(
     val unlocked by auth.isUnlocked.collectAsState()
     // A deleted row no longer identifies a shelf. Leave without showing stale text or asking for a PIN.
     if (hidden == null) {
-        if (!exitBlocked) LaunchedEffect(Unit) { requestBack() }
+        if (!exitBlocked) LeaveWhenShown(requestBack)
         return
     }
     if (hidden == true && !unlocked) {
@@ -167,7 +167,7 @@ fun ReaderScreen(
     val missing by viewModel.copyMissing.collectAsStateWithLifecycle()
     if (missing) {
         val context = LocalContext.current
-        if (!exitBlocked) LaunchedEffect(Unit) {
+        if (!exitBlocked) LeaveWhenShown {
             Toast.makeText(context, R.string.error_chapter_not_found, Toast.LENGTH_SHORT).show()
             requestBack()
         }

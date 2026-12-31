@@ -106,7 +106,7 @@ internal fun NavGraphBuilder.libraryDestination(
     }
     composable(route = ROUTE_MANAGE_CATEGORIES) {
         ManageCategoriesScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(it) },
             onSetPin = { navController.navigate(ROUTE_SETTINGS_HIDDEN) },
         )
     }
@@ -175,7 +175,7 @@ internal fun NavGraphBuilder.browseGraph(
                 }
             }
             GlobalSearchScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(entry) },
                 onNovelClick = { novel, pkg ->
                     navController.navigate(
                         "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novel.url)}"
@@ -199,7 +199,7 @@ internal fun NavGraphBuilder.browseGraph(
             ),
         ) {
             NovelUpdatesBrowserScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(it) },
                 onSeriesClick = { slug ->
                     navController.navigate("nu_series?slug=${Uri.encode(slug)}")
                 },
@@ -210,7 +210,7 @@ internal fun NavGraphBuilder.browseGraph(
         }
         composable(route = ROUTE_NU_BOOKMARKS) {
             NovelUpdatesBookmarksScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(it) },
                 onSeriesClick = { slug ->
                     navController.navigate("nu_series?slug=${Uri.encode(slug)}")
                 },
@@ -218,7 +218,7 @@ internal fun NavGraphBuilder.browseGraph(
         }
         composable(route = ROUTE_NU_SEARCH) {
             NovelUpdatesSearchScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(it) },
                 onSeriesClick = { slug ->
                     navController.navigate("nu_series?slug=${Uri.encode(slug)}")
                 },
@@ -233,7 +233,7 @@ internal fun NavGraphBuilder.browseGraph(
         ) { entry ->
             if (!navController.canShowBook(entry)) return@composable
             NovelUpdatesSeriesScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(entry) },
                 onFindInSources = { title ->
                     navController.navigate("global_search?q=${Uri.encode(title)}")
                 },
@@ -267,20 +267,20 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
         }
     }
     composable(route = ROUTE_TOURS) {
-        ToursScreen(onNavigateBack = { navController.popBackStack() })
+        ToursScreen(onNavigateBack = { navController.back(it) })
     }
     settingsPage(route = ROUTE_DOWNLOADS) {
         DownloadsScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(it) },
             onOpenReader = navController::openReader,
         )
     }
     composable(route = ROUTE_STATISTICS) {
-        StatisticsScreen(onNavigateBack = { navController.popBackStack() })
+        StatisticsScreen(onNavigateBack = { navController.back(it) })
     }
     settingsPage(route = ROUTE_UPDATES) {
         LibraryUpdatesScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(it) },
             onOpenReader = { pkg, novelUrl, chapterUrl, novelId, chapterId ->
                 navController.openReader(androidx.core.os.bundleOf(
                     "pkg" to pkg, "novelUrl" to novelUrl, "chapterUrl" to chapterUrl,
@@ -298,7 +298,7 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     }
     composable(route = ROUTE_HISTORY) {
         HistoryScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(it) },
             onOpenReader = { pkg, novelUrl, chapterUrl, novelId, chapterId ->
                 navController.openReader(androidx.core.os.bundleOf(
                     "pkg" to pkg, "novelUrl" to novelUrl, "chapterUrl" to chapterUrl,
@@ -314,7 +314,7 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     }
     composable(route = ROUTE_UPDATE_ISSUES) {
         UpdateIssuesScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(it) },
             onOpenNovel = { pkg, novelUrl, sourceId ->
                 navController.navigate(
                     "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novelUrl)}&sourceId=$sourceId"
@@ -328,19 +328,27 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     }
     settingsPage(route = ROUTE_ABOUT) {
         AboutSettingsScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(it) },
             onNavigateToTours = { navController.navigate(ROUTE_TOURS) },
         )
     }
     composable(route = ROUTE_SETTINGS_SEARCH) {
         SettingsSearchScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(it) },
             onOpen = navController::openSetting,
         )
     }
     composable(route = ROUTE_CRASH_REPORT) {
-        CrashReportScreen(onNavigateBack = { navController.popBackStack() })
+        CrashReportScreen(onNavigateBack = { navController.back(it) })
     }
+}
+
+/**
+ * A page's own way back. It closes [from] only while that is the page on top. A second tap while it
+ * fades out would close the page below as well, down to the Library: an empty screen over the tabs.
+ */
+internal fun NavHostController.back(from: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == from.id) popBackStack()
 }
 
 /** A page whose rows search can open and highlight. */
@@ -360,7 +368,7 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             val accountState by accountVm.state.collectAsState()
             SettingsScreen(
                 accountState = accountState,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(entry) },
                 onNavigateToAccount = { navController.navigate(ROUTE_SETTINGS_ACCOUNT) },
                 onNavigateToAppearance = { navController.navigate(ROUTE_SETTINGS_APPEARANCE) },
                 onNavigateToLibrary = { navController.navigate(ROUTE_SETTINGS_LIBRARY) },
@@ -377,61 +385,61 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             )
         }
         settingsPage(route = ROUTE_SETTINGS_ACCOUNT) {
-            AccountSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            AccountSettingsScreen(onNavigateBack = { navController.back(it) })
         }
         settingsPage(route = ROUTE_SETTINGS_CONNECTIONS) {
             ConnectionsSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(it) },
                 onNavigateToGitHub = { navController.navigate(ROUTE_SETTINGS_GITHUB) },
             )
         }
         settingsPage(route = ROUTE_SETTINGS_GITHUB) {
-            GitHubAuthScreen(onNavigateBack = { navController.popBackStack() })
+            GitHubAuthScreen(onNavigateBack = { navController.back(it) })
         }
         settingsPage(route = ROUTE_SETTINGS_APPEARANCE) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
-            AppearanceSettingsScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
+            AppearanceSettingsScreen(viewModel = vm, onNavigateBack = { navController.back(entry) })
         }
         settingsPage(route = ROUTE_SETTINGS_LIBRARY) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             LibrarySettingsScreen(
                 viewModel = vm,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(entry) },
                 onNavigateToHiddenCategories = { navController.navigate(ROUTE_SETTINGS_HIDDEN) },
             )
         }
         settingsPage(route = ROUTE_SETTINGS_HIDDEN) {
-            HiddenCategoriesSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            HiddenCategoriesSettingsScreen(onNavigateBack = { navController.back(it) })
         }
         settingsPage(route = ROUTE_SETTINGS_BROWSE) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
             BrowseSettingsScreen(
                 viewModel = vm,
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(entry) },
             )
         }
         settingsPage(route = ROUTE_SETTINGS_LANGUAGES) {
             LanguagesSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(it) },
                 onNavigateToSourceLanguages = {
                     navController.navigate(ROUTE_SETTINGS_CONTENT_LANGUAGES)
                 },
             )
         }
         settingsPage(route = ROUTE_SETTINGS_CONTENT_LANGUAGES) {
-            BrowseLanguagesScreen(onNavigateBack = { navController.popBackStack() })
+            BrowseLanguagesScreen(onNavigateBack = { navController.back(it) })
         }
         settingsPage(route = ROUTE_SETTINGS_READER) { entry ->
             val graphEntry = remember(entry) { navController.getBackStackEntry(SETTINGS_GRAPH_ROUTE) }
             val vm: SettingsViewModel = hiltViewModel(graphEntry)
-            ReaderSettingsScreen(viewModel = vm, onNavigateBack = { navController.popBackStack() })
+            ReaderSettingsScreen(viewModel = vm, onNavigateBack = { navController.back(entry) })
         }
         settingsPage(route = ROUTE_SETTINGS_TTS) {
             TtsSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(it) },
                 onNavigateToVoice = { lang ->
                     navController.navigate("settings/tts/voice?lang=${Uri.encode(lang)}")
                 },
@@ -441,22 +449,22 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             route = ROUTE_SETTINGS_TTS_VOICE,
             arguments = listOf(navArgument("lang") { type = NavType.StringType }),
         ) {
-            TtsVoicePickerScreen(onNavigateBack = { navController.popBackStack() })
+            TtsVoicePickerScreen(onNavigateBack = { navController.back(it) })
         }
         settingsPage(route = ROUTE_SETTINGS_BACKUP) {
-            BackupSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            BackupSettingsScreen(onNavigateBack = { navController.back(it) })
         }
         settingsPage(route = ROUTE_SETTINGS_DATA) {
-            DataSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            DataSettingsScreen(onNavigateBack = { navController.back(it) })
         }
         settingsPage(route = ROUTE_SETTINGS_PRIVACY) {
             PrivacySettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.back(it) },
                 onNavigateToHiddenCategories = { navController.navigate(ROUTE_SETTINGS_HIDDEN) },
             )
         }
         settingsPage(route = ROUTE_SETTINGS_LIBRARY_UPDATE) {
-            LibraryUpdateSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            LibraryUpdateSettingsScreen(onNavigateBack = { navController.back(it) })
         }
     }
 }
@@ -473,7 +481,7 @@ internal fun NavGraphBuilder.sourceDestinations(
         ),
     ) { entry ->
         ExtensionsScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(entry) },
             onOpenSourceSettings = { pkg ->
                 navController.navigate("settings/source/${Uri.encode(pkg)}")
             },
@@ -493,7 +501,7 @@ internal fun NavGraphBuilder.sourceDestinations(
         if (!navController.canShowBook(entry)) return@composable
         val pkg = entry.arguments?.getString("pkg") ?: ""
         SourceBrowseScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(entry) },
             onNovelClick = { novel ->
                 navController.navigate(
                     "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(novel.url)}"
@@ -516,7 +524,7 @@ internal fun NavGraphBuilder.sourceDestinations(
     ) { entry ->
         val pkg = entry.arguments?.getString("pkg") ?: ""
         SourceSettingsScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(entry) },
             onNavigateToContentLanguages = {
                 navController.navigate("settings/source/${Uri.encode(pkg)}/languages")
             },
@@ -529,7 +537,7 @@ internal fun NavGraphBuilder.sourceDestinations(
         route = ROUTE_SOURCE_LANGUAGES,
         arguments = listOf(navArgument("pkg") { type = NavType.StringType }),
     ) {
-        SourceLanguagesScreen(onNavigateBack = { navController.popBackStack() })
+        SourceLanguagesScreen(onNavigateBack = { navController.back(it) })
     }
     composable(
         route = ROUTE_SOURCE_LOGIN,
@@ -540,7 +548,7 @@ internal fun NavGraphBuilder.sourceDestinations(
                 // Tell the screen that opened login to re-check sign-in state.
                 navController.previousBackStackEntry?.savedStateHandle
                     ?.set(SOURCE_LOGIN_RESULT_KEY, true)
-                navController.popBackStack()
+                navController.back(it)
             },
         )
     }
@@ -614,7 +622,7 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
     ) { entry ->
         if (!navController.canShowBook(entry)) return@composable
         NovelDetailScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(entry) },
             onChapterClick = { pkg, novelUrl, chapter ->
                 navController.openReader(readerRoute(pkg, novelUrl, chapter))
             },
@@ -656,7 +664,7 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
         if (!navController.canShowBook(entry)) return@composable
         val sourceId = entry.arguments?.getLong("novelId") ?: -1L
         MigrateScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(entry) },
             onPreviewNovel = { pkg, url ->
                 navController.navigate(
                     "novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(url)}&migrateFrom=$sourceId"
@@ -694,9 +702,10 @@ internal fun NavGraphBuilder.readerDestinations(navController: NavHostController
         ),
     ) { entry ->
         ReaderScreen(
-            onNavigateBack = { navController.popBackStack() },
+            onNavigateBack = { navController.back(entry) },
             onCancelLocked = {
-                navController.leaveLockedReader(
+                // Once: as it leaves, the page on top is already another one.
+                if (navController.currentBackStackEntry?.id == entry.id) navController.leaveLockedReader(
                     entry.arguments?.getString("pkg"), entry.arguments?.getString("novelUrl"),
                 )
             },
@@ -718,7 +727,7 @@ internal fun NavGraphBuilder.readerDestinations(navController: NavHostController
     ) { entry ->
         if (!navController.canShowBook(entry)) return@composable
         val url = entry.arguments?.getString("url") ?: ""
-        WebViewScreen(url = url, onNavigateBack = { navController.popBackStack() })
+        WebViewScreen(url = url, onNavigateBack = { navController.back(entry) })
     }
 }
 

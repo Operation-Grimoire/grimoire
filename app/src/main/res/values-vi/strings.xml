@@ -619,6 +619,7 @@
     <string name="book_locker_waiting">Đang chờ tải lên Book Locker</string>
     <string name="book_locker_not_uploaded">Không có trong Book Locker</string>
     <string name="book_locker_kept_local">Chỉ lưu trên thiết bị này</string>
+    <string name="chapter_on_device_only">Chỉ trên thiết bị này</string>
     <string name="book_locker_upload">Tải lên Book Locker</string>
     <string name="book_locker_remove">Xóa khỏi Book Locker</string>
     <string name="book_locker_remove_title">Xóa khỏi Book Locker?</string>
@@ -633,6 +634,7 @@
     <string name="book_locker_error_damaged">Tệp không khớp với cuốn sách này</string>
     <string name="book_locker_error_failed">Không thể kết nối Book Locker</string>
     <string name="load_error_offline">Bạn đang ngoại tuyến. Hãy kiểm tra kết nối rồi thử lại.</string>
+    <string name="load_error_offline_short">Bạn đang ngoại tuyến.</string>
     <string name="load_error_timeout">Mất quá nhiều thời gian. Hãy thử lại.</string>
     <string name="load_error_connection">Không thể kết nối. Hãy thử lại.</string>
     <string name="load_error_generic">Không thể tải. Hãy thử lại.</string>
@@ -683,6 +685,7 @@
     <string name="hidden_pin_removed">Mã PIN đã bị xóa trên một thiết bị khác.</string>
     <string name="onboarding_ready_arriving">Thư viện của bạn đang đến. Các nguồn của nó nằm trong “%1$s”.</string>
     <string name="onboarding_ready_arriving_only">Thư viện của bạn đang đến.</string>
+    <string name="novel_account_chapters">Chương từ tài khoản của bạn</string>
     <string name="novel_source_missing_chapters">Cài %1$s để nhận danh sách chương.</string>
     <string name="novel_source_missing_chapters_generic">Cài nguồn của tiểu thuyết này để nhận danh sách chương.</string>
 </resources>

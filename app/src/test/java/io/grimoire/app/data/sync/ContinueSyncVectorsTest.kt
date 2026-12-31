@@ -36,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -84,7 +85,14 @@ class ContinueSyncVectorsTest(
     private inner class Service : SyncRemote {
         val records = HashMap<RecordRef, SyncRecord>()
         private var seq = 0L
+        private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
         val pushed = ArrayList<SyncEdit>()
+
+        /** Whether what [edit] says of this [field] is later than what the account has. */
+        private fun isLater(edit: SyncEdit, field: String, hlc: Hlc): Boolean {
+            val old = stamps[edit.target to field]
+            return (old == null || hlc >= old).also { if (it) stamps[edit.target to field] = hlc }
+        }
 
         private fun answer(edit: SyncEdit, hlc: Hlc): SyncRecord {
             val record = when (edit) {
@@ -100,11 +108,13 @@ class ContinueSyncVectorsTest(
                 }
                 is SyncEdit.PutChapterState -> {
                     val old = records[edit.target] as? SyncRecord.ChapterState
-                    val label = edit.chapterTitle != null || edit.chapterNumber != null
+                    val label = (edit.chapterTitle != null || edit.chapterNumber != null) && isLater(edit, "label", hlc)
+                    val read = edit.read?.takeIf { isLater(edit, "read", hlc) }
+                    val progress = edit.progress?.takeIf { isLater(edit, "progress", hlc) }
                     SyncRecord.ChapterState(
-                        edit.chapterId, edit.novelId, edit.chapterUrl, edit.read?.read ?: old?.read ?: false,
-                        listOfNotNull(old?.firstReadAt, edit.firstReadAt).minOrNull(), edit.progress ?: old?.progress,
-                        ++seq, hlc,
+                        edit.chapterId, edit.novelId, edit.chapterUrl, read?.read ?: old?.read ?: false,
+                        listOfNotNull(old?.firstReadAt, edit.firstReadAt).minOrNull(), progress ?: old?.progress,
+                        ++seq, listOfNotNull(old?.hlc, hlc).max(),
                         if (label) edit.chapterTitle else old?.chapterTitle,
                         if (label) edit.chapterNumber else old?.chapterNumber,
                     )
@@ -144,9 +154,13 @@ class ContinueSyncVectorsTest(
         var behind = false
         fun address(c: Int) = chapterUrl(c, moved)
 
+        /** It moved then, and has not synced since with the book in its library: it does not show yet what the other one read. */
+        var unshown = false
+
         /** What the app does in the background, or once the book is here. */
         fun move() {
             moved = true
+            unshown = behind
             behind = false
             val row = install.long("SELECT id FROM novels WHERE url = ?", url) ?: return
             install.download(NovelEntity(id = row, sourceId = source, url = url, title = "Vectors"), epub, file, move = true)
@@ -266,6 +280,12 @@ class ContinueSyncVectorsTest(
             "SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC", listOf(novel),
         ) { chapterAt(it.text(0)!!) }
 
+        fun finished(c: Int) = install.long("SELECT read FROM chapters WHERE novelId = ? AND url = ?", novel, address(c)) == 1L
+
+        fun place(c: Int): Double? = install.database.sql.query(
+            "SELECT readProgress FROM chapters WHERE novelId = ? AND url = ?", listOf(novel, address(c)),
+        ) { it.double(0) }.single()
+
         fun held(): Int = install.long("SELECT COUNT(*) FROM chapter_holds WHERE kind = 'OUT' AND reason != 'DISPLACED'")!!.toInt()
 
         /** The service refused the claim that waits. */
@@ -351,7 +371,7 @@ class ContinueSyncVectorsTest(
             }
             for ((name, device) in devices) if (moves[name] == index) device.move()
             // What a device does that could not know of the other one's reading is no part of the case any more.
-            if (device?.behind == true && action !in setOf("sync", "fetch")) break
+            if (device?.behind == true && action !in setOf("sync", "fetch") || device?.unshown == true && action == "remove") break
             val before = service.pushed.size
             when (action) {
                 "open" -> if (step["incognito"]?.jsonPrimitive?.boolean == true) {
@@ -367,10 +387,17 @@ class ContinueSyncVectorsTest(
                     if (step["unnoted"]?.jsonPrimitive?.boolean == true) device.install.exec("DELETE FROM sync_changes WHERE kind = 'resume'")
                 }
                 "read" -> for (c in step.getValue("chapters").jsonArray) {
+                    // Who reads a finished chapter to its end again was somewhere before that end, and its first read stays.
                     device!!.install.exec(
-                        "UPDATE chapters SET read = 1, readProgress = 1, firstReadAt = ? WHERE novelId = ? AND url = ?",
+                        "UPDATE chapters SET readProgress = 0.9 WHERE novelId = ? AND url = ? AND readProgress = 1", device.novel, device.address(c.jsonPrimitive.int),
+                    )
+                    device.install.exec(
+                        "UPDATE chapters SET read = 1, readProgress = 1, firstReadAt = COALESCE(firstReadAt, ?) WHERE novelId = ? AND url = ?",
                         clock.now / 1000 * 1000, device.novel, device.address(c.jsonPrimitive.int),
                     )
+                }
+                "unread" -> for (c in step.getValue("chapters").jsonArray) {
+                    device!!.install.exec("UPDATE chapters SET read = 0, readProgress = 0 WHERE novelId = ? AND url = ?", device.novel, device.address(c.jsonPrimitive.int))
                 }
                 "scroll" -> device!!.install.exec(
                     "UPDATE chapters SET readProgress = ? WHERE novelId = ? AND url = ?",
@@ -413,7 +440,23 @@ class ContinueSyncVectorsTest(
                         })
                     }
                     step["continue"]?.jsonObject?.forEach { (name, c) ->
-                        if (!devices.getValue(name).behind) expect("Continue on the $name", c.jsonPrimitive.int, devices.getValue(name).continues())
+                        if (devices.getValue(name).let { !it.behind && !it.unshown }) expect("Continue on the $name", c.jsonPrimitive.int, devices.getValue(name).continues())
+                    }
+                    for ((name, device) in devices) if (!device.behind && !device.unshown) {
+                        step["finished"]?.jsonObject?.forEach { (c, finished) ->
+                            expect("chapter $c finished on the $name", finished.jsonPrimitive.boolean, device.finished(c.toInt()))
+                        }
+                        step["place"]?.jsonObject?.forEach { (c, place) ->
+                            expect("the place in chapter $c on the $name", place.jsonPrimitive.double, device.place(c.toInt()))
+                        }
+                    }
+                    for (c in step["finished"]?.jsonObject?.keys.orEmpty() + step["place"]?.jsonObject?.keys.orEmpty()) {
+                        // Under its lasting address, once a device of the case has it there.
+                        val said = (if (kind == Kind.EPUB) listOf(true, false) else listOf(true)).firstNotNullOf { moved ->
+                            service.records[RecordRef(RecordKind.CHAPTER_STATE, SyncIds.chapterId(novelId, chapterUrl(c.toInt(), moved)))] as? SyncRecord.ChapterState
+                        }
+                        step["finished"]?.jsonObject?.get(c)?.let { expect("chapter $c finished in the account", it.jsonPrimitive.boolean, said.read) }
+                        step["place"]?.jsonObject?.get(c)?.let { expect("the place in chapter $c in the account", it.jsonPrimitive.double, said.progress?.fraction) }
                     }
                     step["history"]?.jsonObject?.forEach { (name, list) ->
                         var lines = list.jsonArray.map { it.jsonPrimitive.int }
@@ -427,6 +470,7 @@ class ContinueSyncVectorsTest(
                 }
                 else -> error("Unknown step $action")
             }
+            if (action == "sync") device?.unshown = false
             if (device != null && kind == Kind.EPUB && !device.moved && action in setOf("sync", "fetch", "signIn", "restart")) {
                 device.behind = device.behind || service.records.values.any { it is SyncRecord.ChapterState && hasLastingAddress(it.chapterUrl) || it is SyncRecord.Resume && isLasting(it) }
                 if (device.behind && service.pushed.drop(before).any { it is SyncEdit.PutResume }) break
@@ -444,7 +488,7 @@ class ContinueSyncVectorsTest(
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0} {3}")
-        fun vectors(): List<Array<Any>> = listOf("continue-sync-vectors.json", "continue-sync-vectors-extra.json").flatMap { file ->
+        fun vectors(): List<Array<Any>> = listOf("", "-extra", "-reread").map { "continue-sync-vectors$it.json" }.flatMap { file ->
             val root = Json.parseToJsonElement(
                 checkNotNull(ContinueSyncVectorsTest::class.java.getResource("/$file")) { "Missing $file" }.readText(),
             ).jsonObject

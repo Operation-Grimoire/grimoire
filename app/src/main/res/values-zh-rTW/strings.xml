@@ -619,6 +619,7 @@
     <string name="book_locker_waiting">等待上傳到 Book Locker</string>
     <string name="book_locker_not_uploaded">不在 Book Locker 中</string>
     <string name="book_locker_kept_local">僅保存在此裝置上</string>
+    <string name="chapter_on_device_only">僅在此裝置上</string>
     <string name="book_locker_upload">上傳到 Book Locker</string>
     <string name="book_locker_remove">從 Book Locker 移除</string>
     <string name="book_locker_remove_title">從 Book Locker 移除？</string>
@@ -633,6 +634,7 @@
     <string name="book_locker_error_damaged">檔案與這本書不符</string>
     <string name="book_locker_error_failed">無法連線至 Book Locker</string>
     <string name="load_error_offline">你目前離線。請檢查網路連線後再試一次。</string>
+    <string name="load_error_offline_short">你目前離線。</string>
     <string name="load_error_timeout">花費時間過長，請再試一次。</string>
     <string name="load_error_connection">無法連線，請再試一次。</string>
     <string name="load_error_generic">無法載入，請再試一次。</string>
@@ -683,6 +685,7 @@
     <string name="hidden_pin_removed">PIN 碼已在另一部裝置上移除。</string>
     <string name="onboarding_ready_arriving">你的書櫃正在送達。所需的來源在「%1$s」中。</string>
     <string name="onboarding_ready_arriving_only">你的書櫃正在送達。</string>
+    <string name="novel_account_chapters">帳號中的章節</string>
     <string name="novel_source_missing_chapters">安裝 %1$s 以取得章節列表。</string>
     <string name="novel_source_missing_chapters_generic">安裝這本小說的來源以取得章節列表。</string>
 </resources>

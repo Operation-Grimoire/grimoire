@@ -25,7 +25,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
+import io.grimoire.ui.component.ChapterRow
+import io.grimoire.app.data.sync.KnownChapter
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import io.grimoire.ui.icon.*
+import kotlinx.coroutines.flow.Flow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.lazy.LazyListState
 
 /** A failed load and the one button that can fix it. */
 @Composable
@@ -34,8 +43,6 @@ internal fun DetailLoadError(
     actionLabel: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    /** The page has the book and only something more is missing. */
-    calm: Boolean = false,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
@@ -44,11 +51,53 @@ internal fun DetailLoadError(
     ) {
         Text(
             message,
-            color = if (calm) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
         TextButton(onClick = onAction) { Text(actionLabel) }
+    }
+}
+
+/**
+ * A failed load on a page that has the book, so only something more is missing: one quiet row above
+ * the chapter controls.
+ */
+@Composable
+internal fun ChaptersLoadNote(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            message,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+    }
+}
+
+/**
+ * A pull that brought nothing answers at the bottom, unless [ChaptersLoadNote], which already says
+ * why, is on the screen.
+ */
+@Composable
+internal fun RefreshFailureSnackbar(failures: Flow<String>, listState: LazyListState, snackbar: SnackbarHostState) {
+    LaunchedEffect(failures) {
+        failures.collect { message ->
+            // The note is laid out again with a frame after the load ends.
+            repeat(2) { withFrameNanos {} }
+            if (!listState.showsWhole(DetailItem.CHAPTERS_NOTE.name)) snackbar.showSnackbar(message)
+        }
+    }
+}
+
+/** Whether all of the item is in view, above what floats at the bottom. */
+private fun LazyListState.showsWhole(key: Any) = layoutInfo.let { list ->
+    list.visibleItemsInfo.any {
+        it.key == key && it.offset >= 0 && it.offset + it.size <= list.viewportEndOffset - list.afterContentPadding
     }
 }
 
@@ -120,3 +169,69 @@ internal fun LockedChaptersBanner(sourceName: String, onSignIn: () -> Unit, modi
         }
     }
 }
+
+/** How many of the account's chapters stand on the page until all are asked for. */
+internal const val ACCOUNT_CHAPTERS_SHOWN = 10
+
+/**
+ * The part of [chapters] that stands on the page before all are asked for: the furthest ones, or,
+ * when the reader's place is further back, those around it.
+ */
+internal fun shortAccountList(chapters: List<KnownChapter>): List<KnownChapter> {
+    val last = chapters.size - ACCOUNT_CHAPTERS_SHOWN
+    if (last <= 0) return chapters
+    val place = chapters.indexOfFirst { it.isPlace }
+    // The place with the chapter after it, and before them what led there.
+    val from = if (place < 0 || place >= last) last else (place - (ACCOUNT_CHAPTERS_SHOWN - 2)).coerceAtLeast(0)
+    return chapters.subList(from, from + ACCOUNT_CHAPTERS_SHOWN)
+}
+
+/**
+ * The chapters the account knows of a book whose source is not installed here: those read or marked
+ * on another device. They cannot be opened, so a tap offers the source.
+ *
+ * [chapters] are in reading order and are shown in the order of the book's list, [newestFirst] or not.
+ * A long list shows only [shortAccountList] until [expanded].
+ */
+internal fun LazyListScope.accountChapterItems(
+    chapters: List<KnownChapter>,
+    newestFirst: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onClick: () -> Unit,
+) {
+    if (chapters.isEmpty()) return
+    val long = chapters.size > ACCOUNT_CHAPTERS_SHOWN
+    val inOrder = if (expanded) chapters else shortAccountList(chapters)
+    val shown = if (newestFirst) inOrder.asReversed() else inOrder
+    item(key = "account_chapters") {
+        Text(
+            stringResource(R.string.novel_account_chapters),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+    if (long) item(key = "account_chapters_all") {
+        TextButton(onClick = onToggle, modifier = Modifier.padding(horizontal = 4.dp)) {
+            Text(
+                if (expanded) stringResource(R.string.nu_show_less)
+                else stringResource(R.string.nu_show_all, chapters.size),
+            )
+        }
+    }
+    items(shown, key = { "account:${it.url}" }) { chapter ->
+        ChapterRow(
+            name = chapter.title
+                ?: stringResource(R.string.novel_chapter_number, chapter.number?.let(::chapterNumberText).orEmpty()),
+            uploadDate = 0L,
+            read = chapter.read,
+            readProgress = chapter.progress,
+            locked = false,
+            selected = false,
+            onClick = onClick,
+        )
+    }
+}
+
+private fun chapterNumberText(number: Float): String =
+    if (number % 1f == 0f) number.toInt().toString() else number.toString()

@@ -696,6 +696,7 @@
     <string name="book_locker_waiting">في انتظار الرفع إلى Book Locker</string>
     <string name="book_locker_not_uploaded">ليس في Book Locker</string>
     <string name="book_locker_kept_local">على هذا الجهاز فقط</string>
+    <string name="chapter_on_device_only">على هذا الجهاز فقط</string>
     <string name="book_locker_upload">رفع إلى Book Locker</string>
     <string name="book_locker_remove">إزالة من Book Locker</string>
     <string name="book_locker_remove_title">إزالة من Book Locker؟</string>
@@ -710,6 +711,7 @@
     <string name="book_locker_error_damaged">الملف لا يطابق هذا الكتاب</string>
     <string name="book_locker_error_failed">تعذّر الوصول إلى Book Locker</string>
     <string name="load_error_offline">أنت غير متصل بالإنترنت. تحقّق من الاتصال وحاول مجددًا.</string>
+    <string name="load_error_offline_short">أنت غير متصل بالإنترنت.</string>
     <string name="load_error_timeout">استغرق هذا وقتًا طويلًا. حاول مجددًا.</string>
     <string name="load_error_connection">تعذّر الاتصال. حاول مجددًا.</string>
     <string name="load_error_generic">تعذّر التحميل. حاول مجددًا.</string>
@@ -760,6 +762,7 @@
     <string name="hidden_pin_removed">أُزيل رمز PIN على جهاز آخر.</string>
     <string name="onboarding_ready_arriving">مكتبتك في الطريق. تجد مصادرها ضمن «%1$s».</string>
     <string name="onboarding_ready_arriving_only">مكتبتك في الطريق.</string>
+    <string name="novel_account_chapters">الفصول من حسابك</string>
     <string name="novel_source_missing_chapters">ثبّت %1$s للحصول على قائمة الفصول.</string>
     <string name="novel_source_missing_chapters_generic">ثبّت مصدر هذه الرواية للحصول على قائمة الفصول.</string>
 </resources>

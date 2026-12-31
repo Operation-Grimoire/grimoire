@@ -31,10 +31,24 @@ internal fun loadErrorMessageRes(error: Throwable): Int {
 /** [loadErrorMessageRes] resolved against an already localized [Context]. */
 internal fun Context.loadErrorMessage(error: Throwable): String = getString(loadErrorMessageRes(error))
 
+/** As [loadErrorMessage], beside a chapter list that is here: offline needs no more than that word. */
+internal fun Context.listLoadErrorMessage(error: Throwable): String {
+    val res = loadErrorMessageRes(error)
+    return getString(if (res == R.string.load_error_offline) R.string.load_error_offline_short else res)
+}
+
 /** As [loadErrorMessage], under a book's chapter list: offline, what needs the connection is the list. */
 internal fun Context.chaptersErrorMessage(error: Throwable): String {
     val res = loadErrorMessageRes(error)
     return getString(if (res == R.string.load_error_offline) R.string.novel_chapters_offline else res)
 }
+
+/**
+ * Whether a failed load of a book is said at the top of its page. A page that already shows the
+ * book says it quietly where the chapter list is. The website check a list is waiting behind stays
+ * at the top, where its button is seen.
+ */
+internal fun failsAboveBook(showsBook: Boolean, needsWebsiteCheck: Boolean, hasList: Boolean): Boolean =
+    !showsBook || needsWebsiteCheck && hasList
 
 private const val MAX_CAUSES = 32

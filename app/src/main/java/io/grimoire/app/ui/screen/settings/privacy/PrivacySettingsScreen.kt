@@ -26,11 +26,11 @@ fun PrivacySettingsScreen(
     val crashReports by viewModel.crashReportsEnabled.collectAsState()
     val usageAnalytics by viewModel.usageAnalyticsEnabled.collectAsState()
 
-    val hasPin by viewModel.hasPin.collectAsState()
+    val showHiddenCategories by viewModel.showHiddenCategories.collectAsState()
 
     SettingsPageScaffold(stringResource(R.string.settings_privacy_title), onNavigateBack, modifier) {
         // Where hidden categories are unlocked, for who looks for it here.
-        if (hasPin) SettingsNavRow(SettingEntry.HiddenCategories, onClick = onNavigateToHiddenCategories)
+        if (showHiddenCategories) SettingsNavRow(SettingEntry.HiddenCategories, onClick = onNavigateToHiddenCategories)
         Text(
             stringResource(R.string.privacy_diagnostics_note),
             style = MaterialTheme.typography.bodyMedium,

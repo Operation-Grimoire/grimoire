@@ -173,8 +173,38 @@ On Android:
   service would not take it. An opening dated more than two minutes ahead of the clock, as
   by a wrong clock corrected since, does not stand over the account's place.
   An opening or reopening that had not been sent at sign-out counts too. Where the account
-  has no place, an opening goes with its own time. What was opened since signing out is no
-  reread of a chapter another device had finished without this one hearing of it.
+  has no place, an opening goes with its own time.
+- An opening is a reread only if this device already showed the chapter as finished then.
+  That is noted with each row of History (`sync_known_read`), also while signed out and for
+  books outside the library. For an opening made signed out, a finish this device had heard
+  of at sign-out counts too. A reread of the chapter the account is at is sent when the
+  account's place is from before the chapter was finished, as inside the library.
+- **A chapter read again outside the library.** Sync says nothing of a book outside the
+  library. When the book comes in, by hand, with Undo or from another device, the account's
+  places are written over the ones here. A finished chapter keeps its place, and the place is
+  sent, when all of this holds:
+  1. This device has pulled all the account has.
+  2. The chapter was opened here, already shown as finished, and its place was moved while
+     the book was outside the library (`sync_places_outside`; not in Incognito, not signed out).
+  3. Both came later than the account's last word on the chapter: the newest time of its
+     record, so a mark or a name counts too. When that word is from this device and the account
+     has a place, the move alone is enough. To reach the end once more also counts alone.
+  4. Neither is dated more than two minutes ahead of the clock.
+
+  It goes with its own time: the earlier of opening and move, or the move where that alone
+  counts. In every other case the account's place is taken.
+
+  **"Finished" is never sent over an "unread".** The place goes out without a mark, so a
+  chapter that was marked unread since stays unread, at the new place. That also holds when it
+  was read to its end once more. Only where the account has nothing under the chapter's address
+  and an old number says "finished" does that go along, because a place alone would say the
+  chapter is unread. It carries the time it was first said, so an "unread" from after that
+  still wins, also one this device hears of later.
+
+  For an EPUB, what the account
+  says under an old number is a word on the chapter it belongs to. While it is in doubt which
+  one that is, nothing is kept or sent. `continue-sync-vectors-reread.json` in the tests has
+  these cases for every app.
 - History keeps its dates and lines, and an open page never moves. Nothing is rewritten,
   so places that an earlier version ignored are followed again without a repair run.
 
@@ -983,10 +1013,14 @@ then nothing is changed. Continue is read the same way (`SourceChapters.here`). 
 passes on no place of its own for the book: what it had from the account stays there under its number (`resumesFollow`),
 and an opening made here waits as a reopening does (`reconcileResumes`). Until that sync Continue shows what it showed
 before the move, or what was opened here since. History gets the right chapter with the answer.
+A line of History that was cleared stays cleared: the account's place is listed again only when it
+is newer than the one that was listed.
 
 A mark that is on this device already and may have come from another chapter of the other app is in doubt:
 `numbered_marks` has it, it stays on the device, and is neither sent nor in a backup until the reader marks or reads the
-chapter, also when the book is stored again or comes in another edition. The same table holds that a backup of this app brought a mark while the book has not moved. A page that the old list
+chapter, also when the book is stored again or comes in another edition. A backup answers it with another mark or place, or
+with any public one under the lasting address of the chapter, since a backup has nothing that is in doubt. The same mark or
+place under an old number is no answer (`keepingDoubt`). The same table holds that a backup of this app brought a mark while the book has not moved. A page that the old list
 did not have counts as read when the reader was past it. It is marked like a page read in Incognito, with the time -1, for this
 device alone, and in no backup. Once nothing else of the book is read, it is not read any more either (a trigger on
 `chapters`), so that it never makes a book count as begun.
@@ -1223,6 +1257,8 @@ old import URL even when signed out. Older versions cannot open a version 44 dat
 | `sync_category_rows` | The sync id of each category row. A category's row id differs between devices. |
 | `sync_mark_actions`, `sync_mark_action_chapters` | Pending command, time, epoch, range of covered notes and the chapters it still owns. Each chapter records whether it really changed. |
 | `sync_removed_novels` | The local and sync ids of previously mirrored books that left the library. |
+| `sync_known_read` | For each row of `reading_history`, whether the chapter showed as finished when it was opened. Its triggers (`sync_known_read_noted`, and `sync_known_read_gone` for a deleted row) stay when the device signs out. |
+| `sync_places_outside` | When the reader last moved in a chapter while its book was outside the library. Emptied for a book once it came in. |
 
 `LibraryMirror` is the `SyncMirror`. The app reads and writes `novels`, `categories`,
 `chapters` and `reading_history` as before, and the mirror keeps them and the records in

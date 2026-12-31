@@ -1,0 +1,13 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Read a finished chapter again before you add its book back, and Continue opens it at your place on all devices."
+    },
+    {
+      "category": "fix",
+      "text": "History entries you cleared no longer come back for EPUB books from sources."
+    }
+  ],
+  "desktop": []
+}

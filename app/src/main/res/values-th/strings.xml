@@ -618,6 +618,7 @@
     <string name="book_locker_waiting">รออัปโหลดไปยัง Book Locker</string>
     <string name="book_locker_not_uploaded">ไม่อยู่ใน Book Locker</string>
     <string name="book_locker_kept_local">เก็บไว้บนอุปกรณ์นี้เท่านั้น</string>
+    <string name="chapter_on_device_only">บนอุปกรณ์นี้เท่านั้น</string>
     <string name="book_locker_upload">อัปโหลดไปยัง Book Locker</string>
     <string name="book_locker_remove">นำออกจาก Book Locker</string>
     <string name="book_locker_remove_title">นำออกจาก Book Locker หรือไม่</string>
@@ -632,6 +633,7 @@
     <string name="book_locker_error_damaged">ไฟล์ไม่ตรงกับหนังสือเล่มนี้</string>
     <string name="book_locker_error_failed">ติดต่อ Book Locker ไม่ได้</string>
     <string name="load_error_offline">คุณออฟไลน์อยู่ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="load_error_offline_short">คุณออฟไลน์อยู่</string>
     <string name="load_error_timeout">ใช้เวลานานเกินไป ลองอีกครั้ง</string>
     <string name="load_error_connection">เชื่อมต่อไม่ได้ ลองอีกครั้ง</string>
     <string name="load_error_generic">โหลดไม่ได้ ลองอีกครั้ง</string>
@@ -682,6 +684,7 @@
     <string name="hidden_pin_removed">PIN ถูกนำออกบนอุปกรณ์อื่น</string>
     <string name="onboarding_ready_arriving">คลังของคุณกำลังมา แหล่งข้อมูลอยู่ใน “%1$s”</string>
     <string name="onboarding_ready_arriving_only">คลังของคุณกำลังมา</string>
+    <string name="novel_account_chapters">ตอนจากบัญชีของคุณ</string>
     <string name="novel_source_missing_chapters">ติดตั้ง %1$s เพื่อรับรายการตอน</string>
     <string name="novel_source_missing_chapters_generic">ติดตั้งแหล่งข้อมูลของนิยายเรื่องนี้เพื่อรับรายการตอน</string>
 </resources>
