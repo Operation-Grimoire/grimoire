@@ -59,7 +59,7 @@ class BookFileStore internal constructor(private val root: File, private val rec
     // reused name never belongs to the previous run, even during a slow database open.
     private val startup by lazy {
         val files = root.listFiles().orEmpty().filter { it.isFile }.toMutableSet()
-        files += File(root, "text").listFiles().orEmpty().filter { it.isFile && LocalBooks.isSha256(it.name) }
+        files += File(root, "text").listFiles().orEmpty().filter { it.isFile && (LocalBooks.isSha256(it.name) || SOURCE_FILE.matches("${it.name}.epub")) }
         files
     }
 
@@ -72,7 +72,7 @@ class BookFileStore internal constructor(private val root: File, private val rec
                 LocalBooks.parse(it.text(0)!!)?.let(::file)
             }
             val sources = sql.query("SELECT storedAs FROM novel_files") { location(it.text(0)!!) }
-            val marks = imports.filterNotNull().map { File(File(root, "text"), it.nameWithoutExtension) }
+            val marks = (imports + sources).filterNotNull().map { File(File(root, "text"), it.nameWithoutExtension) }
             (imports + sources + marks).toSet()
         }
         // Initializing staging also clears interrupted previews. An active preview
@@ -146,11 +146,15 @@ class BookFileStore internal constructor(private val root: File, private val rec
 
     internal fun markCurrentText(novelUrl: String) = mark(novelUrl, TEXT_RULE)
 
-    /** How often the text of the book was started on and not finished, by the present rule. */
+    /** How often the text of the book was started on and not finished, by the present rule. For a source book, giving its chapters their addresses. */
     internal fun textAttempts(novelUrl: String): Int =
         runCatching { textMark(novelUrl)?.readText() }.getOrNull()?.takeIf { it.startsWith(ATTEMPT) }?.removePrefix(ATTEMPT)?.toIntOrNull() ?: 0
 
     internal fun markTextAttempts(novelUrl: String, count: Int) = mark(novelUrl, "$ATTEMPT$count")
+
+    internal fun forgetTextAttempts(novelUrl: String) {
+        textMark(novelUrl)?.delete()
+    }
 
     private fun mark(novelUrl: String, text: String) {
         val mark = textMark(novelUrl) ?: return
@@ -159,7 +163,8 @@ class BookFileStore internal constructor(private val root: File, private val rec
         mark.writeText(text)
     }
 
-    private fun textMark(novelUrl: String): File? = LocalBooks.parse(novelUrl)?.let { File(File(root, "text"), it.sha256) }
+    private fun textMark(key: String): File? =
+        (if (SOURCE_FILE.matches(key)) key.removeSuffix(".epub") else LocalBooks.parse(key)?.sha256)?.let { File(File(root, "text"), it) }
 
     /** Bytes of every original kept here. */
     fun usage(): Long = root.listFiles { file -> file.isFile }.orEmpty().sumOf { it.length() }
@@ -172,8 +177,8 @@ class BookFileStore internal constructor(private val root: File, private val rec
 
     private companion object {
         val IMPORT_FILE = Regex("[a-f0-9]{64}[.](epub|txt)")
-        /** The number of the rule in docs/epub-text.md. With another one, every kept EPUB is read again. */
-        const val TEXT_RULE = "2"
+        /** The number of the rules in docs/epub-text.md and docs/epub-chapters.md. With another one, every kept EPUB is read again. */
+        const val TEXT_RULE = "3"
         private const val ATTEMPT = "$TEXT_RULE, attempt "
     }
 }

@@ -1,6 +1,7 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.BookChapter
+import io.grimoire.app.data.book.addressesOf
 import io.grimoire.app.data.book.bookOf
 import io.grimoire.app.data.book.story
 import io.grimoire.app.data.local.dao.REQUEST_READ
@@ -99,12 +100,14 @@ class SourceEditionDevicesTest {
 
     private data class Reading(val read: Boolean, val place: Long)
 
-    private inner class Phone(private val remote: Watch, seed: Long, clock: TestClock?, private val url: String, private val name: String) {
+    private inner class Phone(private val remote: Watch, seed: Long, clock: TestClock?, url: String, private val name: String) {
         val app = LibraryInstall(remote, Random(seed), Random(seed + 1), clock = clock)
         val novel = NovelEntity(sourceId = 7, url = url, title = "Book", favorite = true).let { it.copy(id = app.save(it)) }
         /** A book from the web, with nothing to do with the other one but the pushes. */
         private val web = app.save(NovelEntity(sourceId = 7, url = "/web$url", title = "Web", favorite = true))
         var edition = emptyList<Tale>()
+        private var addresses = emptyList<String>()
+        fun url(position: Int) = addresses[position]
 
         /** Tales that got a mark here since the last sync. */
         val marked = HashSet<Int>()
@@ -133,8 +136,11 @@ class SourceEditionDevicesTest {
             val was = edition.associateBy { it.id }
             // With one of an earlier edition beside the list, that one is listed again if the file has its text again.
             val twice = aside()
-            app.download(novel, bookOf(*tales.map { it.chapter }.toTypedArray()))
+            val book = bookOf(*tales.map { it.chapter }.toTypedArray())
+            val file = addressesOf(book)
+            app.download(novel, book, file)
             edition = tales
+            addresses = file.addresses
             assertEquals("$name lists its file", tales.map { it.id }, list().map { it.first })
             val after = readings().toMutableList()
             for (reading in before) assertTrue("$name lost $reading: $after", after.remove(reading))
@@ -150,7 +156,7 @@ class SourceEditionDevicesTest {
         /** As the app marks a chapter by hand. */
         fun mark(position: Int, read: Boolean, at: Long) {
             val sql = app.database.sql
-            val (row, was) = sql.query("SELECT id, read FROM chapters WHERE novelId = ? AND url = ?", listOf(novel.id, "$url/$position")) { it.long(0)!! to it.long(1)!! }.single()
+            val (row, was) = sql.query("SELECT id, read FROM chapters WHERE novelId = ? AND url = ?", listOf(novel.id, url(position))) { it.long(0)!! to it.long(1)!! }.single()
             val flag = if (read) 1L else 0L
             val before = LibraryMirror.maxChangeId(sql)
             app.exec("UPDATE chapters SET read = ?, firstReadAt = CASE WHEN ? = 1 THEN COALESCE(firstReadAt, ?) ELSE firstReadAt END WHERE id = ?", flag, flag, at, row)
@@ -242,7 +248,7 @@ class SourceEditionDevicesTest {
                     val place = (step++ * 7) % 99_991
                     placeOf[place] = tale
                     val time = clock?.now ?: System.currentTimeMillis()
-                    phone.app.open(phone.novel.id, "$url/$position", time)
+                    phone.app.open(phone.novel.id, phone.url(position), time)
                     // One change of a mark between two syncs: to a sync, read and unread again is none, with or without editions.
                     if (random.nextInt(4) == 0 && phone.marked.add(tale)) {
                         val read = !phone.list()[position].second.read
@@ -260,11 +266,11 @@ class SourceEditionDevicesTest {
                         }
                         phone.marked += tale
                         finished += tale
-                        phone.app.exec("UPDATE chapters SET read = 1, firstReadAt = COALESCE(firstReadAt, ?) WHERE novelId = ? AND url = ?", time, phone.novel.id, "$url/$position")
+                        phone.app.exec("UPDATE chapters SET read = 1, firstReadAt = COALESCE(firstReadAt, ?) WHERE novelId = ? AND url = ?", time, phone.novel.id, phone.url(position))
                     } else {
                         if (tale in decided) readOn += tale
                         placed.getValue(names[phones.indexOf(phone)]) += tale
-                        phone.app.exec("UPDATE chapters SET readProgress = ? WHERE novelId = ? AND url = ?", place / 100_000.0, phone.novel.id, "$url/$position")
+                        phone.app.exec("UPDATE chapters SET readProgress = ? WHERE novelId = ? AND url = ?", place / 100_000.0, phone.novel.id, phone.url(position))
                     }
                 }
                 10 -> phone.chooseWeb()
@@ -300,6 +306,7 @@ class SourceEditionDevicesTest {
         for (list in lists) for ((tale, reading) in list) {
             assertEquals("The last decision about ${NAMES[tale]} of seed $seed\nbefore $before\n${lists.joinToString("\n")}", decided[tale]?.first ?: false, reading.read)
         }
+        phones.forEach { it.app.database.close() }
     }
 
     @Test fun devicesWithTheSameFileAgreeAndNothingIsLost() {
@@ -316,7 +323,7 @@ class SourceEditionDevicesTest {
         val service = SyncModelFuzzTest.ModelService(clock.now)
         val (a, b) = listOf("A", "B").mapIndexed { i, name -> Phone(Watch(service, HashSet(), HashMap(), HashSet()), i * 10L, clock, "/book", name) }
         fun sync(phone: Phone) { clock.now += 5_000; service.nowMillis = clock.now; phone.sync() }
-        fun Phone.finish(position: Int) = app.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE url = ?", clock.now, "/book/$position")
+        fun Phone.finish(position: Int) = app.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE url = ?", clock.now, url(position))
         val (forest, river, meadow) = List(3) { Tale(it) }
         a.download(listOf(meadow, forest, river))
         b.download(listOf(forest, river))

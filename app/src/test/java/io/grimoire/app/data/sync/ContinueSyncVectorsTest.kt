@@ -2,6 +2,11 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.addressesOf
+import io.grimoire.app.data.book.bookOf
+import io.grimoire.app.data.book.hasLastingAddress
+import io.grimoire.app.data.book.sourceChapterPlace
+import io.grimoire.app.data.book.story
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.resolveResume
@@ -49,15 +54,31 @@ import java.util.Random
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(Parameterized::class)
 class ContinueSyncVectorsTest(
-    private val name: String, private val vector: JsonObject, private val book: JsonObject, private val imported: Boolean,
+    private val name: String, private val vector: JsonObject, private val book: JsonObject, private val kind: Kind,
 ) {
+    /** A novel of a website, an imported book, or an EPUB from a source: at its old chapter numbers until it moves. */
+    enum class Kind { WEB, IMPORTED, EPUB }
+
+    /** Before which step each device gives the chapters of an EPUB their lasting addresses. -1 is before all, null is never. */
+    private var moves = mapOf<String, Int?>()
+    private val imported = kind == Kind.IMPORTED
+    private val epub by lazy { bookOf(*Array(book.getValue("chapters").jsonPrimitive.int) { story("Chapter ${it + 1}", "What chapter ${it + 1} tells") }) }
+    private val file by lazy { addressesOf(epub) }
+
     private val clock = TestClock()
     private val start = clock.now
     private val service = Service()
     private val url = if (imported) "txt:sha256:" + "a".repeat(64) else book.getValue("url").jsonPrimitive.content
     private val source = if (imported) LOCAL_SOURCE_ID else SOURCE
     private val novelId = SyncIds.novelId(if (imported) LocalBooks.SOURCE_ID else SOURCE, url)
-    private fun chapterUrl(c: Int) = if (imported) "$url/$c" else "/c/$c"
+    private fun chapterUrl(c: Int, moved: Boolean = true) = when (kind) {
+        Kind.WEB -> "/c/$c"
+        Kind.IMPORTED -> "$url/$c"
+        Kind.EPUB -> if (moved) file.addresses[c - 1] else "$url/${c - 1}"
+    }
+    private fun isLasting(resume: SyncRecord.Resume) = file.addresses.any { SyncIds.chapterId(novelId, it) == resume.chapterId }
+    private fun chapterAt(url: String): Int =
+        if (kind == Kind.EPUB) sourceChapterPlace(this.url, url)?.let { it + 1 } ?: (file.addresses.indexOf(url) + 1) else url.substringAfterLast('/').toInt()
 
     /** Stands in for the service: the last writer of each field wins, by its clock. */
     private inner class Service : SyncRemote {
@@ -116,6 +137,20 @@ class ContinueSyncVectorsTest(
         val install = LibraryInstall(service, Random(name.length.toLong()), Random(name.length + 1L), clock = clock)
         private var runner = runner()
         private var signedIn = false
+        var moved = false
+            private set
+
+        /** It is at the old numbers and has heard of something at a lasting address, which says nothing to it yet. */
+        var behind = false
+        fun address(c: Int) = chapterUrl(c, moved)
+
+        /** What the app does in the background, or once the book is here. */
+        fun move() {
+            moved = true
+            behind = false
+            val row = install.long("SELECT id FROM novels WHERE url = ?", url) ?: return
+            install.download(NovelEntity(id = row, sourceId = source, url = url, title = "Vectors"), epub, file, move = true)
+        }
 
         private fun runner() = SyncRunner(
             install.database, test.backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), { service },
@@ -176,13 +211,17 @@ class ContinueSyncVectorsTest(
         fun store(inLibrary: Boolean) {
             val row = install.long("SELECT id FROM novels WHERE url = ?", url)
                 ?: install.save(NovelEntity(sourceId = source, url = url, title = "Vectors", favorite = inLibrary))
-            list(row, chapters)
+            if (kind != Kind.EPUB) list(row, chapters)
+            else if (install.long("SELECT 1 FROM chapters WHERE novelId = ?", row) == null) {
+                install.numbered(NovelEntity(id = row, sourceId = source, url = url, title = "Vectors"), epub)
+                if (moved) move()
+            }
         }
 
         fun list(row: Long, count: Int) {
             for (c in 1..count) {
-                if (install.long("SELECT id FROM chapters WHERE novelId = ? AND url = ?", row, chapterUrl(c)) == null) {
-                    install.save(ChapterEntity(novelId = row, url = chapterUrl(c), name = "Chapter $c", chapterNumber = c.toFloat()))
+                if (install.long("SELECT id FROM chapters WHERE novelId = ? AND url = ?", row, address(c)) == null) {
+                    install.save(ChapterEntity(novelId = row, url = address(c), name = "Chapter $c", chapterNumber = c.toFloat()))
                 }
             }
         }
@@ -220,12 +259,12 @@ class ContinueSyncVectorsTest(
                     chosen = selectContinueChapter(rows, resume)?.url
                 }
             }
-            return chosen?.substringAfterLast('/')?.toInt()
+            return chosen?.let(::chapterAt)
         }
 
         fun history(): List<Int> = install.database.sql.query(
             "SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC", listOf(novel),
-        ) { it.text(0)!!.substringAfterLast('/').toInt() }
+        ) { chapterAt(it.text(0)!!) }
 
         fun held(): Int = install.long("SELECT COUNT(*) FROM chapter_holds WHERE kind = 'OUT' AND reason != 'DISPLACED'")!!.toInt()
 
@@ -239,12 +278,12 @@ class ContinueSyncVectorsTest(
         /** Holds a claim of [chapter], made at [openedAt], until its link is verified. */
         fun hold(chapter: Int, openedAt: Long) {
             install.exec(
-                "INSERT OR REPLACE INTO chapter_addresses VALUES (?, ?, 0, ?, 0, NULL, 0, 1, 0, 0, 0)", SOURCE, url, chapterUrl(chapter),
+                "INSERT OR REPLACE INTO chapter_addresses VALUES (?, ?, 0, ?, 0, NULL, 0, 1, 0, 0, 0)", SOURCE, url, address(chapter),
             )
             val id = novelId
             install.sync {
                 val edit = SyncEdit.PutResume(
-                    id, SyncIds.chapterId(id, chapterUrl(chapter)), chapterTitle = "Chapter $chapter", chapterNumber = chapter.toDouble(),
+                    id, SyncIds.chapterId(id, address(chapter)), chapterTitle = "Chapter $chapter", chapterNumber = chapter.toDouble(),
                 )
                 queueAt(edit, Hlc(openedAt, 0, state()!!.deviceId), openedAt)
             }
@@ -253,11 +292,25 @@ class ContinueSyncVectorsTest(
         }
     }
 
-    @Test fun timeline() = runTest {
+    @Test fun timeline() {
+        if (kind != Kind.EPUB) return play(emptyMap())
+        // The move changes nothing of what Continue opens, whenever it comes: on one device beside an old one, and on both.
+        val last = vector.getValue("steps").jsonArray.size
+        val plans = listOf(-1 to -1, null to null) + (0 until last).flatMap { listOf(it to null, null to it, it to -1, -1 to it, it to it) }
+        val failures = plans.mapNotNull { (phone, desktop) ->
+            runCatching { ContinueSyncVectorsTest(name, vector, book, kind).play(mapOf("phone" to phone, "desktop" to desktop)) }
+                .exceptionOrNull()?.let { "phone moves at $phone, desktop at $desktop: ${it.message}" }
+        }
+        assertEquals("${failures.size} of ${plans.size}\n" + failures.take(60).joinToString("\n"), 0, failures.size)
+    }
+
+    private fun play(moves: Map<String, Int?>) = runTest {
+        this@ContinueSyncVectorsTest.moves = moves
         val listed = vector["chapters"]?.jsonObject
         val devices = listOf("phone", "desktop").associateWith { name ->
             Device(name, this, listed?.get(name)?.jsonPrimitive?.int ?: book.getValue("chapters").jsonPrimitive.int)
         }
+        for ((name, device) in devices) if (moves[name] == -1) device.move()
         // Both devices add the book and sync once, unless the case says who has it from the start. A device in
         // `outside` stores it without adding it, and syncs before the account has it.
         val library = vector["library"]?.jsonArray?.map { it.jsonPrimitive.content } ?: listOf("phone", "desktop")
@@ -296,29 +349,32 @@ class ContinueSyncVectorsTest(
             fun expect(what: String, expected: Any?, actual: Any?) {
                 if (expected != actual) wrong += "$label: $what is $actual, the file says $expected"
             }
+            for ((name, device) in devices) if (moves[name] == index) device.move()
+            // What a device does that could not know of the other one's reading is no part of the case any more.
+            if (device?.behind == true && action !in setOf("sync", "fetch")) break
             val before = service.pushed.size
             when (action) {
                 "open" -> if (step["incognito"]?.jsonPrimitive?.boolean == true) {
                     // The reader keeps no History there; what it saves of the chapter is marked as private.
                     val incognito = IncognitoSwitch(device!!.install.database)
                     incognito.set(true)
-                    device.install.exec("UPDATE chapters SET readProgress = 0.3 WHERE novelId = ? AND url = ?", device.novel, chapterUrl(chapter!!))
+                    device.install.exec("UPDATE chapters SET readProgress = 0.3 WHERE novelId = ? AND url = ?", device.novel, device.address(chapter!!))
                     incognito.set(false)
                 } else {
                     val chosen = step["chosenBefore"]?.jsonPrimitive?.long ?: 0L
-                    device!!.install.open(device.novel, chapterUrl(chapter!!), clock.now - chosen)
+                    device!!.install.open(device.novel, device.address(chapter!!), clock.now - chosen)
                     opened[device.name] = clock.now
                     if (step["unnoted"]?.jsonPrimitive?.boolean == true) device.install.exec("DELETE FROM sync_changes WHERE kind = 'resume'")
                 }
                 "read" -> for (c in step.getValue("chapters").jsonArray) {
                     device!!.install.exec(
                         "UPDATE chapters SET read = 1, readProgress = 1, firstReadAt = ? WHERE novelId = ? AND url = ?",
-                        clock.now / 1000 * 1000, device.novel, chapterUrl(c.jsonPrimitive.int),
+                        clock.now / 1000 * 1000, device.novel, device.address(c.jsonPrimitive.int),
                     )
                 }
                 "scroll" -> device!!.install.exec(
                     "UPDATE chapters SET readProgress = ? WHERE novelId = ? AND url = ?",
-                    step.getValue("fraction").jsonPrimitive.content.toDouble(), device.novel, chapterUrl(chapter!!),
+                    step.getValue("fraction").jsonPrimitive.content.toDouble(), device.novel, device.address(chapter!!),
                 )
                 "list" -> device!!.list(device.novel, step.getValue("chapters").jsonPrimitive.int)
                 "add" -> device!!.add()
@@ -352,10 +408,12 @@ class ContinueSyncVectorsTest(
                     step["account"]?.let {
                         val id = novelId
                         val place = (service.records[RecordRef(RecordKind.RESUME, id)] as? SyncRecord.Resume)?.chapterId
-                        expect("the account's place", it.jsonPrimitive.int, (1..20).firstOrNull { c -> SyncIds.chapterId(id, chapterUrl(c)) == place })
+                        expect("the account's place", it.jsonPrimitive.int, (1..book.getValue("chapters").jsonPrimitive.int + if (kind == Kind.EPUB) 0 else 8).firstOrNull { c ->
+                            listOf(true, false).any { moved -> SyncIds.chapterId(id, chapterUrl(c, moved)) == place }
+                        })
                     }
                     step["continue"]?.jsonObject?.forEach { (name, c) ->
-                        expect("Continue on the $name", c.jsonPrimitive.int, devices.getValue(name).continues())
+                        if (!devices.getValue(name).behind) expect("Continue on the $name", c.jsonPrimitive.int, devices.getValue(name).continues())
                     }
                     step["history"]?.jsonObject?.forEach { (name, list) ->
                         var lines = list.jsonArray.map { it.jsonPrimitive.int }
@@ -369,10 +427,15 @@ class ContinueSyncVectorsTest(
                 }
                 else -> error("Unknown step $action")
             }
-            step["sendsResume"]?.let {
+            if (device != null && kind == Kind.EPUB && !device.moved && action in setOf("sync", "fetch", "signIn", "restart")) {
+                device.behind = device.behind || service.records.values.any { it is SyncRecord.ChapterState && hasLastingAddress(it.chapterUrl) || it is SyncRecord.Resume && isLasting(it) }
+                if (device.behind && service.pushed.drop(before).any { it is SyncEdit.PutResume }) break
+            }
+            step["sendsResume"]?.takeIf { device?.behind != true }?.let {
                 expect("a claim sent", it.jsonPrimitive.boolean, service.pushed.drop(before).any { edit -> edit is SyncEdit.PutResume })
             }
         }
+        devices.values.forEach { it.install.database.close() }
         assertEquals("$name:\n" + wrong.joinToString("\n"), 0, wrong.size)
     }
 
@@ -380,7 +443,7 @@ class ContinueSyncVectorsTest(
         private const val SOURCE = 17L
 
         @JvmStatic
-        @Parameterized.Parameters(name = "{0} imported={3}")
+        @Parameterized.Parameters(name = "{0} {3}")
         fun vectors(): List<Array<Any>> = listOf("continue-sync-vectors.json", "continue-sync-vectors-extra.json").flatMap { file ->
             val root = Json.parseToJsonElement(
                 checkNotNull(ContinueSyncVectorsTest::class.java.getResource("/$file")) { "Missing $file" }.readText(),
@@ -391,8 +454,11 @@ class ContinueSyncVectorsTest(
                 val name = vector.getValue("name").jsonPrimitive.content
                 val words = vector.getValue("steps").jsonArray.map { step -> step.jsonObject.getValue("do").jsonPrimitive.content }
                 // An imported book's links are never shared, and no claim of one is held for them.
-                val both = if ("share" in words || "hold" in words) listOf(false) else listOf(false, true)
-                both.map { imported -> arrayOf<Any>(name, vector, book, imported) }
+                val held = "share" in words || "hold" in words
+                // Nor of an EPUB from a source, whose list also is the same on all devices that have the file.
+                val listed = "list" in words || "chapters" in vector
+                listOfNotNull(Kind.WEB, Kind.IMPORTED.takeUnless { held }, Kind.EPUB.takeUnless { held || listed })
+                    .map { kind -> arrayOf(name, vector, book, kind) }
             }
         }
     }

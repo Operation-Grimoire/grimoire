@@ -48,10 +48,8 @@ class SourceEditionTest {
 
     /** The rows by the positions of [book]. */
     private fun match(rows: List<ChapterEntity>, book: ParsedBook, known: Map<Long, SourceChapterEntity> = emptyMap()): List<Long?> {
-        val changes = matchEdition(URL, rows, known, book)
-        assertEquals("The address is the position", book.chapters.indices.map { "$URL/$it" }, changes.map { it.url })
-        assertEquals(book.chapters.indices.map { it + 1f }, changes.map { it.number })
-        return changes.map { it.row?.id }
+        val found = matchEdition(URL, rows, known, book.chapters, book.titles())
+        return book.chapters.indices.map { found[it]?.id }
     }
 
     private fun match(old: ParsedBook, new: ParsedBook) = match(rowsOf(old), new, knownOf(old))
@@ -159,8 +157,8 @@ class SourceEditionTest {
             phone.download(novel, bookOf(*next.toTypedArray()))
             assertEquals(next.map(original::indexOf), shown())
             assertEquals(12L, phone.long("SELECT count(*) FROM chapters"))
-            assertEquals(next.indices.map { "$URL/$it" }.toSet(),
-                phone.database.sql.query("SELECT url FROM chapters") { it.text(0)!! }.filterNot(::isAbsentChapter).toSet())
+            assertEquals(addressesOf(bookOf(*next.toTypedArray())).addresses,
+                phone.database.sql.query("SELECT url FROM chapters ORDER BY chapterNumber, id") { it.text(0)!! }.filterNot(::isAbsentChapter))
         }
     }
 
@@ -170,14 +168,15 @@ class SourceEditionTest {
         val novel = phone.novel()
         phone.download(novel, bookOf(story("Forest"), story("River"), story("Hills")))
         phone.exec("UPDATE chapters SET read = 1 WHERE name = 'River'")
-        phone.open(novel.id, "$URL/1", 1000)
+        phone.open(novel.id, phone.text("SELECT url FROM chapters WHERE name = 'River'")!!, 1000)
         phone.download(novel, bookOf(story("Meadow")))
         assertEquals(listOf("River", "Meadow"), phone.database.sql.query("SELECT name FROM chapters ORDER BY id") { it.text(0) })
         val history = phone.text("SELECT chapterUrl FROM reading_history")!!
         assertTrue(isAbsentChapter(history))
         assertEquals(history, phone.text("SELECT url FROM chapters WHERE name = 'River'"))
         phone.download(novel, bookOf(story("Meadow"), story("River")))
-        assertEquals("$URL/1" to "$URL/1", phone.text("SELECT chapterUrl FROM reading_history") to phone.text("SELECT url FROM chapters WHERE read = 1"))
+        val now = addressesOf(bookOf(story("Meadow"), story("River"))).addresses[1]
+        assertEquals(now to now, phone.text("SELECT chapterUrl FROM reading_history") to phone.text("SELECT url FROM chapters WHERE read = 1"))
     }
 
     @Test fun theSameFileWithVeryManyChaptersIsRecognized() {
@@ -208,6 +207,7 @@ class SourceEditionTest {
         phone.exec("ALTER TABLE sync_chapter_states DROP COLUMN readingAt")
         MIGRATION_43_44.migrate(phone.database.support)
         io.grimoire.app.data.local.MIGRATION_44_45.migrate(phone.database.support)
+        io.grimoire.app.data.local.MIGRATION_45_46.migrate(phone.database.support)
         assertNull(phone.database.roomAccepts())
         phone.start()
         val id = SyncIds.chapterId(novelId, "$URL/0")
@@ -223,13 +223,15 @@ class SourceEditionTest {
     @Test fun aBackupOfAnotherEditionLeavesTheTextHereAlone() {
         val phone = device()
         val novel = phone.novel()
-        phone.download(novel, bookOf(story("Preface"), story("Forest")))
-        val here = listOf(chapter(0, "Preface"), chapter(1, "Forest"))
+        val book = bookOf(story("Preface"), story("Forest"))
+        phone.download(novel, book)
+        val addresses = addressesOf(book).addresses
+        val here = listOf(chapter(0, "Preface"), chapter(1, "Forest")).mapIndexed { at, row -> row.copy(url = addresses[at]) }
         fun restored(vararg backup: BackupChapter) = ofThisEdition(phone.database.sql, novel.id, here, backup.toList())
         val forest = BackupChapter("$URL/0", "Forest", chapterNumber = 1f, read = true, readProgress = 1f, readAnchorItemIndex = 12, readAnchorItemOffset = 40)
         // Also from another position, but no two of them to one row.
-        for (from in 0..1) assertEquals("$URL/1" to 2f, restored(forest.copy(url = "$URL/$from")).single().run { url to chapterNumber })
-        assertEquals(1, restored(forest, forest.copy(url = "$URL/1")).count { it.url == "$URL/1" })
+        for (from in 0..1) assertEquals(addresses[1] to 2f, restored(forest.copy(url = "$URL/$from")).single().run { url to chapterNumber })
+        assertEquals(1, restored(forest, forest.copy(url = "$URL/1")).count { it.url == addresses[1] })
         val old = forest.copy(name = "River")
         val aside = restored(old).single()
         assertTrue(isAbsentChapter(aside.url))

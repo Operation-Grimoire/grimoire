@@ -83,7 +83,9 @@ internal class ExchangeBook private constructor(
     companion object {
         fun read(sql: SyncSql, localId: Long, persist: Boolean = true): ExchangeBook? {
             val (source, url, imported) = sql.query(
-                "SELECT sourceId,url,sourceId=0 OR EXISTS(SELECT 1 FROM novel_files WHERE novelId=n.id) FROM novels n WHERE id=?",
+                // The file of a source book can be gone. What its chapters are known by stays.
+                "SELECT sourceId,url,sourceId=0 OR EXISTS(SELECT 1 FROM novel_files WHERE novelId=n.id) OR EXISTS(SELECT 1 FROM " +
+                    "source_chapter_identities k JOIN chapters c ON c.id=k.chapterId WHERE c.novelId=n.id) FROM novels n WHERE id=?",
                 listOf(localId),
             ) { Triple(it.long(0)!!, it.text(1)!!, it.long(2) == 1L) }.singleOrNull() ?: return null
             val rows = sql.query("SELECT id,url,name,chapterNumber,locked FROM chapters WHERE novelId=?", listOf(localId)) {

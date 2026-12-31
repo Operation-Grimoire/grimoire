@@ -183,7 +183,7 @@ class BookImporterTest {
             val listed = chapters.getChapterMetadataOnce(novel)
             assertEquals(expected.toList(), listed.map { row -> rows.indexOfFirst { it.id == row.id }.let { if (it < 0) "new" else "$it" } })
             assertEquals(expected.indices.map { it + 1f }, listed.map { it.chapterNumber })
-            assertEquals(expected.indices.map { "$url/$it" }, listed.map { it.url })
+            assertTrue(listed.all { hasLastingAddress(it.url) })
             for (row in listed) body[row.id]?.let { assertEquals(it, text(row.id)) }
             for (row in chapters.getChaptersOnce(novel)) if (row.id !in rows.map { it.id }) {
                 assertFalse(row.read)
@@ -597,7 +597,7 @@ class BookImporterTest {
     private suspend fun textOf(chapter: ChapterEntity) =
         decodeChapterContent(database.chapterDao().getContent(chapter.id)!!).map { (it.content as? PageContent.Text)?.text }
 
-    private fun updater() = BookTextUpdater(database, files, BookChapterWriter(database, images))
+    private fun updater() = BookTextUpdater(database, files, BookChapterWriter(database, images), images)
 
     @Test fun aBookInTheLibraryGetsTheTextItLacked() = runBlocking {
         val novel = import(epub(text = "Some words.</p><div>And a letter.</div><p>The rest.", illustrated = true))

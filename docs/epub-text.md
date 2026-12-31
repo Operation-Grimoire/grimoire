@@ -4,6 +4,8 @@
 
 "Letters" are those of a reading place ([reading-anchors.md](reading-anchors.md)): UTF-16 units that are not white space. An image counts 500.
 
+Which documents are chapters, and their addresses, is in [epub-chapters.md](epub-chapters.md).
+
 The rule is code that both apps can use: package `io.grimoire.reading.epub` in `:reading-core` (`EpubDocument`). It reads documents with the HTML parser of jsoup 1.17.2, not with an XML parser, so that broken documents give the same letters everywhere.
 
 ## 1. Which text counts

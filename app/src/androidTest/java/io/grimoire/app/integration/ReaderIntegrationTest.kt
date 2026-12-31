@@ -56,6 +56,8 @@ import io.grimoire.app.MainActivity
 import io.grimoire.app.R
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.SourceShelf
+import io.grimoire.app.data.book.hasLastingAddress
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.withDownloadSpace
 import io.grimoire.app.data.local.RoomReadingCheckpointDao
@@ -2787,7 +2789,8 @@ class ReaderIntegrationTest {
         expectCopy("Second chapter saved offline.")
     }
 
-    private fun restoreNavigation(nav: NavHostController) {
+    /** Gives the controller of the new screen: that of [nav] is gone with its Activity. */
+    private fun restoreNavigation(nav: NavHostController): NavHostController {
         val screen = requireNotNull(activity)
         // Cross the saved-state boundary without keeping the Activity, ViewModel or any in-memory arguments.
         val parcel = android.os.Parcel.obtain()
@@ -2801,16 +2804,18 @@ class ReaderIntegrationTest {
         screen.close()
         activity = ActivityScenario.launch(Intent(context, MainActivity::class.java))
         waitText("Integration book")
+        lateinit var restored: NavHostController
         requireNotNull(activity).onActivity { host ->
             host.setContent {
                 GrimoireTheme {
-                    val restored = rememberNavController()
+                    restored = rememberNavController()
                     androidx.compose.runtime.remember(restored) { restored.restoreState(saved) }
                     AppNavigation(navController = restored, otherDialogVisible = true)
                 }
             }
         }
         compose.waitForIdle()
+        return restored
     }
 
     @Test fun beta423ReaderDestinationRestoresIntoTheCurrentGraph() = journey("legacy-reader") {
@@ -2961,6 +2966,29 @@ class ReaderIntegrationTest {
         } finally {
             flow.value = original
         }
+    }
+
+    /** Opened before the app came to move it, and once more from a screen that still knows the chapter by its number. */
+    @Test fun aSourceBookOfAnEarlierVersionOpensAtItsChapter() = journey("numbered-book") {
+        val shelf = SourceShelf(context, db, File(context.filesDir, "books"))
+        val book = io { shelf.numbered(SourceShelf.epub(SourceShelf.PERSUASION)) }
+        val before = io { shelf.rows(book) }
+        io { db.chapterDao().setRead(before[2].id, true) }
+        val nav = navigation()
+        compose.runOnIdle { nav.openReader(readerRoute("missing.source", book.url, before[3])) }
+        waitText("The Musgroves.")
+        val after = io { shelf.listed(book) }
+        assertTrue(after.all { hasLastingAddress(it.url) })
+        assertEquals(before.map { it.id }, after.map { it.id })
+        assertEquals(listOf("Kellynch"), io { shelf.read(book) })
+        assertEquals(after[3].url, io { db.readingHistoryDao().latestForNovel(book.id).first()?.chapterUrl })
+        snapshot("numbered-book-reader")
+        val restored = restoreNavigation(nav)
+        waitText("The Musgroves.")
+        compose.runOnIdle { restored.popBackStack() }
+        compose.runOnIdle { restored.openReader(readerRoute("missing.source", book.url, before[5].copy(id = -1))) }
+        waitText("The Cobb.")
+        assertEquals(after[5].url, io { db.readingHistoryDao().latestForNovel(book.id).first()?.chapterUrl })
     }
 
     @Test fun downloadsWaitForResumeAfterAFullDisk() = journey("downloads-space") {

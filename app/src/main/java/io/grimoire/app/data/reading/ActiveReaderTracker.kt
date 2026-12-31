@@ -43,7 +43,10 @@ class ActiveReaderTracker @Inject constructor() {
         Unit
     }
 
-    fun bookIsOpen(url: String): Boolean = synchronized(lock) { url in books }
+    fun bookIsOpen(url: String): Boolean = readersOf(url) > 0
+
+    /** How many readers have the book open, one that is only opening included. */
+    fun readersOf(url: String): Int = synchronized(lock) { books[url] ?: 0 }
     private val deferred = HashMap<Long, Boolean>()
     private val _releasedDeferred = MutableSharedFlow<DeferredChapterRelease>(
         extraBufferCapacity = 64,

@@ -101,6 +101,8 @@ class LibrarySyncServiceTest {
         ChapterEntity(novelId = novel, url = "/c/$c", name = "Chapter $c", read = read, firstReadAt = firstReadAt)
 
     private fun LibraryInstall.novelRow(n: Int): Long = checkNotNull(long("SELECT id FROM novels WHERE url = ?", "/n/$n"))
+    /** The address of the listed chapter with this name. */
+    private fun LibraryInstall.address(name: String) = checkNotNull(text("SELECT url FROM chapters WHERE name = ? AND url NOT LIKE 'absent:%'", name))
     private fun LibraryInstall.categoryRow(name: String): Long = checkNotNull(long("SELECT id FROM categories WHERE name = ?", name))
 
     /** A sync in which the service took every edit. */
@@ -146,6 +148,7 @@ class LibrarySyncServiceTest {
         val row = a.save(novel(1))
         a.download(novel(1).copy(id = row), io.grimoire.app.data.book.bookOf(io.grimoire.app.data.book.story("Forest"), river))
         a.synced()
+        val old = a.address("Forest")
         a.exec("UPDATE chapters SET read=1,firstReadAt=? WHERE name='Forest'", System.currentTimeMillis() - 5000)
         a.save(novel(2))
         assertTrue(a.edits().any { it is SyncEdit.PutChapterState && it.chapterTitle == "Forest" })
@@ -159,12 +162,12 @@ class LibrarySyncServiceTest {
         fresh.synced()
         assertEquals(1L, fresh.long("SELECT favorite FROM novels WHERE url='/n/2'"))
         assertEquals("Sent once", 1, observed.count { "Forest" in it })
-        assertEquals("/n/1/0", fresh.text("SELECT chapterUrl FROM sync_chapter_states WHERE chapterTitle='Forest' AND read=1"))
+        assertEquals(old, fresh.text("SELECT chapterUrl FROM sync_chapter_states WHERE chapterTitle='Forest' AND read=1"))
         val book = novel(1).copy(id = fresh.novelRow(1))
         fresh.download(book, io.grimoire.app.data.book.bookOf(river))
         repeat(2) { fresh.synced(); a.synced() }
         for (phone in listOf(a, fresh)) {
-            assertEquals(0L, phone.long("SELECT read FROM chapters WHERE name='River' AND url='/n/1/0'"))
+            assertEquals(0L, phone.long("SELECT read FROM chapters WHERE name='River' AND url NOT LIKE 'absent:%'"))
             assertEquals(0L, phone.long("SELECT count(*) FROM chapters WHERE name='River' AND (read=1 OR readProgress>0)"))
             phone.assertQuiet()
         }
@@ -314,25 +317,28 @@ class LibrarySyncServiceTest {
         val title = if (rename) "Pines" else "Forest"
         val last = io.grimoire.app.data.book.bookOf(preface, river, io.grimoire.app.data.book.story(title, "Story of Forest"))
         val key = SyncIds.novelId(SOURCE, book.url)
-        fun chapter(index: Int) = SyncIds.chapterId(key, "/n/1/$index")
+        fun chapter(url: String) = SyncIds.chapterId(key, url)
         a.download(book, io.grimoire.app.data.book.bookOf(forest, river))
         a.synced()
         val row = checkNotNull(a.long("SELECT id FROM chapters WHERE name='Forest'"))
-        a.open(book.id, "/n/1/0", System.currentTimeMillis())
+        val before = a.address("Forest")
+        a.open(book.id, before, System.currentTimeMillis())
         if (lost) {
             lose = true
             assertTrue(runCatching { a.synced() }.exceptionOrNull() is io.grimoire.reading.sync.SyncRemoteException)
         }
         val start = a.queue().single { it.edit is SyncEdit.PutResume }
         assertEquals(lost, start.batch != null)
-        assertEquals(chapter(0), (start.edit as SyncEdit.PutResume).chapterId)
+        assertEquals(chapter(before), (start.edit as SyncEdit.PutResume).chapterId)
         a.download(book, io.grimoire.app.data.book.bookOf(preface, forest, river))
         val first = a.queue().filter { it.edit is SyncEdit.PutResume }
         if (lost) assertEquals(start, first.single { it.batch != null })
-        assertEquals(chapter(1), (first.last().edit as SyncEdit.PutResume).chapterId)
+        assertEquals(chapter(a.address("Forest")), (first.last().edit as SyncEdit.PutResume).chapterId)
         a.download(book, last)
-        assertEquals(row, a.long("SELECT id FROM chapters WHERE url='/n/1/2' AND name=?", title))
-        assertEquals("/n/1/2", a.text("SELECT chapterUrl FROM reading_history WHERE novelId=?", book.id))
+        val now = a.address(title)
+        assertEquals(3, setOf(before, now, a.address("Preface")).size)
+        assertEquals(row, a.long("SELECT id FROM chapters WHERE url=?", now))
+        assertEquals(now, a.text("SELECT chapterUrl FROM reading_history WHERE novelId=?", book.id))
         if (lost) assertEquals(start, a.queue().single { it.batch != null && it.edit is SyncEdit.PutResume })
         repeat(2) { a.synced() }
 
@@ -349,9 +355,9 @@ class LibrarySyncServiceTest {
             val runner = SyncRunner(fresh.database, this, SyncDevice(SyncDevice.Platform.ANDROID, "1"), { remote })
             runner.resumeTargetFor(SOURCE, book.url)?.resume
         }
-        assertEquals("Continue on the fresh phone, stored $stored", chapter(2), target?.chapterId)
-        assertEquals("/n/1/2", fresh.text("SELECT chapterUrl FROM reading_history WHERE novelId=?", fresh.novelRow(1)))
-        assertEquals(chapter(2), stored.chapterId)
+        assertEquals("Continue on the fresh phone, stored $stored", chapter(now), target?.chapterId)
+        assertEquals(now, fresh.text("SELECT chapterUrl FROM reading_history WHERE novelId=?", fresh.novelRow(1)))
+        assertEquals(chapter(now), stored.chapterId)
         assertEquals(title, stored.chapterTitle)
     }
 

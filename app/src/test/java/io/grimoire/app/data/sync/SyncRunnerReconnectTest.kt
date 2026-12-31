@@ -114,7 +114,7 @@ class SyncRunnerReconnectTest {
         runCurrent()
         runner.syncNow()
         runCurrent()
-        assertEquals(73L, install.long("SELECT round(readProgress*100) FROM chapters WHERE url='/tales/1' AND name='Forest'"))
+        assertEquals(73L, install.long("SELECT round(readProgress*100) FROM chapters WHERE chapterNumber=2 AND name='Forest'"))
         assertFalse(remote.sent.any { (it.edit as? SyncEdit.PutChapterState)?.progress?.fraction == 0.73 })
         runner.leave()
     }

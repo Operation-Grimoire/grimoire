@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "EPUB books from sources now have the same chapters on phone and computer, so read marks and your place land on the right chapter. Update Grimoire on all your devices."
+    }
+  ],
+  "desktop": []
+}

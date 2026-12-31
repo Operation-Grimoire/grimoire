@@ -3,7 +3,9 @@ package io.grimoire.app.data.epub
 import io.grimoire.app.data.book.BookImportFailure
 import io.grimoire.app.data.book.BookPage
 import io.grimoire.app.data.book.UnreadableBookException
-import io.grimoire.app.data.book.withEachPlaceOnce
+import io.grimoire.app.data.book.readingOrder
+import io.grimoire.reading.epub.EpubLimits
+import io.grimoire.reading.epub.EpubTestBook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -66,20 +68,30 @@ class EpubParserTest {
         assertEquals(1, parse(EpubLimits(document = 10_000), *book("OEBPS/a.xhtml" to long)).chapters.size)
         for ((limits, entries) in listOf(
             EpubLimits(document = 4_000) to book("OEBPS/a.xhtml" to long),
-            // One entry, listed again and again.
-            EpubLimits(book = 20_000) to book("OEBPS/a.xhtml" to long, spine = "a a a a a"),
-            EpubLimits(book = 20_000) to book(
-                "OEBPS/a.xhtml" to "<html><body><p>Text</p>${"<img src='p.png'/>".repeat(5)}</body></html>", "OEBPS/p.png" to "x".repeat(5_000),
-            ),
+            EpubLimits(book = 9_000) to book("OEBPS/a.xhtml" to long, "OEBPS/b.xhtml" to long, spine = "a b", manifest = "<item id='b' href='b.xhtml'/>"),
         )) {
             val refused = assertThrows(UnreadableBookException::class.java) { parse(limits, *entries) }
             assertEquals(BookImportFailure.ADD_FAILED, refused.failure)
         }
-        // Of an image that is too large only the image is missing.
-        val pages = parse(EpubLimits(image = 100), *book("OEBPS/a.xhtml" to "<html><body><p>Text</p><img src='p.png'/></body></html>", "OEBPS/p.png" to "x".repeat(101)))
-            .chapters.single().pages
-        assertEquals(listOf(BookPage.Text("Text")), pages)
+        // One document, listed again and again, is one chapter and read once.
+        assertEquals(1, parse(EpubLimits(book = 9_000), *book("OEBPS/a.xhtml" to long, spine = "a a a a a")).chapters.size)
+        // An image is unpacked when it is stored. With one that is too large the book is refused then.
+        val image = parse(EpubLimits(image = 100), *book("OEBPS/a.xhtml" to "<html><body><p>Text</p><img src='p.png'/></body></html>", "OEBPS/p.png" to "x".repeat(101)))
+            .chapters.single().pages.last() as BookPage.Image
+        assertEquals(BookImportFailure.ADD_FAILED, assertThrows(UnreadableBookException::class.java) { image.bytes }.failure)
         assertEquals(1, parse(EpubLimits(), *book("OEBPS/a.xhtml" to short)).chapters.size)
+    }
+
+    /** The chapters are those of every other app. */
+    @Test fun `the test books of all apps`() {
+        for (book in EpubTestBook.all()) {
+            val chapters = try {
+                EpubParser.parse(book.write(temporary.newFile()), null).chapters.map { it.href to it.title }
+            } catch (_: UnreadableBookException) {
+                null
+            }
+            assertEquals(book.name, book.chapters, chapters)
+        }
     }
 
     /** What the file says of the size of an entry need not be true. */
@@ -154,11 +166,11 @@ class EpubParserTest {
         assertEquals(
             listOf(
                 "OEBPS/Text/ch%2001.xhtml#start", "OEBPS/Text/%E7%AC%AC1%E7%AB%A0.xhtml#%E7%AF%80%201", "c.xhtml",
-                "OEBPS/toc/nav.xhtml#here", "OEBPS/Text/d.xhtml", "OEBPS/Text/ch%2001.xhtml#start",
+                "OEBPS/toc/nav.xhtml#here", "OEBPS/Text/d.xhtml",
             ),
             parsed.chapters.map { it.href },
         )
-        assertEquals(5, parsed.withEachPlaceOnce().chapters.size)
+        assertEquals(listOf(0, 1, 2, 3, 4, 0), parsed.readingOrder().map { it.chapter })
     }
 
     @Test fun `an EPUB 2 places its chapters by the NCX`() {
@@ -190,7 +202,7 @@ class EpubParserTest {
             "art/pic 1.png" to "png",
         )
         assertEquals(listOf("Contents", "A name", "Chapter 3"), parsed.chapters.map { it.title })
-        assertEquals(listOf("Chapter 1", "Start of Content", "Chapter 3"), parsed.chapters.map { it.earlier!!.title })
+        assertEquals(listOf("Chapter 1", "Start of Content", "Chapter 3"), parsed.readingOrder().map { it.title })
         assertEquals(listOf(BookPage.Text("Text"), "png"), parsed.chapters[1].pages.map { if (it is BookPage.Image) it.bytes.decodeToString() else it })
     }
 

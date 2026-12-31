@@ -2,6 +2,7 @@ package io.grimoire.app.data.local
 
 import android.util.Log
 import io.grimoire.api.source.SourceInfo
+import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.preferences.PreferenceStore
 import io.grimoire.app.extension.ExtensionManager
@@ -42,7 +43,7 @@ class SourceIdMigrator @Inject constructor(
         // awaitReady() swallows an initial scan failure; refresh() must succeed here.
         extensionManager.refresh()
         return extensionManager.extensions.value.map {
-            InstalledSourceIdentity(it.id, it.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl)
+            InstalledSourceIdentity(it.id, it.source?.javaClass?.getAnnotation(SourceInfo::class.java)?.baseUrl, it.source?.let { source -> source is EpubSource })
         }
     }
 }

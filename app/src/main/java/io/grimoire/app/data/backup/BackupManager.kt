@@ -27,6 +27,7 @@ import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.NuBookmarkEntity
 import io.grimoire.app.data.local.entity.RepoEntity
+import io.grimoire.reading.epub.NumberingApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -437,7 +438,10 @@ class BackupManager @Inject constructor(
             novelCount++
             val repeated = repeats[key(savedNovel)].orEmpty()
             val accepted = if (novel.chapters.isEmpty()) 0 else database.restoreChapters(
-                effectiveId, novel.chapters, RestoreOrigin(digest, index, repeated, importedAt, occurrences),
+                effectiveId, novel.chapters, RestoreOrigin(
+                    digest, index, repeated, importedAt, occurrences, NumberingApp.ofBackup(backup.appVersionName),
+                    epub = sources.firstOrNull { it.id == novel.sourceId }?.epub,
+                ),
             )
             chapterCount += accepted
             reviewed += novel.chapters.size - accepted

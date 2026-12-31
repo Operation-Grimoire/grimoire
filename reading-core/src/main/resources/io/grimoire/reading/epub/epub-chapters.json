@@ -1,0 +1,950 @@
+[
+  {
+    "name": "nested contents",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>nested contents</dc:title></metadata><manifest><item id=\"d0\" href=\"part1.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d2\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/><itemref idref=\"d2\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"landmarks\"><ol><li><a href=\"a.xhtml\">Start here</a></li></ol></nav><nav epub:type=\"toc\"><ol><li><a href=\"part1.xhtml\">Part One</a><ol><li><a href=\"a.xhtml#s1\">Dawn</a></li><li><a href=\"b.xhtml\">Noon</a></li></ol></li></ol></nav></body></html>",
+      "OEBPS/part1.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h1>Part One</h1></body></html>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Noon</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/part1.xhtml",
+        "title": "Part One"
+      },
+      {
+        "address": "OEBPS/a.xhtml#s1",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/b.xhtml",
+        "title": "Noon"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/part1.xhtml",
+        "titles": [
+          "Part One"
+        ],
+        "address": "OEBPS/part1.xhtml"
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Start here",
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#s1"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#s1"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "no contents",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>no contents</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d2\" href=\"c.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/><itemref idref=\"d2\"/></spine></package>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>Noon</title></head><body><p>Some words of a story.</p></body></html>",
+      "OEBPS/c.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/b.xhtml",
+        "title": "Noon"
+      },
+      {
+        "address": "OEBPS/c.xhtml",
+        "title": "Chapter 3"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1",
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      },
+      {
+        "file": "OEBPS/c.xhtml",
+        "titles": [
+          "Chapter 3"
+        ],
+        "address": "OEBPS/c.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      },
+      {
+        "file": "OEBPS/c.xhtml",
+        "titles": [
+          "Chapter 3"
+        ],
+        "address": "OEBPS/c.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "several chapters in one file",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>several chapters in one file</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml#c1\">Dawn</a></li><li><a href=\"a.xhtml#c2\">Noon</a></li><li><a href=\"b.xhtml#c3\">Dusk</a></li></ol></nav></body></html>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2 id=\"c1\">Dawn</h2><p>Some words of a story.</p><h2 id=\"c2\">Noon</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p><h2 id=\"c3\">Dusk</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml#c1",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/b.xhtml#c3",
+        "title": "Noon · Dusk"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#c1"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Dusk",
+          "Noon · Dusk"
+        ],
+        "address": "OEBPS/b.xhtml#c3"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#c1"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Dusk"
+        ],
+        "address": "OEBPS/b.xhtml#c3"
+      }
+    ]
+  },
+  {
+    "name": "cover, title page and part pages",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>cover, title page and part pages</dc:title></metadata><manifest><item id=\"d0\" href=\"cover.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"title.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d2\" href=\"part.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d3\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d4\" href=\"empty.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d5\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d6\" href=\"plate.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d7\" href=\"c.png\" media-type=\"application/xhtml+xml\"/><item id=\"d8\" href=\"c.avif\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/><itemref idref=\"d2\"/><itemref idref=\"d3\"/><itemref idref=\"d4\"/><itemref idref=\"d5\"/><itemref idref=\"d6\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"part.xhtml\">Volume I</a></li><li><a href=\"a.xhtml\">Chapter 1</a></li><li><a href=\"b.xhtml\">Chapter 2</a></li></ol></nav></body></html>",
+      "OEBPS/cover.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>Cover</title></head><body><svg xmlns=\"http://www.w3.org/2000/svg\"><image xlink:href=\"c.png\"/></svg></body></html>",
+      "OEBPS/title.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>Title page</title></head><body><img src=\"c.png\"/></body></html>",
+      "OEBPS/part.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h1>Volume I</h1></body></html>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Chapter 1</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/empty.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p> </p></body></html>",
+      "OEBPS/b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Chapter 2</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/plate.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>Plate</title></head><body><img src=\"c.avif\"/></body></html>",
+      "OEBPS/c.png": {
+        "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+      },
+      "OEBPS/c.avif": "\u0001\u0002"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/cover.xhtml",
+        "title": "Cover"
+      },
+      {
+        "address": "OEBPS/title.xhtml",
+        "title": "Title page"
+      },
+      {
+        "address": "OEBPS/part.xhtml",
+        "title": "Volume I"
+      },
+      {
+        "address": "OEBPS/a.xhtml",
+        "title": "Chapter 1"
+      },
+      {
+        "address": "OEBPS/b.xhtml",
+        "title": "Chapter 2"
+      },
+      {
+        "address": "OEBPS/plate.xhtml",
+        "title": "Plate"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/cover.xhtml",
+        "titles": [
+          "Cover"
+        ],
+        "address": "OEBPS/cover.xhtml"
+      },
+      {
+        "file": "OEBPS/title.xhtml",
+        "titles": [
+          "Title page"
+        ],
+        "address": "OEBPS/title.xhtml"
+      },
+      {
+        "file": "OEBPS/part.xhtml",
+        "titles": [
+          "Volume I"
+        ],
+        "address": "OEBPS/part.xhtml"
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/a.xhtml"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Chapter 2"
+        ],
+        "address": "OEBPS/b.xhtml"
+      },
+      {
+        "file": "OEBPS/plate.xhtml",
+        "titles": [
+          "Plate"
+        ],
+        "address": "OEBPS/plate.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/title.xhtml",
+        "titles": [
+          "Title page"
+        ],
+        "address": "OEBPS/title.xhtml"
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/a.xhtml"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Chapter 2"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "odd encodings",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>odd encodings</dc:title></metadata><manifest><item id=\"d0\" href=\"第1章.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"b%20c.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d2\" href=\"old.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/><itemref idref=\"d2\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"%E7%AC%AC1%E7%AB%A0.xhtml#節 1\">Dawn</a></li><li><a href=\"b%20c.xhtml\">Noon</a></li></ol></nav></body></html>",
+      "OEBPS/第1章.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>",
+      "OEBPS/b c.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>",
+      "OEBPS/old.xhtml": {
+        "base64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGh0bWwgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGh0bWwiIHhtbG5zOmVwdWI9Imh0dHA6Ly93d3cuaWRwZi5vcmcvMjAwNy9vcHMiPjxoZWFkPjx0aXRsZT48L3RpdGxlPjxtZXRhIGNoYXJzZXQ9IndpbmRvd3MtMTI1MiIvPjwvaGVhZD48Ym9keT48aDI+Q2Fm6TwvaDI+PHA+U29tZSB3b3JkcyBvZiBhIHN0b3J5LjwvcD48L2JvZHk+PC9odG1sPg=="
+      }
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/%E7%AC%AC1%E7%AB%A0.xhtml#%E7%AF%80%201",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/b%20c.xhtml",
+        "title": "Noon"
+      },
+      {
+        "address": "OEBPS/old.xhtml",
+        "title": "Café"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/第1章.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/%E7%AC%AC1%E7%AB%A0.xhtml#%E7%AF%80%201"
+      },
+      {
+        "file": "OEBPS/b c.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b%20c.xhtml"
+      },
+      {
+        "file": "OEBPS/old.xhtml",
+        "titles": [
+          "Chapter 3",
+          "Café"
+        ],
+        "address": "OEBPS/old.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/第1章.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/%E7%AC%AC1%E7%AB%A0.xhtml#%E7%AF%80%201"
+      },
+      {
+        "file": "OEBPS/b c.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b%20c.xhtml"
+      },
+      {
+        "file": "OEBPS/old.xhtml",
+        "titles": [
+          "Café"
+        ],
+        "address": "OEBPS/old.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "package in UTF-16",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": {
+        "base64": "/v8APAA/AHgAbQBsACAAdgBlAHIAcwBpAG8AbgA9ACIAMQAuADAAIgAgAGUAbgBjAG8AZABpAG4AZwA9ACIAVQBUAEYALQAxADYAIgA/AD4APABwAGEAYwBrAGEAZwBlACAAeABtAGwAbgBzAD0AIgBoAHQAdABwADoALwAvAHcAdwB3AC4AaQBkAHAAZgAuAG8AcgBnAC8AMgAwADAANwAvAG8AcABmACIAPgA8AG0AZQB0AGEAZABhAHQAYQAgAHgAbQBsAG4AcwA6AGQAYwA9ACIAaAB0AHQAcAA6AC8ALwBwAHUAcgBsAC4AbwByAGcALwBkAGMALwBlAGwAZQBtAGUAbgB0AHMALwAxAC4AMQAvACIAPgA8AGQAYwA6AHQAaQB0AGwAZQA+AHAAYQBjAGsAYQBnAGUAIABpAG4AIABVAFQARgAtADEANgA8AC8AZABjADoAdABpAHQAbABlAD4APAAvAG0AZQB0AGEAZABhAHQAYQA+ADwAbQBhAG4AaQBmAGUAcwB0AD4APABpAHQAZQBtACAAaQBkAD0AIgBkADAAIgAgAGgAcgBlAGYAPQAiAGEALgB4AGgAdABtAGwAIgAgAG0AZQBkAGkAYQAtAHQAeQBwAGUAPQAiAGEAcABwAGwAaQBjAGEAdABpAG8AbgAvAHgAaAB0AG0AbAArAHgAbQBsACIALwA+ADwALwBtAGEAbgBpAGYAZQBzAHQAPgA8AHMAcABpAG4AZQA+ADwAaQB0AGUAbQByAGUAZgAgAGkAZAByAGUAZgA9ACIAZAAwACIALwA+ADwALwBzAHAAaQBuAGUAPgA8AC8AcABhAGMAawBhAGcAZQA+"
+      },
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml",
+        "title": "Dawn"
+      }
+    ],
+    "oldNumbersPhone": null,
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "empty and missing items",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>empty and missing items</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"gone.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d2\" href=\"hidden.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d3\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/><itemref idref=\"d2\"/><itemref idref=\"d0\"/><itemref idref=\"d3\"/></spine></package>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/hidden.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p hidden=\"\">x</p></body></html>",
+      "OEBPS/b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Noon</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/b.xhtml",
+        "title": "Noon"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1",
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      },
+      {
+        "file": "OEBPS/hidden.xhtml",
+        "titles": [
+          "Chapter 3"
+        ],
+        "address": null
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 4",
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Chapter 5",
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      },
+      {
+        "file": "OEBPS/hidden.xhtml",
+        "titles": [
+          "Chapter 3"
+        ],
+        "address": null
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "the contents page is read too",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>the contents page is read too</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"nav\"/><itemref idref=\"d0\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml\">Dawn</a></li></ol></nav></body></html>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/nav.xhtml",
+        "title": "Chapter 1"
+      },
+      {
+        "address": "OEBPS/a.xhtml",
+        "title": "Dawn"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/nav.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/nav.xhtml"
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/nav.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/nav.xhtml"
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "NCX with prefixes, and a group without a page",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>NCX with prefixes, and a group without a page</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/></manifest><spine toc=\"ncx\"><itemref idref=\"d0\"/><itemref idref=\"d1\"/></spine></package>",
+      "OEBPS/toc.ncx": "<ncx:ncx xmlns:ncx=\"http://www.daisy.org/z3986/2005/ncx/\"><ncx:navMap><ncx:navPoint><ncx:navLabel><ncx:text>Book One</ncx:text></ncx:navLabel><ncx:navPoint><ncx:navLabel><ncx:text>Dawn</ncx:text></ncx:navLabel><ncx:content src=\"a.xhtml#s\"/></ncx:navPoint></ncx:navPoint></ncx:navMap></ncx:ncx>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>",
+      "OEBPS/b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml#s",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/b.xhtml",
+        "title": "Chapter 2"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Chapter 2"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Chapter 2"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "NCX group without a page",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>NCX group without a page</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/></manifest><spine toc=\"ncx\"><itemref idref=\"d0\"/></spine></package>",
+      "OEBPS/toc.ncx": "<ncx><navMap><navPoint><navLabel><text>Book One</text></navLabel><navPoint><navLabel><text>Dawn</text></navLabel><content src=\"a.xhtml#s\"/></navPoint></navPoint></navMap></ncx>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml#s",
+        "title": "Dawn"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Book One"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      }
+    ]
+  },
+  {
+    "name": "another case in links",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>another case in links</dc:title></metadata><manifest><item id=\"d0\" href=\"Ch1.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"ch1.xhtml#s\">Dawn</a></li></ol></nav></body></html>",
+      "OEBPS/Ch1.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/ch1.xhtml#s",
+        "title": "Dawn"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/Ch1.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/ch1.xhtml#s"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/Ch1.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/ch1.xhtml#s"
+      }
+    ]
+  },
+  {
+    "name": "another case in the container",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"oebps/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>another case in the container</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/></spine></package>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml",
+        "title": "Dawn"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1",
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "a query in a link",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>a query in a link</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"a.xhtml?x=1#s\">Dawn</a></li></ol></nav></body></html>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml#s",
+        "title": "Dawn"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      }
+    ]
+  },
+  {
+    "name": "contents that lead nowhere",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>contents that lead nowhere</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/><item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/></manifest><spine toc=\"ncx\"><itemref idref=\"d0\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"gone.xhtml\">Gone</a></li></ol></nav></body></html>",
+      "OEBPS/toc.ncx": "<ncx><navMap><navPoint><navLabel><text>Dawn</text></navLabel><content src=\"a.xhtml#s\"/></navPoint></navMap></ncx>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a.xhtml#s",
+        "title": "Dawn"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1"
+        ],
+        "address": "OEBPS/a.xhtml#s"
+      }
+    ]
+  },
+  {
+    "name": "two spellings of one file",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>two spellings of one file</dc:title></metadata><manifest><item id=\"d0\" href=\"A.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d2\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d3\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/><itemref idref=\"d3\"/></spine></package>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Noon</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/A.xhtml",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/b.xhtml",
+        "title": "Noon"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 1",
+          "Dawn"
+        ],
+        "address": "OEBPS/A.xhtml"
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Chapter 2",
+          "Dawn"
+        ],
+        "address": "OEBPS/A.xhtml"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Chapter 3",
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/A.xhtml"
+      },
+      {
+        "file": "OEBPS/a.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/A.xhtml"
+      },
+      {
+        "file": "OEBPS/b.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/b.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "a plus in a name",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>a plus in a name</dc:title></metadata><manifest><item id=\"d0\" href=\"a+b.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"c+d.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"nav\" href=\"nav.xhtml\" properties=\"nav\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/></spine></package>",
+      "OEBPS/nav.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"a+b.xhtml#s+1\">Dawn</a></li></ol></nav></body></html>",
+      "OEBPS/a+b.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><p>Some words of a story.</p></body></html>",
+      "OEBPS/c+d.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Noon</h2><p>Some words of a story.</p></body></html>"
+    },
+    "chapters": [
+      {
+        "address": "OEBPS/a%2Bb.xhtml#s%2B1",
+        "title": "Dawn"
+      },
+      {
+        "address": "OEBPS/c%2Bd.xhtml",
+        "title": "Noon"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "OEBPS/a+b.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a%2Bb.xhtml#s%2B1"
+      },
+      {
+        "file": "OEBPS/c+d.xhtml",
+        "titles": [
+          "Chapter 2",
+          "Noon"
+        ],
+        "address": "OEBPS/c%2Bd.xhtml"
+      }
+    ],
+    "oldNumbersComputer": [
+      {
+        "file": "OEBPS/a+b.xhtml",
+        "titles": [
+          "Dawn"
+        ],
+        "address": "OEBPS/a%2Bb.xhtml#s%2B1"
+      },
+      {
+        "file": "OEBPS/c+d.xhtml",
+        "titles": [
+          "Noon"
+        ],
+        "address": "OEBPS/c%2Bd.xhtml"
+      }
+    ]
+  },
+  {
+    "name": "a document over the limit",
+    "files": {
+      "mimetype": "application/epub+zip",
+      "META-INF/container.xml": "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\"/></rootfiles></container>",
+      "OEBPS/content.opf": "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>a document over the limit</dc:title></metadata><manifest><item id=\"d0\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"d1\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"d0\"/><itemref idref=\"d1\"/></spine></package>",
+      "OEBPS/a.xhtml": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Dawn</h2><p>Some words of a story.</p></body></html>",
+      "OEBPS/b.xhtml": {
+        "text": "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title></title></head><body><h2>Noon</h2><p>Some words of a story.</p></body></html>",
+        "paddedTo": 16777217
+      }
+    },
+    "chapters": null,
+    "oldNumbersPhone": null,
+    "oldNumbersComputer": null
+  },
+  {
+    "name": "a picture that is cut off",
+    "archive": "UEsDBBQAAAAIAAAAIQBmGX/EOAAAAFEAAAAWAAAATUVUQS1JTkYvY29udGFpbmVyLnhtbLNJzs8rSczMSy2ysynKzy9Jy8xJLUYwFdJKc3J0CxJLMmyVQCpT80r08gvSlPTtbPSRlOsjTAEAUEsDBBQAAAAIAAAAIQASDIinkgAAACABAAALAAAAY29udGVudC5vcGaVkEEOgzAMBL9i5Vq1LveQv7iJU6wSiMBI8PtGoYhKPfW63hmtbDP5Fz3Z2cRKgZScVdGeHUEWr8vEoB0pyAx+URhjtLgXLJ5IokEiz+qsKCeQ0JpwN9BNHFtDt7XT1BtIHISuumUuYc69eFIZB6zny1oq+C1oDsHjLwGeY+YsA+/KIirWqivL8DdsKvsh8HjLG1BLAwQUAAAACAAAACEAwsmUUT0AAABEAAAABwAAAGEueGh0bWyzySjJzbGzScpPqbSzyTCyc0ksz7PRBzJsCuyC83NTFcrzi1KKFfLTFBIVikvyiyr1bPQL7Gz0IRr0wboBUEsDBBQAAAAIAAAAIQCUcT+gUAAAAFYAAAAHAAAAYi54aHRtbLPJKMnNsbNJyk+ptLPJMLLzy8/Ps9EHMmwK7ILzc1MVyvOLUooV8tMUEhWKS/KLKvVs9AvsbDJz0xWKi5JtlQr0CvLSlfTtbPQhRuiDzQMAUEsDBBQAAAAIAAAAIQBzgOiLPgAAAHgAAAAFAAAAcC5wbmcBeACH/zi05lLkTafyNw2eJg4nE2VQpKOm0H9cDDMvixIkCD/SK5AviRHoGBj4yZ1dXZgxlXUE2Q6UXeLo9VBLAQIUABQAAAAIAAAAIQBmGX/EOAAAAFEAAAAWAAAAAAAAAAAAAAAAAAAAAABNRVRBLUlORi9jb250YWluZXIueG1sUEsBAhQAFAAAAAgAAAAhABIMiKeSAAAAIAEAAAsAAAAAAAAAAAAAAAAAbAAAAGNvbnRlbnQub3BmUEsBAhQAFAAAAAgAAAAhAMLJlFE9AAAARAAAAAcAAAAAAAAAAAAAAAAAJwEAAGEueGh0bWxQSwECFAAUAAAACAAAACEAlHE/oFAAAABWAAAABwAAAAAAAAAAAAAAAACJAQAAYi54aHRtbFBLAQIUABQAAAAIAAAAIQBzgOiLPgAAAHgAAAAFAAAAAAAAAAAAAAAAAP4BAABwLnBuZ1BLBQYAAAAABQAFABoBAABfAgAAAAA=",
+    "chapters": [
+      {
+        "address": "a.xhtml",
+        "title": "Dawn"
+      },
+      {
+        "address": "b.xhtml",
+        "title": "Noon"
+      }
+    ],
+    "oldNumbersPhone": [
+      {
+        "file": "a.xhtml",
+        "titles": [
+          "Chapter 1",
+          "Dawn"
+        ],
+        "address": "a.xhtml"
+      },
+      {
+        "file": "b.xhtml",
+        "titles": [
+          "Chapter 2",
+          "Noon"
+        ],
+        "address": "b.xhtml"
+      }
+    ],
+    "oldNumbersComputer": null
+  },
+  {
+    "name": "a cover that is cut off",
+    "archive": "UEsDBBQAAAAIAAAAIQBmGX/EOAAAAFEAAAAWAAAATUVUQS1JTkYvY29udGFpbmVyLnhtbLNJzs8rSczMSy2ysynKzy9Jy8xJLUYwFdJKc3J0CxJLMmyVQCpT80r08gvSlPTtbPSRlOsjTAEAUEsDBBQAAAAIAAAAIQCPnoaSrAAAAGkBAAALAAAAY29udGVudC5vcGaV0MEOgyAMBuBXIVwXZd7Rd+mwaDPBRrrFvf0Izjiz026kP/1asAzuDgN2NqBADwKdFZIJO1BufuKiZARRlJR7iJq9t2aLrTkaAkTymKSzJBgU9a1mrcYFfT7UHAetAvYElbwYW00hDzSlzMvMuAhhanUZV5VQmy+qv+4W1OsoYTprwDyRA6E5mhJf1nzlBDQ7cPsLMMe7ElPEjcxQVguXNzO/xab0fjrM/r9vUEsDBBQAAAAIAAAAIQDCyZRRPQAAAEQAAAAHAAAAYS54aHRtbLPJKMnNsbNJyk+ptLPJMLJzSSzPs9EHMmwK7ILzc1MVyvOLUooV8tMUEhWKS/KLKvVs9AvsbPQhGvTBugFQSwMEFAAAAAgAAAAhABUVXZg9AAAARAAAAAcAAABiLnhodG1ss8koyc2xs0nKT6m0s8kwsvPLz8+z0QcybArsgvNzUxXK84tSihXy0xQSFYpL8osq9Wz0C+xs9CEa9MG6AVBLAwQUAAAACAAAACEAc4Doiz4AAAB4AAAABQAAAHAucG5nAXgAh/84tOZS5E2n8jcNniYOJxNlUKSjptB/XAwzL4sSJAg/0iuQL4kR6BgY+MmdXV2YMZV1BNkOlF3i6PVQSwECFAAUAAAACAAAACEAZhl/xDgAAABRAAAAFgAAAAAAAAAAAAAAAAAAAAAATUVUQS1JTkYvY29udGFpbmVyLnhtbFBLAQIUABQAAAAIAAAAIQCPnoaSrAAAAGkBAAALAAAAAAAAAAAAAAAAAGwAAABjb250ZW50Lm9wZlBLAQIUABQAAAAIAAAAIQDCyZRRPQAAAEQAAAAHAAAAAAAAAAAAAAAAAEEBAABhLnhodG1sUEsBAhQAFAAAAAgAAAAhABUVXZg9AAAARAAAAAcAAAAAAAAAAAAAAAAAowEAAGIueGh0bWxQSwECFAAUAAAACAAAACEAc4Doiz4AAAB4AAAABQAAAAAAAAAAAAAAAAAFAgAAcC5wbmdQSwUGAAAAAAUABQAaAQAAZgIAAAAA",
+    "chapters": [
+      {
+        "address": "a.xhtml",
+        "title": "Dawn"
+      },
+      {
+        "address": "b.xhtml",
+        "title": "Noon"
+      }
+    ],
+    "oldNumbersPhone": null,
+    "oldNumbersComputer": null
+  }
+]

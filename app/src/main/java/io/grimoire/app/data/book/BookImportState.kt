@@ -53,20 +53,9 @@ internal fun bookChapterUrls(novelUrl: String, parsed: ParsedBook, keyed: Boolea
         SyncIds.epubChapterUrl(novelUrl, "", href)
     }
 
-/** A document the reading order lists twice is one chapter: its place is its identity. */
-internal fun ParsedBook.withEachPlaceOnce(): ParsedBook {
-    val once = chapters.distinctBy { it.href }
-    if (once.size == chapters.size) return this
-    val places = once.withIndex().associate { (index, chapter) -> chapter.href to index }
-    return copy(
-        chapters = once,
-        listed = readingOrder().map { entry -> entry.copy(chapter = entry.chapter?.let { places.getValue(chapters[it].href) }) },
-    )
-}
-
 /** The reading order of the file as earlier versions stored it, with a document it lists twice there twice. */
 internal fun ParsedBook.readingOrder(): List<ListedChapter> =
-    listed ?: chapters.mapIndexed { index, chapter -> ListedChapter(chapter.earlier?.title ?: chapter.title, index, chapter.earlier?.words) }
+    listed.value ?: chapters.mapIndexed { index, chapter -> ListedChapter(chapter.title, index, chapter.earlier?.words) }
 
 /**
  * Whether [previous], the stored chapters of a book, are the chapters of [parsed]: the

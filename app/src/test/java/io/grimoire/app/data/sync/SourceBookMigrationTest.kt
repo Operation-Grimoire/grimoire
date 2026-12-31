@@ -22,6 +22,7 @@ class SourceBookMigrationTest {
                 }
                 MIGRATION_43_44.migrate(db.support)
                 io.grimoire.app.data.local.MIGRATION_44_45.migrate(db.support)
+                io.grimoire.app.data.local.MIGRATION_45_46.migrate(db.support)
                 assertNull(db.roomAccepts())
                 assertEquals(0L, sql.query("SELECT count(*) FROM novel_files") { it.long(0) }.single())
                 val rows = sql.query("SELECT account,novelId,state,deletedThrough FROM book_locker_files ORDER BY account") {

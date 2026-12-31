@@ -91,9 +91,9 @@ class ChapterProtectionTest {
 
     private fun open(step: (RecoveryStep) -> Unit = {}): AppDatabase {
         val migration = RecoveryMigration({ file }, { RecoverySnapshot(SupportSyncSql(it), emptyList(), 1, "test") }, step)
-        return Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration).build().also {
+        return Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(migration, MIGRATION_45_46).build().also {
             opened = it
-            assertEquals(45, it.openHelper.writableDatabase.version)
+            assertEquals(46, it.openHelper.writableDatabase.version)
         }
     }
 
@@ -176,7 +176,7 @@ class ChapterProtectionTest {
             db.query("PRAGMA max_page_count=$pages").use { it.moveToFirst(); check(it.getInt(0) == pages) }
             RecoverySnapshot(SupportSyncSql(db), emptyList(), 1, "test")
         })
-        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(limit).build()
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(limit, MIGRATION_45_46).build()
         val failure = runCatching { db.openHelper.writableDatabase }.exceptionOrNull()
         db.close()
         assertTrue(failure.toString(), generateSequence(failure) { it.cause }.any { it is android.database.sqlite.SQLiteFullException })

@@ -57,7 +57,7 @@ class SyncStorageTest {
 
     /** The app's database as the app builds it, with the migrations a version 36 file needs. */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, io.grimoire.app.data.local.MIGRATION_44_45)
+        .addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, io.grimoire.app.data.local.MIGRATION_44_45, io.grimoire.app.data.local.MIGRATION_45_46)
         .addCallback(DOWNLOAD_SCHEMA_CALLBACK)
         .addCallback(SYNC_SCHEMA_CALLBACK)
         .build()
@@ -131,7 +131,7 @@ class SyncStorageTest {
 
         db = open()
         assertEquals(library, db.library())
-        assertEquals(45, db.openHelper.readableDatabase.version)
+        assertEquals(46, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         for (table in TABLES) assertEquals(table, 0L, db.count(table))
         // Nothing notes a change until sync is set up.
@@ -161,7 +161,7 @@ class SyncStorageTest {
         }
 
         db = open()
-        assertEquals(45, db.openHelper.readableDatabase.version)
+        assertEquals(46, db.openHelper.readableDatabase.version)
         assertEquals(tables, db.schema("sync_"))
         assertEquals(1L, db.count("sync_outbox"))
         assertEquals(1L, db.count("sync_chapter_states WHERE read = 1 AND firstReadAt = $T AND chapterTitle IS NULL AND chapterNumber IS NULL"))
@@ -182,7 +182,7 @@ class SyncStorageTest {
         }
 
         db = open()
-        assertEquals(45, db.openHelper.readableDatabase.version)
+        assertEquals(46, db.openHelper.readableDatabase.version)
         val issue = db.updateIssueDao().getAll(excludeHidden = false).first().single()
         assertEquals(
             UpdateIssueEntity(

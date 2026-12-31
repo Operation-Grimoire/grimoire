@@ -66,10 +66,15 @@ class ContinueResets @Inject constructor(private val database: AppDatabase) {
                 val id = SyncIds.novelId(wire, url)
                 val chapters = SourceChapters(sql)
                 val book = if (sql.hasChapterProtection()) ExchangeBook.read(sql, novelId, persist = false) else null
-                val sourceBook = chapters.hasNovel(url)
+                val sourceBook = chapters.has(novelId)
                 SyncRecords(sql).lastUnreadAt(id) { record ->
-                    book?.accepts(record) != false && (!sourceBook ||
-                        !chapters.isOfAnother(novelId, id, record.chapterId, record.chapterTitle, record.hlc))
+                    book?.accepts(record) != false && when {
+                        !sourceBook -> true
+                        // The book has moved, and the next sync has yet to say this at the new address.
+                        chapters.isEarlier(novelId, record.chapterUrl) ->
+                            chapters.chapterAt(novelId, record.chapterUrl, record.chapterTitle, record.hlc) != null
+                        else -> !chapters.isOfAnother(novelId, id, record.chapterId, record.chapterTitle, record.hlc)
+                    }
                 }
             } else null
             return ContinueTiming(listOfNotNull(local, remote?.minus(shift)).maxOrNull(), shift)

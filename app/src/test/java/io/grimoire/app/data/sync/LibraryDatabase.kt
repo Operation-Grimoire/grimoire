@@ -44,6 +44,10 @@ internal class LibraryDatabase(
         })
     }
     private val lock = Mutex()
+
+    /** Its memory is outside the heap and stays until then: for a test that makes one after the other. */
+    fun close() = connection.close()
+
     private val room = room()
 
     /** Of the transaction [support] is in, or null when it is in none. They do not nest here. */
@@ -126,6 +130,7 @@ internal class LibraryDatabase(
         sql.execute("PRAGMA foreign_keys = ON")
         if (version == null) room.createAllTables(Driver(connection)) else exported(version).forEach { sql.execute(it) }
         DOWNLOAD_SCHEMA_CALLBACK.onCreate(support)
+        if (version != null && version < 46) sql.execute("DROP TRIGGER numbered_mark_answered")
         sql.execute("INSERT INTO categories (name, `order`, isDefault, isHidden) VALUES ('Default', 0, 1, 0)")
     }
 

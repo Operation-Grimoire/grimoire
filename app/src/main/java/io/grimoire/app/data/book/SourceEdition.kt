@@ -5,105 +5,221 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.SourceChapterEntity
 import io.grimoire.app.data.sync.LibraryMirror
+import io.grimoire.app.data.sync.NumberWriters
 import io.grimoire.app.data.sync.SourceChapters
-import io.grimoire.reading.sync.ChapterMark
+import io.grimoire.app.data.sync.keepNumbers
+import io.grimoire.app.data.sync.savedNumbers
+import io.grimoire.reading.epub.EpubNumbers
+import io.grimoire.reading.epub.NumberingApp
+import io.grimoire.reading.epub.newPagesRead
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.SyncLimits
 import io.grimoire.reading.sync.SyncSql
+import java.io.File
+
+/** Where the chapters of a source EPUB are in its file: their [addresses] in their order, and what the old [numbers] mean. */
+internal class SourceAddresses(val addresses: List<String>, val numbers: EpubNumbers) {
+    companion object {
+        /** Reads the lists of earlier versions from [file], the one with this [sha256] that [parsed] is of. */
+        fun of(file: File, sha256: String, parsed: ParsedBook): SourceAddresses {
+            val addresses = bookChapterUrls(LocalBooks.novelUrl("epub", sha256), parsed, keyed = true)
+            return SourceAddresses(addresses, EpubNumbers.of(file, parsed.chapters.mapIndexedNotNull { at, chapter -> chapter.file?.let { it to addresses[at] } }.toMap()))
+        }
+    }
+}
 
 /** A source EPUB this device takes, after its rows took the addresses of the file and before the text is stored. */
 internal class SourceEdition private constructor(
-    private val novel: NovelEntity, private val parsed: ParsedBook, private val known: Map<Long, SourceChapterEntity>,
+    private val novel: NovelEntity, private val titles: List<List<String>>, private val known: Map<Long, SourceChapterEntity>,
     /** What the file does to the rows. They have their addresses already. */
     val changes: List<ChapterChange>,
-    /** By address, the stamps of what sync holds of a chapter that is not there any more. */
-    private val others: Map<String, Set<String>>,
-    /** By row, when the reader last did something to a chapter that is at another address now. */
-    private val decisions: Map<Long, SourceChapters.Decision>,
-    /** Addresses the file does not have. */
-    val left: List<String>,
+    private val moved: ChapterMove.Moved,
+    /** Rows whose mark or place may have been meant for another chapter. */
+    private val doubted: Set<Long>,
+    /** Addresses of pages that count as read, because the reader was past them before the list had them. */
+    private val passed: Set<String>,
 ) {
+    /** Addresses the file does not have. */
+    val left: List<String> get() = moved.left
+
     /** Notes what each chapter is known by from now on. After the text is stored: that read the pictures. */
     fun note(sql: SyncSql) {
         val ids = sql.query("SELECT url, id FROM chapters WHERE novelId = ?", listOf(novel.id)) { it.text(0)!! to it.long(1)!! }.toMap()
-        val order = parsed.readingOrder()
         changes.forEachIndexed { index, change ->
+            // At another address the titles of another edition say nothing.
             val old = change.row?.let { known[it.id] }?.takeUnless { change.reused }
+            val decided = change.row?.let { moved.decisions[it.id] ?: SourceChapters.decisionIn(splitTitles(old?.others.orEmpty())) }
             sql.put(
                 sourceChapterIdentity(
-                    ids.getValue(change.url), change.chapter,
-                    // Where it did not move, another device may still know it by an earlier title.
-                    order[index].titlesIn(parsed) + splitTitles(old?.titles.orEmpty()),
-                    others = (others[change.url]?.toList() ?: splitTitles(old?.others.orEmpty()).filter { it != SourceChapters.SENT_AGAIN })
-                        .plus(listOfNotNull(change.row?.let { decisions[it.id] }?.toString())).joinToString("\n"),
+                    ids.getValue(change.url), change.chapter, titles[index] + splitTitles(old?.titles.orEmpty()), others = decided?.toString().orEmpty(),
                 ),
             )
         }
+        // After the last write to these rows: one that names the mark is the reader's answer.
+        for (row in doubted) sql.execute("INSERT OR REPLACE INTO numbered_marks (chapterId, app) VALUES (?, NULL)", listOf(row))
+        readOnlyHere(sql, passed.map(ids::getValue))
+        LibraryMirror.numbersToRead(sql, novel.id)
     }
 
     companion object {
         /**
-         * Another file can hold a chapter at another position. Its row takes the address of that position, here and
-         * once, and what names a chapter by its address follows. Sync sends what moved by the notes of its triggers.
-         * A row the file does not have, or that is in doubt, keeps what was read of it beside the list.
+         * Gives the [rows] of a source EPUB the addresses of the same chapters in its file, once, and what names a chapter
+         * by its address follows. They have the numbers of an earlier version, or the addresses of another edition. A row
+         * the file does not have keeps what was read of it beside the list.
+         *
+         * [same] says that the rows were made of this very file. Without that their titles and texts have to say so.
          */
-        fun take(sql: SyncSql, novel: NovelEntity, rows: List<ChapterEntity>, known: Map<Long, SourceChapterEntity>, parsed: ParsedBook): SourceEdition {
-            val found = matchEdition(novel.url, rows, known, parsed)
-            val holders = rows.associateBy { it.url }
-            val changes = found.map { it.copy(row = it.row?.copy(url = it.url), reused = it.row?.id != holders[it.url]?.id) }
-            val urls = changes.mapTo(HashSet()) { it.url }
-            val vacated = changes.filter { it.reused && it.url in holders }.map { it.url }
-            val others = LibraryMirror.chapterStamps(sql, novel.id, novel.sourceId, novel.url, vacated.associateWith { holders.getValue(it).id })
+        fun take(
+            sql: SyncSql, novel: NovelEntity, rows: List<ChapterEntity>, known: Map<Long, SourceChapterEntity>,
+            parsed: ParsedBook, file: SourceAddresses, same: Boolean,
+        ): SourceEdition {
+            val place = file.addresses.withIndex().associate { it.value to it.index }
+            val titles = parsed.chapters.map { arrayListOf(it.title) }
+            file.numbers.of(NumberingApp.PHONE).orEmpty().forEach { old -> old.address?.let(place::get)?.let { titles[it] += old.titles } }
+            // Brought by a backup of this app, where only a backup did.
+            val brought = sql.query("SELECT chapterId FROM numbered_marks WHERE app = '$PHONE' AND chapterId IN (SELECT id FROM chapters WHERE novelId = ?)", listOf(novel.id)) {
+                it.long(0)!!
+            }.toHashSet()
+            sql.execute("DELETE FROM numbered_marks WHERE chapterId IN (SELECT id FROM chapters WHERE novelId = ?)", listOf(novel.id))
 
-            val target = found.filter { it.row != null }.associate { it.row!!.id to it.url }
-            val moving = rows.filter { target[it.id] != it.url }.associateBy { it.id }.mapValues { it.value.url }
-            val decisions = LibraryMirror.decisions(sql, novel.id, novel.sourceId, novel.url, moving)
-            LibraryMirror.withdraw(
-                sql, novel.id, novel.sourceId, novel.url, moving,
-                found.filter { it.row != null }.associate { it.row!!.id to ChapterMark(it.url, it.chapter.title, it.number.toString().toDouble()) },
-            )
+            val numbered = Numbered(novel.url, rows.filter { it.url !in place }, known, brought, parsed, file, titles, same)
+            val chapterOf = HashMap<Long, Int?>()
+            for (row in rows) place[row.url]?.let { chapterOf[row.id] = it }
+            chapterOf += numbered.chapters(place)
+            fun byChapter() = rows.filter { chapterOf[it.id] != null }.groupBy { chapterOf.getValue(it.id)!! }
+            matchEdition(novel.url, rows.filter { it.id !in chapterOf }, known, parsed.chapters, titles, byChapter().mapValues { it.value.first() })
+                .forEach { (at, row) -> chapterOf[row.id] = at }
+
+            val chapters = byChapter()
             val reading = sql.query(CHAPTERS_WITH_READING_QUERY.replace(":novelId", "?"), listOf(novel.id)) { it.long(0)!! }.toHashSet()
-            val (aside, untouched) = rows.filter { it.id !in target }.partition { it.id in reading }
-            untouched.forEach { sql.execute("DELETE FROM chapters WHERE id = ?", listOf(it.id)) }
-
-            // By way of an address nobody has, because one chapter takes the address of the next.
-            val leaving = (rows.filter { it.id in target && target[it.id] != it.url } + aside.filter { !isAbsentChapter(it.url) })
-                .associateWith { absentChapterAddress() }
-            sql.move(novel, leaving.map { (row, away) -> Move(row.id, row.url, away) })
-            sql.move(novel, leaving.mapNotNull { (row, away) -> target[row.id]?.let { Move(row.id, away, it) } })
-            // The record at an address may have been about another chapter. With the title it gets now it may fit, and
-            // otherwise what was read here is said again.
-            LibraryMirror.weighAgain(sql, novel.id, novel.sourceId, novel.url, target)
+            val (aside, gone) = rows.filter { chapterOf[it.id] == null }.partition { it.id in reading }
+            val moved = ChapterMove(sql, novel).move(
+                parsed.chapters.mapIndexed { at, chapter -> ChapterRows(file.addresses[at], chapter.title, at + 1f, chapters[at].orEmpty()) }, aside, gone,
+            )
             for (row in aside) {
                 sql.execute("DELETE FROM chapter_content WHERE chapterId = ?", listOf(row.id))
                 sql.execute("UPDATE chapters SET downloadStatus = 0 WHERE id = ? AND downloadStatus != 0", listOf(row.id))
-                val decision = decisions[row.id]?.toString().orEmpty()
+                val decision = (moved.decisions[row.id] ?: SourceChapters.decisionIn(splitTitles(known[row.id]?.others.orEmpty())))?.toString().orEmpty()
                 sql.put(
                     known[row.id]?.copy(listed = false, others = decision)
                         ?: SourceChapterEntity(row.id, "", "", joinTitles(listOf(row.name)), listed = false, others = decision),
                 )
             }
-            return SourceEdition(novel, parsed, known, changes, others, decisions, holders.keys.filter { it !in urls && !isAbsentChapter(it) })
-        }
 
-        private class Move(val row: Long, val from: String, val to: String)
-
-        private fun SyncSql.move(novel: NovelEntity, moves: List<Move>) {
-            for (move in moves) {
-                execute("UPDATE chapters SET url = ? WHERE id = ?", listOf(move.to, move.row))
-                execute(
-                    "UPDATE OR REPLACE reading_history SET chapterUrl=?, novelId=?, chapterId=? " +
-                        "WHERE novelUrl=? AND chapterUrl=? AND (novelId=? OR novelId IS NULL) " +
-                        "AND (chapterId=? OR chapterId IS NULL)",
-                    listOf(move.to, novel.id, move.row, novel.url, move.from, novel.id, move.row),
-                )
-                execute("UPDATE library_updates SET chapterUrl=?, chapterId=? WHERE novelId=? AND chapterUrl=? " +
-                    "AND (chapterId=? OR chapterId IS NULL)", listOf(move.to, move.row, novel.id, move.from, move.row))
+            val before = savedNumbers(sql, novel.id)
+            if (before == null || rows.none { it.url in place }) {
+                // An address of the edition before is where its row is now.
+                val now = moved.rows.entries.associate { (url, row) -> row.url to url }
+                keepNumbers(sql, novel.id, before?.followedBy(file.numbers, now::get) ?: file.numbers)
             }
-            LibraryMirror.openingsFollow(this, novel.id, moves.associate { it.from to it.to })
+
+            val writers = NumberWriters(sql)
+            val doubted = chapters.entries.mapNotNullTo(HashSet()) { (at, rows) ->
+                // The row that says what the one left says.
+                val row = rows.maxWith(compareBy<ChapterEntity> { it.read }.thenBy { it.readProgress })
+                moved.rows.getValue(file.addresses[at]).id.takeIf { row.id in reading && numbered.isDoubted(row, moved.each[row.id], writers) }
+            }
+            return SourceEdition(
+                novel, titles, known,
+                parsed.chapters.mapIndexed { at, chapter ->
+                    val row = moved.rows[file.addresses[at]]
+                    ChapterChange(row?.copy(url = file.addresses[at]), file.addresses[at], at + 1f, chapter, reused = row != null && row.url != file.addresses[at])
+                },
+                moved, doubted, numbered.passed(chapters),
+            )
+        }
+    }
+
+    /** Those of [rows] that have an old number, and what it means in the [file]. */
+    private class Numbered(
+        novelUrl: String, rows: List<ChapterEntity>, private val known: Map<Long, SourceChapterEntity>, private val brought: Set<Long>,
+        private val parsed: ParsedBook, private val file: SourceAddresses, private val names: List<List<String>>, same: Boolean,
+    ) {
+        private val places = file.addresses.withIndex().associate { it.value to it.index }
+        private val numbers = rows.mapNotNull { row -> sourceChapterPlace(novelUrl, row.url)?.let { row to it } }.toMap()
+        private val phone = file.numbers.of(NumberingApp.PHONE)
+        private val computer = file.numbers.of(NumberingApp.COMPUTER)
+        private val ofComputer = rows.mapNotNull { row -> computerChapterPlace(row.url)?.let { row to it } }.toMap()
+
+        /** The rows are the list this app made of the file. */
+        private val own: Boolean = phone != null && numbers.isNotEmpty() && numbers.size == phone.size &&
+            numbers.values.toSet() == phone.indices.toSet() && numbers.all { (row, n) ->
+                val named = isTitleOf(phone[n].titles + phone[n].chapterTitles(), row.name) ||
+                    splitTitles(known[row.id]?.titles.orEmpty()).any { isTitleOf(phone[n].titles, it) }
+                named || isText(row, phone[n]) ?: same
+            }
+
+        private fun EpubNumbers.Number.chapterTitles() = address?.let(places::get)?.let(names::get).orEmpty()
+
+        /** Whether [row] has the text of the chapter at this number, or null when nothing says so. */
+        private fun isText(row: ChapterEntity, number: EpubNumbers.Number): Boolean? {
+            val text = known[row.id]?.text?.takeIf { it.isNotEmpty() } ?: return null
+            val chapter = number.address?.let(places::get)?.let(parsed.chapters::get) ?: return null
+            return text in chapter.textKeys(names[places.getValue(number.address!!)])
         }
 
-        private fun SyncSql.put(chapter: SourceChapterEntity) = execute(
-            "INSERT OR REPLACE INTO source_chapter_identities (chapterId, text, pictures, titles, listed, others) VALUES (?, ?, ?, ?, ?, ?)",
-            listOf(chapter.chapterId, chapter.text, chapter.pictures, chapter.titles, if (chapter.listed) 1L else 0L, chapter.others),
-        )
+        /** By row, the place of its chapter, or null for one that is no chapter now. Rows it says nothing of are not in it. */
+        fun chapters(place: Map<String, Int>): Map<Long, Int?> {
+            val found = HashMap<Long, Int?>()
+            for ((row, n) in numbers) {
+                val at = when {
+                    own -> phone!![n].address
+                    known[row.id]?.text.isNullOrEmpty() && known[row.id]?.pictures.isNullOrEmpty() ->
+                        (if (phone?.getOrNull(n)?.let { isTitleOf(it.titles, row.name) } == true) phone[n].address
+                        else file.numbers.chapterAt(n, row.name)) ?: continue
+                    else -> continue
+                }
+                found[row.id] = at?.let(place::get)
+            }
+            for ((row, n) in ofComputer) found[row.id] = place[file.numbers.chapterAt(n, row.name, NumberingApp.COMPUTER) ?: continue]
+            return found
+        }
+
+        /** Whether what [row] says came from an app that may have meant another chapter by its number. */
+        fun isDoubted(row: ChapterEntity, decision: SourceChapters.Decision?, writers: NumberWriters): Boolean {
+            val n = numbers[row] ?: return false
+            val writer = Hlc.newest(decision?.mark, decision?.place)?.let { writers.of(it.deviceId) ?: return file.numbers.isDoubtful(NumberingApp.PHONE, n) }
+                // A row that never had a text, and nothing says which app the backup was from.
+                ?: NumberingApp.PHONE.takeIf { row.id in brought || row.id in known }
+            return writer != NumberingApp.PHONE && file.numbers.isDoubtful(NumberingApp.PHONE, n)
+        }
+
+        /** See [newPagesRead]. Only where the list that was read by is known. */
+        fun passed(chapters: Map<Int, List<ChapterEntity>>): Set<String> {
+            val before = (when {
+                own -> phone
+                numbers.isEmpty() -> computer.takeIf { ofComputer.isNotEmpty() }
+                else -> phone.takeIf { numbers.keys.all { it.id !in known } }
+            })?.mapNotNullTo(HashSet()) { it.address } ?: return emptySet()
+            return file.addresses.indices.toList().newPagesRead { at ->
+                if (file.addresses[at] !in before) null else chapters[at].orEmpty().any { it.read }
+            }.filter { at -> chapters[at].isNullOrEmpty() }.mapTo(HashSet()) { file.addresses[it] }
+        }
     }
+}
+
+/** What `numbered_marks` calls this app, where a backup says that its numbers are ours. */
+internal const val PHONE = "phone"
+
+/** When a page in `read_requests` was read, that no reader opened: the reader was past it before the list had it. */
+internal const val PASSED = -1L
+
+/** Those of the novel: see [readOnlyHere]. */
+internal fun passedPages(sql: SyncSql, novelId: Long): Set<Long> = sql.query(
+    "SELECT r.chapterId FROM ${LibraryMirror.READ_REQUESTS} r JOIN chapters c ON c.id = r.chapterId WHERE c.novelId = ? AND r.onlyHere > 0 AND r.at = $PASSED",
+    listOf(novelId),
+) { it.long(0)!! }.toHashSet()
+
+/** Marks the chapters in [rows] read for this device alone: no reader did it, so nothing of it is sent or in a backup. */
+internal fun readOnlyHere(sql: SyncSql, rows: Collection<Long>) {
+    if (rows.isEmpty()) return
+    // Without its triggers a mark made by hand would not end this one.
+    LibraryMirror.watchPrivately(sql)
+    LibraryMirror.unnoticed(sql) {
+        for (row in rows) sql.execute("UPDATE chapters SET read = 1 WHERE id = ? AND read = 0", listOf(row))
+    }
+    for (row in rows) sql.execute(
+        "INSERT OR REPLACE INTO ${LibraryMirror.READ_REQUESTS} (chapterId, read, at, onlyHere) SELECT id, 1, $PASSED, 1 FROM chapters WHERE id = ?", listOf(row),
+    )
 }

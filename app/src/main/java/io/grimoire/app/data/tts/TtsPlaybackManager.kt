@@ -191,7 +191,15 @@ class TtsPlaybackManager @Inject constructor(
             engine.listener = engineListener
             activeEngine = engine
 
-            if (chapters.isEmpty()) chapters = chapterLoader.loadChapterList(novelId)
+            val asked = chapters.singleOrNull { it.url == pendingChapterUrl }
+            val now = chapterLoader.chaptersNow(novelId, chapters)
+            if (now !== chapters) {
+                chapters = now
+                now.firstOrNull { it.id == asked?.id && it.url != asked.url }?.let {
+                    pendingChapterUrl = it.url
+                    preloadedChapter = null
+                }
+            }
             if (chapters.isEmpty()) return@launch fail(TtsFailure.NO_TEXT)
             pendingChapterUrl?.let { url ->
                 val selected = chapters.getOrNull(chapterIndex)

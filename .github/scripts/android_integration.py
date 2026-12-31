@@ -47,6 +47,7 @@ TESTS = (
     "nextOpensSharedTextAndKeepsItWhenTheAddressChanges",
     "readAloudStopsBeforeLoadingASharedLink",
     "aSharedLinkNeverFetchesAReplacementForMissingText",
+    "aSourceBookOfAnEarlierVersionOpensAtItsChapter",
     "downloadsWaitForResumeAfterAFullDisk",
     "downloadsShowsItsPartsAndWhyChaptersFailed",
     "librarySearchKeepsResultsAndSelectionAfterRecreation",
@@ -458,6 +459,9 @@ BACKUP_TESTS = (
     "aVisibleShelfWithTheSameNameDoesNotExposeARestoredHiddenBook",
 )
 SCREEN_TESTS = {
+    "io.grimoire.app.data.local.EpubNumbersUpgradeTest": (
+        "aLargeLibraryOpensAtOnceAndItsBooksMoveWithEverything",
+    ),
     "io.grimoire.app.data.local.ChapterProtectionTest": (
         "oldEventsBindOnlyToOneOrdinaryOwner",
         "rollbackAndRetryEachBoundary",
